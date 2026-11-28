@@ -106,9 +106,9 @@ class SavingsPlanner:
             month = row['m'].date() if hasattr(row['m'], 'date') and not isinstance(row['m'], date) else row['m']
             self.monthly[row['goal_id']][month] = row['total']
         self.goals = list(SavingsGoal.objects.filter(owner=owner, currency='EUR'))
-        # Geplante wiederkehrende Ausgaben je Monat (available_for_month) — hängen nur an Transaktionen, nicht an
-        # Sparzielen; einmal je Monat rechnen, auch wenn Warnungen denselben Monat mehrfach prüfen.
-        self.recurring: dict[date, Decimal] = {}
+        # Ausgegeben + geplant je Monat (calculation.available_for_month) — hängt nur an Ausgaben, nicht an Sparzielen;
+        # einmal je Monat rechnen, auch wenn Warnungen denselben Monat mehrfach prüfen.
+        self.committed: dict[date, Decimal] = {}
 
     def for_month(self, month_start: date) -> tuple[Decimal, Decimal]:
         """(insgesamt zurückgelegt, davon nur geplant) für den Monat — Summe über alle Ziele."""
@@ -132,102 +132,3 @@ class SavingsPlanner:
 
 def reserved_for_month(owner, month_start: date) -> tuple[Decimal, Decimal]:
     return SavingsPlanner(owner).for_month(month_start)
-
-
-PLAN_HORIZON_MONTHS = 12
-
-
-def available_for_month(owner, month: date, planner: 'SavingsPlanner | None' = None):
-    """Restbudget nach Ausgaben, geplanten wiederkehrenden Ausgaben und Sparreservierungen — dieselbe Rechnung wie
-    „Noch verfügbar“; Einnahmen erhöhen es nicht."""
-    from .models import MonthlyBudget, Transaction
-    from .services import month_bounds
-
-    planner = planner or SavingsPlanner(owner)
-    saved, planned = planner.for_month(month)
-    budget = MonthlyBudget.for_month(owner, month)
-    if budget is None:
-        return None, planned
-    from .private_api import recurring_planned  # lokal: private_api importiert dieses Modul
-
-    first, last = month_bounds(month)
-    rows = Transaction.objects.filter(owner=owner, datum__gte=first, datum__lt=last, currency='EUR')
-    expense = rows.filter(type='EXPENSE').aggregate(t=Sum('amount'))['t'] or ZERO
-    # Wie „Noch verfügbar“ (month_figures): auch wiederkehrende, im Monat noch nicht gebuchte Ausgaben sind schon
-    # verplant — sonst meldeten die Warnungen „passt“, obwohl die Miete das Budget noch sprengt.
-    if first not in planner.recurring:
-        planner.recurring[first] = sum((item['amount'] for item in recurring_planned(owner, first, last, rows)), ZERO)
-    return budget.amount - expense - planner.recurring[first] - saved, planned
-
-
-def plan_alert(owner, start: date, planner: SavingsPlanner | None = None, months: int = PLAN_HORIZON_MONTHS):
-    """Der erste Monat (ab `start`, höchstens `months` Monate weit), in dem das Monatsbudget nicht
-    für alle Sparraten reicht — sonst None.
-
-    Nur Monate, in denen wirklich eine Rate reserviert ist und ein Monatsbudget existiert; ein Minus allein durch
-    Ausgaben ist Sache der normalen Überschreitungs-Meldung. Rein zur Warnung: es wird nichts verändert."""
-    planner = planner or SavingsPlanner(owner)
-    cursor = start
-    for _ in range(months):
-        available, planned = available_for_month(owner, cursor, planner)
-        if planned > 0 and available is not None and available < 0:
-            return {'month': cursor.strftime('%Y-%m'), 'over': format(-available, '.2f'), 'planned': format(planned, '.2f')}
-        cursor = _next_month(cursor)
-    return None
-
-
-def goal_change_warning(owner, apply):
-    """Vorschau: Was würde eine Änderung an einem Sparziel bewirken — bevor sie gespeichert wird?
-
-    `apply` führt die Änderung aus (Ziel anlegen oder ändern, samt Einzahlung). Sie läuft in einer
-    Transaktion, die danach IMMER zurückgerollt wird: es bleibt nichts in der Datenbank zurück.
-
-    Gewarnt wird nur, wenn die Änderung die Lage verschlechtert:
-    - `month_over`: in einem der nächsten Monate (ab heute) reicht das Restbudget danach nicht,
-    - `plan_alert`: in einem der nächsten Monate reicht das Monatsbudget nicht für alle Sparraten.
-    Ohne Monatsbudget gibt es keine Deckungsprüfung."""
-    from django.db import transaction
-    from django.utils import timezone
-
-    month = timezone.localdate().replace(day=1)
-    months = [month]
-    for _ in range(PLAN_HORIZON_MONTHS - 1):
-        months.append(_next_month(months[-1]))
-    # Ein Planner je Stand (vorher/nachher) statt einem je Monat; die wiederkehrenden Ausgaben hängen nicht am Sparziel
-    # und werden für „nachher“ übernommen.
-    before_plan = SavingsPlanner(owner)
-    before_available = [available_for_month(owner, m, before_plan)[0] for m in months]
-    before_alert = plan_alert(owner, month, before_plan)
-
-    class _Rollback(Exception):
-        pass
-
-    try:
-        with transaction.atomic():
-            apply()
-            after_plan = SavingsPlanner(owner)
-            after_plan.recurring = before_plan.recurring
-            after_rows = [available_for_month(owner, m, after_plan) for m in months]
-            after_available = [row[0] for row in after_rows]
-            after_planned = [row[1] for row in after_rows]
-            after_alert = plan_alert(owner, month, after_plan)
-            raise _Rollback
-    except _Rollback:
-        pass
-
-    # Erster Monat (ab heute), in dem das verfügbare Budget nach der Änderung nicht reicht — und schlechter ist als vorher.
-    month_over = None
-    for m, before, after, planned in zip(months, before_available, after_available, after_planned):
-        if m != month and planned > 0:
-            continue  # Monate mit Sparrate meldet die Sparraten-Warnung
-        if after is not None and after < 0 and (before is None or after < before):
-            month_over = {'month': m.strftime('%Y-%m'), 'over': format(-after, '.2f')}
-            break
-    alert = None
-    if after_alert is not None and (
-        before_alert is None
-        or Decimal(after_alert['over']) > Decimal(before_alert['over'])
-        or after_alert['month'] < before_alert['month']
-    ):
-        alert = after_alert
-    return {'month_over': month_over, 'plan_alert': alert}

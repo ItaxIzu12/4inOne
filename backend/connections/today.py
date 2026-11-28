@@ -22,7 +22,7 @@ from django.db.models import Q, Sum
 from connections import link_suggestions, suggestions
 from connections.models import ObjectType
 from connections.registry import KINDS
-from finanzen.private_api import money, month_figures
+from finanzen.calculation import money, month_figures
 from finanzen.services import month_bounds
 from haushalt import services as haushalt_services
 from haushalt.models import ShoppingItem, Task as HouseholdTask

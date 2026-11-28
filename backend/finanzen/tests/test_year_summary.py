@@ -100,7 +100,7 @@ def test_a_planned_savings_rate_alone_is_no_activity(users):
 def test_savings_warnings_count_recurring_costs_like_the_summary(users):
     """Die Warn-Rechnung (available_for_month) und „Noch verfügbar“ (summary) ergeben für künftige Monate dasselbe —
     auch mit einer wiederkehrenden Ausgabe, die im Monat noch nicht gebucht ist."""
-    from finanzen.savings import available_for_month
+    from finanzen.calculation import available_for_month
     a, _, client = users
     today = timezone.localdate()
     this_month = today.replace(day=1)

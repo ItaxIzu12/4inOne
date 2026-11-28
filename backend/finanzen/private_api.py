@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Sum
+from django.db.models import Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import serializers, viewsets
@@ -13,12 +13,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .category_colors import UNCATEGORISED_COLOR, color_for_name
 from .models import Category, Transaction, MonthlyBudget, SavingsGoal, SavingsContribution
-from .savings import SavingsPlanner, _next_month, contribution_date, goal_change_warning, plan_alert
+from .calculation import ZERO, budget_categories, goal_change_warning, money, month_figures, plan_alert
+from .savings import SavingsPlanner, _next_month, contribution_date
 from .services import month_bounds
 from core.idempotency import idempotent
 from .throttling import FinanceSummaryRateThrottle
 
-ZERO = Decimal('0.00')
 # Grenzen gegen Tippfehler (eine Null zu viel, falsches Jahr) — wie im alten
 # Haushalts-Finanzmodell (finanzen/serializers.py _MAX_AMOUNT). Frontend:
 # private-finance-api.service.ts MAX_AMOUNT / bookingDateBounds.
@@ -38,9 +38,6 @@ def booking_date_bounds(today=None):
     return shift(-BOOKING_YEARS_BACK), shift(BOOKING_YEARS_AHEAD)
 
 MAX_AMOUNT_MESSAGES = {'max_value': 'Der Betrag darf höchstens 999.999,99 € betragen.'}
-
-def money(value):
-    return format(value or ZERO, '.2f')
 
 class CurrencyMixin(serializers.Serializer):
     # EUR-only V1 deliberately prevents adding incompatible currencies together.
@@ -442,126 +439,6 @@ class SetupCategoriesView(PrivateMixin, APIView):
                 if not Category.objects.filter(owner=request.user, name=name).exists():
                     Category.objects.create(owner=request.user, name=name, color=color_for_name(name))
         return Response(PrivateCategorySerializer(Category.objects.filter(owner=request.user).order_by('name'), many=True).data)
-
-def recurring_key(note: str, category_id) -> str:
-    """Dieselbe Zuordnung wie die Liste „Wiederkehrende Ausgaben“ im Frontend (finance-tabs.ts recurringItems):
-    gleiche Notiz (ohne Groß-/Kleinschreibung) und gleiche Kategorie."""
-    return f'{(note or "").strip().lower()}|{category_id or ""}'
-
-
-def recurring_planned(user, start, end, month_rows) -> list[dict]:
-    """Geplante wiederkehrende Ausgaben: was als „Kommt jeden Monat wieder“ markiert ist und in diesem Monat noch
-    NICHT gebucht wurde, wird als geplant vom Restbudget abgezogen — ohne eine Buchung anzulegen (Regel ≠ Instanz).
-
-    - Nur für den laufenden und künftige Monate; Vergangenes bleibt, wie es war.
-    - Es zählt die jüngste Buchung vor diesem Monat je Posten. Ist sie nicht (mehr) als wiederkehrend markiert,
-      endet die Vormerkung.
-    - Wird der Posten in diesem Monat gebucht (gleiche Notiz und Kategorie), ersetzt die Buchung die Vormerkung —
-      nie doppelt gezählt."""
-    if start < timezone.localdate().replace(day=1):
-        return []
-    earlier = Transaction.objects.filter(owner=user, type='EXPENSE', currency='EUR', datum__lt=start)
-    marked_rows = list(earlier.filter(recurring=True).values_list('description', 'category_id'))
-    marked = {recurring_key(note, cat) for note, cat in marked_rows}
-    if not marked:
-        return []
-    # Nur Buchungen derselben Kategorien laden (inkl. ohne Kategorie), dann je Posten die jüngste.
-    categories = {cat for _, cat in marked_rows if cat is not None}
-    candidates = earlier.filter(Q(category_id__in=categories) | Q(category__isnull=True)).only(
-        'description', 'category_id', 'datum', 'amount', 'recurring'
-    )
-    latest: dict[str, Transaction] = {}
-    for row in candidates:
-        key = recurring_key(row.description, row.category_id)
-        if key in marked and (key not in latest or (row.datum, row.pk) > (latest[key].datum, latest[key].pk)):
-            latest[key] = row
-    booked = {recurring_key(note, cat) for note, cat in month_rows.filter(type='EXPENSE').values_list('description', 'category_id')}
-    planned = []
-    for key, row in latest.items():
-        if row.recurring and key not in booked:
-            planned.append({'kind': 'RECURRING', 'key': key, 'id': None, 'source_id': row.pk,
-                            'title': row.description.strip() or 'Wiederkehrend', 'category': row.category_id,
-                            'amount': row.amount, 'date': _same_day_in(start, row.datum)})
-    planned.sort(key=lambda item: (-item['amount'], item['title']))
-    return planned
-
-
-def _same_day_in(month_start, source):
-    """Erwartetes Datum einer wiederkehrenden Ausgabe: derselbe Tag wie zuletzt, am Monatsende gekappt (31. → 30.).
-    Reines Datum — keine Uhrzeit, also keine Zeitzonenverschiebung."""
-    _, end = month_bounds(month_start)
-    last_day = (end - timedelta(days=1)).day
-    return month_start.replace(day=min(source.day, last_day))
-
-
-def month_figures(user, start, end, planner: SavingsPlanner | None = None) -> dict:
-    """Die Kennzahlen eines Monats der PRIVATEN Finanzen — eine Stelle für
-    die Finanzübersicht und „Heute“ (connections/today.py), damit beide nie
-    auseinanderlaufen. Restbudget = Monatsbudget − ausgegeben − geplant − Sparreservierungen; Einnahmen bleiben
-    separat. Geplant: siehe planned_expenses."""
-    rows = Transaction.objects.filter(owner=user, datum__gte=start, datum__lt=end, currency='EUR')
-    income = rows.filter(type='INCOME').aggregate(total=Sum('amount'))['total'] or ZERO
-    expense = rows.filter(type='EXPENSE').aggregate(total=Sum('amount'))['total'] or ZERO
-    budget = MonthlyBudget.for_month(user, start)
-    planner = planner or SavingsPlanner(user)  # mehrere Monate (Jahresstand): einmal laden, mehrfach rechnen
-    saved, saved_planned = planner.for_month(start)
-    planned_items = planned_expenses(user, start, end, rows)
-    planned = sum((item['amount'] for item in planned_items), ZERO)
-    # Geplant = Transaktionen mit Datum nach heute + wiederkehrende, im Monat noch nicht gebuchte Posten.
-    # Ausgegeben = bis heute gebuchte Ausgaben. Jede Ausgabe steht in genau EINEM der beiden Töpfe.
-    spent = expense - sum((i['amount'] for i in planned_items if i['kind'] == 'TRANSACTION'), ZERO)
-    available = budget.amount - spent - planned - saved if budget else None
-    return {'rows': rows, 'income': income, 'expense': expense, 'budget': budget, 'planner': planner,
-            'saved': saved, 'saved_planned': saved_planned, 'available': available,
-            'spent': spent, 'planned': planned, 'planned_items': planned_items}
-
-
-def planned_expenses(user, start, end, rows) -> list[dict]:
-    """Alle geplanten Ausgaben eines Monats, nach Datum: echte Transaktionen mit Datum nach heute (sie werden an
-    ihrem Datum ohne Zutun zu „ausgegeben“) und wiederkehrende Posten (recurring_planned, nur berechnet).
-
-    „Geplant“ ist bewusst NICHT „vorgemerkt/pending“: Das bleibt für echte, noch nicht verbuchte Bankumsätze frei."""
-    today = timezone.localdate()
-    dated = [
-        {'kind': 'TRANSACTION', 'key': recurring_key(t.description, t.category_id), 'id': t.pk, 'source_id': None,
-         'title': t.description.strip(), 'category': t.category_id, 'amount': t.amount, 'date': t.datum}
-        for t in rows.filter(type='EXPENSE', datum__gt=today).only('description', 'category_id', 'amount', 'datum')
-    ]
-    from core import registry
-
-    # Abgeleitete Planwerte aus der Connection Engine (angemeldet in connections/apps.py, core/registry.py ›
-    # PLANNED_EXPENSES): verbundene Verträge (CON-01) und Reisebudgets (R3) — nur berechnet, nie gebucht.
-    # Ein verbundener Vertrag ist die Quelle: er ersetzt eine gleichnamige wiederkehrende Planung (sonst doppelt).
-    derived = [source(user, start, end, rows) for source in registry.hooks(registry.PLANNED_EXPENSES)]
-    covered = {item['title'].strip().casefold() for replaces, items in derived if replaces for item in items}
-    recurring = [item for item in recurring_planned(user, start, end, rows) if item['title'].strip().casefold() not in covered]
-    items = dated + recurring + [item for _, part in derived for item in part]
-    items.sort(key=lambda i: (i['date'], i['title'].lower(), i['id'] or 0))
-    return items
-
-
-def budget_categories(user, figures) -> list[dict]:
-    """Kategorie-Budgets eines Monats, serverseitig: Limit, ausgegeben, geplant, verfügbar — eine Abfrage für die
-    Ausgaben, die geplanten Posten kommen aus month_figures (kein N+1)."""
-    categories = list(Category.objects.filter(owner=user, monthly_goal__gt=0).order_by('name'))
-    if not categories:
-        return []
-    today = timezone.localdate()
-    spent = dict(
-        figures['rows'].filter(type='EXPENSE', datum__lte=today).values('category_id')
-        .annotate(total=Sum('amount')).values_list('category_id', 'total')
-    )
-    planned: dict[int, Decimal] = {}
-    for item in figures['planned_items']:
-        planned[item['category']] = planned.get(item['category'], ZERO) + item['amount']
-    result = []
-    for category in categories:
-        s, p = spent.get(category.pk) or ZERO, planned.get(category.pk, ZERO)
-        result.append({'id': category.pk, 'name': category.name, 'color': category.color,
-                       'limit': money(category.monthly_goal), 'spent': money(s), 'planned': money(p),
-                       'available': money(category.monthly_goal - s - p)})
-    return result
-
 
 class PrivateYearSummaryView(PrivateMixin, APIView):
     throttle_classes = [FinanceSummaryRateThrottle]

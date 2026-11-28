@@ -455,7 +455,7 @@ def test_plan_calculation_is_bounded_and_fast_for_far_future_months(ctx):
 # Warnung, wenn Sparraten zusammen mehr reservieren als das Budget hergibt
 # ---------------------------------------------------------------------------
 
-from finanzen.savings import plan_alert
+from finanzen.calculation import plan_alert
 
 def _fund_savings(owner, start, amount='100', months=12):
     category, _ = Category.objects.get_or_create(owner=owner, name='Einnahmen zur Sparplanung')

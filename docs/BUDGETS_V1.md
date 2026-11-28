@@ -5,7 +5,7 @@ Stand: 07.10.2026. Gezieltes UX-Refactoring des bestehenden Screens, kein Neubau
 ## Analyse
 - `MonthlyBudget` hat Startmonat, `end_month` und `open_ended` — ein Budget gilt für mehrere Monate,
   es entstehen **keine** Datensätze pro Monat. Das gewinnende Budget eines Monats: `winningBudget()` / `MonthlyBudget.for_month`.
-- Formel (Backend `finanzen/private_api.py month_figures`): `available = budget − Ausgaben − gespart`; Einnahmen bleiben separat.
+- Formel (Backend `finanzen/calculation.py month_figures`, seit 28.11.2026 die einzige Rechenstelle, `docs/FINANZEN_V1.md` § 6): `available = budget − Ausgaben − gespart`; Einnahmen bleiben separat.
 - Ein Sparziel ohne Beitrag und ohne Sparrate bindet nichts. **Abweichung zur Vorgabe:** Ein aktives Ziel **mit monatlicher
   Sparrate** reserviert diese Rate bereits vorab (`saved_planned`, bestehende Funktion mit Warnung bei Überplanung). Das bleibt
   unverändert, wird aber getrennt ausgewiesen („für Sparraten eingeplant“), nie als Ausgabe.

@@ -100,7 +100,7 @@ Zukunft), zählt nur dieser Eintrag. Zuordnung: Notiz (ohne Groß-/Kleinschreibu
 Buchung vor dem Monat; Datum = derselbe Tag im Monat (am Monatsende gekappt). Ohne Monatsbudget bleibt `available`
 null (kein falsches „über Budget“), geplant wird trotzdem gezeigt. Server ist Quelle der Wahrheit: `summary.spent`,
 `summary.planned`, `summary.planned_items` (Art, Datum, Kategorie, Betrag) und `summary.budget_categories` (Limit,
-ausgegeben, geplant, verfügbar je Kategorie). Code: `finanzen/private_api.py` (`planned_expenses`,
+ausgegeben, geplant, verfügbar je Kategorie). Code: `finanzen/calculation.py` (seit 28.11.2026; `planned_expenses`,
 `recurring_planned`, `budget_categories`); die Demo spiegelt das in `finance-tabs.ts` (`plannedItems`).
 
 
@@ -127,3 +127,18 @@ dieselbe versionierte REST-Schnittstelle mit Fähigkeiten-Abfrage (`/v1/capabili
 Adapter (`integrations/ai`) mit den Providern `core` und `mock` (Entwicklung); keine eingebundenen Modelle oder
 OCR-Engines (auch Smart Scan nutzt den Core). Neue Fähigkeiten werden im Katalog `docs/AI_INTEGRATION.md` § 4.5
 beschrieben und als Erweiterung des gemeinsamen Core umgesetzt.
+
+## D21–D26 — Lumiknot Finance V1, Zielarchitektur (28.11.2026, vom Nutzer freigegeben)
+
+Begründungen, verworfene Alternativen und Formeln: `docs/FINANZEN_V1.md` § 6 und § 10.
+Umsetzung schrittweise nach `docs/FINANZEN_V1.md` § 12; jeder Schritt mit voller Testsuite.
+
+- **D21** Geplante Zahlungen werden aus Regeln, Verträgen und Reisen abgeleitet, nicht gespeichert; eine Buchung
+  referenziert ihr Vorkommen eindeutig (`rule`, `occurrence_date`).
+- **D22** Alle Finanzkennzahlen entstehen in einer Rechenstelle (`finanzen/calculation.py`, Financial Calculation
+  Standard); Backend und Demo werden gegen dieselben Referenzfälle getestet.
+- **D23** Erstattungen sind ein eigener Typ `REFUND` und wirken im Buchungsmonat der Erstattung.
+- **D24** Verträge bleiben im Haushaltsordner; Finanzen verknüpft sie über eine Zahlungsregel, ohne zweites
+  Vertragsmodell.
+- **D25** Der Sparstand wird aus Beiträgen und Entnahmen abgeleitet; `current_amount` ist nur noch Cache.
+- **D26** Belege sind ein eigenes Finanzmodell auf `core/files.py`, kein Fremdschlüssel in einen anderen Bereich.

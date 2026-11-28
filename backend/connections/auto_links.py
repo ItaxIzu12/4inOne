@@ -369,7 +369,7 @@ def _active(user, kind: str) -> dict[int, AutoLink]:
 
 
 def contract_planned(user, start: date, end: date, month_rows) -> list[dict]:
-    """CON-01 für finanzen.private_api.planned_expenses: aktive Verträge als „Geplant“ im Zahlungsmonat.
+    """CON-01 für finanzen.calculation.planned_expenses: aktive Verträge als „Geplant“ im Zahlungsmonat.
 
     - Nur laufender und künftige Monate (wie wiederkehrende Posten) → Preisänderungen wirken nur nach vorn (QA-02),
       Vergangenes und gebuchte Ausgaben bleiben unberührt (QA-03).
@@ -393,7 +393,7 @@ def contract_planned(user, start: date, end: date, month_rows) -> list[dict]:
 
 
 def trip_planned(user, start: date, end: date, month_rows) -> list[dict]:
-    """R3 für finanzen.private_api.planned_expenses: verbundene Reisen mit Budget als „Geplant“ im Abreisemonat.
+    """R3 für finanzen.calculation.planned_expenses: verbundene Reisen mit Budget als „Geplant“ im Abreisemonat.
 
     Wie bei Verträgen nur laufender und künftige Monate; eine Ausgabe mit dem Reisenamen als Notiz im selben Monat
     ersetzt den Planwert (nie doppelt). Reiseausgaben selbst (Reisen › Budget) werden nicht in Finanzen gebucht."""

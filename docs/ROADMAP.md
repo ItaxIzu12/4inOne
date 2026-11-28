@@ -44,6 +44,9 @@ Finish and test:
 - Decimal/currency handling;
 - privacy.
 
+Target architecture, Financial Calculation Standard and test matrix: `docs/FINANZEN_V1.md` (approved 28.11.2026);
+baseline analysis: `docs/audits/FINANZEN_V1_IST_SOLL_2026-11-28.md`.
+
 ## Phase 4 — Haushalt
 
 Finish and test:
