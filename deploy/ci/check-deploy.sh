@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 4inOne — Betriebsdateien prüfen, bevor sie auf einen Server kommen (docs/ARCHITECTURE.md § 10.3 B, 25.11.2026).
+# Lumiknot — Betriebsdateien prüfen, bevor sie auf einen Server kommen (docs/ARCHITECTURE.md § 10.3 B, 25.11.2026).
 #
 # Läuft in CI (.github/workflows/tests.yml › Job „deploy“) und lokal auf Linux mit Docker:
 #   deploy/ci/check-deploy.sh            # alles

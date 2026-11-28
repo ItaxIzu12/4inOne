@@ -64,6 +64,10 @@ for (const [key, area] of Object.entries(BRAND.areas)) {
     if (!styles.includes(`--${area.theme}-accent:`)) problems.push(`Registry ${key}: Token --${area.theme}-accent fehlt in styles.css`);
   }
 }
+// Neutrale Markenfarben: brand.config.ts (Logo-Dateien, Teilen-Bild) = Primitive in tokens.css (Oberfläche).
+for (const [name, value] of Object.entries(BRAND.neutrals)) {
+  same(`Neutralfarbe ${name} (tokens.css --lk-${name})`, value, new RegExp(`--lk-${name}: (#[0-9a-fA-F]{6})`).exec(tokens)?.[1]);
+}
 const routes = BRAND_SECTIONS.map((a) => a.route);
 if (new Set(routes).size !== routes.length || routes.includes('')) problems.push(`Registry: Routen leer oder doppelt (${routes.join(', ')})`);
 

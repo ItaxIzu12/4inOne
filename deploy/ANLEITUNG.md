@@ -137,6 +137,7 @@ DEBUG=False
 SECRET_KEY=                      # neu erzeugen, siehe Kommentar in der Datei — NIE den lokalen nehmen
 ALLOWED_HOSTS=4inone.de
 ADMIN_URL_PATH=                  # zufällig, z. B. python3 -c "import secrets; print(secrets.token_urlsafe(12))"
+# Django-Admin bleibt in Produktion aus (ADMIN_ENABLED nicht setzen) – Betrieb über das Admin-Panel mit Zwei-Faktor.
 
 DATABASE_URL=postgres://fourinone:PASSWORT@localhost:5432/fourinone
 REDIS_URL=redis://localhost:6379/0

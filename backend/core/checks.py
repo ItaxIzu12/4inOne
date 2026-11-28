@@ -26,4 +26,10 @@ def production_storage_and_limits(app_configs, **kwargs):
             hint='PRIVATE_MEDIA_ROOT auf ein dauerhaftes, gesichertes Volume außerhalb des Codes legen.',
             id='4inone.W002',
         ))
+    if getattr(settings, 'ADMIN_ENABLED', False):
+        problems.append(Warning(
+            'Der Django-Admin ist in Produktion eingeschaltet (Anmeldung nur mit Passwort).',
+            hint='ADMIN_ENABLED entfernen bzw. auf False setzen; für den Betrieb das Admin-Panel mit Zwei-Faktor nutzen.',
+            id='4inone.W003',
+        ))
     return problems

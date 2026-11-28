@@ -463,6 +463,10 @@ BETA_FEEDBACK_RETENTION_DAYS = env.int('BETA_FEEDBACK_RETENTION_DAYS', default=1
 # Standardziel automatisierter Scanner). Pfad kommt aus der Umgebung,
 # siehe config/urls.py.
 ADMIN_URL_PATH = env('ADMIN_URL_PATH', default='django-admin/')
+# Django-Admin meldet nur mit Passwort an (kein zweiter Faktor) – deshalb in Produktion standardmäßig AUS
+# (docs/audits/SECURITY_FOUNDATION_AUDIT.md, M1). Für Betrieb und Fehlersuche gibt es das eigene Admin-Panel mit
+# Zwei-Faktor-Pflicht. Nur bei Bedarf kurz ADMIN_ENABLED=True setzen und danach wieder entfernen.
+ADMIN_ENABLED = env.bool('ADMIN_ENABLED', default=DEBUG)
 
 # Security-Hardening für Produktion — nur aktiv wenn DEBUG=False
 # (ARCHITEKTUR.md §3.4). In lokaler Entwicklung mit DEBUG=True bewusst aus,

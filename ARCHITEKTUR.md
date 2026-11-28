@@ -263,7 +263,8 @@ Beide Werte immer live berechnet, nie zwischengespeichert. **Wichtige Konsequenz
 - 🔴 CSRF-Schutz, CORS ohne Wildcard.
 - 🔴 Content-Security-Policy konkret (`django-csp`).
 - 🔴 Django-Hardening: `DEBUG=False`, `ALLOWED_HOSTS`, `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `X_FRAME_OPTIONS='DENY'`.
-- 🔴 Django-Admin absichern: eigener Pfad, IP-Allowlist/VPN, eigenes MFA.
+- 🔴 Django-Admin absichern: eigener Pfad, IP-Allowlist/VPN, eigenes MFA. **Stand 28.11.2026:** eigener Pfad und in
+  Produktion standardmäßig aus (`ADMIN_ENABLED`); Betrieb über das Admin-Panel mit Zwei-Faktor-Pflicht.
 - 🔴 WAF/API-Gateway, Rate-Limiting auf allen schreibenden Endpunkten.
 - 🔴 Dependency-Scanning (`pip-audit`).
 - 🔴 Secrets nur über Umgebungsvariablen (`django-environ`).

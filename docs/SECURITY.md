@@ -139,3 +139,8 @@ Plan for:
 - security headers;
 - data export/deletion flows;
 - privacy review.
+
+## Prüfstand
+
+Letzte Grundlagenprüfung: `docs/audits/SECURITY_FOUNDATION_AUDIT.md` (28.11.2026) – Befunde nach Schwere, Maßnahmen,
+nicht geprüfte Bereiche. Schutzgeländer gegen Rückschritte: `backend/core/test_security_baseline.py`.

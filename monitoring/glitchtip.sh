@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GlitchTip (Fehler-Monitoring für 4inOne) lokal in Docker — eigener Ordner, getrennt von der App.
+# GlitchTip (Fehler-Monitoring für Lumiknot) lokal in Docker — eigener Ordner, getrennt von der App.
 #
 #   ./monitoring/glitchtip.sh init     Geheimnisse in monitoring/.env anlegen (fehlende Werte, nichts wird überschrieben)
 #   ./monitoring/glitchtip.sh up       starten und warten, bis es läuft → http://localhost:8001

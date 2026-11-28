@@ -30,9 +30,6 @@ from core.invitation_urls import invitation_urlpatterns, notification_urlpattern
 urlpatterns = [
     path('api/v1/onboarding/profile/', OnboardingProfileView.as_view(), name='onboarding-profile'),
     path('api/v1/onboarding/guide/', OnboardingGuideView.as_view(), name='onboarding-guide'),
-    # Pfad kommt aus ADMIN_URL_PATH (.env), NICHT hart als 'admin/' —
-    # siehe ARCHITEKTUR.md §3.4 (Standardziel automatisierter Scanner).
-    path(settings.ADMIN_URL_PATH, admin.site.urls),
     # API-Versionierung (ARCHITEKTUR.md, bisher offener Punkt): ALLE
     # bestehenden Endpunkte ziehen gemeinsam auf /api/v1/ um, nicht nur
     # Finanzen — sonst wäre core/auth dauerhaft unversioniert geblieben,
@@ -65,3 +62,8 @@ urlpatterns = [
     # einem neutralen Pfad statt /api/v1/finanzen/... gemountet.
     path('api/v1/onboarding/status/', OnboardingStatusView.as_view(), name='onboarding-status'),
 ]
+
+# Django-Admin nur, wenn ADMIN_ENABLED (Standard: nur in der Entwicklung, settings.py). Pfad aus ADMIN_URL_PATH (.env),
+# NICHT hart als 'admin/' — siehe ARCHITEKTUR.md §3.4 (Standardziel automatisierter Scanner).
+if settings.ADMIN_ENABLED:
+    urlpatterns.insert(0, path(settings.ADMIN_URL_PATH, admin.site.urls))
