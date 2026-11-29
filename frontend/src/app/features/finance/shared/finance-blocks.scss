@@ -184,9 +184,9 @@ h3 {
   min-width: 0;
   padding: 20px 22px;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--card-radius);
   background: var(--surface-card);
-  box-shadow: inset 0 1px 0 var(--finance-edge, transparent); // Finance Evergreen: feine helle Oberkante statt Schatten
+  box-shadow: var(--card-shadow);
 }
 .card-head {
   display: flex;

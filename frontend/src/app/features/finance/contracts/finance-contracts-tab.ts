@@ -15,6 +15,7 @@ import { formatMoneyInput, normalizeMoneyInput } from '../../../shared/ui/curren
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { Field } from '../../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
 import { FolderEntryDto, FolderEntryInput } from '../../household/data/household-api.service';
@@ -56,7 +57,7 @@ interface Draft {
 @Component({
   selector: 'app-finance-contracts-tab',
   standalone: true,
-  imports: [Card, Metric, SearchField, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, RouterLink],
+  imports: [Card, Metric, SearchField, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, RouterLink, AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './finance-contracts-tab.html',
   styleUrl: './finance-contracts-tab.scss',

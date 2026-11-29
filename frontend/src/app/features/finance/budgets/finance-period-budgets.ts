@@ -9,6 +9,7 @@ import { formatMoneyInput, normalizeMoneyInput } from '../../../shared/ui/curren
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { Field } from '../../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
 import { BudgetTrip, FinanceCategory, PeriodBudget, PeriodBudgetState, PrivateFinanceApi, euros } from '../data/private-finance-api.service';
@@ -36,7 +37,7 @@ interface Draft {
 @Component({
   selector: 'app-finance-period-budgets',
   standalone: true,
-  imports: [Card, ProgressMeter, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal],
+  imports: [Card, ProgressMeter, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card heading="Budgets mit eigenem Zeitraum" subtitle="Urlaub, Umzug, Projekt — läuft neben dem Monatsbudget, wird nie dazugezählt">
@@ -95,8 +96,8 @@ interface Draft {
     </app-card>
 
     <app-modal [open]="dialogOpen()" labelledBy="pb-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
+      <h2 modalHeading id="pb-dialog-title" class="pb__dialog-title">{{ editing() ? 'Budget bearbeiten' : 'Budget mit Zeitraum' }}</h2>
       <form class="pb__form" (submit)="$event.preventDefault(); save()" novalidate>
-        <h2 id="pb-dialog-title" class="pb__dialog-title">{{ editing() ? 'Budget bearbeiten' : 'Budget mit Zeitraum' }}</h2>
         <app-field label="Name" [error]="errors()['title'] ?? ''"><input [value]="draft().title" (input)="patch('title', $any($event.target).value)" maxlength="120" placeholder="z. B. Urlaub Juli" /></app-field>
         <app-field label="Betrag" [error]="errors()['amount'] ?? ''"><input inputmode="decimal" [value]="draft().amount" (input)="patch('amount', $any($event.target).value)" placeholder="0,00" /></app-field>
         <app-segmented [options]="sources" [value]="draft().source" (valueChange)="setSource($event)" label="Zuordnung" [fullWidth]="true" />
@@ -123,8 +124,8 @@ interface Draft {
         <div class="pb__foot">
           @if (editing()) { <button type="button" class="pb__btn pb__btn--danger" [disabled]="busy()" (click)="remove()">Löschen</button> }
           <span class="pb__spacer"></span>
-          <button type="button" class="pb__btn" (click)="dialogOpen.set(false)">Abbrechen</button>
-          <button type="submit" class="pb__btn pb__btn--primary" [disabled]="busy()">Speichern</button>
+          <button type="button" class="finance-modal-action pb__btn" (click)="dialogOpen.set(false)"><app-icon name="close" aria-hidden="true" />Abbrechen</button>
+          <button type="submit" class="finance-modal-action pb__btn pb__btn--primary" [disabled]="busy()"><app-icon name="check" aria-hidden="true" />Speichern</button>
         </div>
       </form>
     </app-modal>

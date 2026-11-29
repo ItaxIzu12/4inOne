@@ -32,6 +32,17 @@
 .modal-panel--flush {
   padding: 0;
 }
+/* Optionaler Kopf: Titel und Schließen bleiben über dem Scrollbereich. */
+.modal-heading {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 44px var(--space-3) 0;
+  overflow-wrap: anywhere;
+}
+.modal-heading:empty {
+  display: none;
+}
+
 /* Langer Inhalt scrollt hier (vorher: abgeschnitten, ließ sich gar nicht scrollen). Negativer Rand + Innenabstand,
    damit Fokusringe am Rand nicht abgeschnitten werden. Flush-Dialoge (Formulare) steuern ihr Scrollen selbst. */
 .modal-scroll {

@@ -1,140 +1,139 @@
-/* Geladen von finance-evergreen-theme.ts (ohne Kapselung, nur im Finanz-Chunk — nicht im Start-Bundle).
-   Finance Evergreen (freigegeben 29.11.2026, E1/E2/E5 — docs/BRAND_IDENTITY.md § 12, docs/SECTION_IDENTITY.md Ausnahme,
-   docs/DESIGN_SYSTEM.md › Finanzen › Finance Evergreen). Nur im Dunkelmodus und nur im Finanz-INHALT: die Seite
-   (main.finance-page) und die Finanz-Dialoge. Shell, Navigation und andere Bereiche bleiben beim globalen Dunkel.
-   Dieselben Token-Namen wie theme-dark.css, nur andere Werte — Komponenten ändern sich nicht. Flach: keine Verläufe,
-   kein Glas, kein Leuchten; Tiefe aus Flächenstufen und einer feinen hellen Oberkante (--finance-edge). */
+/* Finanzbereich und Finanzdialoge. Light und System verwenden dieselben Komponenten-Tokens. */
+:is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
+  --card-bg: var(--surface-card);
+  --card-border: var(--border-subtle);
+  --card-radius: 20px;
+  --dialog-radius: var(--card-radius);
+  --dialog-bg: var(--surface-elevated);
+  --field-bg: var(--surface-card);
+  --field-fg: var(--text-primary);
+  --field-placeholder: var(--text-secondary);
+  --field-border: var(--border-control);
+  --button-secondary-bg: var(--surface-card);
+  --button-secondary-bg-hover: var(--surface-hover);
+  --button-secondary-fg: var(--text-primary);
+  --button-secondary-border: var(--border-control);
+  --fin-panel-radius: 24px;
+  --fin-panel-bg: var(--finance-soft);
+  --fin-panel-shadow: var(--card-shadow);
+  --fin-stat-bg: var(--surface-card);
+}
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) :is(.finance-page, app-finance-editor, app-finance-import-dialog) {
+  :root:not([data-theme='light']) :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
     --surface-app: var(--lk-evergreen-900);
     --surface-background: var(--lk-evergreen-900);
-    --surface-card: var(--lk-evergreen-950);
-    --surface-elevated: var(--lk-evergreen-850);
+    --surface-card: var(--lk-evergreen-850);
+    --surface-elevated: var(--lk-evergreen-800);
     --surface-hover: var(--lk-evergreen-800);
     --surface-pressed: var(--lk-evergreen-800);
     --surface-sunken: var(--lk-evergreen-925);
+    --text-primary: var(--lk-night-50);
     --state-selected-bg: var(--lk-evergreen-800);
-    --text-secondary: var(--lk-evergreen-text-2);
-    --text-muted: var(--lk-evergreen-muted);
+    --text-secondary: color-mix(in srgb, var(--lk-evergreen-text-2) 80%, var(--text-primary));
+    --text-muted: color-mix(in srgb, var(--lk-evergreen-muted) 45%, var(--text-secondary));
     --border-subtle: rgb(193 214 195 / 0.12);
     --border-default: rgb(193 214 195 / 0.2);
     --border-strong: rgb(193 214 195 / 0.32);
-    --border-control: #6a806d; /* 4,7:1 auf Karte, 3,8:1 auf gehobener Fläche (WCAG 1.4.11) */
-    --accent: var(--lk-mint-400);
-    --accent-hover: var(--lk-mint-300);
-    --text-on-accent: var(--lk-mint-ink);
-    --text-link: var(--lk-mint-400);
-    --text-link-hover: var(--lk-mint-300);
-    --finance-accent: var(--lk-mint-400);
+    --border-control: color-mix(in srgb, var(--lk-evergreen-muted) 80%, var(--surface-elevated));
+    --accent: var(--lk-finance-ink-dark);
+    --accent-hover: color-mix(in srgb, var(--finance-accent) 82%, var(--text-primary));
+    --text-on-accent: var(--lk-evergreen-950);
+    --button-primary-bg: var(--finance-fill);
+    --button-primary-bg-hover: var(--accent-hover);
+    --button-primary-fg: var(--text-on-accent);
+    --area-accent: var(--finance-accent);
+    --text-link: var(--finance-accent);
+    --text-link-hover: color-mix(in srgb, var(--finance-accent) 82%, var(--text-primary));
+    --finance-accent: color-mix(in srgb, var(--lk-finance-ink-dark) 78%, var(--text-primary));
     --finance-soft: var(--lk-evergreen-800);
-    --finance-fill: var(--lk-mint-400);
-    --finance-on: var(--lk-mint-ink);
-    --area-accent: var(--lk-mint-400);
+    --finance-fill: var(--lk-finance-ink-dark);
+    --finance-on: var(--lk-evergreen-950);
     --area-soft: var(--lk-evergreen-800);
-    --area-fill: var(--lk-mint-400);
-    --area-on: var(--lk-mint-ink);
-    --success: var(--lk-mint-400);
-    --success-soft: rgb(127 254 139 / 0.12);
-    --error: var(--lk-finance-negative-dark);
-    --error-soft: rgb(255 107 120 / 0.14);
-    --finance-edge: rgb(255 255 255 / 0.06);
-    /* kein farbiges Leuchten: neutraler Schatten und ein Ring im Grundton trennen den Mint-Knopf von Mint-Flächen */
-    --mobile-action-shadow: 0 0 0 4px var(--lk-evergreen-900), 0 10px 24px rgb(0 0 0 / 0.5);
-    --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-    /* ältere Alias-Tokens (an :root ausgewertet) für Dialoge und Bausteine */
+    --area-fill: var(--lk-finance-ink-dark);
+    --area-on: var(--lk-evergreen-950);
+    --success: var(--lk-finance-ink-dark);
+    --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
+    --error: var(--lk-red-300);
+    --error-soft: color-mix(in srgb, var(--error) 14%, transparent);
+    --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 8px 24px rgb(0 0 0 / 0.24);
+    --mobile-action-shadow: 0 0 0 4px var(--surface-app), 0 8px 24px rgb(0 0 0 / 0.42);
+    --fin-panel-bg: linear-gradient(135deg,
+      color-mix(in srgb, var(--finance-accent) 20%, var(--surface-app)),
+      var(--surface-elevated) 46%, var(--surface-sunken));
+    --fin-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 36px rgb(0 0 0 / 0.30);
+    --fin-stat-bg: color-mix(in srgb, var(--surface-sunken) 80%, transparent);
+    --fin-red: var(--error);
     --color-card-white: var(--lk-evergreen-850);
     --surface: var(--lk-evergreen-950);
-    --accent-ink: var(--lk-mint-ink);
+    --accent-ink: var(--lk-evergreen-950);
     --mf-primary-shadow: none;
   }
-
-/* Kopfkarte (Stufe 2.2): Mint-Fläche mit dunkler Schrift; die Chips darauf wieder hell auf tiefem Evergreen */
-  :root:not([data-theme='light']) :is(.finance-page, app-finance-editor, app-finance-import-dialog) .fin-hero__top {
-  --fin-panel-bg: var(--lk-mint-400);
-  --text-primary: var(--lk-mint-ink);
-  --text-secondary: var(--lk-mint-ink-2);
-  --text-muted: var(--lk-mint-ink-2);
-  --text-link: var(--lk-mint-ink);
-  --text-link-hover: var(--lk-mint-ink);
-  --finance-accent: var(--lk-mint-ink);
-  --fin-red: var(--lk-mint-negative);
-  --border-subtle: rgb(4 33 11 / 0.2);
-  color: var(--text-primary);
-}
-  :root:not([data-theme='light']) :is(.finance-page, app-finance-editor, app-finance-import-dialog) .fin-hero__top .hero-stat {
-  --text-primary: var(--lk-night-50);
-  --text-secondary: var(--lk-evergreen-text-2);
-  --text-muted: var(--lk-evergreen-muted);
-  --finance-accent: var(--lk-mint-400);
-  --fin-red: var(--lk-finance-negative-dark);
-}
-  :root:not([data-theme='light']) .finance-page {
-    background: var(--surface-app);
-  }
 }
 
-:root[data-theme='dark'] :is(.finance-page, app-finance-editor, app-finance-import-dialog) {
+:root[data-theme='dark'] :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
   --surface-app: var(--lk-evergreen-900);
   --surface-background: var(--lk-evergreen-900);
-  --surface-card: var(--lk-evergreen-950);
-  --surface-elevated: var(--lk-evergreen-850);
+  --surface-card: var(--lk-evergreen-850);
+  --surface-elevated: var(--lk-evergreen-800);
   --surface-hover: var(--lk-evergreen-800);
   --surface-pressed: var(--lk-evergreen-800);
   --surface-sunken: var(--lk-evergreen-925);
+  --text-primary: var(--lk-night-50);
   --state-selected-bg: var(--lk-evergreen-800);
-  --text-secondary: var(--lk-evergreen-text-2);
-  --text-muted: var(--lk-evergreen-muted);
+  --text-secondary: color-mix(in srgb, var(--lk-evergreen-text-2) 80%, var(--text-primary));
+  --text-muted: color-mix(in srgb, var(--lk-evergreen-muted) 45%, var(--text-secondary));
   --border-subtle: rgb(193 214 195 / 0.12);
   --border-default: rgb(193 214 195 / 0.2);
   --border-strong: rgb(193 214 195 / 0.32);
-  --border-control: #6a806d;
-  --accent: var(--lk-mint-400);
-  --accent-hover: var(--lk-mint-300);
-  --text-on-accent: var(--lk-mint-ink);
-  --text-link: var(--lk-mint-400);
-  --text-link-hover: var(--lk-mint-300);
-  --finance-accent: var(--lk-mint-400);
+  --border-control: color-mix(in srgb, var(--lk-evergreen-muted) 80%, var(--surface-elevated));
+  --accent: var(--lk-finance-ink-dark);
+  --accent-hover: color-mix(in srgb, var(--finance-accent) 82%, var(--text-primary));
+  --text-on-accent: var(--lk-evergreen-950);
+  --button-primary-bg: var(--finance-fill);
+  --button-primary-bg-hover: var(--accent-hover);
+  --button-primary-fg: var(--text-on-accent);
+  --area-accent: var(--finance-accent);
+  --text-link: var(--finance-accent);
+  --text-link-hover: color-mix(in srgb, var(--finance-accent) 82%, var(--text-primary));
+  --finance-accent: color-mix(in srgb, var(--lk-finance-ink-dark) 78%, var(--text-primary));
   --finance-soft: var(--lk-evergreen-800);
-  --finance-fill: var(--lk-mint-400);
-  --finance-on: var(--lk-mint-ink);
-  --area-accent: var(--lk-mint-400);
+  --finance-fill: var(--lk-finance-ink-dark);
+  --finance-on: var(--lk-evergreen-950);
   --area-soft: var(--lk-evergreen-800);
-  --area-fill: var(--lk-mint-400);
-  --area-on: var(--lk-mint-ink);
-  --success: var(--lk-mint-400);
-  --success-soft: rgb(127 254 139 / 0.12);
-  --error: var(--lk-finance-negative-dark);
-  --error-soft: rgb(255 107 120 / 0.14);
-  --finance-edge: rgb(255 255 255 / 0.06);
-  --mobile-action-shadow: 0 0 0 4px var(--lk-evergreen-900), 0 10px 24px rgb(0 0 0 / 0.5);
-  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --area-fill: var(--lk-finance-ink-dark);
+  --area-on: var(--lk-evergreen-950);
+  --success: var(--lk-finance-ink-dark);
+  --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
+  --error: var(--lk-red-300);
+  --error-soft: color-mix(in srgb, var(--error) 14%, transparent);
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 8px 24px rgb(0 0 0 / 0.24);
+  --mobile-action-shadow: 0 0 0 4px var(--surface-app), 0 8px 24px rgb(0 0 0 / 0.42);
+  --fin-panel-bg: linear-gradient(135deg,
+    color-mix(in srgb, var(--finance-accent) 20%, var(--surface-app)),
+    var(--surface-elevated) 46%, var(--surface-sunken));
+  --fin-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 36px rgb(0 0 0 / 0.30);
+  --fin-stat-bg: color-mix(in srgb, var(--surface-sunken) 80%, transparent);
+  --fin-red: var(--error);
   --color-card-white: var(--lk-evergreen-850);
   --surface: var(--lk-evergreen-950);
-  --accent-ink: var(--lk-mint-ink);
+  --accent-ink: var(--lk-evergreen-950);
   --mf-primary-shadow: none;
 }
-:root[data-theme='dark'] .finance-page {
+
+.finance-page {
   background: var(--surface-app);
 }
 
-/* Kopfkarte (Stufe 2.2): Mint-Fläche mit dunkler Schrift; die Chips darauf wieder hell auf tiefem Evergreen */
-:root[data-theme='dark'] :is(.finance-page, app-finance-editor, app-finance-import-dialog) .fin-hero__top {
-  --fin-panel-bg: var(--lk-mint-400);
-  --text-primary: var(--lk-mint-ink);
-  --text-secondary: var(--lk-mint-ink-2);
-  --text-muted: var(--lk-mint-ink-2);
-  --text-link: var(--lk-mint-ink);
-  --text-link-hover: var(--lk-mint-ink);
-  --finance-accent: var(--lk-mint-ink);
-  --fin-red: var(--lk-mint-negative);
-  --border-subtle: rgb(4 33 11 / 0.2);
-  color: var(--text-primary);
+.finance-page .finance-modal-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
 }
-:root[data-theme='dark'] :is(.finance-page, app-finance-editor, app-finance-import-dialog) .fin-hero__top .hero-stat {
-  --text-primary: var(--lk-night-50);
-  --text-secondary: var(--lk-evergreen-text-2);
-  --text-muted: var(--lk-evergreen-muted);
-  --finance-accent: var(--lk-mint-400);
-  --fin-red: var(--lk-finance-negative-dark);
+
+.finance-page .finance-modal-action > app-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
 }

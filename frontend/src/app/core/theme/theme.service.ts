@@ -5,9 +5,10 @@ import { isPlatformBrowser } from '@angular/common';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 const KEY = '4io-darstellung';
+const DEFAULT_THEME: ThemeChoice = 'dark';
 
 /**
- * Darstellung (22.11.2026): System (Standard), Hell oder Dunkel. Die Wahl gilt je Gerät (Browser-Speicher, eine reine
+ * Darstellung: Dunkel (Standard), Hell oder System. Die Wahl gilt je Gerät (Browser-Speicher, eine reine
  * Anzeige-Bequemlichkeit) und wird als data-theme an <html> gesetzt; „System“ entfernt das Attribut, dann entscheidet
  * prefers-color-scheme (shared/styles/theme-dark.css).
  */
@@ -40,8 +41,7 @@ export class ThemeService {
   set(choice: ThemeChoice): void {
     this.choice.set(choice);
     try {
-      if (choice === 'system') localStorage.removeItem(KEY);
-      else localStorage.setItem(KEY, choice);
+      if (this.browser) localStorage.setItem(KEY, choice);
     } catch {
       /* ohne Speicher gilt die Wahl nur bis zum Neuladen */
     }
@@ -49,12 +49,12 @@ export class ThemeService {
   }
 
   private read(): ThemeChoice {
-    if (!this.browser) return 'system';
+    if (!this.browser) return DEFAULT_THEME;
     try {
       const value = localStorage.getItem(KEY);
-      return value === 'light' || value === 'dark' ? value : 'system';
+      return value === 'light' || value === 'dark' || value === 'system' ? value : DEFAULT_THEME;
     } catch {
-      return 'system';
+      return DEFAULT_THEME;
     }
   }
 

@@ -30,7 +30,7 @@ import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 // Bisherige Exporte bleiben über diese Datei erreichbar
 export type { FinanceTab, ListRow, TransactionKind } from './finance-context';
-const FINANCE_TABS: { key: FinanceTab; label: string; short?: string; icon: IconName }[] = [
+const FINANCE_TABS: readonly { key: FinanceTab; label: string; short?: string; icon: IconName }[] = [
   { key: 'overview', label: 'Übersicht', icon: 'home' },
   { key: 'transactions', label: 'Transaktionen', icon: 'list' },
   { key: 'contracts', label: 'Verträge & Abos', short: 'Verträge', icon: 'file-text' },
@@ -118,6 +118,7 @@ export class PrivateFinance {
     if (this.section() === 'income') this.form.controls.type.setValue('INCOME');
   }
   readonly tabs = FINANCE_TABS;
+  readonly activeTab = computed(() => this.tabs.find(({ key }) => key === this.tab())!);
   /** Der gemeinsame Dialog (editor/finance-editor) — open() setzt dort den Verbindungs-Baustein zurück. */
   private readonly editorDialog = viewChild(FinanceEditor);
   private readonly contractsTab = viewChild(FinanceContractsTab);

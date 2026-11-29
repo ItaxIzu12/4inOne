@@ -1167,6 +1167,20 @@ Hellmodus: Struktur gleich (gefüllte Kopfkarte, Pillen, Zeilenkarten), Text-Akz
 Mint nur als Fläche mit Schrift `#04210B`, nie als Text (1,28 : 1 auf Weiß). Radien bleiben 8 · 12 · 16.
 Richtungsblatt: `docs/audits/finanzen-frontend-2026-11-29/richtung-evergreen-iphone.jpg`.
 
+**Aktueller Stand (29.11.2026):** Die vorstehende Tabelle dokumentiert die ursprüngliche Freigabe.
+Die Finanz-Komponententokens verwenden im Dunkelmodus den bestehenden Textakzent `--lk-finance-ink-dark`
+für Aktionen, Links und Fortschritt. Die Kopfkarte nutzt einen Verlauf innerhalb der dunklen Waldgrünflächen
+mit heller Schrift, einer feinen Oberkante und neutralem Schatten. Inhaltskarten verwenden die gehobene
+Evergreen-Fläche, neutralen Schatten und 20 px Radius. Die Kopfkarte hat 24 px Radius. Im Hellmodus bleibt
+die Kopfkarte flach getönt. Die Radien gelten in beiden Modi.
+
+Der Finanz-Reiterkopf ist eine gemeinsame Kartenfläche. Titel, Symbol, Kurzbeschreibung und Hauptaktion folgen
+der Ansicht. Der gewählte Reiter hat eine eigene Fläche und eine sichtbare Unterkante. Finanzdialoge verwenden
+für Text, Eingabefelder und Aktionen die lokalen semantischen Tokens. Fußaktionen „Abbrechen“ und „Speichern“
+zeigen Kreuz und Haken aus der gemeinsamen Symbolfamilie. In Dialogen mit eigenem Formular projiziert
+`app-modal` den Titel über `modalHeading` oberhalb des Scrollbereichs. Titel und Schließen-Kreuz
+bleiben beim Scrollen sichtbar.
+
 ## Haushalt
 
 Can feel warm and friendly, but tasks/information stay primary.
@@ -1606,7 +1620,8 @@ Handy zwei). Darunter Tagesliste und die einzelne Kontextkarte. Dadurch bleiben 
 
 - **Dritte Runde (22.11.2026):**
   - Dunkelmodus: `shared/styles/theme-dark.css` (in `angular.json › styles`), `core/theme/theme.service.ts` (`ThemeService`, Wahl in
-    `localStorage › 4io-darstellung`, `data-theme` an `<html>`, Routen mit `data.theme = 'light'` bleiben hell),
+    `localStorage › 4io-darstellung`, `data-theme` an `<html>`, Routen mit `data.theme = 'light'` bleiben hell.
+    Seit 29.11.2026 ist Dunkel der Standard ohne gespeicherte Wahl. Alle drei Optionen werden explizit gespeichert),
     Einstellungen-Gruppe `#darstellung` (`.settings-theme`, `.settings-theme__option`). Neue Tokens: `--text-link`,
     `--text-link-hover`, `--chart-red|blue|amber|green` (+ `-soft`), `--chart-track`; `:root { color-scheme: light }` als
     Grundlage für `light-dark()`. Bereiche: `--accent` = `--*-fill` (Flächen), `--text-link` = `--*-accent` (Text).

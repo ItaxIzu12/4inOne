@@ -1,7 +1,4 @@
 @use '../../shared/styles/domain-layout' as domain;
-// Finanzen nach Entwurf: fünf Reiter (Übersicht, Ausgaben, Einnahmen, Budgets,
-// Sparziele) mit Kennzahlen-Karten, Diagrammen und ruhigen Listen. Grün ist die
-// Bereichsfarbe; Ausgaben rot, Gespartes blau — immer zusätzlich mit Text.
 :host {
   display: block;
   // Finanzen sind zahlenlastig: überall gleich breite Ziffern, damit Beträge sauber untereinander stehen.
@@ -50,17 +47,21 @@
 .tab-label--short {
   display: none;
 }
-.tabs button:hover {
-  color: var(--text-link-hover);
+.tabs button {
+  color: var(--text-secondary);
 }
-.tabs [aria-selected='true'] {
-  border-bottom-color: var(--text-link);
-  color: var(--text-link-hover);
-  font-weight: 600;
+.tabs button:hover,
+.tabs button[aria-selected='true'] {
+  background: var(--state-selected-bg);
+  color: var(--text-primary);
 }
-// Monat: rechts neben den Reitern.
-.domain-sticky {
-  position: relative;
+.tabs button[aria-selected='true'] {
+  border-bottom-color: var(--finance-accent);
+  font-weight: var(--fw-bold);
+}
+.tabs button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -3px;
 }
 // ---------- Allgemeine Bausteine ----------
 .alert-note {
@@ -92,34 +93,25 @@
     padding: 24px 20px 40px;
   }}
 @include domain.layout;
-// Kopf ohne Karte wie im Haushalt: Titel und Reiter liegen direkt auf der Seite.
+// Titel, Hauptaktion und Reiter bilden in allen Finanzansichten denselben Kopf.
 .domain-sticky {
-  border-color: transparent;
-  background: transparent;
-  padding: 0;
-  margin-bottom: 16px;
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  margin-bottom: var(--space-4);
+}
+.domain-heading h1 {
+  color: var(--text-primary);
+}
+.domain-heading .finance-intro {
+  margin-bottom: 0;
 }
 @media (max-width: 760px) {
-  .domain-sticky {
-    padding: 10px 10px 0;
-    margin-bottom: 12px;
-  }
-  .overview-intro {
-    display: none;
-  }
-  .wallet {
-    width: 44px;
-    height: 44px;
+  .domain-heading .finance-intro {
+    font-size: var(--fs-meta);
   }
   .tabs {
-    border: 1px solid light-dark(#dcece3, #37443c);
-    background: light-dark(#f7fcf9, #213629);
-  }
-  // UX-Audit 29.11.: Reiter dürfen nie unter ihre Textbreite schrumpfen (sonst lagen „Transaktionen“ und
-  // „Verträge & Abos“ übereinander) — darum „Verträge“ als Kurzform. Ab 414 px passen alle fünf; darunter ist die
-  // Leiste wischbar und der gewählte Reiter wird hineingescrollt (Kopf und Leiste bleiben wie in allen Bereichen).
-  .tabs {
-    gap: 0;
+    border: 1px solid var(--border-default);
+    background: var(--surface-sunken);
   }
   .tab-label--full {
     display: none;
@@ -129,23 +121,19 @@
   }
   .tabs button {
     flex: 1 0 auto;
+    justify-content: center;
     min-width: max-content;
     margin-bottom: 0;
     padding: 0 4px;
     border-bottom: 0;
     font-size: var(--fs-meta);
   }
-  .tabs [aria-selected='true'] {
-    background: light-dark(#e3f5e9, #203728);
+  .tabs button[aria-selected='true'] {
+    box-shadow: inset 0 -2px 0 var(--finance-accent);
   }
-  // Wie Organisation: auf dem Handy nur Text, damit fünf Reiter ohne Scrollen passen.
-  .tabs button {
-    justify-content: center;
-  }}
-
-// Reiter auf Tablet-Breite (761–1000 px): ohne Symbole, damit alle vier Reiter in die Zeile passen
-// (sonst wurde „Sparziele“ abgeschnitten und die Leiste scrollte unsichtbar seitlich)
+}
 @media (min-width: 761px) and (max-width: 1000px) {
   .tabs button {
     padding: 0 12px;
-  }}
+  }
+}

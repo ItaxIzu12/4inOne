@@ -10,6 +10,7 @@ import { normalizeMoneyInput } from '../../../shared/ui/currency/money-input';
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { Field } from '../../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
 import { GoalBooking, GoalBookingKind, PrivateFinanceApi, SavingsGoal, euros } from '../data/private-finance-api.service';
@@ -31,7 +32,7 @@ const STATUS: Record<SavingsGoal['status'], { text: string; tone: StatusTone }> 
 @Component({
   selector: 'app-finance-goal-ledger',
   standalone: true,
-  imports: [Card, Metric, ProgressMeter, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal],
+  imports: [Card, Metric, ProgressMeter, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card heading="Sparbuch" subtitle="Was du wirklich zurückgelegt hast — Beiträge, Entnahmen und Korrekturen als Vermerk">
@@ -97,8 +98,8 @@ const STATUS: Record<SavingsGoal['status'], { text: string; tone: StatusTone }> 
     </app-card>
 
     <app-modal [open]="dialogOpen()" labelledBy="gl-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
+      <h2 modalHeading id="gl-dialog-title" class="gl__title">{{ selected()?.title }}</h2>
       <form class="gl__form" (submit)="$event.preventDefault(); save()" novalidate>
-        <h2 id="gl-dialog-title" class="gl__title">{{ selected()?.title }}</h2>
         <app-segmented [options]="kinds" [(value)]="kind" label="Art der Buchung" [fullWidth]="true" />
         @if (kind() === 'CORRECTION') {
           <app-segmented [options]="directions" [(value)]="direction" label="Richtung der Korrektur" [fullWidth]="true" />
@@ -110,8 +111,8 @@ const STATUS: Record<SavingsGoal['status'], { text: string; tone: StatusTone }> 
         @if (errors()['form']) { <p class="gl__error" role="alert">{{ errors()['form'] }}</p> }
         <div class="gl__foot">
           <span class="gl__spacer"></span>
-          <button type="button" class="gl__btn" (click)="dialogOpen.set(false)">Abbrechen</button>
-          <button type="submit" class="gl__btn gl__btn--primary" [disabled]="busy()">Speichern</button>
+          <button type="button" class="finance-modal-action gl__btn" (click)="dialogOpen.set(false)"><app-icon name="close" aria-hidden="true" />Abbrechen</button>
+          <button type="submit" class="finance-modal-action gl__btn gl__btn--primary" [disabled]="busy()"><app-icon name="check" aria-hidden="true" />Speichern</button>
         </div>
       </form>
     </app-modal>

@@ -24,6 +24,21 @@ async function axe(page: Page) {
 const euro = (text: string | null) => Number((text ?? '').replace(/[^\d,−-]/g, '').replace('−', '-').replace(',', '.'));
 const figure = (page: Page, label: string) => page.locator('app-finance-month-figures app-metric').filter({ hasText: label }).locator('.metric__value');
 
+test('Finanzen startet dunkel und respektiert die gewählte Systemdarstellung', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(URL);
+  await expect(page.getByRole('heading', { name: 'Monat in Zahlen' })).toBeVisible();
+  const root = page.locator('html');
+  const budgetCard = page.locator('.ov-hero .fin-hero__top');
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(budgetCard).toHaveCSS('background-image', /^linear-gradient/);
+
+  await page.evaluate(() => localStorage.setItem('4io-darstellung', 'system'));
+  await page.reload();
+  await expect(root).not.toHaveAttribute('data-theme', /.+/);
+  await expect(budgetCard).toHaveCSS('background-image', 'none');
+});
+
 test('zeigt Überschuss, Sparquote, Reserviertes, Unverplantes, Entwicklung und Anstehendes ohne Kontostand', async ({ page }) => {
   await setup(page);
   for (const label of ['Überschuss', 'Sparquote', 'Für Sparziele reserviert', 'Unverplant']) await expect(figure(page, label)).toBeVisible();

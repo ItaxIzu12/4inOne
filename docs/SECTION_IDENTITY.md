@@ -46,8 +46,9 @@ Bewegung.
 
 **Ausnahme Finance Evergreen (freigegeben 29.11.2026, `docs/BRAND_IDENTITY.md` § 12):** Im Dunkelmodus darf der
 Finanz-**Inhalt** eigene grünstichige Flächen und Haarlinien tragen (Werte in `docs/DESIGN_SYSTEM.md` › Finanzen ›
-Finance Evergreen). Shell, Navigation, Schriften, Radien, Fokus und Bausteine bleiben gemeinsam. Kein anderer Bereich
-leitet daraus eigene Flächen ab.
+Finance Evergreen). Finanzkarten nutzen eigene Komponentenradien, im Dunkelmodus zusätzlich dezente Schatten und
+einen Waldgrünverlauf in der Kopfkarte. Shell, Navigation, Schriften, Fokus und Bausteine bleiben gemeinsam. Kein
+anderer Bereich leitet daraus eigene Flächen ab.
 
 ## Logo im Bereich
 

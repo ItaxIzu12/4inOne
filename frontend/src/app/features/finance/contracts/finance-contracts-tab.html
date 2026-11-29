@@ -98,8 +98,8 @@
 }
 
 <app-modal [open]="dialogOpen()" labelledBy="ct-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
+  <h2 modalHeading id="ct-dialog-title" class="ct-form__title">{{ editing() ? 'Vertrag bearbeiten' : 'Vertrag hinzufügen' }}</h2>
   <form class="ct-form" (submit)="$event.preventDefault(); save()" novalidate>
-    <h2 id="ct-dialog-title" class="ct-form__title">{{ editing() ? 'Vertrag bearbeiten' : 'Vertrag hinzufügen' }}</h2>
     <app-field label="Name" [error]="errors()['name'] ?? ''"><input [value]="draft().name" (input)="patch('name', $any($event.target).value)" maxlength="120" placeholder="z. B. Internet" /></app-field>
     <div class="ct-two">
       <app-field label="Anbieter" [optional]="true"><input [value]="draft().provider" (input)="patch('provider', $any($event.target).value)" maxlength="120" /></app-field>
@@ -129,8 +129,8 @@
     <div class="ct-form__foot">
       @if (editing()) { <button type="button" class="ct-btn ct-btn--danger" [disabled]="busy()" (click)="remove()">Löschen</button> }
       <span class="ct-spacer"></span>
-      <button type="button" class="ct-btn" (click)="dialogOpen.set(false)">Abbrechen</button>
-      <button type="submit" class="ct-btn ct-btn--primary" [disabled]="busy()">Speichern</button>
+      <button type="button" class="finance-modal-action ct-btn" (click)="dialogOpen.set(false)"><app-icon name="close" aria-hidden="true" />Abbrechen</button>
+      <button type="submit" class="finance-modal-action ct-btn ct-btn--primary" [disabled]="busy()"><app-icon name="check" aria-hidden="true" />Speichern</button>
     </div>
   </form>
 </app-modal>

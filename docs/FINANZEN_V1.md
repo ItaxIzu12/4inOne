@@ -11,6 +11,10 @@ freigegeben (`AGENTS.md` § 1).
 
 ---
 
+Der Seitenkopf zeigt den gewählten Finanzreiter. Bearbeitungsdialoge verwenden Kreuz und Haken für Abbrechen und Speichern. Titel und Schließen-Kreuz bleiben beim Scrollen sichtbar.
+
+Die visuelle Gestaltung der Finanzansichten ist in `DESIGN_SYSTEM.md` unter „Finance Evergreen“ beschrieben.
+
 ## 1. Grundsätze
 
 1. **Weiterbauen statt neu bauen.** Bestehende Modelle (`Transaction`, `Category`, `MonthlyBudget`, `SavingsGoal`,
