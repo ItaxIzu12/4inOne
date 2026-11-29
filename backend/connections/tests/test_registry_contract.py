@@ -18,7 +18,7 @@ from rest_framework.test import APIClient
 from connections.models import ObjectType
 from connections.registry import ALLOWED_PAIRS, KINDS
 from core.models import Household, HouseholdMembership
-from finanzen.models import SavingsGoal
+from finanzen.models import PaymentRule, SavingsGoal, Transaction
 from haushalt.models import FolderEntry, Task as HouseholdTask
 from organisation.models import PersonalEvent, PersonalTask
 from reisen.models import Trip, TripParticipant
@@ -34,6 +34,8 @@ DOMAIN_DETAIL_URL = {
     ObjectType.TRIP: '/api/v1/reisen/trips/{pk}/',
     ObjectType.DEVICE: '/api/v1/haushalt/ordner/{pk}/',
     ObjectType.CONTRACT: '/api/v1/haushalt/ordner/{pk}/',
+    ObjectType.TRANSACTION: '/api/v1/finanzen/private/transactions/{pk}/',
+    ObjectType.PAYMENT_RULE: '/api/v1/finanzen/private/rules/{pk}/',
 }
 
 
@@ -69,6 +71,9 @@ def _make(kind, people):
         ObjectType.CONTRACT: lambda: FolderEntry.objects.create(
             household=people['home'], kind=FolderEntry.Kind.CONTRACT, name='Internet', provider='Vodafone'
         ),
+        ObjectType.TRANSACTION: lambda: Transaction.objects.create(owner=owner, amount=Decimal('12.00'), description='Bahn'),
+        ObjectType.PAYMENT_RULE: lambda: PaymentRule.objects.create(owner=owner, title='Miete', amount=Decimal('800'),
+                                                                    anchor_date=timezone.localdate()),
     }[kind]()
 
 

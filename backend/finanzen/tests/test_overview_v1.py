@@ -132,3 +132,36 @@ def test_s7_other_people_never_count(s):
     Transaction.objects.create(owner=ben, type='EXPENSE', amount=Decimal('5555'), datum=s['first'])
     o = _overview(s)[1]
     assert o['surplus'] == '0.00' and all(t['income'] == '0.00' for t in o['trend'])
+
+
+RANGE = '/api/v1/finanzen/private/summary/range/'
+
+
+def test_s8_range_figures_for_a_week_keep_actual_and_planned_apart(s):
+    today = s['today']
+    start, end = today - timedelta(days=3), today + timedelta(days=3)
+    _tx(s, '1000.00', 'INCOME', day=today - timedelta(days=1), category=s['job'])
+    _tx(s, '200.00', day=today)
+    _tx(s, '50.00', 'REFUND', day=today)
+    _tx(s, '80.00', day=today + timedelta(days=2))  # geplant
+    _tx(s, '999.00', day=today - timedelta(days=10))  # außerhalb
+    PaymentRule.objects.create(owner=s['anna'], title='Abo', amount=Decimal('12.00'), anchor_date=today + timedelta(days=1), frequency='ONCE')
+    goal = SavingsGoal.objects.create(owner=s['anna'], title='Puffer', target_amount=Decimal('900'))
+    SavingsContribution.objects.create(owner=s['anna'], goal=goal, amount=Decimal('100'), date=today, kind='CONTRIBUTION')
+    r = s['c'].get(RANGE, {'from': start.isoformat(), 'to': end.isoformat()})
+    assert r.status_code == 200, r.data
+    d = r.data
+    assert (d['income'], d['actual_expenses'], d['refunds'], d['surplus']) == ('1000.00', '150.00', '50.00', '850.00')
+    assert d['saved_actual'] == '100.00' and d['savings_rate'] == 10
+    assert d['planned'] == '92.00' and [i['kind'] for i in d['planned_items']] == ['RULE', 'TRANSACTION']
+
+
+def test_s9_range_validation_and_privacy(s):
+    today = s['today'].isoformat()
+    for bad in ({}, {'from': today}, {'from': today, 'to': (s['today'] - timedelta(days=1)).isoformat()},
+                {'from': today, 'to': (s['today'] + timedelta(days=400)).isoformat()}, {'from': '2027-13-01', 'to': today}):
+        assert s['c'].get(RANGE, bad).status_code == 400, bad
+    ben = get_user_model().objects.create_user(username='ben@example.com', email='ben@example.com', password='irrelevant-1A')
+    Transaction.objects.create(owner=ben, type='INCOME', amount=Decimal('5000'), datum=s['today'])
+    assert s['c'].get(RANGE, {'from': today, 'to': today}).data['income'] == '0.00'
+    assert APIClient().get(RANGE, {'from': today, 'to': today}).status_code in (401, 403)

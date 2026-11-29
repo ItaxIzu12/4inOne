@@ -123,6 +123,7 @@ Abstand — nie nur über Farbe.
   an `--accent`), Regeln für Vorschau und Demo `auto-link-rules.ts`, Demo `demo-auto-links-api.ts`.
   `features/organization/org-household-tasks.*` (`app-org-household-tasks`, `.hh__*`, Schalter an `--household-fill`).
   Abgeleitete Kalendereinträge = `PersonalEvent` mit `derived` (negative ID, `calendar_color: slate`, nur lesbar).
+- Finance V1 (29.11.2026): `app-auto-links sourceType="PAYMENT_RULE"` im Dialog der wiederkehrenden Zahlung (Commit nach dem Speichern wie beim Sparziel), `app-connections objectType="TRANSACTION" heading="Gehört zu"` im Transaktionsdialog (nur bestehende Einträge). Neue Objektarten `TRANSACTION`/`PAYMENT_RULE` mit Symbol `finance` in `KIND`/`ICON`; keine neuen Bausteine oder Tokens.
 - `shared/ui/save-feedback` (01.11.2026): `.toast[data-tone]` (`success|warning|error`, sonst aus dem Text: `feedbackTone`),
   Dauer `feedbackDuration` (5–9 s), Pause bei `mouseenter`/`focusin`, Eingaben `message`, `tone`, `stamp` (gleiche Meldung
   neu starten), Ausgabe `dismissed`. Seiten setzen keinen eigenen Timer mehr. Live-Region `role=status` bleibt im DOM.
@@ -234,7 +235,8 @@ und echtem Inhalt** (Kopfkarte → Monat in Zahlen | Entwicklung → Transaktion
 keine beliebige Kachelwand (AGENTS § 6). Jede Kennzahl steht genau einmal: Einnahmen/Ausgaben/Gespart in der
 Kopfkarte, Überschuss/Sparquote/Reserviertes/Unverplantes in „Monat in Zahlen“. Das Säulendiagramm beantwortet eine
 Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden“ ersetzt Beträge durch „••• €“ statt sie
-zu verwischen (Bildschirmleser lesen sonst weiter vor). Keine neuen Tokens.
+zu verwischen (Bildschirmleser lesen sonst weiter vor). Ausbau 29.11.2026: Raster `.ov-grid` mit `grid-template-areas`
+(3/2/1 Spalten), Karten reagieren mit Container-Queries auf ihre eigene Breite statt auf das Fenster. Keine neuen Tokens.
 
 ### Referenz und Migrationsstand
 

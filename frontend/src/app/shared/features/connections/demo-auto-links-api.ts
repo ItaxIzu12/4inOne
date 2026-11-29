@@ -3,6 +3,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { HAUSHALT_DATA_PROVIDER } from '../../../features/household/data/household-data-provider';
 import { FolderEntryDto } from '../../../features/household/data/household-api.service';
 import { PrivateFinanceApi } from '../../../features/finance/data/private-finance-api.service';
+import { ConnectionsApi } from './connections-api.service';
 import { ReisenApi } from '../../../features/travel/data/travel-api.service';
 import { TRANSPORT_LABELS } from '../../../features/travel/shared/travel-logic';
 
@@ -41,6 +42,7 @@ const KINDS_FOR: Record<AutoSourceType, AutoKind[]> = {
   DEVICE: ['DEVICE_MAINTENANCE'],
   TRIP: ['TRIP_CALENDAR', 'TRIP_ITINERARY', 'TRIP_FINANCE'],
   SAVINGS_GOAL: ['SAVINGS_REMINDER'],
+  PAYMENT_RULE: ['PAYMENT_CALENDAR'],
   HOUSEHOLD: ['HOUSEHOLD_TASKS'],
 };
 const LABEL: Record<AutoKind, string> = {
@@ -52,7 +54,11 @@ const LABEL: Record<AutoKind, string> = {
   TRIP_FINANCE: 'Reisebudget in Finanzen planen',
   SAVINGS_REMINDER: 'Sparziel-Erinnerung',
   HOUSEHOLD_TASKS: 'Haushaltsaufgaben in Organisation',
+  PAYMENT_CALENDAR: 'Zahlungstermine im Kalender',
 };
+function isoDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 /** Der Demo-Haushalt (wie core/household/demo-household-api.service.ts). */
 export const DEMO_HOUSEHOLD_ID = 1;
 
@@ -93,6 +99,38 @@ export class DemoAutoLinksApi {
     const d = new Date();
     return this.sync(this.injector.get(PrivateFinanceApi).goals(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`), []);
   }
+  private finance() {
+    return this.injector.get(PrivateFinanceApi);
+  }
+  /** Wie backend payment_next_day: nächster offener Tag einer Regel oder ein Grund. */
+  private paymentNext(source: string): AutoPreview | null {
+    const rule = this.sync(this.finance().rules(), []).find((r) => String(r.id) === source);
+    if (!rule) return null;
+    if (!rule.active) return { preview: '', problem: 'Die wiederkehrende Zahlung ist pausiert.' };
+    const today = isoDay(new Date());
+    const until = new Date();
+    until.setDate(until.getDate() + 400);
+    const next = this.sync(this.finance().occurrences(today, isoDay(until)), [])
+      .find((o) => o.rule === rule.id && (o.status === 'planned' || o.status === 'due'));
+    if (!next) return { preview: '', problem: 'Es steht keine Zahlung mehr an (Ende erreicht oder Vertrag beendet).' };
+    return {
+      preview: `Organisation › Kalender: „Zahlung: ${rule.title}“ an jedem Fälligkeitstag, nächster am ${deDate(next.date)} — nur ein Hinweis, gebucht wird erst beim Bestätigen in Finanzen.`,
+      problem: '',
+    };
+  }
+  /** Wie backend linked_trip_spending: verknüpfte Ausgaben minus Erstattungen, nie unter 0. */
+  private linkedTripSpending(tripId: string): number {
+    const linked = this.sync(this.injector.get(ConnectionsApi).summary('TRIP', [tripId]), {} as Record<string, { type: string; id: number | string }[]>)[tripId] ?? [];
+    const ids = new Set(linked.filter((o) => o.type === 'TRANSACTION').map((o) => String(o.id)));
+    if (!ids.size) return 0;
+    let total = 0;
+    for (const tx of this.sync(this.finance().transactions(), [])) {
+      if (!ids.has(String(tx.id))) continue;
+      if (tx.type === 'EXPENSE') total += Number(tx.amount);
+      else if (tx.type === 'REFUND') total -= Number(tx.amount);
+    }
+    return Math.max(0, total);
+  }
   private facts(e: FolderEntryDto): ContractFacts {
     return {
       name: e.name, cost: e.cost ?? null, billing_cycle: e.billing_cycle ?? 'MONTHLY', start_date: e.start_date ?? null,
@@ -130,6 +168,8 @@ export class DemoAutoLinksApi {
       }
       case 'HOUSEHOLD_TASKS':
         return source === String(DEMO_HOUSEHOLD_ID) ? HOUSEHOLD_TASKS_PREVIEW : null;
+      case 'PAYMENT_CALENDAR':
+        return this.paymentNext(source);
     }
   }
   private state(kind: AutoKind, source: string, link: DemoLink | undefined): AutoLinkState {
@@ -182,6 +222,10 @@ export class DemoAutoLinksApi {
         if (inRange(day)) items.push(this.item(`contract:${id}`, 'CONTRACT_REMINDER', `Kündigen bis: ${e.name}`, day!, null, 'CONTRACT', e.id, 'haushalt'));
         const lead = contractLeadDay(facts, day);
         if (inRange(lead)) items.push(this.item(`contract-lead:${id}`, 'CONTRACT_REMINDER', `Kündigung vorbereiten: ${e.name} (bis ${deDate(day!)})`, lead!, null, 'CONTRACT', e.id, 'haushalt'));
+        // Vertragslaufzeit (wie das Backend): Ende eines auslaufenden Vertrags
+        const status = e.effective_status ?? e.status;
+        const ends = e.end_date && (!e.auto_renewal || status === 'CANCELLED' || status === 'ENDED') ? e.end_date : null;
+        if (inRange(ends)) items.push(this.item(`contract-end:${id}`, 'CONTRACT_REMINDER', `Vertragsende: ${e.name}`, ends!, null, 'CONTRACT', e.id, 'haushalt'));
       }
       if (e.kind === 'geraet' && active('DEVICE_MAINTENANCE').includes(id) && e.status !== 'RETIRED' && inRange(e.maintenance_due_date ?? null)) {
         items.push(this.item(`device:${id}`, 'DEVICE_MAINTENANCE', `Wartung: ${e.name}`, e.maintenance_due_date!, null, 'DEVICE', e.id, 'haushalt'));
@@ -215,6 +259,14 @@ export class DemoAutoLinksApi {
         items.push(this.item(`goal:${g.id}`, 'SAVINGS_REMINDER', `Sparziel: ${g.title}`, day!, null, 'SAVINGS_GOAL', g.id, 'finanzen'));
       }
     }
+    // Zahlungstermine: nur Anzeige, Quelle bleibt Finanzen (wie das Backend)
+    const rules = active('PAYMENT_CALENDAR');
+    if (rules.length) {
+      for (const o of this.sync(this.finance().occurrences(start, end), [])) {
+        if (!rules.includes(String(o.rule)) || o.status === 'skipped' || o.status === 'cancelled') continue;
+        items.push(this.item(`payment:${o.rule}:${o.date}`, 'PAYMENT_CALENDAR', `${o.status === 'booked' ? 'Bezahlt' : 'Zahlung'}: ${o.title}`, o.date, null, 'PAYMENT_RULE', o.rule, 'finanzen'));
+      }
+    }
     return of(items.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title)));
   }
   private item(key: string, kind: AutoKind, title: string, date: string, endDate: string | null, sourceType: AutoSourceType, id: number | string, domain: DerivedCalendarItem['domain']): DerivedCalendarItem {
@@ -239,7 +291,9 @@ export class DemoAutoLinksApi {
     const ids = this.links.filter((l) => l.kind === 'TRIP_FINANCE' && l.status === 'ACTIVE').map((l) => l.source);
     return this.trips()
       .filter((t) => ids.includes(String(t.id)) && !tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER').problem)
-      .map((t) => ({ title: t.title, start_date: t.start_date, amount: t.budget_amount ?? '0' }));
+      // Finance V1: verknüpfte Reisekosten sind Wirklichkeit — geplant bleibt nur der Rest des Budgets
+      .map((t) => ({ title: t.title, start_date: t.start_date, amount: (Number(t.budget_amount ?? 0) - this.linkedTripSpending(String(t.id))).toFixed(2) }))
+      .filter((t) => Number(t.amount) > 0);
   }
   activeContractFinance(): ContractFacts[] {
     const ids = this.links.filter((l) => l.kind === 'CONTRACT_FINANCE' && l.status === 'ACTIVE').map((l) => l.source);

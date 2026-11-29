@@ -274,6 +274,10 @@
   @if (editor() === 'goals') {
     <app-auto-links sourceType="SAVINGS_GOAL" [sourceId]="editId() ?? null" [previews]="goalAutoPreview()" sourceLabel="Das Sparziel" />
   }
+  <!-- Connection Engine (Finance V1): eine Transaktion gehört zu einer Reise (Reisekosten/Erstattung) oder einem Gerät (Anschaffung) -->
+  @if (editor() === 'transactions' && editId() && editId()! > 0) {
+    <app-connections objectType="TRANSACTION" [objectId]="editId()!" heading="Gehört zu" />
+  }
   @if (editor() === 'goals' && editId()) {
     <app-connections objectType="SAVINGS_GOAL" [objectId]="editId()!" />
   }

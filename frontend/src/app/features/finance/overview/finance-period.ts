@@ -10,6 +10,7 @@ import {
   FinanceTransaction,
   PrivateFinanceApi,
   SavingsContributionDto,
+  FinanceRangeFigures,
   UNCATEGORISED_COLOR,
   euros,
 } from '../data/private-finance-api.service';
@@ -28,6 +29,7 @@ import {
   topCategories,
 } from '../shared/finance-periods';
 import { groupByDay } from '../shared/finance-overview';
+import { FinanceRangeFiguresCard } from './finance-overview-cards';
 import { categoryIcon, dayLabel as nearDayLabel } from '../shared/finance-tabs';
 
 const PERIODS: FinancePeriod[] = ['day', 'week', 'month', 'custom'];
@@ -44,7 +46,7 @@ const LIST_LIMIT = 10;
  */
 @Component({
   selector: 'app-finance-period',
-  imports: [AppIcon],
+  imports: [AppIcon, FinanceRangeFiguresCard],
   templateUrl: './finance-period.html',
   styleUrl: './finance-period.scss',
 })
@@ -81,6 +83,8 @@ export class FinancePeriodView {
     return near === 'Heute' || near === 'Gestern' ? near : fallback;
   }
   readonly monthSummary = signal<FinanceSummary | null>(null);
+  /** Zeitraum in Zahlen (summary/range/): Überschuss, Sparquote, Geplantes — für Tag, Woche, eigenen Zeitraum. */
+  readonly rangeFigures = signal<FinanceRangeFigures | null>(null);
 
   readonly rangeIssue = computed(() => (this.period() === 'custom' ? customRangeError(this.range()) : null));
   readonly rangeError = computed(() => this.rangeIssue()?.message ?? null);
@@ -152,6 +156,21 @@ export class FinancePeriodView {
           .subscribe((summary) => {
             if (this.matchingMonth() === month) this.rangeBudget.set(summary);
           }),
+      );
+    });
+    // Zeitraum in Zahlen: neu laden, wenn sich Zeitraum oder Daten ändern (version zählt bei jeder Änderung hoch).
+    effect(() => {
+      const range = this.current();
+      this.version();
+      if (this.period() === 'month' || this.rangeError()) {
+        untracked(() => this.rangeFigures.set(null));
+        return;
+      }
+      untracked(() =>
+        this.api
+          .rangeSummary(range.from, range.to)
+          .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy))
+          .subscribe((figures) => this.rangeFigures.set(figures)),
       );
     });
     // „Monat im Blick“ gehört zum Monat des gewählten Tags.

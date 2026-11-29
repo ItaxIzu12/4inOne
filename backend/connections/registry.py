@@ -19,7 +19,7 @@ from django.db.models import Model, QuerySet
 from django.utils import timezone
 
 from connections.models import ObjectType, RelationType
-from finanzen.models import SavingsGoal
+from finanzen.models import PaymentRule, SavingsGoal, Transaction
 from core.models import HouseholdMembership
 from haushalt.models import FolderEntry, Task as HouseholdTask
 from organisation.models import PersonalEvent, PersonalTask
@@ -126,8 +126,9 @@ class Kind:
         return (self.editable or self.visible)(user)
 
     def base(self) -> QuerySet:
-        """Alle Objekte dieser Art, ohne Rechteprüfung — nur zum Aufräumen von Waisen."""
-        return self.model.objects.filter(**dict(self.base_filter))
+        """Alle Objekte dieser Art, ohne Rechteprüfung — nur zum Aufräumen von Waisen. Bewusst der Basis-Manager:
+        eine weich gelöschte Transaktion lässt sich wiederherstellen und behält so ihre Verbindungen."""
+        return self.model._base_manager.filter(**dict(self.base_filter))
 
     def title_of(self, obj) -> str:
         return getattr(obj, self.title_field)
@@ -140,6 +141,17 @@ class Kind:
             'subtitle': self.subtitle(obj),
             'domain': self.domain,
         }
+
+
+def _transaction_subtitle(tx):
+    kind = {'EXPENSE': 'Ausgabe', 'INCOME': 'Einnahme', 'REFUND': 'Erstattung'}.get(tx.type, tx.type)
+    amount = format(tx.amount, '.2f').replace('.', ',')
+    return f'{kind} · {amount} € · {tx.datum.strftime("%d.%m.%Y")}'
+
+
+def _rule_subtitle(rule):
+    amount = format(rule.amount, '.2f').replace('.', ',')
+    return f'{rule.get_frequency_display()} · {amount} €'
 
 
 KINDS: dict[str, Kind] = {
@@ -170,6 +182,15 @@ KINDS: dict[str, Kind] = {
         ObjectType.CONTRACT, 'Vertrag', 'haushalt', FolderEntry, _folder_entries(FolderEntry.Kind.CONTRACT),
         _contract_subtitle, title_field='name', base_filter=(('kind', FolderEntry.Kind.CONTRACT),),
     ),
+    # Finance V1 (29.11.2026): nur eigene, nicht gelöschte Transaktionen (Manager) und eigene Zahlungsregeln.
+    ObjectType.TRANSACTION: Kind(
+        ObjectType.TRANSACTION, 'Transaktion', 'finanzen', Transaction,
+        lambda user: Transaction.objects.filter(owner=user), _transaction_subtitle, title_field='description',
+    ),
+    ObjectType.PAYMENT_RULE: Kind(
+        ObjectType.PAYMENT_RULE, 'Wiederkehrende Zahlung', 'finanzen', PaymentRule,
+        lambda user: PaymentRule.objects.filter(owner=user), _rule_subtitle,
+    ),
 }
 
 # Erlaubte Paare in der festen Richtung (Quelle, Ziel) → erlaubte Relationen,
@@ -190,6 +211,9 @@ ALLOWED_PAIRS: dict[tuple[str, str], tuple[str, ...]] = {
     (ObjectType.DEVICE, ObjectType.HOUSEHOLD_TASK): (RelationType.TASK_FOR, RelationType.RELATED_TO),
     (ObjectType.DEVICE, ObjectType.TASK): (RelationType.TASK_FOR, RelationType.RELATED_TO),
     (ObjectType.TRIP, ObjectType.CONTRACT): (RelationType.RELATED_TO,),
+    # Finance V1 (29.11.2026): Reisekosten und Erstattungen einer Reise, Kauf einer Anschaffung (Gerät).
+    (ObjectType.TRIP, ObjectType.TRANSACTION): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
+    (ObjectType.DEVICE, ObjectType.TRANSACTION): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
 }
 
 

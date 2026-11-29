@@ -64,6 +64,10 @@
         </div>
       </section>
 
+      @if (rangeFigures(); as rf) {
+        <app-finance-range-figures class="range-figures" [f]="rf" [scope]="scope()" />
+      }
+
       <div class="grid" [class.grid--single]="period() !== 'week' || !top().length">
         <section class="card" aria-labelledby="period-rows">
           <h2 id="period-rows" class="list-title">Transaktionen <small>{{ scope() }}</small></h2>

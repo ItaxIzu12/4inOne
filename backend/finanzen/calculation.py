@@ -440,3 +440,37 @@ def overview_figures(user, start: date, end: date, figures: dict, today: date | 
     order = {'over': 0, 'at_risk': 1, 'warning': 2}
     result['warnings'] = sorted(warnings, key=lambda w: (order[w['state']], -w['percent']))[:6]
     return result
+
+
+MAX_RANGE_DAYS_OVERVIEW = 366
+
+
+def range_figures(user, start: date, end: date, today: date | None = None) -> dict:
+    """Kennzahlen für einen beliebigen Zeitraum [start, end) (Tag, Woche, eigener Zeitraum — FCS § 6.2):
+    Einnahmen, tatsächliche Ausgaben (bis heute gebucht, Erstattungen ab), Überschuss, gespart (Beiträge − Entnahmen),
+    Sparquote und Geplantes im Zeitraum (spätere Ausgaben + offene Vorkommen wiederkehrender Zahlungen ab heute).
+    Reserviertes und Unverplantes hängen am Monatsbudget und gibt es nur je Monat (overview_figures)."""
+    from .models import SavingsContribution
+    from .recurrence import occurrences_for
+
+    today = today or timezone.localdate()
+    rows = Transaction.objects.filter(owner=user, currency='EUR', datum__gte=start, datum__lt=end)
+    booked = rows.filter(datum__lte=today)
+    total = lambda qs, kind: qs.filter(type=kind).aggregate(t=Sum('amount'))['t'] or ZERO  # noqa: E731
+    income = total(booked, 'INCOME')
+    refunds = total(booked, 'REFUND')
+    actual = max(total(booked, 'EXPENSE') - refunds, ZERO)
+    saved = SavingsContribution.objects.filter(owner=user, date__gte=start, date__lt=end, kind__in=('CONTRIBUTION', 'WITHDRAWAL')) \
+        .aggregate(t=Sum('amount'))['t'] or ZERO
+    planned_items = [{'kind': 'TRANSACTION', 'key': f'tx:{t.pk}', 'id': t.pk, 'source_id': None, 'title': t.description.strip(),
+                      'category': t.category_id, 'amount': t.amount, 'date': t.datum}
+                     for t in rows.filter(type='EXPENSE', datum__gt=today)]
+    rule_from = max(start, today)
+    if rule_from < end:
+        planned_items += [{'kind': 'RULE', 'key': f'rule:{o.rule_id}:{o.date.isoformat()}', 'id': None, 'source_id': o.rule_id,
+                           'title': o.title, 'category': o.category_id, 'amount': o.amount, 'date': o.date}
+                          for o in occurrences_for(user, rule_from, end) if o.type == 'EXPENSE' and o.status in ('planned', 'due')]
+    planned_items.sort(key=lambda i: (i['date'], i['title'].lower()))
+    return {'income': income, 'actual_expenses': actual, 'refunds': refunds, 'surplus': income - actual, 'saved_actual': saved,
+            'savings_rate': floor_percent(max(saved, ZERO), income) if income > 0 else None,
+            'planned': sum((i['amount'] for i in planned_items), ZERO), 'planned_items': planned_items}

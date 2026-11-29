@@ -9,6 +9,7 @@ import {
   FALLBACK_CATEGORY,
   FinanceBudget,
   FinanceCategory,
+  FinanceRangeFigures,
   FinanceSummary,
   FinanceTransaction,
   FinanceYearMonth,
@@ -737,5 +738,30 @@ export class DemoPrivateFinanceApi {
       savings_rate: income > 0 ? Math.floor((Math.max(0, savedActual) * 100) / income + 1e-9) : null,
       reserved: money(reserved), unallocated: money(income - spent - planned - reserved), trend, upcoming, warnings: warnings.slice(0, 6),
     };
+  }
+
+  /** Wie calculation.range_figures: Tatsächliches bis heute, Geplantes (spätere Ausgaben + offene Regel-Vorkommen ab heute). */
+  rangeSummary(from: string, to: string): Observable<FinanceRangeFigures> {
+    const today = new Date().toLocaleDateString('sv-SE');
+    const rows = this.txs.filter((t) => t.date >= from && t.date <= to);
+    const booked = rows.filter((t) => t.date <= today);
+    const sum = (list: FinanceTransaction[], type: string) => list.filter((t) => t.type === type).reduce((s, t) => s + Number(t.amount), 0);
+    const income = sum(booked, 'INCOME'), refunds = sum(booked, 'REFUND');
+    const actual = Math.max(0, sum(booked, 'EXPENSE') - refunds);
+    const saved = this.contributionList.filter((c) => c.date >= from && c.date <= to && (c.kind === undefined || c.kind === 'CONTRIBUTION' || c.kind === 'WITHDRAWAL'))
+      .reduce((s, c) => s + Number(c.amount), 0);
+    const items: PlannedItem[] = rows.filter((t) => t.type === 'EXPENSE' && t.date > today).map((t) => ({ kind: 'TRANSACTION' as const, key: `tx:${t.id}`,
+      id: t.id, source_id: null, title: t.note.trim(), category: t.category, amount: money(Number(t.amount)), date: t.date }));
+    const ruleFrom = from > today ? from : today;
+    if (ruleFrom <= to) {
+      for (const o of this.occurrencesBetween(ruleFrom, to)) {
+        if (o.type === 'EXPENSE' && (o.status === 'planned' || o.status === 'due')) items.push({ kind: 'RULE', key: `rule:${o.rule}:${o.date}`, id: null,
+          source_id: o.rule as number, title: o.title, category: o.category, amount: o.amount, date: o.date });
+      }
+    }
+    items.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'de'));
+    return of({ from, to, income: money(income), actual_expenses: money(actual), refunds: money(refunds), surplus: money(income - actual),
+      saved_actual: money(saved), savings_rate: income > 0 ? Math.floor((Math.max(0, saved) * 100) / income + 1e-9) : null,
+      planned: money(items.reduce((s, i) => s + Number(i.amount), 0)), planned_items: items.slice(0, 20) });
   }
 }

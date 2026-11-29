@@ -16,6 +16,10 @@ class ObjectType(models.TextChoices):
     TRIP = 'TRIP', 'Reise'
     DEVICE = 'DEVICE', 'Gerät'
     CONTRACT = 'CONTRACT', 'Vertrag'
+    # Finance V1 (29.11.2026): eine private Transaktion (Reisekosten, Erstattung, Anschaffung) und eine wiederkehrende
+    # Zahlung (Quelle für Zahlungstermine im Kalender). Stabile Kennung = Primärschlüssel des eigenen Datensatzes.
+    TRANSACTION = 'TRANSACTION', 'Transaktion'
+    PAYMENT_RULE = 'PAYMENT_RULE', 'Wiederkehrende Zahlung'
     # Vorgesehen, noch in keinem erlaubten Paar.
     BUDGET = 'BUDGET', 'Budget'
 
@@ -115,6 +119,7 @@ class AutoKind(models.TextChoices):
     TRIP_ITINERARY = 'TRIP_ITINERARY', 'Tagesablauf im Kalender'                   # Programmpunkte mit Uhrzeit
     TRIP_FINANCE = 'TRIP_FINANCE', 'Reisebudget in Finanzen planen'                # R3 (22.11.2026)
     SAVINGS_REMINDER = 'SAVINGS_REMINDER', 'Sparziel-Erinnerung'                   # CON-10
+    PAYMENT_CALENDAR = 'PAYMENT_CALENDAR', 'Zahlungstermine im Kalender'           # Finance V1 (29.11.2026)
 
 
 class AutoStatus(models.TextChoices):

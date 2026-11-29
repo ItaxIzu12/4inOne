@@ -91,3 +91,31 @@ for (const mode of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('Connection Engine: Zahlungstermine im Kalender (freiwillig) und „Gehört zu“ an einer Transaktion', async ({ page }) => {
+  await setup(page);
+  const card = page.locator('app-finance-recurring');
+  await card.getByRole('button', { name: 'Zahlung anlegen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Miete');
+  await dialog.getByLabel('Betrag').fill('800');
+  // aus, bis man es einschaltet; wirksam erst beim Speichern
+  const calendar = dialog.getByRole('checkbox', { name: /Zahlungstermine im Kalender zeigen/ });
+  await expect(calendar).not.toBeChecked();
+  await calendar.check();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+
+  await card.getByRole('button', { name: 'Miete bearbeiten' }).click();
+  await expect(calendar).toBeChecked();
+  await expect(dialog.locator('app-auto-links')).toContainText('„Zahlung: Miete“ an jedem Fälligkeitstag');
+  await expect(dialog.locator('app-auto-links')).toContainText('gebucht wird erst beim Bestätigen in Finanzen');
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+
+  // Bestehende Transaktion: „Gehört zu“ bietet genau Reise und Gerät an
+  await page.locator('#all-rows button.transaction:not(.is-planned)').first().click();
+  const links = page.getByRole('dialog').locator('app-connections');
+  await expect(links).toContainText('Gehört zu');
+  await links.getByRole('button', { name: /^\+? ?Verknüpfen$/ }).click();
+  await expect(links.locator('.wizard .choice')).toHaveText(['Reise', 'Gerät']);
+});

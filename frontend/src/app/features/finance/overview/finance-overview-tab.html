@@ -83,7 +83,9 @@
     <app-icon [name]="amountsHidden() ? 'eye' : 'eye-off'" aria-hidden="true" />{{ amountsHidden() ? 'Beträge zeigen' : 'Beträge ausblenden' }}
   </button>
 </div>
-<section class="kpis fin-hero" aria-labelledby="hero-money-h">
+<!-- Raster der Monatsansicht (29.11.2026): feste Lesereihenfolge, echte Inhalte — keine Deko-Kacheln (AGENTS § 6) -->
+<div class="ov-grid">
+<section class="kpis fin-hero ov-hero" aria-labelledby="hero-money-h">
   <div class="fin-hero__top">
     <div class="kpi fin-hero__main" [class.kpi--danger]="!!overBudget()">
       @if (s?.total !== null && s?.total !== undefined) {
@@ -139,16 +141,13 @@
 
 @if (overview(); as o) {
   <!-- Monat in Zahlen | Entwicklung: nur Werte, die die Kopfkarte nicht schon zeigt (keine doppelten Kennzahlen) -->
-  <div class="fin-bento">
-    <app-finance-month-figures class="fin-bento__figures" [o]="o" [monthLabel]="monthLabel()" />
-    <app-finance-trend class="fin-bento__trend" [trend]="o.trend" />
-  </div>
+  <app-finance-month-figures class="ov-figures" [o]="o" [monthLabel]="monthLabel()" />
+  <app-finance-trend class="ov-trend" [trend]="o.trend" />
 }
 
-<div class="grid grid--half fin-board">
   <!-- Transaktionen nach Tagen gruppiert, wie im Kontoauszug einer Banking-App -->
   <!-- Links Transaktionen und Hinweise, rechts Budgets und Sparziele — so sind beide Spalten etwa gleich lang -->
-  <div class="stack">
+  <div class="stack ov-tx">
     <section class="card statement" aria-labelledby="tx-h">
       <div class="card-head">
         <h2 id="tx-h">Letzte Transaktionen</h2>
@@ -190,7 +189,7 @@
       }
   </div>
 
-  <div class="stack">
+  <div class="stack ov-side">
     @if (overview(); as o) {
       <app-finance-upcoming [items]="o.upcoming" (showAll)="showPlanned()" />
     }

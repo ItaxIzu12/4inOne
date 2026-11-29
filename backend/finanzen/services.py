@@ -84,6 +84,8 @@ def book_shopping_expense(
         description=description,
         created_by=user,
         datum=timezone.localdate(),
+        # Herkunft sichtbar machen (Finance V1 ↔ Haushalt): der Einkauf bleibt Quelle, Finanzen hält die Buchung
+        source=Transaction.Source.SHOPPING,
     )
 
 

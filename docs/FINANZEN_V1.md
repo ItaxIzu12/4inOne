@@ -156,10 +156,11 @@ Heute werden `SavingsGoal.current_amount` und die Einzahlungen getrennt geführt
 | Von | Nach | Mechanismus | Regel |
 |---|---|---|---|
 | `PaymentRule` | Vertrag (`FolderEntry`) | `source_type='CONTRACT'`, `source_id`; Sichtbarkeit über `connections/registry.py` | Person muss den Vertrag sehen dürfen (erwachsenes Mitglied); geht die Sichtbarkeit verloren, wird die Regel nicht gelöscht, sondern verliert den Bezug |
-| Reise | Finanzen „geplant“ | bestehend `auto_links.trip_planned` (R3) | Wird die Reise gebucht (Transaktion mit `source='TRIP'` und Verbindung), entfällt der Planwert — über die Verbindung, nicht über Namensgleichheit |
-| Einkauf (Haushalt) | `Transaction` | bestehend `services.book_shopping_expense`, künftig `source='SHOPPING'` | idempotent je abgeschlossenem Einkauf |
-| `SavingsGoal` | Reise u. a. | bestehend Objekttyp `SAVINGS_GOAL` | unverändert |
-| `PaymentRule` | Connection Engine | neuer Objekttyp `PAYMENT_RULE` (`connections/models.py`), Paar `PAYMENT_RULE`–`CONTRACT` | Freigabe als eigener Schritt |
+| Reise | Finanzen „geplant“ | `auto_links.trip_planned` (R3) | ✅ 29.11.: mit der Reise verknüpfte eigene Ausgaben minus Erstattungen mindern den Planwert (`linked_trip_spending`), geplant bleibt nur der Rest — über die Verbindung; die ältere Namensgleichheit (Notiz = Reisename) gilt weiter |
+| `Transaction` | Reise, Gerät | ✅ 29.11.: Objekttyp `TRANSACTION`, Paare `TRIP`–`TRANSACTION` und `DEVICE`–`TRANSACTION` („Finanziert durch“) | nur eigene, nicht gelöschte Transaktionen; verknüpfen darf, wer die Reise bearbeiten darf bzw. erwachsenes Haushaltsmitglied ist |
+| Einkauf (Haushalt) | `Transaction` | `services.book_shopping_expense`, ✅ `source='SHOPPING'` | idempotent je abgeschlossenem Einkauf |
+| `SavingsGoal` | Reise, Gerät | bestehend Objekttyp `SAVINGS_GOAL` | unverändert |
+| `PaymentRule` | Kalender (Organisation) | ✅ 29.11.: Objekttyp `PAYMENT_RULE`, abgeleitete Verbindung `PAYMENT_CALENDAR` | nur Anzeige der Fälligkeitstage; gebucht wird nur über „Bestätigen“ in Finanzen. Vertragsbezug bleibt `source_type='CONTRACT'` (kein zusätzliches Paar nötig) |
 | Finanzen | „Heute“, Dashboard, Suche | `core_hooks.py`, nur über `calculation.py` | keine eigenen Summen in anderen Apps |
 
 ---
@@ -438,6 +439,14 @@ Kurzfassung; Einträge in `docs/DECISIONS.md` (D21–D26).
    ausblenden“ (`data/amount-privacy.ts`, je Gerät gemerkt) maskiert alle Finanz-Formatierer. Schnellzugriff: Hauptaktion
    „Transaktion“ im Kopf bzw. unten am Handy (bestehend). Tests: `finanzen/tests/test_overview_v1.py` (Szenarien S1–S7),
    `e2e/finance-overview-v1.spec.ts`.
+   **Ausbau 29.11.2026:** Tag/Woche/eigener Zeitraum zeigen „Zeitraum in Zahlen“ aus `summary/range/?from=&to=`
+   (`calculation.range_figures`: Überschuss, Sparquote, Geplantes im Zeitraum; Reserviertes/Unverplantes nur je Monat,
+   so beschriftet). Monatsansicht als durchgehendes Raster (`.ov-grid`): ab 1200 px drei Spalten (Kopfkarte über zwei
+   Spalten | Monat in Zahlen; Transaktionen | Entwicklung | Anstehendes, Budgets, Sparziele), ab 900 px zwei, am Handy
+   eine Spalte in der Reihenfolge Kopfkarte → Zahlen → Anstehendes → Transaktionen → Entwicklung. Szenarien S8–S9.
+2e. ✅ **29.11.2026 — Connection Engine:** Finanzen hängt sich freiwillig und transparent an Reisen, Haushalt und
+   Organisation (docs/CONNECTION_ENGINE.md § „Finance V1“). Migration `connections 0007_finance_v1_object_types`
+   (nur Auswahl/Constraints). Tests: `connections/tests/test_finance_integration.py` plus Matrix und Registry-Vertrag.
 3. M2 + Regeln, Vorkommen, Buchen/Aussetzen; Vertragsbezug.
 4. M3/M4 Sparbuch mit Entnahmen.
 5. M5 Belege.

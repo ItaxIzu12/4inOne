@@ -189,14 +189,33 @@ app-finance-period {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
-.fin-bento {
+.ov-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'hero' 'figures' 'side' 'tx' 'trend';
   gap: var(--space-5);
-  margin: var(--space-5) 0;
+  align-items: start;
 }
-@media (max-width: 960px) {
-  .fin-bento {
-    grid-template-columns: minmax(0, 1fr);
+.ov-grid > * {
+  margin: 0;
+  min-width: 0;
+}
+.ov-hero { grid-area: hero; }
+.ov-figures { grid-area: figures; }
+.ov-trend { grid-area: trend; }
+.ov-tx { grid-area: tx; }
+.ov-side { grid-area: side; }
+// Tablet: zwei Spalten — Zahlen neben Entwicklung, Transaktionen neben Anstehendem/Budgets/Sparzielen
+@media (min-width: 900px) {
+  .ov-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'hero hero' 'figures trend' 'tx side';
+  }
+}
+// Rechner: drei Spalten — die Kopfkarte bleibt die größte Fläche, daneben „Monat in Zahlen“
+@media (min-width: 1200px) {
+  .ov-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: 'hero hero figures' 'tx trend side';
   }
 }

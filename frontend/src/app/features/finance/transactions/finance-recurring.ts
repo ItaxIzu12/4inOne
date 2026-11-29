@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map, of, switchMap } from 'rxjs';
+import { AutoLinks } from '../../../shared/features/connections/auto-links';
 import { Card } from '../../../shared/ui/data/card';
 import { SegmentOption, Segmented } from '../../../shared/ui/data/segmented';
 import { StateBlock } from '../../../shared/ui/data/state-block';
@@ -45,7 +46,7 @@ interface RuleDraft {
 @Component({
   selector: 'app-finance-recurring',
   standalone: true,
-  imports: [Card, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal],
+  imports: [AutoLinks, Card, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card heading="Wiederkehrende Zahlungen" subtitle="Miete, Abos, Gehalt — geplant, bis du sie bestätigst" [level]="2">
@@ -122,6 +123,8 @@ interface RuleDraft {
           <label class="rc__check"><input type="checkbox" [checked]="draft().active" (change)="patch('active', $any($event.target).checked)" /> Aktiv (pausiert plant nichts mehr ein)</label>
           <p class="rc__hint">Änderungen gelten nur für Zahlungen, die noch nicht bestätigt sind.</p>
         }
+        <!-- Connection Engine: Fälligkeitstage freiwillig im Kalender zeigen (nur Anzeige, gebucht wird hier) -->
+        <app-auto-links sourceType="PAYMENT_RULE" [sourceId]="editing()?.id ?? null" sourceLabel="Die Zahlung" />
         @if (errors()['form']) { <p class="rc__error" role="alert">{{ errors()['form'] }}</p> }
         <div class="rc__foot">
           @if (editing()) { <button type="button" class="rc__btn rc__btn--danger" [disabled]="busy()" (click)="remove()">Löschen</button> }
@@ -195,6 +198,7 @@ export class FinanceRecurring {
   readonly editing = signal<PaymentRule | null>(null);
   readonly draft = signal<RuleDraft>(this.blank());
   readonly errors = signal<Record<string, string>>({});
+  private readonly autoLinkBox = viewChild(AutoLinks);
   private readonly createKey = new SubmissionKey();
   private readonly bookKey = new SubmissionKey();
 
@@ -301,7 +305,14 @@ export class FinanceRecurring {
       frequency: d.frequency, anchor_date: d.anchor, end_date: d.end || null, active: d.active, note: '' };
     const id = this.editing()?.id;
     this.busy.set(true);
-    this.api.saveRule(payload, id, id ? undefined : this.createKey.for(payload)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.saveRule(payload, id, id ? undefined : this.createKey.for(payload)).pipe(
+      // Kalender-Verbindung erst nach dem Speichern (eine neue Regel braucht zuerst ihre ID)
+      switchMap((saved) => {
+        const links = this.autoLinkBox();
+        return links && saved?.id ? links.commit(saved.id).pipe(map(() => saved)) : of(saved);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
       next: () => {
         this.busy.set(false);
         this.dialogOpen.set(false);

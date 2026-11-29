@@ -301,3 +301,9 @@ button:focus-visible {
   width: 16px;
   height: 16px;
 }
+
+// Zeitraum in Zahlen (29.11.2026): Abstand wie die übrigen Karten.
+.range-figures {
+  display: block;
+  margin: var(--space-5) 0;
+}

@@ -16,13 +16,26 @@ function setup(): DemoConnectionsApi {
 }
 
 describe('DemoConnectionsApi (Verknüpfungen in der Demo, Bestand aus den Demo-Bereichen)', () => {
-  it('alle zwölf Arten-Paare wie das Backend – auch Gerät ↔ (Haushalts-)Aufgabe und Reise ↔ Vertrag', async () => {
+  it('alle vierzehn Arten-Paare wie das Backend – auch Gerät ↔ (Haushalts-)Aufgabe, Reise ↔ Vertrag und Transaktionen', async () => {
     const api = setup();
-    expect(DEMO_PAIRS).toHaveLength(12);
-    expect((await firstValueFrom(api.options('TRIP'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'CONTRACT', 'HOUSEHOLD_TASK', 'SAVINGS_GOAL', 'TASK']);
-    expect((await firstValueFrom(api.options('DEVICE'))).map((o) => o.type).sort()).toEqual(['HOUSEHOLD_TASK', 'SAVINGS_GOAL', 'TASK']);
+    expect(DEMO_PAIRS).toHaveLength(14);
+    expect((await firstValueFrom(api.options('TRIP'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'CONTRACT', 'HOUSEHOLD_TASK', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
+    expect((await firstValueFrom(api.options('DEVICE'))).map((o) => o.type).sort()).toEqual(['HOUSEHOLD_TASK', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
+    expect((await firstValueFrom(api.options('TRANSACTION'))).map((o) => o.type).sort()).toEqual(['DEVICE', 'TRIP']);
     expect((await firstValueFrom(api.options('CONTRACT'))).map((o) => o.type).sort()).toEqual(['TASK', 'TRIP']);
     expect((await firstValueFrom(api.options('SAVINGS_GOAL'))).map((o) => o.type).sort()).toEqual(['DEVICE', 'TASK', 'TRIP']);
+  });
+
+  it('Finance V1: eigene Demo-Transaktionen lassen sich mit einer Reise verknüpfen und wieder lösen', async () => {
+    const api = setup();
+    const txs = await firstValueFrom(api.candidates('TRIP', 1, 'TRANSACTION'));
+    expect(txs.length).toBeGreaterThan(0);
+    expect(txs.every((t) => t.domain === 'finanzen' && /^(Ausgabe|Einnahme|Erstattung) · /.test(t.subtitle))).toBe(true);
+    const link = await firstValueFrom(api.create('TRIP', 1, 'TRANSACTION', Number(txs[0].id)));
+    expect(link.relation_type).toBe('FUNDED_BY');
+    expect((await firstValueFrom(api.summary('TRANSACTION', [txs[0].id])))[String(txs[0].id)].map((o) => o.type)).toEqual(['TRIP']);
+    await firstValueFrom(api.remove(link.id));
+    expect((await firstValueFrom(api.summary('TRANSACTION', [txs[0].id])))[String(txs[0].id)]).toBeUndefined();
   });
 
   it('vorab verknüpft: Berlin mit Termin und Haushaltsaufgabe, Sparziel mit Aufgabe – in beide Richtungen, Schlüssel als Text', async () => {

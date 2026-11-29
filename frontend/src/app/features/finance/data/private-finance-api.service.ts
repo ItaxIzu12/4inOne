@@ -265,6 +265,19 @@ export interface FinanceSummary {
   /** Übersicht (FCS § 6.2): Tatsächliches und Geplantes getrennt, keine Kontostände. */
   overview?: FinanceOverview;
 }
+/** Kennzahlen für Tag, Woche oder eigenen Zeitraum (summary/range/) — ohne Reserviertes/Unverplantes (nur je Monat). */
+export interface FinanceRangeFigures {
+  from: string;
+  to: string;
+  income: string;
+  actual_expenses: string;
+  refunds: string;
+  surplus: string;
+  saved_actual: string;
+  savings_rate: number | null;
+  planned: string;
+  planned_items: PlannedItem[];
+}
 export type OverviewWarningState = 'warning' | 'at_risk' | 'over';
 export interface FinanceOverview {
   /** Bis heute gebuchte Ausgaben − Erstattungen. */
@@ -398,6 +411,10 @@ export class PrivateFinanceApi {
   private base = `${API_BASE_URL}/finanzen/private`;
   summary(month = financeMonth()) {
     return this.http.get<FinanceSummary>(`${this.base}/summary/`, { params: { month } });
+  }
+  /** Tag, Woche, eigener Zeitraum: `from`/`to` (JJJJ-MM-TT, beide eingeschlossen). */
+  rangeSummary(from: string, to: string) {
+    return this.http.get<FinanceRangeFigures>(`${this.base}/summary/range/`, { params: { from, to } });
   }
   /** Das Budgetjahr je Monat in einer Abfrage (Jahreskarte im Budgets-Reiter). */
   yearSummary(year: string) {

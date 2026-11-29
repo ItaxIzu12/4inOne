@@ -26,6 +26,8 @@ const KIND: Record<ConnectionObjectType, { label: string; icon: IconName }> = {
   DEVICE: { label: 'Gerät', icon: 'device' },
   CONTRACT: { label: 'Vertrag', icon: 'file-text' },
   BUDGET: { label: 'Budget', icon: 'finance' },
+  TRANSACTION: { label: 'Transaktion', icon: 'finance' },
+  PAYMENT_RULE: { label: 'Wiederkehrende Zahlung', icon: 'finance' },
 };
 
 /** Wohin eine Verbindung führt: die Seite des Objekts, das es dort öffnet (Deep-Link per Query-Parameter). */
@@ -39,6 +41,10 @@ export function linkFor(object: ConnectedObject): { path: string[]; query: Recor
       return { path: ['/haushalt'], query: { tab: 'aufgaben', task: object.id } };
     case 'SAVINGS_GOAL':
       return { path: ['/finanzen'], query: { goal: object.id } };
+    case 'TRANSACTION':
+      return { path: ['/finanzen'], query: { tab: 'transactions', tx: object.id } };
+    case 'PAYMENT_RULE':
+      return { path: ['/finanzen'], query: { tab: 'transactions', art: 'recurring' } };
     case 'TRIP':
       return { path: ['/reisen'], query: { trip: object.id } };
     case 'DEVICE':

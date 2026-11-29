@@ -68,6 +68,10 @@ def search(user, raw_query: str) -> dict:
     groups: dict[str, dict] = {}
 
     for key, kind in KINDS.items():
+        if key not in _LINKS:
+            # Transaktionen sucht ein eigener Block weiter unten (mit Betrag und Kategorie); wiederkehrende Zahlungen
+            # haben keine eigene Seite zum Hinspringen — beide nicht doppelt über die Registry.
+            continue
         rows = (
             kind.visible(user)
             .filter(**dict(kind.base_filter))

@@ -104,8 +104,9 @@ def test_internet_contract_end_to_end(w):
     deadline = today + timedelta(days=400) - timedelta(days=30)  # Vertragsende − Kündigungsfrist
     reminders = _calendar(anna, today, today + timedelta(days=400))
     # Hinweis 14 Tage vorher (Standard) und der Fristtag selbst
-    assert [r['title'] for r in reminders] == [f'Kündigung vorbereiten: Internet (bis {deadline:%d.%m.%Y})', 'Kündigen bis: Internet']
-    assert [r['date'] for r in reminders] == [(deadline - timedelta(days=14)).isoformat(), deadline.isoformat()]
+    # Hinweis, Fristtag und (Vertrag ohne Verlängerung) das Vertragsende als Laufzeit-Eintrag (Finance V1, 29.11.2026)
+    assert [r['title'] for r in reminders] == [f'Kündigung vorbereiten: Internet (bis {deadline:%d.%m.%Y})', 'Kündigen bis: Internet', 'Vertragsende: Internet']
+    assert [r['date'] for r in reminders] == [(deadline - timedelta(days=14)).isoformat(), deadline.isoformat(), (today + timedelta(days=400)).isoformat()]
 
     # 4. Preis 34,99 → künftige Planwerte folgen
     assert _client(anna).patch(f'{ORDNER}{contract}/', {'cost': '34.99'}, format='json').status_code == 200
@@ -115,7 +116,7 @@ def test_internet_contract_end_to_end(w):
     new_end = today + timedelta(days=200)
     _client(anna).patch(f'{ORDNER}{contract}/', {'end_date': new_end.isoformat()}, format='json')
     reminders = _calendar(anna, today, today + timedelta(days=400))
-    assert [r['date'] for r in reminders] == [(new_end - timedelta(days=44)).isoformat(), (new_end - timedelta(days=30)).isoformat()]
+    assert [r['date'] for r in reminders] == [(new_end - timedelta(days=44)).isoformat(), (new_end - timedelta(days=30)).isoformat(), new_end.isoformat()]
 
     # 6. erneut anlegen/speichern → keine Duplikate
     again = _link(anna, 'CONTRACT_FINANCE', contract, expect=200)
@@ -177,7 +178,8 @@ def test_qa04_no_invented_deadlines(w):
     assert states['CONTRACT_REMINDER']['preview'] == '' and 'Kündigungsfrist fehlt' in states['CONTRACT_REMINDER']['problem']
     _link(anna, 'CONTRACT_REMINDER', no_notice)
     _link(anna, 'CONTRACT_REMINDER', no_end)
-    assert _calendar(anna, today - timedelta(days=0), today + timedelta(days=400)) == []
+    # Keine erfundene Frist: ohne Kündigungsfrist nur das eingetragene Vertragsende (Laufzeit), kein „Kündigen bis“
+    assert [i['key'].split(':')[0] for i in _calendar(anna, today - timedelta(days=0), today + timedelta(days=400))] in ([], ['contract-end'])
     yearly = _contract(anna, name='Versicherung', billing_cycle='YEARLY', start_date=None)
     states = {s['kind']: s for s in _client(anna).get(AUTO, {'source_type': 'CONTRACT', 'source_id': yearly}).data}
     assert 'Startdatum' in states['CONTRACT_FINANCE']['problem']

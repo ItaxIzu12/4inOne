@@ -142,14 +142,15 @@ def test_qa2_04_cancellation_deadline_with_one_month_notice_and_14_days_lead(abc
     assert [(i['date'], i['title'], i['source_id']) for i in items] == [
         ('2027-11-16', 'Kündigung vorbereiten: Telekom Internet (bis 30.11.2027)', cid),
         ('2027-11-30', 'Kündigen bis: Telekom Internet', cid),
+        ('2027-12-31', 'Vertragsende: Telekom Internet', cid),  # Laufzeit (Finance V1): Vertrag ohne Verlängerung
     ]
-    assert len({i['key'] for i in items}) == 2
+    assert len({i['key'] for i in items}) == 3
     assert '39' not in str(items)  # Erinnerung verrät keinen Betrag
     # Vorlauf wählbar: 0 = nur am Fristtag; andere Werte als 0/7/14/30 werden abgelehnt.
     assert A.patch(f'{ORDNER}{cid}/', {'reminder_lead_days': 0}, format='json').status_code == 200
-    assert [i['date'] for i in _calendar(A, '2027-11-01', '2027-12-31')] == ['2027-11-30']
+    assert [i['date'] for i in _calendar(A, '2027-11-01', '2027-12-31')] == ['2027-11-30', '2027-12-31']  # + Vertragsende
     assert A.patch(f'{ORDNER}{cid}/', {'reminder_lead_days': 30}, format='json').status_code == 200
-    assert [i['date'] for i in _calendar(A, '2027-10-01', '2027-12-31')] == ['2027-10-31', '2027-11-30']
+    assert [i['date'] for i in _calendar(A, '2027-10-01', '2027-12-31')] == ['2027-10-31', '2027-11-30', '2027-12-31']  # + Vertragsende
     for bad in (1, 21, -7):
         assert A.patch(f'{ORDNER}{cid}/', {'reminder_lead_days': bad}, format='json').status_code == 400
 
@@ -159,7 +160,8 @@ def test_qa2_04d_lead_reminder_disappears_once_the_deadline_has_passed(abc):
     cid = A.post(ORDNER, {'kind': 'vertrag', 'name': 'Alt', 'end_date': '2026-11-20', 'notice_period_days': 10},
                  format='json').data['id']  # Frist 10.11.2026, Hinweis 27.10.2026 liegt schon zurück
     _link(A, AutoKind.CONTRACT_REMINDER, cid)
-    assert [i['date'] for i in _calendar(A, '2026-10-01', '2026-11-30')] == ['2026-10-27', '2026-11-10']
+    # Hinweis, Fristtag und Vertragsende (Laufzeit, Finance V1)
+    assert [i['date'] for i in _calendar(A, '2026-10-01', '2026-11-30')] == ['2026-10-27', '2026-11-10', '2026-11-20']
     past = A.post(ORDNER, {'kind': 'vertrag', 'name': 'Vorbei', 'end_date': '2026-11-05', 'notice_period_days': 10,
                            'auto_renewal': True}, format='json').data['id']  # Frist 26.10. ist vorbei
     _link(A, AutoKind.CONTRACT_REMINDER, past)
@@ -444,7 +446,7 @@ def test_qa2_17_member_b_cannot_use_or_change_the_connection_of_a(abc):
     assert _contract_items(B, '2027-01') == []
     assert _calendar(B, '2027-11-01', '2027-12-31') == []  # Verbindung von A wirkt nicht für B
     _link(B, AutoKind.CONTRACT_REMINDER, cid)
-    assert len(_calendar(B, '2027-11-01', '2027-12-31')) == 2  # Hinweis 14 Tage vorher + Fristtag
+    assert len(_calendar(B, '2027-11-01', '2027-12-31')) == 3  # Hinweis 14 Tage vorher + Fristtag + Vertragsende
     assert AutoLink.objects.get(pk=link_id).status == 'ACTIVE'
 
 
@@ -470,7 +472,7 @@ def test_qa2_19_leaving_the_household_removes_derived_items_but_keeps_data(abc):
     A, B = abc['A'], abc['B']
     cid = _telekom(A)
     _link(B, AutoKind.CONTRACT_REMINDER, cid)
-    assert len(_calendar(B, '2027-11-01', '2027-12-31')) == 2
+    assert len(_calendar(B, '2027-11-01', '2027-12-31')) == 3  # Hinweis, Fristtag, Vertragsende
     HouseholdMembership.objects.filter(user=abc['b']).delete()
     assert _calendar(B, '2027-11-01', '2027-12-31') == []  # Verbindung gewährt nie Zugriff
     assert FolderEntry.objects.filter(pk=cid).exists()

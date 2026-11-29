@@ -172,4 +172,5 @@ export const AUTO_LABEL: Record<AutoKind, string> = {
   TRIP_FINANCE: 'Reisebudget in Finanzen als geplant zeigen',
   SAVINGS_REMINDER: 'Im Kalender daran erinnern',
   HOUSEHOLD_TASKS: 'Haushaltsaufgaben hier zeigen',
+  PAYMENT_CALENDAR: 'Zahlungstermine im Kalender zeigen',
 };

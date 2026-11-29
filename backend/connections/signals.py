@@ -41,7 +41,7 @@ def _remove_auto_links(kinds, only_kind=None):
 
 def _connect_auto_link_cleanup():
     from core.models import Household
-    from finanzen.models import SavingsGoal
+    from finanzen.models import PaymentRule, SavingsGoal
     from haushalt.models import FolderEntry
     from reisen.models import Trip
     from connections.models import AutoKind
@@ -52,6 +52,7 @@ def _connect_auto_link_cleanup():
                         sender=FolderEntry, weak=False, dispatch_uid='auto-links-device')
     post_delete.connect(_remove_auto_links([AutoKind.TRIP_CALENDAR, AutoKind.TRIP_ITINERARY, AutoKind.TRIP_FINANCE]), sender=Trip, weak=False, dispatch_uid='auto-links-trip')
     post_delete.connect(_remove_auto_links([AutoKind.SAVINGS_REMINDER]), sender=SavingsGoal, weak=False, dispatch_uid='auto-links-goal')
+    post_delete.connect(_remove_auto_links([AutoKind.PAYMENT_CALENDAR]), sender=PaymentRule, weak=False, dispatch_uid='auto-links-payment-rule')
     post_delete.connect(_remove_auto_links([AutoKind.HOUSEHOLD_TASKS]), sender=Household, weak=False, dispatch_uid='auto-links-household')
 
 

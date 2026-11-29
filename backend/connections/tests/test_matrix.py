@@ -18,7 +18,7 @@ from django.utils import timezone
 from connections.models import AutoKind, AutoLink, Connection, ObjectType as T
 from connections.registry import ALLOWED_PAIRS, KINDS
 from connections.tests.test_auto_links import AUTO, ORDNER, _calendar, _client, _contract, _link, _planned, w  # noqa: F401
-from finanzen.models import SavingsGoal
+from finanzen.models import PaymentRule, SavingsGoal, Transaction
 from haushalt.models import FolderEntry, Task as HouseholdTask
 from organisation.models import PersonalEvent, PersonalTask
 from reisen.models import Trip, TripEvent
@@ -45,6 +45,10 @@ def _make(world, object_type):
         return FolderEntry.objects.create(household=home, created_by=anna, kind=FolderEntry.Kind.DEVICE, name='Matrix-Gerät')
     if object_type == T.CONTRACT:
         return FolderEntry.objects.create(household=home, created_by=anna, kind=FolderEntry.Kind.CONTRACT, name='Matrix-Vertrag')
+    if object_type == T.TRANSACTION:
+        return Transaction.objects.create(owner=anna, amount=Decimal('42.00'), description='Matrix-Transaktion', datum=today)
+    if object_type == T.PAYMENT_RULE:
+        return PaymentRule.objects.create(owner=anna, title='Matrix-Zahlung', amount=Decimal('20.00'), anchor_date=today)
     raise AssertionError(object_type)
 
 
@@ -125,6 +129,9 @@ def _auto_source(world, kind):
     if kind == AutoKind.SAVINGS_REMINDER:
         goal = SavingsGoal.objects.create(owner=anna, title='Fahrrad', target_amount=Decimal('800'), target_date=today + timedelta(days=60))
         return goal.pk, in_calendar('goal:'), goal.delete
+    if kind == AutoKind.PAYMENT_CALENDAR:
+        rule = PaymentRule.objects.create(owner=anna, title='Miete', amount=Decimal('800'), anchor_date=today + timedelta(days=5))
+        return rule.pk, in_calendar('payment:'), rule.delete
     raise AssertionError(f'Neue Art {kind} fehlt in der Matrix')
 
 

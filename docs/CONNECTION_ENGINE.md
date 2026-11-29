@@ -298,6 +298,59 @@ gespiegelt in `shared/features/connections/auto-link-rules.ts › tripFinance`):
 Reiseausgaben (Reisen › Budget) werden weiterhin nicht in Finanzen gebucht. Migration `connections 0006` erweitert
 die erlaubten Arten (Constraint `auto_link_kind_valid`). Tests: `test_auto_links.py` (R3) und die Matrix.
 
+## Finance V1 — Finanzen ↔ Reisen, Haushalt, Organisation (29.11.2026)
+
+Alle Verbindungen sind freiwillig: Nichts verknüpft sich von selbst, jede Verbindung lässt sich lösen, ohne dass ein
+Datensatz verschwindet. Bestehende Mechanismen, keine neuen Tabellen:
+
+| Bereich | Was | Mechanismus | Quelle des Datensatzes |
+|---|---|---|---|
+| Reisen | Reisekosten, zugeordnete Erstattungen | manuelles Paar `TRIP`–`TRANSACTION` („Finanziert durch“) | Transaktion in Finanzen |
+| Reisen | Reisebudget | `TRIP_FINANCE` (R3): geplant ist nur noch **Budget − verknüpfte Ausgaben + verknüpfte Erstattungen**, nie unter 0 | Reise |
+| Reisen | reisebezogenes Sparziel | bestehend `TRIP`–`SAVINGS_GOAL` | Sparziel in Finanzen |
+| Haushalt | Anschaffung (Kauf eines Geräts) | manuelles Paar `DEVICE`–`TRANSACTION` („Finanziert durch“) | Transaktion; Gerät im Haushaltsordner |
+| Haushalt | anschaffungsbezogenes Sparziel | bestehend `DEVICE`–`SAVINGS_GOAL` | Sparziel |
+| Haushalt | Haushaltseinkäufe | bestehend `book_shopping_expense`, jetzt mit `source='SHOPPING'` | Transaktion (einmal je Einkauf) |
+| Haushalt | Haushaltsbudget | Budget der Kategorie „Haushalt“ bzw. Budget mit Zeitraum in Finanzen | Finanzen |
+| Organisation | Zahlungstermine | abgeleitet `PAYMENT_CALENDAR` an einer wiederkehrenden Zahlung: „Zahlung: …“ an jedem offenen Fälligkeitstag, „Bezahlt: …“ nach dem Bestätigen; ausgesetzte/stornierte nie | Regel in Finanzen |
+| Organisation | Vertragslaufzeit, Kündigungsfrist, Erinnerung | `CONTRACT_REMINDER`: zusätzlich „Vertragsende: …“ für auslaufende Verträge (ohne Verlängerung, gekündigt oder beendet) | Vertrag im Haushaltsordner |
+
+**Eine Quelle je Datensatz, keine Kopien.** Kalender- und Planeinträge werden bei jedem Lesen berechnet
+(`auto_links.calendar_items`, `trip_planned`), nie gespeichert. Ein abgeleiteter Eintrag legt nie selbst etwas an —
+damit sind Zyklen ausgeschlossen (Kalender → Finanzen → Kalender gibt es nicht). Eine Zahlung wird nur über
+„Bestätigen“ in Finanzen gebucht (eine Buchung je Regel und Tag, DB-Constraint).
+
+**Keine Doppelzählung.** Eine mit der Reise verknüpfte Ausgabe ist Wirklichkeit und mindert den Planwert der Reise;
+mehrfaches Verknüpfen desselben Paars verhindert die bestehende Eindeutigkeit (beide Richtungen). Erstattungen
+mindern die Reisekosten (FCS § 6.5). Es zählen nur eigene Transaktionen in Euro — die Ausgaben einer anderen
+Person an derselben Reise ändern die eigene Planung nicht.
+
+**Anlegen, Ändern, Löschen, Lösen.**
+
+- Anlegen: Verknüpfen im Transaktionsdialog („Gehört zu“) oder an Reise/Gerät; Kalender-Hinweis im Dialog der
+  wiederkehrenden Zahlung („Mit anderen Bereichen verbinden“), wirksam erst beim Speichern.
+- Ändern: Betrag, Datum oder Art der Transaktion wirken beim nächsten Lesen; ebenso Rhythmus, Pause oder Ende einer Regel.
+- Lösen: entfernt nur die Verbindung; Transaktion, Reise, Gerät und Regel bleiben.
+- Löschen: Transaktionen werden weich gelöscht — sie zählen sofort nicht mehr und sind in Verbindungslisten unsichtbar,
+  die Verbindung bleibt für „Wiederherstellen“ erhalten (`Kind.base()` nutzt dafür den Basis-Manager, damit
+  `prune_orphans` sie nicht als Waise löscht). Endgültiges Löschen von Transaktion, Reise, Gerät, Vertrag oder Regel
+  entfernt Verbindungen und abgeleitete Verbindungen per `post_delete` — keine Waisen.
+
+**Berechtigungen** serverseitig über `registry.KINDS` (`visible`/`editable`): Transaktionen und Regeln nur der eigenen
+Person; Reisen nur mit Schreibrecht (OWNER/EDITOR); Geräte/Verträge nur für erwachsene Haushaltsmitglieder. Fremdes
+ist 404, nie ein Hinweis auf seine Existenz.
+
+**Nicht gebaut (fehlende Abhängigkeiten, bewusst nicht vorgetäuscht).** (1) Reiseausgaben aus Reisen › Budget
+(`TripExpense`) werden nicht automatisch zu privaten Transaktionen — dafür fehlt eine Regel, welcher Anteil einer
+Gruppenausgabe der Person gehört. (2) Gruppenausgleich und geteilte Kosten über Personen. (3) Einkäufe lassen sich
+nicht einzeln mit Geräten verknüpfen (Einkaufslisten sind kein Objekttyp der Engine). (4) Kein Vorschlag „Diese
+Ausgabe gehört wohl zur Reise“ — Vorschläge bleiben regelbasiert und kommen erst nach Freigabe dazu; keine KI.
+
+Migration `connections 0007_finance_v1_object_types` (Auswahl und Check-Constraints, keine Daten). Demo spiegelt alles
+(`demo-connections-api.ts`, `demo-auto-links-api.ts`; `test_demo_mirror.py` prüft die Paare). Tests:
+`connections/tests/test_finance_integration.py` (10 bereichsübergreifende Szenarien), `test_matrix.py`,
+`test_registry_contract.py`.
+
 ## Later: Automations
 
 Automations may act on connected objects only when the behavior is transparent, permission-safe and user-controlled.

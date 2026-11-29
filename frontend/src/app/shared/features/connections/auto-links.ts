@@ -13,6 +13,7 @@ const KINDS_FOR: Record<AutoSourceType, AutoKind[]> = {
   DEVICE: ['DEVICE_MAINTENANCE'],
   TRIP: ['TRIP_CALENDAR', 'TRIP_ITINERARY', 'TRIP_FINANCE'],
   SAVINGS_GOAL: ['SAVINGS_REMINDER'],
+  PAYMENT_RULE: ['PAYMENT_CALENDAR'],
   HOUSEHOLD: ['HOUSEHOLD_TASKS'],
 };
 /** Wohin „Ansehen“ führt (Zielbereich der abgeleiteten Einträge). */
@@ -25,6 +26,7 @@ const TARGET: Record<AutoKind, { label: string; path: string; query: Record<stri
   TRIP_FINANCE: { label: 'In Finanzen ansehen', path: '/finanzen', query: { tab: 'transactions', art: 'planned' } },
   SAVINGS_REMINDER: { label: 'Im Kalender ansehen', path: '/organisation', query: { tab: 'calendar' } },
   HOUSEHOLD_TASKS: { label: 'Aufgaben ansehen', path: '/organisation', query: { tab: 'tasks' } },
+  PAYMENT_CALENDAR: { label: 'Im Kalender ansehen', path: '/organisation', query: { tab: 'calendar' } },
 };
 
 interface Wish {

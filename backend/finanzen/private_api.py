@@ -720,6 +720,35 @@ class PrivateYearSummaryView(PrivateMixin, APIView):
         return Response({'year': raw, 'currency': 'EUR', 'months': months})
 
 
+class PrivateRangeSummaryView(PrivateMixin, APIView):
+    """Kennzahlen für Tag, Woche oder eigenen Zeitraum: ?from=JJJJ-MM-TT&to=JJJJ-MM-TT (beide eingeschlossen, höchstens
+    ein Jahr). Dieselbe Rechenstelle wie die Monatsübersicht (calculation.range_figures)."""
+    throttle_classes = [FinanceSummaryRateThrottle]
+
+    def get(self, request):
+        from .calculation import MAX_RANGE_DAYS_OVERVIEW, range_figures
+
+        try:
+            start, last = parse_date(request.query_params.get('from') or ''), parse_date(request.query_params.get('to') or '')
+        except ValueError:
+            start = last = None
+        if not start or not last:
+            raise ValidationError({'from': 'Bitte Beginn und Ende als Datum angeben (JJJJ-MM-TT).'})
+        if last < start:
+            raise ValidationError({'to': 'Das Ende darf nicht vor dem Beginn liegen.'})
+        if (last - start).days >= MAX_RANGE_DAYS_OVERVIEW:
+            raise ValidationError({'to': 'Der Zeitraum darf höchstens ein Jahr umfassen.'})
+        f = range_figures(request.user, start, last + timedelta(days=1))
+        return Response({
+            'from': start.isoformat(), 'to': last.isoformat(),
+            **{k: money(f[k]) for k in ('income', 'actual_expenses', 'refunds', 'surplus', 'saved_actual', 'planned')},
+            'savings_rate': f['savings_rate'],
+            'planned_items': [{'kind': i['kind'], 'key': i['key'], 'id': i['id'], 'source_id': i['source_id'], 'title': i['title'],
+                               'category': i['category'], 'amount': money(i['amount']), 'date': i['date'].isoformat()}
+                              for i in f['planned_items'][:20]],
+        })
+
+
 class PrivateSummaryView(PrivateMixin, APIView):
     throttle_classes = [FinanceSummaryRateThrottle]
 

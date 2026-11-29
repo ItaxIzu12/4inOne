@@ -39,6 +39,7 @@ SOURCE_TYPE = {
     AutoKind.TRIP_ITINERARY: ObjectType.TRIP,
     AutoKind.TRIP_FINANCE: ObjectType.TRIP,
     AutoKind.SAVINGS_REMINDER: ObjectType.SAVINGS_GOAL,
+    AutoKind.PAYMENT_CALENDAR: ObjectType.PAYMENT_RULE,
     AutoKind.HOUSEHOLD_TASKS: 'HOUSEHOLD',
 }
 # Welche Verbindungen eine Quelle anbietet (Reihenfolge = Anzeige)
@@ -47,6 +48,7 @@ KINDS_FOR_SOURCE = {
     ObjectType.DEVICE: [AutoKind.DEVICE_MAINTENANCE],
     ObjectType.TRIP: [AutoKind.TRIP_CALENDAR, AutoKind.TRIP_ITINERARY, AutoKind.TRIP_FINANCE],
     ObjectType.SAVINGS_GOAL: [AutoKind.SAVINGS_REMINDER],
+    ObjectType.PAYMENT_RULE: [AutoKind.PAYMENT_CALENDAR],
     'HOUSEHOLD': [AutoKind.HOUSEHOLD_TASKS],
 }
 MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -266,7 +268,26 @@ def describe(user, kind: str, source) -> tuple[str, str]:
         return f'Organisation › Kalender: „Sparziel: {source.title}“ {when} — löst keine Zahlung aus.', ''
     if kind == AutoKind.HOUSEHOLD_TASKS:
         return 'Organisation › Aufgaben: offene Haushaltsaufgaben, die dir oder niemandem zugewiesen sind. Erledigen gilt für beide Ansichten.', ''
+    if kind == AutoKind.PAYMENT_CALENDAR:
+        day, problem = payment_next_day(source, user)
+        if day is None:
+            return '', problem
+        return (f'Organisation › Kalender: „Zahlung: {source.title}“ an jedem Fälligkeitstag, nächster am {_de(day)} — '
+                f'nur ein Hinweis, gebucht wird erst beim Bestätigen in Finanzen.', '')
     return '', ''
+
+
+def payment_next_day(rule, user) -> tuple[date | None, str]:
+    """Nächster offener Zahlungstag einer Regel (dieselbe Rechnung wie Finanzen, inkl. Vertragsplan) oder ein Grund."""
+    from finanzen.recurrence import occurrences_for
+
+    if not rule.active:
+        return None, 'Die wiederkehrende Zahlung ist pausiert.'
+    today = timezone.localdate()
+    upcoming = [o for o in occurrences_for(user, today, today + timedelta(days=400), rules=[rule]) if o.status in ('planned', 'due')]
+    if not upcoming:
+        return None, 'Es steht keine Zahlung mehr an (Ende erreicht oder Vertrag beendet).'
+    return upcoming[0].date, ''
 
 
 # --------------------------------------------------------------------------- Verwalten (CREATE/PAUSE/RESUME/UNLINK/STATUS)
@@ -412,9 +433,32 @@ def trip_planned(user, start: date, end: date, month_rows) -> list[dict]:
         if trip_finance_problem(trip, user) or trip.title.strip().casefold() in booked:
             continue
         if start <= trip.start_date < end:
-            items.append({'kind': 'TRIP', 'key': f'trip:{trip.pk}', 'id': None, 'source_id': trip.pk,
-                          'title': trip.title.strip(), 'category': None, 'amount': trip.budget_amount, 'date': trip.start_date})
+            # Finance V1: mit der Reise verknüpfte Ausgaben (minus Erstattungen) sind schon Wirklichkeit — geplant bleibt
+            # nur der Rest des Budgets, nie doppelt (FCS § 6.5 Nr. 3).
+            remaining = trip.budget_amount - linked_trip_spending(user, trip.pk)
+            if remaining > 0:
+                items.append({'kind': 'TRIP', 'key': f'trip:{trip.pk}', 'id': None, 'source_id': trip.pk,
+                              'title': trip.title.strip(), 'category': None, 'amount': remaining, 'date': trip.start_date})
     return items
+
+
+def linked_trip_spending(user, trip_id: int):
+    """Summe der eigenen, nicht gelöschten Transaktionen, die mit der Reise verknüpft sind: Ausgaben − Erstattungen."""
+    from decimal import Decimal
+
+    from django.db.models import Q
+
+    from connections.models import Connection
+    from finanzen.models import Transaction
+
+    ids = set()
+    for c in Connection.objects.filter(Q(source_type=ObjectType.TRIP, source_id=trip_id, target_type=ObjectType.TRANSACTION)
+                                       | Q(target_type=ObjectType.TRIP, target_id=trip_id, source_type=ObjectType.TRANSACTION)):
+        ids.add(c.target_id if c.target_type == ObjectType.TRANSACTION else c.source_id)
+    total = Decimal('0')
+    for tx in Transaction.objects.filter(owner=user, pk__in=ids, currency='EUR', type__in=('EXPENSE', 'REFUND')):
+        total += tx.amount if tx.type == 'EXPENSE' else -tx.amount
+    return max(total, Decimal('0'))
 
 
 @dataclass
@@ -480,6 +524,10 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
         lead = reminder_lead_day(entry, day) if day and day >= timezone.localdate() else None
         if lead and start <= lead <= end:
             items.append(DerivedItem(f'contract-lead:{entry.pk}', AutoKind.CONTRACT_REMINDER, f'Kündigung vorbereiten: {entry.name} (bis {_de(day)})', lead, None, ObjectType.CONTRACT, entry.pk, 'haushalt'))
+        # Vertragslaufzeit (Finance V1, 29.11.2026): das Ende eines auslaufenden Vertrags (gekündigt oder ohne Verlängerung)
+        ends = entry.end_date if entry.end_date and (not entry.auto_renewal or entry.status in ('CANCELLED', 'ENDED')) else None
+        if ends and start <= ends <= end:
+            items.append(DerivedItem(f'contract-end:{entry.pk}', AutoKind.CONTRACT_REMINDER, f'Vertragsende: {entry.name}', ends, None, ObjectType.CONTRACT, entry.pk, 'haushalt'))
     devices = _visible_sources(user, AutoKind.DEVICE_MAINTENANCE, set(_active(user, AutoKind.DEVICE_MAINTENANCE)))
     for entry in devices.values():
         day, _ = device_maintenance_day(entry)
@@ -519,6 +567,18 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
         day, _ = savings_day(goal)
         if day and start <= day <= end:
             items.append(DerivedItem(f'goal:{goal.pk}', AutoKind.SAVINGS_REMINDER, f'Sparziel: {goal.title}', day, None, ObjectType.SAVINGS_GOAL, goal.pk, 'finanzen'))
+    # Zahlungstermine (Finance V1): offene und bestätigte Vorkommen verbundener Regeln — Quelle bleibt Finanzen,
+    # der Kalender zeigt nur an (keine Kopie, keine Buchung; Bestätigen geschieht in Finanzen).
+    rules = _visible_sources(user, AutoKind.PAYMENT_CALENDAR, set(_active(user, AutoKind.PAYMENT_CALENDAR)))
+    if rules:
+        from finanzen.recurrence import occurrences_for
+
+        for o in occurrences_for(user, start, end + timedelta(days=1), rules=list(rules.values())):
+            if o.status in ('skipped', 'cancelled'):
+                continue
+            title = f'Bezahlt: {o.title}' if o.status == 'booked' else f'Zahlung: {o.title}'
+            items.append(DerivedItem(f'payment:{o.rule_id}:{o.date.isoformat()}', AutoKind.PAYMENT_CALENDAR, title, o.date, None,
+                                     ObjectType.PAYMENT_RULE, o.rule_id, 'finanzen'))
     items.sort(key=lambda i: (i.date, i.title.casefold(), i.key))
     return [i.as_dict() for i in items]
 
