@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { AppIcon, IconName } from '../../../../shared/ui/icons/app-icon';
+import { MASKED_AMOUNT, amountsHidden } from '../../data/amount-privacy';
 
 export type FinTransactionType = 'INCOME' | 'EXPENSE' | 'REFUND';
 
@@ -31,7 +32,7 @@ const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR'
 
 /** Vorzeichen nach Art: Ausgabe −, Einnahme und Erstattung + (FCS § 3.1: Erstattung mindert Ausgaben). */
 export function signedAmount(item: Pick<FinTransactionItem, 'amount' | 'type'>): string {
-  const value = euro.format(Math.abs(item.amount));
+  const value = amountsHidden() ? MASKED_AMOUNT : euro.format(Math.abs(item.amount));
   return item.type === 'EXPENSE' ? `−${value}` : `+${value}`;
 }
 
@@ -159,6 +160,7 @@ export class FinTransactionList {
   });
 
   format(value: number) {
+    if (amountsHidden()) return MASKED_AMOUNT;
     return value < 0 ? `+${euro.format(-value)}` : `−${euro.format(value)}`;
   }
   signed(item: FinTransactionItem) {

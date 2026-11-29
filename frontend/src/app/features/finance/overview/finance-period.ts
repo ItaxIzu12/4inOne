@@ -1,3 +1,4 @@
+import { MASKED_AMOUNT, amountsHidden } from '../data/amount-privacy';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
@@ -186,6 +187,7 @@ export class FinancePeriodView {
     this.showAll.set(false);
   }
   money(value: number | string): string {
+    if (amountsHidden()) return MASKED_AMOUNT;
     const n = Number(value);
     return `${n.toLocaleString('de-DE', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}\u00a0€`; // „€“ nie allein in der nächsten Zeile
   }

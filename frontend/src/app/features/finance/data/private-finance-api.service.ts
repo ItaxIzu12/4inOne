@@ -1,3 +1,4 @@
+import { MASKED_AMOUNT, amountsHidden } from './amount-privacy';
 import { IDEMPOTENCY_HEADER } from '../../../shared/utils/idempotency';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -261,6 +262,26 @@ export interface FinanceSummary {
   /** Nach Betrag sortiert; id ist null für Ausgaben ohne Kategorie. */
   categories: { id: number | null; name: string; color: string; amount: string }[];
   recent: FinanceTransaction[];
+  /** Übersicht (FCS § 6.2): Tatsächliches und Geplantes getrennt, keine Kontostände. */
+  overview?: FinanceOverview;
+}
+export type OverviewWarningState = 'warning' | 'at_risk' | 'over';
+export interface FinanceOverview {
+  /** Bis heute gebuchte Ausgaben − Erstattungen. */
+  actual_expenses: string;
+  /** Einnahmen − tatsächliche Ausgaben. */
+  surplus: string;
+  /** Sparbeiträge − Entnahmen im Monat. */
+  saved_actual: string;
+  /** Gespart / Einnahmen in ganzen Prozent (abgerundet); ohne Einnahmen null. */
+  savings_rate: number | null;
+  /** Für Sparziele reserviert (inkl. noch nicht eingezahlter Raten). */
+  reserved: string;
+  /** Einnahmen − Ausgaben − Geplantes − Reserviertes; negativ = Fehlbetrag. */
+  unallocated: string;
+  trend: { month: string; income: string; expenses: string; future: boolean }[];
+  upcoming: PlannedItem[];
+  warnings: { kind: 'CATEGORY' | 'PERIOD'; id: number; title: string; percent: number; state: OverviewWarningState; available: string }[];
 }
 export interface GoalPreview {
   /** Das Monatsbudget nach Ausgaben reicht für die Sparplanung nicht. */
@@ -359,6 +380,14 @@ export function financeMonth() {
 }
 export function euros(value: string | null | undefined) {
   if (value == null) return '—';
+  if (amountsHidden()) return MASKED_AMOUNT;
+  // Kein gültiger Betrag (z. B. „NaN“ aus einer unvollständigen Antwort): Strich statt eines Fehlers, der die ganze
+  // Seite anhält (BigInt wirft bei Nicht-Zahlen).
+  if (!/^-?\d+(\.\d+)?$/.test(String(value))) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    value = n.toFixed(2);
+  }
   const negative = value.startsWith('-');
   const [whole, decimal = '00'] = value.replace('-', '').split('.');
   return `${negative ? '−' : ''}${BigInt(whole).toLocaleString('de-DE')},${decimal.padEnd(2, '0')} €`;

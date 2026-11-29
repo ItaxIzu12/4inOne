@@ -371,3 +371,72 @@ def savings_rates(goal, today: date | None = None) -> dict:
     on_track = None if required is None or planned is None else planned >= required
     return {'missing': missing, 'months_left': months_left, 'required_monthly': required, 'on_track': on_track,
             'percent': min(100, floor_percent(goal.current_amount, goal.target_amount))}
+
+
+TREND_MONTHS = 6
+UPCOMING_DAYS = 30
+
+
+def overview_figures(user, start: date, end: date, figures: dict, today: date | None = None) -> dict:
+    """Kennzahlen der Finanz-Übersicht (FCS § 6.2) für den Monat [start, end), auf Basis von month_figures:
+
+    - Einnahmen I und tatsächliche Ausgaben A⁺ (bis heute gebucht, Erstattungen abgezogen),
+    - Überschuss = I − A⁺ (nur Tatsächliches),
+    - gespart (tatsächlich) = Sparbeiträge − Entnahmen im Monat; Sparquote = gespart / I, abgerundet, ohne Einnahmen leer,
+    - reserviert für Sparziele = Sparreservierungen R (inkl. noch nicht eingezahlter Raten, wie „Noch verfügbar“),
+    - unverplanter Überschuss = I − A⁺ − geplant − R (negativ = Fehlbetrag),
+    - Verlauf der letzten sechs Monate (Einnahmen/Ausgaben je Monat, nur Tatsächliches),
+    - anstehende Zahlungen der nächsten 30 Tage (geplant, nie als ausgegeben gezählt),
+    - Budgetwarnungen (Kategorie-Budgets ab 80 % mit Geplantem, Budgets mit Zeitraum mit Warnung/Überschreitung).
+    Keine Kontostände oder Vermögenswerte: Lumiknot kennt keine Bankguthaben."""
+    from .models import PeriodBudget, SavingsContribution
+
+    today = today or timezone.localdate()
+    income, spent = figures['income'], figures['spent']
+    moves = SavingsContribution.objects.filter(owner=user, date__gte=start, date__lt=end, kind__in=('CONTRIBUTION', 'WITHDRAWAL'))
+    saved_actual = moves.aggregate(t=Sum('amount'))['t'] or ZERO
+    reserved = figures['saved']
+    result = {
+        'actual_expenses': spent, 'surplus': income - spent, 'saved_actual': saved_actual,
+        'savings_rate': floor_percent(max(saved_actual, ZERO), income) if income > 0 else None,
+        'reserved': reserved, 'unallocated': income - spent - figures['planned'] - reserved,
+    }
+    trend, cursor = [], start
+    for _ in range(TREND_MONTHS - 1):  # fünf Monate zurück, dann vorwärts bis zum gewählten Monat
+        cursor = (cursor.replace(day=1) - timedelta(days=1)).replace(day=1)
+    for _ in range(TREND_MONTHS):
+        m_start, m_end = month_bounds(cursor)
+        rows = month_rows(user, m_start, m_end).filter(datum__lte=today)
+        m_income = rows.filter(type='INCOME').aggregate(t=Sum('amount'))['t'] or ZERO
+        m_expense = rows.filter(type='EXPENSE').aggregate(t=Sum('amount'))['t'] or ZERO
+        m_refund = rows.filter(type='REFUND').aggregate(t=Sum('amount'))['t'] or ZERO
+        trend.append({'month': m_start.strftime('%Y-%m'), 'income': money(m_income), 'expenses': money(max(m_expense - m_refund, ZERO)),
+                      'future': m_start > today})
+        cursor = _next_month(cursor)
+    result['trend'] = trend
+    horizon = today + timedelta(days=UPCOMING_DAYS)
+    upcoming, cursor = [], today.replace(day=1)
+    while cursor <= horizon and len(upcoming) < 50:
+        m_start, m_end = month_bounds(cursor)
+        for item in planned_expenses(user, m_start, m_end, month_rows(user, m_start, m_end)):
+            if today <= item['date'] <= horizon or (item['kind'] == 'RULE' and item['date'] < today and m_start == today.replace(day=1)):
+                upcoming.append(item)
+        cursor = _next_month(cursor)
+    upcoming.sort(key=lambda i: (i['date'], i['title'].lower()))
+    result['upcoming'] = upcoming[:8]
+    warnings = []
+    for c in budget_categories(user, figures):
+        limit, used = Decimal(c['limit']), Decimal(c['spent']) + Decimal(c['planned'])
+        pct = floor_percent(used, limit)
+        if pct >= 80:
+            warnings.append({'kind': 'CATEGORY', 'id': c['id'], 'title': c['name'], 'percent': pct,
+                             'state': 'over' if Decimal(c['spent']) > limit else 'at_risk' if used > limit else 'warning',
+                             'available': c['available']})
+    for b in PeriodBudget.objects.filter(owner=user, start_date__lte=today, end_date__gte=today).prefetch_related('categories'):
+        f = period_budget_figures(b, today)
+        if f['state'] in ('warning', 'at_risk', 'over'):
+            warnings.append({'kind': 'PERIOD', 'id': b.pk, 'title': b.title, 'percent': f['bound_percent'], 'state': f['state'],
+                             'available': money(f['remaining'])})
+    order = {'over': 0, 'at_risk': 1, 'warning': 2}
+    result['warnings'] = sorted(warnings, key=lambda w: (order[w['state']], -w['percent']))[:6]
+    return result

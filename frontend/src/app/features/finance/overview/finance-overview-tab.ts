@@ -7,6 +7,8 @@ import { FinanceDateNav } from '../shared/finance-date-nav';
 import { groupByDay } from '../shared/finance-overview';
 import { categoryIcon, goalIcon, goalPercent } from '../shared/finance-tabs';
 import { FinancePeriodView } from './finance-period';
+import { FinanceBudgetWarnings, FinanceMonthFigures, FinanceTrend, FinanceUpcoming } from './finance-overview-cards';
+import { amountsHidden, setAmountsHidden } from '../data/amount-privacy';
 import { GuideStep, StartGuide } from '../../../shared/features/start-guide/start-guide';
 import { FINANCE_CONTEXT, FinanceTab, LegacyTab, REVIEW_KEY } from '../finance-context';
 
@@ -15,7 +17,7 @@ import { FINANCE_CONTEXT, FinanceTab, LegacyTab, REVIEW_KEY } from '../finance-c
 @Component({
   selector: 'app-finance-overview-tab',
   standalone: true,
-  imports: [AppIcon, FinanceDateNav, FinancePeriodView, SpendCurveChart, StartGuide, TermHint],
+  imports: [AppIcon, FinanceDateNav, FinancePeriodView, SpendCurveChart, StartGuide, TermHint, FinanceMonthFigures, FinanceTrend, FinanceUpcoming, FinanceBudgetWarnings],
   templateUrl: './finance-overview-tab.html',
   // Reihenfolge wie vor der Aufteilung: Diagramme, Bausteine, Finanz-Look, späte Bausteine, eigene Regeln
   styleUrls: ['../shared/finance-charts.scss', '../shared/finance-blocks.scss', '../shared/_fin-look.scss', '../shared/finance-blocks-late.scss', './finance-overview-tab.scss'],
@@ -31,6 +33,17 @@ export class FinanceOverviewTab {
   protected readonly dataVersion = this.ctx.dataVersion;
   protected readonly month = this.ctx.month;
   protected readonly summary = this.ctx.summary;
+  /** Übersicht vom Server (FCS § 6.2): Überschuss, Sparquote, Reserviertes, Unverplantes, Verlauf, Anstehendes, Warnungen. */
+  protected readonly overview = computed(() => this.ctx.summary()?.overview ?? null);
+  protected readonly amountsHidden = amountsHidden;
+  toggleAmounts() {
+    setAmountsHidden(!amountsHidden());
+  }
+  /** „Alle geplanten“: Transaktionen › Geplant. */
+  showPlanned() {
+    this.ctx.selectTab('transactions');
+    this.ctx.selectKind('planned');
+  }
   protected readonly categories = this.ctx.categories;
   protected readonly transactions = this.ctx.transactions;
   protected readonly budgets = this.ctx.budgets;

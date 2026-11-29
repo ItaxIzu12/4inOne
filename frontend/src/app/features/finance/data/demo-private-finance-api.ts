@@ -22,6 +22,7 @@ import {
   PeriodBudget,
   PeriodBudgetFigures,
   PeriodBudgetPayload,
+  PlannedItem,
   RuleOccurrence,
   SavingsContributionDto,
   SavingsGoal,
@@ -435,7 +436,7 @@ export class DemoPrivateFinanceApi {
   /** Rechnet wie das Backend: Restbudget = Monatsbudget − Ausgaben − für Sparziele Zurückgelegtes − vorgemerkte feste
    * Ausgaben. Zurückgelegt ist,
    * was in diesem Monat in nicht pausierte Ziele eingezahlt wurde (vereinfachte Sparraten-Simulation). */
-  private buildSummary(month: string): FinanceSummary {
+  private buildSummary(month: string, withOverview = true): FinanceSummary {
     const rows = this.txs.filter((t) => t.date.startsWith(month));
     const income = rows.filter((t) => t.type === 'INCOME').reduce((sum, t) => sum + Number(t.amount), 0);
     const expense = rows.filter((t) => t.type === 'EXPENSE').reduce((sum, t) => sum + Number(t.amount), 0);
@@ -508,6 +509,7 @@ export class DemoPrivateFinanceApi {
         .slice()
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
         .slice(0, 5),
+      overview: withOverview ? this.buildOverview(month, income, spent, plannedTotal, saved, planned, budgetCategories, today) : undefined,
     };
   }
 
@@ -695,5 +697,45 @@ export class DemoPrivateFinanceApi {
   }
   budgetTrips(): Observable<BudgetTrip[]> {
     return of(this.demoTrips());
+  }
+
+  /** Wie calculation.overview_figures: Tatsächliches und Geplantes getrennt, keine Kontostände. */
+  private buildOverview(month: string, income: number, spent: number, planned: number, reserved: number,
+    plannedItems: { kind: string; date: string; amount: string | number; title: string; id: number | null; source_id: number | string | null; category: number | null; key: string }[],
+    budgetCategories: { id: number; name: string; limit: string; spent: string; planned: string; available: string }[], today: string): FinanceSummary['overview'] {
+    const moves = this.contributionList.filter((c) => c.date.startsWith(month) && (c.kind === undefined || c.kind === 'CONTRIBUTION' || c.kind === 'WITHDRAWAL'));
+    const savedActual = moves.reduce((sum, c) => sum + Number(c.amount), 0);
+    const trend = Array.from({ length: 6 }, (_, i) => {
+      const m = addMonthsIso(`${month}-01`, i - 5).slice(0, 7);
+      const rows = this.txs.filter((t) => t.date.startsWith(m) && t.date <= today);
+      const sum = (type: string) => rows.filter((t) => t.type === type).reduce((s, t) => s + Number(t.amount), 0);
+      return { month: m, income: money(sum('INCOME')), expenses: money(Math.max(0, sum('EXPENSE') - sum('REFUND'))), future: `${m}-01` > today };
+    });
+    const horizon = addDaysIso(today, 30);
+    const nextMonth = addMonthsIso(`${today.slice(0, 7)}-01`, 1).slice(0, 7);
+    const source = month === today.slice(0, 7) ? plannedItems : this.buildSummary(today.slice(0, 7), false).planned_items ?? [];
+    const upcoming = [...source, ...(this.buildSummary(nextMonth, false).planned_items ?? [])]
+      .filter((i) => i.date >= today && i.date <= horizon)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(0, 8)
+      .map((i) => ({ ...i, amount: money(Number(i.amount)) })) as PlannedItem[];
+    const order = { over: 0, at_risk: 1, warning: 2 } as const;
+    const warnings: NonNullable<FinanceSummary['overview']>['warnings'] = [];
+    for (const c of budgetCategories) {
+      const limit = Number(c.limit), used = Number(c.spent) + Number(c.planned);
+      const pct = limit > 0 ? Math.floor((used * 100) / limit + 1e-9) : 0;
+      if (pct >= 80) warnings.push({ kind: 'CATEGORY', id: c.id, title: c.name, percent: pct, available: c.available,
+        state: Number(c.spent) > limit ? 'over' : used > limit ? 'at_risk' : 'warning' });
+    }
+    for (const b of this.periodList.filter((p) => p.start_date <= today && p.end_date >= today)) {
+      const f = this.periodFigures(b);
+      if (f.state === 'warning' || f.state === 'at_risk' || f.state === 'over') warnings.push({ kind: 'PERIOD', id: b.id, title: b.title, percent: f.bound_percent, state: f.state, available: f.remaining });
+    }
+    warnings.sort((a, b) => order[a.state] - order[b.state] || b.percent - a.percent);
+    return {
+      actual_expenses: money(spent), surplus: money(income - spent), saved_actual: money(savedActual),
+      savings_rate: income > 0 ? Math.floor((Math.max(0, savedActual) * 100) / income + 1e-9) : null,
+      reserved: money(reserved), unallocated: money(income - spent - planned - reserved), trend, upcoming, warnings: warnings.slice(0, 6),
+    };
   }
 }

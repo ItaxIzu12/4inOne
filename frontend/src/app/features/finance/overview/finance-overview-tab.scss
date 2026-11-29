@@ -156,3 +156,47 @@ app-finance-period {
   font-weight: 600;
   cursor: pointer;
 }
+
+// Übersicht V1 (29.11.2026): Schalter „Beträge ausblenden“ und die Zeile „Monat in Zahlen | Entwicklung“.
+.ov-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-2);
+}
+.ov-privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.ov-privacy[aria-pressed='true'] {
+  background: var(--surface-pressed);
+}
+.ov-privacy app-icon {
+  width: 18px;
+  height: 18px;
+}
+.ov-privacy:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.fin-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  margin: var(--space-5) 0;
+}
+@media (max-width: 960px) {
+  .fin-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

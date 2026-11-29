@@ -763,4 +763,17 @@ class PrivateSummaryView(PrivateMixin, APIView):
                                         'color':c['category__color'] or UNCATEGORISED_COLOR,'amount':money(c['amount'])} for c in categories],
                          'savings_target':money(total['target']),'savings_current':money(total['current']),
                          'has_data':bool(budget or rows.exists() or goals.exists()),
-                         'recent':PrivateTransactionSerializer(rows[:5],many=True,context={'request':request}).data})
+                         'recent':PrivateTransactionSerializer(rows[:5],many=True,context={'request':request}).data,
+                         'overview':self._overview(request.user, start, end, figures)})
+
+    @staticmethod
+    def _overview(user, start, end, figures):
+        """Übersicht (FCS § 6.2): Tatsächliches und Geplantes getrennt, keine Kontostände."""
+        from .calculation import overview_figures
+
+        o = overview_figures(user, start, end, figures)
+        item = lambda i: {'kind': i['kind'], 'id': i['id'], 'source_id': i['source_id'], 'title': i['title'], 'category': i['category'],
+                          'amount': money(i['amount']), 'date': i['date'].isoformat()}
+        return {'actual_expenses': money(o['actual_expenses']), 'surplus': money(o['surplus']), 'saved_actual': money(o['saved_actual']),
+                'savings_rate': o['savings_rate'], 'reserved': money(o['reserved']), 'unallocated': money(o['unallocated']),
+                'trend': o['trend'], 'upcoming': [item(i) for i in o['upcoming']], 'warnings': o['warnings']}

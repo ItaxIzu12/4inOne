@@ -426,6 +426,18 @@ Kurzfassung; Einträge in `docs/DECISIONS.md` (D21–D26).
    (`goals/finance-goal-ledger.ts`, `shared/savings-rates.ts`), Demo mit denselben Regeln (Startstand als
    „Anfangsstand“ im Verlauf). Tests: `finanzen/tests/test_savings_v1.py`, `shared/savings-v1.spec.ts`,
    `e2e/finance-savings-v1.spec.ts`.
+2d. ✅ **29.11.2026 — Zentrale Übersicht:** `calculation.overview_figures` liefert über `summary/ › overview`:
+   tatsächliche Ausgaben, Überschuss (Einnahmen − tatsächliche Ausgaben), gespart im Monat (Beiträge − Entnahmen),
+   Sparquote (abgerundet, ohne Einnahmen leer), für Sparziele reserviert, unverplanter Überschuss
+   (Einnahmen − Ausgaben − Geplantes − Reserviertes), Verlauf der letzten sechs Monate (nur Erfasstes), anstehende
+   Zahlungen der nächsten 30 Tage (geplant), Budgetwarnungen (Kategorie-Budgets ab 80 % inkl. Geplantem, Budgets mit
+   Zeitraum mit Warnung/Überschreitung, Überschritten zuerst). Keine Kontostände oder Vermögenswerte. Frontend:
+   Karten „Monat in Zahlen“, „Einnahmen und Ausgaben“, „Anstehende Zahlungen“, Warnungen in „Budgets“
+   (`overview/finance-overview-cards.ts`); bestehende Kopfkarte (Noch verfügbar, Einnahmen, Ausgaben, Gespart,
+   Ausgabenkurve), letzte Transaktionen, Sparziele und Zeitraumwahl bleiben — keine Kennzahl doppelt. „Beträge
+   ausblenden“ (`data/amount-privacy.ts`, je Gerät gemerkt) maskiert alle Finanz-Formatierer. Schnellzugriff: Hauptaktion
+   „Transaktion“ im Kopf bzw. unten am Handy (bestehend). Tests: `finanzen/tests/test_overview_v1.py` (Szenarien S1–S7),
+   `e2e/finance-overview-v1.spec.ts`.
 3. M2 + Regeln, Vorkommen, Buchen/Aussetzen; Vertragsbezug.
 4. M3/M4 Sparbuch mit Entnahmen.
 5. M5 Belege.

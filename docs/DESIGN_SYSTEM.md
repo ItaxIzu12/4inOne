@@ -226,6 +226,16 @@ sind selbst Knöpfe — keine verschachtelten Bedienelemente). Tatsächlich Gesp
 nebeneinander und sind in Worten eingeordnet; keine Bank- oder Kontooptik. Archiv als `<details>` (44 px Zeile).
 Keine neuen Tokens.
 
+### Finanzen › Übersicht V1 (29.11.2026)
+
+`features/finance/overview/finance-overview-cards.ts` (Monat in Zahlen, Einnahmen und Ausgaben, Anstehende Zahlungen,
+Budgetwarnungen) aus den Daten-Bausteinen. Das „Bento“ des Auftrags ist hier ein **Raster mit fester Lesereihenfolge
+und echtem Inhalt** (Kopfkarte → Monat in Zahlen | Entwicklung → Transaktionen | Anstehendes, Budgets, Sparziele) —
+keine beliebige Kachelwand (AGENTS § 6). Jede Kennzahl steht genau einmal: Einnahmen/Ausgaben/Gespart in der
+Kopfkarte, Überschuss/Sparquote/Reserviertes/Unverplantes in „Monat in Zahlen“. Das Säulendiagramm beantwortet eine
+Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden“ ersetzt Beträge durch „••• €“ statt sie
+zu verwischen (Bildschirmleser lesen sonst weiter vor). Keine neuen Tokens.
+
 ### Referenz und Migrationsstand
 
 - **Brand Governance (28.11.2026, `docs/BRAND_GOVERNANCE.md`):** jedes Marken- und Designthema hat genau ein

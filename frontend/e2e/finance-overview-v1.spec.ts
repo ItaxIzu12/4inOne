@@ -1,0 +1,79 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Finanzen › Übersicht V1 in der Demo (FCS § 6.2): Monat in Zahlen, Entwicklung, anstehende Zahlungen, Warnungen,
+ * „Beträge ausblenden“ und Aktualisierung nach einer neuen Ausgabe; axe hell/dunkel, 320 px ohne Querscrollen.
+ */
+const URL = '/demo/finanzen';
+
+async function setup(page: Page, mode: 'light' | 'dark' = 'light') {
+  await page.addInitScript((m) => localStorage.setItem('4io-darstellung', m), mode);
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: mode });
+  await page.route('http://localhost:8000/api/**', (r) => r.abort());
+  await page.goto(URL);
+  await expect(page.getByRole('heading', { name: 'Monat in Zahlen' })).toBeVisible();
+}
+
+async function axe(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const summary = results.violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 5).map((n) => n.target.join(' ')) }));
+  expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
+}
+
+const euro = (text: string | null) => Number((text ?? '').replace(/[^\d,−-]/g, '').replace('−', '-').replace(',', '.'));
+const figure = (page: Page, label: string) => page.locator('app-finance-month-figures app-metric').filter({ hasText: label }).locator('.metric__value');
+
+test('zeigt Überschuss, Sparquote, Reserviertes, Unverplantes, Entwicklung und Anstehendes ohne Kontostand', async ({ page }) => {
+  await setup(page);
+  for (const label of ['Überschuss', 'Sparquote', 'Für Sparziele reserviert', 'Unverplant']) await expect(figure(page, label)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Einnahmen und Ausgaben' })).toBeVisible();
+  await expect(page.locator('app-finance-trend table tbody tr')).toHaveCount(6);
+  await expect(page.getByRole('heading', { name: 'Anstehende Zahlungen' })).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/Kontostand|Gesamtvermögen|Guthaben/);
+});
+
+test('Überschuss aktualisiert sich nach einer neuen Ausgabe', async ({ page }) => {
+  await setup(page);
+  const before = euro(await figure(page, 'Überschuss').textContent());
+  await page.getByRole('button', { name: /^Transaktion( erfassen)?$/ }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Betrag in EUR').fill('25,00');
+  await dialog.getByRole('button', { name: /Speichern/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => euro(await figure(page, 'Überschuss').textContent())).toBeCloseTo(before - 25, 2);
+});
+
+test('Beträge ausblenden: nirgends ein Betrag, bleibt nach dem Neuladen, lässt sich zurücknehmen', async ({ page }) => {
+  await setup(page);
+  await page.getByRole('button', { name: 'Beträge ausblenden' }).click();
+  await expect(page.getByRole('button', { name: 'Beträge zeigen' })).toHaveAttribute('aria-pressed', 'true');
+  const leaks = async () => (await page.locator('main').innerText()).match(/\d[\d.]*(,\d{1,2})?\s?€/g) ?? [];
+  expect(await leaks()).toEqual([]);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Beträge zeigen' })).toBeVisible();
+  expect(await leaks()).toEqual([]);
+  await page.getByRole('tab', { name: 'Transaktionen' }).click();
+  expect(await leaks()).toEqual([]);
+  await page.getByRole('tab', { name: 'Übersicht' }).click();
+  await page.getByRole('button', { name: 'Beträge zeigen' }).click();
+  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toBeVisible();
+  await expect.poll(async () => (await leaks()).length).toBeGreaterThan(0);
+});
+
+for (const mode of ['light', 'dark'] as const) {
+  for (const width of [390, 1440]) {
+    test(`Übersicht ${mode} ${width}px ohne WCAG-Verstöße`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await setup(page, mode);
+      await axe(page);
+    });
+  }
+}
+
+test('kein Querscrollen bei 320 px, Kennzahlen untereinander', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await setup(page);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

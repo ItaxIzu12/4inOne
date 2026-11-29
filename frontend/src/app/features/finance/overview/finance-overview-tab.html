@@ -78,6 +78,11 @@
 @if (!(startGuide() && emptyMonth())) {
 <!-- Kopf wie in Banking-Apps (27.10.2026): die eine Zahl (noch verfügbar), Tagessatz, drei ruhige Werte und
      darunter die abfahrbare Ausgabenkurve. Klassen .kpis/.kpi bleiben (Tests, Meldungen). -->
+<div class="ov-tools">
+  <button type="button" class="ov-privacy" [attr.aria-pressed]="amountsHidden()" (click)="toggleAmounts()">
+    <app-icon [name]="amountsHidden() ? 'eye' : 'eye-off'" aria-hidden="true" />{{ amountsHidden() ? 'Beträge zeigen' : 'Beträge ausblenden' }}
+  </button>
+</div>
 <section class="kpis fin-hero" aria-labelledby="hero-money-h">
   <div class="fin-hero__top">
     <div class="kpi fin-hero__main" [class.kpi--danger]="!!overBudget()">
@@ -129,8 +134,16 @@
       </div>
     </dl>
   </div>
-  <app-spend-curve class="fin-hero__curve" [curve]="curve()" [label]="'Ausgaben im ' + monthLabel()" />
+  <app-spend-curve class="fin-hero__curve" [curve]="curve()" [label]="'Ausgaben im ' + monthLabel()" [masked]="amountsHidden()" />
 </section>
+
+@if (overview(); as o) {
+  <!-- Monat in Zahlen | Entwicklung: nur Werte, die die Kopfkarte nicht schon zeigt (keine doppelten Kennzahlen) -->
+  <div class="fin-bento">
+    <app-finance-month-figures class="fin-bento__figures" [o]="o" [monthLabel]="monthLabel()" />
+    <app-finance-trend class="fin-bento__trend" [trend]="o.trend" />
+  </div>
+}
 
 <div class="grid grid--half fin-board">
   <!-- Transaktionen nach Tagen gruppiert, wie im Kontoauszug einer Banking-App -->
@@ -178,11 +191,17 @@
   </div>
 
   <div class="stack">
+    @if (overview(); as o) {
+      <app-finance-upcoming [items]="o.upcoming" (showAll)="showPlanned()" />
+    }
     <section class="card" aria-labelledby="budget-status-h">
       <div class="card-head">
         <h2 id="budget-status-h">Budgets</h2>
         <button type="button" class="link" (click)="selectTab('budgets')">Alle Budgets <app-icon name="arrow" /></button>
       </div>
+      @if (overview()?.warnings?.length) {
+        <app-finance-budget-warnings [warnings]="overview()!.warnings" />
+      }
       @if (catBudgets().length) {
         <ul class="limits">
           @for (b of catBudgets().slice(0, 4); track b.category.id) {

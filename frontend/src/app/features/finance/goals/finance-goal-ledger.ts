@@ -285,7 +285,12 @@ export class FinanceGoalLedger {
     this.api.archivedGoals().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (list) => this.archived.set(Array.isArray(list) ? list : []), error: () => this.archived.set([]) });
   }
   private loadBookings(id: number) {
-    this.api.goalBookings(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (list) => this.bookings.set(Array.isArray(list) ? list : []), error: () => this.bookings.set([]) });
+    // Nur echte Buchungen übernehmen (Art, Betrag, Stand) — eine unerwartete Antwort darf die Ansicht nicht stören.
+    const valid = (b: GoalBooking) => !!b && typeof b.kind === 'string' && typeof b.amount === 'string' && typeof b.balance === 'string';
+    this.api.goalBookings(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (list) => this.bookings.set(Array.isArray(list) ? list.filter(valid) : []),
+      error: () => this.bookings.set([]),
+    });
   }
   private after(message: string) {
     this.notice.set(message);

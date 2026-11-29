@@ -1,3 +1,4 @@
+import { amountsHidden } from '../data/amount-privacy';
 import { IconName } from '../../../shared/ui/icons/app-icon';
 import { BudgetCategoryFigures, FinanceCategory, FinanceTransaction, PlannedItem, SavingsContributionDto, SavingsGoal } from '../data/private-finance-api.service';
 import { MONTH_ABBR as ABBR } from '../../../shared/ui/form/date-utils';
@@ -80,7 +81,9 @@ export function deltaEuro(current: number, previous: number, previousMonth: stri
   if (previous <= 0 && current <= 0) return null;
   const diff = Math.round(current - previous);
   const when = versus(previousMonth, untilDay);
-  const text = diff === 0 ? `so viel wie ${when}` : `${Math.abs(diff).toLocaleString('de-DE')} € ${diff > 0 ? 'mehr' : 'weniger'} als ${when}`;
+  // Beträge ausgeblendet: nur die Richtung, kein Betrag
+  const amount = amountsHidden() ? '' : `${Math.abs(diff).toLocaleString('de-DE')} € `;
+  const text = diff === 0 ? `so viel wie ${when}` : `${amount}${diff > 0 ? 'mehr' : 'weniger'} als ${when}`;
   return { text, up: diff >= 0 };
 }
 
@@ -441,7 +444,7 @@ export interface Insight {
   text: string;
 }
 
-const euro = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+const euro = (n: number) => (amountsHidden() ? '•••\u00a0€' : `${Math.round(n).toLocaleString('de-DE')} €`);
 
 /** Hinweise aus echten Zahlen: Monatsbudget, knappe Kategorien, Sparziele im Plan, fast erreichte und langfristige Ziele. */
 export function insights(input: {

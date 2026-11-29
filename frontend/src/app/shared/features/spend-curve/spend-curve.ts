@@ -208,6 +208,8 @@ export class SpendCurveChart {
   readonly compact = input(false);
   /** Name für Screenreader, z. B. „Ausgaben im Oktober“. */
   readonly label = input('Ausgabenverlauf');
+  /** Beträge ausblenden (Finanzen › „Beträge ausblenden“): Zeile und Beschreibung ohne Euro-Werte. */
+  readonly masked = input(false);
 
   readonly w = W;
   readonly h = H;
@@ -260,12 +262,13 @@ export class SpendCurveChart {
     const monthLong = new Date(`${c.month}-01T12:00`).toLocaleDateString('de-DE', { month: 'long' });
     const dayText = isToday ? `Bis heute im ${monthLong}` : `Bis ${dayLabel(c.month, day)}`;
     // „Budget anteilig“: so viel wäre bis zu diesem Tag dran, wenn das Budget gleichmäßig über den Monat verteilt wird
-    const paceText = pace === null ? '' : `Budget anteilig: ${eurRound(pace)}`;
+    const money = (v: number, round = false) => (this.masked() ? '•••\u00a0€' : round ? eurRound(v) : eur(v));
+    const paceText = pace === null ? '' : `Budget anteilig: ${money(pace, true)}`;
     return {
       day: dayText,
-      spent: `${eur(spent)} ausgegeben`,
+      spent: `${money(spent)} ausgegeben`,
       pace: paceText,
-      text: `${dayText}: ${eur(spent)} ausgegeben${paceText ? `, ${paceText}` : ''}`,
+      text: `${dayText}: ${money(spent)} ausgegeben${paceText ? `, ${paceText}` : ''}`,
     };
   });
 

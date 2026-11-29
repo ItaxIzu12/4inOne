@@ -1,3 +1,4 @@
+import { MASKED_AMOUNT, amountsHidden } from './data/amount-privacy';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
 import { afterNextRender, forwardRef, Injector, Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
@@ -315,6 +316,7 @@ export class PrivateFinance {
 
   /** Beträge für Kennzahlen: runde ohne Cent („3.000 €“), sonst genau („2.951,68 €“). */
   eur(value: number | string | null | undefined): string {
+    if (amountsHidden()) return MASKED_AMOUNT;
     const n = Math.round(Number(value ?? 0) * 100) / 100;
     const digits = Number.isInteger(n) ? 0 : 2;
     return `${n.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })}\u00a0€`; // geschütztes Leerzeichen: „€“ nie allein in der nächsten Zeile
