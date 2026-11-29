@@ -74,7 +74,7 @@ for (const width of [390, 1440]) {
   test('Vertragsdialog behält Titel und Schließen beim Scrollen bei ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 560 });
     await page.goto('/demo/finanzen?tab=contracts');
-    await page.getByRole('tabpanel').getByRole('button', { name: 'Vertrag hinzufügen', exact: true }).click();
+    await page.getByRole('button', { name: 'Vertrag hinzufügen', exact: true }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Vertrag hinzufügen' });
     const title = dialog.getByRole('heading', { name: 'Vertrag hinzufügen' });

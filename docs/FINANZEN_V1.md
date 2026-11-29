@@ -11,7 +11,7 @@ freigegeben (`AGENTS.md` § 1).
 
 ---
 
-Der Seitenkopf zeigt den gewählten Finanzreiter. Bearbeitungsdialoge verwenden Kreuz und Haken für Abbrechen und Speichern. Titel und Schließen-Kreuz bleiben beim Scrollen sichtbar.
+Der Seitenkopf zeigt den gewählten Finanzreiter. „Vertrag hinzufügen“ ist die Hauptaktion im Kopf beziehungsweise am Handy der schwebende Knopf. Bearbeitungsdialoge verwenden Kreuz und Haken für Abbrechen und Speichern. Titel und Schließen-Kreuz bleiben beim Scrollen sichtbar.
 
 Die visuelle Gestaltung der Finanzansichten ist in `DESIGN_SYSTEM.md` unter „Finance Evergreen“ beschrieben.
 
@@ -401,7 +401,7 @@ Kurzfassung; Einträge in `docs/DECISIONS.md` (D21–D26).
    Summen), `contracts/{id}/zahlung/` (POST planen, idempotent und je Vertrag eine Regel per DB-Constraint; DELETE
    lösen, bestätigte Transaktionen bleiben). Frontend: Reiter „Verträge & Abos“ (`features/finance/contracts/`),
    Daten über `HAUSHALT_DATA_PROVIDER` (echt Haushalts-API, Demo Demo-Haushalt), Anlegen/Bearbeiten/Löschen im selben
-   Haushaltsordner, Kündigungserinnerung im Kalender über die Connection Engine (`CONTRACT_REMINDER`), Dokumente bleiben
+   Haushaltsordner, Vertragslink zur markierten Vertragszeile unter Haushalt › Zuhause › Verträge, Kündigungserinnerung im Kalender über die Connection Engine (`CONTRACT_REMINDER`), Dokumente bleiben
    im Haushaltsordner (sichtbar für Erwachsene im Haushalt, im Ein-Personen-Haushalt privat). Tests:
    `finanzen/tests/test_contracts_v1.py`, `shared/contracts-finance.spec.ts`, `e2e/finance-contracts.spec.ts`.
 2b. ✅ **28.11.2026 — Unterseite Budgets (D28):** Migration `0026_period_budgets` (additiv): `PeriodBudget` (Titel,

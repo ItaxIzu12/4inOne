@@ -9,7 +9,7 @@ Stand: 06.10.2026. Grundlage: „4inOne – HAUSHALT V1 – FINALER MASTER PROMP
   Wiederholung über `recurrence_days` / `recurrence_months`, Erledigungsprotokoll (`TaskCompletion`).
 - Einkaufslisten (`ShoppingList`, mehrere pro Haushalt), Einträge (`ShoppingItem`), Schnellauswahl (`ItemMemory`),
   Einkaufsabschluss (`ShoppingTrip`).
-- Haushaltsordner (`FolderEntry`) mit Art `vertrag` / `geraet`, Kündigungs-, Garantie- und Wartungsfristen.
+- Haushaltsordner (`FolderEntry`) mit Art `vertrag` / `geraet`, Kündigungs-, Garantie- und Wartungsfristen. Ein Vertragslink aus Finanzen markiert und fokussiert die passende Zeile; fehlt sie nach dem Laden, erscheint „Dieser Vertrag existiert nicht.“
 - Übersicht `GET /api/haushalt/uebersicht/`, Haushaltsgrenze über `HouseholdScopedPermission`,
   Kind-Konten ohne Ordnerzugriff (`NoChildAccount`).
 

@@ -209,7 +209,8 @@ Reiter `features/finance/contracts/finance-contracts-tab.*` aus den Daten-Bauste
 `app-select`, `app-date-picker`, `app-modal`). Eine Zahl je Ansicht (Fixkosten pro Monat), Normalisierung als ruhige
 Zweitzeile, Zahlungen eines Vertrags auf `--surface-sunken` abgesetzt statt als Karte in der Karte; übersprungene und
 stornierte Zahlungen grau und durchgestrichen, immer mit Statuswort. Am Handy alles einspaltig, Knöpfe der Zahlungen
-in voller Breite unter der Zeile; ohne Querscrollen ab 320 px (`e2e/finance-contracts.spec.ts`). Keine neuen Tokens.
+in voller Breite unter der Zeile; ohne Querscrollen ab 320 px (`e2e/finance-contracts.spec.ts`).
+„Vertrag hinzufügen“ ist die Hauptaktion im Seitenkopf und auf dem Handy der schwebende Knopf. Keine neuen Tokens.
 
 ### Finanzen › Budgets mit eigenem Zeitraum (28.11.2026)
 

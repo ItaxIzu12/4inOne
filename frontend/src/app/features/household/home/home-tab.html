@@ -13,6 +13,9 @@
     <button type="button" class="btn-primary" (click)="load()">Erneut versuchen</button>
   </div>
 } @else if (entries()) {
+  @if (linkedContractMissing()) {
+    <p class="load-error" role="status">Dieser Vertrag existiert nicht.</p>
+  }
   <!-- Kennzahlen -->
   @if (isContracts()) {
     @let s = stats();
@@ -169,7 +172,7 @@
         @for (c of g.items; track c.id) {
           @let isSel = selected()?.id === c.id;
           <li class="row" [class.is-selected]="isSel" [class.is-retired]="c.status === 'RETIRED' || c.effective_status === 'ENDED'">
-            <button type="button" class="row__main" [attr.aria-current]="isSel ? 'true' : null" (click)="select(c)">
+            <button type="button" class="row__main" [attr.id]="c.kind === 'vertrag' ? 'haushalt-vertrag-' + c.id : null" [attr.aria-current]="isSel ? 'true' : null" (click)="select(c)">
               @if (c.kind === 'vertrag') {
                 @let st = contractState(c);
                 <span class="thumb" aria-hidden="true"><app-icon name="finance" /></span>

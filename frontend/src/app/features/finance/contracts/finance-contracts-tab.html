@@ -25,7 +25,6 @@
   </section>
 
   <app-card heading="Verträge & Abos" subtitle="Dieselben Verträge wie in Haushalt › Zuhause — hier mit Kosten und Zahlungen">
-    <button cardAction type="button" class="ct-btn ct-btn--primary" (click)="edit(null)">Vertrag hinzufügen</button>
     @if (contracts().length) {
       <div class="ct-filters">
         <app-segmented [options]="filters" [(value)]="filter" label="Verträge nach Status filtern" />
@@ -33,8 +32,7 @@
       </div>
     }
     @if (!contracts().length) {
-      <app-state-block title="Noch kein Vertrag" text="Lege Miete, Strom, Handy oder Streaming einmal an — mit Kosten, Laufzeit und Kündigungsfrist."
-        actionLabel="Vertrag hinzufügen" (action)="edit(null)" />
+      <app-state-block title="Noch kein Vertrag" text="Lege über „Vertrag hinzufügen“ zum Beispiel Miete, Strom oder Streaming an." />
     } @else if (!visible().length) {
       <app-state-block title="Kein Vertrag passt" text="Ändere den Filter oder den Suchbegriff." />
     } @else {
@@ -83,11 +81,10 @@
                 <button type="button" class="ct-btn ct-btn--soft" [disabled]="busy()" (click)="plan(c)">Zahlung in Finanzen planen</button>
               }
               <button type="button" class="ct-btn" (click)="edit(c)" [attr.aria-label]="c.name + ' bearbeiten'">Bearbeiten</button>
-              @if (documents(c); as n) {
-                <a class="ct-link" [routerLink]="folderLink()" [queryParams]="{ tab: 'zuhause', bereich: 'vertraege' }">{{ n === 1 ? '1 Dokument' : n + ' Dokumente' }} im Haushaltsordner</a>
-              } @else {
-                <a class="ct-link" [routerLink]="folderLink()" [queryParams]="{ tab: 'zuhause', bereich: 'vertraege' }">Dokumente im Haushaltsordner</a>
-              }
+              @let documentCount = documents(c);
+              <a class="ct-link" [routerLink]="folderLink()" [queryParams]="{ tab: 'zuhause', bereich: 'vertraege', vertrag: c.id }" [fragment]="'haushalt-vertrag-' + c.id">
+                {{ documentCount === 1 ? '1 Dokument' : documentCount ? documentCount + ' Dokumente' : 'Dokumente' }} im Haushaltsordner
+              </a>
             </div>
           </li>
         }
