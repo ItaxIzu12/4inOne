@@ -106,6 +106,17 @@ def cleanup_rules(now) -> dict:
     return {'Bordkarten nach der Reise': BoardingPass.objects.filter(Q(trip__end_date__lt=cutoff) | Q(flight_date__lt=cutoff))}
 
 
+def trip_sources(user, ids) -> list[dict]:
+    """Öffentliche Schnittstelle für Finanzen › Budgets (D28): sichtbare Reisen (dieselbe Regel wie die Reisen-API)."""
+    from reisen.views import trips_visible_to
+
+    trips = trips_visible_to(user)
+    if ids is not None:
+        trips = trips.filter(pk__in=list(ids))
+    return [{'id': t.pk, 'title': t.title, 'start_date': t.start_date, 'end_date': t.end_date}
+            for t in trips.order_by('-start_date', 'pk')]
+
+
 def register() -> None:
     from core.models import Invitation
     from core.signals import revoke_open_invitations
@@ -116,5 +127,6 @@ def register() -> None:
     registry.register(registry.PLACE_SOURCES, place_candidates, order=20)
     registry.register(registry.GUIDE_STEPS, guide_steps, order=40)
     registry.register(registry.CLEANUP_RULES, cleanup_rules, order=20)
+    registry.register(registry.TRIP_SOURCES, trip_sources, order=20)
     post_delete.connect(revoke_open_invitations(Invitation.Scope.TRIP), sender=Trip, weak=False,
                         dispatch_uid='invitations-trip-deleted')

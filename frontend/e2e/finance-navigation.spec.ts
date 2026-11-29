@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 
 test('four main tabs; Ausgaben and Einnahmen live under Transaktionen', async ({ page }) => {
   await page.goto('/demo/finanzen');
-  await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Transaktionen', 'Budgets', 'Sparziele']);
+  await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Transaktionen', 'Verträge & Abos', 'Budgets', 'Sparziele']);
 
   await page.getByRole('tab', { name: 'Transaktionen', exact: true }).click();
   const kinds = page.locator('.tx-switch button');

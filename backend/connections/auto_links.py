@@ -382,9 +382,13 @@ def contract_planned(user, start: date, end: date, month_rows) -> list[dict]:
     if not links:
         return []
     booked = {(note or '').strip().casefold() for note in month_rows.filter(type='EXPENSE').values_list('description', flat=True)}
+    # D27: Hat der Vertrag in Finanzen eine Zahlungsregel, ist sie die einzige Quelle für „geplant“ — nie beides.
+    from finanzen.models import PaymentRule
+
+    ruled = set(PaymentRule.objects.filter(owner=user, source_type='CONTRACT').values_list('source_id', flat=True))
     items = []
     for entry in _visible_sources(user, AutoKind.CONTRACT_FINANCE, set(links)).values():
-        if contract_finance_problem(entry, user) or entry.name.strip().casefold() in booked:
+        if entry.pk in ruled or contract_finance_problem(entry, user) or entry.name.strip().casefold() in booked:
             continue
         for day in contract_payment_days(entry, start, end):
             items.append({'kind': 'CONTRACT', 'key': f'contract:{entry.pk}', 'id': None, 'source_id': entry.pk,

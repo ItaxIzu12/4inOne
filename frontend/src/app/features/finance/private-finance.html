@@ -57,6 +57,11 @@
         <app-finance-transactions-tab />
       }
 
+      <!-- ============================== Verträge & Abos (D27) ============================== -->
+      @if (tab() === 'contracts') {
+        <app-finance-contracts-tab />
+      }
+
       <!-- ============================== Budgets ============================== -->
       @if (tab() === 'budgets') {
         <app-finance-budgets-tab />

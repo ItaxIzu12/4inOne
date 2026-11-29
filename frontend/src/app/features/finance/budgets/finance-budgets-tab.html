@@ -153,6 +153,9 @@
   }
 </div>
 
+<!-- Budgets mit eigenem Zeitraum (D28): parallel zum Monatsbudget, nie addiert -->
+<app-finance-period-budgets class="period-budgets" [categories]="ctx.categories()" (changed)="ctx.load()" />
+
 <!-- Dein Jahr: Ausgaben gegen Budget je Monat; ohne Jahresdaten (Laden/Fehler) die kurze Zeile -->
 @if (yearSummary(); as y) {
   <app-budget-year-card class="year-card" [data]="y" [selected]="month()" (monthPick)="pickYearBar($event)" (edit)="openYear()" />

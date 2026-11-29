@@ -20,11 +20,20 @@ export interface CategoryPayload {
 export const FALLBACK_CATEGORY = 'Sonstiges';
 /** Wie backend private_api.MAX_CATEGORY_NAME. */
 export const MAX_CATEGORY_NAME = 40;
+export type TransactionSource = 'MANUAL' | 'IMPORT' | 'RULE' | 'SHOPPING' | 'TRIP';
 export interface FinanceTransaction {
   id: number;
   amount: string;
-  type: 'INCOME' | 'EXPENSE';
+  /** REFUND: Erstattung, mindert die Ausgaben ihrer Kategorie (FCS § 3.1). */
+  type: 'INCOME' | 'EXPENSE' | 'REFUND';
   category: number;
+  /** Erstattung: die ursprüngliche Ausgabe (optional). */
+  refund_of?: number | null;
+  source?: TransactionSource;
+  /** Bestätigtes Vorkommen einer wiederkehrenden Zahlung. */
+  rule?: number | null;
+  occurrence_date?: string | null;
+  attachment_count?: number;
   date: string;
   note: string;
   currency: string;
@@ -46,6 +55,7 @@ export interface SavingsContributionDto {
   goal_title: string;
   amount: string;
   date: string;
+  kind?: GoalBookingKind;
 }
 export interface FinanceBudget {
   id: number;
@@ -63,13 +73,33 @@ export interface SavingsGoal {
   target_amount: string;
   current_amount: string;
   target_date: string | null;
-  status: 'ACTIVE' | 'COMPLETED' | 'PAUSED';
+  /** ARCHIVED: abgelegt, bindet nichts, steht nur in der Archiv-Liste. */
+  status: 'ACTIVE' | 'COMPLETED' | 'PAUSED' | 'ARCHIVED';
   currency: string;
   /** Sparrate pro Monat und ihr Zeitraum — leer = keine Sparrate. */
   monthly_amount: string | null;
   plan_month: string | null;
   plan_end_month: string | null;
   plan_open_ended: boolean;
+  /** Vom Server: fehlender Betrag, benötigte Rate bis zum Zieltermin (aufgerundet), im Plan? */
+  rates?: GoalRates;
+}
+export interface GoalRates {
+  missing: string;
+  months_left: number | null;
+  required_monthly: string | null;
+  on_track: boolean | null;
+  percent: number;
+}
+export type GoalBookingKind = 'CONTRIBUTION' | 'WITHDRAWAL' | 'CORRECTION' | 'OPENING';
+/** Eine Buchung im Sparbuch (D25) mit dem Stand danach. */
+export interface GoalBooking {
+  id: number;
+  date: string;
+  amount: string;
+  kind: GoalBookingKind;
+  note: string;
+  balance: string;
 }
 /** Eine geplante Ausgabe des Monats (backend finanzen/private_api.py planned_expenses). „Geplant“ ist nicht
  * „vorgemerkt/pending“ — das bleibt für echte, noch nicht verbuchte Bankumsätze frei. */
@@ -78,7 +108,8 @@ export interface PlannedItem {
    * Ausgabe berechnet, noch keine Transaktion (source_id = die zuletzt gebuchte). */
   /** CONTRACT: Vertragskosten aus dem Haushalt (Connection Engine V2), nur berechnet — source_id = Vertrag. */
   /** TRIP: Reisebudget im Abreisemonat (R3, Verbindung „Reisebudget in Finanzen planen“) — source_id = Reise. */
-  kind: 'TRANSACTION' | 'RECURRING' | 'CONTRACT' | 'TRIP';
+  /** RULE: offenes Vorkommen einer wiederkehrenden Zahlung (D21) — source_id = Regel, bestätigen über rules/…/bestaetigen/. */
+  kind: 'TRANSACTION' | 'RECURRING' | 'CONTRACT' | 'TRIP' | 'RULE';
   /** Zuordnung wie im Backend: Notiz (klein, ohne Ränder) | Kategorie-ID. */
   key: string;
   id: number | null;
@@ -89,6 +120,92 @@ export interface PlannedItem {
   /** Reines Datum (JJJJ-MM-TT), keine Uhrzeit. */
   date: string;
 }
+
+export type RuleFrequency = 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'YEARLY' | 'ONCE';
+/** Wiederkehrende Zahlung (D21): Rhythmus und Betrag; Vorkommen werden berechnet und erst beim Bestätigen gebucht. */
+export interface PaymentRule {
+  id: number;
+  title: string;
+  type: 'EXPENSE' | 'INCOME';
+  amount: string;
+  currency: string;
+  category: number | null;
+  frequency: RuleFrequency;
+  anchor_date: string;
+  end_date: string | null;
+  active: boolean;
+  note: string;
+  source_type: string;
+  /** Vertrag im Haushaltsordner (D27); in der Demo eine Text-ID. */
+  source_id: number | string | null;
+}
+export type PaymentRulePayload = Omit<PaymentRule, 'id' | 'currency' | 'source_type' | 'source_id'>;
+/** planned: künftig · due: fällig, noch nicht bestätigt · booked: bestätigt (eine Transaktion) · skipped: ausgesetzt ·
+ * cancelled: entfällt, weil der Vertrag gekündigt/beendet ist (D27). */
+export type OccurrenceStatus = 'planned' | 'due' | 'booked' | 'skipped' | 'cancelled';
+export interface RuleOccurrence {
+  rule: number;
+  title: string;
+  type: 'EXPENSE' | 'INCOME';
+  category: number | null;
+  date: string;
+  amount: string;
+  status: OccurrenceStatus;
+  transaction: number | null;
+  source_type: string;
+  source_id: number | string | null;
+}
+export interface FinanceReceipt {
+  id: number;
+  name: string;
+  content_type: string;
+  size: number;
+  created_at: string;
+}
+/** ok · warning (Warnschwelle erreicht) · at_risk (mit Geplantem darüber) · over (verbraucht > Budget) · upcoming. */
+export type PeriodBudgetState = 'ok' | 'warning' | 'at_risk' | 'over' | 'upcoming';
+export interface PeriodBudgetFigures {
+  spent: string;
+  refunds: string;
+  planned: string;
+  remaining: string;
+  used_percent: number;
+  bound_percent: number;
+  state: PeriodBudgetState;
+  finished: boolean;
+  history?: { date: string; spent: string }[];
+}
+/** Budget mit eigenem Zeitraum (D28) — läuft parallel zum Monatsbudget, nie addiert. */
+export interface PeriodBudget {
+  id: number;
+  title: string;
+  start_date: string;
+  end_date: string;
+  amount: string;
+  currency: string;
+  categories: number[];
+  source_type: '' | 'TRIP' | 'HOUSEHOLD';
+  source_id: number | null;
+  warn_percent: number;
+  figures: PeriodBudgetFigures;
+  source_label: string;
+}
+export type PeriodBudgetPayload = Pick<PeriodBudget, 'title' | 'start_date' | 'end_date' | 'amount' | 'categories' | 'source_type' | 'source_id' | 'warn_percent'>;
+export interface BudgetTrip {
+  id: number;
+  title: string;
+  start_date: string;
+  end_date: string;
+}
+
+export const RULE_FREQUENCIES: { value: RuleFrequency; label: string }[] = [
+  { value: 'MONTHLY', label: 'Monatlich' },
+  { value: 'QUARTERLY', label: 'Vierteljährlich' },
+  { value: 'HALF_YEARLY', label: 'Halbjährlich' },
+  { value: 'YEARLY', label: 'Jährlich' },
+  { value: 'WEEKLY', label: 'Wöchentlich' },
+  { value: 'ONCE', label: 'Einmalig' },
+];
 
 /** Kategorie-Budget eines Monats, vom Server berechnet. available = limit − spent − planned. */
 export interface BudgetCategoryFigures {
@@ -321,5 +438,95 @@ export class PrivateFinanceApi {
   /** Ü1: gelöschte Transaktion zurückholen (dieselbe ID, nur kurz nach dem Löschen). */
   restoreTransaction(id: number) {
     return this.http.post<FinanceTransaction>(`${this.base}/transactions/${id}/wiederherstellen/`, {});
+  }
+  /** CSV der eigenen Transaktionen (Filter wie die Liste), serverseitig gegen Formel-Injektion geschützt. */
+  exportTransactions(params: Record<string, string> = {}) {
+    return this.http.get(`${this.base}/transactions/export/`, { params, responseType: 'blob' });
+  }
+  // ---------- Wiederkehrende Zahlungen (D21) ----------
+  rules() {
+    return this.http.get<PaymentRule[]>(`${this.base}/rules/`);
+  }
+  saveRule(payload: PaymentRulePayload, id?: number, idempotencyKey?: string) {
+    return id
+      ? this.http.patch<PaymentRule>(`${this.base}/rules/${id}/`, payload)
+      : this.http.post<PaymentRule>(`${this.base}/rules/`, payload, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
+  }
+  deleteRule(id: number) {
+    return this.http.delete<void>(`${this.base}/rules/${id}/`);
+  }
+  /** Vorkommen aller Regeln von `from` bis `to` (beide eingeschlossen, JJJJ-MM-TT). */
+  occurrences(from: string, to: string) {
+    return this.http.get<RuleOccurrence[]>(`${this.base}/rules/vorkommen/`, { params: { from, to } });
+  }
+  /** Vorkommen bestätigen → genau eine Transaktion; ein zweites Bestätigen antwortet 409. */
+  bookOccurrence(rule: number, occurrenceDate: string, idempotencyKey?: string, amount?: string) {
+    const body = amount ? { occurrence_date: occurrenceDate, amount } : { occurrence_date: occurrenceDate };
+    return this.http.post<{ transaction: FinanceTransaction; rule: number; occurrence_date: string }>(
+      `${this.base}/rules/${rule}/bestaetigen/`, body, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
+  }
+  skipOccurrence(rule: number, occurrenceDate: string) {
+    return this.http.post<unknown>(`${this.base}/rules/${rule}/aussetzen/`, { occurrence_date: occurrenceDate });
+  }
+  unskipOccurrence(rule: number, occurrenceDate: string) {
+    return this.http.delete<void>(`${this.base}/rules/${rule}/aussetzen/`, { params: { occurrence_date: occurrenceDate } });
+  }
+  /** Eine als „wiederkehrend“ markierte Transaktion in eine Regel umwandeln (Markierung der Serie entfällt). */
+  ruleFromSeries(transaction: number) {
+    return this.http.post<PaymentRule>(`${this.base}/rules/aus-serie/`, { transaction });
+  }
+  // ---------- Sparbuch (D25) ----------
+  /** Sparbeitrag, Entnahme (beide positiv) oder Korrektur (mit Vorzeichen) — nur ein Vermerk, kein Geldfluss. */
+  bookGoal(id: number, body: { kind: Exclude<GoalBookingKind, 'OPENING'>; amount: string; date?: string; note?: string }, idempotencyKey?: string) {
+    return this.http.post<SavingsGoal>(`${this.base}/goals/${id}/buchen/`, body, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
+  }
+  goalBookings(id: number) {
+    return this.http.get<GoalBooking[]>(`${this.base}/goals/${id}/buchungen/`);
+  }
+  archivedGoals() {
+    return this.http.get<SavingsGoal[]>(`${this.base}/goals/`, { params: { archiv: '1' } });
+  }
+  // ---------- Budgets mit eigenem Zeitraum (D28) ----------
+  periodBudgets() {
+    return this.http.get<PeriodBudget[]>(`${this.base}/period-budgets/`);
+  }
+  /** Mit Verlauf (Verbrauch Tag für Tag) für die Detailansicht. */
+  periodBudget(id: number) {
+    return this.http.get<PeriodBudget>(`${this.base}/period-budgets/${id}/`, { params: { verlauf: '1' } });
+  }
+  savePeriodBudget(payload: PeriodBudgetPayload, id?: number, idempotencyKey?: string) {
+    return id
+      ? this.http.patch<PeriodBudget>(`${this.base}/period-budgets/${id}/`, payload)
+      : this.http.post<PeriodBudget>(`${this.base}/period-budgets/`, payload, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
+  }
+  deletePeriodBudget(id: number) {
+    return this.http.delete<void>(`${this.base}/period-budgets/${id}/`);
+  }
+  budgetTrips() {
+    return this.http.get<BudgetTrip[]>(`${this.base}/period-budgets/reisen/`);
+  }
+  // ---------- Verträge & Abos (D27): Vertragsdaten über die Haushalts-API, hier nur die Zahlungsplanung ----------
+  /** Zahlung eines Vertrags in Finanzen planen (eine Regel je Vertrag; ein zweiter Aufruf liefert die bestehende). */
+  planContract(contractId: number | string, category?: number | null) {
+    return this.http.post<{ rule: number; created: boolean }>(`${this.base}/contracts/${contractId}/zahlung/`, category ? { category } : {});
+  }
+  /** Planung lösen — bestätigte Transaktionen bleiben. */
+  unplanContract(contractId: number | string) {
+    return this.http.delete<void>(`${this.base}/contracts/${contractId}/zahlung/`);
+  }
+  // ---------- Belege (D26) ----------
+  receipts(transaction: number) {
+    return this.http.get<FinanceReceipt[]>(`${this.base}/transactions/${transaction}/belege/`);
+  }
+  uploadReceipt(transaction: number, file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<FinanceReceipt>(`${this.base}/transactions/${transaction}/belege/`, body);
+  }
+  deleteReceipt(transaction: number, id: number) {
+    return this.http.delete<void>(`${this.base}/transactions/${transaction}/belege/${id}/`);
+  }
+  receiptBlob(transaction: number, id: number) {
+    return this.http.get(`${this.base}/transactions/${transaction}/belege/${id}/`, { responseType: 'blob' });
   }
 }

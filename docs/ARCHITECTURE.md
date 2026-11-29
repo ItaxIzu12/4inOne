@@ -263,7 +263,7 @@ Tests plus neue Architekturtests abgesichert.
 ### Phase 2 — `core` entflechten, öffentliche Schnittstellen ✅ (24.11.2026)
 
 1. `core/registry.py` mit den Anmeldepunkten `HAS_USER_DATA`, `GUIDE_STEPS`, `PLACE_SOURCES`, `CONTACT_SHARING`,
-   `CLEANUP_RULES`, `MEMBER_REMOVED`, `PLANNED_EXPENSES` und den Einladungsarten; Bereiche melden sich in
+   `CLEANUP_RULES`, `MEMBER_REMOVED`, `PLANNED_EXPENSES`, `CONTRACT_SOURCES` (28.11.2026: Haushalt liefert Finanzen die sichtbaren Verträge, D27), `TRIP_SOURCES` (Reisen für Budgets, D28) und den Einladungsarten; Bereiche melden sich in
    `<bereich>/core_hooks.py` an. Seit 25.11.2026 typisiert (`Protocol` je Anmeldepunkt, Signaturprüfung beim Start,
    Vertragstest `core/test_registry.py`). Code unverändert verschoben, Reihenfolge der Ausgaben über `order` stabil. (S3)
 2. Dateiablage und Upload-Prüfung nach `core/files.py`; `organisation.models.private_storage` bleibt als

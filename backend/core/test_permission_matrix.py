@@ -28,7 +28,7 @@ from connections.models import Connection
 from core.models import Contact, Household, HouseholdMembership
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
-from finanzen.models import Account, Category, MonthlyBudget, RecurringDeduction, SavingsContribution, SavingsGoal, Transaction
+from finanzen.models import Account, Category, MonthlyBudget, PaymentRule, PeriodBudget, RecurringDeduction, SavingsContribution, SavingsGoal, Transaction
 from finanzen.models import Category as LegacyCategory
 from haushalt.models import FolderEntry, ShoppingItem, ShoppingList, Task
 from organisation.models import PersonalEvent, PersonalFile, PersonalNote, PersonalTask
@@ -76,6 +76,8 @@ def world(tmp_path, monkeypatch):
     goal = objs['goal'] = SavingsGoal.objects.create(owner=sophie, title=f'{PRIVATE}-Sparziel',
                                                      target_amount=Decimal('900'), current_amount=Decimal('10'))
     SavingsContribution.objects.create(owner=sophie, goal=goal, amount=Decimal('10'), date=today)
+    objs['rule'] = PaymentRule.objects.create(owner=sophie, title=f'{PRIVATE}-Miete', amount=Decimal('820'), anchor_date=today)
+    objs['period_budget'] = PeriodBudget.objects.create(owner=sophie, title=f'{PRIVATE}-Urlaub', amount=Decimal('900'), start_date=today, end_date=today)
     Account.objects.create(household=home, name=f'{PRIVATE}-Altkonto')
     # Eingefrorene alte Haushaltsfinanzen gehören zum EIGENEN Haushalt (core/households.py › own_household)
     own_home = sophie.households.order_by('householdmembership__id').first()
@@ -129,6 +131,8 @@ DETAIL = {
     'category': ('/api/v1/finanzen/private/categories/{}/', PRIVATE),
     'budget': ('/api/v1/finanzen/private/budgets/{}/', PRIVATE),
     'goal': ('/api/v1/finanzen/private/goals/{}/', PRIVATE),
+    'rule': ('/api/v1/finanzen/private/rules/{}/', PRIVATE),
+    'period_budget': ('/api/v1/finanzen/private/period-budgets/{}/', PRIVATE),
     'household_task': ('/api/v1/haushalt/aufgaben/{}/', HOUSEHOLD),
     'shopping_item': ('/api/v1/haushalt/einkauf/eintraege/{}/', HOUSEHOLD),
     'device': ('/api/v1/haushalt/ordner/{}/', HOUSEHOLD),
@@ -481,7 +485,7 @@ def test_contract_amounts_are_visible_only_to_the_person_who_entered_them(world)
 # Organisation später Teilen bekommt —, wird dieser Test rot, bis er bewusst in die Matrix aufgenommen ist.
 DETAIL_VIEW_COVERAGE = {
     'PrivateTransactionViewSet': 'DETAIL transaction', 'PrivateCategoryViewSet': 'DETAIL category',
-    'MonthlyBudgetViewSet': 'DETAIL budget', 'SavingsGoalViewSet': 'DETAIL goal',
+    'MonthlyBudgetViewSet': 'DETAIL budget', 'SavingsGoalViewSet': 'DETAIL goal', 'PaymentRuleViewSet': 'DETAIL rule', 'PeriodBudgetViewSet': 'DETAIL period_budget',
     'TransactionViewSet': 'DETAIL legacy_transaction', 'CategoryViewSet': 'DETAIL legacy_category',
     'RecurringDeductionViewSet': 'DETAIL legacy_deduction',
     'TaskViewSet': 'DETAIL household_task + org_task', 'ShoppingListViewSet': 'DETAIL shopping_list',

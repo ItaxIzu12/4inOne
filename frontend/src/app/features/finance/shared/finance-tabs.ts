@@ -25,8 +25,15 @@ const num = (value: string | number | null | undefined) => Number(value ?? 0);
 const inMonth = (t: { date: string }, month: string) => t.date.startsWith(month);
 
 /** Summe der Buchungen eines Typs in einem Monat. */
+/** Beitrag einer Transaktion zu einer Summe der Art `type`: Ausgaben-Summen ziehen Erstattungen ab (FCS § 6.1,
+ * A = E − F — wie das Backend), Einnahmen-Summen zählen nur Einnahmen. */
+function signedFor(t: FinanceTransaction, type: FinanceTransaction['type']): number {
+  if (t.type === type) return num(t.amount);
+  return type === 'EXPENSE' && t.type === 'REFUND' ? -num(t.amount) : 0;
+}
+
 export function monthTotal(rows: FinanceTransaction[], month: string, type: FinanceTransaction['type']): number {
-  return rows.filter((t) => t.type === type && inMonth(t, month)).reduce((sum, t) => sum + num(t.amount), 0);
+  return Math.max(0, rows.filter((t) => inMonth(t, month)).reduce((sum, t) => sum + signedFor(t, type), 0));
 }
 
 /**
@@ -44,7 +51,7 @@ function lastCompared(month: string, day: number | null): string {
 /** Summe eines Typs im Monat bis einschließlich Tag `day` (null = ganzer Monat). */
 export function monthTotalUntil(rows: FinanceTransaction[], month: string, type: FinanceTransaction['type'], day: number | null): number {
   const last = lastCompared(month, day);
-  return rows.filter((t) => t.type === type && inMonth(t, month) && t.date <= last).reduce((sum, t) => sum + num(t.amount), 0);
+  return Math.max(0, rows.filter((t) => inMonth(t, month) && t.date <= last).reduce((sum, t) => sum + signedFor(t, type), 0));
 }
 /** Sparbeiträge im Monat bis einschließlich Tag `day` (null = ganzer Monat). */
 export function savedUntil(contributions: SavingsContributionDto[], month: string, day: number | null): number {
@@ -166,7 +173,11 @@ export function categorySlices(
   type: FinanceTransaction['type'] = 'EXPENSE',
 ): Slice[] {
   const byId = new Map<number, number>();
-  for (const t of rows.filter((r) => r.type === type && inMonth(r, month))) byId.set(t.category, (byId.get(t.category) ?? 0) + num(t.amount));
+  for (const t of rows.filter((r) => inMonth(r, month))) {
+    const value = signedFor(t, type);
+    if (value !== 0) byId.set(t.category, (byId.get(t.category) ?? 0) + value);
+  }
+  for (const [id, value] of byId) if (value <= 0) byId.delete(id); // Erstattung > Ausgaben: Kategorie zeigt 0
   const total = [...byId.values()].reduce((s, v) => s + v, 0);
   return [...byId.entries()]
     .map(([id, amount]) => {

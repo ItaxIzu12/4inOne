@@ -194,6 +194,10 @@ Bewegung erklärt Zustandswechsel, sie schmückt nicht. Keine Dauerbewegung. Bei
 | Dialog | `--dialog-bg/-radius/-shadow` |
 | Navigation | `--nav-item-fg/-fg-active/-bg-active` |
 
+**Daten-Bausteine (28.11.2026):** `shared/ui/data/*` nutzen nur die Tokens oben; **keine neuen Tokens oder Primitive**.
+Einzige Ableitung: der Abschnitt „geplant“ in `app-progress-meter` mischt die Bereichsfüllung zu 38 % mit
+`--surface-card` (`color-mix`), damit er hell und dunkel automatisch passt.
+
 ## 10. Bereichs-Themes
 
 ```css

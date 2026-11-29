@@ -114,7 +114,7 @@ class SavingsPlanner:
         """(insgesamt zurückgelegt, davon nur geplant) für den Monat — Summe über alle Ziele."""
         total, planned_part = ZERO, ZERO
         for goal in self.goals:
-            if goal.status == 'PAUSED':
+            if goal.status in ('PAUSED', 'ARCHIVED'):
                 continue  # pausiert: das Geld ist frei, weder Gespartes noch Rate zählen in der Sparplanung
             by_month = self.monthly.get(goal.pk, {})
             if goal.monthly_amount and goal.status == 'ACTIVE':

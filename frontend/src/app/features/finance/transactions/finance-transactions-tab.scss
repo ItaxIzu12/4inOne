@@ -236,3 +236,14 @@
     height: 140px;
   }
 }
+
+// Transaktionen V1 (28.11.2026): zweite Listenaktion (Export) neben dem Import; Karte „Wiederkehrende Zahlungen“.
+.all-rows__links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  justify-content: flex-end;
+}
+.tx-recurring {
+  margin-top: var(--space-5);
+}

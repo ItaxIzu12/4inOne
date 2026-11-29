@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { inject, isDevMode } from '@angular/core';
 import { AuthService } from './core/auth/auth.service';
 import { Router, Routes } from '@angular/router';
 import { BRAND, BRAND_DEFAULT_TITLE, brandTitle } from './core/brand/brand.config';
@@ -69,6 +69,16 @@ const ALL_ROUTES: Routes = [
     loadComponent: () => import('./features/offline/offline-page').then((m) => m.OfflinePage),
     data: { shell: 'bare', hideHeader: true },
   },
+  // Katalog der Daten-Bausteine (Finanzen) — nur in der Entwicklung und in E2E-Läufen; im Produktions-Build fehlt die
+  // Route (isDevMode() ist dort false). docs/DESIGN_SYSTEM.md › Daten-Bausteine.
+  ...(isDevMode()
+    ? [{
+        path: 'designsystem/finanzen',
+        title: brandTitle('Bausteine Finanzen'),
+        loadComponent: () => import('./features/design-catalog/finance-catalog').then((m) => m.FinanceCatalog),
+        data: { shell: 'bare', hideHeader: true },
+      }]
+    : []),
   {
     path: 'login',
     title: brandTitle('Anmelden'),

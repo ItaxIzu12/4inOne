@@ -62,9 +62,11 @@ export function financeAnswer(
 }
 
 /** Summe der Ausgaben eines Tages aus den Transaktionen (nur Typ EXPENSE). */
-export function spentOn(transactions: readonly { amount: string; type: 'INCOME' | 'EXPENSE'; date: string }[] | null, day: string): number | null {
+export function spentOn(transactions: readonly { amount: string; type: 'INCOME' | 'EXPENSE' | 'REFUND'; date: string }[] | null, day: string): number | null {
   if (transactions === null) return null;
-  return transactions.filter((t) => t.type === 'EXPENSE' && t.date === day).reduce((s, t) => s + Math.abs(Number(t.amount) || 0), 0);
+  // Ausgaben des Tages abzüglich Erstattungen (FCS § 6.1), nie unter 0.
+  const net = transactions.filter((t) => t.date === day).reduce((s, t) => s + (t.type === 'EXPENSE' ? 1 : t.type === 'REFUND' ? -1 : 0) * Math.abs(Number(t.amount) || 0), 0);
+  return Math.max(0, net);
 }
 
 export function householdAnswer(h: HaushaltOverviewDto | null, base: string): AreaAnswer | null {

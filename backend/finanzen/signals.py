@@ -38,3 +38,17 @@ def create_default_categories(sender, instance: Household, created: bool, **kwar
             for name, color, icon_key in DEFAULT_CATEGORIES
         ]
     )
+
+
+from django.db import transaction as db_transaction  # noqa: E402
+from django.db.models.signals import post_delete  # noqa: E402
+
+from finanzen.models import FinanceAttachment  # noqa: E402
+
+
+@receiver(post_delete, sender=FinanceAttachment)
+def remove_receipt_file(sender, instance, using, **kwargs):
+    """Beleg gelöscht (einzeln, mit der Transaktion oder dem Konto) → Datei erst nach erfolgreichem Commit entfernen."""
+    if instance.file.name:
+        storage, name = instance.file.storage, instance.file.name
+        db_transaction.on_commit(lambda: storage.delete(name), using=using)

@@ -43,7 +43,7 @@
         <button
           type="button"
           [attr.aria-pressed]="form.controls.type.value === t.value"
-          [class.is-income]="t.value === 'INCOME'"
+          [class.is-income]="t.value !== 'EXPENSE'"
           (click)="form.controls.type.setValue(t.value)"
         >{{ t.label }}</button>
       }
@@ -133,12 +133,20 @@
         <p class="field-hint">Diese Ausgabe gilt bis zu ihrem Datum als geplant und zählt dann als ausgegeben.</p>
       }
     </app-field>
-    <!-- Nur bei Ausgaben: Sie werden jeden Monat im Budget eingeplant. Bei Einnahmen hätte die Option keine Wirkung (F2). -->
-    @if (form.value.type !== 'INCOME') {
+    <!-- Nur bei Ausgaben: Sie werden jeden Monat im Budget eingeplant. Bei Einnahmen/Erstattungen hätte die Option keine Wirkung (F2). -->
+    @if (form.value.type === 'EXPENSE') {
       <label class="check-row">
         <input type="checkbox" formControlName="recurring" />
         <span>Kommt jeden Monat wieder<small>z. B. Miete oder Abo – wird jeden Monat im Budget eingeplant, aber nicht gebucht.</small></span>
       </label>
+    }
+    @if (form.value.type === 'REFUND') {
+      <app-field label="Erstattung für" [optional]="true" hint="Mindert die Ausgaben dieser Kategorie im Monat der Erstattung.">
+        <app-select [options]="refundOptions()" [value]="refundOf() ? '' + refundOf() : ''" (valueChange)="chooseRefundOf($event)" placeholder="Keine bestimmte Ausgabe" />
+      </app-field>
+    }
+    @if (editId() && editId()! > 0 && !demoMode) {
+      <app-finance-receipts [transaction]="editId()!" />
     }
   } @else if (editor() === 'budgets') {
     <!-- Beim Ändern ist der Startmonat gesperrt (sonst verschiebt man das Budget aus seinem Monat); anderer Zeitraum = neues Budget. -->

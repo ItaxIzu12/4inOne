@@ -13,7 +13,7 @@ export const FINANCE_CONTEXT = new InjectionToken<PrivateFinance>('FinanceContex
 export type Resource = 'transactions' | 'budgets' | 'goals';
 /** Hauptreiter. Ausgaben und Einnahmen sind keine eigenen Reiter mehr, sondern Ansichten unter „Transaktionen“ —
  * dieselben Daten (ein Transaction-Modell mit type EXPENSE/INCOME), nur anders gruppiert. */
-export type FinanceTab = 'overview' | 'transactions' | 'budgets' | 'goals';
+export type FinanceTab = 'overview' | 'transactions' | 'contracts' | 'budgets' | 'goals';
 /** Ansicht innerhalb von „Transaktionen“ */
 export type TransactionKind = 'all' | 'expenses' | 'income' | 'planned';
 /** Frühere Reiter-Schlüssel (Links, Lesezeichen, interne Sprünge) → neue Navigation */

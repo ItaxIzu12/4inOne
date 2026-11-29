@@ -172,3 +172,9 @@
   color: var(--text-primary);
   font-weight: 600;
 }
+
+// Budgets mit eigenem Zeitraum (28.11.2026): eigener Abstand wie die übrigen Karten des Reiters.
+.period-budgets {
+  display: block;
+  margin-top: var(--space-5);
+}

@@ -17,6 +17,8 @@ EXPECTED = {
     registry.CLEANUP_RULES: ['reisen.core_hooks'],
     registry.MEMBER_REMOVED: ['haushalt.core_hooks'],
     registry.PLANNED_EXPENSES: ['connections.apps', 'connections.apps'],
+    registry.CONTRACT_SOURCES: ['haushalt.core_hooks'],
+    registry.TRIP_SOURCES: ['reisen.core_hooks'],
 }
 
 

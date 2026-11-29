@@ -91,10 +91,37 @@ def month_spending(user, start, end, rows=None) -> dict:
     Jede Ausgabe steht in genau EINEM der Töpfe spent/planned."""
     rows = month_rows(user, start, end) if rows is None else rows
     expense = rows.filter(type='EXPENSE').aggregate(total=Sum('amount'))['total'] or ZERO
+    # FCS § 6.1: Erstattungen bis heute mindern die tatsächlichen Ausgaben (A = E − F), nie unter 0 (A⁺).
+    refunds = rows.filter(type='REFUND', datum__lte=timezone.localdate()).aggregate(total=Sum('amount'))['total'] or ZERO
     planned_items = planned_expenses(user, start, end, rows)
     planned = sum((item['amount'] for item in planned_items), ZERO)
-    spent = expense - sum((i['amount'] for i in planned_items if i['kind'] == 'TRANSACTION'), ZERO)
-    return {'rows': rows, 'expense': expense, 'spent': spent, 'planned': planned, 'planned_items': planned_items}
+    booked = expense - sum((i['amount'] for i in planned_items if i['kind'] == 'TRANSACTION'), ZERO)
+    spent = max(booked - refunds, ZERO)
+    return {'rows': rows, 'expense': expense, 'refunds': refunds, 'spent': spent, 'planned': planned,
+            'planned_items': planned_items}
+
+
+def category_spent(rows, today=None) -> dict:
+    """Je Kategorie: bis heute gebuchte Ausgaben − Erstattungen (FCS § 6.2), nie unter 0. Erstattungen tragen die
+    Kategorie ihrer Ausgabe (beim Speichern übernommen)."""
+    today = today or timezone.localdate()
+    spent: dict = {}
+    for row in rows.filter(type__in=('EXPENSE', 'REFUND'), datum__lte=today).values('category_id', 'type').annotate(total=Sum('amount')):
+        sign = 1 if row['type'] == 'EXPENSE' else -1
+        spent[row['category_id']] = spent.get(row['category_id'], ZERO) + sign * row['total']
+    return {key: max(value, ZERO) for key, value in spent.items()}
+
+
+def rule_planned(user, start, end) -> list[dict]:
+    """Offene Vorkommen wiederkehrender Ausgaben (D21) als „Geplant“ — nur laufender und künftige Monate; gebuchte
+    zählen als Transaktion, ausgesetzte gar nicht (FCS § 6.4)."""
+    from .recurrence import occurrences_for
+
+    if start < timezone.localdate().replace(day=1):
+        return []
+    return [{'kind': 'RULE', 'key': f'rule:{o.rule_id}:{o.date.isoformat()}', 'id': None, 'source_id': o.rule_id,
+             'title': o.title, 'category': o.category_id, 'amount': o.amount, 'date': o.date}
+            for o in occurrences_for(user, start, end) if o.type == 'EXPENSE' and o.status in ('planned', 'due')]
 
 
 def month_figures(user, start, end, planner: SavingsPlanner | None = None) -> dict:
@@ -133,9 +160,12 @@ def planned_expenses(user, start, end, rows) -> list[dict]:
     # PLANNED_EXPENSES): verbundene Verträge (CON-01) und Reisebudgets (R3) — nur berechnet, nie gebucht.
     # Ein verbundener Vertrag ist die Quelle: er ersetzt eine gleichnamige wiederkehrende Planung (sonst doppelt).
     derived = [source(user, start, end, rows) for source in registry.hooks(registry.PLANNED_EXPENSES)]
+    rules = rule_planned(user, start, end)
+    # Eine Regel ist wie ein verbundener Vertrag die Quelle: sie ersetzt eine gleichnamige Markierung „wiederkehrend“.
     covered = {item['title'].strip().casefold() for replaces, items in derived if replaces for item in items}
+    covered |= {item['title'].strip().casefold() for item in rules}
     recurring = [item for item in recurring_planned(user, start, end, rows) if item['title'].strip().casefold() not in covered]
-    items = dated + recurring + [item for _, part in derived for item in part]
+    items = dated + recurring + rules + [item for _, part in derived for item in part]
     items.sort(key=lambda i: (i['date'], i['title'].lower(), i['id'] or 0))
     return items
 
@@ -146,11 +176,7 @@ def budget_categories(user, figures) -> list[dict]:
     categories = list(Category.objects.filter(owner=user, monthly_goal__gt=0).order_by('name'))
     if not categories:
         return []
-    today = timezone.localdate()
-    spent = dict(
-        figures['rows'].filter(type='EXPENSE', datum__lte=today).values('category_id')
-        .annotate(total=Sum('amount')).values_list('category_id', 'total')
-    )
+    spent = category_spent(figures['rows'])
     planned: dict[int, Decimal] = {}
     for item in figures['planned_items']:
         planned[item['category']] = planned.get(item['category'], ZERO) + item['amount']
@@ -254,3 +280,94 @@ def goal_change_warning(owner, apply):
     ):
         alert = after_alert
     return {'month_over': month_over, 'plan_alert': alert}
+
+
+MAX_PERIOD_DAYS = 731
+
+
+def period_budget_figures(budget, today: date | None = None, with_history: bool = False) -> dict:
+    """FCS für Budgets mit eigenem Zeitraum (D28). Nur Ausgaben und Erstattungen der Person im Zeitraum, nur die
+    gewählten Kategorien (leer = alle). Jede Transaktion steckt genau einmal in genau einem Topf:
+
+    - verbraucht = max(0, bis heute gebuchte Ausgaben − Erstattungen)  ← nur bestätigte Transaktionen
+    - geplant    = Ausgaben mit späterem Datum + offene Vorkommen wiederkehrender Ausgaben im Zeitraum
+                   (ab dem laufenden Monat, wie FCS § 6.4)
+    - übrig      = Budget − verbraucht − geplant (negativ = darüber)
+    Gelöschte Transaktionen zählen nicht (Manager), Kategorieänderungen wirken sofort (alles wird live gerechnet).
+    Das Monatsbudget bleibt davon unberührt — die Budgets werden nie addiert."""
+    from .recurrence import occurrences_for
+
+    today = today or timezone.localdate()
+    category_ids = set(budget.categories.values_list('pk', flat=True))
+    end_exclusive = budget.end_date + timedelta(days=1)
+    rows = Transaction.objects.filter(owner=budget.owner, currency='EUR', type__in=('EXPENSE', 'REFUND'),
+                                      datum__gte=budget.start_date, datum__lt=end_exclusive)
+    if category_ids:
+        rows = rows.filter(category_id__in=category_ids)
+    booked = rows.filter(datum__lte=today)
+    expense = booked.filter(type='EXPENSE').aggregate(t=Sum('amount'))['t'] or ZERO
+    refunds = booked.filter(type='REFUND').aggregate(t=Sum('amount'))['t'] or ZERO
+    spent = max(expense - refunds, ZERO)
+    planned = rows.filter(type='EXPENSE', datum__gt=today).aggregate(t=Sum('amount'))['t'] or ZERO
+    start_rules = max(budget.start_date, today.replace(day=1))
+    if start_rules < end_exclusive:
+        for o in occurrences_for(budget.owner, start_rules, end_exclusive):
+            if o.type == 'EXPENSE' and o.status in ('planned', 'due') and (not category_ids or o.category_id in category_ids):
+                planned += o.amount
+    remaining = budget.amount - spent - planned
+    used = floor_percent(spent, budget.amount)
+    bound = floor_percent(spent + planned, budget.amount)
+    if budget.start_date > today:
+        state = 'upcoming'
+    elif spent > budget.amount:
+        state = 'over'
+    elif spent + planned > budget.amount:
+        state = 'at_risk'
+    elif bound >= budget.warn_percent:
+        state = 'warning'
+    else:
+        state = 'ok'
+    result = {'spent': spent, 'refunds': refunds, 'planned': planned, 'remaining': remaining, 'used_percent': used,
+              'bound_percent': bound, 'state': state, 'finished': budget.end_date < today}
+    if with_history:
+        result['history'] = _period_history(booked, budget.start_date, min(budget.end_date, today))
+    return result
+
+
+def floor_percent(part: Decimal, whole: Decimal) -> int:
+    """FCS § 6.3: ganze Prozent, abgerundet — 100 % erst, wenn wirklich ausgeschöpft."""
+    if whole <= 0:
+        return 0
+    return int((part * 100 / whole).to_integral_value(rounding='ROUND_FLOOR'))
+
+
+def _period_history(booked_rows, start: date, last: date) -> list[dict]:
+    """Verbrauch Tag für Tag aufsummiert (Ausgaben − Erstattungen, nie unter 0) für die Verlaufskurve."""
+    if last < start:
+        return []
+    per_day: dict[date, Decimal] = {}
+    for row in booked_rows.values('datum', 'type').annotate(t=Sum('amount')):
+        sign = Decimal('1') if row['type'] == 'EXPENSE' else Decimal('-1')
+        per_day[row['datum']] = per_day.get(row['datum'], ZERO) + sign * row['t']
+    series, total, day = [], ZERO, start
+    while day <= last:
+        total = max(total + per_day.get(day, ZERO), ZERO)
+        series.append({'date': day.isoformat(), 'spent': money(total)})
+        day += timedelta(days=1)
+    return series
+
+
+def savings_rates(goal, today: date | None = None) -> dict:
+    """FCS für Sparziele: tatsächlich gespart (Summe der Buchungen = `current_amount`, D25) vs. geplante Rate
+    (`monthly_amount`) vs. benötigte Rate bis zum Zieltermin. Benötigt = fehlender Betrag / Monate bis einschließlich
+    Zielmonat, **aufgerundet** auf Cent (FCS § 6.3: sonst fehlte am Ende ein Rest). Zieltermin vorbei: der ganze Rest."""
+    today = today or timezone.localdate()
+    missing = max(goal.target_amount - goal.current_amount, ZERO)
+    months_left, required = None, None
+    if goal.target_date and missing > 0 and goal.status not in ('COMPLETED', 'ARCHIVED'):
+        months_left = max(0, (goal.target_date.year - today.year) * 12 + goal.target_date.month - today.month + 1)
+        required = missing if months_left == 0 else (missing / months_left).quantize(Decimal('0.01'), rounding='ROUND_UP')
+    planned = goal.monthly_amount
+    on_track = None if required is None or planned is None else planned >= required
+    return {'missing': missing, 'months_left': months_left, 'required_monthly': required, 'on_track': on_track,
+            'percent': min(100, floor_percent(goal.current_amount, goal.target_amount))}

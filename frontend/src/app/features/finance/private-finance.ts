@@ -23,6 +23,7 @@ import { FinanceOverviewTab } from './overview/finance-overview-tab';
 import { FinanceTransactionsTab } from './transactions/finance-transactions-tab';
 import { FinanceBudgetsTab } from './budgets/finance-budgets-tab';
 import { FinanceGoalsTab } from './goals/finance-goals-tab';
+import { FinanceContractsTab } from './contracts/finance-contracts-tab';
 import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 // Bisherige Exporte bleiben über diese Datei erreichbar
@@ -30,6 +31,7 @@ export type { FinanceTab, ListRow, TransactionKind } from './finance-context';
 const FINANCE_TABS: { key: FinanceTab; label: string; icon: IconName }[] = [
   { key: 'overview', label: 'Übersicht', icon: 'home' },
   { key: 'transactions', label: 'Transaktionen', icon: 'list' },
+  { key: 'contracts', label: 'Verträge & Abos', icon: 'file-text' },
   { key: 'budgets', label: 'Budgets', icon: 'bars' },
   { key: 'goals', label: 'Sparziele', icon: 'piggy' },
 ];
@@ -52,7 +54,7 @@ function planAlertMessage(summary: FinanceSummary | null, shownMonth: string): s
 @Component({
   selector: 'app-private-finance',
   standalone: true,
-  imports: [MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceEditor],
+  imports: [MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
   templateUrl: './private-finance.html',
   // Die Reiter lesen Zustand und Aktionen über FINANCE_CONTEXT (finance-context.ts)
   providers: [{ provide: FINANCE_CONTEXT, useExisting: forwardRef(() => PrivateFinance) }],
@@ -85,6 +87,7 @@ export class PrivateFinance {
   readonly intro = computed(() => {
     const tab = this.tab();
     if (tab === 'transactions') return 'Alle Ein- und Ausgaben, nach Tagen sortiert.';
+    if (tab === 'contracts') return 'Laufende Kosten, Fristen und anstehende Zahlungen deiner Verträge.';
     if (tab === 'budgets') return 'Wie viel du ausgeben willst – pro Monat und Kategorie.';
     if (tab === 'goals') return 'Wofür du sparst und wie weit du schon bist.';
     return 'Was diesen Monat noch übrig ist – auf einen Blick.';
@@ -101,11 +104,13 @@ export class PrivateFinance {
         : { text: 'Budget', label: 'Budget festlegen', icon: 'plus' };
     }
     if (this.tab() === 'goals') return { text: 'Sparziel', label: 'Sparziel erstellen', icon: 'plus' };
+    if (this.tab() === 'contracts') return { text: 'Vertrag', label: 'Vertrag hinzufügen', icon: 'plus' };
     return { text: 'Transaktion', label: 'Transaktion erfassen', icon: 'plus' };
   });
   headActionClick() {
     if (this.tab() === 'budgets') return this.open('budgets', this.activeBudget() ?? undefined);
     if (this.tab() === 'goals') return this.open('goals');
+    if (this.tab() === 'contracts') return this.contractsTab()?.edit(null);
     this.open('transactions');
     // Auf „Einnahmen“ ist die Einnahme vorausgewählt — sonst wie bisher die Ausgabe.
     if (this.section() === 'income') this.form.controls.type.setValue('INCOME');
@@ -113,6 +118,7 @@ export class PrivateFinance {
   readonly tabs = FINANCE_TABS;
   /** Der gemeinsame Dialog (editor/finance-editor) — open() setzt dort den Verbindungs-Baustein zurück. */
   private readonly editorDialog = viewChild(FinanceEditor);
+  private readonly contractsTab = viewChild(FinanceContractsTab);
   readonly month = signal(financeMonth());
   readonly summary = signal<FinanceSummary | null>(null);
   readonly categories = signal<FinanceCategory[]>([]);
@@ -382,10 +388,10 @@ export class PrivateFinance {
       .filter((t) => t.date.startsWith(this.month()))
       .map((t) => (t.type === 'EXPENSE' && t.date > today ? { ...t, planned: true } : t));
     const virtual: ListRow[] = this.plannedItems()
-      .filter((i) => i.kind === 'RECURRING' || i.kind === 'CONTRACT' || i.kind === 'TRIP')
+      .filter((i) => i.kind === 'RECURRING' || i.kind === 'CONTRACT' || i.kind === 'TRIP' || i.kind === 'RULE')
       .map((i, n) => ({
-        // Verträge: eigener ID-Bereich, damit sie nie mit wiederkehrenden Zeilen zusammenfallen
-        id: i.kind === 'CONTRACT' ? -1_000_000 - n : i.kind === 'TRIP' ? -2_000_000 - n : -(i.source_id ?? 0), amount: i.amount, type: 'EXPENSE',
+        // Verträge, Reisen, Regeln: eigene ID-Bereiche, damit sie nie mit wiederkehrenden Zeilen zusammenfallen
+        id: i.kind === 'CONTRACT' ? -1_000_000 - n : i.kind === 'TRIP' ? -2_000_000 - n : i.kind === 'RULE' ? -3_000_000 - n : -(i.source_id ?? 0), amount: i.amount, type: 'EXPENSE',
         category: i.category as number, date: i.date, note: i.title, currency: 'EUR', recurring: i.kind === 'RECURRING',
         planned: true, plannedItem: i,
       }));
@@ -398,16 +404,26 @@ export class PrivateFinance {
     }
     return merged;
   });
+  /** Sortierung der Transaktionsliste (Standard: neueste zuerst, wie ein Kontoauszug). */
+  readonly sortOrder = signal<'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'>('date-desc');
   readonly matchingRows = computed(() => {
     const query = this.transactionSearch().trim().toLocaleLowerCase('de');
     const category = this.categoryFilter();
     const plannedOnly = this.txKind() === 'planned' && this.tab() === 'transactions';
-    return this.monthRows().filter(
+    const type = this.typeFilter();
+    const rows = this.monthRows().filter(
       (t) =>
-        (plannedOnly ? !!t.planned : this.typeFilter() === 'ALL' || t.type === this.typeFilter()) &&
+        // Erstattungen gehören zu den Ausgaben (sie mindern sie, FCS § 3.1)
+        (plannedOnly ? !!t.planned : type === 'ALL' || t.type === type || (type === 'EXPENSE' && t.type === 'REFUND')) &&
         (!category || String(t.category) === category) &&
-        (!query || (t.note || this.categoryName(t.category)).toLocaleLowerCase('de').includes(query)),
+        (!query || `${t.note} ${this.categoryName(t.category)}`.toLocaleLowerCase('de').includes(query)),
     );
+    const order = this.sortOrder();
+    if (order === 'date-desc') return rows;
+    const sorted = [...rows];
+    if (order === 'date-asc') sorted.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+    else sorted.sort((a, b) => (order === 'amount-desc' ? -1 : 1) * (Number(a.amount) - Number(b.amount)) || b.date.localeCompare(a.date));
+    return sorted;
   });
   readonly rows = computed(() => this.matchingRows().slice(0, this.rowLimit()));
   /** Das Budget, das für den angezeigten Monat gilt: bei Überschneidung das mit dem späteren Start. */

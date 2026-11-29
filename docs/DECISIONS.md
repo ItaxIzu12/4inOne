@@ -141,4 +141,20 @@ Umsetzung schrittweise nach `docs/FINANZEN_V1.md` § 12; jeder Schritt mit volle
 - **D24** Verträge bleiben im Haushaltsordner; Finanzen verknüpft sie über eine Zahlungsregel, ohne zweites
   Vertragsmodell.
 - **D25** Der Sparstand wird aus Beiträgen und Entnahmen abgeleitet; `current_amount` ist nur noch Cache.
+  Umgesetzt 29.11.2026: jede Änderung ist eine Buchung mit Art (Migration 0027, `goals/{id}/buchen/`).
 - **D26** Belege sind ein eigenes Finanzmodell auf `core/files.py`, kein Fremdschlüssel in einen anderen Bereich.
+
+## D27 — Verträge & Abos: eine Quelle, zwei Ansichten (28.11.2026, Nutzerentscheidung)
+
+Bestätigt D24. Vertragsdaten (Anbieter, Laufzeit, Kündigungsfrist, Verlängerung, Dokumente) bleiben im Haushaltsordner
+(`haushalt.FolderEntry`, ein Modell). Die Finanz-Unterseite „Verträge & Abos“ zeigt und bearbeitet dieselben Verträge
+über die öffentliche Schnittstelle des Haushalts und verbindet sie mit einer Zahlungsregel (`PaymentRule`,
+`source_type='CONTRACT'`). Keine doppelte Pflege.
+
+## D28 — Individuelle Budgetzeiträume zusätzlich zum Monatsbudget (28.11.2026, Nutzerentscheidung)
+
+Erweitert `docs/FINANZEN_V1.md` § 3.4. Neben dem Monatsbudget gibt es Budgets mit freiem Zeitraum (Von–Bis), optional
+auf Kategorien, eine Reise oder den Haushalt bezogen. Sie laufen **parallel** und werden nie zum Monatsbudget addiert;
+jede Transaktion zählt je Budget höchstens einmal. Neues Modell, additive Migration.
+Umgesetzt 28.11.2026 (`finanzen.PeriodBudget`, `calculation.period_budget_figures`); überschneidende Budgets sind
+unabhängige Sichten, Summen über mehrere Budgets werden bewusst nicht gebildet.

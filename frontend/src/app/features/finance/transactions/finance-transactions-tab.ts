@@ -1,4 +1,7 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { FinanceRecurring } from './finance-recurring';
+import { PlannedItem, PrivateFinanceApi } from '../data/private-finance-api.service';
+import { saveBlob } from '../shared/finance-csv';
 import { formatMoneyInput } from '../../../shared/ui/currency/money-input';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
@@ -16,7 +19,7 @@ import { FINANCE_CONTEXT, ListRow, TRANSACTION_KINDS } from '../finance-context'
 @Component({
   selector: 'app-finance-transactions-tab',
   standalone: true,
-  imports: [AppIcon, AppSelect, FinanceDateNav, TermHint],
+  imports: [AppIcon, AppSelect, FinanceDateNav, TermHint, FinanceRecurring],
   templateUrl: './finance-transactions-tab.html',
   // Reihenfolge wie vor der Aufteilung: Diagramme, Bausteine, Finanz-Look, späte Bausteine, eigene Regeln
   styleUrls: ['../shared/finance-charts.scss', '../shared/finance-blocks.scss', '../shared/_fin-look.scss', '../shared/finance-blocks-late.scss', './finance-transactions-tab.scss'],
@@ -86,7 +89,47 @@ export class FinanceTransactionsTab {
   }
   /** Klick auf eine Zeile: echte Transaktion bearbeiten — eine geplante wiederkehrende öffnet das Formular vorbelegt,
    * Speichern erfasst sie für ihr Datum (danach zählt sie als gebucht statt geplant, nie doppelt). */
+  private readonly api = inject(PrivateFinanceApi);
+  /** Geplante Zeile einer wiederkehrenden Zahlung: die Karte „Wiederkehrende Zahlungen“ bestätigt genau dieses Vorkommen. */
+  readonly ruleToConfirm = signal<PlannedItem | null>(null);
+  readonly sortOptions: SelectOption[] = [
+    { value: 'date-desc', label: 'Neueste zuerst' },
+    { value: 'date-asc', label: 'Älteste zuerst' },
+    { value: 'amount-desc', label: 'Höchster Betrag' },
+    { value: 'amount-asc', label: 'Niedrigster Betrag' },
+  ];
+  protected readonly sortOrder = this.ctx.sortOrder;
+  readonly exporting = signal(false);
+  readonly exportError = signal('');
+  /** CSV aller eigenen Transaktionen (Server schützt Textzellen vor Formel-Injektion; die Demo baut dieselbe Datei lokal). */
+  exportCsv() {
+    this.exporting.set(true);
+    this.exportError.set('');
+    this.api.exportTransactions().subscribe({
+      next: (blob) => {
+        this.exporting.set(false);
+        saveBlob(blob, `lumiknot-transaktionen-${todayIso()}.csv`);
+      },
+      error: () => {
+        this.exporting.set(false);
+        this.exportError.set('Der Export hat nicht geklappt. Bitte versuche es noch einmal.');
+      },
+    });
+  }
+  setSort(value: string) {
+    this.ctx.sortOrder.set(value as 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc');
+  }
+  recurringChanged(message: string) {
+    this.ruleToConfirm.set(null);
+    this.ctx.remember(message, null);
+    this.ctx.load();
+  }
   openRow(row: ListRow) {
+    if (row.plannedItem?.kind === 'RULE') {
+      this.ruleToConfirm.set(null);
+      queueMicrotask(() => this.ruleToConfirm.set(row.plannedItem!));
+      return;
+    }
     if (!row.plannedItem) return this.ctx.open('transactions', row);
     const item = row.plannedItem;
     this.ctx.open('transactions');
@@ -112,7 +155,7 @@ export class FinanceTransactionsTab {
       group.rows.push(row);
       if (!row.planned) {
         group.booked = true;
-        group.total += (row.type === 'INCOME' ? 1 : -1) * Number(row.amount);
+        group.total += (row.type === 'EXPENSE' ? -1 : 1) * Number(row.amount); // Einnahme und Erstattung +
       }
     }
     return groups;

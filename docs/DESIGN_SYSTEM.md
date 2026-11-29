@@ -156,6 +156,76 @@ Abstand — nie nur über Farbe.
 - Laden: Skelette in Form des Inhalts, kein Seiten-Spinner; Fehler bereichsbezogen mit „Erneut versuchen“;
   Leerzustände ruhig mit einer Aktion.
 
+### Daten-Bausteine — Lumiknot Finance Design System (28.11.2026)
+
+Wiederverwendbare Bausteine für Kennzahlen, Listen und Zustände. Sie liegen **global** in `shared/ui/data/` (kein
+eigenes Finanz-Designsystem, AGENTS § 6) und färben sich über `--area-*` im jeweiligen Bereich ein; nur die
+Transaktionsliste ist fachlich und liegt in `features/finance/shared/ui/`. Alle Bausteine: `OnPush`, Signale,
+ausschließlich semantische und Komponenten-Tokens (kein Hex, keine Primitive), hell und dunkel gleichwertig,
+44-px-Klickflächen, sichtbarer Fokus. Katalog mit Beispieldaten: `/designsystem/finanzen` (nur Entwicklung/E2E, nicht
+im Produktions-Build), Prüfung `e2e/design-catalog.spec.ts` (axe hell/dunkel, 390/1440 px, Bottom Sheet, Tastatur,
+320 px ohne Querscrollen), Unit-Tests `shared/ui/data/data-components.spec.ts`, `features/finance/shared/ui/transaction-list.spec.ts`.
+
+| Baustein | Datei | Zweck und Regeln |
+|---|---|---|
+| `app-metric` | `shared/ui/data/metric.ts` | Kennzahl: Beschriftung, Zahl (Manrope 700, tabellarisch), ruhige Zeile. `size` `hero` (eine je Ansicht, 36–44 px) · `default` (24 px) · `compact` (18 px); `tone` `area`/`negative` färbt nur die Zahl, Bedeutung steht im Text. |
+| `app-card` | `shared/ui/data/card.ts` | Karte nach DESIGN.md (Radius 16, Rand, kein Schatten, 22/20 px, Handy 16); Kopf h2 18 px oder h3 16 px, Unterzeile, Aktion über `[cardAction]`; mit Überschrift `role="region"` + `aria-labelledby`. Keine Karten in Karten. |
+| `app-progress-meter` | `shared/ui/data/progress-meter.ts` | Fortschritt gegen ein Limit: Bereichsfarbe, `planned` als hellerer Abschnitt (`color-mix` der Bereichsfüllung, 38 %), über dem Limit Fehlerfarbe; `role="progressbar"` mit `aria-valuetext`. Prozent **abgerundet** (`floorPercent`, FCS § 6.3), über 100 % angezeigt. |
+| `app-status-label` | `shared/ui/data/status-label.ts` | Status in Worten + Symbol auf Statustönung (`success` · `warning` · `error` · `info` · `neutral` · `area`), 24 px, 13 px/600. Nur für echten Zustand. |
+| `app-share-bar` | `shared/ui/data/share-bar.ts` | Anteile eines Ganzen („Wofür geht dein Geld?“): gestapelter 100-%-Balken (`aria-hidden`) + Legende als Liste mit Name, Betrag, Prozent; ab `maxSegments` (Standard 6) „Weitere“. Bewusst kein Donut (über fünf Kategorien ungenau, Farbe allein). Farben = Daten- bzw. Kategoriefarben. |
+| `app-segmented` | `shared/ui/data/segmented.ts` | Segment-Umschalter (Sage-Spur `--surface-pressed`, gewählt `--state-selected-bg` + `--elevation-1` + 600): Filter, Zeitraum, Art einer Transaktion. `radiogroup`, Pfeile/Pos1/Ende, `fullWidth`; wischbar, wenn zu schmal. |
+| `app-search-field` | `shared/ui/data/search-field.ts` | Suchfeld 44 px mit Lupe, Beschriftung für Bildschirmleser, Löschen-Knopf (44 px, „Suche leeren“), Escape leert; 15 px Rechner, 16 px Handy. |
+| `app-state-block` | `shared/ui/data/state-block.ts` | Laden (Skelettzeilen, `role="status"` + `aria-busy`) · Leer (dezente Orbit-Linie aus `shared/ui/brand/orbit.ts`, einfarbig 30 % in Bereichsfarbe, Titel, ein Satz, höchstens eine Aktion) · Fehler (`role="alert"`, „Erneut versuchen“). |
+| `app-area-tabs` | `shared/ui/data/area-tabs.ts` | Lokale Bereichsnavigation: Reiter 46 px, 16/400, aktiv 600 mit Unterstrich `--area-accent`; ≤ 1024 px ohne Symbole, Handy 44 px/13 px; `tablist` mit ← → Pos1 Ende, IDs für das `tabpanel`. **Noch nicht in den Bereichen eingesetzt:** jeder Bereich trägt eine eigene Kopie der Reiter-Stile (z. B. `features/finance/shared/finance-blocks.scss`); die Umstellung aller vier ist ein eigener Schritt. |
+| `app-fin-transaction-list` | `features/finance/shared/ui/transaction-list.ts` | Transaktionen nach Tagen (Heute/Gestern/Morgen, sonst „Mi., 25. Nov.“) mit Tagessumme (Ausgaben − Erstattungen, ohne Einnahmen und Geplantes); Zeile: Symbol 40 px mit Kategorie-Farbpunkt, Titel, Meta, Betrag mit Vorzeichen (Ausgabe −, Einnahme/Erstattung + in `--success`); „Geplant“ ruhiger mit Uhr, „Erstattung“ als Wort; `selectable` macht Zeilen zu Knöpfen. |
+
+Bestehende Bausteine, die zum Finance Design System gehören und unverändert bleiben: Dialog/Bottom Sheet `app-modal`
+und `app-modal-form` (am Handy Blatt von unten), Formulare `app-field`, `app-select`, `app-date-picker`, Betrag
+`shared/ui/currency/money-input.ts`, Diagramm `app-spend-curve` (Ausgabenkurve), Rückmeldung `app-save-feedback`,
+Fachbegriffe `app-term-hint`, Startleitfaden `app-start-guide`, Logo ausschließlich `<app-brand>`.
+
+**Designreferenzen:** Die Screenshots des Nutzers (Spending Footprint, Bill Planner, Total Savings) dienen nur als
+Anregung: übernommen sind eine große Zahl je Karte, der segmentierte Anteilsbalken mit Prozentzeilen und die ruhige
+Liste anstehender Zahlungen; nicht übernommen sind dunkles Vollflächen-Grün, Glas, Glow, Verläufe und 3D-Symbole
+(AGENTS § 6). „FinSight“ als genannte Hauptreferenz lag **nicht vor** und wurde nicht nachgebildet. Logo und Wortmarke
+sind die vorhandenen Lumiknot-Originale (`<app-brand>`); keine Ersatzzeichen. Keine neuen Farb-Primitive: die
+„Emerald“-Akzente sind die bestehenden Finanz-Tokens (`--finance-accent/-fill/-soft`, dunkel `-dark`); eine eigene
+Emerald-Skala wäre eine Markenänderung der Stufe C (`docs/BRAND_GOVERNANCE.md` § 5) und bräuchte Freigabe.
+
+### Finanzen › Transaktionen V1 (28.11.2026)
+
+Erste Anwendung der Daten-Bausteine in einer echten Seite: `features/finance/transactions/finance-recurring.ts` nutzt
+`app-card`, `app-status-label`, `app-state-block` (Laden/Leer/Fehler) und `app-segmented` im Dialog; die Knöpfe nutzen
+die Knopf-Tokens (Primär „Bestätigen“, Sekundär „Aussetzen“/„Bearbeiten“, 44 px, am Handy volle Breite unter der Zeile).
+Status nur in Worten + Symbol, ausgesetzte Vorkommen durchgestrichen und grau. Belege (`finance-receipts.ts`) folgen dem
+Muster von `app-attachment-field` (gestrichelte Fläche, Schloss-Hinweis, 44-px-Entfernen), laden aber sofort hoch.
+Keine neuen Tokens.
+
+### Finanzen › Verträge & Abos (28.11.2026)
+
+Reiter `features/finance/contracts/finance-contracts-tab.*` aus den Daten-Bausteinen (`app-card`, `app-metric`,
+`app-segmented`, `app-search-field`, `app-status-label`, `app-state-block`) und den Formular-Bausteinen (`app-field`,
+`app-select`, `app-date-picker`, `app-modal`). Eine Zahl je Ansicht (Fixkosten pro Monat), Normalisierung als ruhige
+Zweitzeile, Zahlungen eines Vertrags auf `--surface-sunken` abgesetzt statt als Karte in der Karte; übersprungene und
+stornierte Zahlungen grau und durchgestrichen, immer mit Statuswort. Am Handy alles einspaltig, Knöpfe der Zahlungen
+in voller Breite unter der Zeile; ohne Querscrollen ab 320 px (`e2e/finance-contracts.spec.ts`). Keine neuen Tokens.
+
+### Finanzen › Budgets mit eigenem Zeitraum (28.11.2026)
+
+`features/finance/budgets/finance-period-budgets.ts` aus `app-card`, `app-progress-meter`, `app-status-label`,
+`app-state-block`, `app-segmented` und den Formular-Bausteinen. Verlaufskurve selbst gezeichnet (SVG, keine
+Diagramm-Bibliothek, wie `app-spend-curve`): Linie in `--area-fill`, Tempo gestrichelt in `--text-secondary`, Punkt
+für heute als HTML (bleibt rund); Bedeutung immer zusätzlich als Satz („… unter dem gleichmäßigen Tempo“). Kategorie-
+Chips 44 px als Pille mit Farbpunkt, gewählt mit Rand in Tinte, Fläche `--surface-pressed` und 600. Keine neuen Tokens.
+
+### Finanzen › Sparbuch (29.11.2026)
+
+`features/finance/goals/finance-goal-ledger.ts` aus `app-card`, `app-metric`, `app-progress-meter`, `app-status-label`,
+`app-segmented`, `app-state-block` und den Formular-Bausteinen. Eigene Karte statt Knöpfen in den Ziel-Karten (die
+sind selbst Knöpfe — keine verschachtelten Bedienelemente). Tatsächlich Gespartes, geplante und benötigte Rate stehen
+nebeneinander und sind in Worten eingeordnet; keine Bank- oder Kontooptik. Archiv als `<details>` (44 px Zeile).
+Keine neuen Tokens.
+
 ### Referenz und Migrationsstand
 
 - **Brand Governance (28.11.2026, `docs/BRAND_GOVERNANCE.md`):** jedes Marken- und Designthema hat genau ein

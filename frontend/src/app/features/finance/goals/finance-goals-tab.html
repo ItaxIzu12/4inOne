@@ -48,6 +48,9 @@
   </ul>
 </section>
 
+<!-- Sparbuch (D25): Beiträge, Entnahmen, Korrekturen, benötigte vs. geplante Rate, Archiv -->
+<app-finance-goal-ledger class="goal-ledger" [goals]="goals()" (changed)="ctx.load()" />
+
 <div class="grid grid--half">
   <section class="card" aria-labelledby="contrib-h">
     <div class="card-head">
@@ -57,11 +60,11 @@
       @for (c of contributions().slice(0, 5); track c.id) {
         <li class="contrib">
           <span class="tile tile--goal" aria-hidden="true"><app-icon [name]="goalIcon(c.goal_title)" /></span>
-          <span class="row-text"><b>{{ c.goal_title }}</b><small>{{ dayLabel(c.date) }} • {{ Number(c.amount) < 0 ? 'Entnahme' : 'Einzahlung' }}</small></span>
+          <span class="row-text"><b>{{ c.goal_title }}</b><small>{{ dayLabel(c.date) }} • {{ c.kind === 'CORRECTION' ? 'Korrektur' : c.kind === 'OPENING' ? 'Anfangsstand' : Number(c.amount) < 0 ? 'Entnahme' : 'Sparbeitrag' }}</small></span>
           <strong [class.positive]="Number(c.amount) > 0" [class.negative]="Number(c.amount) < 0">{{ Number(c.amount) > 0 ? '+' : '' }}{{ money(c.amount) }}</strong>
         </li>
       } @empty {
-        <li class="muted">Noch keine Einzahlungen. Erhöhe bei einem Sparziel „Bereits gespart“, dann erscheint es hier.</li>
+        <li class="muted">Noch keine Einzahlungen. Erfasse im Sparbuch einen Sparbeitrag, dann erscheint er hier.</li>
       }
     </ul>
   </section>

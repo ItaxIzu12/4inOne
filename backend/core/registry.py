@@ -94,6 +94,26 @@ CONTACT_SHARING = 'contact_sharing'
 CLEANUP_RULES = 'cleanup_rules'
 MEMBER_REMOVED = 'member_removed'
 PLANNED_EXPENSES = 'planned_expenses'
+CONTRACT_SOURCES = 'contract_sources'
+TRIP_SOURCES = 'trip_sources'
+
+
+class TripSources(Protocol):
+    """Reisen, die `user` sehen darf (eigene und mitreisende), als dicts {id, title, start_date, end_date} — `ids` = None
+    für alle. Für Budgets mit Reisezuordnung (D28), ohne dass Finanzen die Reisen importiert."""
+
+    def __call__(self, user: Any, ids: Any) -> list[dict]: ...
+
+
+class ContractSources(Protocol):
+    """Verträge, die `user` sehen darf (D24/D27: Quelle ist der Haushaltsordner), als Liste von dicts — `ids` = None
+    für alle, sonst nur diese IDs. Felder: id, name, provider, category, status (wirksam), billing_cycle, cost (None,
+    wenn der Betrag privat einer anderen Person ist), cost_visible, next_cost, next_cost_from, start_date, end_date,
+    auto_renewal, notice_deadline, reminder_day, reminder_lead_days, attachment_count, household_id."""
+
+    def __call__(self, user: Any, ids: Any) -> list[dict]: ...
+
+
 SIGNATURES: dict[str, type[Protocol]] = {
     HAS_USER_DATA: HasUserData,
     GUIDE_STEPS: GuideSteps,
@@ -102,6 +122,8 @@ SIGNATURES: dict[str, type[Protocol]] = {
     CLEANUP_RULES: CleanupRules,
     MEMBER_REMOVED: MemberRemoved,
     PLANNED_EXPENSES: PlannedExpenses,
+    CONTRACT_SOURCES: ContractSources,
+    TRIP_SOURCES: TripSources,
 }
 HOOKS = tuple(SIGNATURES)
 

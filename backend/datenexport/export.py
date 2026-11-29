@@ -38,7 +38,8 @@ from core.models import (
     UserPreference, UserSession,
 )
 from finanzen.models import (
-    Account, Budget, Category, MonthlyBudget, RecurringDeduction, SavingsContribution, SavingsGoal, Transaction,
+    Account, Budget, Category, FinanceAttachment, MonthlyBudget, PaymentRule, PeriodBudget, RecurringDeduction, RuleException,
+    SavingsContribution, SavingsGoal, Transaction,
 )
 from monitoring.models import AuthEvent
 from haushalt.models import (
@@ -193,6 +194,10 @@ class _Export:
             'monatsbudgets': self.rows(MonthlyBudget._base_manager.filter(owner=user)),
             'sparziele': self.rows(SavingsGoal._base_manager.filter(owner=user)),
             'sparbeitraege': self.rows(SavingsContribution._base_manager.filter(owner=user)),
+            'wiederkehrende_zahlungen': self.rows(PaymentRule._base_manager.filter(owner=user)),
+            'zeitraum_budgets': self.rows(PeriodBudget._base_manager.filter(owner=user)),
+            'zahlungs_ausnahmen': self.rows(RuleException._base_manager.filter(rule__owner=user)),
+            'belege': self.rows(FinanceAttachment._base_manager.filter(owner=user), files_dir='dateien/finanzen'),
             # frühere gemeinsame Haushaltsfinanzen (eingefroren, nur lesbar)
             'haushalt_alt_konten': self.rows(Account._base_manager.filter(household__in=legacy)),
             'haushalt_alt_kategorien': self.rows(Category._base_manager.filter(household__in=legacy, owner__isnull=True)),
@@ -273,7 +278,8 @@ Inhalt
 ------
 konto.json          Profil, Einstellungen, Kontakte, Einladungen, Benachrichtigungen, Geräte/Sitzungen, Anmeldungen
                     (inkl. Sicherheitsprotokoll mit gekürzter IP-Adresse)
-finanzen.json       private Finanzen: Kategorien, Transaktionen (auch gelöschte, Feld deleted_at), Budgets, Sparziele
+finanzen.json       private Finanzen: Kategorien, Transaktionen (auch gelöschte, Feld deleted_at), Budgets, Sparziele,
+                    wiederkehrende Zahlungen, Belege (Dateien unter dateien/finanzen/)
 haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Ordner (Verträge, Geräte)
 organisation.json   Termine, Kalender, Aufgaben, Notizen, Dateien
 reisen.json         Reisen, die du angelegt hast oder an denen du teilnimmst

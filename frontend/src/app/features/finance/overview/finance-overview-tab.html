@@ -152,7 +152,7 @@
               <button type="button" class="row-btn transaction" (click)="open('transactions', row)">
                 <span class="tile" aria-hidden="true" [style.--cat]="categoryColor(row.category)"><app-icon [name]="categoryIcon(categoryName(row.category))" /></span>
                 <span class="row-text"><b>{{ rowTitle(row) }}</b><small>{{ categoryName(row.category) }}</small></span>
-                <strong [class.negative]="row.type === 'EXPENSE'" [class.positive]="row.type === 'INCOME'">{{ row.type === 'EXPENSE' ? '−' : '+' }}{{ money(row.amount) }}</strong>
+                <strong [class.negative]="row.type === 'EXPENSE'" [class.positive]="row.type !== 'EXPENSE'">{{ row.type === 'EXPENSE' ? '−' : '+' }}{{ money(row.amount) }}</strong>
               </button>
             </li>
           }

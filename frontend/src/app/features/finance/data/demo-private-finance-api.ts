@@ -13,8 +13,16 @@ import {
   FinanceTransaction,
   FinanceYearMonth,
   FinanceYearSummary,
+  GoalBooking,
   GoalPreview,
   ImportResult,
+  BudgetTrip,
+  PaymentRule,
+  PaymentRulePayload,
+  PeriodBudget,
+  PeriodBudgetFigures,
+  PeriodBudgetPayload,
+  RuleOccurrence,
   SavingsContributionDto,
   SavingsGoal,
   financeMonth,
@@ -22,6 +30,13 @@ import {
   winningBudget,
 } from './private-finance-api.service';
 import { ImportRow } from '../transactions/finance-import';
+import { addDays as addDaysIso, addMonths as addMonthsIso, occurrenceDates } from '../shared/recurrence';
+import { CONTRACT_FREQUENCY, costOnDay, runsOut } from '../shared/contracts-finance';
+import { FolderEntryDto } from '../../household/data/household-api.service';
+import { HAUSHALT_DATA_PROVIDER } from '../../household/data/household-data-provider';
+import { ReisenApi } from '../../travel/data/travel-api.service';
+import { transactionsCsv } from '../shared/finance-csv';
+import { goalRates } from '../shared/savings-rates';
 
 // Sicherheitskritisch (gilt für alle Demo-Dienste): diese Datei importiert KEINEN
 // HttpClient. Sie ersetzt PrivateFinanceApi nur für die öffentliche Demo-Route (siehe app.routes.ts) und hält ihren
@@ -280,7 +295,43 @@ export class DemoPrivateFinanceApi {
     return of([...this.budgetList]);
   }
   goals(month: string): Observable<SavingsGoal[]> {
-    return of(this.goalList.filter((g) => goalCovers(g, month)));
+    return of(this.goalList.filter((g) => g.status !== 'ARCHIVED' && goalCovers(g, month)).map((g) => ({ ...g, rates: goalRates(g) })));
+  }
+  archivedGoals(): Observable<SavingsGoal[]> {
+    return of(this.goalList.filter((g) => g.status === 'ARCHIVED').map((g) => ({ ...g, rates: goalRates(g) })));
+  }
+  /** Wie goals/{id}/buchen/: Grenzen 0 … Zielbetrag, Erreicht/Aktiv automatisch, archiviert gesperrt. */
+  bookGoal(id: number, body: { kind: 'CONTRIBUTION' | 'WITHDRAWAL' | 'CORRECTION'; amount: string; date?: string; note?: string }): Observable<SavingsGoal> {
+    const goal = this.goalList.find((g) => g.id === id);
+    if (!goal) return throwError(() => ({ status: 404 }));
+    const amount = Number(body.amount.replace(',', '.'));
+    if (!amount || (body.kind !== 'CORRECTION' && amount < 0)) return throwError(() => ({ status: 400, error: { amount: ['Bitte einen Betrag zwischen 0,01 € und 999.999,99 € angeben.'] } }));
+    if (goal.status === 'ARCHIVED') return throwError(() => ({ status: 400, error: { detail: 'Das Sparziel ist archiviert. Hole es zuerst aus dem Archiv.' } }));
+    const change = body.kind === 'WITHDRAWAL' ? -amount : amount;
+    const balance = Math.round((Number(goal.current_amount) + change) * 100) / 100;
+    if (balance < 0) return throwError(() => ({ status: 400, error: { amount: [`Es sind nur ${goal.current_amount.replace('.', ',')} € gespart.`] } }));
+    if (balance > Number(goal.target_amount)) return throwError(() => ({ status: 400, error: { amount: ['Damit wäre mehr gespart als das Ziel. Erhöhe zuerst den Zielbetrag.'] } }));
+    this.contributionList.push({ id: this.nextId++, goal: id, goal_title: goal.title, amount: money(change), kind: body.kind,
+      date: body.date ?? new Date().toLocaleDateString('sv-SE') });
+    goal.current_amount = money(balance);
+    if (balance >= Number(goal.target_amount) && goal.status === 'ACTIVE') goal.status = 'COMPLETED';
+    else if (balance < Number(goal.target_amount) && goal.status === 'COMPLETED') goal.status = 'ACTIVE';
+    return of({ ...goal, rates: goalRates(goal) });
+  }
+  goalBookings(id: number): Observable<GoalBooking[]> {
+    const goal = this.goalList.find((g) => g.id === id);
+    const list = this.contributionList.filter((c) => c.goal === id).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+    // D25 auch in der Demo: Stand = Summe der Buchungen. Die Beispiel-Ziele starten mit einem Stand, der älter ist als
+    // ihre Einzahlungen — er erscheint als „Anfangsstand“ (wie die Ausgleichs-Buchung der Migration 0027), ohne die
+    // Monatszahlen der Demo zu verändern.
+    const opening = Math.round((Number(goal?.current_amount ?? 0) - list.reduce((s, c) => s + Number(c.amount), 0)) * 100) / 100;
+    let balance = 0;
+    const rows: GoalBooking[] = [];
+    if (opening !== 0) rows.push({ id: -id, date: list[0]?.date ?? goal?.plan_month ?? new Date().toLocaleDateString('sv-SE'), amount: money(opening), kind: 'OPENING', note: 'Bereits gespart', balance: money((balance += opening)) });
+    for (const c of list) {
+      rows.push({ id: c.id, date: c.date, amount: c.amount, kind: c.kind ?? (Number(c.amount) < 0 ? 'WITHDRAWAL' : 'CONTRIBUTION'), note: '', balance: money((balance += Number(c.amount))) });
+    }
+    return of(rows.reverse());
   }
   contributions(from?: string, to?: string): Observable<SavingsContributionDto[]> {
     const rows = from && to ? this.contributionList.filter((c) => c.date >= from && c.date <= to) : this.contributionList;
@@ -371,6 +422,7 @@ export class DemoPrivateFinanceApi {
       goal_title: goal.title,
       amount: money(change),
       date: new Date().toLocaleDateString('sv-SE'),
+      kind: before === 0 && !this.contributionList.some((c) => c.goal === goal.id) ? 'OPENING' : 'CORRECTION',
     });
   }
 
@@ -388,33 +440,45 @@ export class DemoPrivateFinanceApi {
     const income = rows.filter((t) => t.type === 'INCOME').reduce((sum, t) => sum + Number(t.amount), 0);
     const expense = rows.filter((t) => t.type === 'EXPENSE').reduce((sum, t) => sum + Number(t.amount), 0);
     const budget = winningBudget(this.budgetList, month);
-    const active = new Set(this.goalList.filter((g) => g.status !== 'PAUSED').map((g) => g.id));
+    const active = new Set(this.goalList.filter((g) => g.status !== 'PAUSED' && g.status !== 'ARCHIVED').map((g) => g.id));
     const saved = this.contributionList
       .filter((c) => c.date.startsWith(month) && active.has(c.goal))
       .reduce((sum, c) => sum + Number(c.amount), 0);
-    const covering = this.goalList.filter((g) => g.status !== 'PAUSED' && goalCovers(g, month));
+    const covering = this.goalList.filter((g) => g.status !== 'PAUSED' && g.status !== 'ARCHIVED' && goalCovers(g, month));
     const today = new Date().toLocaleDateString('sv-SE');
     // Ein verbundener Vertrag ersetzt eine gleichnamige wiederkehrende Planung (wie im Backend) — nie doppelt
     const contracts = this.contractPlanned(month, rows, today);
     const covered = new Set(contracts.map((c) => c.title.trim().toLocaleLowerCase('de')));
+    // Wie calculation.rule_planned: offene Vorkommen wiederkehrender Ausgaben, nur laufender und künftige Monate.
+    const rules = month >= today.slice(0, 7)
+      ? this.occurrencesBetween(`${month}-01`, `${month}-31`).filter((o) => o.type === 'EXPENSE' && (o.status === 'planned' || o.status === 'due'))
+        .map((o) => ({ kind: 'RULE' as const, key: `rule:${o.rule}:${o.date}`, id: null, source_id: o.rule, title: o.title,
+          category: o.category, amount: o.amount, date: o.date }))
+      : [];
+    for (const r of rules) covered.add(r.title.trim().toLocaleLowerCase('de'));
     const planned = [
       ...plannedItems(this.txs, month, today).filter((p) => p.kind !== 'RECURRING' || !covered.has(p.title.trim().toLocaleLowerCase('de'))),
       ...contracts,
+      ...rules,
       ...this.tripPlanned(month, rows, today),
     ];
     const plannedTotal = planned.reduce((sum, p) => sum + Number(p.amount), 0);
     // Ausgegeben = bis heute gebucht; zukünftig datierte Transaktionen stecken in „geplant“ (nie doppelt).
-    const spent = expense - planned.filter((p) => p.kind === 'TRANSACTION').reduce((sum, p) => sum + Number(p.amount), 0);
+    const refunds = rows.filter((t) => t.type === 'REFUND' && t.date <= today).reduce((sum, t) => sum + Number(t.amount), 0);
+    const spent = Math.max(0, expense - planned.filter((p) => p.kind === 'TRANSACTION').reduce((sum, p) => sum + Number(p.amount), 0) - refunds);
     const budgetCategories = this.categoryList
       .filter((c) => Number(c.monthly_goal ?? 0) > 0)
       .map((c) => {
-        const s = rows.filter((t) => t.type === 'EXPENSE' && t.category === c.id && t.date <= today).reduce((sum, t) => sum + Number(t.amount), 0);
+        const s = Math.max(0, rows.filter((t) => t.category === c.id && t.date <= today)
+          .reduce((sum, t) => sum + (t.type === 'EXPENSE' ? 1 : t.type === 'REFUND' ? -1 : 0) * Number(t.amount), 0));
         const p = planned.filter((i) => i.category === c.id).reduce((sum, i) => sum + Number(i.amount), 0);
         return { id: c.id, name: c.name, color: c.color, limit: money(Number(c.monthly_goal)), spent: money(s), planned: money(p),
           available: money(Number(c.monthly_goal) - s - p) };
       });
     const byCategory = new Map<number, number>();
     for (const t of rows.filter((t) => t.type === 'EXPENSE')) byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + Number(t.amount));
+    for (const t of rows.filter((t) => t.type === 'REFUND' && t.date <= today)) byCategory.set(t.category, (byCategory.get(t.category) ?? 0) - Number(t.amount));
+    for (const [id, amount] of byCategory) if (amount <= 0) byCategory.delete(id);
     const categories = [...byCategory.entries()]
       .map(([id, amount]) => {
         const category = this.categoryList.find((c) => c.id === id);
@@ -445,5 +509,191 @@ export class DemoPrivateFinanceApi {
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
         .slice(0, 5),
     };
+  }
+
+  // ---------- Wiederkehrende Zahlungen, Export (wie finanzen/private_rules.py) ----------
+  private ruleList: PaymentRule[] = [];
+  private skipped = new Set<string>();
+  private occurrencesBetween(from: string, to: string): RuleOccurrence[] {
+    const today = new Date().toLocaleDateString('sv-SE');
+    const out: RuleOccurrence[] = [];
+    const contracts = this.demoContracts();
+    for (const rule of this.ruleList) {
+      // Vertragsregeln (D27): Rhythmus, Beginn, Ende und Betrag live aus dem Vertrag im Haushaltsordner.
+      const contract = rule.source_type === 'CONTRACT' ? contracts.find((c) => String(c.id) === String(rule.source_id)) : undefined;
+      const frequency = contract ? CONTRACT_FREQUENCY[contract.billing_cycle] : rule.frequency;
+      const anchor = contract?.start_date ?? rule.anchor_date;
+      const end = contract ? (runsOut(contract) ? contract.end_date : null) : rule.end_date;
+      const plannable = !contract || (contract.cost !== null && Number(contract.cost) > 0);
+      const amountOn = (day: string) => (contract ? costOnDay(contract, day) ?? rule.amount : rule.amount);
+      const cancelled = new Set(contract && end && rule.active ? occurrenceDates(frequency, anchor, null, from, to).filter((d) => d > end) : []);
+      const days = new Set(rule.active && plannable ? occurrenceDates(frequency, anchor, end, from, to) : []);
+      for (const d of cancelled) days.add(d);
+      for (const t of this.txs) if (t.rule === rule.id && t.occurrence_date && t.occurrence_date >= from && t.occurrence_date <= to) days.add(t.occurrence_date);
+      for (const date of [...days].sort()) {
+        const booked = this.txs.find((t) => t.rule === rule.id && t.occurrence_date === date);
+        const status = booked ? 'booked' : cancelled.has(date) ? 'cancelled' : this.skipped.has(`${rule.id}:${date}`) ? 'skipped' : date <= today ? 'due' : 'planned';
+        out.push({ rule: rule.id, title: rule.title, type: rule.type, category: rule.category, date, status,
+          amount: booked ? booked.amount : amountOn(date), transaction: booked?.id ?? null, source_type: rule.source_type, source_id: rule.source_id });
+      }
+    }
+    return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'de'));
+  }
+  /** Demo-Verträge aus dem Demo-Haushalt (synchron, of()). */
+  private demoContracts(): FolderEntryDto[] {
+    let list: FolderEntryDto[] = [];
+    this.injector?.get(HAUSHALT_DATA_PROVIDER, null)?.getFolder().subscribe((rows) => (list = rows.filter((r) => r.kind === 'vertrag')));
+    return list;
+  }
+  planContract(contractId: number | string, category?: number | null): Observable<{ rule: number; created: boolean }> {
+    const existing = this.ruleList.find((r) => r.source_type === 'CONTRACT' && String(r.source_id) === String(contractId));
+    if (existing) return of({ rule: existing.id, created: false });
+    const contract = this.demoContracts().find((c) => String(c.id) === String(contractId));
+    if (!contract) return throwError(() => ({ status: 404 }));
+    if (!contract.cost || Number(contract.cost) <= 0) return throwError(() => ({ status: 400, error: { detail: 'Trage im Vertrag zuerst den Betrag ein.' } }));
+    const rule: PaymentRule = { id: this.nextId++, title: contract.name, type: 'EXPENSE', amount: contract.cost, currency: 'EUR',
+      category: category ?? null, frequency: CONTRACT_FREQUENCY[contract.billing_cycle], anchor_date: contract.start_date ?? financeMonth() + '-01',
+      end_date: null, active: true, note: '', source_type: 'CONTRACT', source_id: contractId };
+    this.ruleList.push(rule);
+    return of({ rule: rule.id, created: true });
+  }
+  unplanContract(contractId: number | string): Observable<void> {
+    const rule = this.ruleList.find((r) => r.source_type === 'CONTRACT' && String(r.source_id) === String(contractId));
+    return rule ? this.deleteRule(rule.id) : throwError(() => ({ status: 404 }));
+  }
+  rules(): Observable<PaymentRule[]> {
+    return of(this.ruleList.map((r) => ({ ...r })));
+  }
+  saveRule(payload: PaymentRulePayload, id?: number): Observable<PaymentRule> {
+    if (!payload.title.trim()) return throwError(() => ({ status: 400, error: { title: ['Gib der Zahlung einen Namen.'] } }));
+    if (payload.end_date && payload.end_date < payload.anchor_date) return throwError(() => ({ status: 400, error: { end_date: ['Das Ende darf nicht vor der ersten Zahlung liegen.'] } }));
+    if (id) {
+      const index = this.ruleList.findIndex((r) => r.id === id);
+      if (index === -1) return throwError(() => ({ status: 404 }));
+      this.ruleList[index] = { ...this.ruleList[index], ...payload };
+      return of({ ...this.ruleList[index] });
+    }
+    const rule: PaymentRule = { id: this.nextId++, currency: 'EUR', source_type: '', source_id: null, ...payload };
+    this.ruleList.push(rule);
+    return of({ ...rule });
+  }
+  deleteRule(id: number): Observable<void> {
+    this.ruleList = this.ruleList.filter((r) => r.id !== id);
+    for (const t of this.txs) if (t.rule === id) { t.rule = null; t.occurrence_date = null; }
+    return of(undefined);
+  }
+  occurrences(from: string, to: string): Observable<RuleOccurrence[]> {
+    return of(this.occurrencesBetween(from, to));
+  }
+  bookOccurrence(ruleId: number, date: string, _key?: string, amount?: string): Observable<{ transaction: FinanceTransaction; rule: number; occurrence_date: string }> {
+    const rule = this.ruleList.find((r) => r.id === ruleId);
+    if (!rule) return throwError(() => ({ status: 404 }));
+    if (!occurrenceDates(rule.frequency, rule.anchor_date, rule.end_date, date, date).length) return throwError(() => ({ status: 400, error: { occurrence_date: ['An diesem Tag ist diese Zahlung nicht fällig.'] } }));
+    if (this.txs.some((t) => t.rule === ruleId && t.occurrence_date === date)) return throwError(() => ({ status: 409, error: { detail: 'Diese Zahlung ist schon bestätigt.' } }));
+    if (this.skipped.has(`${ruleId}:${date}`)) return throwError(() => ({ status: 400, error: { occurrence_date: ['Diese Zahlung ist ausgesetzt. Nimm das Aussetzen zuerst zurück.'] } }));
+    const transaction: FinanceTransaction = { id: this.nextId++, amount: amount ?? rule.amount, type: rule.type, category: rule.category ?? 0,
+      date, note: rule.title, currency: 'EUR', recurring: false, rule: ruleId, occurrence_date: date, source: 'RULE', attachment_count: 0 };
+    this.txs.push(transaction);
+    this.txs.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    return of({ transaction: { ...transaction }, rule: ruleId, occurrence_date: date });
+  }
+  skipOccurrence(ruleId: number, date: string): Observable<unknown> {
+    if (this.txs.some((t) => t.rule === ruleId && t.occurrence_date === date)) return throwError(() => ({ status: 400, error: { occurrence_date: ['Diese Zahlung ist schon bestätigt.'] } }));
+    this.skipped.add(`${ruleId}:${date}`);
+    return of({ status: 'skipped' });
+  }
+  unskipOccurrence(ruleId: number, date: string): Observable<void> {
+    this.skipped.delete(`${ruleId}:${date}`);
+    return of(undefined);
+  }
+  ruleFromSeries(transactionId: number): Observable<PaymentRule> {
+    const source = this.txs.find((t) => t.id === transactionId && t.type === 'EXPENSE');
+    if (!source) return throwError(() => ({ status: 400 }));
+    const key = (t: FinanceTransaction) => `${t.note.trim().toLowerCase()}|${t.category}`;
+    const series = this.txs.filter((t) => t.recurring && t.type === 'EXPENSE' && key(t) === key(source));
+    const latest = [...series, source].sort((a, b) => b.date.localeCompare(a.date))[0];
+    for (const t of series) t.recurring = false;
+    return this.saveRule({ title: latest.note.trim() || 'Wiederkehrend', type: 'EXPENSE', amount: latest.amount, category: latest.category,
+      frequency: 'MONTHLY', anchor_date: addMonthsIso(latest.date, 1), end_date: null, active: true, note: '' });
+  }
+  exportTransactions(): Observable<Blob> {
+    return of(new Blob([transactionsCsv(this.txs, this.categoryList)], { type: 'text/csv;charset=utf-8' }));
+  }
+
+  // ---------- Budgets mit eigenem Zeitraum (D28) — dieselbe Rechnung wie calculation.period_budget_figures ----------
+  private periodList: Omit<PeriodBudget, 'figures' | 'source_label'>[] = [];
+  private demoTrips(): BudgetTrip[] {
+    let list: BudgetTrip[] = [];
+    this.injector?.get(ReisenApi, null)?.trips().subscribe((rows) => (list = (rows ?? []).map((t) => ({ id: t.id, title: t.title, start_date: t.start_date, end_date: t.end_date }))));
+    return list;
+  }
+  private periodFigures(b: Omit<PeriodBudget, 'figures' | 'source_label'>, history = false): PeriodBudgetFigures {
+    const today = new Date().toLocaleDateString('sv-SE');
+    const inScope = (t: FinanceTransaction) => t.date >= b.start_date && t.date <= b.end_date && (!b.categories.length || b.categories.includes(t.category));
+    const rows = this.txs.filter((t) => (t.type === 'EXPENSE' || t.type === 'REFUND') && inScope(t));
+    const booked = rows.filter((t) => t.date <= today);
+    const sum = (list: FinanceTransaction[]) => list.reduce((s, t) => s + Number(t.amount), 0);
+    const refunds = sum(booked.filter((t) => t.type === 'REFUND'));
+    const spent = Math.max(0, sum(booked.filter((t) => t.type === 'EXPENSE')) - refunds);
+    let planned = sum(rows.filter((t) => t.type === 'EXPENSE' && t.date > today));
+    const ruleFrom = b.start_date > today.slice(0, 7) + '-01' ? b.start_date : today.slice(0, 7) + '-01';
+    if (ruleFrom <= b.end_date) {
+      for (const o of this.occurrencesBetween(ruleFrom, b.end_date)) {
+        if (o.type === 'EXPENSE' && (o.status === 'planned' || o.status === 'due') && (!b.categories.length || b.categories.includes(o.category ?? -1))) planned += Number(o.amount);
+      }
+    }
+    const amount = Number(b.amount);
+    const floorPct = (part: number) => (amount > 0 ? Math.floor((part * 100) / amount + 1e-9) : 0);
+    const state = b.start_date > today ? 'upcoming' : spent > amount ? 'over' : spent + planned > amount ? 'at_risk'
+      : floorPct(spent + planned) >= b.warn_percent ? 'warning' : 'ok';
+    const figures: PeriodBudgetFigures = { spent: money(spent), refunds: money(refunds), planned: money(planned), remaining: money(amount - spent - planned),
+      used_percent: floorPct(spent), bound_percent: floorPct(spent + planned), state, finished: b.end_date < today };
+    if (history) {
+      const last = b.end_date < today ? b.end_date : today;
+      const series: { date: string; spent: string }[] = [];
+      let total = 0;
+      for (let day = b.start_date; day <= last; day = addDaysIso(day, 1)) {
+        total = Math.max(0, total + booked.filter((t) => t.date === day).reduce((s, t) => s + (t.type === 'EXPENSE' ? 1 : -1) * Number(t.amount), 0));
+        series.push({ date: day, spent: money(total) });
+      }
+      figures.history = series;
+    }
+    return figures;
+  }
+  private withFigures(b: Omit<PeriodBudget, 'figures' | 'source_label'>, history = false): PeriodBudget {
+    const trip = b.source_type === 'TRIP' ? this.demoTrips().find((t) => t.id === b.source_id) : undefined;
+    return { ...b, categories: [...b.categories], figures: this.periodFigures(b, history),
+      source_label: b.source_type === 'TRIP' ? (trip ? `Reise „${trip.title}“` : 'Reise (nicht mehr sichtbar)') : b.source_type === 'HOUSEHOLD' ? 'Haushalt' : '' };
+  }
+  periodBudgets(): Observable<PeriodBudget[]> {
+    return of([...this.periodList].sort((a, b) => b.start_date.localeCompare(a.start_date)).map((b) => this.withFigures(b)));
+  }
+  periodBudget(id: number): Observable<PeriodBudget> {
+    const found = this.periodList.find((b) => b.id === id);
+    return found ? of(this.withFigures(found, true)) : throwError(() => ({ status: 404 }));
+  }
+  savePeriodBudget(payload: PeriodBudgetPayload, id?: number): Observable<PeriodBudget> {
+    const errors: Record<string, string[]> = {};
+    if (!payload.title.trim()) errors['title'] = ['Gib dem Budget einen Namen.'];
+    if (!(Number(payload.amount) > 0)) errors['amount'] = ['Bitte einen Betrag über 0 eingeben.'];
+    if (payload.end_date < payload.start_date) errors['end_date'] = ['Das Ende darf nicht vor dem Beginn liegen.'];
+    if (Object.keys(errors).length) return throwError(() => ({ status: 400, error: errors }));
+    const clean = { ...payload, source_id: payload.source_type === 'TRIP' ? payload.source_id : null };
+    if (id) {
+      const index = this.periodList.findIndex((b) => b.id === id);
+      if (index === -1) return throwError(() => ({ status: 404 }));
+      this.periodList[index] = { ...this.periodList[index], ...clean };
+      return of(this.withFigures(this.periodList[index]));
+    }
+    const created = { id: this.nextId++, currency: 'EUR', ...clean };
+    this.periodList.push(created);
+    return of(this.withFigures(created));
+  }
+  deletePeriodBudget(id: number): Observable<void> {
+    this.periodList = this.periodList.filter((b) => b.id !== id);
+    return of(undefined);
+  }
+  budgetTrips(): Observable<BudgetTrip[]> {
+    return of(this.demoTrips());
   }
 }

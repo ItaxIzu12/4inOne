@@ -87,7 +87,7 @@ export function groupByDay(rows: FinanceTransaction[]): DayGroup[] {
       groups.push(group);
     }
     group.rows.push(row);
-    group.total += (row.type === 'INCOME' ? 1 : -1) * Number(row.amount);
+    group.total += (row.type === 'EXPENSE' ? -1 : 1) * Number(row.amount); // Einnahme und Erstattung +
   }
   return groups;
 }

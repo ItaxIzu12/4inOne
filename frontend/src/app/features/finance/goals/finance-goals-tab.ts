@@ -1,3 +1,4 @@
+import { FinanceGoalLedger } from './finance-goal-ledger';
 import { Component, computed, inject } from '@angular/core';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
@@ -11,7 +12,7 @@ import { FINANCE_CONTEXT } from '../finance-context';
 @Component({
   selector: 'app-finance-goals-tab',
   standalone: true,
-  imports: [AppIcon, FinanceDateNav, LinkHints],
+  imports: [AppIcon, FinanceDateNav, LinkHints, FinanceGoalLedger],
   templateUrl: './finance-goals-tab.html',
   // Reihenfolge wie vor der Aufteilung: Diagramme, Bausteine, Finanz-Look, späte Bausteine, eigene Regeln
   styleUrls: ['../shared/finance-charts.scss', '../shared/finance-blocks.scss', '../shared/_fin-look.scss', '../shared/finance-blocks-late.scss', './finance-goals-tab.scss'],
@@ -38,7 +39,7 @@ export class FinanceGoalsTab {
   protected readonly open = this.ctx.open.bind(this.ctx);
   protected readonly amount = this.ctx.amount.bind(this.ctx);
 
-  readonly goalStatus = { ACTIVE: 'Aktiv', COMPLETED: 'Erreicht', PAUSED: 'Pausiert' };
+  readonly goalStatus = { ACTIVE: 'Aktiv', COMPLETED: 'Erreicht', PAUSED: 'Pausiert', ARCHIVED: 'Archiviert' };
   readonly activeGoals = computed(() => this.ctx.goals().filter((g) => g.status === 'ACTIVE'));
   /** Wofür ein Sparziel gedacht ist („✈ Berlin Wochenende“, „✓ Schuhe vergleichen“) — ein Abruf für alle Ziele. */
   readonly goalLinks = connectionHints('SAVINGS_GOAL', () => this.ctx.goals().map((g) => g.id));

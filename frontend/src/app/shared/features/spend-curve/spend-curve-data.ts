@@ -19,7 +19,8 @@ export interface SpendCurve {
 }
 
 export interface SpendTransaction {
-  type: 'INCOME' | 'EXPENSE';
+  /** REFUND (Erstattung) mindert die aufsummierten Ausgaben an ihrem Tag (FCS § 6.1). */
+  type: 'INCOME' | 'EXPENSE' | 'REFUND';
   amount: string;
   date: string;
 }
@@ -42,14 +43,15 @@ export function spendCurve(transactions: readonly SpendTransaction[], month: str
   const shown = current ? today.getDate() : todayIso < `${month}-01` ? 0 : days;
   const perDay = new Array<number>(days).fill(0);
   for (const t of Array.isArray(transactions) ? transactions : []) {
-    if (t.type !== 'EXPENSE' || !t.date.startsWith(month)) continue;
+    if ((t.type !== 'EXPENSE' && t.type !== 'REFUND') || !t.date.startsWith(month)) continue;
     const day = Number(t.date.slice(8, 10));
-    if (day >= 1 && day <= shown) perDay[day - 1] += Math.abs(Number(t.amount) || 0);
+    const value = Math.abs(Number(t.amount) || 0);
+    if (day >= 1 && day <= shown) perDay[day - 1] += t.type === 'REFUND' ? -value : value;
   }
   const series: number[] = [];
   let sum = 0;
   for (let i = 0; i < shown; i++) {
-    sum += perDay[i];
+    sum = Math.max(0, sum + perDay[i]);
     series.push(Math.round(sum * 100) / 100);
   }
   return { month, days, series, budget: budget && budget > 0 ? budget : null, current };

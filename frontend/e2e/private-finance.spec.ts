@@ -43,6 +43,8 @@ for (const width of [390, 1440]) {
         return r.fulfill({ json: { month_over: null, plan_alert: null } });
       // Letzte Einzahlungen (Reiter Sparziele): hier ohne Verlauf
       if (new URL(r.request().url()).pathname.endsWith('/goals/einzahlungen/')) return r.fulfill({ json: [] });
+      // Wiederkehrende Zahlungen (Transaktionen V1): hier keine Regeln
+      if (new URL(r.request().url()).pathname.includes('/private/rules/')) return r.fulfill({ json: [] });
       const url = new URL(r.request().url()),
         parts = url.pathname.split('/').filter(Boolean),
         resource = parts[4],

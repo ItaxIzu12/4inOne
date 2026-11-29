@@ -76,3 +76,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// Sparbuch (28.11.2026): eigener Abstand wie die übrigen Karten des Reiters.
+.goal-ledger {
+  display: block;
+  margin: var(--space-5) 0;
+}

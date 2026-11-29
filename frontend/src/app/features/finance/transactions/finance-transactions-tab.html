@@ -137,8 +137,12 @@
   <div class="card-head all-rows__head">
     <h2 id="all-rows-h">{{ section() === 'planned' ? 'Geplante Ausgaben' : section() === 'expenses' ? 'Alle Ausgaben' : section() === 'income' ? 'Alle Einnahmen' : 'Alle Transaktionen' }} im {{ monthLabel() }}@if (section() === 'planned' && matchingPlannedTotal() > 0) {<span class="all-rows__total"> · {{ eur(matchingPlannedTotal()) }}</span>}</h2>
     <!-- Nebenaktion: gehört zur Liste, nicht in die Steuerleiste (am Handy sonst vier Bedienzeilen vor dem Inhalt) -->
-    <button type="button" class="link tx-import" (click)="importOpen.set(true)"><app-icon name="upload" aria-hidden="true" />Kontoauszug importieren</button>
+    <span class="all-rows__links">
+      <button type="button" class="link tx-import" (click)="importOpen.set(true)"><app-icon name="upload" aria-hidden="true" />Kontoauszug importieren</button>
+      <button type="button" class="link tx-import" [disabled]="exporting()" (click)="exportCsv()"><app-icon name="download" aria-hidden="true" />{{ exporting() ? 'Export läuft …' : 'Als CSV exportieren' }}</button>
+    </span>
   </div>
+  @if (exportError()) { <p class="section-note" role="alert">{{ exportError() }}</p> }
   @if (section() === 'planned') {
     <p class="section-note">{{ plannedHint }}</p>
   }
@@ -153,6 +157,10 @@
       <span class="sr-only">Transaktionen durchsuchen</span>
       <app-icon name="search" />
       <input type="search" placeholder="Transaktion suchen …" [value]="transactionSearch()" (input)="transactionSearch.set($any($event.target).value)" />
+    </label>
+    <label class="filter"
+      ><span id="finance-sort-label" class="sr-only">Sortierung</span>
+      <app-select ariaLabelledby="finance-sort-label" [options]="sortOptions" [value]="sortOrder()" (valueChange)="setSort($event)" />
     </label>
     @if (categoryFilter() || transactionSearch()) {
       <button type="button" class="link" (click)="categoryFilter.set(''); transactionSearch.set('')"><app-icon name="repeat" />Filter zurücksetzen</button>
@@ -170,8 +178,8 @@
           <button class="row-btn transaction" [class.is-planned]="row.planned" (click)="openRow(row)">
             <span class="tile" aria-hidden="true" [style.--cat]="categoryColor(row.category)"><app-icon [name]="categoryIcon(categoryName(row.category))" /></span>
             <span class="row-text transaction-copy"
-              ><b>{{ rowTitle(row) }}</b><small>{{ categoryName(row.category) }}{{ row.recurring ? ' • monatlich' : '' }}@if (row.plannedItem?.kind === 'CONTRACT') { • <span class="planned-tag"><app-icon name="household" aria-hidden="true" />aus Haushalt › Vertrag</span>}@if (row.plannedItem?.kind === 'TRIP') { • <span class="planned-tag"><app-icon name="travel" aria-hidden="true" />aus Reisen › Budget</span>}@if (row.planned) { • <span class="planned-tag"><app-icon name="clock" aria-hidden="true" />Geplant</span>}</small></span
-            ><strong [class.negative]="row.type === 'EXPENSE' && !row.planned" [class.planned-amount]="row.planned" [class.positive]="row.type === 'INCOME'">{{ row.type === 'EXPENSE' ? '−' : '+' }}{{ money(row.amount) }}</strong>
+              ><b>{{ rowTitle(row) }}</b><small>{{ categoryName(row.category) }}{{ row.recurring ? ' • monatlich' : '' }}@if (row.plannedItem?.kind === 'CONTRACT') { • <span class="planned-tag"><app-icon name="household" aria-hidden="true" />aus Haushalt › Vertrag</span>}@if (row.plannedItem?.kind === 'TRIP') { • <span class="planned-tag"><app-icon name="travel" aria-hidden="true" />aus Reisen › Budget</span>}@if (row.plannedItem?.kind === 'RULE') { • <span class="planned-tag"><app-icon name="repeat" aria-hidden="true" />wiederkehrend · antippen zum Bestätigen</span>}@if (row.type === 'REFUND') { • Erstattung}@if (row.planned) { • <span class="planned-tag"><app-icon name="clock" aria-hidden="true" />Geplant</span>}</small></span
+            ><strong [class.negative]="row.type === 'EXPENSE' && !row.planned" [class.planned-amount]="row.planned" [class.positive]="row.type !== 'EXPENSE'">{{ row.type === 'EXPENSE' ? '−' : '+' }}{{ money(row.amount) }}</strong>@if (row.type === 'REFUND') {<span class="sr-only"> Erstattung</span>}
           </button>
         </li>
       }
@@ -193,3 +201,5 @@
     </button>
   }
 </section>
+<!-- Wiederkehrende Zahlungen: geplant → bestätigt (eine Transaktion je Vorkommen, D21) -->
+<app-finance-recurring class="tx-recurring" [categories]="ctx.categories()" [confirm]="ruleToConfirm()" (changed)="recurringChanged($event)" />

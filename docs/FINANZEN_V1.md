@@ -372,7 +372,60 @@ Kurzfassung; Einträge in `docs/DECISIONS.md` (D21–D26).
    sechs Szenarien, Isolation, Abfragezahl). **Offen aus Schritt 1:** gemeinsame JSON-Referenzfälle für Backend und
    Demo (§ 6.6) — sinnvoll erst mit Erstattungen und Regeln (Schritt 2/3), dort mit anlegen. Prozent-Abrundung (§ 6.3)
    rechnet für private Finanzen das Frontend — Umstellung in Schritt 6.
-2. M1 + Erstattungen (Backend, API, Tests).
+2. ✅ **28.11.2026 — Unterseite Transaktionen:** Migration `0025_transactions_v1_refunds_rules_attachments` (M1, M2, M5,
+   additiv). Erstattungen (`REFUND`, `refund_of`, Kategorie wird übernommen, Summe ≤ Ausgabe), wiederkehrende Zahlungen
+   (`PaymentRule`, `RuleException`, `finanzen/recurrence.py`, API `rules/`, `rules/vorkommen/`, `…/bestaetigen/`
+   idempotent + DB-Eindeutigkeit, `…/aussetzen/`, `rules/aus-serie/`), Suche/Filter/Sortierung/Seiten
+   (`transactions/?q=&type=&status=&category=&from=&to=&ordering=&page_size=`; ohne Parameter vollständig wie bisher),
+   CSV-Export `transactions/export/` mit Formel-Schutz, Belege `transactions/{id}/belege/` (Foto/PDF, max. 5, privat,
+   Datei wird mit gelöscht). Rechenstelle: Erstattungen mindern „ausgegeben“ und Kategorien, offene Regel-Vorkommen
+   sind „geplant“ (nur laufender/künftiger Monat). Datenauskunft um Regeln, Ausnahmen und Belege ergänzt.
+   Frontend: Karte „Wiederkehrende Zahlungen“ (`features/finance/transactions/finance-recurring.ts`), Erstattung im
+   Editor, Belege im Editor (`finance-receipts.ts`, nicht in der Demo), Sortierung, „Als CSV exportieren“, Regel-Zeilen
+   in der Liste; Demo-Backend spiegelt Regeln, Erstattungen und Export (`shared/recurrence.ts`, `shared/finance-csv.ts`).
+   Korrekturen: über Bearbeiten (Autor und Zeitpunkt werden mitgeschrieben, `updated_by`) oder als Erstattung.
+   Tests: `finanzen/tests/test_transactions_v1.py`, `shared/transactions-v1.spec.ts`, `e2e/finance-transactions-v1.spec.ts`.
+2a. ✅ **28.11.2026 — Unterseite Verträge & Abos (D27), ohne Migration:** Haushalt meldet sich mit
+   `core.registry.CONTRACT_SOURCES` an (`haushalt/core_hooks.py contract_sources`: Verträge aus Haushalten, in denen
+   die Person erwachsenes Mitglied ist; Beträge nur für die erfassende Person). `finanzen/contracts.py`: normalisierte
+   Kosten (Jahr = Betrag × 12 / Monate je Zahlung, Monat = Jahr / 12, kaufmännisch), Zahlungsplan **live aus dem
+   Vertrag** (Rhythmus, Beginn, Ende bei Kündigung/ohne Verlängerung, angekündigter Preis ab Stichtag). Vertragsregeln:
+   Betrag/Rhythmus/Laufzeit sind in der Regel gesperrt (nur im Vertrag änderbar), Kategorie frei. Zahlungsstatus:
+   geplant · fällig · bestätigt · übersprungen · **storniert** (nach Kündigung/Vertragsende). CON-01
+   (`auto_links.contract_planned`) plant einen Vertrag mit Regel nicht mehr zusätzlich ein. API: `contracts/` (Liste +
+   Summen), `contracts/{id}/zahlung/` (POST planen, idempotent und je Vertrag eine Regel per DB-Constraint; DELETE
+   lösen, bestätigte Transaktionen bleiben). Frontend: Reiter „Verträge & Abos“ (`features/finance/contracts/`),
+   Daten über `HAUSHALT_DATA_PROVIDER` (echt Haushalts-API, Demo Demo-Haushalt), Anlegen/Bearbeiten/Löschen im selben
+   Haushaltsordner, Kündigungserinnerung im Kalender über die Connection Engine (`CONTRACT_REMINDER`), Dokumente bleiben
+   im Haushaltsordner (sichtbar für Erwachsene im Haushalt, im Ein-Personen-Haushalt privat). Tests:
+   `finanzen/tests/test_contracts_v1.py`, `shared/contracts-finance.spec.ts`, `e2e/finance-contracts.spec.ts`.
+2b. ✅ **28.11.2026 — Unterseite Budgets (D28):** Migration `0026_period_budgets` (additiv): `PeriodBudget` (Titel,
+   Von–Bis bis zwei Jahre, Betrag, Kategorien optional = sonst alle Ausgaben, Zuordnung Reise über
+   `core.registry.TRIP_SOURCES` oder Haushalt, Warnschwelle). Rechnung `calculation.period_budget_figures`: verbraucht =
+   max(0, bis heute gebuchte Ausgaben − Erstattungen im Zeitraum und in den Kategorien), geplant = spätere Ausgaben +
+   offene Regel-Vorkommen ab dem laufenden Monat, übrig = Budget − verbraucht − geplant; Zustände `ok` · `warning`
+   (Schwelle) · `at_risk` (mit Geplantem darüber) · `over` · `upcoming`; Verlauf Tag für Tag (`?verlauf=1`). Gelöschte
+   Transaktionen und Kategoriewechsel wirken sofort (live gerechnet). **Überschneidungen:** Budgets mit Zeitraum sind
+   voneinander und vom Monatsbudget unabhängige Sichten — jede Transaktion zählt je Budget höchstens einmal und nie
+   zusätzlich zum Monatsbudget; Summen über Budgets werden nicht gebildet. Monats- und Kategorie-Budgets wie bisher
+   (Kategorie-Budgets ziehen jetzt Erstattungen ab), Entwicklung über „Dein Jahr“. API `period-budgets/` (CRUD,
+   idempotentes Anlegen, `reisen/`). Frontend: Karte „Budgets mit eigenem Zeitraum“ im Reiter Budgets
+   (`budgets/finance-period-budgets.ts`), Demo mit derselben Rechnung. Tests: `finanzen/tests/test_budgets_v1.py`,
+   `shared/period-budgets.spec.ts`, `e2e/finance-budgets-v1.spec.ts`.
+2c. ✅ **29.11.2026 — Unterseite Sparziele (D25):** Migration `0027_savings_ledger` (additiv): Buchungsart `kind`
+   (Sparbeitrag · Entnahme · Korrektur · Anfangsstand) und Notiz je `SavingsContribution`, DB-Check Vorzeichen ↔ Art,
+   Status `ARCHIVED`; Datenschritt ordnet negative Altbuchungen als Entnahme ein und gleicht abweichende Stände mit
+   genau einer Korrektur aus (umkehrbar). **Sparbuch:** Stand = Summe der Buchungen; `POST goals/{id}/buchen/`
+   (idempotent, Grenzen 0 … Zielbetrag, Erreicht ↔ Aktiv automatisch, archiviert gesperrt, Datum nicht in der Zukunft),
+   `GET goals/{id}/buchungen/` (Verlauf mit Stand), Bearbeiten des Stands erzeugt eine Korrektur, Anlegen einen
+   Anfangsstand. `calculation.savings_rates`: benötigte Rate = fehlender Betrag / Monate bis einschließlich Zielmonat,
+   aufgerundet; Termin vorbei = ganzer Rest; Vergleich mit der geplanten Rate. Archivierte Ziele binden wie pausierte
+   nichts und stehen nur unter `?archiv=1`. Sparbeiträge sind nie Ausgaben (eigenes Modell). Verknüpfungen zu Reisen
+   und Anschaffungen (Geräte) über die bestehende Connection Engine (`SAVINGS_GOAL`, „Finanziert durch“). Keine
+   Bankguthaben, keine Überweisungen — nur Vermerke. Frontend: Karte „Sparbuch“ im Reiter Sparziele
+   (`goals/finance-goal-ledger.ts`, `shared/savings-rates.ts`), Demo mit denselben Regeln (Startstand als
+   „Anfangsstand“ im Verlauf). Tests: `finanzen/tests/test_savings_v1.py`, `shared/savings-v1.spec.ts`,
+   `e2e/finance-savings-v1.spec.ts`.
 3. M2 + Regeln, Vorkommen, Buchen/Aussetzen; Vertragsbezug.
 4. M3/M4 Sparbuch mit Entnahmen.
 5. M5 Belege.

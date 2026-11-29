@@ -1,3 +1,4 @@
+import { FinanceReceipts } from '../shared/ui/finance-receipts';
 import { Component, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { savingsReminder } from '../../../shared/features/connections/auto-link-rules';
 import { AutoLinks } from '../../../shared/features/connections/auto-links';
@@ -53,7 +54,7 @@ function payloadAmount(payload: object): string {
 @Component({
   selector: 'app-finance-editor',
   standalone: true,
-  imports: [AmountInput, AppDatePicker, AppIcon, AppSelect, AutoLinks, ConnectionsSection, DatePipe, Field, ModalForm, ReactiveFormsModule],
+  imports: [AmountInput, AppDatePicker, AppIcon, AppSelect, AutoLinks, ConnectionsSection, DatePipe, Field, ModalForm, ReactiveFormsModule, FinanceReceipts],
   templateUrl: './finance-editor.html',
   // Reihenfolge wie im Rahmen: Diagramme, Bausteine, späte Bausteine, eigene Regeln
   styleUrls: ['../shared/finance-charts.scss', '../shared/finance-blocks.scss', '../shared/finance-blocks-late.scss', './finance-editor.scss'],
@@ -117,6 +118,11 @@ export class FinanceEditor {
     return found && category ? { ...found, value: String(category.id), name: category.name, color: category.color } : null;
   });
   constructor() {
+    // Beim Öffnen: Bezug einer bestehenden Erstattung übernehmen, sonst leer.
+    effect(() => {
+      const id = this.ctx.editId();
+      untracked(() => this.refundOf.set(this.ctx.transactions().find((t) => t.id === id)?.refund_of ?? null));
+    });
     // Neuer Dialog: wieder von vorn lernen.
     effect(() => {
       this.ctx.editor();
@@ -185,7 +191,24 @@ export class FinanceEditor {
   readonly typeOptions: SelectOption[] = [
     { value: 'EXPENSE', label: 'Ausgabe' },
     { value: 'INCOME', label: 'Einnahme' },
+    { value: 'REFUND', label: 'Erstattung' },
   ];
+  /** Erstattung (D23): optional die ursprüngliche Ausgabe — dann übernimmt die Erstattung deren Kategorie. */
+  readonly refundOf = signal<number | null>(null);
+  readonly refundOptions = computed<SelectOption[]>(() => {
+    const since = new Date(Date.now() - 120 * 86_400_000).toLocaleDateString('sv-SE');
+    return [{ value: '', label: 'Keine bestimmte Ausgabe' }, ...this.ctx.transactions()
+      .filter((t) => t.type === 'EXPENSE' && t.date >= since && t.id !== this.ctx.editId())
+      .slice(0, 60)
+      .map((t) => ({ value: String(t.id), label: `${t.note || this.ctx.categoryName(t.category)} · ${t.date.slice(8, 10)}.${t.date.slice(5, 7)}. · ${this.ctx.money(t.amount)}` }))];
+  });
+  readonly demoMode = this.ctx.demoMode;
+  chooseRefundOf(value: string) {
+    const id = value ? Number(value) : null;
+    this.refundOf.set(id);
+    const original = this.ctx.transactions().find((t) => t.id === id);
+    if (original) this.ctx.form.patchValue({ category: String(original.category) });
+  }
   readonly scopeOptions: SelectOption[] = [
     { value: 'single', label: 'Nur diesen Monat' },
     { value: 'until', label: 'Mehrere Monate' },
@@ -261,6 +284,7 @@ export class FinanceEditor {
         amount,
         type: v.type,
         category: Number(v.category),
+        refund_of: v.type === 'REFUND' ? this.refundOf() : null,
         date: v.date,
         note: v.note,
         currency: 'EUR',
