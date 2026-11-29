@@ -8,6 +8,76 @@
 </div>
 <app-finance-date-nav class="in-toolbar" />
 </div>
+<!-- Vollständige Liste: Alle, Ausgaben oder Einnahmen -->
+<section class="card all-rows" id="all-rows" aria-labelledby="all-rows-h" tabindex="-1">
+  <div class="card-head all-rows__head">
+    <h2 id="all-rows-h">{{ section() === 'planned' ? 'Geplante Ausgaben' : section() === 'expenses' ? 'Alle Ausgaben' : section() === 'income' ? 'Alle Einnahmen' : 'Alle Transaktionen' }} im {{ monthLabel() }}@if (section() === 'planned' && matchingPlannedTotal() > 0) {<span class="all-rows__total"> · {{ eur(matchingPlannedTotal()) }}</span>}</h2>
+    <!-- Nebenaktion: gehört zur Liste, nicht in die Steuerleiste (am Handy sonst vier Bedienzeilen vor dem Inhalt) -->
+    <span class="all-rows__links">
+      <button type="button" class="link tx-import" (click)="importOpen.set(true)"><app-icon name="upload" aria-hidden="true" />Kontoauszug importieren</button>
+      <button type="button" class="link tx-import" [disabled]="exporting()" (click)="exportCsv()"><app-icon name="download" aria-hidden="true" />{{ exporting() ? 'Export läuft …' : 'Als CSV exportieren' }}</button>
+    </span>
+  </div>
+  @if (exportError()) { <p class="section-note" role="alert">{{ exportError() }}</p> }
+  @if (section() === 'planned') {
+    <p class="section-note">{{ plannedHint }}</p>
+  }
+  <!-- Filter und Suche nur, wenn es etwas zu filtern gibt (oder gerade gefiltert wird) -->
+  @if (rowGroups().length || categoryFilter() || transactionSearch()) {
+  <div class="transaction-controls">
+    <label class="filter"
+      ><span id="finance-category-filter-label" class="sr-only">Kategorie</span>
+      <app-select ariaLabelledby="finance-category-filter-label" [options]="categoryFilterOptions()" [(value)]="categoryFilter" />
+    </label>
+    <label class="transaction-search">
+      <span class="sr-only">Transaktionen durchsuchen</span>
+      <app-icon name="search" />
+      <input type="search" placeholder="Transaktion suchen …" [value]="transactionSearch()" (input)="transactionSearch.set($any($event.target).value)" />
+    </label>
+    <label class="filter"
+      ><span id="finance-sort-label" class="sr-only">Sortierung</span>
+      <app-select ariaLabelledby="finance-sort-label" [options]="sortOptions" [value]="sortOrder()" (valueChange)="setSort($event)" />
+    </label>
+    @if (categoryFilter() || transactionSearch()) {
+      <button type="button" class="link" (click)="categoryFilter.set(''); transactionSearch.set('')"><app-icon name="repeat" />Filter zurücksetzen</button>
+    }
+  </div>
+  }
+  @for (g of rowGroups(); track g.date) {
+    <h3 class="day-head">
+      <span>{{ g.label }}</span>
+      <span class="day-head__sum">@if (g.booked) {{{ g.total < 0 ? '−' : '+' }}{{ money((g.total < 0 ? -g.total : g.total).toFixed(2)) }}} @else {geplant}</span>
+    </h3>
+    <ul class="rows">
+      @for (row of g.rows; track row.id) {
+        <li>
+          <button class="row-btn transaction" [class.is-planned]="row.planned" (click)="openRow(row)">
+            <span class="tile" aria-hidden="true" [style.--cat]="categoryColor(row.category)"><app-icon [name]="categoryIcon(categoryName(row.category))" /></span>
+            <span class="row-text transaction-copy"
+              ><b>{{ rowTitle(row) }}</b><small>{{ categoryName(row.category) }}{{ row.recurring ? ' • monatlich' : '' }}@if (row.plannedItem?.kind === 'CONTRACT') { • <span class="planned-tag"><app-icon name="household" aria-hidden="true" />aus Haushalt › Vertrag</span>}@if (row.plannedItem?.kind === 'TRIP') { • <span class="planned-tag"><app-icon name="travel" aria-hidden="true" />aus Reisen › Budget</span>}@if (row.plannedItem?.kind === 'RULE') { • <span class="planned-tag"><app-icon name="repeat" aria-hidden="true" />wiederkehrend · antippen zum Bestätigen</span>}@if (row.type === 'REFUND') { • Erstattung}@if (row.planned) { • <span class="planned-tag"><app-icon name="clock" aria-hidden="true" />Geplant</span>}</small></span
+            ><strong [class.negative]="row.type === 'EXPENSE' && !row.planned" [class.planned-amount]="row.planned" [class.positive]="row.type !== 'EXPENSE'">{{ row.type === 'EXPENSE' ? '−' : '+' }}{{ money(row.amount) }}</strong>@if (row.type === 'REFUND') {<span class="sr-only"> Erstattung</span>}
+          </button>
+        </li>
+      }
+    </ul>
+  } @empty {
+    <ul class="rows">
+      @if (transactionSearch().trim() || categoryFilter()) {
+        <li class="empty">Keine Transaktion gefunden. Prüfe die Schreibweise, die Kategorie oder den Filter.</li>
+      } @else if (section() === 'planned') {
+        <li class="empty">Für {{ monthLabel() }} ist nichts geplant.</li>
+      } @else {
+        <li class="empty">Für diesen Monat gibt es noch keine {{ section() === 'expenses' ? 'Ausgaben' : section() === 'income' ? 'Einnahmen' : 'Transaktionen' }}.</li>
+      }
+    </ul>
+  }
+  @if (moreRowsCount(); as more) {
+    <button type="button" class="show-more" (click)="showMoreRows()">
+      {{ more === 1 ? '1 weitere Transaktion anzeigen' : more + ' weitere Transaktionen anzeigen' }}
+    </button>
+  }
+</section>
+
 @if (section() === 'all') {
   <!-- Alle: Ausgaben als große Zahl, Einnahmen und Gespart daneben; darunter die vollständige Liste -->
   <section class="kpis fin-hero" aria-labelledby="tx-figure">
@@ -132,74 +202,5 @@
     </section>
   </div>
 }
-<!-- Vollständige Liste: Alle, Ausgaben oder Einnahmen -->
-<section class="card all-rows" id="all-rows" aria-labelledby="all-rows-h" tabindex="-1">
-  <div class="card-head all-rows__head">
-    <h2 id="all-rows-h">{{ section() === 'planned' ? 'Geplante Ausgaben' : section() === 'expenses' ? 'Alle Ausgaben' : section() === 'income' ? 'Alle Einnahmen' : 'Alle Transaktionen' }} im {{ monthLabel() }}@if (section() === 'planned' && matchingPlannedTotal() > 0) {<span class="all-rows__total"> · {{ eur(matchingPlannedTotal()) }}</span>}</h2>
-    <!-- Nebenaktion: gehört zur Liste, nicht in die Steuerleiste (am Handy sonst vier Bedienzeilen vor dem Inhalt) -->
-    <span class="all-rows__links">
-      <button type="button" class="link tx-import" (click)="importOpen.set(true)"><app-icon name="upload" aria-hidden="true" />Kontoauszug importieren</button>
-      <button type="button" class="link tx-import" [disabled]="exporting()" (click)="exportCsv()"><app-icon name="download" aria-hidden="true" />{{ exporting() ? 'Export läuft …' : 'Als CSV exportieren' }}</button>
-    </span>
-  </div>
-  @if (exportError()) { <p class="section-note" role="alert">{{ exportError() }}</p> }
-  @if (section() === 'planned') {
-    <p class="section-note">{{ plannedHint }}</p>
-  }
-  <!-- Filter und Suche nur, wenn es etwas zu filtern gibt (oder gerade gefiltert wird) -->
-  @if (rowGroups().length || categoryFilter() || transactionSearch()) {
-  <div class="transaction-controls">
-    <label class="filter"
-      ><span id="finance-category-filter-label" class="sr-only">Kategorie</span>
-      <app-select ariaLabelledby="finance-category-filter-label" [options]="categoryFilterOptions()" [(value)]="categoryFilter" />
-    </label>
-    <label class="transaction-search">
-      <span class="sr-only">Transaktionen durchsuchen</span>
-      <app-icon name="search" />
-      <input type="search" placeholder="Transaktion suchen …" [value]="transactionSearch()" (input)="transactionSearch.set($any($event.target).value)" />
-    </label>
-    <label class="filter"
-      ><span id="finance-sort-label" class="sr-only">Sortierung</span>
-      <app-select ariaLabelledby="finance-sort-label" [options]="sortOptions" [value]="sortOrder()" (valueChange)="setSort($event)" />
-    </label>
-    @if (categoryFilter() || transactionSearch()) {
-      <button type="button" class="link" (click)="categoryFilter.set(''); transactionSearch.set('')"><app-icon name="repeat" />Filter zurücksetzen</button>
-    }
-  </div>
-  }
-  @for (g of rowGroups(); track g.date) {
-    <h3 class="day-head">
-      <span>{{ g.label }}</span>
-      <span class="day-head__sum">@if (g.booked) {{{ g.total < 0 ? '−' : '+' }}{{ money((g.total < 0 ? -g.total : g.total).toFixed(2)) }}} @else {geplant}</span>
-    </h3>
-    <ul class="rows">
-      @for (row of g.rows; track row.id) {
-        <li>
-          <button class="row-btn transaction" [class.is-planned]="row.planned" (click)="openRow(row)">
-            <span class="tile" aria-hidden="true" [style.--cat]="categoryColor(row.category)"><app-icon [name]="categoryIcon(categoryName(row.category))" /></span>
-            <span class="row-text transaction-copy"
-              ><b>{{ rowTitle(row) }}</b><small>{{ categoryName(row.category) }}{{ row.recurring ? ' • monatlich' : '' }}@if (row.plannedItem?.kind === 'CONTRACT') { • <span class="planned-tag"><app-icon name="household" aria-hidden="true" />aus Haushalt › Vertrag</span>}@if (row.plannedItem?.kind === 'TRIP') { • <span class="planned-tag"><app-icon name="travel" aria-hidden="true" />aus Reisen › Budget</span>}@if (row.plannedItem?.kind === 'RULE') { • <span class="planned-tag"><app-icon name="repeat" aria-hidden="true" />wiederkehrend · antippen zum Bestätigen</span>}@if (row.type === 'REFUND') { • Erstattung}@if (row.planned) { • <span class="planned-tag"><app-icon name="clock" aria-hidden="true" />Geplant</span>}</small></span
-            ><strong [class.negative]="row.type === 'EXPENSE' && !row.planned" [class.planned-amount]="row.planned" [class.positive]="row.type !== 'EXPENSE'">{{ row.type === 'EXPENSE' ? '−' : '+' }}{{ money(row.amount) }}</strong>@if (row.type === 'REFUND') {<span class="sr-only"> Erstattung</span>}
-          </button>
-        </li>
-      }
-    </ul>
-  } @empty {
-    <ul class="rows">
-      @if (transactionSearch().trim() || categoryFilter()) {
-        <li class="empty">Keine Transaktion gefunden. Prüfe die Schreibweise, die Kategorie oder den Filter.</li>
-      } @else if (section() === 'planned') {
-        <li class="empty">Für {{ monthLabel() }} ist nichts geplant.</li>
-      } @else {
-        <li class="empty">Für diesen Monat gibt es noch keine {{ section() === 'expenses' ? 'Ausgaben' : section() === 'income' ? 'Einnahmen' : 'Transaktionen' }}.</li>
-      }
-    </ul>
-  }
-  @if (moreRowsCount(); as more) {
-    <button type="button" class="show-more" (click)="showMoreRows()">
-      {{ more === 1 ? '1 weitere Transaktion anzeigen' : more + ' weitere Transaktionen anzeigen' }}
-    </button>
-  }
-</section>
 <!-- Wiederkehrende Zahlungen: geplant → bestätigt (eine Transaktion je Vorkommen, D21) -->
 <app-finance-recurring class="tx-recurring" [categories]="ctx.categories()" [confirm]="ruleToConfirm()" (changed)="recurringChanged($event)" />

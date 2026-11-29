@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { PrivateFinanceApi, SavingsGoal } from '../data/private-finance-api.service';
+import { GoalBooking, PrivateFinanceApi, SavingsGoal } from '../data/private-finance-api.service';
 import { FinanceGoalLedger } from './finance-goal-ledger';
 
 const goal: SavingsGoal = {
@@ -18,10 +18,10 @@ const goal: SavingsGoal = {
   plan_open_ended: true,
 };
 
-function setup() {
+function setup(goalBookings: (id: number) => Observable<GoalBooking[]> = () => of([])) {
   const bookGoal = vi.fn(() => of({ ...goal, current_amount: '0.00' }));
   TestBed.configureTestingModule({
-    providers: [{ provide: PrivateFinanceApi, useValue: { bookGoal, archivedGoals: () => of([]), goalBookings: () => of([]) } }],
+    providers: [{ provide: PrivateFinanceApi, useValue: { bookGoal, archivedGoals: () => of([]), goalBookings } }],
   });
   const fixture = TestBed.createComponent(FinanceGoalLedger);
   fixture.componentRef.setInput('goals', [goal]);
@@ -60,4 +60,23 @@ describe('Sparbuch-Korrektur', () => {
     ledger.save();
     expect(bookGoal).toHaveBeenCalledWith(1, expect.objectContaining({ kind: 'CONTRIBUTION', amount: '15' }), expect.any(String));
   });
+});
+
+it('zeigt beim Wechsel nur die Buchungen des gewählten Sparziels', () => {
+  const previous = new Subject<GoalBooking[]>();
+  const next = new Subject<GoalBooking[]>();
+  const { ledger } = setup((id) => id === goal.id ? previous : next);
+  const secondGoal = { ...goal, id: 2, title: 'Notgroschen' };
+  const booking = (id: number): GoalBooking => ({ id, kind: 'CONTRIBUTION', amount: '10.00', balance: '100.00', date: '2026-11-29', note: '' });
+
+  previous.next([booking(1)]);
+  expect(ledger.bookings()).toHaveLength(1);
+
+  ledger.selectGoal(secondGoal);
+  expect(ledger.selected()).toEqual(secondGoal);
+  expect(ledger.bookings()).toEqual([]);
+
+  next.next([booking(2)]);
+  previous.next([booking(3)]);
+  expect(ledger.bookings().map((entry) => entry.id)).toEqual([2]);
 });

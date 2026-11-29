@@ -92,3 +92,23 @@
   display: block;
   margin: var(--space-5) 0;
 }
+
+.goal-cards > li:not(.empty) {
+  grid-template-rows: 1fr auto;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+.goal-cards .goal {
+  border: 0;
+  background: transparent;
+}
+.goal-ledger-link {
+  justify-self: start;
+  margin: 0 var(--space-4) var(--space-2);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.goal-ledger {
+  scroll-margin-top: calc(var(--shell-header-height, 72px) + var(--space-3));
+}

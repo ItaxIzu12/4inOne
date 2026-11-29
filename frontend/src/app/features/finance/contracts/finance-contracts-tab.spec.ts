@@ -6,7 +6,7 @@ import { DEMO_MODE } from '../../../core/demo-context';
 import { AutoLinksApi } from '../../../shared/features/connections/auto-links-api.service';
 import { FolderEntryDto } from '../../household/data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../../household/data/household-data-provider';
-import { PrivateFinanceApi } from '../data/private-finance-api.service';
+import { PrivateFinanceApi, RuleOccurrence } from '../data/private-finance-api.service';
 import { FINANCE_CONTEXT } from '../finance-context';
 import { FinanceContractsTab } from './finance-contracts-tab';
 
@@ -90,6 +90,31 @@ describe('Verträge & Abos', () => {
     const notice = element.querySelector('[role="dialog"] app-scope-note');
     expect(notice?.textContent).toContain('Erwachsene in deinem Haushalt sehen die Vertragsdetails.');
     expect(notice?.textContent).toContain('Der Betrag ist für dich ausgeblendet.');
+  });
+
+  it('zeigt die früheste offene Zahlung des Vertrags und überspringt erledigte Zahlungen', () => {
+    const { fixture, tab, element } = setup([contract]);
+    tab.rules.set([{
+      id: 7, title: contract.name, type: 'EXPENSE', amount: '9.90', currency: 'EUR', category: null,
+      frequency: 'MONTHLY', anchor_date: '2026-10-01', end_date: null, active: true, note: '',
+      source_type: 'CONTRACT', source_id: contract.id,
+    }]);
+    const occurrence = (date: string, status: RuleOccurrence['status'], rule = 7): RuleOccurrence => ({
+      rule, title: contract.name, type: 'EXPENSE', category: null, date, amount: '9.90', status,
+      transaction: null, source_type: 'CONTRACT', source_id: contract.id,
+    });
+    tab.occurrences.set([
+      occurrence('2027-02-01', 'planned'),
+      occurrence('2026-10-01', 'booked'),
+      occurrence('2026-11-01', 'skipped'),
+      occurrence('2026-11-15', 'due', 8),
+      occurrence('2026-12-01', 'due'),
+    ]);
+    fixture.detectChanges();
+
+    expect(tab.nextPayment(contract)?.date).toBe('2026-12-01');
+    expect(element.querySelector('.ct-facts')?.textContent).toContain('Nächste Zahlung');
+    expect(element.querySelector('.ct-facts')?.textContent).toContain(tab.date('2026-12-01'));
   });
 
   it('erklärt ungültige Vertragsdaten vor dem Speichern', () => {

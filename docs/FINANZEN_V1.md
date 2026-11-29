@@ -466,3 +466,10 @@ Kurzfassung; Einträge in `docs/DECISIONS.md` (D21–D26).
 6. ✅ Oberflächen (Übersicht, Erfassen, anstehende Zahlungen, Sparverlauf) — Schritte 2–2d, UX-Audit 29.11.2026.
 7. ✅ **29.11.2026 — Abschlussprüfung:** `docs/audits/FINANZEN_V1_ABSCHLUSS_2026-11-29.md` (Migration 0027 auf
    PostgreSQL mit Altdaten repariert, N+1 behoben, fehlende Tests ergänzt, toter Code entfernt).
+
+### Navigation in der Finanzansicht (29.11.2026)
+
+Die Monatsansicht zeigt Budgetrest, nächste Zahlungen und aktuelle Buchungen zuerst. Die Links in den Vorschauen öffnen
+die vollständigen Listen. Bei Verträgen stammt „Nächste Zahlung“ aus dem frühesten noch offenen Vorkommen der
+zugehörigen Zahlungsregel. Bei Kategorie-Budgets und Budgets mit eigenem Zeitraum bleiben Sprünge im aktuellen Monat
+und Reiter. „Sparbuch öffnen“ wählt das Ziel vor, ohne eine Buchung auszulösen.

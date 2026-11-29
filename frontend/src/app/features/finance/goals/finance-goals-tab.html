@@ -38,6 +38,10 @@
           </span>
           <span class="sr-only">. Bearbeiten</span>
         </button>
+        <button type="button" class="link goal-ledger-link" [attr.aria-label]="'Sparbuch öffnen: ' + goal.title"
+          [disabled]="ledger.busy()" (click)="ledger.selectGoal(goal); ledgerSection.focus({ preventScroll: true }); ledgerSection.scrollIntoView({ block: 'start' })">
+          <app-icon name="arrow" aria-hidden="true" />Sparbuch öffnen
+        </button>
       </li>
     } @empty {
       <li class="empty text-align-center">
@@ -49,7 +53,9 @@
 </section>
 
 <!-- Sparbuch (D25): Beiträge, Entnahmen, Korrekturen, benötigte vs. geplante Rate, Archiv -->
-<app-finance-goal-ledger class="goal-ledger" [goals]="goals()" (changed)="ctx.load()" (editGoal)="open('goals', $event)" />
+<section class="goal-ledger" #ledgerSection tabindex="-1" aria-label="Sparbuch">
+  <app-finance-goal-ledger #ledger [goals]="goals()" (changed)="ctx.load()" (editGoal)="open('goals', $event)" />
+</section>
 
 <div class="grid grid--half">
   <section class="card" aria-labelledby="contrib-h">

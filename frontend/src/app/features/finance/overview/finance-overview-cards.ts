@@ -142,7 +142,7 @@ const KIND_LABEL: Record<PlannedItem['kind'], string> = {
   imports: [Card, StatusLabel, AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-card heading="Anstehende Zahlungen" subtitle="Nächste 30 Tage · geplant, noch nicht ausgegeben">
+    <app-card heading="Anstehende Zahlungen" subtitle="Nächste 30 Tage">
       <button cardAction type="button" class="up__link" (click)="showAll.emit()">Alle geplanten <app-icon name="arrow" aria-hidden="true" /></button>
       @if (items().length) {
         <ul class="up__list">

@@ -48,6 +48,16 @@ test('zeigt Überschuss, Sparquote, Reserviertes, Rest vom Einkommen, Entwicklun
   await expect(page.locator('main')).not.toContainText(/Kontostand|Gesamtvermögen|Guthaben/);
 });
 
+test('öffnet die geplanten Ausgaben im Monat der nächsten Zahlung', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-29T12:00:00'));
+  await setup(page);
+  const upcoming = page.locator('app-finance-upcoming');
+  const title = await upcoming.locator('.up__title').first().innerText();
+  await upcoming.getByRole('button', { name: 'Alle geplanten' }).click();
+  await expect(page.locator('#all-rows-h')).toContainText('Geplante Ausgaben im Dezember 2026');
+  await expect(page.locator('#all-rows .transaction').filter({ hasText: title }).first()).toBeVisible();
+});
+
 test('Überschuss aktualisiert sich nach einer neuen Ausgabe', async ({ page }) => {
   await setup(page);
   const before = euro(await figure(page, 'Überschuss').textContent());
@@ -131,24 +141,30 @@ for (const mode of ['light', 'dark'] as const) {
   }
 }
 
-test('kein Querscrollen bei 320 px, Kennzahlen untereinander', async ({ page }) => {
+test('bei 320 px kein Querscrollen und alle Finanzreiter sichtbar', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await setup(page);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  const tabs = page.getByRole('tablist', { name: 'Finanzansichten' }).getByRole('tab');
+  await expect(tabs).toHaveCount(5);
+  for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
 });
 
-test('Raster: drei Spalten am Rechner, eine am Handy; Zeitraum in Zahlen in der Wochenansicht', async ({ page }) => {
+test('Übersicht priorisiert Budget, Zahlungen und Buchungen an beiden Bildschirmgrößen', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await setup(page);
   const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
-  const hero = await box('.ov-hero'), figures = await box('.ov-figures'), side = await box('.ov-side');
-  expect(figures.x).toBeGreaterThan(hero.x + hero.width - 1); // „Monat in Zahlen“ rechts neben der Kopfkarte
-  expect(side.x).toBeGreaterThan(hero.x + hero.width / 2);
+  const hero = await box('.ov-hero');
+  const upcoming = await box('.ov-upcoming');
+  const tx = await box('.ov-tx');
+  expect(upcoming.x).toBeGreaterThan(hero.x + hero.width - 1);
+  expect(upcoming.y).toBeCloseTo(hero.y);
+  expect(tx.y).toBeLessThan((await box('.ov-figures')).y);
   await page.setViewportSize({ width: 390, height: 900 });
-  const order = await page.evaluate(() => ['.ov-hero', '.ov-figures', '.ov-side', '.ov-tx', '.ov-trend']
+  const order = await page.evaluate(() => ['.ov-hero', '.ov-upcoming', '.ov-tx', '.ov-figures', '.ov-trend']
     .map((s) => document.querySelector(s)!.getBoundingClientRect().top));
-  expect([...order].sort((a, b) => a - b)).toEqual(order); // Handy: Kopfkarte, Zahlen, Anstehendes, Transaktionen, Entwicklung
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: 'Anderer Zeitraum' }).click(); // Umschalter erst auf Wunsch
   await page.getByRole('group', { name: 'Zeitraum der Übersicht' }).getByRole('button', { name: 'Woche' }).click();

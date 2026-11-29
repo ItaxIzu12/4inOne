@@ -91,3 +91,39 @@ for (const width of [390, 1440]) {
     await expect(dialog).toBeHidden();
   });
 }
+
+for (const width of [390, 1440]) {
+  test(`Finanzen priorisiert Listen und führt direkt zu Budgets und Sparbüchern bei ${width} px`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-29T12:00:00'));
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/demo/finanzen?tab=transactions');
+    const top = async (selector: string) => (await page.locator(selector).boundingBox())!.y;
+    await expect(page.getByRole('searchbox', { name: /Transaktion/ })).toBeVisible();
+    expect(await top('#all-rows')).toBeLessThan(await top('#tx-figure'));
+
+    await page.getByRole('tab', { name: /Verträge/ }).click();
+    await expect(page.getByRole('heading', { name: 'Verträge im Haushalt' })).toBeVisible();
+    expect(await top('.ct-list')).toBeLessThan(await top('.ct-head'));
+    await expect(page.locator('.ct-item').first()).toContainText('Nächste Zahlung');
+
+    await page.getByRole('tab', { name: 'Budgets', exact: true }).click();
+    const budgetUrl = page.url();
+    const jumps = page.getByRole('navigation', { name: 'Abschnitte in Budgets' });
+    await jumps.getByRole('link', { name: 'Budgets mit eigenem Zeitraum' }).click();
+    await expect(page.locator('#period-budgets')).toBeFocused();
+    await jumps.getByRole('link', { name: 'Kategorie-Budgets' }).click();
+    await expect(page.locator('#catbudget-h')).toBeFocused();
+    await expect(page).toHaveURL(budgetUrl);
+
+    await page.getByRole('tab', { name: 'Sparziele', exact: true }).click();
+    const ledgerLinks = page.getByRole('button', { name: /Sparbuch öffnen:/ });
+    await expect(ledgerLinks.nth(1)).toBeVisible();
+    for (const link of [ledgerLinks.nth(1), ledgerLinks.first()]) {
+      const title = (await link.getAttribute('aria-label'))!.slice('Sparbuch öffnen: '.length);
+      await link.click();
+      const ledger = page.getByRole('region', { name: 'Sparbuch', exact: true });
+      await expect(ledger).toBeFocused();
+      await expect(ledger.locator('.gl__pick')).toContainText(title);
+    }
+  });
+}

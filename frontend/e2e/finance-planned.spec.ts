@@ -14,7 +14,7 @@ for (const width of [360, 390, 430, 768, 1440]) {
     const breakdown = page.locator('.kpi--left .breakdown');
     await expect(breakdown).toContainText('Monatsbudget');
     await expect(breakdown).toContainText('Bereits ausgegeben');
-    await expect(breakdown).toContainText('Verfügbar');
+    await expect(breakdown).toContainText('Im Budget übrig');
     const plannedLink = breakdown.getByRole('button', { name: /^Geplant.* anzeigen$/ });
     // erst auf den nächsten Monat warten — sonst liest der Test noch das Label des laufenden Monats
     const next = new Date();

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { Card } from '../../../shared/ui/data/card';
 import { Metric } from '../../../shared/ui/data/metric';
 import { ProgressMeter } from '../../../shared/ui/data/progress-meter';
@@ -184,6 +185,7 @@ export class FinanceGoalLedger {
   readonly errors = signal<Record<string, string>>({});
   readonly today = todayIso();
   private readonly key = new SubmissionKey();
+  private bookingRequest?: Subscription;
 
   readonly kinds: SegmentOption<BookKind>[] = [{ value: 'CONTRIBUTION', label: 'Sparbeitrag' }, { value: 'WITHDRAWAL', label: 'Entnahme' }, { value: 'CORRECTION', label: 'Korrektur' }];
   readonly all = computed(() => [...this.goals(), ...this.archived()]);
@@ -224,6 +226,11 @@ export class FinanceGoalLedger {
     if (goal) this.selectGoal(goal);
   }
   selectGoal(goal: SavingsGoal) {
+    if (this.busy()) return;
+    if (this.selectedId() !== goal.id) {
+      this.bookings.set([]);
+      this.notice.set('');
+    }
     this.selectedId.set(goal.id);
     this.current.set(goal);
     this.showAll.set(false);
@@ -306,7 +313,8 @@ export class FinanceGoalLedger {
   private loadBookings(id: number) {
     // Nur echte Buchungen übernehmen (Art, Betrag, Stand) — eine unerwartete Antwort darf die Ansicht nicht stören.
     const valid = (b: GoalBooking) => !!b && typeof b.kind === 'string' && typeof b.amount === 'string' && typeof b.balance === 'string';
-    this.api.goalBookings(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.bookingRequest?.unsubscribe();
+    this.bookingRequest = this.api.goalBookings(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (list) => this.bookings.set(Array.isArray(list) ? list.filter(valid) : []),
       error: () => this.bookings.set([]),
     });

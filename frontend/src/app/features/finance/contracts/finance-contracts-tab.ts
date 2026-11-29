@@ -145,6 +145,13 @@ export class FinanceContractsTab {
     const rule = this.ruleOf(c);
     return rule ? this.occurrences().filter((o) => o.rule === rule.id).slice(0, 3) : [];
   }
+  nextPayment(c: FolderEntryDto) {
+    const rule = this.ruleOf(c);
+    if (!rule) return undefined;
+    return this.occurrences()
+      .filter((o) => o.rule === rule.id && (o.status === 'planned' || o.status === 'due'))
+      .reduce<RuleOccurrence | undefined>((first, o) => !first || o.date < first.date ? o : first, undefined);
+  }
   status(c: FolderEntryDto) {
     return STATUS[c.effective_status] ?? STATUS['ACTIVE'];
   }

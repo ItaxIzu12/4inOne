@@ -1181,8 +1181,9 @@ mit heller Schrift, einer feinen Oberkante und neutralem Schatten. Inhaltskarten
 Evergreen-Fläche, neutralen Schatten und 20 px Radius. Die Kopfkarte hat 24 px Radius. Im Hellmodus bleibt
 die Kopfkarte flach getönt. Die Radien gelten in beiden Modi.
 
-Der Finanz-Reiterkopf ist eine gemeinsame Kartenfläche. Titel, Symbol, Kurzbeschreibung und Hauptaktion folgen
-der Ansicht. Der gewählte Reiter hat eine eigene Fläche und eine sichtbare Unterkante. Finanzdialoge verwenden
+Der Finanz-Reiterkopf steht auf der Bereichsfläche. Titel und Hauptaktion folgen der Ansicht. Auf kleinen Bildschirmen
+bilden der Titel und fünf sichtbare Textreiter eine kompakte Navigation. Die Hauptaktion bleibt am unteren Rand
+erreichbar. Eine Fläche und eine Unterkante kennzeichnen den gewählten Reiter. Finanzdialoge verwenden
 für Text, Eingabefelder und Aktionen die lokalen semantischen Tokens. Fußaktionen „Abbrechen“ und „Speichern“
 zeigen Kreuz und Haken aus der gemeinsamen Symbolfamilie. In Dialogen mit eigenem Formular projiziert
 `app-modal` den Titel über `modalHeading` oberhalb des Scrollbereichs. Titel und Schließen-Kreuz
@@ -1670,3 +1671,12 @@ Handy zwei). Darunter Tagesliste und die einzelne Kontextkarte. Dadurch bleiben 
   min-width: max-content` (nie überlappen), Kurzform über `.tab-label--short`, gewählter Reiter wird per
   `afterNextRender` in die Leiste gescrollt. `app-status-label` bricht nie um (`white-space: nowrap`). Umschalter mit
   `aria-pressed` behalten ihren Namen. Bericht und Screenshots: `docs/audits/FINANZEN_V1_UX_AUDIT_2026-11-29.md`.
+
+### Finanzen im Alltag (29.11.2026)
+
+Die Monatsübersicht beginnt mit dem Budgetrest, der nächsten anstehenden Zahlung und maximal drei Buchungen.
+Monatskennzahlen und Diagramme folgen danach. In der Budgetkarte stehen Einnahmen, Ausgaben und Sparen
+in einer gemeinsamen Zeile. Buchungen und Verträge erhalten feine Trennlinien. Der Bereich nutzt weiterhin
+die Evergreen-Flächen und denselben Akzent in Navigation und Aktionen. Transaktionen und Verträge beginnen mit
+Suche und Liste. Sprunglinks fokussieren die Budgetabschnitte. Jede Sparzielkarte besitzt eine eigene Aktion,
+die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.

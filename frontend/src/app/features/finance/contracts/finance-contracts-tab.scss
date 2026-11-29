@@ -63,7 +63,7 @@
 }
 .ct-facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
   margin: 0;
 }
@@ -212,9 +212,11 @@
 @media (max-width: 760px) {
   .ct-head__grid,
   .ct-filters,
-  .ct-facts,
   .ct-two {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .ct-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ct-pay__row {
     grid-template-columns: minmax(0, 1fr) auto;

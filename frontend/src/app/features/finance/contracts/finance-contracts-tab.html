@@ -3,27 +3,6 @@
 } @else if (error()) {
   <app-card><app-state-block kind="error" [text]="error()" (action)="load()" /></app-card>
 } @else {
-  @let t = totals();
-  <section class="ct-head" aria-label="Verträge und Abos im Überblick">
-    <app-card>
-      <div class="ct-head__grid">
-        <app-metric size="hero" label="Laufende Fixkosten pro Monat" [value]="eur(t.monthly)"
-          [caption]="'≈ ' + eur(t.yearly) + ' im Jahr · ' + t.running + (t.running === 1 ? ' laufender Vertrag' : ' laufende Verträge')" />
-        <div class="ct-head__side">
-          <app-metric size="compact" label="Einmalige Kosten" [value]="eur(t.oneTime)" caption="laufende Verträge, nicht im Monatswert" />
-          @if (nextDeadline(); as next) {
-            <app-metric size="compact" label="Nächste Kündigungsfrist" [value]="date(next.cancellation_deadline)" [caption]="next.name" />
-          } @else {
-            <app-metric size="compact" label="Nächste Kündigungsfrist" value="—" caption="keine Frist eingetragen" />
-          }
-        </div>
-      </div>
-      @if (t.hiddenCosts) {
-        <p class="ct-note">{{ t.hiddenCosts }} {{ t.hiddenCosts === 1 ? 'Vertrag hat' : 'Verträge haben' }} einen privaten Betrag einer anderen Person — nicht in den Summen.</p>
-      }
-    </app-card>
-  </section>
-
   <app-card heading="Verträge im Haushalt" subtitle="Kosten, Laufzeiten und geplante Zahlungen">
     @if (contracts().length) {
       <div class="ct-filters">
@@ -39,6 +18,8 @@
       <ul class="ct-list">
         @for (c of visible(); track c.id) {
           @let rule = ruleOf(c);
+          @let payments = paymentsOf(c);
+          @let next = nextPayment(c);
           <li class="ct-item">
             <div class="ct-item__head">
               <div class="ct-item__titles">
@@ -47,18 +28,19 @@
               </div>
               <app-status-label [text]="status(c).text" [tone]="status(c).tone" />
             </div>
-            <app-scope-note class="ct-scope" scope="shared">
-              Für Erwachsene im Haushalt sichtbar · {{ c.cost_visible === false ? 'Betrag für dich ausgeblendet' : 'Betrag nur für dich sichtbar' }}
-            </app-scope-note>
             <dl class="ct-facts">
               <div><dt>Kosten</dt><dd><span class="num">{{ costText(c) }}</span>@if (normalizedText(c)) {<small>{{ normalizedText(c) }}</small>}</dd></div>
+              <div><dt>Nächste Zahlung</dt><dd>{{ next ? date(next.date) : '—' }}</dd></div>
               <div><dt>Laufzeit</dt><dd>@if (c.start_date) {seit {{ date(c.start_date) }}}@if (c.start_date && c.end_date) { · }@if (c.end_date) {bis {{ date(c.end_date) }}}@if (!c.start_date && !c.end_date) {nicht eingetragen}<small>{{ c.auto_renewal ? 'verlängert sich automatisch' : 'endet ohne Verlängerung' }}</small></dd></div>
               <div><dt>Kündigen bis</dt><dd>{{ c.cancellation_deadline ? date(c.cancellation_deadline) : '—' }}@if (c.next_cost && c.next_cost_from) {<small>ab {{ date(c.next_cost_from) }}: {{ costText({ ...c, cost: c.next_cost }) }}</small>}</dd></div>
             </dl>
+            <app-scope-note class="ct-scope" scope="shared">
+              Für Erwachsene im Haushalt sichtbar · {{ c.cost_visible === false ? 'Betrag für dich ausgeblendet' : 'Betrag nur für dich sichtbar' }}
+            </app-scope-note>
             @if (rule) {
               <div class="ct-pay">
                 <p class="ct-pay__h">Zahlungen in Finanzen</p>
-                @for (o of paymentsOf(c); track o.date) {
+                @for (o of payments; track o.date) {
                   <div class="ct-pay__row" [class.is-muted]="o.status === 'skipped' || o.status === 'cancelled'">
                     <span class="ct-pay__date">{{ date(o.date) }}</span>
                     <span class="num ct-pay__amount">−{{ euro(o.amount) }}</span>
@@ -95,6 +77,27 @@
     }
     @if (notice()) { <p class="ct-note" role="status">{{ notice() }}</p> }
   </app-card>
+
+  @let t = totals();
+  <section class="ct-head" aria-label="Verträge und Abos im Überblick">
+    <app-card>
+      <div class="ct-head__grid">
+        <app-metric size="hero" label="Laufende Fixkosten pro Monat" [value]="eur(t.monthly)"
+          [caption]="'≈ ' + eur(t.yearly) + ' im Jahr · ' + t.running + (t.running === 1 ? ' laufender Vertrag' : ' laufende Verträge')" />
+        <div class="ct-head__side">
+          <app-metric size="compact" label="Einmalige Kosten" [value]="eur(t.oneTime)" caption="laufende Verträge, nicht im Monatswert" />
+          @if (nextDeadline(); as next) {
+            <app-metric size="compact" label="Nächste Kündigungsfrist" [value]="date(next.cancellation_deadline)" [caption]="next.name" />
+          } @else {
+            <app-metric size="compact" label="Nächste Kündigungsfrist" value="—" caption="keine Frist eingetragen" />
+          }
+        </div>
+      </div>
+      @if (t.hiddenCosts) {
+        <p class="ct-note">{{ t.hiddenCosts }} {{ t.hiddenCosts === 1 ? 'Vertrag hat' : 'Verträge haben' }} einen privaten Betrag einer anderen Person — nicht in den Summen.</p>
+      }
+    </app-card>
+  </section>
 }
 
 <app-modal [open]="dialogOpen()" labelledBy="ct-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">

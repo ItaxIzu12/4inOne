@@ -9,7 +9,7 @@ import { FinancePeriodView } from './finance-period';
 import { FinanceBudgetWarnings, FinanceMonthFigures, FinanceTrend, FinanceUpcoming } from './finance-overview-cards';
 import { amountsHidden, setAmountsHidden } from '../data/amount-privacy';
 import { GuideStep, StartGuide } from '../../../shared/features/start-guide/start-guide';
-import { FINANCE_CONTEXT, FinanceTab, LegacyTab, REVIEW_KEY } from '../finance-context';
+import { FINANCE_CONTEXT, REVIEW_KEY, TransactionKind } from '../finance-context';
 
 /** Finanzen › Übersicht: Monatsbühne, erste Schritte, Monatsrückblick, letzte Transaktionen, Hinweise, Budgets und Sparziele im Blick.
  * Gemeinsamer Zustand (Monat, Daten, Dialog) über FINANCE_CONTEXT von PrivateFinance; Verhalten unverändert. */
@@ -37,11 +37,6 @@ export class FinanceOverviewTab {
   protected readonly amountsHidden = amountsHidden;
   toggleAmounts() {
     setAmountsHidden(!amountsHidden());
-  }
-  /** „Alle geplanten“: Transaktionen › Geplant. */
-  showPlanned() {
-    this.ctx.selectTab('transactions');
-    this.ctx.selectKind('planned');
   }
   protected readonly categories = this.ctx.categories;
   protected readonly transactions = this.ctx.transactions;
@@ -115,7 +110,7 @@ export class FinanceOverviewTab {
     const s = this.ctx.summary();
     return !!s && s.total === null && !s.has_data;
   });
-  readonly recentDays = computed(() => groupByDay(this.ctx.summary()?.recent ?? []));
+  readonly recentDays = computed(() => groupByDay((this.ctx.summary()?.recent ?? []).slice(0, 3)));
   /**
    * Übersicht wie in Banking-Apps: Ausgabenkurve des Monats (aufsummiert bis heute, gestrichelt das Budget-Tempo) —
    * nur aus echten Transaktionen und dem Monatsstand, nichts hochgerechnet. Tagessatz: `perDay`.
@@ -128,10 +123,18 @@ export class FinanceOverviewTab {
   /** Übersicht: ohne „Monatsbudget prüfen“ (sagt die Kopfkarte) und ohne „liegt im Plan“ (sagt die Zielkarte). */
   readonly overviewHints = computed(() => this.ctx.hints().filter((h) => h.key !== 'budget' && !h.key.startsWith('track-')));
   /** Zur vollständigen Liste im Reiter springen. */
-  showAll(tab: FinanceTab | LegacyTab) {
-    this.ctx.selectTab(tab);
-    afterNextRender(() => document.getElementById('all-rows')?.scrollIntoView({ block: 'start' }), {
-      injector: this.ctx.renderInjector,
-    });
+  showTransactions(kind: Extract<TransactionKind, 'all' | 'planned'>, date?: string) {
+    const month = date?.slice(0, 7) ?? this.month();
+    const changesMonth = month !== this.month();
+    this.ctx.selectTab('transactions');
+    this.ctx.selectKind(kind);
+    if (changesMonth) this.ctx.setMonth(month);
+
+    afterNextRender(() => {
+      const target = document.getElementById(changesMonth ? 'main-content' : 'all-rows');
+      target?.focus({ preventScroll: true });
+      if (changesMonth) window.scrollTo({ top: 0 });
+      else target?.scrollIntoView({ block: 'start' });
+    }, { injector: this.ctx.renderInjector });
   }
 }
