@@ -59,7 +59,12 @@
           [attr.aria-pressed]="form.controls.type.value === t.value"
           [class.is-income]="t.value !== 'EXPENSE'"
           (click)="form.controls.type.setValue(t.value)"
-        >{{ t.label }}</button>
+        >
+          @if (form.controls.type.value === t.value) {
+            <app-icon name="check" aria-hidden="true" />
+          }
+          {{ t.label }}
+        </button>
       }
     </div>
     <!-- Text vor der Kategorie: aus früheren Buchungen mit demselben Text schlägt Lumiknot die Kategorie vor (F1). -->

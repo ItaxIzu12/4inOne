@@ -28,6 +28,7 @@ interface Draft {
   title: string; amount: string; start: string; end: string; categories: number[];
   source: '' | 'TRIP' | 'HOUSEHOLD'; trip: string; warn: string;
 }
+type TripFields = Pick<Draft, 'title' | 'start' | 'end'>;
 
 /**
  * Finanzen › Budgets › Budgets mit eigenem Zeitraum (D28): z. B. Urlaub oder Umzug, parallel zum Monatsbudget und nie
@@ -98,9 +99,9 @@ interface Draft {
     <app-modal [open]="dialogOpen()" labelledBy="pb-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
       <h2 modalHeading id="pb-dialog-title" class="pb__dialog-title">{{ editing() ? 'Budget bearbeiten' : 'Budget mit Zeitraum' }}</h2>
       <form class="pb__form" (submit)="$event.preventDefault(); save()" novalidate>
-        <app-field label="Name" [error]="errors()['title'] ?? ''"><input [value]="draft().title" (input)="patch('title', $any($event.target).value)" maxlength="120" placeholder="z. B. Urlaub Juli" /></app-field>
+        <app-field label="Name" [error]="errors()['title'] ?? ''"><input [value]="draft().title" (input)="patch('title', $any($event.target).value)" maxlength="120" [placeholder]="draft().source === 'HOUSEHOLD' ? 'z. B. Umzug' : draft().source === 'TRIP' ? 'z. B. Reisebudget' : 'z. B. Urlaub Juli'" /></app-field>
         <app-field label="Betrag" [error]="errors()['amount'] ?? ''"><input inputmode="decimal" [value]="draft().amount" (input)="patch('amount', $any($event.target).value)" placeholder="0,00" /></app-field>
-        <app-segmented [options]="sources" [value]="draft().source" (valueChange)="setSource($event)" label="Zuordnung" [fullWidth]="true" />
+        <app-segmented [options]="sources" [value]="draft().source" (valueChange)="setSource($event)" label="Zuordnung" [fullWidth]="true" [highlightSelection]="true" />
         @if (draft().source === 'TRIP') {
           <app-field label="Reise" [error]="errors()['source_id'] ?? ''"><app-select [options]="tripOptions()" [value]="draft().trip" (valueChange)="chooseTrip($event)" placeholder="Reise wählen" /></app-field>
         }
@@ -203,6 +204,7 @@ export class FinancePeriodBudgets {
   readonly draft = signal<Draft>(this.blank());
   readonly errors = signal<Record<string, string>>({});
   private readonly createKey = new SubmissionKey();
+  private beforeTrip: TripFields | null = null;
 
   readonly sources: SegmentOption<'' | 'TRIP' | 'HOUSEHOLD'>[] = [{ value: '', label: 'Ohne' }, { value: 'TRIP', label: 'Reise' }, { value: 'HOUSEHOLD', label: 'Haushalt' }];
   readonly warnOptions: SelectOption[] = [{ value: '70', label: '70 % des Budgets' }, { value: '80', label: '80 % des Budgets' }, { value: '90', label: '90 % des Budgets' }, { value: '100', label: 'Erst bei 100 %' }];
@@ -277,6 +279,7 @@ export class FinancePeriodBudgets {
     this.editing.set(b);
     this.errors.set({});
     this.createKey.reset();
+    this.beforeTrip = null;
     this.draft.set(b ? {
       title: b.title, amount: formatMoneyInput(b.amount), start: b.start_date, end: b.end_date, categories: [...b.categories],
       source: b.source_type, trip: b.source_id ? String(b.source_id) : '', warn: String(b.warn_percent),
@@ -285,14 +288,42 @@ export class FinancePeriodBudgets {
     if (!this.trips().length) this.api.budgetTrips().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (t) => this.trips.set(Array.isArray(t) ? t : []) });
   }
   patch<K extends keyof Draft>(key: K, value: Draft[K]) {
+    if (this.beforeTrip && (key === 'title' || key === 'start' || key === 'end')) {
+      this.beforeTrip = { ...this.beforeTrip, [key]: value };
+    }
     this.draft.update((d) => ({ ...d, [key]: value }));
   }
-  setSource(value: '' | 'TRIP' | 'HOUSEHOLD') {
-    this.patch('source', value);
+  setSource(value: Draft['source']) {
+    const draft = this.draft();
+    if (draft.source === value) return;
+
+    const fields = draft.source === 'TRIP' ? this.beforeTrip ?? this.independentFields(draft) : {};
+    this.beforeTrip = null;
+    this.draft.set({ ...draft, ...fields, source: value, trip: '' });
+    this.errors.update((errors) => ({ ...errors, source_id: '' }));
   }
   chooseTrip(value: string) {
     const trip = this.trips().find((t) => String(t.id) === value);
-    this.draft.update((d) => ({ ...d, trip: value, ...(trip ? { start: trip.start_date, end: trip.end_date, title: d.title || `Reise ${trip.title}` } : {}) }));
+    const draft = this.draft();
+    if (!trip || draft.source !== 'TRIP' || draft.trip === value) return;
+
+    this.beforeTrip ??= this.independentFields(draft);
+    this.draft.set({ ...draft, trip: value, start: trip.start_date, end: trip.end_date,
+      title: this.beforeTrip.title.trim() ? this.beforeTrip.title : `Reise ${trip.title}` });
+    this.errors.update((errors) => ({ ...errors, source_id: '' }));
+  }
+  private independentFields(draft: Draft): TripFields {
+    const linked = this.trips().find((trip) => String(trip.id) === draft.trip);
+    if (!linked) return { title: draft.title, start: draft.start, end: draft.end };
+
+    // Bei gespeicherten Budgets sind nur die unverändert übernommenen Vorschläge reisegebunden.
+    const defaults = this.blank();
+    const usesTripDates = draft.start === linked.start_date && draft.end === linked.end_date;
+    return {
+      title: draft.title === `Reise ${linked.title}` ? '' : draft.title,
+      start: usesTripDates ? defaults.start : draft.start,
+      end: usesTripDates ? defaults.end : draft.end,
+    };
   }
   toggleCategory(id: number) {
     this.draft.update((d) => ({ ...d, categories: d.categories.includes(id) ? d.categories.filter((c) => c !== id) : [...d.categories, id] }));

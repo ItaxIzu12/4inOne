@@ -219,7 +219,10 @@ zeigt die Sichtbarkeit je Vertrag und direkt vor dem Speichern. Keine neuen Toke
 `app-state-block`, `app-segmented` und den Formular-Bausteinen. Verlaufskurve selbst gezeichnet (SVG, keine
 Diagramm-Bibliothek, wie `app-spend-curve`): Linie in `--area-fill`, Tempo gestrichelt in `--text-secondary`, Punkt
 für heute als HTML (bleibt rund); Bedeutung immer zusätzlich als Satz („… unter dem gleichmäßigen Tempo“). Kategorie-
-Chips 44 px als Pille mit Farbpunkt, gewählt mit Rand in Tinte, Fläche `--surface-pressed` und 600. Keine neuen Tokens.
+Chips 44 px als Pille mit Farbpunkt, gewählt mit Rand in Tinte, Fläche `--surface-pressed` und 600.
+Die Segmentfelder in Finanzdialogen zeigen die aktuelle Auswahl mit Bereichsfarbe und Haken. Beim Verlassen
+einer Reisezuordnung werden vorausgefüllte Angaben durch eigene Eingaben oder die Ausgangswerte ersetzt.
+Keine neuen Tokens.
 
 ### Finanzen › Sparbuch (29.11.2026)
 

@@ -24,7 +24,7 @@
     </app-card>
   </section>
 
-  <app-card heading="Verträge & Abos" subtitle="Dieselben Verträge wie in Haushalt › Zuhause — hier mit Kosten und Zahlungen">
+  <app-card heading="Verträge im Haushalt" subtitle="Kosten, Laufzeiten und geplante Zahlungen">
     @if (contracts().length) {
       <div class="ct-filters">
         <app-segmented [options]="filters" [(value)]="filter" label="Verträge nach Status filtern" />

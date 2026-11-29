@@ -109,7 +109,7 @@ interface RuleDraft {
     <app-modal [open]="dialogOpen()" labelledBy="rc-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
       <h2 modalHeading id="rc-dialog-title" class="rc__dialog-title">{{ editing() ? 'Zahlung bearbeiten' : 'Neue wiederkehrende Zahlung' }}</h2>
       <form class="rc__form" (submit)="$event.preventDefault(); save()" novalidate>
-        <app-segmented [options]="types" [(value)]="draftType" label="Art der Zahlung" [fullWidth]="true" />
+        <app-segmented [options]="types" [(value)]="draftType" label="Art der Zahlung" [fullWidth]="true" [highlightSelection]="true" />
         <app-field label="Name" [error]="errors()['title'] ?? ''"><input [value]="draft().title" (input)="patch('title', $any($event.target).value)" maxlength="120" placeholder="z. B. Miete" /></app-field>
         <div class="rc__two">
           <app-field label="Betrag" [error]="errors()['amount'] ?? ''"><input inputmode="decimal" [value]="draft().amount" (input)="patch('amount', $any($event.target).value)" placeholder="0,00" /></app-field>

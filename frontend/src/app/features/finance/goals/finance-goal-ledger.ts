@@ -101,7 +101,7 @@ const STATUS: Record<SavingsGoal['status'], { text: string; tone: StatusTone }> 
     <app-modal [open]="dialogOpen()" labelledBy="gl-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
       <h2 modalHeading id="gl-dialog-title" class="gl__title">{{ selected()?.title }}</h2>
       <form class="gl__form" (submit)="$event.preventDefault(); save()" novalidate>
-        <app-segmented [options]="kinds" [value]="kind()" (valueChange)="changeKind($event)" label="Art der Buchung" [fullWidth]="true" />
+        <app-segmented [options]="kinds" [value]="kind()" (valueChange)="changeKind($event)" label="Art der Buchung" [fullWidth]="true" [highlightSelection]="true" />
         <app-field [label]="kind() === 'CORRECTION' ? 'Neuer Sparstand in EUR' : 'Betrag'"
           [hint]="kind() === 'CORRECTION' ? 'Aktueller Stand: ' + euro(selected()?.current_amount ?? '0') + '. Im Verlauf wird die Differenz festgehalten.' : kind() === 'CONTRIBUTION' ? 'Einmaliger Beitrag zu diesem Sparziel. Deine Monatsrate legst du im Sparziel fest.' : ''"
           [error]="errors()['amount'] ?? ''">

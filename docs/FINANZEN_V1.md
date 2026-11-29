@@ -106,6 +106,9 @@ Sparbeiträge und Entnahmen sind **keine** Transaktionen, sondern `SavingsContri
 - Zuordnung einer Buchung zum Monat: nach `datum`; zur Kategorie: nach `category` (Erstattung: nach `refund_of.category`,
   sonst eigene Kategorie).
 
+Im Budgetdialog füllt eine Reisezuordnung den Zeitraum und bei leerem Namen einen Vorschlag vor. Beim Wechsel
+zu „Ohne“ oder „Haushalt“ werden reisebezogene Vorgaben zurückgesetzt und eigene Angaben übernommen.
+
 ### 3.5 Sparziele, Beiträge, Entnahmen
 
 - Beitrag erhöht, Entnahme senkt den Sparstand. Der Stand darf nicht unter 0 fallen.
