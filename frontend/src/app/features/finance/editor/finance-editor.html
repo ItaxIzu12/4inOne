@@ -36,18 +36,8 @@
         Transaktion am {{ source.date | date: 'dd.MM.yyyy' }} — danach zählt sie als ausgegeben statt geplant.
       </p>
     }
-    <!-- Schnellerfassung: Art per Umschalter, Betrag hat sofort den Fokus (Zahlentastatur am Handy), Kategorie als
-         Chips — die häufigsten zuerst. Datum ist heute vorbelegt. -->
-    <div class="kind-toggle" role="group" aria-label="Typ">
-      @for (t of typeOptions; track t.value) {
-        <button
-          type="button"
-          [attr.aria-pressed]="form.controls.type.value === t.value"
-          [class.is-income]="t.value !== 'EXPENSE'"
-          (click)="form.controls.type.setValue(t.value)"
-        >{{ t.label }}</button>
-      }
-    </div>
+    <!-- Schnellerfassung (Stufe 1.4, 29.11.2026): der Betrag steht zuerst und hat sofort den Fokus (Zahlentastatur am
+         Handy), darunter die Art als Umschalter, Kategorie als Chips — die häufigsten zuerst. Datum ist heute vorbelegt. -->
     <app-field label="Betrag in EUR">
       <input
         id="booking-amount"
@@ -62,6 +52,16 @@
         [attr.data-autofocus]="editId() ? null : ''"
       />
     </app-field>
+    <div class="kind-toggle" role="group" aria-label="Typ">
+      @for (t of typeOptions; track t.value) {
+        <button
+          type="button"
+          [attr.aria-pressed]="form.controls.type.value === t.value"
+          [class.is-income]="t.value !== 'EXPENSE'"
+          (click)="form.controls.type.setValue(t.value)"
+        >{{ t.label }}</button>
+      }
+    </div>
     <!-- Text vor der Kategorie: aus früheren Buchungen mit demselben Text schlägt Lumiknot die Kategorie vor (F1). -->
     <app-field label="Wofür?" [optional]="true">
       <input id="booking-note" formControlName="note" maxlength="255" autocomplete="off" placeholder="z. B. REWE, Miete, Gehalt" (input)="noteInput()" />

@@ -149,3 +149,66 @@ test('Fehlerzustand: schlägt „Zeitraum in Zahlen“ fehl, steht eine Meldung 
   await alert.getByRole('button', { name: 'Erneut versuchen' }).click();
   await expect(page.locator('app-finance-range-figures')).toBeVisible();
 });
+
+// ---------------------------------------------------------------- Stufe 1 (Premium Frontend Refinement, 29.11.2026)
+
+async function box(page: Page, selector: string) {
+  return (await page.locator(selector).first().boundingBox())!;
+}
+
+test('Stufe 1.1: iPhone 393 px — Monat, „Beträge ausblenden“ und „Anderer Zeitraum“ in einer Zeile, Hauptzahl früher', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await setup(page, 'overview', 'dark');
+  const month = await box(page, '.month-switch');
+  const privacy = await box(page, '.ov-privacy');
+  const more = await box(page, '.period-more');
+  expect(Math.abs(privacy.y - more.y)).toBeLessThan(2);
+  expect(privacy.y).toBeLessThan(month.y + month.height); // dieselbe Zeile wie der Monat
+  expect(privacy.x).toBeGreaterThanOrEqual(month.x + month.width); // keine Überlappung
+  for (const b of [privacy, more]) expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+  // vorher ≈ 470 px; die gemeinsame Kopfzeile aller Bereiche (≈ 280 px) bleibt unverändert
+  expect((await box(page, '.fin-hero__main')).y).toBeLessThanOrEqual(400);
+  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Anderer Zeitraum' })).toBeVisible();
+});
+
+for (const width of [320, 375]) {
+  test(`Stufe 1.1: ${width} px — die Knöpfe rutschen in eine zweite Zeile statt zu überlappen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await setup(page, 'overview');
+    const month = await box(page, '.month-switch');
+    for (const sel of ['.ov-privacy', '.period-more']) {
+      const b = await box(page, sel);
+      const overlaps = b.x < month.x + month.width && b.x + b.width > month.x && b.y < month.y + month.height && b.y + b.height > month.y;
+      expect(overlaps, sel).toBe(false);
+      expect(b.x + b.width).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
+test('Stufe 1.3: iPad hoch 820 px — Symbolleiste, alle fünf Reiter sichtbar, Inhalt breit genug', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await setup(page, 'overview');
+  const sidebar = await box(page, '.sidebar');
+  expect(sidebar.width).toBeLessThanOrEqual(96);
+  expect((await box(page, 'main')).width).toBeGreaterThanOrEqual(680);
+  const strip = page.getByRole('tablist', { name: 'Finanzansichten' });
+  expect(await strip.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  // Namen bleiben für Screenreader
+  for (const name of ['Finanzen', 'Haushalt', 'Organisation', 'Reisen']) {
+    await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name })).toBeVisible();
+  }
+  await axe(page);
+});
+
+test('Stufe 1.4: Erfassen — der Betrag steht vor der Art und hat den Fokus', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await setup(page, 'transactions');
+  await page.locator('app-mobile-action button').click();
+  const dialog = page.getByRole('dialog');
+  const amount = dialog.getByLabel('Betrag in EUR');
+  await expect(amount).toBeFocused();
+  const amountY = (await amount.boundingBox())!.y;
+  const typeY = (await dialog.getByRole('group', { name: 'Typ' }).boundingBox())!.y;
+  expect(amountY).toBeLessThan(typeY);
+});

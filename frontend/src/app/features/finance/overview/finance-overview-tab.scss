@@ -159,11 +159,7 @@ app-finance-period {
 }
 
 // Übersicht V1 (29.11.2026): Schalter „Beträge ausblenden“ und die Zeile „Monat in Zahlen | Entwicklung“.
-.ov-tools {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-2);
-}
+// Steuerzeile (Stufe 1.1, 29.11.2026): Monat, „Beträge ausblenden“ und „Anderer Zeitraum“ in einer Zeile
 .ov-privacy {
   display: inline-flex;
   align-items: center;
@@ -254,6 +250,29 @@ app-finance-period {
     gap: 0 8px;
   }
   .goal-mini__top small {
+    white-space: nowrap;
+  }
+}
+
+// Handy: eine Zeile statt drei — Monat nimmt den Platz, die beiden Knöpfe nur als Symbol (44 px, Name für Screenreader)
+@media (max-width: 760px) {
+  // ab 393 px (iPhone 15/16) eine Zeile; schmaler rutschen die Knöpfe rechtsbündig in eine zweite Zeile
+  app-finance-period.ov-period--month {
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .ov-privacy {
+    flex: none;
+    justify-content: center;
+    width: var(--control-height);
+    padding: 0;
+  }
+  .ov-privacy .ctl-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 }

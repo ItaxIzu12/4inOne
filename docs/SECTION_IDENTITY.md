@@ -44,6 +44,11 @@ Bewegung `docs/MOTION_GUIDELINES.md`. Haltung und Ton: `docs/BRAND_IDENTITY.md`.
 Gemeinsam bleiben: App-Shell, Navigation, Kopfkarte (`domain-layout.scss`), Bausteine aus `shared/ui`, Tokens,
 Bewegung.
 
+**Ausnahme Finance Evergreen (freigegeben 29.11.2026, `docs/BRAND_IDENTITY.md` § 12):** Im Dunkelmodus darf der
+Finanz-**Inhalt** eigene grünstichige Flächen und Haarlinien tragen (Werte in `docs/DESIGN_SYSTEM.md` › Finanzen ›
+Finance Evergreen). Shell, Navigation, Schriften, Radien, Fokus und Bausteine bleiben gemeinsam. Kein anderer Bereich
+leitet daraus eigene Flächen ab.
+
 ## Logo im Bereich
 
 - Die **Hauptnavigation zeigt immer die vollständige Bildmarke** – alle vier Elemente. Im Bereich bleibt dessen

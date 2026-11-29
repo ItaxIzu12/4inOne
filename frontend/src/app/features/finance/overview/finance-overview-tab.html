@@ -1,5 +1,6 @@
 @let s = summary();
 <app-finance-period
+  [class.ov-period--month]="period() === 'month'"
   [(period)]="period"
   [(day)]="periodDay"
   [(range)]="periodRange"
@@ -10,6 +11,13 @@
   (showExpenses)="selectTab('expenses')"
 >
   <app-finance-date-nav class="in-period" />
+  @if (!(startGuide() && emptyMonth())) {
+    <!-- Stufe 1.1 (29.11.2026): „Beträge ausblenden“ in derselben Zeile wie Monat und „Anderer Zeitraum“; am Handy
+         nur Symbol (Name bleibt für Screenreader, Zustand in aria-pressed) -->
+    <button type="button" class="ov-privacy" [attr.aria-pressed]="amountsHidden()" (click)="toggleAmounts()">
+      <app-icon [name]="amountsHidden() ? 'eye' : 'eye-off'" aria-hidden="true" /><span class="ctl-label">Beträge ausblenden</span>
+    </button>
+  }
 </app-finance-period>
 @if (period() === 'month') {
 @if (startGuide()) {
@@ -78,11 +86,6 @@
 @if (!(startGuide() && emptyMonth())) {
 <!-- Kopf wie in Banking-Apps (27.10.2026): die eine Zahl (noch verfügbar), Tagessatz, drei ruhige Werte und
      darunter die abfahrbare Ausgabenkurve. Klassen .kpis/.kpi bleiben (Tests, Meldungen). -->
-<div class="ov-tools">
-  <button type="button" class="ov-privacy" [attr.aria-pressed]="amountsHidden()" (click)="toggleAmounts()">
-    <app-icon [name]="amountsHidden() ? 'eye' : 'eye-off'" aria-hidden="true" />Beträge ausblenden
-  </button>
-</div>
 <!-- Raster der Monatsansicht (29.11.2026): feste Lesereihenfolge, echte Inhalte — keine Deko-Kacheln (AGENTS § 6) -->
 <div class="ov-grid">
 <section class="kpis fin-hero ov-hero" aria-labelledby="hero-money-h">

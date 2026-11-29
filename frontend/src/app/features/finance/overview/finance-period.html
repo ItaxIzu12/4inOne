@@ -12,7 +12,7 @@
 @if (!showSwitch()) {
   <!-- F3: weniger Bedienelemente über der Hauptzahl – andere Zeiträume nur auf Wunsch -->
   <button type="button" class="period-more" [attr.aria-expanded]="false" (click)="expand()">
-    <app-icon name="calendar" aria-hidden="true" />Anderer Zeitraum
+    <app-icon name="clock" aria-hidden="true" /><span class="ctl-label">Anderer Zeitraum</span>
   </button>
 }
 

@@ -239,6 +239,8 @@ Wie sich Lumiknot an jedem Berührungspunkt anfühlen soll – Website, App, E-M
 | 28.11.2026 | KI nicht Teil von Markenkern und Versprechen | nicht live; Kernfunktionen müssen ohne sie vollständig sein |
 | 28.11.2026 | Drei Markenversprechen, alle belegt | Vertrauen entsteht durch gehaltene Zusagen, nicht durch viele |
 | 28.11.2026 | Name und Bildmarke rechtlich ungeprüft | Vorab-Recherche ersetzt keine Markenprüfung; vor Einführung nachholen |
+| 29.11.2026 | **Finance Evergreen:** im Dunkelmodus eigene grünstichige Flächen nur im Finanz-Inhalt (E1), Finanz-Akzent dunkel Mint `#7FFE8B` mit Schrift `#04210B` (E2), Hellmodus übernimmt nur die Struktur, Text-Akzent bleibt `#0E7957` (E3), Ausgaben-Rot dunkel `#FF6B78` (E5) | Finanzen bekommt im Dunkeln eine eigene, ruhige Identität; Werte aus der Referenz gemessen, flach (keine Verläufe, kein Glas, kein Leuchten), alle Kontraste ≥ AA (`docs/FRONTEND_DESIGN_AUDIT.md` § 2). Logo, Logo-Grün `#13A274`, Schriften und Radien unverändert |
+| 29.11.2026 | **Tablet-Shell (E4):** 761–1100 px schmale Symbolleiste statt voller Seitenleiste, für alle Bereiche | iPad hoch hatte nur ≈ 530 px Inhalt, Reiter abgeschnitten (`docs/FRONTEND_DESIGN_AUDIT.md` A3) |
 
 Änderungen an diesem Dokument: neuen Eintrag hier ergänzen, betroffene Stellen in `docs/BRAND_GUIDELINES.md`,
 `PRODUCT.md` und den Texten der App prüfen.

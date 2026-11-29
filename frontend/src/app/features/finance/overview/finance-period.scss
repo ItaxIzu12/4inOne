@@ -319,3 +319,23 @@ button:focus-visible {
   color: var(--error);
   font-size: var(--fs-secondary);
 }
+
+// Handy (Stufe 1.1): „Anderer Zeitraum“ als runder Symbolknopf neben Monat und „Beträge ausblenden“
+@media (max-width: 760px) {
+  :host > .period-more {
+    justify-content: center;
+    width: var(--control-height);
+    padding: 0;
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+  }
+  .period-more .ctl-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

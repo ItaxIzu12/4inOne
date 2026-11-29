@@ -1136,6 +1136,37 @@ Prioritize:
 - minimal decoration;
 - green as accent rather than full-page theme.
 
+
+**Stufe 1 umgesetzt (29.11.2026):** Steuerzeile der Übersicht (Monat, `ov-privacy`, `period-more`) als eine Zeile;
+Knöpfe am Handy symbolisch mit `.ctl-label` (visuell verborgen). Die Datumszeile in der Übersicht schrumpft nie unter
+ihre Inhaltsbreite (`min-width: max-content`, Monat mindestens 164 px), sonst rutschen die Knöpfe um.
+
+### Finance Evergreen (freigegeben 29.11.2026, Umsetzung Stufe 2)
+
+Freigegeben mit E1–E5 (`docs/FRONTEND_REFINEMENT_PLAN.md` § 1, `docs/BRAND_IDENTITY.md` § 12). Für den
+**Dunkelmodus des Finanz-Inhalts** gilt statt „green as accent rather than full-page theme“: grünstichige Flächen nach
+der Tabelle unten (Ausnahme in `docs/SECTION_IDENTITY.md`). Hell bleibt Grün Akzent. Werte aus der Referenz gemessen
+(`docs/FRONTEND_DESIGN_AUDIT.md` § 2), flach: keine Verläufe, kein Glas, kein Leuchten.
+
+| Token (Bereich, nur `[data-area='finance']`, dunkel) | Wert | Einsatz | Kontrast |
+|---|---|---|---|
+| `--finance-canvas` | `#0B180D` | Grund des Finanz-Inhalts | — |
+| `--finance-raised` | `#132515` | Blatt, Steuerflächen, Umschalter-Spur | — |
+| `--finance-surface` | `#030804` | Zeilen- und Feldkarten | Titel `#FEFFFD` 20,1 : 1 |
+| `--finance-chip` | `#163018` | Chips, Symbol-Kacheln | Label `#C3D0C6` 8,9 : 1 |
+| `--finance-line` | `rgba(193,214,195,.12)` | Haarlinie an Karten | dekorativ |
+| `--finance-edge` | `rgba(255,255,255,.06)` | helle Oberkante (`inset 0 1px 0`) statt Schatten | dekorativ |
+| `--finance-mint` (= `--finance-accent` dunkel) | `#7FFE8B` | Hauptaktion, aktive Wahl, Kopfkarte, positive Beträge | auf Karte 15,8 : 1 |
+| `--finance-mint-soft` | `#8BF094` | aktive Pille | — |
+| `--finance-on-mint` | `#04210B` | Schrift auf Mint | 13,4 : 1 |
+| `--finance-text-2` | `#C1D6C3` | Sekundärtext | 13,1 : 1 |
+| `--finance-muted` | `#8FA593` | Meta | 7,1 : 1 |
+| `--finance-negative` | `#FF6B78` | Ausgaben-Hinweise (nie allein) | 7,3 : 1 (gemessenes `#D72D47`: 4,19 : 1, zu wenig) |
+
+Hellmodus: Struktur gleich (gefüllte Kopfkarte, Pillen, Zeilenkarten), Text-Akzent bleibt `#0E7957` (5,4 : 1),
+Mint nur als Fläche mit Schrift `#04210B`, nie als Text (1,28 : 1 auf Weiß). Radien bleiben 8 · 12 · 16.
+Richtungsblatt: `docs/audits/finanzen-frontend-2026-11-29/richtung-evergreen-iphone.jpg`.
+
 ## Haushalt
 
 Can feel warm and friendly, but tasks/information stay primary.
@@ -1172,6 +1203,10 @@ Active navigation:
 - domain accent and/or light domain background.
 
 Do not rely only on color; preserve text/shape/state cues.
+
+- **Tablet-Symbolleiste (E4, 29.11.2026):** 761–1100 px zeigt die Seitenleiste nur Symbole (80 px Spalte, Ziele
+  52 px), das Logo als Bildmarke (`<app-brand layout="symbol">`), die Namen stecken in `.nav-label` (für
+  Screenreader) und `title` (Tooltip). Ab 1101 px volle Seitenleiste, bis 760 px untere Navigation unverändert.
 
 ## Profile menu
 
