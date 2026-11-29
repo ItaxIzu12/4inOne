@@ -568,8 +568,9 @@ zu verwischen (Bildschirmleser lesen sonst weiter vor). Ausbau 29.11.2026: Raste
   Monat ohne Budget und ohne Daten ersetzt sie Kopfkarte, Kurve und leere Karten (keine Wand aus Nullen, kein zweiter
   Startknopf). (2) Unter der großen Zahl aufklappbar „Wie entsteht diese Zahl?“ (`details.calc`): Monatsbudget −
   ausgegeben − Geplant − Sparbeiträge = Noch verfügbar. (3) Begriffe erklärt, wo sie stehen: `shared/ui/term-hint`
-  (`app-term-hint`, (i) 18 px, Klickfläche 44 px, Toggletip statt Hover, Blase Tinte/weiß, bleibt per Messung 16 px im
-  Bild, Escape/Klick daneben schließt, Text als Statusmeldung) bei Geplant, Sparbeiträge (Übersicht + Budgets) und
+  (`app-term-hint`, (i) 18 px, Klickfläche 44 px, Öffnen per Klick oder Tastatur. Hover und aktiver Zustand heben
+  das Symbol hervor. Blase mit `--surface-elevated`, `--text-primary` und `--border-control` in beiden Modi,
+  bleibt per Messung 16 px im Bild, Escape/Klick daneben schließt, Text als Statusmeldung) bei Geplant, Sparbeiträge (Übersicht + Budgets) und
   Fixkosten; unter „Geplant“ in Transaktionen ein Erklärsatz über der Liste.
   **Monatsrückblick und Fixkosten (29.10.2026):** (4) In den ersten sieben Tagen des laufenden Monats (nicht bei
   sichtbarer Startliste) steht oben in der Übersicht `section.review` „Dein {Vormonat} im Rückblick“: Zeile mit

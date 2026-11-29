@@ -60,12 +60,19 @@ import { AppIcon } from '../icons/app-icon';
       width: 16px;
       height: 16px;
     }
+    @media (hover: hover) {
+      .hint-btn:hover {
+        background: var(--surface-hover);
+        color: var(--text-primary);
+      }
+    }
     .hint-btn[aria-expanded='true'] {
-      color: var(--text-primary, #101820);
+      background: var(--surface-pressed);
+      color: var(--text-primary);
     }
     .hint-btn:focus-visible {
-      outline: 2px solid var(--brand-primary, #101820);
-      outline-offset: 2px;
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-offset);
     }
     .bubble__text {
       position: absolute;
@@ -75,16 +82,17 @@ import { AppIcon } from '../icons/app-icon';
       width: max-content;
       max-width: min(280px, calc(100vw - 48px));
       padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--text-primary, #101820);
-      color: #fff;
-      font-size: 13px;
+      border: var(--border-width) solid var(--border-control);
+      border-radius: var(--radius-md);
+      background: var(--surface-elevated);
+      color: var(--text-primary);
+      font-size: var(--fs-secondary);
       font-weight: 400;
       line-height: 1.45;
       letter-spacing: 0;
       text-align: left;
       white-space: normal;
-      box-shadow: 0 8px 24px -12px rgb(16 24 32 / 0.45);
+      box-shadow: var(--dialog-shadow);
     }
     .bubble__text b {
       font-weight: 600;

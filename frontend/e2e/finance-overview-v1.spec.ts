@@ -82,6 +82,21 @@ for (const mode of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 900 });
       await setup(page, mode);
       await axe(page);
+
+      const hint = page.getByRole('button', { name: /Was bedeutet „Unverplant“/ });
+      await hint.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+      if (width === 1440) {
+        await hint.hover();
+        await expect(hint).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      }
+      await hint.click();
+      await expect(hint).toHaveAttribute('aria-expanded', 'true');
+      const explanation = page.locator('app-finance-month-figures app-term-hint .bubble__text');
+      await expect(explanation).toContainText('Einnahmen minus tatsächliche Ausgaben');
+      await expect(explanation).toBeInViewport();
+      await axe(page);
+      await page.keyboard.press('Escape');
+      await expect(explanation).toHaveCount(0);
     });
   }
 }
