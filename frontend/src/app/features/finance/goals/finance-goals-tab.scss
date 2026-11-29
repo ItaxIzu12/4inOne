@@ -76,6 +76,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+// UX-Audit 29.11.: bei 768 px (Tablet mit Seitenleiste) waren zwei Karten nur ~250 px breit — Namen gekürzt, der
+// Verknüpfungs-Hinweis brach Buchstabe für Buchstabe um. Die Spalten richten sich jetzt nach der Kartenbreite.
+.goals-board {
+  container-type: inline-size;
+}
+@container (max-width: 620px) {
+  .goal-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 // Sparbuch (28.11.2026): eigener Abstand wie die übrigen Karten des Reiters.
 .goal-ledger {

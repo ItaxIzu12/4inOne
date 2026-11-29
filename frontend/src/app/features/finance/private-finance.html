@@ -22,7 +22,7 @@
         @for (t of tabs; track t.key) {
           <button type="button" role="tab" [id]="'fin-tab-' + t.key" aria-controls="fin-panel" [attr.aria-selected]="tab() === t.key"
             [attr.tabindex]="tab() === t.key ? 0 : -1" (click)="selectTab(t.key)">
-            <app-icon [name]="t.icon" aria-hidden="true" />{{ t.label }}
+            <app-icon [name]="t.icon" aria-hidden="true" />@if (t.short) {<span class="tab-label--full">{{ t.label }}</span><span class="tab-label--short">{{ t.short }}</span>} @else {{{ t.label }}}
           </button>
         }
       </div>

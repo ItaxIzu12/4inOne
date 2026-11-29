@@ -80,6 +80,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap; // UX-Audit 29.11.: „Alle anzeigen“ brach in schmalen Karten in zwei Zeilen um
   min-height: var(--control-height);
   padding: 0;
   border: 0;

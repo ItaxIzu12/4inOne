@@ -178,3 +178,16 @@
   display: block;
   margin-top: var(--space-5);
 }
+
+// UX-Audit 29.11.: bei 320–375 px blieb vom Namen nur „Wo…“ — sehr schmale Handys zeigen den Namen ganz und
+// „… verfügbar“ darunter.
+@media (max-width: 380px) {
+  .budget-row__head {
+    flex-wrap: wrap;
+  }
+  .budget-row__head b {
+    flex: 1 1 100%;
+    overflow: visible;
+    white-space: normal;
+  }
+}

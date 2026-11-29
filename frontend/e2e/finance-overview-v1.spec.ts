@@ -47,17 +47,17 @@ test('Überschuss aktualisiert sich nach einer neuen Ausgabe', async ({ page }) 
 test('Beträge ausblenden: nirgends ein Betrag, bleibt nach dem Neuladen, lässt sich zurücknehmen', async ({ page }) => {
   await setup(page);
   await page.getByRole('button', { name: 'Beträge ausblenden' }).click();
-  await expect(page.getByRole('button', { name: 'Beträge zeigen' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toHaveAttribute('aria-pressed', 'true');
   const leaks = async () => (await page.locator('main').innerText()).match(/\d[\d.]*(,\d{1,2})?\s?€/g) ?? [];
   expect(await leaks()).toEqual([]);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Beträge zeigen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toHaveAttribute('aria-pressed', 'true');
   expect(await leaks()).toEqual([]);
   await page.getByRole('tab', { name: 'Transaktionen' }).click();
   expect(await leaks()).toEqual([]);
   await page.getByRole('tab', { name: 'Übersicht' }).click();
-  await page.getByRole('button', { name: 'Beträge zeigen' }).click();
-  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toBeVisible();
+  await page.getByRole('button', { name: 'Beträge ausblenden' }).click();
+  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await leaks()).length).toBeGreaterThan(0);
 });
 

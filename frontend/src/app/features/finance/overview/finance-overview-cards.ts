@@ -164,13 +164,13 @@ const KIND_LABEL: Record<PlannedItem['kind'], string> = {
     .up__list { list-style: none; margin: 0; padding: 0; }
     .up__list li + li { border-top: var(--border-width) solid var(--border-subtle); }
     .up__row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); min-height: 56px; }
-    .up__date { font-size: var(--fs-meta); font-weight: var(--fw-semibold); color: var(--text-secondary); }
+    .up__date { font-size: var(--fs-meta); font-weight: var(--fw-semibold); color: var(--text-secondary); white-space: nowrap; }
     .up__main { display: flex; flex-direction: column; min-width: 0; }
     .up__title { font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .up__meta { font-size: var(--fs-meta); color: var(--text-secondary); }
     .up__amount { color: var(--text-secondary); font-weight: var(--fw-medium); white-space: nowrap; }
     .up__empty { margin: 0; font-size: var(--fs-secondary); color: var(--text-secondary); }
-    .up__link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-height); border: 0; background: none;
+    .up__link { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; min-height: var(--control-height); border: 0; background: none;
       color: var(--text-link); font: inherit; font-size: var(--fs-secondary); font-weight: var(--fw-semibold); cursor: pointer; }
     .up__link app-icon { width: 16px; height: 16px; }
     .up__link:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--radius-sm); }

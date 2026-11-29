@@ -29,10 +29,10 @@ import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 // Bisherige Exporte bleiben über diese Datei erreichbar
 export type { FinanceTab, ListRow, TransactionKind } from './finance-context';
-const FINANCE_TABS: { key: FinanceTab; label: string; icon: IconName }[] = [
+const FINANCE_TABS: { key: FinanceTab; label: string; short?: string; icon: IconName }[] = [
   { key: 'overview', label: 'Übersicht', icon: 'home' },
   { key: 'transactions', label: 'Transaktionen', icon: 'list' },
-  { key: 'contracts', label: 'Verträge & Abos', icon: 'file-text' },
+  { key: 'contracts', label: 'Verträge & Abos', short: 'Verträge', icon: 'file-text' },
   { key: 'budgets', label: 'Budgets', icon: 'bars' },
   { key: 'goals', label: 'Sparziele', icon: 'piggy' },
 ];
@@ -340,6 +340,15 @@ export class PrivateFinance {
     this.tab.set(tab);
     if (tab === 'transactions') this.selectKind(this.txKind());
     else this.resetListFilters('ALL');
+    // Schmale Handys: die Reiterleiste ist wischbar — der gewählte Reiter bleibt sichtbar (UX-Audit 29.11.)
+    // (nach dem nächsten Zeichnen — beim Öffnen per Link steht die Leiste sonst noch nicht)
+    afterNextRender(() => {
+      const button = document.getElementById(`fin-tab-${tab}`);
+      const strip = button?.parentElement;
+      if (button && strip && strip.scrollWidth > strip.clientWidth) {
+        strip.scrollLeft = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+      }
+    }, { injector: this.renderInjector });
   }
   /** Ansicht unter „Transaktionen“: die Liste zeigt nur den passenden Typ. */
   selectKind(kind: TransactionKind) {
@@ -352,10 +361,13 @@ export class PrivateFinance {
     this.transactionSearch.set('');
   }
   onTabKeydown(event: KeyboardEvent) {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
     const keys = FINANCE_TABS.map((t) => t.key);
     const index = keys.indexOf(this.tab());
-    const next = keys[(index + (event.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
+    // Pfeile wechseln reihum, Pos1/Ende springen zum ersten/letzten Reiter (WAI-ARIA-Reitermuster)
+    const next = event.key === 'Home' ? keys[0] : event.key === 'End' ? keys[keys.length - 1]
+      : keys[(index + (event.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
     this.selectTab(next);
     queueMicrotask(() => document.getElementById(`fin-tab-${next}`)?.focus());
   }

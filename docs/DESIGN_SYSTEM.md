@@ -1606,3 +1606,10 @@ Handy zwei). Darunter Tagesliste und die einzelne Kontextkarte. Dadurch bleiben 
     Screenshots ohne BarcodeDetector mit Hinweis „Die Demo hat keinen Server …“.
   - Geprüft: `e2e/boarding-pass.spec.ts` (Chromium + Mobile Safari, axe WCAG 2.2 AA hell/dunkel, 390/1440 px). Keine
     neuen Tokens; Symbole `ticket`, `travel`, `sun`, `trash`, `arrow-left` vorhanden.
+
+- **UX-Audit Finanzen (29.11.2026):** Muster für schmale Karten sind **Container-Abfragen** statt Bildschirmbreiten
+  (`.limits`, Sparziel-Liste der Übersicht, `.goals-board`): Eine Karte stapelt ihre Zeilen nach eigener Breite, so
+  bricht nichts in Seitenspalten oder neben der Seitenleiste (768 px). Bereichsreiter am Handy: `flex: 1 0 auto;
+  min-width: max-content` (nie überlappen), Kurzform über `.tab-label--short`, gewählter Reiter wird per
+  `afterNextRender` in die Leiste gescrollt. `app-status-label` bricht nie um (`white-space: nowrap`). Umschalter mit
+  `aria-pressed` behalten ihren Namen. Bericht und Screenshots: `docs/audits/FINANZEN_V1_UX_AUDIT_2026-11-29.md`.

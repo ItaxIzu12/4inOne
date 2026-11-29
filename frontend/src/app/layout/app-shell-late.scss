@@ -391,3 +391,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
     display: none;
   }
 }
+
+// UX-Audit Finanzen 29.11.2026: bei 320 px war „Organisation“ breiter als sein Fünftel und stieß an „Haushalt“.
+// Nur sehr schmale Handys: weniger Rand und 11 px (iOS-Tableisten nutzen 10 px), sonst unverändert.
+@media (max-width: 360px) {
+  .mobile-nav { padding-inline: 2px; }
+  .mobile-nav a { font-size: 11px; letter-spacing: -0.01em; }
+}

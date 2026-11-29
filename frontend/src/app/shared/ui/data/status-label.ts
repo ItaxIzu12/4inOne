@@ -32,6 +32,7 @@ const ICON: Record<StatusTone, IconName | null> = {
     :host {
       display: inline-flex; align-items: center; gap: 6px; min-height: 24px; max-width: 100%; padding: 2px 10px;
       border-radius: var(--radius-pill); font-size: var(--fs-meta); font-weight: var(--fw-semibold); line-height: 1.2;
+      flex: none; white-space: nowrap; /* UX-Audit 29.11.: „Bald erreicht“ brach in zwei Zeilen um */
       background: var(--surface-pressed); color: var(--text-secondary);
     }
     :host app-icon { width: 14px; height: 14px; flex: none; }

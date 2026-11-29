@@ -47,6 +47,9 @@
   align-items: center;
   gap: 12px;
 }
+.tab-label--short {
+  display: none;
+}
 .tabs button:hover {
   color: var(--text-link-hover);
 }
@@ -112,12 +115,21 @@
     border: 1px solid light-dark(#dcece3, #37443c);
     background: light-dark(#f7fcf9, #213629);
   }
-  // Fünf Reiter sollen auf 390 px ohne Scrollen passen (wie im Haushalt).
+  // UX-Audit 29.11.: Reiter dürfen nie unter ihre Textbreite schrumpfen (sonst lagen „Transaktionen“ und
+  // „Verträge & Abos“ übereinander) — darum „Verträge“ als Kurzform. Ab 414 px passen alle fünf; darunter ist die
+  // Leiste wischbar und der gewählte Reiter wird hineingescrollt (Kopf und Leiste bleiben wie in allen Bereichen).
   .tabs {
     gap: 0;
   }
+  .tab-label--full {
+    display: none;
+  }
+  .tab-label--short {
+    display: inline;
+  }
   .tabs button {
-    flex: 1 1 auto;
+    flex: 1 0 auto;
+    min-width: max-content;
     margin-bottom: 0;
     padding: 0 4px;
     border-bottom: 0;

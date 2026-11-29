@@ -5,6 +5,7 @@
   min-width: 0;
 }
 .limits {
+  container-type: inline-size;
   display: grid;
   gap: 16px;
   margin: 0;
@@ -179,6 +180,7 @@ app-finance-period {
   cursor: pointer;
 }
 .ov-privacy[aria-pressed='true'] {
+  border-color: var(--text-primary); // gedrückt: Fläche, Rand und Symbol — nicht nur Farbe
   background: var(--surface-pressed);
 }
 .ov-privacy app-icon {
@@ -212,10 +214,46 @@ app-finance-period {
     grid-template-areas: 'hero hero' 'figures trend' 'tx side';
   }
 }
-// Rechner: drei Spalten — die Kopfkarte bleibt die größte Fläche, daneben „Monat in Zahlen“
+// Rechner (UX-Audit 29.11.: bei 1440 px waren drei Spalten neben der Seitenleiste nur ~330 px breit — Listen
+// brachen um, Beträge überlagerten Prozente): zwei Spalten, rechts die schmalere Spalte für Zahlen und Anstehendes,
+// links Kopfkarte, Transaktionen und Entwicklung.
 @media (min-width: 1200px) {
+  .ov-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+    grid-template-areas: 'hero figures' 'tx side' 'trend side';
+  }
+}
+// Große Bildschirme: drei Spalten erst, wenn jede Spalte genug Platz hat
+@media (min-width: 1600px) {
   .ov-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas: 'hero hero figures' 'tx trend side';
+  }
+}
+
+// UX-Audit 29.11.: in schmalen Karten (320 px, Seitenspalte) überlagerte der Name die Beträge — dann untereinander.
+.limit__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 300px) {
+  .limits .limit {
+    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-areas: 'icon name' 'icon nums' 'icon track';
+  }
+  .limits .limit__nums {
+    text-align: left;
+  }
+}
+.goals-card .rows {
+  container-type: inline-size;
+}
+@container (max-width: 380px) {
+  .goal-mini__top {
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  .goal-mini__top small {
+    white-space: nowrap;
   }
 }
