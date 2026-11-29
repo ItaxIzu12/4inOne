@@ -53,7 +53,7 @@ export class FinanceOverviewTab {
   protected readonly guideSteps = computed<GuideStep[]>(() => {
     const st = this.ctx.startSteps();
     return [
-      { key: 'budgets', title: 'Monatsbudget festlegen', hint: 'Wie viel möchtest du im Monat höchstens ausgeben? Daraus wird „Noch verfügbar“.', done: st.budget },
+      { key: 'budgets', title: 'Monatsbudget festlegen', hint: 'Wie viel möchtest du im Monat höchstens ausgeben? Daraus berechnet sich „Im Budget übrig“.', done: st.budget },
       { key: 'transactions', title: 'Erste Ausgabe erfassen', hint: 'Betrag, Kategorie, fertig. Das Datum ist heute vorbelegt.', done: st.transaction,
         alt: { label: 'Oder Kontoauszug als CSV importieren', icon: 'upload' } },
       { key: 'goals', title: 'Sparziel anlegen', hint: 'Für etwas Bestimmtes sparen, z. B. eine Reise. Der Betrag wird vom Budget zurückgelegt.', done: st.goal, optional: true },

@@ -304,6 +304,9 @@ Fehlerformat: bestehendes DRF-Format mit deutschen Feldmeldungen. Drosselung: Su
 
 ## 8. Berechtigungen und Datenisolation
 
+Die Vertragsansicht und der Speicherdialog zeigen, wer die Vertragsdetails im Haushalt und wer den Betrag sehen kann.
+Der Anzeigemodus „Beträge ausblenden“ verbirgt auch die Finanzdiagramme und Fortschrittsbalken.
+
 | Regel | Umsetzung |
 |---|---|
 | Nur angemeldete Personen | `IsAuthenticated` (bestehend) |

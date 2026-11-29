@@ -11,10 +11,10 @@
         <p class="kpi__hint fin-hero__sub">für {{ monthLabel() }} · Gültig: {{ span(budget) }}</p>
       </div>
       <div class="kpi kpi--left fin-hero__main" [class.kpi--danger]="!!overBudget()">
-        <h2 id="budget-figure" class="kpi__label">{{ overBudget() ? 'Über dem Monatsbudget' : 'Noch verfügbar' }}</h2>
+        <h2 id="budget-figure" class="kpi__label">{{ overBudget() ? 'Über dem Monatsbudget' : 'Im Budget übrig' }}</h2>
         <p class="kpi__value fin-hero__value">{{ eur(overBudget() ?? s?.available) }}</p>
         <span
-          class="budget-bar"
+          data-finance-chart class="budget-bar"
           [class.is-over]="!!overBudget()"
           role="progressbar"
           aria-label="Monatsbudget verbraucht"
@@ -42,7 +42,7 @@
           @if (bookedSaved() > 0 || plannedSaved() > 0) {
             <div><dt>Sparbeiträge<app-term-hint term="Sparbeiträge" [text]="savingsHint" />@if (plannedSaved() > 0) {<small>davon {{ eur(plannedSaved()) }} eingeplant</small>}</dt><dd>− {{ eur(bookedSaved() + plannedSaved()) }}</dd></div>
           }
-          <div class="breakdown__total"><dt>{{ overBudget() ? 'Über dem Budget' : 'Verfügbar' }}</dt><dd>{{ eur(overBudget() ?? s?.available) }}</dd></div>
+          <div class="breakdown__total"><dt>{{ overBudget() ? 'Über dem Budget' : 'Im Budget übrig' }}</dt><dd>{{ eur(overBudget() ?? s?.available) }}</dd></div>
         </dl>
       </div>
     </div>
@@ -100,7 +100,7 @@
                   <b>{{ b.category.name }}</b>
                   <span class="budget-row__left" [class.is-bad]="b.left < 0">{{ b.left >= 0 ? eur(b.left) + ' verfügbar' : eur(-b.left) + ' über dem Budget' }}</span>
                 </span>
-                <span class="track" [class]="'track track--' + b.tone" aria-hidden="true"
+                <span data-finance-chart class="track" [class]="'track track--' + b.tone" aria-hidden="true"
                   ><span [style.width.%]="Math.min(100, share(b.spent, b.limit))"></span
                   >@if (b.planned) {<span class="track__planned" [style.width.%]="Math.max(0, Math.min(100 - share(b.spent, b.limit), share(b.planned, b.limit)))"></span>}</span
                 >

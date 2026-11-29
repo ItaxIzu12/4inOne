@@ -43,7 +43,7 @@
         @for (c of r.top; track c.name) {
           <li>
             <span class="review__row"><span>{{ c.name }}</span><b>{{ eur(c.amount) }}</b></span>
-            <span class="review__bar" aria-hidden="true"><span [style.width.%]="c.pct" [style.background]="categoryColor(c.id)"></span></span>
+            <span data-finance-chart class="review__bar" aria-hidden="true"><span [style.width.%]="c.pct" [style.background]="categoryColor(c.id)"></span></span>
           </li>
         }
       </ul>
@@ -92,7 +92,7 @@
   <div class="fin-hero__top">
     <div class="kpi fin-hero__main" [class.kpi--danger]="!!overBudget()">
       @if (s?.total !== null && s?.total !== undefined) {
-        <h2 id="hero-money-h" class="kpi__label">{{ overBudget() ? 'Über dem Monatsbudget' : 'Noch verfügbar im ' + monthLabel() }}</h2>
+        <h2 id="hero-money-h" class="kpi__label">{{ overBudget() ? 'Über dem Monatsbudget' : 'Im Budget übrig · ' + monthLabel() }}</h2>
         <p class="kpi__value fin-hero__value">{{ eur(overBudget() ?? s!.available) }}</p>
         <p class="kpi__hint fin-hero__sub">
           @if (overBudget()) {
@@ -115,7 +115,7 @@
             @if (bookedSaved() > 0 || plannedSaved() > 0) {
               <div><dt>Sparbeiträge<app-term-hint term="Sparbeiträge" [text]="savingsHint" /></dt><dd>− {{ eur(bookedSaved() + plannedSaved()) }}</dd></div>
             }
-            <div class="breakdown__total"><dt>{{ overBudget() ? 'Über dem Budget' : 'Noch verfügbar' }}</dt><dd>{{ eur(overBudget() ?? s!.available) }}</dd></div>
+            <div class="breakdown__total"><dt>{{ overBudget() ? 'Über dem Budget' : 'Im Budget übrig' }}</dt><dd>{{ eur(overBudget() ?? s!.available) }}</dd></div>
           </dl>
         </details>
       } @else {
@@ -139,13 +139,19 @@
       </div>
     </dl>
   </div>
-  <app-spend-curve class="fin-hero__curve" [curve]="curve()" [label]="'Ausgaben im ' + monthLabel()" [masked]="amountsHidden()" />
+  @if (amountsHidden()) {
+    <p class="muted">Beträge und Diagramme sind ausgeblendet.</p>
+  } @else {
+    <app-spend-curve class="fin-hero__curve" [curve]="curve()" [label]="'Ausgaben im ' + monthLabel()" />
+  }
 </section>
 
 @if (overview(); as o) {
   <!-- Monat in Zahlen | Entwicklung: nur Werte, die die Kopfkarte nicht schon zeigt (keine doppelten Kennzahlen) -->
   <app-finance-month-figures class="ov-figures" [o]="o" [monthLabel]="monthLabel()" />
-  <app-finance-trend class="ov-trend" [trend]="o.trend" />
+  @if (!amountsHidden()) {
+    <app-finance-trend class="ov-trend" [trend]="o.trend" />
+  }
 }
 
   <!-- Transaktionen nach Tagen gruppiert, wie im Kontoauszug einer Banking-App -->
@@ -211,7 +217,7 @@
               <span class="limit__icon" aria-hidden="true"><app-icon [name]="categoryIcon(b.category.name)" /></span>
               <span class="limit__name">{{ b.category.name }}</span>
               <span class="limit__nums">{{ eur(b.spent) }}@if (b.planned) { + {{ eur(b.planned) }} geplant} / {{ eur(b.limit) }}<small>{{ b.left >= 0 ? eur(b.left) + ' verfügbar' : eur(-b.left) + ' darüber' }}</small></span>
-              <span class="track" [class]="'track track--' + b.tone" role="img" [attr.aria-label]="b.category.name + ': ' + b.pct + ' %'"><span [style.width.%]="Math.min(100, b.pct)"></span></span>
+              <span data-finance-chart class="track" [class]="'track track--' + b.tone" role="img" [attr.aria-label]="b.category.name + ': ' + b.pct + ' %'"><span [style.width.%]="Math.min(100, b.pct)"></span></span>
             </li>
           }
         </ul>
@@ -233,7 +239,7 @@
               <span class="tile tile--goal" aria-hidden="true"><app-icon [name]="goalIcon(goal.title)" /></span>
               <span class="goal-mini__main">
                 <span class="goal-mini__top"><b>{{ goal.title }}</b><small>{{ eur(goal.current_amount) }} / {{ eur(goal.target_amount) }}</small></span>
-                <span class="track"><span [style.width.%]="goalPercent(goal)"></span></span>
+                <span data-finance-chart class="track"><span [style.width.%]="goalPercent(goal)"></span></span>
               </span>
               <span class="pct">{{ goalPercent(goal) }} %</span>
               <app-icon class="chev" name="arrow" aria-hidden="true" />

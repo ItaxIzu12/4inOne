@@ -9,6 +9,7 @@ import { Card } from '../../../shared/ui/data/card';
 import { Metric } from '../../../shared/ui/data/metric';
 import { SearchField } from '../../../shared/ui/data/search-field';
 import { SegmentOption, Segmented } from '../../../shared/ui/data/segmented';
+import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
 import { StateBlock } from '../../../shared/ui/data/state-block';
 import { StatusLabel, StatusTone } from '../../../shared/ui/data/status-label';
 import { formatMoneyInput, normalizeMoneyInput } from '../../../shared/ui/currency/money-input';
@@ -57,7 +58,7 @@ interface Draft {
 @Component({
   selector: 'app-finance-contracts-tab',
   standalone: true,
-  imports: [Card, Metric, SearchField, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, RouterLink, AppIcon],
+  imports: [Card, Metric, SearchField, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, RouterLink, AppIcon, ScopeNote],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './finance-contracts-tab.html',
   styleUrl: './finance-contracts-tab.scss',

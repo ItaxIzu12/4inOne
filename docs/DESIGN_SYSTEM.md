@@ -210,7 +210,8 @@ Reiter `features/finance/contracts/finance-contracts-tab.*` aus den Daten-Bauste
 Zweitzeile, Zahlungen eines Vertrags auf `--surface-sunken` abgesetzt statt als Karte in der Karte; übersprungene und
 stornierte Zahlungen grau und durchgestrichen, immer mit Statuswort. Am Handy alles einspaltig, Knöpfe der Zahlungen
 in voller Breite unter der Zeile; ohne Querscrollen ab 320 px (`e2e/finance-contracts.spec.ts`).
-„Vertrag hinzufügen“ ist die Hauptaktion im Seitenkopf und auf dem Handy der schwebende Knopf. Keine neuen Tokens.
+„Vertrag hinzufügen“ ist die Hauptaktion im Seitenkopf und auf dem Handy der schwebende Knopf. `app-scope-note`
+zeigt die Sichtbarkeit je Vertrag und direkt vor dem Speichern. Keine neuen Tokens.
 
 ### Finanzen › Budgets mit eigenem Zeitraum (28.11.2026)
 
@@ -236,9 +237,8 @@ Keine neuen Tokens.
 Budgetwarnungen) aus den Daten-Bausteinen. Das „Bento“ des Auftrags ist hier ein **Raster mit fester Lesereihenfolge
 und echtem Inhalt** (Kopfkarte → Monat in Zahlen | Entwicklung → Transaktionen | Anstehendes, Budgets, Sparziele) —
 keine beliebige Kachelwand (AGENTS § 6). Jede Kennzahl steht genau einmal: Einnahmen/Ausgaben/Gespart in der
-Kopfkarte, Überschuss/Sparquote/Reserviertes/Unverplantes in „Monat in Zahlen“. Das Säulendiagramm beantwortet eine
-Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden“ ersetzt Beträge durch „••• €“ statt sie
-zu verwischen (Bildschirmleser lesen sonst weiter vor). Ausbau 29.11.2026: Raster `.ov-grid` mit `grid-template-areas`
+Kopfkarte, Überschuss, Sparquote, Reserviertes und „Vom Einkommen nach Planung übrig“ in „Monat in Zahlen“. Das Säulendiagramm beantwortet eine
+Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden“ maskiert Geldbeträge und blendet Finanzkurven, Säulen und Fortschrittsbalken samt ihren Diagrammbeschreibungen aus. Die Monatsnavigation bleibt bedienbar. Ausbau 29.11.2026: Raster `.ov-grid` mit `grid-template-areas`
 (3/2/1 Spalten), Karten reagieren mit Container-Queries auf ihre eigene Breite statt auf das Fenster. Keine neuen Tokens.
 
 ### Referenz und Migrationsstand

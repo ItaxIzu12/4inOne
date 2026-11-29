@@ -137,3 +137,13 @@
   width: 1em;
   height: 1em;
 }
+
+/* Anzeigemodus: relative Werte bleiben auch als Kurven, Balken und Diagrammtexte verborgen. */
+.finance-page.finance-amounts-hidden [data-finance-chart] {
+  display: none;
+}
+
+.finance-page.finance-amounts-hidden .year__bars .bar {
+  min-block-size: var(--control-height);
+  align-items: center;
+}

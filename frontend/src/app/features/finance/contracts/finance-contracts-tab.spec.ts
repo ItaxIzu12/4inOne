@@ -78,6 +78,20 @@ describe('Verträge & Abos', () => {
     expect(url.hash).toBe('#haushalt-vertrag-demo-contract-1');
   });
 
+  it('erklärt am Vertrag und im Dialog, wer den Betrag sehen kann', () => {
+    const otherContract = { ...contract, id: 2, name: 'Internet', cost: null, cost_visible: false };
+    const { element, fixture, tab } = setup([contract, otherContract]);
+    const scopes = Array.from(element.querySelectorAll('.ct-item app-scope-note'));
+    expect(scopes[0].textContent).toContain('Betrag nur für dich sichtbar');
+    expect(scopes[1].textContent).toContain('Betrag für dich ausgeblendet');
+
+    tab.edit(otherContract);
+    fixture.detectChanges();
+    const notice = element.querySelector('[role="dialog"] app-scope-note');
+    expect(notice?.textContent).toContain('Erwachsene in deinem Haushalt sehen die Vertragsdetails.');
+    expect(notice?.textContent).toContain('Der Betrag ist für dich ausgeblendet.');
+  });
+
   it('erklärt ungültige Vertragsdaten vor dem Speichern', () => {
     const { tab, household } = setup();
     tab.edit(null);

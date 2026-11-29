@@ -61,18 +61,18 @@ interface Draft {
                 </div>
                 <app-status-label [text]="f.finished && f.state !== 'over' ? 'Abgeschlossen im Rahmen' : state(b).text" [tone]="f.finished && f.state !== 'over' ? 'success' : state(b).tone" />
               </div>
-              <app-progress-meter [value]="+f.spent" [planned]="+f.planned" [max]="+b.amount" [label]="'Budget ' + b.title"
+              <app-progress-meter data-finance-chart [value]="+f.spent" [planned]="+f.planned" [max]="+b.amount" [label]="'Budget ' + b.title"
                 [valueText]="euro(f.spent) + ' von ' + euro(b.amount) + ' verbraucht' + (+f.planned > 0 ? ', ' + euro(f.planned) + ' geplant' : '')" />
               <p class="pb__figures num">
                 <strong>{{ +f.remaining >= 0 ? euro(f.remaining) + ' übrig' : euro(abs(f.remaining)) + ' darüber' }}</strong>
                 <span>{{ euro(f.spent) }} verbraucht@if (+f.planned > 0) { · {{ euro(f.planned) }} geplant }@if (+f.refunds > 0) { · {{ euro(f.refunds) }} erstattet } · von {{ euro(b.amount) }}</span>
               </p>
               <div class="pb__actions">
-                <button type="button" class="pb__btn" (click)="toggle(b)" [attr.aria-expanded]="openId() === b.id" [attr.aria-controls]="'pb-detail-' + b.id">{{ openId() === b.id ? 'Verlauf ausblenden' : 'Verlauf' }}</button>
+                <button data-finance-chart type="button" class="pb__btn" (click)="toggle(b)" [attr.aria-expanded]="openId() === b.id" [attr.aria-controls]="'pb-detail-' + b.id">{{ openId() === b.id ? 'Verlauf ausblenden' : 'Verlauf' }}</button>
                 <button type="button" class="pb__btn" (click)="edit(b)" [attr.aria-label]="b.title + ' bearbeiten'">Bearbeiten</button>
               </div>
               @if (openId() === b.id) {
-                <div class="pb__detail" [id]="'pb-detail-' + b.id">
+                <div data-finance-chart class="pb__detail" [id]="'pb-detail-' + b.id">
                   @if (curve(); as c) {
                     <div class="pb__chartwrap">
                     <svg class="pb__chart" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" [attr.aria-label]="c.summary">

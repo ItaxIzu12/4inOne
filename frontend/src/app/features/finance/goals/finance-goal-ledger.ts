@@ -48,7 +48,7 @@ const STATUS: Record<SavingsGoal['status'], { text: string; tone: StatusTone }> 
             <app-metric label="Gespart" [value]="euro(g.current_amount)" [caption]="'von ' + euro(g.target_amount) + (+r.missing > 0 ? ' · noch ' + euro(r.missing) : ' · Ziel erreicht')" tone="area" />
             <app-status-label [text]="status(g).text" [tone]="status(g).tone" />
           </div>
-          <app-progress-meter [value]="+g.current_amount" [max]="+g.target_amount" [label]="'Sparziel ' + g.title" [valueText]="euro(g.current_amount) + ' von ' + euro(g.target_amount) + ' gespart'" />
+          <app-progress-meter data-finance-chart [value]="+g.current_amount" [max]="+g.target_amount" [label]="'Sparziel ' + g.title" [valueText]="euro(g.current_amount) + ' von ' + euro(g.target_amount) + ' gespart'" />
           <dl class="gl__rates">
             <div><dt>Geplante Monatsrate</dt><dd class="num">{{ g.monthly_amount ? euro(g.monthly_amount) + ' / Monat' : 'keine' }}</dd></div>
             <div><dt>Benötigt pro Monat</dt><dd class="num">{{ r.required_monthly ? euro(r.required_monthly) + ' / Monat' : (g.target_date ? '—' : 'ohne Zieltermin') }}</dd></div>

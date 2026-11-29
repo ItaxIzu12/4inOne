@@ -47,6 +47,9 @@
               </div>
               <app-status-label [text]="status(c).text" [tone]="status(c).tone" />
             </div>
+            <app-scope-note class="ct-scope" scope="shared">
+              Für Erwachsene im Haushalt sichtbar · {{ c.cost_visible === false ? 'Betrag für dich ausgeblendet' : 'Betrag nur für dich sichtbar' }}
+            </app-scope-note>
             <dl class="ct-facts">
               <div><dt>Kosten</dt><dd><span class="num">{{ costText(c) }}</span>@if (normalizedText(c)) {<small>{{ normalizedText(c) }}</small>}</dd></div>
               <div><dt>Laufzeit</dt><dd>@if (c.start_date) {seit {{ date(c.start_date) }}}@if (c.start_date && c.end_date) { · }@if (c.end_date) {bis {{ date(c.end_date) }}}@if (!c.start_date && !c.end_date) {nicht eingetragen}<small>{{ c.auto_renewal ? 'verlängert sich automatisch' : 'endet ohne Verlängerung' }}</small></dd></div>
@@ -121,8 +124,15 @@
     </div>
     <label class="ct-check"><input type="checkbox" [checked]="draft().reminder" (change)="patch('reminder', $any($event.target).checked)" /> Kündigungserinnerung im Kalender (Organisation)</label>
     @if (errors()['reminder']) { <p class="ct-error" role="alert">{{ errors()['reminder'] }}</p> }
-    <p class="ct-hint">Gespeichert im Haushaltsordner — sichtbar für alle Erwachsenen im Haushalt, den Betrag siehst nur du. Änderungen wirken auf noch nicht bestätigte Zahlungen; bestätigte Transaktionen bleiben unverändert.</p>
+    @if (editing()) {
+      <p class="ct-hint">Änderungen wirken auf offene Zahlungen. Bestätigte Transaktionen bleiben erhalten.</p>
+    }
     @if (errors()['form']) { <p class="ct-error" role="alert">{{ errors()['form'] }}</p> }
+    <app-scope-note class="ct-scope" scope="shared">
+      <strong>Sichtbarkeit im Haushaltsordner</strong><br />
+      Erwachsene in deinem Haushalt sehen die Vertragsdetails.
+      {{ editing()?.cost_visible === false ? 'Der Betrag ist für dich ausgeblendet.' : 'Den Betrag siehst nur du.' }}
+    </app-scope-note>
     <div class="ct-form__foot">
       @if (editing()) { <button type="button" class="ct-btn ct-btn--danger" [disabled]="busy()" (click)="remove()">Löschen</button> }
       <span class="ct-spacer"></span>

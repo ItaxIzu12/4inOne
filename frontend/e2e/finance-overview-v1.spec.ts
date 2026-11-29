@@ -39,9 +39,9 @@ test('Finanzen startet dunkel und respektiert die gewählte Systemdarstellung', 
   await expect(budgetCard).toHaveCSS('background-image', 'none');
 });
 
-test('zeigt Überschuss, Sparquote, Reserviertes, Unverplantes, Entwicklung und Anstehendes ohne Kontostand', async ({ page }) => {
+test('zeigt Überschuss, Sparquote, Reserviertes, Rest vom Einkommen, Entwicklung und Anstehendes ohne Kontostand', async ({ page }) => {
   await setup(page);
-  for (const label of ['Überschuss', 'Sparquote', 'Für Sparziele reserviert', 'Unverplant']) await expect(figure(page, label)).toBeVisible();
+  for (const label of ['Überschuss', 'Sparquote', 'Für Sparziele reserviert', 'Vom Einkommen nach Planung übrig']) await expect(figure(page, label)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Einnahmen und Ausgaben' })).toBeVisible();
   await expect(page.locator('app-finance-trend table tbody tr')).toHaveCount(6);
   await expect(page.getByRole('heading', { name: 'Anstehende Zahlungen' })).toBeVisible();
@@ -59,20 +59,50 @@ test('Überschuss aktualisiert sich nach einer neuen Ausgabe', async ({ page }) 
   await expect.poll(async () => euro(await figure(page, 'Überschuss').textContent())).toBeCloseTo(before - 25, 2);
 });
 
-test('Beträge ausblenden: nirgends ein Betrag, bleibt nach dem Neuladen, lässt sich zurücknehmen', async ({ page }) => {
+test('Beträge, Kurven und Balken lassen sich reiterübergreifend aus- und einblenden', async ({ page }) => {
   await setup(page);
-  await page.getByRole('button', { name: 'Beträge ausblenden' }).click();
-  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toHaveAttribute('aria-pressed', 'true');
+  const toggle = page.getByRole('button', { name: 'Beträge ausblenden' });
+  const chart = page.locator('main app-spend-curve');
+  const trend = page.locator('main app-finance-trend');
+  const visibleCharts = page.locator('main [data-finance-chart]:visible');
   const leaks = async () => (await page.locator('main').innerText()).match(/\d[\d.]*(,\d{1,2})?\s?€/g) ?? [];
+
+  await expect(chart).toBeVisible();
+  await expect(trend).toBeVisible();
+  await expect(visibleCharts.first()).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(chart).toHaveCount(0);
+  await expect(trend).toHaveCount(0);
+  await expect(visibleCharts).toHaveCount(0);
   expect(await leaks()).toEqual([]);
+
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(chart).toHaveCount(0);
   expect(await leaks()).toEqual([]);
+
   await page.getByRole('tab', { name: 'Transaktionen' }).click();
+  await page.locator('.tx-switch').getByRole('button', { name: 'Ausgaben', exact: true }).click();
+  await expect(page.locator('main .donut-wrap')).toBeAttached();
+  await expect(visibleCharts).toHaveCount(0);
   expect(await leaks()).toEqual([]);
+
+  await page.getByRole('tab', { name: 'Budgets' }).click();
+  await expect(page.getByRole('button', { name: 'Budgets je Monat' })).toBeVisible();
+  await expect(visibleCharts).toHaveCount(0);
+  expect(await leaks()).toEqual([]);
+
+  await page.getByRole('tab', { name: 'Sparziele' }).click();
+  await expect(page.locator('app-finance-goal-ledger')).toBeVisible();
+  await expect(visibleCharts).toHaveCount(0);
+
   await page.getByRole('tab', { name: 'Übersicht' }).click();
-  await page.getByRole('button', { name: 'Beträge ausblenden' }).click();
-  await expect(page.getByRole('button', { name: 'Beträge ausblenden' })).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(chart).toBeVisible();
+  await expect(trend).toBeVisible();
+  await expect(visibleCharts.first()).toBeVisible();
   await expect.poll(async () => (await leaks()).length).toBeGreaterThan(0);
 });
 
@@ -83,7 +113,7 @@ for (const mode of ['light', 'dark'] as const) {
       await setup(page, mode);
       await axe(page);
 
-      const hint = page.getByRole('button', { name: /Was bedeutet „Unverplant“/ });
+      const hint = page.getByRole('button', { name: /Was bedeutet „Vom Einkommen nach Planung übrig“/ });
       await hint.evaluate((button) => button.scrollIntoView({ block: 'center' }));
       if (width === 1440) {
         await hint.hover();

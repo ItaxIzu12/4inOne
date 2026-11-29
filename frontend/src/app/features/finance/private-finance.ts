@@ -258,6 +258,7 @@ export class PrivateFinance {
     this.band().map((seg) => `${seg.label} ${this.money(seg.amount.toFixed(2))}`).join(', '),
   );
   protected readonly Math = Math;
+  protected readonly amountsHidden = amountsHidden;
 
   // ---------- Reiter: Kennzahlen und Diagramme (finance-tabs.ts) ----------
   readonly prevMonth = computed(() => shiftYm(this.month(), -1));

@@ -30,7 +30,7 @@
           <span class="tile tile--goal" aria-hidden="true"><app-icon [name]="goalIcon(goal.title)" /></span>
           <span class="goal__name"><b>{{ goal.title }}</b><small>{{ goalStatus[goal.status] }}{{ goal.status === 'ACTIVE' && goalOnTrack(goal) ? ' · im Plan' : '' }}</small><app-link-hints [items]="goalLinks()[goal.id]" /></span>
           <span class="goal__pct">{{ goalPercent(goal) }} %</span>
-          <span class="goal__progress"><span class="track"><span [style.width.%]="goalPercent(goal)"></span></span></span>
+          <span data-finance-chart class="goal__progress"><span class="track"><span [style.width.%]="goalPercent(goal)"></span></span></span>
           <span class="goal__amounts"><b>{{ eur(goal.current_amount) }}</b> von {{ eur(goal.target_amount) }}</span>
           <span class="goal__foot">
             <span class="goal__date"><app-icon name="calendar" aria-hidden="true" />Ziel {{ shortMonthYear(goal.target_date) }}</span>
