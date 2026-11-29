@@ -85,6 +85,9 @@ export class FinancePeriodView {
   readonly monthSummary = signal<FinanceSummary | null>(null);
   /** Zeitraum in Zahlen (summary/range/): Überschuss, Sparquote, Geplantes — für Tag, Woche, eigenen Zeitraum. */
   readonly rangeFigures = signal<FinanceRangeFigures | null>(null);
+  /** Laden von „Zeitraum in Zahlen“ fehlgeschlagen — sichtbar mit „Erneut versuchen“, nie stilles Verschwinden. */
+  readonly rangeFiguresFailed = signal(false);
+  private readonly rangeRetry = signal(0);
 
   readonly rangeIssue = computed(() => (this.period() === 'custom' ? customRangeError(this.range()) : null));
   readonly rangeError = computed(() => this.rangeIssue()?.message ?? null);
@@ -162,15 +165,19 @@ export class FinancePeriodView {
     effect(() => {
       const range = this.current();
       this.version();
+      this.rangeRetry();
       if (this.period() === 'month' || this.rangeError()) {
-        untracked(() => this.rangeFigures.set(null));
+        untracked(() => { this.rangeFigures.set(null); this.rangeFiguresFailed.set(false); });
         return;
       }
       untracked(() =>
         this.api
           .rangeSummary(range.from, range.to)
-          .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy))
-          .subscribe((figures) => this.rangeFigures.set(figures)),
+          .pipe(catchError(() => of(undefined)), takeUntilDestroyed(this.destroy))
+          .subscribe((figures) => {
+            this.rangeFiguresFailed.set(figures === undefined);
+            this.rangeFigures.set(figures ?? null);
+          }),
       );
     });
     // „Monat im Blick“ gehört zum Monat des gewählten Tags.
@@ -226,5 +233,8 @@ export class FinancePeriodView {
   }
   shortDate(iso: string): string {
     return new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  retryRangeFigures() {
+    this.rangeRetry.update((n) => n + 1);
   }
 }

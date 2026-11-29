@@ -10,8 +10,7 @@ import { FinanceTransaction } from '../data/private-finance-api.service';
 import { todayIso } from '../shared/finance-periods';
 import { FinanceDateNav } from '../shared/finance-date-nav';
 import { dayLabel as weekdayLabel } from '../shared/finance-overview';
-import { axis, categoryIcon, categorySlices, dayLabel, donut, expenseSplit, fixedKey, monthTotalUntil, monthlyBars, recurringItems } from '../shared/finance-tabs';
-import { of } from 'rxjs';
+import { axis, categorySlices, donut, expenseSplit, fixedKey, monthTotalUntil, monthlyBars, recurringItems } from '../shared/finance-tabs';
 import { FINANCE_CONTEXT, ListRow, TRANSACTION_KINDS } from '../finance-context';
 
 /** Finanzen › Transaktionen: Alle/Ausgaben/Einnahmen/Geplant, Kennzahlen, Fixkosten und die vollständige Liste.

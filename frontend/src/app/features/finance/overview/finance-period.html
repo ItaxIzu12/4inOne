@@ -66,6 +66,11 @@
 
       @if (rangeFigures(); as rf) {
         <app-finance-range-figures class="range-figures" [f]="rf" [scope]="scope()" />
+      } @else if (rangeFiguresFailed()) {
+        <p class="range-figures range-figures--error" role="alert">
+          „Zeitraum in Zahlen“ konnte nicht geladen werden.
+          <button type="button" class="link" (click)="retryRangeFigures()">Erneut versuchen</button>
+        </p>
       }
 
       <div class="grid" [class.grid--single]="period() !== 'week' || !top().length">

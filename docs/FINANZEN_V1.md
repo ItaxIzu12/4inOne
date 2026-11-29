@@ -447,7 +447,9 @@ Kurzfassung; Einträge in `docs/DECISIONS.md` (D21–D26).
 2e. ✅ **29.11.2026 — Connection Engine:** Finanzen hängt sich freiwillig und transparent an Reisen, Haushalt und
    Organisation (docs/CONNECTION_ENGINE.md § „Finance V1“). Migration `connections 0007_finance_v1_object_types`
    (nur Auswahl/Constraints). Tests: `connections/tests/test_finance_integration.py` plus Matrix und Registry-Vertrag.
-3. M2 + Regeln, Vorkommen, Buchen/Aussetzen; Vertragsbezug.
-4. M3/M4 Sparbuch mit Entnahmen.
-5. M5 Belege.
-6. Oberflächen nach Design-Freigabe (Übersicht, Erfassen, anstehende Zahlungen, Sparverlauf).
+3. ✅ M2 + Regeln, Vorkommen, Buchen/Aussetzen; Vertragsbezug — umgesetzt in Schritt 2/2a.
+4. ✅ M3/M4 Sparbuch mit Entnahmen — umgesetzt in Schritt 2c.
+5. ✅ M5 Belege — umgesetzt in Schritt 2.
+6. ✅ Oberflächen (Übersicht, Erfassen, anstehende Zahlungen, Sparverlauf) — Schritte 2–2d, UX-Audit 29.11.2026.
+7. ✅ **29.11.2026 — Abschlussprüfung:** `docs/audits/FINANZEN_V1_ABSCHLUSS_2026-11-29.md` (Migration 0027 auf
+   PostgreSQL mit Altdaten repariert, N+1 behoben, fehlende Tests ergänzt, toter Code entfernt).

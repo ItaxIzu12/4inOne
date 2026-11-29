@@ -320,6 +320,9 @@ Datensatz verschwindet. Bestehende Mechanismen, keine neuen Tabellen:
 damit sind Zyklen ausgeschlossen (Kalender → Finanzen → Kalender gibt es nicht). Eine Zahlung wird nur über
 „Bestätigen“ in Finanzen gebucht (eine Buchung je Regel und Tag, DB-Constraint).
 
+**Abfragen:** die verknüpften Reisekosten aller Reisen eines Monats entstehen in zwei Abfragen
+(`auto_links.linked_trip_spending_map`), nie je Reise; `finanzen/tests/test_query_counts_v1.py` sichert das.
+
 **Keine Doppelzählung.** Eine mit der Reise verknüpfte Ausgabe ist Wirklichkeit und mindert den Planwert der Reise;
 mehrfaches Verknüpfen desselben Paars verhindert die bestehende Eindeutigkeit (beide Richtungen). Erstattungen
 mindern die Reisekosten (FCS § 6.5). Es zählen nur eigene Transaktionen in Euro — die Ausgaben einer anderen

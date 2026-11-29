@@ -792,7 +792,9 @@ class PrivateSummaryView(PrivateMixin, APIView):
                                         'color':c['category__color'] or UNCATEGORISED_COLOR,'amount':money(c['amount'])} for c in categories],
                          'savings_target':money(total['target']),'savings_current':money(total['current']),
                          'has_data':bool(budget or rows.exists() or goals.exists()),
-                         'recent':PrivateTransactionSerializer(rows[:5],many=True,context={'request':request}).data,
+                         # Belegzahl als Annotation statt einer Abfrage je Zeile (Abschlussprüfung 29.11.2026)
+                         'recent':PrivateTransactionSerializer(rows.select_related('category').annotate(attachment_total=Count('attachments'))[:5],
+                                                               many=True,context={'request':request}).data,
                          'overview':self._overview(request.user, start, end, figures)})
 
     @staticmethod

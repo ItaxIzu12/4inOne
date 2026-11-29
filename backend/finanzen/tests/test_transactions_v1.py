@@ -309,6 +309,38 @@ def test_receipts_upload_list_download_delete_and_privacy(people):
     assert FinanceAttachment.objects.filter(transaction=tx).count() == 1
 
 
+def test_account_deletion_removes_receipt_files_but_keeps_other_peoples(people, django_capture_on_commit_callbacks):
+    """Datenlöschung (Abschlussprüfung 29.11.2026): Konto löschen entfernt Belege samt Datei aus der privaten
+    Ablage — erst nach dem Commit, und nur die eigenen."""
+    from pathlib import Path
+
+    mine = _tx(people['anna'], '12.00', category=people['food'])
+    theirs = _tx(people['ben'], '8.00')
+    own = people['a'].post(f'{BASE}transactions/{mine.pk}/belege/', {'file': SimpleUploadedFile('bon.pdf', PDF)}, format='multipart')
+    other = people['b'].post(f'{BASE}transactions/{theirs.pk}/belege/', {'file': SimpleUploadedFile('b.pdf', PDF)}, format='multipart')
+    assert own.status_code == 201 and other.status_code == 201
+    own_path = Path(FinanceAttachment.objects.get(pk=own.data['id']).file.path)
+    other_path = Path(FinanceAttachment.objects.get(pk=other.data['id']).file.path)
+    assert own_path.exists() and other_path.exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        people['anna'].delete()
+    assert not own_path.exists() and not FinanceAttachment.objects.filter(owner_id=mine.owner_id).exists()
+    assert other_path.exists() and FinanceAttachment.objects.filter(pk=other.data['id']).exists()
+
+
+def test_the_database_itself_refuses_a_second_booking_of_the_same_occurrence(people):
+    """Idempotenz auch ohne API (parallel gesendet, Abschlussprüfung 29.11.2026): Constraint je Regel und Tag."""
+    from django.db import IntegrityError, transaction as db_transaction
+
+    rule = PaymentRule.objects.create(owner=people['anna'], title='Miete', amount=Decimal('800'), anchor_date=date(2026, 12, 1))
+    _ = Transaction.objects.create(owner=people['anna'], type='EXPENSE', amount=Decimal('800'), datum=date(2026, 12, 1),
+                                   rule=rule, occurrence_date=date(2026, 12, 1))
+    with pytest.raises(IntegrityError), db_transaction.atomic():
+        Transaction.objects.create(owner=people['anna'], type='EXPENSE', amount=Decimal('800'), datum=date(2026, 12, 2),
+                                   rule=rule, occurrence_date=date(2026, 12, 1))
+    assert Transaction.objects.filter(rule=rule).count() == 1
+
+
 def test_at_most_five_receipts_per_transaction(people):
     tx = _tx(people['anna'], '12.00', category=people['food'])
     url = f'{BASE}transactions/{tx.pk}/belege/'

@@ -5,7 +5,7 @@ import { Modal } from '../../../shared/ui/modal/modal';
 import { TermHint } from '../../../shared/ui/term-hint/term-hint';
 import { winningBudget } from '../data/private-finance-api.service';
 import { FinanceDateNav } from '../shared/finance-date-nav';
-import { categoryBudgetStatus, categoryIcon } from '../shared/finance-tabs';
+import { categoryBudgetStatus } from '../shared/finance-tabs';
 import { BudgetYearOverview } from './budget-timeline';
 import { BudgetYearCard } from './budget-year-card';
 import { FINANCE_CONTEXT, TransactionKind } from '../finance-context';

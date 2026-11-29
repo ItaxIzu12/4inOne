@@ -429,13 +429,16 @@ def trip_planned(user, start: date, end: date, month_rows) -> list[dict]:
         return []
     booked = {(note or '').strip().casefold() for note in month_rows.filter(type='EXPENSE').values_list('description', flat=True)}
     items = []
+    spending = None  # erst bei Bedarf, dann für alle Reisen in zwei Abfragen
     for trip in _visible_sources(user, AutoKind.TRIP_FINANCE, set(links)).values():
         if trip_finance_problem(trip, user) or trip.title.strip().casefold() in booked:
             continue
         if start <= trip.start_date < end:
             # Finance V1: mit der Reise verknüpfte Ausgaben (minus Erstattungen) sind schon Wirklichkeit — geplant bleibt
             # nur der Rest des Budgets, nie doppelt (FCS § 6.5 Nr. 3).
-            remaining = trip.budget_amount - linked_trip_spending(user, trip.pk)
+            if spending is None:
+                spending = linked_trip_spending_map(user, list(links))
+            remaining = trip.budget_amount - spending.get(trip.pk, 0)
             if remaining > 0:
                 items.append({'kind': 'TRIP', 'key': f'trip:{trip.pk}', 'id': None, 'source_id': trip.pk,
                               'title': trip.title.strip(), 'category': None, 'amount': remaining, 'date': trip.start_date})
@@ -444,6 +447,11 @@ def trip_planned(user, start: date, end: date, month_rows) -> list[dict]:
 
 def linked_trip_spending(user, trip_id: int):
     """Summe der eigenen, nicht gelöschten Transaktionen, die mit der Reise verknüpft sind: Ausgaben − Erstattungen."""
+    return linked_trip_spending_map(user, [trip_id]).get(trip_id, 0)
+
+
+def linked_trip_spending_map(user, trip_ids: list[int]) -> dict:
+    """Wie linked_trip_spending, aber für viele Reisen in zwei Abfragen (keine Abfrage je Reise): {Reise-ID: Summe ≥ 0}."""
     from decimal import Decimal
 
     from django.db.models import Q
@@ -451,14 +459,21 @@ def linked_trip_spending(user, trip_id: int):
     from connections.models import Connection
     from finanzen.models import Transaction
 
-    ids = set()
-    for c in Connection.objects.filter(Q(source_type=ObjectType.TRIP, source_id=trip_id, target_type=ObjectType.TRANSACTION)
-                                       | Q(target_type=ObjectType.TRIP, target_id=trip_id, source_type=ObjectType.TRANSACTION)):
-        ids.add(c.target_id if c.target_type == ObjectType.TRANSACTION else c.source_id)
-    total = Decimal('0')
-    for tx in Transaction.objects.filter(owner=user, pk__in=ids, currency='EUR', type__in=('EXPENSE', 'REFUND')):
-        total += tx.amount if tx.type == 'EXPENSE' else -tx.amount
-    return max(total, Decimal('0'))
+    if not trip_ids:
+        return {}
+    by_tx: dict[int, set[int]] = {}
+    for c in Connection.objects.filter(Q(source_type=ObjectType.TRIP, source_id__in=trip_ids, target_type=ObjectType.TRANSACTION)
+                                       | Q(target_type=ObjectType.TRIP, target_id__in=trip_ids, source_type=ObjectType.TRANSACTION)
+                                       ).values_list('source_type', 'source_id', 'target_id'):
+        source_type, source_id, target_id = c
+        trip, tx = (source_id, target_id) if source_type == ObjectType.TRIP else (target_id, source_id)
+        by_tx.setdefault(tx, set()).add(trip)
+    totals = {trip: Decimal('0') for trip in trip_ids}
+    for tx_id, kind, amount in Transaction.objects.filter(owner=user, pk__in=by_tx, currency='EUR', type__in=('EXPENSE', 'REFUND')
+                                                          ).values_list('pk', 'type', 'amount'):
+        for trip in by_tx[tx_id]:
+            totals[trip] += amount if kind == 'EXPENSE' else -amount
+    return {trip: max(total, Decimal('0')) for trip, total in totals.items()}
 
 
 @dataclass

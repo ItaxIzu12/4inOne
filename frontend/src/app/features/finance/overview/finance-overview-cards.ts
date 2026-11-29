@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Card } from '../../../shared/ui/data/card';
 import { Metric } from '../../../shared/ui/data/metric';
-import { StatusLabel, StatusTone } from '../../../shared/ui/data/status-label';
+import { StatusLabel } from '../../../shared/ui/data/status-label';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { TermHint } from '../../../shared/ui/term-hint/term-hint';
 import { amountsHidden } from '../data/amount-privacy';

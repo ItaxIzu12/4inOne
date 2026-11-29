@@ -114,3 +114,38 @@ for (const mode of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('Fehlerzustand: schlägt „Zeitraum in Zahlen“ fehl, steht eine Meldung mit „Erneut versuchen“ da', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/api/v1/auth/csrf/', (r) => r.fulfill({ json: { csrfToken: 'test' } }));
+  await page.route('**/api/v1/auth/refresh/', (r) => r.fulfill({ json: { access: 'test', user: { name: 'Mira', email: 'mira@example.com' } } }));
+  await page.route('**/api/v1/onboarding/profile/', (r) => r.fulfill({ json: { needs_onboarding: false, completed: true } }));
+  await page.route('**/api/v1/organisation/today/**', (r) => r.fulfill({ json: { items: [], event_count: 0 } }));
+  let failRange = true;
+  await page.route('**/api/v1/finanzen/private/**', (r) => {
+    const url = new URL(r.request().url());
+    if (url.pathname.endsWith('/summary/range/')) {
+      if (failRange) return r.fulfill({ status: 500, json: {} });
+      return r.fulfill({ json: { from: url.searchParams.get('from'), to: url.searchParams.get('to'), currency: 'EUR', income: '0.00', actual_expenses: '12.00',
+        refunds: '0.00', surplus: '-12.00', saved_actual: '0.00', savings_rate: null, planned: '0.00', planned_items: [] } });
+    }
+    if (url.pathname.endsWith('/summary/')) {
+      const month = url.searchParams.get('month');
+      return r.fulfill({ json: { month, currency: 'EUR', budget: '1000.00', total: '1000.00', saved: '0.00', available: '988.00', income: '0.00',
+        expenses: '12.00', savings_target: '0.00', savings_current: '0.00', has_data: true, categories: [], recent: [] } });
+    }
+    if (url.pathname.endsWith('/transactions/')) {
+      const today = new Date().toLocaleDateString('sv-SE');
+      return r.fulfill({ json: [{ id: 1, type: 'EXPENSE', amount: '12.00', currency: 'EUR', date: today, category: null, note: 'Bäcker', recurring: false }] });
+    }
+    return r.fulfill({ json: [] });
+  });
+  await page.goto('/finanzen');
+  await page.getByRole('button', { name: 'Anderer Zeitraum' }).click();
+  await page.getByRole('group', { name: 'Zeitraum der Übersicht' }).getByText('Woche', { exact: true }).click();
+  const alert = page.getByRole('alert').filter({ hasText: 'Zeitraum in Zahlen' });
+  await expect(alert).toBeVisible();
+  failRange = false;
+  await alert.getByRole('button', { name: 'Erneut versuchen' }).click();
+  await expect(page.locator('app-finance-range-figures')).toBeVisible();
+});

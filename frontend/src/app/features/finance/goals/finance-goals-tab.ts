@@ -4,7 +4,7 @@ import { LinkHints, connectionHints } from '../../../shared/features/connections
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { SavingsGoal } from '../data/private-finance-api.service';
 import { FinanceDateNav } from '../shared/finance-date-nav';
-import { dayLabel, goalIcon, goalNearlyDone, goalOnTrack, goalPercent, shortMonthYear } from '../shared/finance-tabs';
+import { goalNearlyDone, goalOnTrack, shortMonthYear } from '../shared/finance-tabs';
 import { FINANCE_CONTEXT } from '../finance-context';
 
 /** Finanzen › Sparziele: Kopfkarte, Sparziel-Karten und Hinweise.

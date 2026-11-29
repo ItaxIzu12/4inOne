@@ -28,6 +28,11 @@ def undo(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    # Abschlussprüfung 29.11.2026: PostgreSQL verweigert ALTER TABLE (Constraint unten), solange in derselben
+    # Transaktion eingefügte Korrektur-Buchungen noch Fremdschlüssel-Prüfungen offen haben („pending trigger events“).
+    # Darum nicht als eine Transaktion: RunPython läuft in eigener Transaktion (atomic=True), danach der Constraint.
+    # Ändert weder Schema noch Namen — bereits migrierte Datenbanken sind nicht betroffen.
+    atomic = False
 
     dependencies = [
         ('finanzen', '0026_period_budgets'),
@@ -50,7 +55,7 @@ class Migration(migrations.Migration):
             name='status',
             field=models.CharField(choices=[('ACTIVE', 'Aktiv'), ('COMPLETED', 'Erreicht'), ('PAUSED', 'Pausiert'), ('ARCHIVED', 'Archiviert')], default='ACTIVE', max_length=9),
         ),
-        migrations.RunPython(classify_and_balance, undo),
+        migrations.RunPython(classify_and_balance, undo, atomic=True),
         migrations.AddConstraint(
             model_name='savingscontribution',
             constraint=models.CheckConstraint(condition=models.Q(models.Q(('amount__lt', 0), ('kind', 'CONTRIBUTION'), _negated=True), models.Q(('amount__gt', 0), ('kind', 'WITHDRAWAL'), _negated=True)), name='savings_contribution_sign_matches_kind'),

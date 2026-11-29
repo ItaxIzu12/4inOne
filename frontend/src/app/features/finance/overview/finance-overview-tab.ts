@@ -5,7 +5,6 @@ import { spendCurve, spendingBudget } from '../../../shared/features/spend-curve
 import { TermHint } from '../../../shared/ui/term-hint/term-hint';
 import { FinanceDateNav } from '../shared/finance-date-nav';
 import { groupByDay } from '../shared/finance-overview';
-import { categoryIcon, goalIcon, goalPercent } from '../shared/finance-tabs';
 import { FinancePeriodView } from './finance-period';
 import { FinanceBudgetWarnings, FinanceMonthFigures, FinanceTrend, FinanceUpcoming } from './finance-overview-cards';
 import { amountsHidden, setAmountsHidden } from '../data/amount-privacy';
