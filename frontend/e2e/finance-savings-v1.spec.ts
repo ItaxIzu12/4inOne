@@ -37,13 +37,27 @@ test('Sparbeitrag, Entnahme und Korrektur ändern den Stand und erscheinen im Ve
   await expect(value).toHaveText(new RegExp((start + 50).toLocaleString('de-DE', { minimumFractionDigits: 2 }).replace('.', '\\.')));
   await book(page, 'Entnahme', '20');
   await expect(ledger(page).locator('.gl__row').first()).toContainText('Entnahme');
-  await ledger(page).getByRole('button', { name: 'Korrigieren' }).click();
-  await page.getByRole('dialog').getByRole('radio', { name: 'Stand senken' }).click();
-  await page.getByRole('dialog').getByLabel('Betrag').fill('5');
-  await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+  await ledger(page).getByRole('button', { name: 'Stand korrigieren' }).click();
+  const dialog = page.getByRole('dialog');
+  const balance = dialog.getByLabel('Neuer Sparstand in EUR');
+  await expect(balance).toHaveValue((start + 30).toLocaleString('de-DE', { minimumFractionDigits: 2 }));
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByText('Der Sparstand ist unverändert.')).toBeVisible();
+  await balance.fill((start + 25).toFixed(2));
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(ledger(page).locator('.gl__row').first()).toContainText('Korrektur');
   expect(euro(await value.textContent())).toBeCloseTo(start + 25, 2);
   // Sparen ist keine Ausgabe: die Ausgaben im Reiter Transaktionen bleiben gleich
+});
+
+test('Monatsrate lässt sich aus dem Sparbuch bearbeiten', async ({ page }) => {
+  await setup(page);
+  await ledger(page).getByRole('button', { name: 'Sparrate bearbeiten' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Sparrate pro Monat')).toBeVisible();
+  await expect(dialog.getByLabel('Titel', { exact: true })).not.toHaveValue('');
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('zu hohe Entnahme wird erklärt, Archivieren und Zurückholen', async ({ page }) => {

@@ -49,7 +49,7 @@
 </section>
 
 <!-- Sparbuch (D25): Beiträge, Entnahmen, Korrekturen, benötigte vs. geplante Rate, Archiv -->
-<app-finance-goal-ledger class="goal-ledger" [goals]="goals()" (changed)="ctx.load()" />
+<app-finance-goal-ledger class="goal-ledger" [goals]="goals()" (changed)="ctx.load()" (editGoal)="open('goals', $event)" />
 
 <div class="grid grid--half">
   <section class="card" aria-labelledby="contrib-h">

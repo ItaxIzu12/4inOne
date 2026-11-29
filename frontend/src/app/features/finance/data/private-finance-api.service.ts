@@ -57,6 +57,7 @@ export interface SavingsContributionDto {
   amount: string;
   date: string;
   kind?: GoalBookingKind;
+  note?: string;
 }
 export interface FinanceBudget {
   id: number;
@@ -93,6 +94,10 @@ export interface GoalRates {
   percent: number;
 }
 export type GoalBookingKind = 'CONTRIBUTION' | 'WITHDRAWAL' | 'CORRECTION' | 'OPENING';
+export type GoalBookingInput = (
+  | { kind: Exclude<GoalBookingKind, 'OPENING'>; amount: string; new_balance?: never }
+  | { kind: 'CORRECTION'; new_balance: string; amount?: never }
+) & { date?: string; note?: string };
 /** Eine Buchung im Sparbuch (D25) mit dem Stand danach. */
 export interface GoalBooking {
   id: number;
@@ -529,8 +534,8 @@ export class PrivateFinanceApi {
     return this.http.post<PaymentRule>(`${this.base}/rules/aus-serie/`, { transaction });
   }
   // ---------- Sparbuch (D25) ----------
-  /** Sparbeitrag, Entnahme (beide positiv) oder Korrektur (mit Vorzeichen) — nur ein Vermerk, kein Geldfluss. */
-  bookGoal(id: number, body: { kind: Exclude<GoalBookingKind, 'OPENING'>; amount: string; date?: string; note?: string }, idempotencyKey?: string) {
+  /** Sparbeitrag, Entnahme oder Korrektur. Ein neuer Sparstand wird serverseitig als Differenz gebucht. */
+  bookGoal(id: number, body: GoalBookingInput, idempotencyKey?: string) {
     return this.http.post<SavingsGoal>(`${this.base}/goals/${id}/buchen/`, body, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
   }
   goalBookings(id: number) {

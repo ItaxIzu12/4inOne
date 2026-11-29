@@ -6,14 +6,14 @@ import { ProgressMeter } from '../../../shared/ui/data/progress-meter';
 import { SegmentOption, Segmented } from '../../../shared/ui/data/segmented';
 import { StateBlock } from '../../../shared/ui/data/state-block';
 import { StatusLabel, StatusTone } from '../../../shared/ui/data/status-label';
-import { normalizeMoneyInput } from '../../../shared/ui/currency/money-input';
+import { formatMoneyInput, normalizeMoneyInput } from '../../../shared/ui/currency/money-input';
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { Field } from '../../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
-import { GoalBooking, GoalBookingKind, PrivateFinanceApi, SavingsGoal, euros } from '../data/private-finance-api.service';
+import { GoalBooking, GoalBookingInput, GoalBookingKind, PrivateFinanceApi, SavingsGoal, euros } from '../data/private-finance-api.service';
 import { todayIso } from '../shared/finance-periods';
 import { goalRates } from '../shared/savings-rates';
 
@@ -50,8 +50,8 @@ const STATUS: Record<SavingsGoal['status'], { text: string; tone: StatusTone }> 
           </div>
           <app-progress-meter [value]="+g.current_amount" [max]="+g.target_amount" [label]="'Sparziel ' + g.title" [valueText]="euro(g.current_amount) + ' von ' + euro(g.target_amount) + ' gespart'" />
           <dl class="gl__rates">
-            <div><dt>Geplante Rate</dt><dd class="num">{{ g.monthly_amount ? euro(g.monthly_amount) + ' / Monat' : 'keine' }}</dd></div>
-            <div><dt>Benötigte Rate</dt><dd class="num">{{ r.required_monthly ? euro(r.required_monthly) + ' / Monat' : (g.target_date ? '—' : 'ohne Zieltermin') }}</dd></div>
+            <div><dt>Geplante Monatsrate</dt><dd class="num">{{ g.monthly_amount ? euro(g.monthly_amount) + ' / Monat' : 'keine' }}</dd></div>
+            <div><dt>Benötigt pro Monat</dt><dd class="num">{{ r.required_monthly ? euro(r.required_monthly) + ' / Monat' : (g.target_date ? '—' : 'ohne Zieltermin') }}</dd></div>
             <div><dt>Einschätzung</dt><dd>{{ verdict(g) }}</dd></div>
           </dl>
           <div class="gl__actions">
@@ -60,7 +60,8 @@ const STATUS: Record<SavingsGoal['status'], { text: string; tone: StatusTone }> 
             } @else {
               <button type="button" class="gl__btn gl__btn--primary" (click)="openBook('CONTRIBUTION')">Sparbeitrag erfassen</button>
               <button type="button" class="gl__btn" [disabled]="+g.current_amount <= 0" (click)="openBook('WITHDRAWAL')">Entnahme</button>
-              <button type="button" class="gl__btn" (click)="openBook('CORRECTION')">Korrigieren</button>
+              <button type="button" class="gl__btn" (click)="openBook('CORRECTION')">Stand korrigieren</button>
+              <button type="button" class="gl__btn" (click)="editGoal.emit(g)">Sparrate bearbeiten</button>
               <button type="button" class="gl__btn" [disabled]="busy()" (click)="setStatus(g, 'ARCHIVED')">Archivieren</button>
             }
           </div>
@@ -100,11 +101,12 @@ const STATUS: Record<SavingsGoal['status'], { text: string; tone: StatusTone }> 
     <app-modal [open]="dialogOpen()" labelledBy="gl-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
       <h2 modalHeading id="gl-dialog-title" class="gl__title">{{ selected()?.title }}</h2>
       <form class="gl__form" (submit)="$event.preventDefault(); save()" novalidate>
-        <app-segmented [options]="kinds" [(value)]="kind" label="Art der Buchung" [fullWidth]="true" />
-        @if (kind() === 'CORRECTION') {
-          <app-segmented [options]="directions" [(value)]="direction" label="Richtung der Korrektur" [fullWidth]="true" />
-        }
-        <app-field label="Betrag" [error]="errors()['amount'] ?? ''"><input inputmode="decimal" [value]="amount()" (input)="amount.set($any($event.target).value)" placeholder="0,00" /></app-field>
+        <app-segmented [options]="kinds" [value]="kind()" (valueChange)="changeKind($event)" label="Art der Buchung" [fullWidth]="true" />
+        <app-field [label]="kind() === 'CORRECTION' ? 'Neuer Sparstand in EUR' : 'Betrag'"
+          [hint]="kind() === 'CORRECTION' ? 'Aktueller Stand: ' + euro(selected()?.current_amount ?? '0') + '. Im Verlauf wird die Differenz festgehalten.' : kind() === 'CONTRIBUTION' ? 'Einmaliger Beitrag zu diesem Sparziel. Deine Monatsrate legst du im Sparziel fest.' : ''"
+          [error]="errors()['amount'] ?? ''">
+          <input inputmode="decimal" [value]="amount()" (input)="amount.set($any($event.target).value)" placeholder="0,00" />
+        </app-field>
         <app-field label="Datum" [error]="errors()['date'] ?? ''"><app-date-picker [value]="day()" (valueChange)="day.set($event)" [max]="today" /></app-field>
         <app-field label="Notiz" [optional]="true"><input [value]="note()" (input)="note.set($any($event.target).value)" maxlength="160" placeholder="z. B. Bonus" /></app-field>
         <p class="gl__hint">Nur ein Vermerk für deine Übersicht — Lumiknot bewegt kein Geld. Sparbeiträge zählen nicht als Ausgabe.</p>
@@ -165,6 +167,7 @@ export class FinanceGoalLedger {
   /** Die Ziele des angezeigten Monats (ohne Archiv). */
   readonly goals = input.required<SavingsGoal[]>();
   readonly changed = output<string>();
+  readonly editGoal = output<SavingsGoal>();
 
   readonly archived = signal<SavingsGoal[]>([]);
   readonly selectedId = signal<number | null>(null);
@@ -175,7 +178,6 @@ export class FinanceGoalLedger {
   readonly notice = signal('');
   readonly dialogOpen = signal(false);
   readonly kind = signal<BookKind>('CONTRIBUTION');
-  readonly direction = signal<'up' | 'down'>('up');
   readonly amount = signal('');
   readonly day = signal(todayIso());
   readonly note = signal('');
@@ -184,7 +186,6 @@ export class FinanceGoalLedger {
   private readonly key = new SubmissionKey();
 
   readonly kinds: SegmentOption<BookKind>[] = [{ value: 'CONTRIBUTION', label: 'Sparbeitrag' }, { value: 'WITHDRAWAL', label: 'Entnahme' }, { value: 'CORRECTION', label: 'Korrektur' }];
-  readonly directions: SegmentOption<'up' | 'down'>[] = [{ value: 'up', label: 'Stand erhöhen' }, { value: 'down', label: 'Stand senken' }];
   readonly all = computed(() => [...this.goals(), ...this.archived()]);
   readonly goalOptions = computed<SelectOption[]>(() => this.all().map((g) => ({ value: String(g.id), label: g.status === 'ARCHIVED' ? `${g.title} (Archiv)` : g.title })));
   readonly selected = computed(() => this.current() ?? this.all().find((g) => g.id === this.selectedId()) ?? null);
@@ -230,24 +231,41 @@ export class FinanceGoalLedger {
   }
   openBook(kind: BookKind) {
     this.kind.set(kind);
-    this.direction.set('up');
-    this.amount.set('');
+    this.amount.set(kind === 'CORRECTION' ? formatMoneyInput(this.selected()?.current_amount ?? '0.00') : '');
     this.day.set(todayIso());
     this.note.set('');
     this.errors.set({});
     this.key.reset();
     this.dialogOpen.set(true);
   }
+  changeKind(kind: BookKind) {
+    const previous = this.kind();
+    if (kind === previous || this.busy()) return;
+    if (kind === 'CORRECTION' || previous === 'CORRECTION') {
+      this.amount.set(kind === 'CORRECTION' ? formatMoneyInput(this.selected()?.current_amount ?? '0.00') : '');
+    }
+    this.kind.set(kind);
+    this.errors.set({});
+  }
   save() {
     const goal = this.selected();
+    if (!goal || this.busy()) return;
+    const kind = this.kind();
     const value = normalizeMoneyInput(this.amount());
-    if (!goal) return;
-    if (!value || Number(value) <= 0) {
-      this.errors.set({ amount: 'Bitte einen Betrag über 0 eingeben.' });
+    if (value === null || (kind !== 'CORRECTION' && Number(value) <= 0)) {
+      this.errors.set({ amount: kind === 'CORRECTION' ? 'Bitte einen gültigen Sparstand eingeben.' : 'Bitte einen Betrag über 0 eingeben.' });
       return;
     }
-    const signed = this.kind() === 'CORRECTION' && this.direction() === 'down' ? `-${value}` : value;
-    const body = { kind: this.kind(), amount: signed, date: this.day(), note: this.note().trim() };
+    if (kind === 'CORRECTION' && Number(value) > Number(goal.target_amount)) {
+      this.errors.set({ amount: 'Der Sparstand darf den Zielbetrag nicht überschreiten.' });
+      return;
+    }
+    if (kind === 'CORRECTION' && Number(value) === Number(goal.current_amount)) {
+      this.errors.set({ amount: 'Der Sparstand ist unverändert.' });
+      return;
+    }
+    const details = { date: this.day(), note: this.note().trim() };
+    const body: GoalBookingInput = kind === 'CORRECTION' ? { kind, new_balance: value, ...details } : { kind, amount: value, ...details };
     this.busy.set(true);
     this.api.bookGoal(goal.id, body, this.key.for({ goal: goal.id, ...body })).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {

@@ -245,7 +245,7 @@
         </app-field>
         <app-field
           label="Gilt für"
-          hint="Ohne Auswahl gilt ein Sparziel nur für diesen einen Monat."
+          hint="Mit einer Monatsrate ist bei neuen Zielen „Bis auf Weiteres“ vorausgewählt. Du kannst den Zeitraum ändern."
         >
           <app-select formControlName="plan_scope" [options]="scopeOptions" />
         </app-field>
@@ -265,9 +265,9 @@
       <app-field
         label="Sparrate pro Monat"
         [optional]="true"
-        hint="Wird im Restbudget des gewählten Zeitraums berücksichtigt, bis das Ziel erreicht ist. Bereits gespartes Geld und Sparrate werden nicht doppelt abgezogen."
+        hint="Wird jeden Monat im gewählten Zeitraum eingeplant, bis dein Ziel erreicht ist. Tatsächliche Beiträge erfasst du im Sparbuch."
       >
-        <input id="goal-rate" inputmode="decimal" formControlName="rate" />
+        <input id="goal-rate" inputmode="decimal" formControlName="rate" (input)="updateDefaultGoalPeriod($any($event.target).value)" />
       </app-field>
     </fieldset>
   }

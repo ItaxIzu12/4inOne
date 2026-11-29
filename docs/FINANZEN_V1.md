@@ -109,7 +109,10 @@ Sparbeiträge und Entnahmen sind **keine** Transaktionen, sondern `SavingsContri
 ### 3.5 Sparziele, Beiträge, Entnahmen
 
 - Beitrag erhöht, Entnahme senkt den Sparstand. Der Stand darf nicht unter 0 fallen.
-- Ein Ziel mit Sparrate reserviert die Rate im Monat vorab (bestehend, „für Sparraten eingeplant“).
+- Ein Ziel mit Sparrate reserviert die Rate im Monat vorab („für Sparraten eingeplant“). Eine Monatsrate
+  in einem neuen Ziel wählt standardmäßig „Bis auf Weiteres“, solange der Zeitraum nicht ausdrücklich gewählt wurde.
+  Über „Stand korrigieren“ wird der aktuelle Stand vorausgefüllt. Die API bucht die Differenz zum neuen Stand
+  unter der bestehenden Datenbanksperre und akzeptiert weiterhin vorzeichenbehaftete Korrekturbeträge.
 - Pausierte Ziele binden nichts (bestehend).
 
 ### 3.6 Verträge und Zahlungsintervalle

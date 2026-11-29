@@ -66,6 +66,36 @@ def test_balance_is_always_the_sum_of_bookings_with_kinds(p):
     assert history[3]['note'] == 'Juli'
 
 
+def test_absolute_correction_books_only_the_difference_from_the_latest_balance(p):
+    goal = _goal(p)
+    url = f"{URL}{goal['id']}/buchen/"
+    assert _book(p, goal, 'CONTRIBUTION', '25.00').status_code == 201
+
+    result = p['a'].post(url, {'kind': 'CORRECTION', 'new_balance': '80.01', 'note': 'Stand geprüft'}, format='json')
+    assert result.status_code == 201 and result.data['current_amount'] == '80.01'
+    latest = SavingsContribution.objects.filter(goal_id=goal['id']).latest('id')
+    assert (latest.amount, latest.kind, latest.note) == (Decimal('-44.99'), 'CORRECTION', 'Stand geprüft')
+
+    count = SavingsContribution.objects.filter(goal_id=goal['id']).count()
+    for body in (
+        {'kind': 'CORRECTION', 'new_balance': '80.01'},
+        {'kind': 'CORRECTION', 'new_balance': '600.01'},
+        {'kind': 'CORRECTION', 'new_balance': 'NaN'},
+        {'kind': 'CORRECTION', 'new_balance': '-1'},
+        {'kind': 'CORRECTION', 'new_balance': '80.011'},
+        {'kind': 'CORRECTION', 'new_balance': '80.00', 'amount': '-0.01'},
+        {'kind': 'WITHDRAWAL', 'new_balance': '80.00'},
+    ):
+        assert p['a'].post(url, body, format='json').status_code == 400
+    assert SavingsContribution.objects.filter(goal_id=goal['id']).count() == count
+    assert p['b'].post(url, {'kind': 'CORRECTION', 'new_balance': '0'}, format='json').status_code == 404
+
+    result = p['a'].post(url, {'kind': 'CORRECTION', 'new_balance': '0'}, format='json')
+    assert result.status_code == 201 and result.data['current_amount'] == '0.00'
+    amounts = SavingsContribution.objects.filter(goal_id=goal['id']).values_list('amount', flat=True)
+    assert sum(amounts, Decimal('0.00')) == Decimal('0.00')
+
+
 def test_limits_withdrawal_above_balance_and_contribution_above_target_are_refused(p):
     goal = _goal(p)
     too_much = _book(p, goal, 'WITHDRAWAL', '100.01')

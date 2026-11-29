@@ -194,13 +194,17 @@ for (const width of [390, 1440]) {
       'Der gesparte Betrag darf das Sparziel nicht überschreiten. Erhöhe zuerst das Sparziel.',
     );
     await page.getByLabel('Bereits gespart in EUR').fill('480');
-    // Sparrate mit Zeitraum: nicht höher als das Ziel, Zeitraum erscheint erst mit einer Rate
-    // Der Zeitraum gehört zum Ziel und ist immer da, auch ohne Sparrate; Standard: nur dieser Monat
+    // Ohne Rate gilt ein neues Ziel zunächst für einen Monat.
     await expect(page.getByLabel('Ab Monat')).toBeVisible();
     await expect(page.getByLabel('Gilt für', { exact: true })).toContainText('Nur diesen Monat');
     await page.getByLabel('Sparrate pro Monat').fill('800');
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.locator('app-error-notice')).toContainText('Die Sparrate darf nicht höher sein als das Sparziel.');
+    await page.getByLabel('Sparrate pro Monat').fill('50');
+    await expect(page.getByLabel('Gilt für', { exact: true })).toContainText('Bis auf Weiteres');
+    await choose(page, 'Gilt für', 'Nur diesen Monat');
+    await page.getByLabel('Sparrate pro Monat').fill('55');
+    await expect(page.getByLabel('Gilt für', { exact: true })).toContainText('Nur diesen Monat');
     await page.getByLabel('Sparrate pro Monat').fill('50');
     await page.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(page.locator('.goal')).toContainText('69 %');

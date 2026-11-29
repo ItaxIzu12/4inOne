@@ -226,6 +226,8 @@ Chips 44 px als Pille mit Farbpunkt, gewählt mit Rand in Tinte, Fläche `--surf
 `app-segmented`, `app-state-block` und den Formular-Bausteinen. Eigene Karte statt Knöpfen in den Ziel-Karten (die
 sind selbst Knöpfe — keine verschachtelten Bedienelemente). Tatsächlich Gespartes, geplante und benötigte Rate stehen
 nebeneinander und sind in Worten eingeordnet; keine Bank- oder Kontooptik. Archiv als `<details>` (44 px Zeile).
+„Sparrate bearbeiten“ führt zum Ziel-Editor. Eine neue Monatsrate wählt standardmäßig „Bis auf Weiteres“.
+„Stand korrigieren“ füllt den aktuellen Sparstand vor und bucht nur die Differenz zum neuen Stand.
 Keine neuen Tokens.
 
 ### Finanzen › Übersicht V1 (29.11.2026)

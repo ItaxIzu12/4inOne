@@ -583,22 +583,25 @@ class SavingsGoalViewSet(PrivateViewSet):
     @action(detail=True, methods=['post'], url_path='buchen')
     @idempotent('finanzen.goal.booking')
     def book(self, request, pk=None):
-        """Sparbeitrag, Entnahme oder Korrektur erfassen (nur ein Vermerk — Lumiknot bewegt kein Geld). Beitrag und Entnahme
-        mit positivem Betrag, Korrektur mit Vorzeichen. Der Stand bleibt zwischen 0 und dem Zielbetrag; erreicht er das
-        Ziel, gilt es als erreicht, fällt er darunter, wieder als aktiv."""
+        """Beiträge und Entnahmen mit positivem Betrag, Korrektur als Differenz oder neuer Sparstand."""
         goal = self.get_object()
         kind = request.data.get('kind')
         if kind not in ('CONTRIBUTION', 'WITHDRAWAL', 'CORRECTION'):
             raise ValidationError({'kind': 'Erlaubt sind Sparbeitrag, Entnahme oder Korrektur.'})
+        as_balance = 'new_balance' in request.data
+        if as_balance and (kind != 'CORRECTION' or 'amount' in request.data):
+            raise ValidationError({'amount': 'Ein neuer Sparstand ist nur als Korrektur möglich.'})
+        field = 'new_balance' if as_balance else 'amount'
         try:
-            amount = Decimal(str(request.data.get('amount', '')).replace(',', '.'))
+            amount = Decimal(str(request.data.get(field, '')).replace(',', '.'))
         except Exception:
             raise ValidationError({'amount': 'Bitte einen gültigen Betrag angeben.'})
-        if amount == 0 or abs(amount) > MAX_AMOUNT or (kind != 'CORRECTION' and amount < 0) or amount != amount.quantize(Decimal('0.01')):
+        if not amount.is_finite() or abs(amount) > MAX_AMOUNT or amount != amount.quantize(Decimal('0.01')):
+            raise ValidationError({'amount': 'Bitte einen gültigen Betrag mit höchstens zwei Nachkommastellen angeben.'})
+        if as_balance and amount < 0:
+            raise ValidationError({'amount': 'Der Sparstand darf nicht negativ sein.'})
+        if not as_balance and (amount == 0 or (kind != 'CORRECTION' and amount < 0)):
             raise ValidationError({'amount': 'Bitte einen Betrag zwischen 0,01 € und 999.999,99 € angeben.'})
-        if goal.status == 'ARCHIVED':
-            raise ValidationError({'detail': 'Das Sparziel ist archiviert. Hole es zuerst aus dem Archiv.'})
-        change = -amount if kind == 'WITHDRAWAL' else amount
         try:
             day = parse_date(request.data.get('date') or '') or timezone.localdate()
         except ValueError:
@@ -608,7 +611,16 @@ class SavingsGoalViewSet(PrivateViewSet):
         note = str(request.data.get('note') or '').strip()[:160]
         with transaction.atomic():
             goal = SavingsGoal.objects.select_for_update().get(pk=goal.pk)
-            balance = goal.current_amount + change
+            if goal.status == 'ARCHIVED':
+                raise ValidationError({'detail': 'Das Sparziel ist archiviert. Hole es zuerst aus dem Archiv.'})
+            if as_balance:
+                balance = amount
+                change = balance - goal.current_amount
+                if change == 0:
+                    raise ValidationError({'amount': 'Der Sparstand ist unverändert.'})
+            else:
+                change = -amount if kind == 'WITHDRAWAL' else amount
+                balance = goal.current_amount + change
             if balance < 0:
                 raise ValidationError({'amount': f'Es sind nur {format(goal.current_amount, ".2f").replace(".", ",")} € gespart.'})
             if balance > goal.target_amount:
