@@ -80,11 +80,11 @@
 // Ausgabe/Einnahme als Umschalter (ein Tipp), großer Betrag, Kategorien als Chips.
 .kind-toggle {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); // Ausgabe · Einnahme · Erstattung in einer Zeile (Stufe 2)
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-md);
-  background: light-dark(#f1f4f3, #222524);
+  background: var(--surface-sunken); // Token statt fester Hex-Werte (folgt hell, dunkel und Finance Evergreen)
 }
 
 .kind-toggle button {
@@ -92,7 +92,7 @@
   border: 0;
   border-radius: var(--radius-md);
   background: none;
-  color: light-dark(#3e4a5c, #b0baca);
+  color: var(--text-secondary);
   font: inherit;
   font-size: var(--fs-body);
   font-weight: 600;

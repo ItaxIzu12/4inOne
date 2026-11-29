@@ -1,3 +1,4 @@
+<app-finance-evergreen-theme />
 <app-save-feedback [message]="notice()" [actionLabel]="noticeAction()?.actionLabel ?? ''" (action)="runNoticeAction()" (dismissed)="notice.set(''); noticeAction.set(null)" />
 <app-finance-import-dialog [open]="importOpen()" [history]="transactions()" [categories]="categories()" (closed)="importOpen.set(false)" (imported)="onImported($event)" />
 <app-shell

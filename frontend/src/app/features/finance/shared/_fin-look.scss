@@ -12,17 +12,24 @@
   grid-template-columns: minmax(0, 1fr); // die alte .kpis-Regel legt vier Spalten an
   gap: 24px;
   margin-bottom: 24px;
-  padding: 28px 32px 24px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--surface-card);
+  // keine Karte um die gefüllte Fläche (kein Kasten im Kasten): die Fläche selbst ist die Kopfkarte
+  padding: 0;
+  border: 0;
+  background: none;
 }
+// Stufe 2.2 (Finance Evergreen, 29.11.2026): die eine Zahl, ihr Tagessatz und die Werte liegen auf EINER gefüllten
+// Fläche — hell in Finanz-Tönung, dunkel in Mint mit dunkler Schrift (theme-finance-evergreen.css). Kurve, Balken und
+// Aufschlüsselung darunter bleiben auf der Karte, damit die Mint-Fläche nicht die ganze Karte füllt.
 .fin-hero__top {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px 48px;
+  padding: 20px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--fin-panel-bg, var(--finance-soft));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
 .fin-hero .kpi.fin-hero__main {
   display: grid;
@@ -79,20 +86,19 @@
   padding: 0;
   list-style: none;
 }
+// Werte als Chips auf der gefüllten Fläche (Struktur der Referenz): hell weiß, dunkel tiefes Evergreen
+.fin-hero .hero-stats {
+  gap: 8px;
+}
 .fin-hero .hero-stat {
   display: grid;
   align-content: start;
   gap: 2px;
   min-width: 0;
-  padding: 0 24px;
+  padding: 12px 14px;
   border: 0;
-  border-left: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: none;
-}
-.fin-hero .hero-stat:first-child {
-  padding-left: 0;
-  border-left: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
 }
 .hero-stat dt,
 .hero-stat .kpi__label {
@@ -233,7 +239,9 @@
 @media (max-width: 760px) {
   .kpis.fin-hero {
     gap: 20px;
-    padding: 20px 18px 18px;
+  }
+  .fin-hero__top {
+    padding: 16px;
   }
   .fin-hero__top {
     gap: 20px;
@@ -243,7 +251,7 @@
   }
   .fin-hero .hero-stat {
     flex: 1 1 0;
-    padding: 0 12px;
+    padding: 10px 12px;
   }
   .hero-stat b,
   .hero-stat .kpi__value {
@@ -272,13 +280,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     gap: 0 12px;
-    padding: 10px 0 0;
-    border-top: 1px solid var(--border-subtle);
-    border-left: 0;
-  }
-  .fin-hero .hero-stat:first-child {
-    padding-top: 10px;
-    border-top: 1px solid var(--border-subtle);
+    padding: 10px 12px;
   }
   .hero-stat dd {
     justify-items: end;

@@ -104,7 +104,7 @@ h2 {
 .mf-btn--primary {
   background: var(--accent);
   color: var(--accent-ink, #fff);
-  box-shadow: 0 6px 14px -8px var(--accent);
+  box-shadow: var(--mf-primary-shadow, 0 6px 14px -8px var(--accent));
 }
 .mf-btn--primary:hover:not(:disabled) {
   background: var(--accent-hover, var(--accent));

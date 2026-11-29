@@ -53,6 +53,21 @@
   --lk-finance-ink-dark: #5cc79c;
   --lk-finance-tint-dark: #17302a;
   --lk-finance-fill-dark: #1f7a5c;
+  /* Finance Evergreen (freigegeben 29.11.2026, E1/E2/E5; Werte aus der Referenz gemessen, docs/FRONTEND_DESIGN_AUDIT.md
+     § 2): Flächen nur für den Dunkelmodus des Finanz-Inhalts, Mint als Akzent dunkel. Nie als Text auf Hell. */
+  --lk-evergreen-950: #030804; /* Zeilen- und Feldkarten */
+  --lk-evergreen-925: #091009; /* eingelassene Felder */
+  --lk-evergreen-900: #0b180d; /* Grund des Finanz-Inhalts */
+  --lk-evergreen-850: #132515; /* gehobene Fläche, Spur */
+  --lk-evergreen-800: #163018; /* Chip, Kachel, gedrückt */
+  --lk-evergreen-text-2: #c1d6c3; /* 13,1:1 auf 950 */
+  --lk-evergreen-muted: #8fa593; /* 7,1:1 auf 900 */
+  --lk-mint-400: #7ffe8b; /* Akzent, 15,8:1 auf 950 */
+  --lk-mint-300: #8bf094; /* aktive Pille */
+  --lk-mint-ink: #04210b; /* Schrift auf Mint, 13,4:1 */
+  --lk-mint-ink-2: #1b4d24; /* Zweittext auf Mint, 7,7:1 */
+  --lk-mint-negative: #8f0f21; /* Rot auf Mint, 7,3:1 */
+  --lk-finance-negative-dark: #ff6b78; /* 7,3:1 auf 950 (gemessenes #d72d47 nur 4,19:1) */
 
   --lk-household-brand: #f59a42;
   --lk-household-ink: #955e28;

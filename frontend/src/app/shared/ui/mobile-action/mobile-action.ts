@@ -48,8 +48,8 @@ import { AppIcon, IconName } from '../icons/app-icon';
         border: 0;
         border-radius: 14px;
         background: var(--accent, #2563eb);
-        box-shadow: 0 8px 24px color-mix(in srgb, var(--accent, #2563eb) 35%, transparent);
-        color: #fff;
+        box-shadow: var(--mobile-action-shadow, 0 8px 24px color-mix(in srgb, var(--accent, #2563eb) 35%, transparent));
+        color: var(--text-on-accent, #fff); /* Finance Evergreen: dunkle Schrift auf Mint (13,4:1), sonst weiß */
         font: inherit;
         font-size: 16px;
         font-weight: 600;

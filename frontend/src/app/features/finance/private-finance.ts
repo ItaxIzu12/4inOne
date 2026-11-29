@@ -25,6 +25,7 @@ import { FinanceTransactionsTab } from './transactions/finance-transactions-tab'
 import { FinanceBudgetsTab } from './budgets/finance-budgets-tab';
 import { FinanceGoalsTab } from './goals/finance-goals-tab';
 import { FinanceContractsTab } from './contracts/finance-contracts-tab';
+import { FinanceEvergreenTheme } from './shared/finance-evergreen-theme';
 import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 // Bisherige Exporte bleiben über diese Datei erreichbar
@@ -55,7 +56,7 @@ function planAlertMessage(summary: FinanceSummary | null, shownMonth: string): s
 @Component({
   selector: 'app-private-finance',
   standalone: true,
-  imports: [MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
+  imports: [FinanceEvergreenTheme, MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
   templateUrl: './private-finance.html',
   // Die Reiter lesen Zustand und Aktionen über FINANCE_CONTEXT (finance-context.ts)
   providers: [{ provide: FINANCE_CONTEXT, useExisting: forwardRef(() => PrivateFinance) }],

@@ -1,0 +1,140 @@
+/* Geladen von finance-evergreen-theme.ts (ohne Kapselung, nur im Finanz-Chunk — nicht im Start-Bundle).
+   Finance Evergreen (freigegeben 29.11.2026, E1/E2/E5 — docs/BRAND_IDENTITY.md § 12, docs/SECTION_IDENTITY.md Ausnahme,
+   docs/DESIGN_SYSTEM.md › Finanzen › Finance Evergreen). Nur im Dunkelmodus und nur im Finanz-INHALT: die Seite
+   (main.finance-page) und die Finanz-Dialoge. Shell, Navigation und andere Bereiche bleiben beim globalen Dunkel.
+   Dieselben Token-Namen wie theme-dark.css, nur andere Werte — Komponenten ändern sich nicht. Flach: keine Verläufe,
+   kein Glas, kein Leuchten; Tiefe aus Flächenstufen und einer feinen hellen Oberkante (--finance-edge). */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.finance-page, app-finance-editor, app-finance-import-dialog) {
+    --surface-app: var(--lk-evergreen-900);
+    --surface-background: var(--lk-evergreen-900);
+    --surface-card: var(--lk-evergreen-950);
+    --surface-elevated: var(--lk-evergreen-850);
+    --surface-hover: var(--lk-evergreen-800);
+    --surface-pressed: var(--lk-evergreen-800);
+    --surface-sunken: var(--lk-evergreen-925);
+    --state-selected-bg: var(--lk-evergreen-800);
+    --text-secondary: var(--lk-evergreen-text-2);
+    --text-muted: var(--lk-evergreen-muted);
+    --border-subtle: rgb(193 214 195 / 0.12);
+    --border-default: rgb(193 214 195 / 0.2);
+    --border-strong: rgb(193 214 195 / 0.32);
+    --border-control: #6a806d; /* 4,7:1 auf Karte, 3,8:1 auf gehobener Fläche (WCAG 1.4.11) */
+    --accent: var(--lk-mint-400);
+    --accent-hover: var(--lk-mint-300);
+    --text-on-accent: var(--lk-mint-ink);
+    --text-link: var(--lk-mint-400);
+    --text-link-hover: var(--lk-mint-300);
+    --finance-accent: var(--lk-mint-400);
+    --finance-soft: var(--lk-evergreen-800);
+    --finance-fill: var(--lk-mint-400);
+    --finance-on: var(--lk-mint-ink);
+    --area-accent: var(--lk-mint-400);
+    --area-soft: var(--lk-evergreen-800);
+    --area-fill: var(--lk-mint-400);
+    --area-on: var(--lk-mint-ink);
+    --success: var(--lk-mint-400);
+    --success-soft: rgb(127 254 139 / 0.12);
+    --error: var(--lk-finance-negative-dark);
+    --error-soft: rgb(255 107 120 / 0.14);
+    --finance-edge: rgb(255 255 255 / 0.06);
+    /* kein farbiges Leuchten: neutraler Schatten und ein Ring im Grundton trennen den Mint-Knopf von Mint-Flächen */
+    --mobile-action-shadow: 0 0 0 4px var(--lk-evergreen-900), 0 10px 24px rgb(0 0 0 / 0.5);
+    --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    /* ältere Alias-Tokens (an :root ausgewertet) für Dialoge und Bausteine */
+    --color-card-white: var(--lk-evergreen-850);
+    --surface: var(--lk-evergreen-950);
+    --accent-ink: var(--lk-mint-ink);
+    --mf-primary-shadow: none;
+  }
+
+/* Kopfkarte (Stufe 2.2): Mint-Fläche mit dunkler Schrift; die Chips darauf wieder hell auf tiefem Evergreen */
+  :root:not([data-theme='light']) :is(.finance-page, app-finance-editor, app-finance-import-dialog) .fin-hero__top {
+  --fin-panel-bg: var(--lk-mint-400);
+  --text-primary: var(--lk-mint-ink);
+  --text-secondary: var(--lk-mint-ink-2);
+  --text-muted: var(--lk-mint-ink-2);
+  --text-link: var(--lk-mint-ink);
+  --text-link-hover: var(--lk-mint-ink);
+  --finance-accent: var(--lk-mint-ink);
+  --fin-red: var(--lk-mint-negative);
+  --border-subtle: rgb(4 33 11 / 0.2);
+  color: var(--text-primary);
+}
+  :root:not([data-theme='light']) :is(.finance-page, app-finance-editor, app-finance-import-dialog) .fin-hero__top .hero-stat {
+  --text-primary: var(--lk-night-50);
+  --text-secondary: var(--lk-evergreen-text-2);
+  --text-muted: var(--lk-evergreen-muted);
+  --finance-accent: var(--lk-mint-400);
+  --fin-red: var(--lk-finance-negative-dark);
+}
+  :root:not([data-theme='light']) .finance-page {
+    background: var(--surface-app);
+  }
+}
+
+:root[data-theme='dark'] :is(.finance-page, app-finance-editor, app-finance-import-dialog) {
+  --surface-app: var(--lk-evergreen-900);
+  --surface-background: var(--lk-evergreen-900);
+  --surface-card: var(--lk-evergreen-950);
+  --surface-elevated: var(--lk-evergreen-850);
+  --surface-hover: var(--lk-evergreen-800);
+  --surface-pressed: var(--lk-evergreen-800);
+  --surface-sunken: var(--lk-evergreen-925);
+  --state-selected-bg: var(--lk-evergreen-800);
+  --text-secondary: var(--lk-evergreen-text-2);
+  --text-muted: var(--lk-evergreen-muted);
+  --border-subtle: rgb(193 214 195 / 0.12);
+  --border-default: rgb(193 214 195 / 0.2);
+  --border-strong: rgb(193 214 195 / 0.32);
+  --border-control: #6a806d;
+  --accent: var(--lk-mint-400);
+  --accent-hover: var(--lk-mint-300);
+  --text-on-accent: var(--lk-mint-ink);
+  --text-link: var(--lk-mint-400);
+  --text-link-hover: var(--lk-mint-300);
+  --finance-accent: var(--lk-mint-400);
+  --finance-soft: var(--lk-evergreen-800);
+  --finance-fill: var(--lk-mint-400);
+  --finance-on: var(--lk-mint-ink);
+  --area-accent: var(--lk-mint-400);
+  --area-soft: var(--lk-evergreen-800);
+  --area-fill: var(--lk-mint-400);
+  --area-on: var(--lk-mint-ink);
+  --success: var(--lk-mint-400);
+  --success-soft: rgb(127 254 139 / 0.12);
+  --error: var(--lk-finance-negative-dark);
+  --error-soft: rgb(255 107 120 / 0.14);
+  --finance-edge: rgb(255 255 255 / 0.06);
+  --mobile-action-shadow: 0 0 0 4px var(--lk-evergreen-900), 0 10px 24px rgb(0 0 0 / 0.5);
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --color-card-white: var(--lk-evergreen-850);
+  --surface: var(--lk-evergreen-950);
+  --accent-ink: var(--lk-mint-ink);
+  --mf-primary-shadow: none;
+}
+:root[data-theme='dark'] .finance-page {
+  background: var(--surface-app);
+}
+
+/* Kopfkarte (Stufe 2.2): Mint-Fläche mit dunkler Schrift; die Chips darauf wieder hell auf tiefem Evergreen */
+:root[data-theme='dark'] :is(.finance-page, app-finance-editor, app-finance-import-dialog) .fin-hero__top {
+  --fin-panel-bg: var(--lk-mint-400);
+  --text-primary: var(--lk-mint-ink);
+  --text-secondary: var(--lk-mint-ink-2);
+  --text-muted: var(--lk-mint-ink-2);
+  --text-link: var(--lk-mint-ink);
+  --text-link-hover: var(--lk-mint-ink);
+  --finance-accent: var(--lk-mint-ink);
+  --fin-red: var(--lk-mint-negative);
+  --border-subtle: rgb(4 33 11 / 0.2);
+  color: var(--text-primary);
+}
+:root[data-theme='dark'] :is(.finance-page, app-finance-editor, app-finance-import-dialog) .fin-hero__top .hero-stat {
+  --text-primary: var(--lk-night-50);
+  --text-secondary: var(--lk-evergreen-text-2);
+  --text-muted: var(--lk-evergreen-muted);
+  --finance-accent: var(--lk-mint-400);
+  --fin-red: var(--lk-finance-negative-dark);
+}
