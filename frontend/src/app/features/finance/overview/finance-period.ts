@@ -88,6 +88,8 @@ export class FinancePeriodView {
   /** Laden von „Zeitraum in Zahlen“ fehlgeschlagen — sichtbar mit „Erneut versuchen“, nie stilles Verschwinden. */
   readonly rangeFiguresFailed = signal(false);
   private readonly rangeRetry = signal(0);
+  /** Nur die jüngste Anfrage zählt (schnelles Weiterblättern: eine ältere Antwort überschreibt nie eine neuere). */
+  private rangeRequest = 0;
 
   readonly rangeIssue = computed(() => (this.period() === 'custom' ? customRangeError(this.range()) : null));
   readonly rangeError = computed(() => this.rangeIssue()?.message ?? null);
@@ -170,15 +172,20 @@ export class FinancePeriodView {
         untracked(() => { this.rangeFigures.set(null); this.rangeFiguresFailed.set(false); });
         return;
       }
-      untracked(() =>
+      untracked(() => {
+        // Zahlen des vorigen Zeitraums nie unter der neuen Überschrift stehen lassen
+        const request = ++this.rangeRequest;
+        this.rangeFigures.set(null);
+        this.rangeFiguresFailed.set(false);
         this.api
           .rangeSummary(range.from, range.to)
           .pipe(catchError(() => of(undefined)), takeUntilDestroyed(this.destroy))
           .subscribe((figures) => {
+            if (request !== this.rangeRequest) return;
             this.rangeFiguresFailed.set(figures === undefined);
             this.rangeFigures.set(figures ?? null);
-          }),
-      );
+          });
+      });
     });
     // „Monat im Blick“ gehört zum Monat des gewählten Tags.
     effect(() => {

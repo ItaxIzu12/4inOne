@@ -262,6 +262,13 @@ export interface FinanceSummary {
   /** Nach Betrag sortiert; id ist null für Ausgaben ohne Kategorie. */
   categories: { id: number | null; name: string; color: string; amount: string }[];
   recent: FinanceTransaction[];
+  /** Spezifikation § 7 (FCS § 6.1/6.2): tatsächliche Ausgaben (E − F, nie unter 0), Erstattungen, geplante Einnahmen
+   *  (nur Anzeige), unverplanter Überschuss und in vergangenen Monaten nicht bestätigte Vorkommen (Hinweis, FCS-07). */
+  actual_expenses?: string;
+  refunds?: string;
+  planned_income?: string;
+  unallocated_surplus?: string;
+  not_booked?: { rule: number; title: string; type: 'EXPENSE' | 'INCOME'; date: string; amount: string }[];
   /** Übersicht (FCS § 6.2): Tatsächliches und Geplantes getrennt, keine Kontostände. */
   overview?: FinanceOverview;
 }

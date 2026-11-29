@@ -87,9 +87,11 @@ zurück getestet (§ 2, Nr. 1).
 `aus-serie/`) · `contracts/` (+ `{id}/zahlung/`) · `summary/?month=` · `summary/year/` · `summary/range/?from=&to=`
 (max. 366 Tage). Fehler im DRF-Format mit deutschen Feldmeldungen, Beträge als Text mit zwei Nachkommastellen.
 
-Abweichung von der Zielskizze in § 7 der Spezifikation: deutsche Pfadnamen (`belege`, `bestaetigen`, `aussetzen`,
-`vorkommen`, `aus-serie`, `buchen`) statt der englischen Arbeitsnamen. Die Funktion ist gleich und dokumentiert in
-`docs/FINANZEN_V1.md` § 2–2d.
+Abweichungen von der Zielskizze in § 7 der Spezifikation: deutsche Pfadnamen (`belege`, `bestaetigen`, `aussetzen`,
+`vorkommen`, `aus-serie`, `buchen`) statt der englischen Arbeitsnamen; Paginierung über Seiten statt Cursor.
+**Korrektur durch das Review (§ 12):** Diese Prüfung hatte zunächst behauptet, die Pfadnamen seien die einzige
+Abweichung. Tatsächlich fehlten in `summary/` die Felder `refunds`, `actual_expenses` (auf Monatsebene),
+`planned_income`, `unallocated_surplus` und `not_booked`. Sie sind jetzt ergänzt.
 
 ## 7. Berechnungsregeln (FCS, `finanzen/calculation.py`)
 
@@ -155,3 +157,47 @@ nach eigenem Test der Person; Bordkarte Schritt 1 ist freigegeben) · KI-Kategor
 nötig, kein lokales Modell) · geteilte Kosten und Gruppenausgleich · regelbasierte Verknüpfungs-Vorschläge für
 Transaktionen · Zwischenspeicherung der Rechenstelle (siehe § 10 Nr. 1) · Bereichssymbol „Haushalt“ ≠ „Start“
 (Markenentscheidung).
+
+---
+
+## 12. Kritisches Review der Abschlussprüfung (29.11.2026, danach)
+
+Durchgesehen wurde der Commit `002b620` gegen die Spezifikation `docs/FINANZEN_V1.md` und die Anforderungen der Phase.
+
+| # | Befund | Art | Korrektur | Test |
+|---|---|---|---|---|
+| R1 | **„Letzte Transaktionen“ (Übersicht und Dashboard) waren beliebige fünf Buchungen des Monats.** `recent` kam aus einer unsortierten Abfrage, PostgreSQL liefert dann keine feste Reihenfolge. Die Demo sortierte richtig, das Backend nicht. | Datenintegrität (schon vor V1 vorhanden, im geprüften Bereich) | sortiert nach Datum, dann ID absteigend (wie die Demo) | `test_s13_recent_are_the_five_newest_bookings_newest_first` |
+| R2 | „Zeitraum in Zahlen“: Beim schnellen Blättern konnte eine ältere Antwort eine neuere überschreiben, und während des Ladens standen die Zahlen des vorigen Zeitraums unter der neuen Überschrift | Datenanzeige (in `002b620` mitgeändert) | Anfragezähler wie bei der Jahresansicht, beim Wechsel wird geleert | bestehende Übersichts-E2E und Fehlerzustands-E2E |
+| R3 | Spezifikation § 7: `summary/` ohne `refunds`, `actual_expenses`, `planned_income`, `unallocated_surplus`, `not_booked`. Der Bericht hatte Vollständigkeit behauptet (siehe § 6). | Vollständigkeit | neu `calculation.rule_hints` (Pᵢ nur ab dem laufenden Monat, FCS-07 nur in vergangenen Monaten), Felder additiv in `summary/`, Typen im Frontend, Demo gespiegelt, Hinweis „… nicht bestätigt“ in „Gut zu wissen“ | `test_s10`–`test_s12`, Vitest „FCS-07“, Abfragezahl weiter konstant (`test_query_counts_v1.py`) |
+
+**Geprüft und in Ordnung:**
+
+- `linked_trip_spending_map` zählt nur eigene Transaktionen und mischt keine Reisen.
+- Fehlt eine Reise, liefert `linked_trip_spending` 0.
+- Die Belegzahl-Annotation verändert die Zeilen nicht (kein Join-Doppel).
+- Die Fehlerzustands-Logik wird beim Monatswechsel zurückgesetzt.
+- Die neuen Tests prüfen das Verhalten: Der R1-Test schlägt mit der alten, unsortierten Abfrage nachweislich fehl
+  (einmal zurückgedreht und ausgeführt). Der Migrationstest schlug vor der Korrektur mit genau dem PostgreSQL-Fehler fehl.
+
+**Architektur:** Die neuen Kennzahlen entstehen in der einen Rechenstelle (`calculation.py`, D23). Die View ruft nur
+auf, die Demo spiegelt dieselbe Regel. Keine neue App, keine Migration, keine neue Abhängigkeit.
+
+**Verbleibende Einschränkungen (zusätzlich zu § 10):**
+
+- **`0027` ist nicht atomar.** Bricht der Datenschritt auf einem Server ab, bleiben die beiden neuen Spalten stehen,
+  und ein erneutes `migrate` scheitert an „Spalte existiert“. Dann muss man von Hand zurückrollen
+  (`ALTER TABLE … DROP COLUMN kind, note`). Der Datenschritt selbst ist einfach und getestet.
+  **Vor dem Server-Update eine Sicherung ziehen** (`deploy/scripts/backup.sh`).
+- `not_booked` zeigt nur fällige Vorkommen vergangener Monate. Im laufenden Monat zählen fällige, unbestätigte
+  Vorkommen weiter als geplant (FCS § 6.1).
+- Die Paginierung arbeitet mit Seiten statt Cursor (Spezifikation § 7). Das funktioniert gleich, ist aber dokumentiert.
+
+**Tests nach dem Review:**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend (`pytest -q`), `check`, `makemigrations --check` | 1470 bestanden, keine Befunde, keine fehlenden Migrationen |
+| Frontend-Unit | 606 bestanden |
+| Build, `check:architecture` | ok |
+| E2E Finanzen, Connections, Demo-Dashboard (`--project=chromium`) | 140 bestanden, 14 übersprungen (visueller Audit, opt-in) |
+| Full-Stack | 15 bestanden |

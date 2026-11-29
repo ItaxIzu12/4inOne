@@ -76,6 +76,23 @@ def _same_day_in(month_start, source):
     return month_start.replace(day=min(source.day, last_day))
 
 
+def rule_hints(user, start, end, today=None) -> dict:
+    """FCS § 6.1 Pᵢ und FCS-07 (Spezifikation § 7, `summary/`): Was die Regeln eines Monats zusätzlich sagen.
+
+    - planned_income: offene Vorkommen von Einnahmeregeln im laufenden oder künftigen Monat — nur Anzeige, erhöht nie
+      „Noch verfügbar“;
+    - not_booked: in vergangenen Monaten fällige, weder bestätigte noch ausgesetzte Vorkommen — Hinweis, zählt nirgends
+      (P = 0 für vergangene Monate)."""
+    from .recurrence import occurrences_for
+
+    today = today or timezone.localdate()
+    occurrences = occurrences_for(user, start, end, today=today)
+    if start >= today.replace(day=1):
+        income = sum((o.amount for o in occurrences if o.type == 'INCOME' and o.status in ('planned', 'due')), ZERO)
+        return {'planned_income': income, 'not_booked': []}
+    return {'planned_income': ZERO, 'not_booked': [o for o in occurrences if o.status == 'due']}
+
+
 def month_rows(user, start, end):
     """Die Buchungen eines Monats, über die alle Summen laufen: nur eigene, nur EUR, ohne gelöschte (Manager)."""
     return Transaction.objects.filter(owner=user, datum__gte=start, datum__lt=end, currency='EUR')

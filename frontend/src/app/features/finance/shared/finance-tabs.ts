@@ -453,8 +453,19 @@ export function insights(input: {
   available: number | null;
   categoryBudgets: CategoryBudget[];
   goals: SavingsGoal[];
+  /** FCS-07: in einem vergangenen Monat fällige, nicht bestätigte wiederkehrende Zahlungen (Server: `not_booked`). */
+  notBooked?: readonly { title: string; amount: string; type: 'EXPENSE' | 'INCOME' }[];
 }): Insight[] {
   const list: Insight[] = [];
+  const open = input.notBooked ?? [];
+  if (open.length) {
+    const first = open[0];
+    list.push({
+      key: 'not-booked', icon: 'repeat', tone: 'warn',
+      title: open.length === 1 ? 'Eine Zahlung nicht bestätigt' : `${open.length} Zahlungen nicht bestätigt`,
+      text: `${first.title} (${euro(num(first.amount))})${open.length > 1 ? ` und ${open.length - 1} weitere` : ''} ${open.length === 1 ? 'zählt' : 'zählen'} nicht, bis du sie unter Transaktionen bestätigst.`,
+    });
+  }
   if (input.budget && input.available !== null) {
     if (input.available < 0) {
       list.push({ key: 'budget', icon: 'calendar', tone: 'warn', title: 'Monatsbudget überschritten', text: `Du liegst ${euro(-input.available)} über deinem Budget.` });

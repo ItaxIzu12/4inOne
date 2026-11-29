@@ -287,7 +287,7 @@ Geldbeträge als String mit 2 Nachkommastellen (bestehend `money()`), Daten ISO 
 | `POST goals/{id}/contributions/` `{amount, kind, date}` | Beitrag/Entnahme | erweitert um `kind` |
 | `PATCH goals/{id}/` | Sparziel | `current_amount` **nur lesbar** (§ 4) |
 | `GET/POST transactions/{id}/attachments/`, `GET/DELETE attachments/{id}/` | Belege | neu, Download nur über View |
-| `GET summary/?month=` | Monatskennzahlen | **erweitert:** `actual_expenses`, `refunds`, `planned`, `planned_income`, `reserved`, `unallocated_surplus`, `not_booked` |
+| `GET summary/?month=` | Monatskennzahlen | **erweitert:** `actual_expenses`, `refunds`, `planned`, `planned_income`, `reserved`, `unallocated_surplus`, `not_booked` — ✅ 29.11.2026 (`calculation.rule_hints`; `reserved` unter `overview`) |
 | `GET summary/year/` | Jahr | erweitert wie oben |
 
 Fehlerformat: bestehendes DRF-Format mit deutschen Feldmeldungen. Drosselung: Summary wie heute

@@ -774,6 +774,10 @@ class PrivateSummaryView(PrivateMixin, APIView):
         planner, saved, saved_planned = figures['planner'], figures['saved'], figures['saved_planned']
         goals = SavingsGoal.covering(SavingsGoal.objects.filter(owner=request.user, currency='EUR'), start)  # nur Ziele dieses Monats
         total = goals.exclude(status__in=('PAUSED', 'ARCHIVED')).aggregate(target=Sum('target_amount'), current=Sum('current_amount'))
+        from .calculation import rule_hints
+
+        overview = self._overview(request.user, start, end, figures)
+        hints = rule_hints(request.user, start, end)
         return Response({'month':raw, 'currency':'EUR', 'budget':money(budget.amount) if budget else None,
                          # total bleibt als API-Feld erhalten und bezeichnet ausschließlich das Ausgabenlimit.
                          'total':money(budget.amount) if budget else None,
@@ -792,10 +796,18 @@ class PrivateSummaryView(PrivateMixin, APIView):
                                         'color':c['category__color'] or UNCATEGORISED_COLOR,'amount':money(c['amount'])} for c in categories],
                          'savings_target':money(total['target']),'savings_current':money(total['current']),
                          'has_data':bool(budget or rows.exists() or goals.exists()),
-                         # Belegzahl als Annotation statt einer Abfrage je Zeile (Abschlussprüfung 29.11.2026)
-                         'recent':PrivateTransactionSerializer(rows.select_related('category').annotate(attachment_total=Count('attachments'))[:5],
+                         # die fünf jüngsten Buchungen (wie die Demo: Datum, dann ID absteigend — ohne Sortierung lieferte
+                         # PostgreSQL beliebige fünf); Belegzahl als Annotation statt einer Abfrage je Zeile (29.11.2026)
+                         'recent':PrivateTransactionSerializer(rows.select_related('category').annotate(attachment_total=Count('attachments'))
+                                                               .order_by('-datum', '-id')[:5],
                                                                many=True,context={'request':request}).data,
-                         'overview':self._overview(request.user, start, end, figures)})
+                         'overview':overview,
+                         # Spezifikation § 7 (Abschluss-Review 29.11.2026), additiv: tatsächliche Ausgaben und Erstattungen
+                         # des Monats, geplante Einnahmen (nur Anzeige), unverplanter Überschuss, nicht gebuchte Vorkommen
+                         'actual_expenses':money(figures['spent']),'refunds':money(figures['refunds']),
+                         'planned_income':money(hints['planned_income']),'unallocated_surplus':overview['unallocated'],
+                         'not_booked':[{'rule':o.rule_id,'title':o.title,'type':o.type,'date':o.date.isoformat(),
+                                        'amount':money(o.amount)} for o in hints['not_booked']]})
 
     @staticmethod
     def _overview(user, start, end, figures):

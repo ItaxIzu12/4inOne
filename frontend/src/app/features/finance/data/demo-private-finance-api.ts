@@ -487,6 +487,8 @@ export class DemoPrivateFinanceApi {
         return { id, name: category?.name ?? 'Sonstiges', color: category?.color ?? '#8a93a3', amount: money(amount) };
       })
       .sort((a, b) => Number(b.amount) - Number(a.amount));
+    const overview = withOverview ? this.buildOverview(month, income, spent, plannedTotal, saved, planned, budgetCategories, today) : undefined;
+    const ruleOccurrences = this.occurrencesBetween(`${month}-01`, `${month}-31`);
     return {
       month,
       currency: 'EUR',
@@ -510,7 +512,18 @@ export class DemoPrivateFinanceApi {
         .slice()
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
         .slice(0, 5),
-      overview: withOverview ? this.buildOverview(month, income, spent, plannedTotal, saved, planned, budgetCategories, today) : undefined,
+      overview,
+      // Spezifikation § 7 wie das Backend (calculation.rule_hints): geplante Einnahmen nur ab dem laufenden Monat,
+      // nicht bestätigte fällige Vorkommen nur in vergangenen Monaten (FCS-07)
+      actual_expenses: money(spent),
+      refunds: money(refunds),
+      planned_income: money(month >= today.slice(0, 7)
+        ? ruleOccurrences.filter((o) => o.type === 'INCOME' && (o.status === 'planned' || o.status === 'due')).reduce((sum, o) => sum + Number(o.amount), 0)
+        : 0),
+      unallocated_surplus: overview?.unallocated,
+      not_booked: month < today.slice(0, 7)
+        ? ruleOccurrences.filter((o) => o.status === 'due').map((o) => ({ rule: o.rule, title: o.title, type: o.type, date: o.date, amount: o.amount }))
+        : [],
     };
   }
 

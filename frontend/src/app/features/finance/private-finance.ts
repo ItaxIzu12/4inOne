@@ -305,6 +305,7 @@ export class PrivateFinance {
       available: this.summary()?.available != null ? Number(this.summary()!.available) : null,
       categoryBudgets: this.catBudgets(),
       goals: this.goals(),
+      notBooked: this.summary()?.not_booked,
     }),
   );
   readonly goalPercent = goalPercent;

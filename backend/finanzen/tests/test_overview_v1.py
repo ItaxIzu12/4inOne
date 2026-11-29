@@ -165,3 +165,46 @@ def test_s9_range_validation_and_privacy(s):
     Transaction.objects.create(owner=ben, type='INCOME', amount=Decimal('5000'), datum=s['today'])
     assert s['c'].get(RANGE, {'from': today, 'to': today}).data['income'] == '0.00'
     assert APIClient().get(RANGE, {'from': today, 'to': today}).status_code in (401, 403)
+
+
+# --------------------------------------------------------------------------- Spezifikation § 7 (Abschluss-Review)
+
+
+def test_s10_month_summary_exposes_actual_expenses_refunds_and_unallocated_surplus(s):
+    _tx(s, '100.00')
+    _tx(s, '30.00', kind='REFUND')
+    _tx(s, '2000.00', kind='INCOME', category=s['job'])
+    data, ov = _overview(s)
+    assert data['actual_expenses'] == '70.00' and data['refunds'] == '30.00'
+    assert data['unallocated_surplus'] == ov['unallocated']
+
+
+def test_s11_planned_income_is_shown_but_never_raises_available(s):
+    MonthlyBudget.objects.create(owner=s['anna'], month=s['first'], open_ended=True, amount=Decimal('1000'))
+    nxt = add_months(s['first'], 1)
+    PaymentRule.objects.create(owner=s['anna'], title='Gehalt', type='INCOME', amount=Decimal('2500'), anchor_date=nxt)
+    data, _ = _overview(s, nxt)
+    assert data['planned_income'] == '2500.00'
+    assert data['available'] == '1000.00'  # Einnahmen erhöhen nie „Noch verfügbar“ (BUDGETS_V1)
+    assert data['not_booked'] == []
+
+
+def test_s12_past_month_lists_unbooked_occurrences_as_hint_and_plans_nothing(s):
+    prev = add_months(s['first'], -1)
+    rent = PaymentRule.objects.create(owner=s['anna'], title='Miete', amount=Decimal('800'), anchor_date=prev)
+    gym = PaymentRule.objects.create(owner=s['anna'], title='Studio', amount=Decimal('30'), anchor_date=prev + timedelta(days=1))
+    Transaction.objects.create(owner=s['anna'], type='EXPENSE', amount=Decimal('30'), datum=prev + timedelta(days=1),
+                               rule=gym, occurrence_date=prev + timedelta(days=1))
+    data, _ = _overview(s, prev)
+    assert [(n['rule'], n['title'], n['date'], n['amount']) for n in data['not_booked']] == [
+        (rent.pk, 'Miete', prev.isoformat(), '800.00')]
+    assert data['planned'] == '0.00' and data['planned_income'] == '0.00'
+
+
+def test_s13_recent_are_the_five_newest_bookings_newest_first(s):
+    """„Letzte Transaktionen“ (Übersicht, Dashboard): die fünf jüngsten nach Datum, dann ID — nicht beliebige fünf."""
+    days = [s['first'] + timedelta(days=d) for d in (3, 0, 5, 1, 4, 2, 6)]
+    made = [_tx(s, '1.00', day=min(d, s['today'])) for d in days]
+    data, _ = _overview(s)
+    expected = sorted(made, key=lambda t: (t.datum, t.pk), reverse=True)[:5]
+    assert [r['id'] for r in data['recent']] == [t.pk for t in expected]

@@ -133,6 +133,17 @@ describe('Finanz-Reiter: Rechenregeln', () => {
     expect(insights({ month: '2026-10', budget: 2000, available: -50, categoryBudgets: [], goals: [] })[0].title).toBe('Monatsbudget überschritten');
   });
 
+  it('FCS-07: unbestätigte Zahlungen eines vergangenen Monats stehen als erster Hinweis da', () => {
+    const one = insights({ month: '2026-10', budget: null, available: null, categoryBudgets: [], goals: [],
+      notBooked: [{ title: 'Miete', amount: '800.00', type: 'EXPENSE' }] });
+    expect(one[0].title).toBe('Eine Zahlung nicht bestätigt');
+    expect(one[0].text.replace(/\u00a0/g, ' ')).toBe('Miete (800 €) zählt nicht, bis du sie unter Transaktionen bestätigst.');
+    const two = insights({ month: '2026-10', budget: null, available: null, categoryBudgets: [], goals: [],
+      notBooked: [{ title: 'Miete', amount: '800.00', type: 'EXPENSE' }, { title: 'Strom', amount: '67.40', type: 'EXPENSE' }] });
+    expect(two[0].title).toBe('2 Zahlungen nicht bestätigt');
+    expect(insights({ month: '2026-10', budget: null, available: null, categoryBudgets: [], goals: [], notBooked: [] })).toEqual([]);
+  });
+
   it('labels days the way people say them', () => {
     const today = new Date(2026, 9, 4);
     expect(dayLabel('2026-10-04', today)).toBe('Heute');
