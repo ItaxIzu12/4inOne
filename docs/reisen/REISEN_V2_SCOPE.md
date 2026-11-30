@@ -63,11 +63,11 @@ Jede Stufe endet mit vollem Testlauf und funktionsfähiger App (`AGENTS.md` § 1
 | Stufe | Inhalt | Braucht vorher |
 |---|---|---|
 | **0 · Fundament** ✅ 30.11.2026 | Korrekturen V1–V5, V7; Zerlegung `travel.ts` ohne Verhaltensänderung (V6, teilweise: Formular-Dialoge folgen mit Stufe 1/2) | erledigt |
-| **1 · Marke und Navigation** | Farbwelt, Bereichs-Ausnahme, Bildsprache in Tokens und Doku; Untermenü, Unterrouten, Umleitungen; neue Reise-Reiter (Vorbereitung zusammengeführt) | **E1, E2, E3, E12** |
+| **1 · Marke und Navigation** ✅ 30.11.2026 | Farbwelt, Bereichs-Ausnahme, Bildsprache in Tokens und Doku; neue Reise-Reiter (Vorbereitung zusammengeführt). **Untermenü, Unterrouten und Umleitungen verschoben** in die Stufe, die die erste neue Unterseite bringt (3 oder 5) – vorher hätte das Untermenü nur einen Eintrag | erledigt (E1–E3, E12 freigegeben) |
 | **2 · Zeitzonen und Buchungen** | `Trip.timezone`, `TripEvent.timezone`, `TripBooking` (alle Arten), Ablauf mit Buchungen, Reiter Buchungen | E4, E7 |
-| **3 · Flüge & Bordkarten** | `FlightDetail`, Flugseite, Flugkarte, Check-in-Erinnerungen, Bordkarte ↔ Flug, Flug-Vorschlag aus BCBP, Archiv, Kalender `TRIP_BOOKINGS_CALENDAR` | Stufe 2 |
+| **3 · Flüge & Bordkarten** | (falls vor Stufe 5: Untermenü, Unterrouten, Umleitungen aus Stufe 1) `FlightDetail`, Flugseite, Flugkarte, Check-in-Erinnerungen, Bordkarte ↔ Flug, Flug-Vorschlag aus BCBP, Archiv, Kalender `TRIP_BOOKINGS_CALENDAR` | Stufe 2 |
 | **4 · Dokumente & Checklisten** | `TravelDocument`, Download, Gültigkeit, Vorlagen, Seite Dokumente & Checklisten | E10 |
-| **5 · Entdecken** | `TripIdea`, Seite, Übernahme in Reisen | – (unabhängig, kann parallel zu 2–4) |
+| **5 · Entdecken** | (falls vor Stufe 3: Untermenü, Unterrouten, Umleitungen aus Stufe 1) `TripIdea`, Seite, Übernahme in Reisen | – (unabhängig, kann parallel zu 2–4) |
 | **6 · Übersicht und Verbindungen** | Bereichs-Übersicht mit Priorisierung, Sparfortschritt, Abwesenheit im Haushalt, `TRIP_FINANCE` in Heimatwährung | Stufen 2–5; E6 |
 | **7 · Offline und Feinschliff** | Offline-Kopie der Reise und Dokumente, Handy/iPad-Verfeinerung, Bewegung, A11y-Gesamtprüfung | Stufen 1–6 |
 

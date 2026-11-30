@@ -21,6 +21,13 @@ async function submit(page: Page) {
   await page.locator('app-modal-form form').evaluate((f: HTMLFormElement) => f.requestSubmit());
 }
 async function tab(page: Page, label: string) {
+  // Seit Reisen V2 Stufe 1 liegen Planung (jetzt „Aufgaben“) und Packliste unter „Vorbereitung“.
+  const prep: Record<string, string> = { Planung: 'Aufgaben', Packliste: 'Packliste' };
+  if (prep[label]) {
+    await page.locator('.tabs[role="tablist"] [role="tab"]', { hasText: 'Vorbereitung' }).click();
+    await page.getByRole('radiogroup', { name: 'Vorbereitung' }).getByRole('radio', { name: prep[label] }).click();
+    return;
+  }
   await page.locator('.tabs[role="tablist"] [role="tab"]', { hasText: label }).click();
 }
 async function openDemo(page: Page, path = '/demo/reisen') {
@@ -51,7 +58,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('heading', { name: 'Reise erstellt' })).toBeVisible();
     await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien');
-    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Planung', 'Packliste', 'Budget']);
+    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Vorbereitung', 'Budget']);
     await expect(page.locator('app-trip-overview .facts')).toContainText('DUS');
     await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('60 Tage bis zur Abreise');
     await expect(page.locator('app-trip-overview .pass__route')).toContainText('DUS');

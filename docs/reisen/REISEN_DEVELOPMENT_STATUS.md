@@ -97,4 +97,4 @@ eine Datenmigration und braucht deine Freigabe (`AGENTS.md` § 2.7).
 | Datum | Stufe | Ergebnis |
 |---|---|---|
 | 30.11.2026 | **Stufe 0 · Fundament** | erledigt: TS1 (Kontrast, Tokens), TS2 (`?trip=`), TS3 (Nachrechnen gezielt), TS4 (Throttle, Obergrenzen), TS5 (Offline-Bordkarte läuft ab), TS6 teilweise (Vorschläge, Teilnehmer, Optionen aus `travel.ts` gelöst; Formular-Dialoge folgen mit Stufe 1/2), TS12 (Testdateinamen). Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 0“. |
-
+| 30.11.2026 | **Stufe 1 · Marke und Navigation** | erledigt: Travel-Farbwelt (E1), Bereichsflächen Travel Editorial hell/dunkel (E2), Bordkarte in Deep Ocean, Reiter „Vorbereitung“ (Aufgaben + Packliste). Verschoben: Untermenü und Unterrouten bis zur ersten neuen Unterseite. Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 1“. |

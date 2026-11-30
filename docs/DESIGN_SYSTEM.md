@@ -33,9 +33,9 @@ Dunkelwerte und alle weiteren Rollen (Deaktiviert, Fokus, Zustände, Ebenen, Bew
   `npm run check:brand`) – nur Logo, Farbpunkte, Dekor, nie Text (2,2–4,4:1 auf Weiß).
 - Bereiche — **Akzente, keine Flächenfüller** (Symbol, kleiner Aktiv-Indikator, kleine Statusinfo), abgedunkelt aus
   den Logo-Farben: Finanzen `--finance-accent #0e7957` · Haushalt `--household-accent #955e28` · Organisation
-  `--organization-accent #6a59cc` · Reisen `--travel-accent #197390` (≥ 4,5:1 auf Weiß, Ivory und Papier; `--*-fill`
-  gleich, weißer Text darauf ≥ 5,3:1); je `--*-soft` als helle Fläche (`#e3f4ee` · `#fef3e8` · `#efecfc` · `#e4f3f7`,
-  Akzent darauf ≥ 4,6:1). Dunkelmodus: `#5cc79c` · `#f2a35c` · `#a99bf2` · `#6cc3e0` (≥ 6,3:1 auf den Karten).
+  `--organization-accent #6a59cc` · Reisen `--travel-accent #126f9c` (seit 30.11.2026 Travel Editorial; ≥ 4,5:1 auf Weiß, Ivory und Papier; `--*-fill`
+  gleich, weißer Text darauf ≥ 5,3:1); je `--*-soft` als helle Fläche (`#e3f4ee` · `#fef3e8` · `#efecfc` · `#e8f5fc`,
+  Akzent darauf ≥ 4,6:1). Dunkelmodus: `#5cc79c` · `#f2a35c` · `#a99bf2` · `#6cc0ea` (≥ 6,3:1 auf den Karten).
 - Status überall gleich: `--success #1e7a4d`, `--warning #8a5a00`, `--error #b3261e` (= `--danger`), `--info #245fb0`,
   je mit `--*-soft`. Status nie nur über Farbe (immer Text dazu). Badges sparsam, nur für echten Status.
 
@@ -1698,4 +1698,24 @@ die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
 - Die Travel-Farbwelt (Primary `#126F9C`, Accent `#249BD1`, Flächen, `docs/SECTION_IDENTITY.md` › Travel Editorial)
   ist freigegeben, aber noch **nicht** umgesetzt (Stufe 1). Optisch ändern sich in Stufe 0 nur Nuancen: einige
   Blautöne aus der Zeit vor den Tokens werden zu Bereichs-Tönung bzw. neutralen Rändern.
+
+## Reisen V2 Stufe 1: Travel Editorial und Vorbereitung (30.11.2026)
+
+- **Farbwelt (E1):** Reise-Primitiven Primary `#126F9C` (Text, Knöpfe, Navigation), Soft Sky `#E8F5FC`, neu Accent
+  `#249BD1` als `--travel-graphic` für Balken und Fortschrittsringe (nie Text). Dunkel: Ink `#6CC0EA`, Fill `#126F9C`,
+  Tönung `#163040`. Das blaue Logo-Element (`#2197BE`) bleibt. Werte und Kontraste: `docs/DESIGN_TOKENS.md`. Landing,
+  Tile-Footer, Verbindungshinweise und Animated Beam nutzen den neuen Primary-Wert.
+- **Bereichsflächen (E2):** `<app-travel-editorial-theme />` (ungekapselt, nur `.reisen-page` und die Reise-Dialoge,
+  Muster Finance Evergreen) setzt im Reise-Inhalt Cloud als Grund, weiße Karten, Reise-Tinte als Text, Haarlinien
+  `#DFE7ED`, kühle Spuren (`--surface-pressed` = Border-Fläche, Hover/eingelassen = Cloud) und einen zweischichtigen
+  Kartenschatten (`--travel-card-shadow`, in `shared/trip-common.scss` `.card`). Dunkel: Ozean-Flächen
+  `#0C1A24`/`#10222F`/`#163040`, Text `#E7EFF5`/`#A9BCCB`. Shell, Navigation, Schriften, Fokus und Feldränder bleiben
+  global.
+- **Bordkarte in Deep Ocean:** `app-trip-pass`, Live-Bordkarte im Reise-Dialog und Vollbild-Bordkarte nutzen in Reisen
+  `--travel-hero-bg` (`#12394E`, Weiß 12,2:1), Abriss `--travel-hero-deep`; außerhalb von Reisen (Startseite) bleibt die
+  Reise-Füllfarbe.
+- **Reiter „Vorbereitung“:** vier Reiter statt fünf (Übersicht · Ablauf · Vorbereitung · Budget). Darin
+  `app-segmented` „Aufgaben | Packliste“ (`.prep-switch`); die Ansichten und Adressen `?tab=planung|packliste`
+  bleiben, `?tab=vorbereitung` öffnet die Aufgaben. Pfeiltasten wandern über die vier Reiter.
+- Fotos (E3) kommen mit den Titelbildern (Stufe 2+); bis dahin keine Bildflächen.
 

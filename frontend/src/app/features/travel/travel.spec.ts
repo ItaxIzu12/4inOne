@@ -144,12 +144,12 @@ describe('Reisen V1 (Demo)', () => {
 
   // ---------- Reise öffnen ----------
 
-  it('opening a trip shows exactly five tabs and the overview with concrete numbers', async () => {
+  it('opening a trip shows exactly four tabs (Planung und Packliste unter Vorbereitung) and the overview with concrete numbers', async () => {
     const { fixture, root } = await open();
     root.querySelector<HTMLButtonElement>('app-trip-list .pass')!.click();
     const page = await settle(fixture);
     expect(text(page.querySelector('h1'))).toBe('Berlin Wochenende');
-    expect(Array.from(page.querySelectorAll('.tabs button')).map(text)).toEqual(['Übersicht', 'Ablauf', 'Planung', 'Packliste', 'Budget']);
+    expect(Array.from(page.querySelectorAll('.tabs button')).map(text)).toEqual(['Übersicht', 'Ablauf', 'Vorbereitung', 'Budget']);
     const pass = page.querySelector('app-trip-overview .pass')!;
     expect(text(pass.querySelector('.pass__stub'))).toBe('12 Tage bis zur Abreise');
     expect(Array.from(pass.querySelectorAll('button.pass__chip')).map(text)).toEqual(['4 Aufgaben offen', '12/24 gepackt', '280 € übrig']);
@@ -170,9 +170,11 @@ describe('Reisen V1 (Demo)', () => {
 
   it('old links (?tab=packlisten, ?tab=erinnerungen) land in the new tabs', async () => {
     let { root } = await open('/?trip=1&tab=packlisten');
-    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-packliste');
+    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-vorbereitung');
+    expect(root.querySelector('.prep-switch [aria-checked="true"]')?.textContent?.trim()).toBe('Packliste');
     ({ root } = await open('/?trip=1&tab=erinnerungen'));
-    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-planung');
+    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-vorbereitung');
+    expect(root.querySelector('.prep-switch [aria-checked="true"]')?.textContent?.trim()).toBe('Aufgaben');
   });
 
   it('tabs can be switched with the arrow keys, and "Meine Reisen" leads back', async () => {

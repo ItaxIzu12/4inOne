@@ -17,6 +17,7 @@ import { AppSelect, SelectOption } from '../../shared/ui/form/select';
 import { ModalForm } from '../../shared/ui/form/modal-form';
 import { AppTimePicker } from '../../shared/ui/form/time-picker';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
+import { Segmented, SegmentOption } from '../../shared/ui/data/segmented';
 import { Modal } from '../../shared/ui/modal/modal';
 import { ConnectionsSection } from '../../shared/features/connections/connections-section';
 import { HomeCurrency } from '../../core/fx/home-currency';
@@ -43,6 +44,7 @@ import {
 import { guessClimate } from './shared/trip-suggestions';
 import { SmartSetup, SuggestionScope } from './shared/smart-setup';
 import { ParticipantsEditor } from './shared/participants-editor';
+import { TravelEditorialTheme } from './shared/travel-editorial-theme';
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripList } from './list/trip-list';
 import { TripPacking } from './packing/trip-packing';
@@ -79,15 +81,22 @@ export type { SuggestionScope } from './shared/smart-setup';
 export type { TripTab } from './overview/trip-overview';
 
 /** Innerhalb einer Reise genau vier Reiter (docs/REISEN_V1.md). */
-const TABS: { key: TripTab; label: string; icon: IconName }[] = [
+/** Reiter-Knöpfe einer Reise (Reisen V2 Stufe 1, 30.11.2026): Planung und Packliste sind unter „Vorbereitung“
+ * zusammengefasst (docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 3.2); ihre Ansichten und Adressen bleiben. */
+export type TripTabButton = 'uebersicht' | 'ablauf' | 'vorbereitung' | 'budget';
+const TABS: { key: TripTabButton; label: string; icon: IconName }[] = [
   { key: 'uebersicht', label: 'Übersicht', icon: 'home' },
   { key: 'ablauf', label: 'Ablauf', icon: 'calendar' },
-  { key: 'planung', label: 'Planung', icon: 'check-circle' },
-  { key: 'packliste', label: 'Packliste', icon: 'luggage' },
+  { key: 'vorbereitung', label: 'Vorbereitung', icon: 'check-circle' },
   { key: 'budget', label: 'Budget', icon: 'coins' },
 ];
+const VIEWS: TripTab[] = ['uebersicht', 'ablauf', 'planung', 'packliste', 'budget'];
+/** Ansicht → Reiter-Knopf */
+export function tabButtonFor(view: TripTab): TripTabButton {
+  return view === 'planung' || view === 'packliste' ? 'vorbereitung' : view;
+}
 /** Alte Links (vor V1) landen im passenden neuen Reiter. */
-const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinnerungen: 'planung' };
+const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinnerungen: 'planung', vorbereitung: 'planung' };
 
 @Component({
   selector: 'app-reisen',
@@ -114,6 +123,8 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     TripPacking,
     TripBudget,
     MobileAction,
+    TravelEditorialTheme,
+    Segmented,
   ],
   templateUrl: './travel.html',
   styleUrls: ['./travel.scss', './travel-late.scss', './trip-dialogs.scss'],
@@ -132,6 +143,11 @@ export class Reisen {
   protected readonly longRange = longRange;
 
   readonly tabs = TABS;
+  readonly tabButton = computed(() => tabButtonFor(this.tab()));
+  readonly prepOptions: SegmentOption<TripTab>[] = [
+    { value: 'planung', label: 'Aufgaben', icon: 'check-circle' },
+    { value: 'packliste', label: 'Packliste', icon: 'luggage' },
+  ];
   readonly statusLabels = STATUS_LABELS;
   readonly statusTone = STATUS_TONE;
 
@@ -406,7 +422,7 @@ export class Reisen {
       this.selectedTripId.set(Number.isInteger(id) && id > 0 ? id : null);
       const raw = params.get('tab') ?? '';
       const tab = (LEGACY_TABS[raw] ?? raw) as TripTab;
-      this.tab.set(TABS.some((t) => t.key === tab) ? tab : 'uebersicht');
+      this.tab.set(VIEWS.includes(tab) ? tab : 'uebersicht');
       this.actionError.set('');
     });
     this.load();
@@ -505,7 +521,9 @@ export class Reisen {
   backToList(): void {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { trip: null, tab: null } });
   }
-  selectTab(tab: TripTab): void {
+  selectTab(target: TripTab | TripTabButton): void {
+    // „Vorbereitung“ öffnet die Aufgaben, solange man nicht schon in Aufgaben oder Packliste ist.
+    const tab: TripTab = target === 'vorbereitung' ? (tabButtonFor(this.tab()) === 'vorbereitung' ? this.tab() : 'planung') : target;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { tab: tab === 'uebersicht' ? null : tab },
@@ -516,7 +534,7 @@ export class Reisen {
   onTabKeydown(event: KeyboardEvent): void {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     const keys = TABS.map((t) => t.key);
-    const index = keys.indexOf(this.tab());
+    const index = keys.indexOf(this.tabButton());
     const next = keys[(index + (event.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
     this.selectTab(next);
     setTimeout(() => document.getElementById(`reisen-tab-${next}`)?.focus());

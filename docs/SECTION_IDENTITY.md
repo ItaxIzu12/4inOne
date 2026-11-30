@@ -15,7 +15,7 @@ Bewegung `docs/MOTION_GUIDELINES.md`. Haltung und Ton: `docs/BRAND_IDENTITY.md`.
 | Technische ID | `finance` | `household` | `organization` | `travel` |
 | Vermittelt | Vertrauen, Kontrolle, Wachstum | Wärme, Geborgenheit, Alltag | Struktur, Klarheit, Produktivität | Freiheit, Entdeckung, Erlebnisse |
 | Logo-Element | oben links, Grün `#13A274` | oben rechts, Orange `#F59A42` | unten rechts, Violett `#7864E7` | unten links (liegt oben), Blau `#2197BE` |
-| Akzent (Text/Fläche) | `#0E7957` | `#955E28` | `#6A59CC` | `#197390` |
+| Akzent (Text/Fläche) | `#0E7957` | `#955E28` | `#6A59CC` | `#126F9C` (seit 30.11.2026, Travel Editorial) |
 | Symbol | `finance` (Brieftasche) | `household` (Haus) | `calendar` | `travel` (Flugzeug) |
 | Bildsprache | klare Zahlen, ruhige Kurven, Kategorie-Farben | Räume, Hände, Dinge des Alltags | Raster, Zeitachse, Häkchen | Wege, Orte, Bordkarte |
 | Tonfall | nüchtern, genau, ohne Bewertung | freundlich, entlastend | knapp, ordnend | offen, vorfreudig |
@@ -52,8 +52,9 @@ Finance Evergreen). Finanzkarten nutzen eigene Komponentenradien, im Dunkelmodus
 einen Waldgrünverlauf in der Kopfkarte. Shell, Navigation, Schriften, Fokus und Bausteine bleiben gemeinsam. Kein
 anderer Bereich leitet daraus eigene Flächen ab – außer mit eigener Freigabe (Travel Editorial).
 
-**Ausnahme Travel Editorial (freigegeben 30.11.2026, E1–E3, `docs/BRAND_IDENTITY.md` § 12; Umsetzung in Reisen V2
-Stufe 1, `docs/reisen/REISEN_V2_SCOPE.md`):** Reise-Primitiven Primary `#126F9C` (Text, Knöpfe), Accent `#249BD1`
+**Ausnahme Travel Editorial (freigegeben 30.11.2026, E1–E3, `docs/BRAND_IDENTITY.md` § 12; Farben und Flächen umgesetzt
+am 30.11.2026 in Reisen V2 Stufe 1 über `features/travel/shared/travel-editorial-theme.css`, eigene Fotos folgen mit
+den Titelbildern):** Reise-Primitiven Primary `#126F9C` (Text, Knöpfe), Accent `#249BD1`
 (nur Flächen, Balken, Grafik – nie normaler Text) und Soft Sky `#E8F5FC`. Im Reise-**Inhalt** zusätzlich eigene
 Flächen Cloud `#F4F7FA`, Deep Ocean `#12394E` (Kopf-/Herokarte; Primary nie darauf), Text `#172C3C`, Haarlinien
 `#DFE7ED` (nur dekorativ; Felder und Fokus behalten ≥ 3:1), dezente mehrschichtige Schatten als Komponenten-Tokens und

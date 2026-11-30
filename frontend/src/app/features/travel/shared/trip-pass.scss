@@ -5,8 +5,8 @@
   display: block;
   // Layout richtet sich nach der Breite der Karte, nicht des Fensters (Tablet mit Seitenleiste ist schmal)
   container-type: inline-size;
-  --pass: var(--travel-fill);
-  --pass-deep: var(--travel-fill-deep);
+  --pass: var(--travel-hero-bg, var(--travel-fill)); // in Reisen Deep Ocean (Travel Editorial), sonst Reise-Füllfarbe
+  --pass-deep: var(--travel-hero-deep, var(--travel-fill-deep));
   --pass-text: color-mix(in srgb, var(--travel-on) 93%, transparent);
 }
 .pass {
@@ -150,7 +150,7 @@ button.pass__chip {
   cursor: pointer;
 }
 button.pass__chip:hover {
-  background: var(--travel-fill-deeper);
+  background: var(--travel-hero-deep, var(--travel-fill-deeper));
 }
 .pass__chip app-icon {
   width: 14px;

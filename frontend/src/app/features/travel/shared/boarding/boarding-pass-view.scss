@@ -9,7 +9,7 @@
   overscroll-behavior: contain;
   background: var(--surface-app);
   color: var(--text-primary);
-  --pass: var(--travel-fill);
+  --pass: var(--travel-hero-bg, var(--travel-fill));
   --pass-text: color-mix(in srgb, var(--travel-on) 93%, transparent);
 }
 .bpv {

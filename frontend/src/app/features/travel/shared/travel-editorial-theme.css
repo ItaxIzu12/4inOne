@@ -1,0 +1,68 @@
+/* Travel Editorial: Reise-Inhalt auf Cloud mit weißen Karten, Text in Reise-Tinte, Haarlinien, dezente mehrschichtige
+   Schatten; Kopf- und Bordkartenfläche Deep Ocean. Werte aus shared/styles/tokens.css, Kontraste in
+   docs/DESIGN_TOKENS.md. Feldränder und Fokus bleiben global (≥ 3:1). */
+:is(.reisen-page, app-reisen > app-modal-form, app-reisen > app-modal) {
+  --surface-app: var(--lk-travel-cloud);
+  --surface-background: var(--lk-travel-cloud);
+  --surface-card: var(--lk-white);
+  --text-primary: var(--lk-travel-text);
+  --border-subtle: var(--lk-travel-line);
+  /* kühle statt warme Neutraltöne für Spuren, Hover und eingelassene Flächen (Sekundärtext darauf ≥ 5,6:1) */
+  --surface-hover: var(--lk-travel-cloud);
+  --surface-pressed: var(--lk-travel-line);
+  --surface-sunken: var(--lk-travel-cloud);
+  --travel-hero-bg: var(--lk-travel-deep);
+  --travel-hero-deep: color-mix(in srgb, var(--lk-travel-deep) 72%, var(--lk-midnight));
+  --travel-card-shadow:
+    0 1px 2px color-mix(in srgb, var(--lk-travel-deep) 6%, transparent),
+    0 10px 28px -14px color-mix(in srgb, var(--lk-travel-deep) 22%, transparent);
+  --card-shadow: var(--travel-card-shadow);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.reisen-page, app-reisen > app-modal-form, app-reisen > app-modal) {
+    --surface-app: var(--lk-ocean-900);
+    --surface-background: var(--lk-ocean-900);
+    --surface-card: var(--lk-ocean-850);
+    --surface-elevated: var(--lk-ocean-800);
+    --surface-hover: var(--lk-ocean-800);
+    --surface-pressed: var(--lk-ocean-800);
+    --surface-sunken: var(--lk-ocean-950);
+    --text-primary: var(--lk-ocean-text);
+    --text-secondary: var(--lk-ocean-text-2);
+    --text-muted: var(--lk-ocean-text-2);
+    --border-subtle: color-mix(in srgb, var(--lk-ocean-text) 12%, transparent);
+    --border-default: color-mix(in srgb, var(--lk-ocean-text) 20%, transparent);
+    --travel-soft: var(--lk-ocean-800);
+    --chart-track: var(--lk-ocean-800);
+    --travel-hero-bg: var(--lk-travel-deep);
+    --travel-hero-deep: var(--lk-ocean-950);
+    --travel-card-shadow: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 5%, transparent), 0 8px 24px color-mix(in srgb, var(--lk-midnight) 70%, transparent);
+    --card-shadow: var(--travel-card-shadow);
+  }
+}
+
+:root[data-theme='dark'] :is(.reisen-page, app-reisen > app-modal-form, app-reisen > app-modal) {
+  --surface-app: var(--lk-ocean-900);
+  --surface-background: var(--lk-ocean-900);
+  --surface-card: var(--lk-ocean-850);
+  --surface-elevated: var(--lk-ocean-800);
+  --surface-hover: var(--lk-ocean-800);
+  --surface-pressed: var(--lk-ocean-800);
+  --surface-sunken: var(--lk-ocean-950);
+  --text-primary: var(--lk-ocean-text);
+  --text-secondary: var(--lk-ocean-text-2);
+  --text-muted: var(--lk-ocean-text-2);
+  --border-subtle: color-mix(in srgb, var(--lk-ocean-text) 12%, transparent);
+  --border-default: color-mix(in srgb, var(--lk-ocean-text) 20%, transparent);
+  --travel-soft: var(--lk-ocean-800);
+  --chart-track: var(--lk-ocean-800);
+  --travel-hero-bg: var(--lk-travel-deep);
+  --travel-hero-deep: var(--lk-ocean-950);
+  --travel-card-shadow: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 5%, transparent), 0 8px 24px color-mix(in srgb, var(--lk-midnight) 70%, transparent);
+  --card-shadow: var(--travel-card-shadow);
+}
+
+.reisen-page {
+  background: var(--surface-app);
+}

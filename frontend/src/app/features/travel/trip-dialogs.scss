@@ -14,7 +14,7 @@
   box-shadow: var(--shadow-subtle);
   padding: 16px 18px;
   border-radius: 18px var(--radius-sm) 18px 18px;
-  background: var(--travel-fill);
+  background: var(--travel-hero-bg, var(--travel-fill)); // Live-Bordkarte wie die Bordkarte: Deep Ocean
   color: var(--travel-on);
 }
 .ticket-preview__route {

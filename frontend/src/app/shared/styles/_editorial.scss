@@ -33,9 +33,9 @@
   --organisation: #6a59cc;
   --organisation-deep: #6a59cc;
   --organisation-tint: #efecfc;
-  --travel: #197390;
-  --travel-deep: #197390;
-  --travel-tint: #e4f3f7;
+  --travel: #126f9c;
+  --travel-deep: #126f9c;
+  --travel-tint: #e8f5fc;
   // Der globale Fuß (layout/tile-footer) übernimmt die Farben
   --tf-ink: var(--ink);
   --tf-muted: var(--ink-soft);
@@ -81,9 +81,9 @@
     --c-on: #fff; // 5,0:1 auf Ocker
   }
   .tone-travel {
-    --c: var(--travel, #197390);
-    --c-deep: var(--travel-deep, #197390);
-    --c-tint: var(--travel-tint, #e4f3f7);
+    --c: var(--travel, #126f9c);
+    --c-deep: var(--travel-deep, #126f9c);
+    --c-tint: var(--travel-tint, #e8f5fc);
     --c-on: #fff;
   }
 }

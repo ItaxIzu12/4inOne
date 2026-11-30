@@ -1,3 +1,4 @@
+<app-travel-editorial-theme />
 <app-shell
   ><main id="main-content" class="reisen-page domain-page" tabindex="-1">
     @let trip = selectedTrip();
@@ -29,8 +30,8 @@
         </header>
         <div class="tabs domain-tabs" role="tablist" aria-label="Bereiche dieser Reise" (keydown)="onTabKeydown($event)">
           @for (t of tabs; track t.key) {
-            <button type="button" role="tab" [id]="'reisen-tab-' + t.key" aria-controls="reisen-panel" [attr.aria-selected]="tab() === t.key"
-            [attr.tabindex]="tab() === t.key ? 0 : -1" (click)="selectTab(t.key)">
+            <button type="button" role="tab" [id]="'reisen-tab-' + t.key" aria-controls="reisen-panel" [attr.aria-selected]="tabButton() === t.key"
+            [attr.tabindex]="tabButton() === t.key ? 0 : -1" (click)="selectTab(t.key)">
               <app-icon [name]="t.icon" aria-hidden="true" />{{ t.label }}
             </button>
           }
@@ -88,7 +89,11 @@
         </div>
       } @else {
         <!-- Inhalt des gewählten Reiters (Reiter-Muster wie Haushalt: tablist/tab/tabpanel) -->
-        <div id="reisen-panel" role="tabpanel" [attr.aria-labelledby]="'reisen-tab-' + tab()">
+        <div id="reisen-panel" role="tabpanel" [attr.aria-labelledby]="'reisen-tab-' + tabButton()">
+        @if (tabButton() === 'vorbereitung') {
+          <!-- Vorbereitung (Reisen V2 Stufe 1): Aufgaben und Packliste als zwei Ansichten, Adressen ?tab=planung|packliste -->
+          <app-segmented class="prep-switch" label="Vorbereitung" [options]="prepOptions" [value]="tab()" (valueChange)="selectTab($event)" />
+        }
         @switch (tab()) {
           @case ('uebersicht') {
             <app-trip-overview

@@ -83,12 +83,26 @@
   --lk-organization-tint-dark: #25213d;
   --lk-organization-fill-dark: #5b4bc0;
 
+  /* Reisen: Travel Editorial (freigegeben 30.11.2026, E1–E2, docs/SECTION_IDENTITY.md). Das Logo-Element bleibt
+     --lk-travel-brand. Kontraste: Primary 5,56:1 auf Weiß (Text, Knöpfe), Accent 3,14:1 → nur Flächen/Grafik,
+     Border 1,25:1 → nur dekorativ; Dunkelwerte 30.11.2026 gemessen (docs/DESIGN_TOKENS.md). */
   --lk-travel-brand: #2197be;
-  --lk-travel-ink: #197390;
-  --lk-travel-tint: #e4f3f7;
-  --lk-travel-ink-dark: #6cc3e0;
-  --lk-travel-tint-dark: #17303a;
-  --lk-travel-fill-dark: #1d6d88;
+  --lk-travel-ink: #126f9c; /* Primary */
+  --lk-travel-accent: #249bd1; /* Accent */
+  --lk-travel-tint: #e8f5fc; /* Soft Sky */
+  --lk-travel-cloud: #f4f7fa; /* Cloud: Grund des Reise-Inhalts */
+  --lk-travel-deep: #12394e; /* Deep Ocean: Kopf-/Bordkartenfläche */
+  --lk-travel-text: #172c3c; /* Text im Reise-Inhalt */
+  --lk-travel-line: #dfe7ed; /* Border: Haarlinien */
+  --lk-travel-ink-dark: #6cc0ea; /* 8,0:1 auf Ozean 850 */
+  --lk-travel-tint-dark: #163040;
+  --lk-travel-fill-dark: #126f9c; /* Weiß darauf 5,56:1 */
+  --lk-ocean-950: #08141c;
+  --lk-ocean-900: #0c1a24; /* Grund des Reise-Inhalts dunkel */
+  --lk-ocean-850: #10222f; /* Karten */
+  --lk-ocean-800: #163040; /* erhöht, Hover, Tönung */
+  --lk-ocean-text: #e7eff5; /* 14:1 auf Ozean 850 */
+  --lk-ocean-text-2: #a9bccb; /* 8,3:1 auf Ozean 850 */
 
   /* Status (hell ≥ 4,5:1 auf Weiß und Ivory; dunkel ≥ 7:1 auf Nacht 900) */
   --lk-green-700: #1e7a4d;

@@ -303,3 +303,18 @@ Verhalten für Nutzer:innen, keine Migration.
   `travel.ts` und werden mit der Neugestaltung in Stufe 1/2 gelöst.
 - Tests: `backend/reisen/test_stufe0.py` (45), `shared/smart-setup.spec.ts`, erweitert `shared/boarding-logic.spec.ts`.
 
+## Reisen V2 Stufe 1: Travel Editorial und Vorbereitung (30.11.2026)
+
+- **Reiter:** Übersicht · Ablauf · **Vorbereitung** · Budget. „Vorbereitung“ enthält „Aufgaben“ (bisher Reiter
+  „Planung“) und „Packliste“ als Umschalter. Adressen bleiben: `?tab=planung` → Aufgaben, `?tab=packliste` →
+  Packliste, neu `?tab=vorbereitung` → Aufgaben; ältere (`packlisten`, `erinnerungen`) wie bisher. Links aus
+  Übersicht, Dashboard und Startleitfaden funktionieren unverändert.
+- **Gestaltung:** Travel-Farbwelt und Bereichsflächen (Cloud, weiße Karten, Deep-Ocean-Bordkarte, dunkel Ozean),
+  Details `docs/DESIGN_SYSTEM.md` › „Reisen V2 Stufe 1“.
+- **Bewusst verschoben:** Unterseiten (`/reisen/meine-reisen`, Entdecken, Flüge & Bordkarten, Dokumente) und das
+  Untermenü in der Seitenleiste. Ohne eine zweite fertige Unterseite hätte das Untermenü nur einen Eintrag und jede
+  Adresse hätte sich ohne Nutzen geändert. Beides kommt mit der ersten neuen Unterseite (Stufe 3 Flüge oder Stufe 5
+  Entdecken, je nachdem was zuerst gebaut wird; `docs/reisen/REISEN_V2_SCOPE.md`).
+- Tests: `travel.spec.ts` (vier Reiter, alte Links landen in Vorbereitung mit richtiger Ansicht), `e2e/reisen.spec.ts`
+  (Hilfsfunktion `tab()` wählt Vorbereitung + Ansicht).
+

@@ -48,7 +48,15 @@ Ladefolge (`angular.json`): `tokens.css` → `styles.css` → Formular-Styles �
 | finance | `#13A274` | `#0E7957` | `#E3F4EE` | `#5CC79C` | `#17302A` | `#1F7A5C` |
 | household | `#F59A42` | `#955E28` | `#FEF3E8` | `#F2A35C` | `#352719` | `#9A5A1F` |
 | organization | `#7864E7` | `#6A59CC` | `#EFECFC` | `#A99BF2` | `#25213D` | `#5B4BC0` |
-| travel | `#2197BE` | `#197390` | `#E4F3F7` | `#6CC3E0` | `#17303A` | `#1D6D88` |
+| travel | `#2197BE` | `#126F9C` | `#E8F5FC` | `#6CC0EA` | `#163040` | `#126F9C` |
+
+**Travel Editorial (30.11.2026, E1–E2):** zusätzlich `--lk-travel-accent #249BD1` (→ `--travel-graphic`, nur Balken,
+Ringe, Grafik; 3,14:1 auf Weiß), `--lk-travel-cloud #F4F7FA`, `--lk-travel-deep #12394E`, `--lk-travel-text #172C3C`,
+`--lk-travel-line #DFE7ED` (nur dekorativ, 1,25:1) und für den Dunkelmodus `--lk-ocean-950/900/850/800`
+(`#08141C` · `#0C1A24` · `#10222F` · `#163040`), `--lk-ocean-text #E7EFF5` (14:1 auf Ozean 850), `--lk-ocean-text-2
+#A9BCCB` (8,3:1). Gemessen: Primary 5,56:1 auf Weiß, 5,17 auf Cloud, 5,00 auf Soft Sky; Ink dunkel `#6CC0EA` 8,0:1 auf
+Ozean 850; Weiß auf Fill dunkel 5,56:1; Accent 5,17:1 auf Ozean 850; Sekundärtext `#4F5965` 5,69:1 auf Border-Fläche.
+Die Flächen gelten nur im Reise-Inhalt (`features/travel/shared/travel-editorial-theme.css`, `docs/SECTION_IDENTITY.md`).
 
 ### Semantik
 

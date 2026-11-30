@@ -4,6 +4,8 @@
   display: block;
   --line: var(--border-subtle);
   --blue: var(--travel-accent);
+  // Balken und Ringe in Accent (nur Grafik, nie Text – 3,14:1 auf Weiß), Travel Editorial 30.11.2026
+  --blue-graphic: var(--travel-graphic);
   --blue-text: var(--text-link-hover);
   --blue-soft: var(--travel-soft);
   --green: var(--chart-green);
@@ -15,6 +17,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
+  box-shadow: var(--travel-card-shadow, none); // Travel Editorial (30.11.2026)
 }
 h2,
 h3 {
@@ -134,7 +137,7 @@ small {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--blue);
+  background: var(--blue-graphic);
 }
 .bar--green > span {
   background: var(--green);
