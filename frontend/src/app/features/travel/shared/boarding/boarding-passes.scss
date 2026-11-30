@@ -30,7 +30,7 @@
     border-color: color-mix(in srgb, var(--travel-accent) 30%, var(--border-subtle));
   }
   &:focus-visible {
-    outline: 3px solid var(--focus-ring, var(--brand-primary, #101820));
+    outline: 3px solid var(--focus-ring, var(--brand-primary));
     outline-offset: 2px;
   }
 }
@@ -78,7 +78,7 @@
   padding: 0 16px;
   border-radius: 999px;
   background: var(--travel-fill, var(--brand-primary));
-  color: #fff;
+  color: var(--travel-on);
   font-weight: 600;
   cursor: pointer;
   app-icon {
@@ -94,7 +94,7 @@
     cursor: pointer;
   }
   &:focus-within {
-    outline: 3px solid var(--focus-ring, var(--brand-primary, #101820));
+    outline: 3px solid var(--focus-ring, var(--brand-primary));
     outline-offset: 2px;
   }
   &.is-busy {

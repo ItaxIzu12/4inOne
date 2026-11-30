@@ -158,3 +158,11 @@ auf Kategorien, eine Reise oder den Haushalt bezogen. Sie laufen **parallel** un
 jede Transaktion zählt je Budget höchstens einmal. Neues Modell, additive Migration.
 Umgesetzt 28.11.2026 (`finanzen.PeriodBudget`, `calculation.period_budget_figures`); überschneidende Budgets sind
 unabhängige Sichten, Summen über mehrere Budgets werden bewusst nicht gebildet.
+
+## D29 — Reisen: Freeze aufgehoben, Spezifikation „Lumiknot Travel“ verbindlich (30.11.2026, Nutzerentscheidung E12)
+
+Der Freeze aus `docs/REISEN_V1.md` („nur Korrekturen, bis alle vier Bereiche getestet sind“) ist aufgehoben. Reisen ist
+nach Finanzen der nächste Ausbaubereich. Verbindliche Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md`, Umfang
+und Reihenfolge `docs/reisen/REISEN_V2_SCOPE.md` (im Auftrag „Travel V1“, im Projekt „Reisen V2“). Jede Stufe endet mit
+vollem Testlauf; Migrationen bleiben additiv. Markenentscheidungen E1–E3 (Travel Editorial) im selben Zug freigegeben
+(`docs/BRAND_IDENTITY.md` § 12, `docs/SECTION_IDENTITY.md`). Offen bleiben E4–E11 (vor der jeweiligen Stufe).

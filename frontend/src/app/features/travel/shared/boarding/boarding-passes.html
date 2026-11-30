@@ -21,7 +21,7 @@
     <input type="file" accept=".pkpass,application/vnd.apple.pkpass,.pdf,application/pdf,image/*" (change)="pick($event)" [disabled]="busy()" />
     <app-icon name="plus" aria-hidden="true" />{{ busy() ? 'Wird gelesen …' : 'Bordkarte hinzufügen' }}
   </label>
-  <p class="bp__note">Nur du siehst deine Bordkarten, auch bei geteilten Reisen. Gespeichert wird nur der Code, nicht das Bild oder PDF; nach der Reise wird er gelöscht.</p>
+  <p class="bp__note">Nur du siehst deine Bordkarten, auch bei geteilten Reisen. Gespeichert wird nur der Code, nicht das Bild oder PDF; nach der Reise wird er gelöscht. Für unterwegs liegt er auch auf diesem Gerät – bis einen Tag nach dem Flug, beim Abmelden sofort gelöscht.</p>
   <p class="bp__msg" role="status" aria-live="polite">{{ message() }}</p>
 </section>
 

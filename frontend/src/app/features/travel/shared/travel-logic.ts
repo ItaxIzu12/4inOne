@@ -313,13 +313,14 @@ export function taskTimeline(
 
 // ---------- Budget: Farben je Kategorie (gestapelter Balken, immer mit Beschriftung) ----------
 export const BUDGET_COLOR: Record<BudgetCategory, string> = {
-  UNTERKUNFT: '#197390',
-  TRANSPORT: '#5b8fc7',
-  ESSEN: '#d9822b',
-  AKTIVITAETEN: '#2e9b57',
-  SHOPPING: '#c94f7c',
-  SONSTIGES: '#8a93a3',
-  RESERVE: '#b6c1cf',
+  // Semantische Tokens statt Hexwerten (30.11.2026): folgen dem Dunkelmodus; die Kategorie steht immer als Wort daneben.
+  UNTERKUNFT: 'var(--travel-fill)',
+  TRANSPORT: 'var(--chart-blue)',
+  ESSEN: 'var(--chart-amber)',
+  AKTIVITAETEN: 'var(--chart-green)',
+  SHOPPING: 'var(--organization-accent)', // nicht Rot: Rot heißt in Lumiknot „über Budget“
+  SONSTIGES: 'var(--text-secondary)',
+  RESERVE: 'var(--border-strong)',
 };
 
 // ---------- Tagesablauf (12.11.2026) ----------

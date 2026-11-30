@@ -302,6 +302,8 @@ REST_FRAMEWORK = {
         # hintereinander abgehakt werden.
         'connections_write': f"{env.int('RATE_LIMIT_CONNECTIONS_WRITE', default=60)}/min",
         'haushalt_write': f"{env.int('RATE_LIMIT_HAUSHALT_WRITE', default=120)}/min",
+        # Dasselbe für Reisen (reisen/throttling.py) — großzügig wie Haushalt (viele Packlisten-Häkchen).
+        'reisen_write': f"{env.int('RATE_LIMIT_REISEN_WRITE', default=120)}/min",
         # Ortssuche beim Tippen (core/places.py) — je Person; Photon ist ein Gemeinschaftsdienst.
         'places': f"{env.int('RATE_LIMIT_PLACES', default=60)}/min",
         # Globale Suche beim Tippen (connections/search.py), je Person.

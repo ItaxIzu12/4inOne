@@ -48,4 +48,30 @@ describe('Bordkarte: offline auf dem Gerät', () => {
     clearOfflineData();
     expect(offlinePasses(now)).toEqual([]);
   });
+
+  it('löscht abgelaufene Karten beim Lesen auch aus dem Speicher (ohne neues Laden, z. B. auf /offline)', () => {
+    saveOfflinePasses(1, 'Lissabon', [pass(1, '2026-12-04')], new Date('2026-11-22T10:00:00Z'));
+    expect(offlinePasses(new Date('2026-12-05T10:00:00Z'))).toHaveLength(1); // Flugtag + 1 noch da
+    expect(offlinePasses(new Date('2026-12-06T10:00:00Z'))).toEqual([]);
+    expect(localStorage.getItem(OFFLINE_BOARDING_KEY)).toBeNull();
+  });
+
+  it('Karten ohne Flugdatum gelten bis einen Tag nach Reiseende, ohne Reiseende höchstens 30 Tage', () => {
+    const saved = new Date('2026-11-22T10:00:00Z');
+    saveOfflinePasses(1, 'Lissabon', [pass(3, null)], saved, '2026-12-10');
+    expect(offlinePasses(new Date('2026-12-11T10:00:00Z'))).toHaveLength(1);
+    expect(offlinePasses(new Date('2026-12-12T10:00:00Z'))).toEqual([]);
+    saveOfflinePasses(2, 'Rom', [pass(4, null)], saved);
+    expect(offlinePasses(new Date('2026-12-22T10:00:00Z'))).toHaveLength(1);
+    expect(offlinePasses(new Date('2026-12-23T10:00:00Z'))).toEqual([]);
+  });
+
+  it('alte Einträge ohne Reiseende (vor dem 30.11.2026 gespeichert) laufen nach 30 Tagen ab', () => {
+    localStorage.setItem(
+      OFFLINE_BOARDING_KEY,
+      JSON.stringify({ savedAt: '2026-11-01T10:00:00Z', trips: { '7': { title: 'Alt', passes: [pass(9, null)] } } }),
+    );
+    expect(offlinePasses(new Date('2026-11-20T10:00:00Z'))).toHaveLength(1);
+    expect(offlinePasses(new Date('2026-12-02T10:00:00Z'))).toEqual([]);
+  });
 });

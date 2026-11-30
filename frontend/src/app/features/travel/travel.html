@@ -530,32 +530,32 @@
   </app-modal-form>
 }
 
-<app-modal [open]="!!participantsEditorTrip()" labelledBy="participants-heading" closeLabel="Schließen" (closed)="closeParticipantsEditor()">
+<app-modal [open]="!!people.trip()" labelledBy="participants-heading" closeLabel="Schließen" (closed)="people.close()">
   <div class="form participants-editor">
-    <h2 id="participants-heading">Teilnehmer – {{ participantsEditorTrip()?.title }}</h2>
+    <h2 id="participants-heading">Teilnehmer – {{ people.trip()?.title }}</h2>
     <p class="muted small">Teilnehmer sehen nur diese Reise – nie deine Finanzen, deinen Haushalt, deine Organisation oder andere Reisen.</p>
-    @if (participantsError()) {
-      <p class="field-error" [appErrorNotice]="participantsError()">{{ participantsError() }}</p>
+    @if (people.error()) {
+      <p class="field-error" [appErrorNotice]="people.error()">{{ people.error() }}</p>
     }
     <ul class="list">
-      @for (p of participantsEditorTrip()?.participants ?? []; track p.id) {
+      @for (p of people.trip()?.participants ?? []; track p.id) {
         <li class="row participant-row">
           <span class="row__main">
             <span class="row__title">{{ p.display_name }}{{ p.is_self ? ' (Du)' : '' }}</span>
           </span>
-          @if (canManageParticipants() && !p.is_self) {
+          @if (people.canManage() && !p.is_self) {
             <span class="sr-only" [attr.id]="'participant-role-' + p.id">Rolle von {{ p.display_name }}</span>
             <app-select
               [ariaLabelledby]="'participant-role-' + p.id"
               [options]="participantRoleOptions"
               [value]="p.role"
-              (valueChange)="changeParticipantRole(p, $any($event))"
+              (valueChange)="people.changeRole(p, $any($event))"
             />
           } @else {
             <span class="row__meta">{{ participantRoleLabels[p.role] }}</span>
           }
-          @if (canManageParticipants() || p.is_self) {
-            <button type="button" class="icon-btn" [attr.aria-label]="p.is_self ? 'Reise verlassen' : p.display_name + ' entfernen'" (click)="removeParticipant(p)">
+          @if (people.canManage() || p.is_self) {
+            <button type="button" class="icon-btn" [attr.aria-label]="p.is_self ? 'Reise verlassen' : p.display_name + ' entfernen'" (click)="people.remove(p)">
               <app-icon name="trash" />
             </button>
           }
@@ -563,34 +563,34 @@
       }
     </ul>
 
-    @if (canManageParticipants()) {
-      @if (pendingInvites().length) {
+    @if (people.canManage()) {
+      @if (people.pendingInvites().length) {
         <h3>Offene Einladungen</h3>
         <ul class="list">
-          @for (inv of pendingInvites(); track inv.id) {
+          @for (inv of people.pendingInvites(); track inv.id) {
             <li class="row participant-row">
               <span class="row__main">
                 <span class="row__title">{{ inv.invitee?.display_name }}</span>
                 <span class="row__meta">{{ inv.role_label }} · Ausstehend</span>
               </span>
-              <button type="button" class="btn-link" [attr.aria-label]="'Einladung an ' + inv.invitee?.display_name + ' zurückziehen'" (click)="revokeInvite(inv)">Zurückziehen</button>
+              <button type="button" class="btn-link" [attr.aria-label]="'Einladung an ' + inv.invitee?.display_name + ' zurückziehen'" (click)="people.revoke(inv)">Zurückziehen</button>
             </li>
           }
         </ul>
       }
       <h3>Person einladen</h3>
-      @if (participantsNotice()) {
-        <p class="muted small" role="status">{{ participantsNotice() }}</p>
+      @if (people.notice()) {
+        <p class="muted small" role="status">{{ people.notice() }}</p>
       }
-      @if (!contacts().length) {
+      @if (!people.contacts().length) {
         <p class="muted small">Du hast noch keine Kontakte zum Einladen. Lege zuerst eine Verbindung unter Personen &amp; Gruppen an.</p>
       } @else {
-        <form class="add-form" (submit)="$event.preventDefault(); addParticipant()">
+        <form class="add-form" (submit)="$event.preventDefault(); people.add()">
           <span id="participant-contact-label" class="sr-only">Person</span>
-          <app-select ariaLabelledby="participant-contact-label" [options]="contactOptions()" [value]="newParticipantContactValue()" (valueChange)="newParticipantContactId.set(+$event)" />
+          <app-select ariaLabelledby="participant-contact-label" [options]="people.contactOptions()" [value]="people.contactValue()" (valueChange)="people.contactId.set(+$event)" />
           <span id="participant-role-label" class="sr-only">Rolle</span>
-          <app-select ariaLabelledby="participant-role-label" [options]="inviteRoleOptions" [value]="newParticipantRole()" (valueChange)="newParticipantRole.set($any($event))" />
-          <button type="submit" class="btn-primary" [disabled]="newParticipantContactId() === null || participantsSaving()">Einladen</button>
+          <app-select ariaLabelledby="participant-role-label" [options]="inviteRoleOptions" [value]="people.role()" (valueChange)="people.role.set($any($event))" />
+          <button type="submit" class="btn-primary" [disabled]="people.contactId() === null || people.saving()">Einladen</button>
         </form>
         <p class="muted small">Die Person wird erst Teilnehmer, wenn sie die Einladung annimmt.</p>
       }
@@ -598,67 +598,67 @@
   </div>
 </app-modal>
 
-<app-modal [open]="!!smartSetupTrip() && !smartSetupReview()" labelledBy="smart-setup-heading" closeLabel="Vorschläge überspringen" (closed)="skipSmartSetup()">
+<app-modal [open]="!!setup.trip() && !setup.review()" labelledBy="smart-setup-heading" closeLabel="Vorschläge überspringen" (closed)="setup.skip()">
   <div class="form smart-setup">
     <span class="smart-setup-icon" aria-hidden="true"><app-icon name="bulb" /></span>
     <h2 id="smart-setup-heading">Reise erstellt</h2>
     <p class="muted">Möchtest du mit Vorschlägen für Packliste und Aufgaben starten? Du entscheidest, was übernommen wird.</p>
     <div class="smart-setup-actions">
-      <button type="button" class="primary" (click)="reviewSmartSetup()">Vorschläge ansehen</button>
-      <button type="button" class="btn-link" (click)="skipSmartSetup()">Ohne Vorschläge starten</button>
+      <button type="button" class="primary" (click)="setup.startReview()">Vorschläge ansehen</button>
+      <button type="button" class="btn-link" (click)="setup.skip()">Ohne Vorschläge starten</button>
     </div>
   </div>
 </app-modal>
 
 <app-modal
-  [open]="!!smartSetupTrip() && smartSetupReview()"
+  [open]="!!setup.trip() && setup.review()"
   [flush]="true"
   labelledBy="smart-setup-review-heading"
   closeLabel="Vorschläge schließen"
-  (closed)="skipSmartSetup()"
+  (closed)="setup.skip()"
 >
   <!-- Prüfen und übernehmen: Kopf · Auswahlleiste · scrollende Liste · feste Fußleiste. Aus der Planung nur Aufgaben,
        aus der Packliste nur Packstücke. -->
-  <div class="suggest" [attr.aria-busy]="smartSetupSaving()">
+  <div class="suggest" [attr.aria-busy]="setup.saving()">
     <header class="suggest__head">
-      <span class="suggest__icon" aria-hidden="true"><app-icon [name]="smartSetupHead().icon" /></span>
+      <span class="suggest__icon" aria-hidden="true"><app-icon [name]="setup.head().icon" /></span>
       <div class="suggest__intro">
-        <h2 id="smart-setup-review-heading">{{ smartSetupHead().title }}</h2>
-        <p>{{ smartSetupBasis() }}</p>
+        <h2 id="smart-setup-review-heading">{{ setup.head().title }}</h2>
+        <p>{{ setup.basis() }}</p>
       </div>
     </header>
 
-    @if (!smartSetupEmpty()) {
+    @if (!setup.empty()) {
       <div class="suggest__bar">
-        <span aria-live="polite">{{ smartSetupSelected() }} von {{ smartSetupTotal() }} ausgewählt</span>
-        <button type="button" class="suggest__all" [disabled]="smartSetupSaving()" (click)="toggleAllSuggestions()">
-          {{ smartSetupAllSelected() ? 'Alle abwählen' : 'Alle auswählen' }}
+        <span aria-live="polite">{{ setup.selected() }} von {{ setup.total() }} ausgewählt</span>
+        <button type="button" class="suggest__all" [disabled]="setup.saving()" (click)="setup.toggleAll()">
+          {{ setup.allSelected() ? 'Alle abwählen' : 'Alle auswählen' }}
         </button>
       </div>
     }
 
     <div class="suggest__body">
-      @if (smartSetupError()) {
-        <p class="suggest__error" [appErrorNotice]="smartSetupError()">{{ smartSetupError() }}</p>
+      @if (setup.error()) {
+        <p class="suggest__error" [appErrorNotice]="setup.error()">{{ setup.error() }}</p>
       }
-      @if (smartSetupEmpty()) {
+      @if (setup.empty()) {
         <div class="suggest__done">
           <span aria-hidden="true"><app-icon name="check" /></span>
-          <p>{{ smartSetupHead().empty }}</p>
+          <p>{{ setup.head().empty }}</p>
         </div>
       }
-      @if (smartSetupSuggestions().tasks.length) {
+      @if (setup.suggestions().tasks.length) {
         <section class="suggest__group" aria-labelledby="suggest-tasks">
-          <h3 id="suggest-tasks" [class.sr-only]="smartSetupScope() === 'tasks'">
-            <app-icon name="list" aria-hidden="true" />Aufgaben<span class="suggest__count">{{ smartSetupSuggestions().tasks.length }}</span>
+          <h3 id="suggest-tasks" [class.sr-only]="setup.scope() === 'tasks'">
+            <app-icon name="list" aria-hidden="true" />Aufgaben<span class="suggest__count">{{ setup.suggestions().tasks.length }}</span>
           </h3>
           <ul class="suggest__list">
-            @for (task of smartSetupSuggestions().tasks; track task.title; let i = $index) {
+            @for (task of setup.suggestions().tasks; track task.title; let i = $index) {
               <li>
-                <label class="suggest__row" [class.is-on]="smartSetupTasksChecked()[i]">
-                  <input type="checkbox" [checked]="smartSetupTasksChecked()[i]" [disabled]="smartSetupSaving()" (change)="toggleTaskSuggestion(i)" />
+                <label class="suggest__row" [class.is-on]="setup.tasksChecked()[i]">
+                  <input type="checkbox" [checked]="setup.tasksChecked()[i]" [disabled]="setup.saving()" (change)="setup.toggleTask(i)" />
                   <span class="suggest__text">{{ task.title }}</span>
-                  @if (suggestionDue(task.due_date); as due) {
+                  @if (setup.dueText(task.due_date); as due) {
                     <span class="suggest__meta">{{ due }}</span>
                   }
                 </label>
@@ -667,7 +667,7 @@
           </ul>
         </section>
       }
-      @for (group of smartSetupPackingGroups(); track group.category) {
+      @for (group of setup.packingGroups(); track group.category) {
         <section class="suggest__group" [attr.aria-labelledby]="'suggest-' + group.category">
           <h3 [id]="'suggest-' + group.category">
             <app-icon [name]="group.icon" aria-hidden="true" />{{ group.label }}<span class="suggest__count">{{ group.entries.length }}</span>
@@ -675,12 +675,12 @@
           <ul class="suggest__list">
             @for (entry of group.entries; track entry.index) {
               <li>
-                <label class="suggest__row" [class.is-on]="smartSetupPackingChecked()[entry.index]">
+                <label class="suggest__row" [class.is-on]="setup.packingChecked()[entry.index]">
                   <input
                     type="checkbox"
-                    [checked]="smartSetupPackingChecked()[entry.index]"
-                    [disabled]="smartSetupSaving()"
-                    (change)="togglePackingSuggestion(entry.index)"
+                    [checked]="setup.packingChecked()[entry.index]"
+                    [disabled]="setup.saving()"
+                    (change)="setup.togglePacking(entry.index)"
                   />
                   <span class="suggest__text">{{ entry.item.title }}</span>
                   @if (entry.item.quantity > 1) {
@@ -695,21 +695,21 @@
     </div>
 
     <footer class="suggest__foot">
-      @if (smartSetupEmpty()) {
-        <button type="button" class="primary" (click)="skipSmartSetup()"><app-icon name="close" aria-hidden="true" />Schließen</button>
+      @if (setup.empty()) {
+        <button type="button" class="primary" (click)="setup.skip()"><app-icon name="close" aria-hidden="true" />Schließen</button>
       } @else {
-        <button type="button" class="suggest__cancel" [disabled]="smartSetupSaving()" (click)="skipSmartSetup()"><app-icon name="close" aria-hidden="true" />Abbrechen</button>
+        <button type="button" class="suggest__cancel" [disabled]="setup.saving()" (click)="setup.skip()"><app-icon name="close" aria-hidden="true" />Abbrechen</button>
         <button
           type="button"
           class="primary"
-          [disabled]="smartSetupSaving() || !smartSetupSelected()"
-          [attr.aria-busy]="smartSetupSaving()"
-          (click)="acceptSelectedSmartSetup()"
+          [disabled]="setup.saving() || !setup.selected()"
+          [attr.aria-busy]="setup.saving()"
+          (click)="setup.accept()"
         >
-          @if (smartSetupSaving()) {
+          @if (setup.saving()) {
             <span class="save-spinner" aria-hidden="true"></span>Wird übernommen …
           } @else {
-            <app-icon name="check" aria-hidden="true" />{{ smartSetupSubmitLabel() }}
+            <app-icon name="check" aria-hidden="true" />{{ setup.submitLabel() }}
           }
         </button>
       }

@@ -1,6 +1,11 @@
 # Reisen V1 — Stand (eingefroren)
 
 Stand: 09.10.2026. Grundlage: „4inOne – REISEN V1 – FINALER MASTER PROMPT“.
+Bestandsanalyse vom 30.11.2026: `docs/reisen/REISEN_CURRENT_STATE_AUDIT.md`, `docs/reisen/REISEN_FEATURE_INVENTORY.md`,
+`docs/reisen/REISEN_DEVELOPMENT_STATUS.md` (Erstfassung: `docs/audits/REISEN_V1_BESTANDSANALYSE_2026-11-30.md`).
+**Nächste Stufe (30.11.2026, verbindlich, noch nicht gebaut):** `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md`,
+`docs/reisen/REISEN_GAP_ANALYSIS.md`, `docs/reisen/REISEN_V2_SCOPE.md`. Wo die Spezifikation etwas anderes festlegt,
+gilt sie; bis zur Umsetzung beschreibt dieses Dokument den gebauten Stand.
 Eine Reise ist ein klarer Container für **Übersicht, Planung, Packliste und Budget**.
 
 ## Analyse
@@ -164,7 +169,7 @@ getestet). Das Frontend lädt beim Öffnen einer Reise deren vier Listen paralle
 - Frontend: `travel.spec.ts` (Meine Reisen, Leer-/Lade-/Fehlerzustände, Reiter, alte Links, Tastatur, CRUD,
   Validierung, Überschneidung, Aufgaben, Teilnehmer, Packliste, Budget, Leserechte), `travel-logic.spec.ts`,
   `trip-suggestions.spec.ts`.
-- E2E: `e2e/travel.spec.ts` (manuelle Testfälle 1–11 inkl. 360/390/430/820/1440 px und axe), angepasst
+- E2E: `e2e/reisen.spec.ts` (bis 11/2026 `e2e/travel.spec.ts`; manuelle Testfälle 1–11 inkl. 360/390/430/820/1440 px und axe), angepasst
   `mobile-domain-controls`, `scroll-lock`, `demo-pages`.
 
 ## Bewusst nicht in V1
@@ -180,6 +185,9 @@ Hauptaktion auf Meine Reisen: „+ Reise“. Planung → „Vorschläge für Auf
 „Vorlage verwenden“ nur Packstücke.
 
 ## Freeze
+
+**Aufgehoben am 30.11.2026** (`docs/DECISIONS.md` D29): Reisen wird nach `docs/reisen/REISEN_V2_SCOPE.md` ausgebaut.
+Historischer Text:
 
 Nach diesem Stand nur noch Bugfixes, Sicherheits-, Barrierefreiheits-, Performance- und UX-Korrekturen aus echten
 Tests. Keine neuen Hauptreiter, keine externen APIs, bevor alle vier Bereiche getestet sind. Danach: Connection Engine V1.
@@ -268,4 +276,30 @@ wo gebucht wurde. Alles wird selbst eingetragen; weiterhin keine Buchungs-, Flug
   löscht ihn. Sehen dürfen alle Mitreisenden (`GET trips/<id>/balances/`), vermerken nur Besitzer:in und
   Bearbeiter:innen; Zahler, „Für wen“ und Begleichungen nur mit Mitreisenden (Backend prüft). Nichts geht nach Finanzen.
 - Alleinreise: keine Karte, kein „… hat bezahlt“. Migration `reisen/0014_expense_split_settlements`.
-- Tests: `backend/reisen/test_split.py`, `trip-split.spec.ts`, e2e „Wer schuldet wem“ in `e2e/travel.spec.ts`.
+- Tests: `backend/reisen/test_split.py`, `trip-split.spec.ts`, e2e „Wer schuldet wem“ in `e2e/reisen.spec.ts`.
+
+## Reisen V2 Stufe 0: Korrekturen (30.11.2026)
+
+Grundlage: `docs/reisen/REISEN_V2_SCOPE.md` § 5, Befunde aus `docs/reisen/REISEN_CURRENT_STATE_AUDIT.md` § 6. Kein neues
+Verhalten für Nutzer:innen, keine Migration.
+
+- **`?trip=` robust (R3):** ungültige Werte („abc“, „-1“, zu groß) auf `tasks/`, `events/`, `packing-items/`,
+  `expenses/`, `budget-categories/`, `settlements/`, `participants/` geben eine leere Liste statt HTTP 500;
+  `packing-items/zuruecksetzen/?trip=abc` gibt 404 (`reisen/views.py` `trip_id_param`).
+- **Nachrechnen gezielt (R4):** `backfill_pending` läuft nur noch für Liste, Detail, `summary` und `balances`, bei einer
+  einzelnen Reise nur über deren Ausgaben (vorher bei jeder Anfrage über alle sichtbaren Reisen, auch bei
+  Überschneidungsprüfung und Speichern). Korrektur zum Audit: geschrieben wurde schon vorher nur, wenn es offene
+  Ausgaben gab; jede Anfrage kostete aber eine zusätzliche Abfrage über alle Reisen.
+- **Schreibbegrenzung und Obergrenzen (R5):** `reisen_write` (`RATE_LIMIT_REISEN_WRITE`, Standard 120/min je Person,
+  `reisen/throttling.py`) für alle schreibenden Reisen-Endpunkte, Lesen unbegrenzt. Höchstens 1.000 Reisen je Konto,
+  je Reise 1.000 Packstücke/Aufgaben/Programmpunkte/Begleichungen und 2.000 Ausgaben (weit über normaler Nutzung).
+- **Offline-Bordkarte (R2):** die Kopie auf dem Gerät gilt bis einen Tag nach dem Flug, ohne Flugdatum bis einen Tag
+  nach Reiseende, ohne beides höchstens 30 Tage; Abgelaufenes wird schon beim Lesen gelöscht (auch auf `/offline`).
+  Hinweis in der Bordkarten-Karte nennt, dass der Code auch auf dem Gerät liegt.
+- **Kontrast und Tokens (R1, R8):** siehe `docs/DESIGN_SYSTEM.md` › „Reisen V2 Stufe 0“.
+- **`travel.ts` zerlegt (R7, ohne Verhaltensänderung):** Vorschläge → `shared/smart-setup.ts` (`SmartSetup`),
+  Teilnehmer-Dialog → `shared/participants-editor.ts` (`ParticipantsEditor`), Auswahllisten → `shared/trip-options.ts`;
+  1.641 → 1.394 Zeilen. Die Formular-Dialoge (Reise, Aufgabe, Packstück, Programm, Ausgabe, Budget) bleiben vorerst in
+  `travel.ts` und werden mit der Neugestaltung in Stufe 1/2 gelöst.
+- Tests: `backend/reisen/test_stufe0.py` (45), `shared/smart-setup.spec.ts`, erweitert `shared/boarding-logic.spec.ts`.
+

@@ -83,12 +83,12 @@ small {
   height: 26px;
 }
 .tile--green {
-  background: light-dark(#e8f7ee, #203729);
-  color: light-dark(#1f7a44, #95e4b5);
+  background: var(--success-soft);
+  color: var(--success);
 }
 .tile--violet {
-  background: light-dark(#f1ebfc, #271d3a);
-  color: light-dark(#6d3fc4, #b29ae0);
+  background: var(--info-soft);
+  color: var(--info);
 }
 .status {
   display: inline-flex;
@@ -108,11 +108,11 @@ small {
   border-radius: 50%;
 }
 .status--green {
-  background: light-dark(#e3f6ea, #1f3828);
-  color: light-dark(#17723f, #91e9b7);
+  background: var(--success-soft);
+  color: var(--success);
 }
 .status--blue {
-  background: light-dark(#e6efff, #1d273a);
+  background: var(--travel-soft);
   color: var(--text-link-hover);
 }
 .status--gray {
@@ -127,7 +127,7 @@ small {
   display: block;
   height: 6px;
   border-radius: 999px;
-  background: light-dark(#e8ecf3, #242933);
+  background: var(--chart-track);
   overflow: hidden;
 }
 .bar > span {
@@ -140,7 +140,7 @@ small {
   background: var(--green);
 }
 .bar--over > span {
-  background: #d6334f;
+  background: var(--error);
 }
 .link {
   display: inline-flex;
@@ -177,8 +177,8 @@ small {
   cursor: pointer;
 }
 .soft:hover {
-  border-color: light-dark(#c7d4ea, #333b47);
-  background: light-dark(#f8faff, #1d253a);
+  border-color: var(--border-default);
+  background: var(--surface-sunken);
 }
 .soft app-icon {
   width: 18px;
@@ -193,8 +193,8 @@ small {
   padding: 0 16px;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--blue);
-  color: #fff;
+  background: var(--travel-fill);
+  color: var(--travel-on);
   font: inherit;
   font-size: var(--fs-button);
   font-weight: 600;
@@ -211,7 +211,7 @@ small {
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
-  color: light-dark(#8a93a3, #a9b4bf);
+  color: var(--text-secondary);
 }
 .empty {
   display: grid;

@@ -335,12 +335,12 @@ describe('Reisen V1 (Demo)', () => {
     button(root, 'Verwalten').click();
     const page = await settle(fixture);
     expect(text(page.querySelector('#participants-heading'))).toBe('Teilnehmer – Berlin Wochenende');
-    fixture.componentInstance.newParticipantContactId.set(302);
-    fixture.componentInstance.addParticipant();
+    fixture.componentInstance.people.contactId.set(302);
+    fixture.componentInstance.people.add();
     await settle(fixture);
     // Einladen statt Hinzufügen: Lena ist erst dabei, wenn sie annimmt.
     expect(fixture.componentInstance.selectedTrip()!.participants.map((p) => p.display_name)).not.toContain('Lena');
-    expect(fixture.componentInstance.participantsNotice()).toBe('Einladung gesendet. Lena ist dabei, sobald Lena annimmt.');
+    expect(fixture.componentInstance.people.notice()).toBe('Einladung gesendet. Lena ist dabei, sobald Lena annimmt.');
     expect(fixture.componentInstance.inviteRoleOptions.map((o) => o.value)).toEqual(['VIEWER', 'EDITOR']);
   });
 

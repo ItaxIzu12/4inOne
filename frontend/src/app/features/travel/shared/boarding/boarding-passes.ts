@@ -60,7 +60,7 @@ export class BoardingPasses {
         next: (passes) => {
           this.passes.set(passes);
           this.loaded.set(true);
-          if (this.api.cachesOffline) saveOfflinePasses(tripId, this.trip().title, passes);
+          if (this.api.cachesOffline) saveOfflinePasses(tripId, this.trip().title, passes, new Date(), this.trip().end_date);
         },
         error: () => this.loaded.set(true),
       });

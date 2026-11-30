@@ -96,7 +96,7 @@
 }
 .suggest__count {
   margin-left: auto;
-  color: #6b7a90;
+  color: var(--text-secondary);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -113,7 +113,7 @@
   gap: 12px;
   min-height: 48px;
   padding: 8px 14px 8px 12px;
-  border: 1px solid light-dark(#e3e9f2, #353c45);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   cursor: pointer;
@@ -122,7 +122,7 @@
     border-color 150ms ease-out;
 }
 .suggest__row:hover {
-  border-color: light-dark(#c8d6ec, #333b48);
+  border-color: var(--border-default);
 }
 // Abgewählt tritt zurück; Angehakt bleibt ruhig weiß — das Kästchen trägt die Farbe.
 .suggest__row:not(.is-on) {
@@ -171,8 +171,8 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: light-dark(#e8f7ee, #203729);
-  color: light-dark(#1f7a44, #95e4b5);
+  background: var(--success-soft);
+  color: var(--success);
 }
 .suggest__done app-icon {
   width: 22px;
@@ -181,7 +181,7 @@
 .suggest__done p {
   max-width: 34ch;
   margin: 0;
-  color: light-dark(#34445e, #aab8d0);
+  color: var(--text-secondary);
   font-size: var(--fs-body);
 }
 .suggest__error {
@@ -219,14 +219,15 @@
   font-size: var(--fs-body);
 }
 .suggest__foot .primary:disabled {
-  border-color: #b9c8e6;
-  background: #b9c8e6;
+  border-color: var(--border-disabled);
+  background: var(--surface-disabled);
+  color: var(--text-disabled);
   cursor: default;
 }
 .suggest__cancel {
   min-height: 44px;
   padding: 0 18px;
-  border: 1px solid light-dark(#d6dfeb, #363c45);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-primary);
@@ -236,7 +237,7 @@
   cursor: pointer;
 }
 .suggest__cancel:hover:not(:disabled) {
-  border-color: #b9c6da;
+  border-color: var(--border-strong);
 }
 .suggest .sr-only {
   position: absolute;
@@ -295,10 +296,10 @@
 }
 .overlap-warning {
   padding: 16px;
-  border: 1px solid light-dark(#f6dfa3, #4f452c);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
   border-radius: var(--radius-lg);
-  background: light-dark(#fff9ec, #3a311d);
-  color: light-dark(#7a5a12, #eed08b);
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 .overlap-warning p {
   margin: 0 0 8px;
@@ -312,7 +313,7 @@
   margin-bottom: 4px;
 }
 .overlap-warning .muted {
-  color: light-dark(#6e5527, #dcc69d);
+  color: var(--warning);
 }
 
 @media (max-width: 1100px) {
@@ -380,8 +381,8 @@
   // Vier Reiter auf 360 px ohne Scrollen, Symbole nur am Rechner.
   .tabs {
     gap: 0;
-    border: 1px solid light-dark(#e3eaf7, #313a49);
-    background: light-dark(#f8fbff, #1d293a);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-sunken);
   }
   .tabs button {
     flex: 1 1 auto;
@@ -395,7 +396,7 @@
     display: none;
   }
   .tabs button[aria-selected='true'] {
-    background: light-dark(#e6efff, #1d273a);
+    background: var(--travel-soft);
   }
 
 }
@@ -424,7 +425,7 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid light-dark(#d7e1ef, #343c46);
+  border: 1px solid var(--border-subtle);
   border-radius: 999px;
   background: var(--surface-card);
   color: var(--text-primary);
@@ -434,12 +435,12 @@
   transition: border-color 150ms ease-out, background-color 150ms ease-out;
 }
 .baggage-chip:hover {
-  border-color: #b7c7de;
+  border-color: var(--border-strong);
 }
 .baggage-chip[aria-pressed='true'] {
   border-color: var(--text-link);
   background: var(--accent-soft);
-  color: light-dark(#1c3f8f, #90abe9);
+  color: var(--text-link);
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--accent);
 }

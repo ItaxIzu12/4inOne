@@ -29,7 +29,7 @@
   cursor: pointer;
 }
 .chips button[aria-pressed='true'] {
-  border-color: light-dark(#b9cdf3, #2e384c);
+  border-color: var(--border-default);
   background: var(--blue-soft);
   color: var(--text-link-hover);
   font-weight: 600;
@@ -101,8 +101,8 @@
   padding: 0 16px;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--blue);
-  color: #fff;
+  background: var(--travel-fill);
+  color: var(--travel-on);
   font: inherit;
   font-size: var(--fs-secondary);
   font-weight: 600;
@@ -363,7 +363,7 @@
   height: 32px;
   border-radius: 50%;
   background: var(--travel-fill);
-  color: #fff;
+  color: var(--travel-on);
 }
 .tl-depart__icon app-icon {
   width: 17px;

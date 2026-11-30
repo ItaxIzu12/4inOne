@@ -1680,3 +1680,22 @@ in einer gemeinsamen Zeile. Buchungen und Verträge erhalten feine Trennlinien. 
 die Evergreen-Flächen und denselben Akzent in Navigation und Aktionen. Transaktionen und Verträge beginnen mit
 Suche und Liste. Sprunglinks fokussieren die Budgetabschnitte. Jede Sparzielkarte besitzt eine eigene Aktion,
 die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
+
+## Reisen V2 Stufe 0: Kontrast und Tokens (30.11.2026)
+
+- **Kontrastfehler behoben:** Hauptknöpfe der Reise-Reiter (`shared/trip-common.scss` `.primary`, Schnell-Eingabe in
+  Planung und Packliste) lagen auf `--travel-accent` (Textfarbe, im Dunkelmodus `#6cc3e0`) mit weißer Schrift, Kontrast
+  1,99:1. Jetzt liegen sie auf `--travel-fill` mit `--travel-on`: 5,84:1 im Dunkelmodus (gemessen), hell unverändert.
+- **Keine festen Farbwerte mehr in `features/travel`:** rund 120 Hex-, `light-dark()`- und `rgb()`-Werte durch
+  semantische Tokens ersetzt (`--success(-soft)`, `--warning(-soft)`, `--info(-soft)`, `--error`, `--border-subtle/
+  -default/-strong/-disabled`, `--surface-sunken/-disabled`, `--chart-track`, `--text-secondary/-disabled/-link`,
+  `--travel-soft/-fill/-on`, `--shadow-subtle/-raised`, neu `--travel-fill-hover/-deep/-deeper`, `docs/DESIGN_TOKENS.md`).
+  Budgetkategorien (`BUDGET_COLOR`) zeigen auf Tokens: Unterkunft `--travel-fill`, Transport `--chart-blue`, Essen
+  `--chart-amber`, Aktivitäten `--chart-green`, Shopping `--organization-accent` (nicht Rot – Rot heißt „über Budget“),
+  Sonstiges `--text-secondary`, Reserve `--border-strong`; damit haben sie erstmals Dunkelvarianten.
+- **Bewusste Ausnahmen:** Codefläche der Bordkarte reines Weiß/Schwarz in beiden Modi (Scanner am Gate), Masken
+  (`mask: radial-gradient(… #000 …)`) sind Alpha, keine Farbe.
+- Die Travel-Farbwelt (Primary `#126F9C`, Accent `#249BD1`, Flächen, `docs/SECTION_IDENTITY.md` › Travel Editorial)
+  ist freigegeben, aber noch **nicht** umgesetzt (Stufe 1). Optisch ändern sich in Stufe 0 nur Nuancen: einige
+  Blautöne aus der Zeit vor den Tokens werden zu Bereichs-Tönung bzw. neutralen Rändern.
+

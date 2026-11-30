@@ -205,6 +205,10 @@ Einzige Ableitung: der Abschnitt „geplant“ in `app-progress-meter` mischt di
                        --area-fill: var(--travel-fill); --area-on: var(--travel-on); --area-logo: var(--logo-travel); }
 ```
 
+- **Reise-Abdunkelungen (30.11.2026, Reisen V2 Stufe 0):** `--travel-fill-hover` (85 %), `--travel-fill-deep` (76 %),
+  `--travel-fill-deeper` (66 %) mischen `--travel-fill` mit `--lk-midnight` (`src/styles.css`); sie folgen damit dem
+  Dunkelmodus und ersetzen `color-mix(… #000)` in den Reise-Komponenten (Hover der Hauptknöpfe, Bordkarten-Abriss).
+  Weiße Schrift darauf wird nur kontrastreicher. Keine neuen Primitive.
 - Setzt die App-Shell am äußeren Container (`data-area` = `global` · `finance` · `household` · `organization` ·
   `travel`, aus der URL über `brandAreaForUrl`). Ohne Bereich gelten Midnight und Papier.
 - Ein Bereich darf **nur** Akzent, Bildsprache und ausgewählte fachliche Darstellungen (Diagramme, Kategorie-
