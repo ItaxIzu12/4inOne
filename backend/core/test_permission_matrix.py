@@ -32,7 +32,7 @@ from finanzen.models import Account, Category, MonthlyBudget, PaymentRule, Perio
 from finanzen.models import Category as LegacyCategory
 from haushalt.models import FolderEntry, ShoppingItem, ShoppingList, Task
 from organisation.models import PersonalEvent, PersonalFile, PersonalNote, PersonalTask
-from reisen.models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from reisen.models import ChecklistTemplate, PackingItem, TravelDocument, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
 pytestmark = pytest.mark.django_db
 
@@ -117,6 +117,10 @@ def world(tmp_path, monkeypatch):
         objs['booking' + suffix] = TripBooking.objects.create(
             trip=trip, kind='STAY', title=f'{marker}-Hotel Central', start_date=trip.start_date, end_date=trip.end_date,
             starts_at=now + timedelta(days=10), created_by=sophie)
+    # Reisedokumente: geteilt mit Mitreisenden (BERLIN) und privat in derselben Reise (GEHEIM); Vorlage privat
+    objs['document'] = TravelDocument.objects.create(owner=sophie, trip=berlin, category='BOOKING', title=f'{TRIP}-Hotelbestätigung', visibility='TRIP')
+    objs['document_private'] = TravelDocument.objects.create(owner=sophie, trip=berlin, category='ID', title=f'{PRIVATE}-Reisepass')
+    objs['template'] = ChecklistTemplate.objects.create(owner=sophie, kind='PACKING', title=f'{PRIVATE}-Vorlage', items=[{'title': f'{PRIVATE}-Pass'}])
     # „Nur ich“-Buchung in der geteilten Reise: Ben reist mit, sieht sie aber nie (Marker GEHEIM)
     objs['booking_private'] = TripBooking.objects.create(
         trip=berlin, kind='FLIGHT', title=f'{PRIVATE}-Flug', from_place='DUS', to_place='BER', start_date=berlin.start_date,
@@ -158,6 +162,8 @@ DETAIL = {
     'booking': ('/api/v1/reisen/bookings/{}/', TRIP),
     'booking_secret': ('/api/v1/reisen/bookings/{}/', PRIVATE),
     'booking_private': ('/api/v1/reisen/bookings/{}/', PRIVATE),
+    'document_private': ('/api/v1/reisen/documents/{}/', PRIVATE),
+    'template': ('/api/v1/reisen/checklist-templates/{}/', PRIVATE),
     'expense': ('/api/v1/reisen/expenses/{}/', TRIP),
     'expense_secret': ('/api/v1/reisen/expenses/{}/', PRIVATE),
     'budget_category': ('/api/v1/reisen/budget-categories/{}/', TRIP),
@@ -504,6 +510,8 @@ DETAIL_VIEW_COVERAGE = {
     'TripViewSet': 'DETAIL trip + secret_trip', 'PackingItemViewSet': 'DETAIL packing', 'TripTaskViewSet': 'DETAIL trip_task',
     'TripEventViewSet': 'DETAIL trip_event', 'TripExpenseViewSet': 'DETAIL expense',
     'TripBookingViewSet': 'DETAIL booking + booking_secret + booking_private + reisen/test_bookings.py',
+    'TravelDocumentViewSet': 'DETAIL document_private + reisen/test_documents.py (geteilt: lesen ja, ändern nein)',
+    'ChecklistTemplateViewSet': 'DETAIL template + reisen/test_documents.py',
     'TripBudgetCategoryViewSet': 'DETAIL budget_category', 'TripParticipantViewSet': 'DETAIL participant + role test',
     'TripSettlementViewSet': 'DETAIL settlement + settlement_secret + reisen/test_split.py',
     'ConnectionDetailView': 'DETAIL connection + test_connections_never_reveal_a_private_target',

@@ -36,6 +36,8 @@ import {
   Trip,
   TripBooking,
   BookingKind,
+  TravelDocument,
+  ChecklistTemplate,
   TripBudgetCategory,
   TripEvent,
   TripEventKind,
@@ -50,6 +52,8 @@ import { TravelEditorialTheme } from './shared/travel-editorial-theme';
 import { timezoneOptions } from './shared/trip-time';
 import { TripBookings } from './bookings/trip-bookings';
 import { TravelSubnav } from './shared/travel-subnav';
+import { TripDocuments } from './documents/trip-documents';
+import { DocumentEditor, DocumentEditorRequest } from './shared/document-editor/document-editor';
 import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/booking-editor';
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripList } from './list/trip-list';
@@ -90,15 +94,16 @@ export type { TripTab } from './overview/trip-overview';
 /** Innerhalb einer Reise genau vier Reiter (docs/REISEN_V1.md). */
 /** Reiter-Knöpfe einer Reise (Reisen V2 Stufe 1, 30.11.2026): Planung und Packliste sind unter „Vorbereitung“
  * zusammengefasst (docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 3.2); ihre Ansichten und Adressen bleiben. */
-export type TripTabButton = 'uebersicht' | 'ablauf' | 'buchungen' | 'vorbereitung' | 'budget';
+export type TripTabButton = 'uebersicht' | 'ablauf' | 'buchungen' | 'vorbereitung' | 'budget' | 'dokumente';
 const TABS: { key: TripTabButton; label: string; icon: IconName }[] = [
   { key: 'uebersicht', label: 'Übersicht', icon: 'home' },
   { key: 'ablauf', label: 'Ablauf', icon: 'calendar' },
   { key: 'buchungen', label: 'Buchungen', icon: 'ticket' },
   { key: 'vorbereitung', label: 'Vorbereitung', icon: 'check-circle' },
   { key: 'budget', label: 'Budget', icon: 'coins' },
+  { key: 'dokumente', label: 'Dokumente', icon: 'folder' },
 ];
-const VIEWS: TripTab[] = ['uebersicht', 'ablauf', 'buchungen', 'planung', 'packliste', 'budget'];
+const VIEWS: TripTab[] = ['uebersicht', 'ablauf', 'buchungen', 'planung', 'packliste', 'budget', 'dokumente'];
 /** Ansicht → Reiter-Knopf */
 export function tabButtonFor(view: TripTab): TripTabButton {
   return view === 'planung' || view === 'packliste' ? 'vorbereitung' : view;
@@ -136,6 +141,8 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     TripBookings,
     BookingEditor,
     TravelSubnav,
+    TripDocuments,
+    DocumentEditor,
   ],
   templateUrl: './travel.html',
   styleUrls: ['./travel.scss', './travel-late.scss', './trip-dialogs.scss'],
@@ -304,6 +311,9 @@ export class Reisen {
   /** Buchungen der Reise (Reisen V2 Stufe 2) – sichtbare: für Mitreisende plus die eigenen „Nur ich“. */
   readonly bookings = signal<TripBooking[]>([]);
   readonly bookingRequest = signal<BookingEditorRequest | null>(null);
+  /** Dokumente der Reise (Reisen V2 Stufe 4) – eigene und für Mitreisende geteilte. */
+  readonly documents = signal<TravelDocument[]>([]);
+  readonly documentRequest = signal<DocumentEditorRequest | null>(null);
   readonly expenses = signal<TripExpense[]>([]);
   readonly budgetCategories = signal<TripBudgetCategory[]>([]);
   readonly detailLoading = signal(false);
@@ -443,6 +453,7 @@ export class Reisen {
       this.actionError.set('');
     });
     this.load();
+    this.loadTemplates();
     // Geteilte Reisen ändern sich auch durch andere (Teilnehmer entfernt, Reise gelöscht): kommt man in den Tab
     // zurück, die Liste leise neu laden — eine nicht mehr zugängliche Reise zeigt dann „kein Zugriff“.
     const onVisible = () => {
@@ -497,6 +508,7 @@ export class Reisen {
     this.expenses.set([]);
     this.budgetCategories.set([]);
     this.bookings.set([]);
+    this.documents.set([]);
   }
   retryTripDetail(): void {
     const id = this.selectedTripId();
@@ -513,6 +525,7 @@ export class Reisen {
       tasks: this.api.tasks(tripId),
       events: this.api.events(tripId),
       bookings: this.api.bookings(tripId),
+      documents: this.api.documents(tripId),
       expenses: this.api.expenses(tripId),
       budgetCategories: this.api.budgetCategories(tripId),
     })
@@ -524,6 +537,7 @@ export class Reisen {
           this.tasks.set(r.tasks);
           this.events.set(r.events);
           this.bookings.set(r.bookings);
+          this.documents.set(r.documents);
           this.expenses.set(r.expenses);
           this.budgetCategories.set(r.budgetCategories);
           this.detailLoading.set(false);
@@ -849,6 +863,46 @@ export class Reisen {
         error: () => this.actionError.set(`Die Packliste von „${source.title}“ konnte nicht geladen werden. Bitte versuche es erneut.`),
       });
   }
+  // ---------- Eigene Vorlagen (Reisen V2 Stufe 4) ----------
+  readonly templates = signal<ChecklistTemplate[]>([]);
+  readonly templateNote = signal('');
+  readonly packingTemplates = computed(() => this.templates().filter((t) => t.kind === 'PACKING').map((t) => ({ id: t.id, label: `${t.title} · ${t.items.length}` })));
+  readonly taskTemplates = computed(() => this.templates().filter((t) => t.kind === 'TASKS').map((t) => ({ id: t.id, label: `${t.title} · ${t.items.length}` })));
+  private loadTemplates(): void {
+    this.api.templates().pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: (t) => this.templates.set(t), error: () => this.templates.set([]) });
+  }
+  useTemplate(id: number): void {
+    const trip = this.selectedTrip();
+    const template = this.templates().find((t) => t.id === id);
+    if (!trip || !template) return;
+    const lower = (v: string) => v.toLocaleLowerCase('de');
+    if (template.kind === 'PACKING') {
+      const existing = new Set(this.packing().map((i) => lower(i.title)));
+      const packing = template.items.filter((i) => !existing.has(lower(i.title)))
+        .map((i) => ({ title: i.title, quantity: i.quantity ?? 1, category: i.category ?? 'SONSTIGES' }));
+      this.setup.openTemplate(trip, template.title, 'packing', packing, []);
+    } else {
+      const existing = new Set(this.tasks().map((t) => lower(t.title)));
+      const tasks = template.items.filter((i) => !existing.has(lower(i.title))).map((i) => ({ title: i.title, due_date: null }));
+      this.setup.openTemplate(trip, template.title, 'tasks', [], tasks);
+    }
+  }
+  saveTemplate(kind: ChecklistTemplate['kind'], title: string): void {
+    const tripId = this.selectedTripId();
+    if (!tripId) return;
+    this.templateNote.set('');
+    this.api
+      .saveTemplate({ kind, title, from_trip: tripId })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (saved) => {
+          this.templates.update((list) => [...list, saved]);
+          this.templateNote.set(`Vorlage „${saved.title}“ gespeichert (${saved.items.length} Einträge).`);
+        },
+        error: () => this.templateNote.set('Die Vorlage konnte nicht gespeichert werden.'),
+      });
+  }
+
   openSuggestionsForSelected(scope: SuggestionScope = 'all'): void {
     const trip = this.selectedTrip();
     if (!trip) return;
@@ -1135,6 +1189,20 @@ export class Reisen {
     this.bookings.update((items) => items.filter((b) => b.id !== id));
     this.bookingRequest.set(null);
   }
+  documentSaved(doc: TravelDocument): void {
+    const tripId = this.selectedTripId();
+    const exists = this.documents().some((d) => d.id === doc.id);
+    this.documents.update((items) => {
+      const next = exists ? items.map((d) => (d.id === doc.id ? doc : d)) : [...items, doc];
+      return next.filter((d) => d.trip === tripId);
+    });
+    this.documentRequest.set(null);
+  }
+  documentRemoved(id: number): void {
+    this.documents.update((items) => items.filter((d) => d.id !== id));
+    this.documentRequest.set(null);
+  }
+
   /** E4: bisherige Unterkunft in eine Buchung umwandeln (die Reise-Felder werden dabei geleert). */
   convertAccommodation(): void {
     const tripId = this.selectedTripId();

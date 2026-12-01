@@ -182,3 +182,12 @@ Automatisch vergebene „Reisen“-Farbe in Finanzen von `#197390` auf `#126f9c`
 `finanzen/0028_category_color_travel_editorial` färbt nur private Kategorien mit genau der alten automatischen Farbe um;
 Haushalts-Kategorien und selbst gewählte Farben bleiben unverändert; rückwärts umkehrbar (Muster 0023/0024).
 
+## D32 — Reisedokumente: Ausweis-Scans verschlüsselt, Kontingent 250 MB je Person (01.12.2026, Nutzerentscheidung E10)
+
+- Dateien der Kategorien Ausweis/Visum (freiwillig abgelegte Scans) werden zusätzlich verschlüsselt gespeichert – eigener
+  Schlüssel nach dem Muster `BOARDING_PASS_KEYS` (erster verschlüsselt, weitere entschlüsseln noch; ohne Angabe vom
+  `SECRET_KEY` abgeleitet). Alle übrigen Reisedokumente liegen wie andere Uploads in der privaten Ablage ohne URL
+  (`core/files.py`), Abruf nur über geprüfte Endpunkte.
+- Ein Ausweis muss nie als Datei gespeichert werden; für die Gültigkeitserinnerung genügen Art, Land und Ablaufdatum.
+- Speicherkontingent für Reisedokumente: 250 MB je Person; darüber lehnt das Backend neue Dateien mit klarer Meldung ab.
+

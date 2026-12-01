@@ -172,6 +172,37 @@ export interface TripBooking {
   boarding_passes?: number[];
 }
 
+export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
+/** Reisedokument (Reisen V2 Stufe 4, backend reisen.TravelDocument): gehört einer Person, optional zu einer Reise; Datei
+ * optional (Ausweis/Visum verschlüsselt). „Für Mitreisende“ nur bei Reise-Dokumenten ohne Ausweisbezug. */
+export interface TravelDocument {
+  id: number;
+  trip: number | null;
+  trip_title?: string;
+  category: DocumentCategory;
+  custom_category: string;
+  title: string;
+  valid_until: string | null;
+  issuing_country: string;
+  note: string;
+  visibility: 'PRIVATE' | 'TRIP';
+  has_file: boolean;
+  file_name: string;
+  content_type: string;
+  size: number;
+  encrypted: boolean;
+  mine: boolean;
+  created_at?: string;
+}
+/** Eigene Vorlage für Packliste oder Reisevorbereitung (Reisen V2 Stufe 4). */
+export interface ChecklistTemplate {
+  id: number;
+  kind: 'PACKING' | 'TASKS';
+  title: string;
+  items: { title: string; category?: PackingCategory; quantity?: number }[];
+  created_at?: string;
+}
+
 /** Flughafen aus der lokalen Liste (backend reisen/airports.py, airportsdata). */
 export interface Airport {
   iata: string;
@@ -324,6 +355,42 @@ export class ReisenApi {
   airports(q: string) {
     return this.http.get<Airport[]>(`${this.base}/airports/`, { params: { q } });
   }
+  // ---------- Dokumente und Vorlagen (Stufe 4) ----------
+  /** Mit Reise: deren Dokumente (eigene + für Mitreisende); ohne: alle eigenen. */
+  documents(tripId?: number) {
+    return this.http.get<TravelDocument[]>(`${this.base}/documents/`, tripId ? { params: { trip: tripId } } : {});
+  }
+  saveDocument(data: Partial<TravelDocument>, file: File | null, id?: number) {
+    let body: FormData | Partial<TravelDocument> = data;
+    if (file) {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(data)) {
+        if (value !== undefined && value !== null) form.append(key, String(value));
+      }
+      form.append('file', file);
+      body = form;
+    }
+    return id ? this.http.patch<TravelDocument>(`${this.base}/documents/${id}/`, body) : this.http.post<TravelDocument>(`${this.base}/documents/`, body);
+  }
+  removeDocument(id: number) {
+    return this.http.delete<void>(`${this.base}/documents/${id}/`);
+  }
+  documentFile(id: number) {
+    return this.http.get(`${this.base}/documents/${id}/file/`, { responseType: 'blob' });
+  }
+  documentUsage() {
+    return this.http.get<{ used: number; quota: number }>(`${this.base}/documents/usage/`);
+  }
+  templates(kind?: ChecklistTemplate['kind']) {
+    return this.http.get<ChecklistTemplate[]>(`${this.base}/checklist-templates/`, kind ? { params: { kind } } : {});
+  }
+  saveTemplate(data: Partial<ChecklistTemplate> & { from_trip?: number }, id?: number) {
+    return id ? this.http.patch<ChecklistTemplate>(`${this.base}/checklist-templates/${id}/`, data) : this.http.post<ChecklistTemplate>(`${this.base}/checklist-templates/`, data);
+  }
+  removeTemplate(id: number) {
+    return this.http.delete<void>(`${this.base}/checklist-templates/${id}/`);
+  }
+
   /** E4: bisherige Unterkunft der Reise in eine Buchung umwandeln (alte Felder werden geleert). */
   convertAccommodation(tripId: number) {
     return this.http.post<TripBooking>(`${this.base}/trips/${tripId}/unterkunft-umwandeln/`, {});

@@ -1,0 +1,218 @@
+"""Reisedokumente und eigene Vorlagen (Reisen V2 Stufe 4, D32).
+
+documents/                GET (?trip=<id> Dokumente dieser Reise, sonst alle eigenen), POST (multipart mit optionaler
+                          Datei oder JSON)
+documents/<id>/           GET, PATCH (nur Eigentümer:in), DELETE (nur Eigentümer:in; Datei wird gelöscht)
+documents/<id>/file/      Datei (geprüft, no-store; Ausweis/Visum entschlüsselt)
+checklist-templates/      eigene Vorlagen (CRUD), POST mit `from_trip` übernimmt die aktuelle Liste
+"""
+
+from __future__ import annotations
+
+from django.db import transaction
+from django.db.models import Q
+from django.http import HttpResponse
+from rest_framework import serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from core import files as file_rules
+
+from . import documents
+from .models import ChecklistTemplate, PackingItem, TravelDocument, TripTask
+from .views import PrivateResponseMixin, WriteThrottleMixin, trip_id_param, trips_visible_to
+
+MAX_TEMPLATE_ITEMS = 300
+MAX_TEMPLATES = 100
+
+
+class TravelDocumentSerializer(serializers.ModelSerializer):
+    has_file = serializers.SerializerMethodField()
+    mine = serializers.SerializerMethodField()
+    trip_title = serializers.CharField(source='trip.title', read_only=True, default='')
+
+    class Meta:
+        model = TravelDocument
+        fields = ['id', 'trip', 'trip_title', 'category', 'custom_category', 'title', 'valid_until', 'issuing_country', 'note',
+                  'visibility', 'has_file', 'file_name', 'content_type', 'size', 'encrypted', 'mine', 'created_at']
+        read_only_fields = ['id', 'file_name', 'content_type', 'size', 'encrypted', 'created_at']
+
+    def get_has_file(self, obj) -> bool:
+        return bool(obj.file)
+
+    def get_mine(self, obj) -> bool:
+        request = self.context.get('request')
+        return bool(request and obj.owner_id == request.user.id)
+
+    def validate_trip(self, trip):
+        request = self.context['request']
+        if trip is not None and not trips_visible_to(request.user).filter(pk=trip.pk).exists():
+            raise serializers.ValidationError('Reise nicht gefunden.')
+        return trip
+
+    def validate(self, attrs):
+        category = attrs.get('category', getattr(self.instance, 'category', 'OTHER'))
+        trip = attrs.get('trip', getattr(self.instance, 'trip', None))
+        visibility = attrs.get('visibility', getattr(self.instance, 'visibility', 'PRIVATE'))
+        if visibility == TravelDocument.Visibility.TRIP and (category in documents.PRIVATE_CATEGORIES or trip is None):
+            raise serializers.ValidationError({'visibility': 'Ausweis- und Visum-Dokumente und Dokumente ohne Reise bleiben privat.'})
+        if not attrs.get('title', getattr(self.instance, 'title', '')).strip():
+            raise serializers.ValidationError({'title': 'Bitte gib einen Namen an.'})
+        return attrs
+
+
+class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
+    """Eigene Dokumente plus „Für Mitreisende“ freigegebene aus Reisen, die ich sehen darf. Ändern und löschen nur die
+    Eigentümer:in (für andere 403 bzw. 404, wenn sie es gar nicht sehen)."""
+
+    serializer_class = TravelDocumentSerializer
+    permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    pagination_class = None
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        user = self.request.user
+        shared = Q(visibility=TravelDocument.Visibility.TRIP, trip__in=trips_visible_to(user))
+        queryset = TravelDocument.objects.filter(Q(owner=user) | shared).select_related('trip').distinct()
+        if 'trip' in self.request.query_params:
+            return queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
+        if self.action == 'list':
+            return queryset.filter(owner=user)
+        return queryset
+
+    def _attach(self, doc, upload):
+        """Datei prüfen (core/files.py), Kontingent, bei Ausweis/Visum verschlüsseln."""
+        try:
+            content_type, name, content = file_rules.prepare_upload(upload, documents.DOCUMENT_TYPES)
+        except file_rules.UploadRejected as error:
+            raise ValidationError({'file': str(error)})
+        used = documents.used_bytes(self.request.user) - (doc.size if doc.pk else 0)
+        if used + content.size > documents.QUOTA:
+            raise ValidationError({'file': 'Dein Speicher für Reisedokumente ist voll (250 MB). Lösche ältere Dateien.'})
+        from django.core.files.base import ContentFile
+
+        data = content.read()
+        encrypted = doc.category in documents.ENCRYPTED_CATEGORIES
+        if doc.file:
+            doc.file.delete(save=False)
+        doc.file.save('upload', ContentFile(documents.encrypt(data) if encrypted else data), save=False)
+        doc.file_name, doc.content_type, doc.size, doc.encrypted = name, content_type, len(data), encrypted
+
+    def perform_create(self, serializer):
+        if TravelDocument.objects.filter(owner=self.request.user).count() >= documents.MAX_PER_PERSON:
+            raise ValidationError({'detail': f'Höchstens {documents.MAX_PER_PERSON} Reisedokumente je Konto.'})
+        with transaction.atomic():
+            doc = serializer.save(owner=self.request.user)
+            upload = self.request.FILES.get('file')
+            if upload is not None:
+                self._attach(doc, upload)
+                doc.save()
+
+    def _own(self, doc):
+        if doc.owner_id != self.request.user.id:
+            raise PermissionDenied('Nur wer das Dokument abgelegt hat, kann es ändern.')
+
+    def perform_update(self, serializer):
+        self._own(serializer.instance)
+        before = serializer.instance.category
+        doc = serializer.save()
+        upload = self.request.FILES.get('file')
+        if upload is not None:
+            self._attach(doc, upload)
+            doc.save()
+        elif doc.file and (before in documents.ENCRYPTED_CATEGORIES) != (doc.category in documents.ENCRYPTED_CATEGORIES):
+            # Kategorie gewechselt: Datei passend (ent)schlüsseln
+            plain = documents.read_plain(doc)
+            if plain is not None:
+                from django.core.files.base import ContentFile
+
+                encrypt = doc.category in documents.ENCRYPTED_CATEGORIES
+                doc.file.delete(save=False)
+                doc.file.save('upload', ContentFile(documents.encrypt(plain) if encrypt else plain), save=False)
+                doc.encrypted = encrypt
+                doc.save()
+
+    def perform_destroy(self, instance):
+        self._own(instance)
+        if instance.file:
+            instance.file.delete(save=False)
+        instance.delete()
+
+    @action(detail=True, methods=['get'])
+    def file(self, request, pk=None):
+        doc = self.get_object()
+        data = documents.read_plain(doc)
+        if data is None:
+            raise NotFound()
+        inline = doc.content_type in documents.DOCUMENT_TYPES and request.query_params.get('download') != '1'
+        response = HttpResponse(data, content_type=doc.content_type or 'application/octet-stream')
+        disposition = 'inline' if inline else 'attachment'
+        safe = doc.file_name.replace('"', '') or 'dokument'
+        response['Content-Disposition'] = f'{disposition}; filename="{safe}"'
+        response['X-Content-Type-Options'] = 'nosniff'
+        return response
+
+    @action(detail=False, methods=['get'])
+    def usage(self, request):
+        return Response({'used': documents.used_bytes(request.user), 'quota': documents.QUOTA})
+
+
+class ChecklistTemplateSerializer(serializers.ModelSerializer):
+    from_trip = serializers.IntegerField(write_only=True, required=False, min_value=1)
+
+    class Meta:
+        model = ChecklistTemplate
+        fields = ['id', 'kind', 'title', 'items', 'from_trip', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+    def validate_items(self, items):
+        if not isinstance(items, list) or len(items) > MAX_TEMPLATE_ITEMS:
+            raise serializers.ValidationError(f'Höchstens {MAX_TEMPLATE_ITEMS} Einträge.')
+        clean = []
+        for item in items:
+            title = str((item or {}).get('title', '')).strip()[:120] if isinstance(item, dict) else ''
+            if not title:
+                continue
+            row = {'title': title}
+            if isinstance(item, dict) and item.get('category') in PackingItem.Category.values:
+                row['category'] = item['category']
+            if isinstance(item, dict) and isinstance(item.get('quantity'), int) and 1 <= item['quantity'] <= 99:
+                row['quantity'] = item['quantity']
+            clean.append(row)
+        return clean
+
+    def validate(self, attrs):
+        trip_id = attrs.pop('from_trip', None)
+        if trip_id is not None:
+            trip = trips_visible_to(self.context['request'].user).filter(pk=trip_id).first()
+            if trip is None:
+                raise serializers.ValidationError({'from_trip': 'Reise nicht gefunden.'})
+            if attrs.get('kind') == ChecklistTemplate.Kind.PACKING:
+                attrs['items'] = [{'title': p.title, 'category': p.category, 'quantity': p.quantity}
+                                  for p in PackingItem.objects.filter(trip=trip).order_by('category', 'id')][:MAX_TEMPLATE_ITEMS]
+            else:
+                attrs['items'] = [{'title': t.title} for t in TripTask.objects.filter(trip=trip).order_by('id')][:MAX_TEMPLATE_ITEMS]
+        if not attrs.get('items', getattr(self.instance, 'items', [])):
+            raise serializers.ValidationError({'items': 'Die Vorlage braucht mindestens einen Eintrag.'})
+        return attrs
+
+
+class ChecklistTemplateViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
+    serializer_class = ChecklistTemplateSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        queryset = ChecklistTemplate.objects.filter(owner=self.request.user)
+        kind = self.request.query_params.get('kind')
+        return queryset.filter(kind=kind) if kind in ChecklistTemplate.Kind.values else queryset
+
+    def perform_create(self, serializer):
+        if ChecklistTemplate.objects.filter(owner=self.request.user).count() >= MAX_TEMPLATES:
+            raise ValidationError({'detail': f'Höchstens {MAX_TEMPLATES} Vorlagen.'})
+        serializer.save(owner=self.request.user)

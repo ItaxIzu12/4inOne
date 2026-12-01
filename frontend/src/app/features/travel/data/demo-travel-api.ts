@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, ContactOption, PackingItem, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
+import { Airport, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances } from '../shared/travel-logic';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
@@ -26,6 +26,10 @@ function dateOnly(daysOffset: number): string {
   const d = new Date();
   d.setDate(d.getDate() + daysOffset);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function demoDocument(data: Partial<TravelDocument> & Pick<TravelDocument, 'id'>): TravelDocument {
+  return { trip: null, category: 'OTHER', custom_category: '', title: '', valid_until: null, issuing_country: '', note: '', visibility: 'PRIVATE',
+    has_file: false, file_name: '', content_type: '', size: 0, encrypted: false, mine: true, ...data };
 }
 function demoBooking(data: Partial<TripBooking> & Pick<TripBooking, 'id' | 'trip' | 'kind' | 'start_date'>): TripBooking {
   const b: TripBooking = {
@@ -464,6 +468,75 @@ export class DemoReisenApi {
   private withMatch(p: BoardingPass): BoardingPass {
     const booking = this.bookingList.find((b) => demoMatches(p, b));
     return { ...p, booking: booking?.id ?? null, trip_title: this.tripList.find((t) => t.id === p.trip)?.title ?? '' };
+  }
+
+  // ---------- Dokumente und Vorlagen (Stufe 4) – Beispieldaten, Dateien erst in der echten App ----------
+  private documentList: TravelDocument[] = [
+    demoDocument({ id: 1, trip: null, category: 'ID', title: 'Reisepass', issuing_country: 'Deutschland', valid_until: dateOnly(SUMMER + 40),
+      note: 'Beispiel: nur Ablaufdatum, kein Scan' }),
+    demoDocument({ id: 2, trip: 2, category: 'INSURANCE', title: 'Auslandskrankenversicherung', valid_until: dateOnly(SUMMER + 200) }),
+    demoDocument({ id: 3, trip: 1, category: 'HOTEL', title: 'Hotel Central – Bestätigung', visibility: 'TRIP', note: 'Beispiel' }),
+  ];
+  private templateList: ChecklistTemplate[] = [
+    { id: 1, kind: 'PACKING', title: 'Städtetrip Winter', items: [{ title: 'Reisepass', category: 'DOKUMENTE' }, { title: 'Warme Jacke', category: 'KLEIDUNG' },
+      { title: 'Powerbank', category: 'TECHNIK' }, { title: 'Regenschirm', category: 'UNTERWEGS' }] },
+  ];
+  documents(tripId?: number): Observable<TravelDocument[]> {
+    const trips = this.tripList;
+    return of(this.documentList.filter((d) => (tripId ? d.trip === tripId : d.mine))
+      .map((d) => ({ ...d, trip_title: trips.find((t) => t.id === d.trip)?.title ?? '' })));
+  }
+  saveDocument(data: Partial<TravelDocument>, file: File | null, id?: number): Observable<TravelDocument> {
+    if (file) return throwError(() => ({ status: 400, error: { file: ['Die Demo hat keinen Server: Dateien legst du erst in der echten App ab. Ohne Datei klappt es auch hier.'] } }));
+    if (data.visibility === 'TRIP' && (data.category === 'ID' || data.category === 'VISA' || !data.trip)) {
+      return throwError(() => ({ status: 400, error: { visibility: ['Ausweis- und Visum-Dokumente und Dokumente ohne Reise bleiben privat.'] } }));
+    }
+    if (id) {
+      const index = this.documentList.findIndex((d) => d.id === id);
+      if (index === -1) return throwError(() => ({ status: 404 }));
+      this.documentList[index] = { ...this.documentList[index], ...data };
+      return of({ ...this.documentList[index] });
+    }
+    const created = demoDocument({ id: this.nextId++, title: '', category: 'OTHER', ...data });
+    this.documentList.push(created);
+    return of({ ...created });
+  }
+  removeDocument(id: number): Observable<void> {
+    const index = this.documentList.findIndex((d) => d.id === id);
+    if (index === -1) return throwError(() => ({ status: 404 }));
+    this.documentList.splice(index, 1);
+    return of(undefined);
+  }
+  documentFile(_id: number): Observable<Blob> {
+    return throwError(() => ({ status: 404 }));
+  }
+  documentUsage(): Observable<{ used: number; quota: number }> {
+    return of({ used: 0, quota: 250 * 1024 * 1024 });
+  }
+  templates(kind?: ChecklistTemplate['kind']): Observable<ChecklistTemplate[]> {
+    return of(this.templateList.filter((t) => !kind || t.kind === kind).map((t) => ({ ...t, items: [...t.items] })));
+  }
+  saveTemplate(data: Partial<ChecklistTemplate> & { from_trip?: number }, id?: number): Observable<ChecklistTemplate> {
+    const { from_trip, ...rest } = data;
+    if (from_trip) {
+      rest.items = rest.kind === 'PACKING'
+        ? this.packingList.filter((p) => p.trip === from_trip).map((p) => ({ title: p.title, category: p.category, quantity: p.quantity }))
+        : this.taskList.filter((t) => t.trip === from_trip).map((t) => ({ title: t.title }));
+    }
+    if (!rest.items?.length && !id) return throwError(() => ({ status: 400, error: { items: ['Die Vorlage braucht mindestens einen Eintrag.'] } }));
+    if (id) {
+      const index = this.templateList.findIndex((t) => t.id === id);
+      if (index === -1) return throwError(() => ({ status: 404 }));
+      this.templateList[index] = { ...this.templateList[index], ...rest };
+      return of({ ...this.templateList[index] });
+    }
+    const created: ChecklistTemplate = { id: this.nextId++, kind: 'PACKING', title: '', items: [], ...rest };
+    this.templateList.push(created);
+    return of({ ...created });
+  }
+  removeTemplate(id: number): Observable<void> {
+    this.templateList = this.templateList.filter((t) => t.id !== id);
+    return of(undefined);
   }
 
   convertAccommodation(tripId: number): Observable<TripBooking> {

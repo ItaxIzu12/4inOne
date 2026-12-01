@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { TemplateMenu } from '../shared/template-menu';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Trip, TripParticipant, TripTask } from '../data/travel-api.service';
@@ -12,7 +13,7 @@ const ROLE_LABELS: Record<TripParticipant['role'], string> = { OWNER: 'Besitzer'
  * Datum (Erledigt bleibt eine schlichte Liste). */
 @Component({
   selector: 'app-trip-planning',
-  imports: [AppIcon, NgTemplateOutlet],
+  imports: [TemplateMenu, AppIcon, NgTemplateOutlet],
   templateUrl: './trip-planning.html',
   styleUrls: ['../shared/trip-common.scss', './trip-planning.scss'],
 })
@@ -28,6 +29,11 @@ export class TripPlanning {
   readonly toggleTask = output<TripTask>();
   readonly manageParticipants = output<void>();
   readonly suggest = output<void>();
+  /** Eigene Vorlagen für die Reisevorbereitung (Reisen V2 Stufe 4) */
+  readonly templates = input<{ id: number; label: string }[]>([]);
+  readonly templateNote = input('');
+  readonly useTemplate = output<number>();
+  readonly saveTemplate = output<string>();
 
   readonly today = localDay(new Date());
   readonly transportLabels = TRANSPORT_LABELS;

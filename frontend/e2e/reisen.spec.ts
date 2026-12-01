@@ -58,7 +58,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('heading', { name: 'Reise erstellt' })).toBeVisible();
     await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien');
-    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget']);
+    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
     await expect(page.locator('app-trip-overview .facts')).toContainText('DUS');
     await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('60 Tage bis zur Abreise');
     await expect(page.locator('app-trip-overview .pass__route')).toContainText('DUS');

@@ -84,7 +84,7 @@ def test_today_shows_nothing_of_other_people(world):
     assert for_ben['organisation']['items'] == []
     assert [t['title'] for t in for_ben['haushalt']['tasks']] == ['Bens Aufgabe']
     assert for_ben['finanzen']['expenses'] == '0.00'
-    assert for_ben['reisen'] == {'current': None, 'upcoming': None, 'events': [], 'tasks': []}
+    assert for_ben['reisen'] == {'documents': [], 'current': None, 'upcoming': None, 'events': [], 'tasks': []}
     assert for_ben['suggestions'] == []
 
     # Ohne Haushalt kein Haushaltsabschnitt, statt einer leeren Karte.

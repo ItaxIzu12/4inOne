@@ -124,6 +124,14 @@
               (editBooking)="openBookingEditor($event)"
             />
           }
+          @case ('dokumente') {
+            <app-trip-documents
+              [trip]="trip"
+              [documents]="documents()"
+              (add)="documentRequest.set({ tripId: trip.id })"
+              (edit)="documentRequest.set({ document: $event })"
+            />
+          }
           @case ('buchungen') {
             <app-trip-bookings
               [trip]="trip"
@@ -147,6 +155,10 @@
               (toggleTask)="toggleTask($event)"
               (manageParticipants)="openParticipantsEditor()"
               (suggest)="openSuggestionsForSelected('tasks')"
+              [templates]="taskTemplates()"
+              [templateNote]="templateNote()"
+              (useTemplate)="useTemplate($event)"
+              (saveTemplate)="saveTemplate('TASKS', $event)"
             />
           }
           @case ('packliste') {
@@ -161,6 +173,10 @@
               (suggest)="openSuggestionsForSelected('packing')"
               [copySources]="copySources()"
               (copyFrom)="openCopyPacking($event)"
+              [templates]="packingTemplates()"
+              [templateNote]="templateNote()"
+              (useTemplate)="useTemplate($event)"
+              (saveTemplate)="saveTemplate('PACKING', $event)"
               (reset)="resetPacking()"
             />
           }
@@ -750,3 +766,5 @@
     (closed)="bookingRequest.set(null)"
   />
 }
+
+<app-document-editor [request]="documentRequest()" (saved)="documentSaved($event)" (removed)="documentRemoved($event)" (closed)="documentRequest.set(null)" />

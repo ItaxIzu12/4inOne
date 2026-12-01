@@ -119,4 +119,5 @@ Aus `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 14. **E1, E2, E3 und E12 si
 E4 und E7 am 30.11.2026 freigegeben (Stufe 2 kann beginnen): alte Unterkunfts-/Transportfelder werden nicht
 automatisch übernommen, nur je Reise auf Wunsch „in Buchung umwandeln“; Flughafen-Zeitzonen aus `airportsdata`
 (Version `20261103`, MIT, ohne Abhängigkeiten), sonst manuelle Auswahl mit Suche.
-Offen: E10 (vor Stufe 4), E6 (vor Stufe 6), E5, E8, E9, E11.
+E10 am 01.12.2026 freigegeben (D32): Ausweis-Scans verschlüsselt, 250 MB Speicher je Person – Stufe 4 kann beginnen.
+Offen: E6 (vor Stufe 6), E5, E8, E9, E11.

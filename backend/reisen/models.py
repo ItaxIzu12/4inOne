@@ -453,3 +453,83 @@ class BoardingPass(models.Model):
     class Meta:
         ordering = ['flight_date', 'id']
         indexes = [models.Index(fields=['owner', 'trip'])]
+
+
+def travel_document_path(instance, filename):
+    # Zufälliger Speichername je Person; der Originalname wird nie als Pfad verwendet.
+    import uuid
+
+    return f'reisen/{instance.owner_id}/{uuid.uuid4().hex}'
+
+
+def _private_storage():
+    from core.files import private_storage
+
+    return private_storage()
+
+
+class TravelDocument(models.Model):
+    """Reisedokument (Reisen V2 Stufe 4, docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 4.6, D32): Buchungsbestätigung,
+    Versicherung, Ausweis-Hinweis … – gehört genau einer Person, optional zu einer Reise. Datei optional; ein Ausweis muss
+    nie als Datei gespeichert werden (für die Erinnerung genügen Art, Land, Ablaufdatum). Dateien der Kategorien Ausweis
+    und Visum werden zusätzlich verschlüsselt (reisen/documents.py). „Für Mitreisende“ geht nur bei Reise-Dokumenten
+    ohne Ausweisbezug; Mitreisende lesen dann nur, ändern nie."""
+
+    class Category(models.TextChoices):
+        BOOKING = 'BOOKING', 'Buchungsbestätigung'
+        FLIGHT = 'FLIGHT', 'Flugunterlagen'
+        HOTEL = 'HOTEL', 'Hotelunterlagen'
+        INSURANCE = 'INSURANCE', 'Reiseversicherung'
+        ID = 'ID', 'Ausweis / Reisepass'
+        VISA = 'VISA', 'Visum / Einreise'
+        HEALTH = 'HEALTH', 'Gesundheit'
+        OTHER = 'OTHER', 'Sonstiges'
+
+    class Visibility(models.TextChoices):
+        PRIVATE = 'PRIVATE', 'Nur ich'
+        TRIP = 'TRIP', 'Für Mitreisende'
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='travel_documents')
+    # Reise gelöscht: das Dokument bleibt (z. B. Versicherungspolice), nur ohne Reise
+    trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
+    category = models.CharField(max_length=10, choices=Category.choices, default=Category.OTHER)
+    custom_category = models.CharField(max_length=60, blank=True, default='')
+    title = models.CharField(max_length=120)
+    valid_until = models.DateField(null=True, blank=True)
+    issuing_country = models.CharField(max_length=60, blank=True, default='')
+    note = models.CharField(max_length=500, blank=True, default='')
+    visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.PRIVATE)
+    file = models.FileField(storage=_private_storage, upload_to=travel_document_path, max_length=200, blank=True)
+    file_name = models.CharField(max_length=160, blank=True, default='')
+    content_type = models.CharField(max_length=100, blank=True, default='')
+    size = models.PositiveIntegerField(default=0)
+    encrypted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['valid_until', 'title', 'id']
+        indexes = [models.Index(fields=['owner', 'trip'])]
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class ChecklistTemplate(models.Model):
+    """Eigene Vorlage für Packliste oder Reisevorbereitung (Reisen V2 Stufe 4): aus einer bestehenden Liste gespeichert,
+    beim Anwenden wird nur Angehaktes übernommen (wie die festen Vorschläge). Privat je Person; Einträge als kleine Liste."""
+
+    class Kind(models.TextChoices):
+        PACKING = 'PACKING', 'Packliste'
+        TASKS = 'TASKS', 'Reisevorbereitung'
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='checklist_templates')
+    kind = models.CharField(max_length=7, choices=Kind.choices)
+    title = models.CharField(max_length=80)
+    # [{"title": "Reisepass", "category": "DOKUMENTE", "quantity": 1}] – Kategorie nur bei Packlisten
+    items = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['kind', 'title', 'id']

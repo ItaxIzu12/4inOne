@@ -113,6 +113,7 @@
       </ul>
       @if (canEdit()) {
         <button type="button" class="link" (click)="suggest.emit()">Vorschläge für Aufgaben<app-icon name="arrow" /></button>
+        <app-template-menu [templates]="templates()" [canSave]="tasks().length > 0" [note]="templateNote()" (use)="useTemplate.emit($event)" (save)="saveTemplate.emit($event)" />
       }
     </section>
   </div>

@@ -144,12 +144,12 @@ describe('Reisen V1 (Demo)', () => {
 
   // ---------- Reise öffnen ----------
 
-  it('opening a trip shows five tabs (Buchungen neu, Planung und Packliste unter Vorbereitung) and the overview with concrete numbers', async () => {
+  it('opening a trip shows six tabs (Buchungen, Dokumente; Planung und Packliste unter Vorbereitung) and the overview with concrete numbers', async () => {
     const { fixture, root } = await open();
     root.querySelector<HTMLButtonElement>('app-trip-list .pass')!.click();
     const page = await settle(fixture);
     expect(text(page.querySelector('h1'))).toBe('Berlin Wochenende');
-    expect(Array.from(page.querySelectorAll('.tabs button')).map(text)).toEqual(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget']);
+    expect(Array.from(page.querySelectorAll('.tabs button')).map(text)).toEqual(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
     const pass = page.querySelector('app-trip-overview .pass')!;
     expect(text(pass.querySelector('.pass__stub'))).toBe('12 Tage bis zur Abreise');
     expect(Array.from(pass.querySelectorAll('button.pass__chip')).map(text)).toEqual(['4 Aufgaben offen', '12/24 gepackt', '280 € übrig']);

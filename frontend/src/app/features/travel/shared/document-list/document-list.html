@@ -1,0 +1,41 @@
+@if (message()) {
+  <p class="dl-msg" role="alert">{{ message() }}</p>
+}
+<ul class="dl">
+  @for (d of documents(); track d.id) {
+    <li class="dl__item">
+      <span class="dl__icon" aria-hidden="true"><app-icon [name]="meta[d.category].icon" /></span>
+      <div class="dl__main">
+        <div class="dl__head">
+          <b>{{ d.title }}</b>
+          <span class="dl__kind">{{ label(d) }}</span>
+        </div>
+        <p class="dl__meta">
+          @if (status(d); as s) {
+            <span [class]="'dl__valid dl__valid--' + s.tone">{{ s.label }}</span>
+          }
+          @if (showTrip() && d.trip_title) { <span>{{ d.trip_title }}</span> }
+          @if (d.issuing_country) { <span>{{ d.issuing_country }}</span> }
+          @if (d.visibility === 'TRIP') {
+            <span>{{ d.mine ? 'Für Mitreisende' : 'Von Mitreisenden geteilt' }}</span>
+          } @else {
+            <span class="dl__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
+          }
+        </p>
+        @if (status(d)?.note; as note) {
+          <p class="dl__note">{{ note }}</p>
+        }
+      </div>
+      <div class="dl__actions">
+        @if (d.has_file) {
+          <button type="button" class="dl__open" (click)="open(d)" [attr.aria-label]="d.title + ' öffnen (' + size(d.size) + ')'">
+            <app-icon [name]="d.encrypted ? 'lock' : 'file-text'" aria-hidden="true" />Öffnen
+          </button>
+        }
+        @if (d.mine) {
+          <button type="button" class="dl__edit" [attr.aria-label]="d.title + ' bearbeiten'" (click)="edit.emit(d)"><app-icon name="edit" /></button>
+        }
+      </div>
+    </li>
+  }
+</ul>

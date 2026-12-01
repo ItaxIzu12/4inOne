@@ -33,6 +33,8 @@ export class SmartSetup {
   readonly tasksChecked = signal<boolean[]>([]);
   /** R2: Ist gesetzt, stammen die Vorschläge aus der Packliste dieser früheren Reise statt aus der Vorlage. */
   readonly source = signal<Trip | null>(null);
+  /** Stufe 4: Name einer eigenen Vorlage, aus der die Vorschläge stammen */
+  readonly template = signal<string | null>(null);
   readonly saving = signal(false);
   readonly error = signal('');
 
@@ -51,6 +53,8 @@ export class SmartSetup {
   readonly allSelected = computed(() => this.selected() === this.total());
 
   readonly head = computed(() => {
+    const template = this.template();
+    if (template) return { title: `Vorlage „${template}“`, icon: 'clipboard' as IconName, empty: 'Alles aus dieser Vorlage steht schon auf deiner Liste.' };
     const source = this.source();
     if (source) return { title: `Packliste von „${source.title}“`, icon: 'luggage' as IconName, empty: 'Alles aus dieser Packliste steht schon auf deiner.' };
     const scope = this.scope();
@@ -63,6 +67,7 @@ export class SmartSetup {
   readonly basis = computed(() => {
     const trip = this.trip();
     if (!trip) return '';
+    if (this.template()) return 'Aus deiner eigenen Vorlage. Wähle aus, was du übernehmen möchtest.';
     const source = this.source();
     if (source) return `Aus deiner Reise ${source.title} (${shortRange(source)}). Wähle aus, was du übernehmen möchtest – alles ist zunächst ungepackt.`;
     const label = (options: SelectOption[], value: string) => (value ? options.find((o) => o.value === value)?.label : undefined);
@@ -105,6 +110,12 @@ export class SmartSetup {
     }, scope, null, false);
   }
 
+  /** Stufe 4: Einträge einer eigenen Vorlage zur Auswahl (gleich in der Prüf-Stufe). */
+  openTemplate(trip: Trip, name: string, scope: 'packing' | 'tasks', packing: SuggestedPackingItem[], tasks: SuggestedTask[]): void {
+    this.show(trip, { packing, tasks }, scope, null, true);
+    this.template.set(name);
+  }
+
   /** R2: Packstücke einer früheren Reise zur Auswahl (gleich in der Prüf-Stufe). */
   openCopy(trip: Trip, source: Trip, packing: SuggestedPackingItem[]): void {
     this.show(trip, { packing, tasks: [] }, 'packing', source, true);
@@ -118,6 +129,7 @@ export class SmartSetup {
     review: boolean,
   ): void {
     this.source.set(source);
+    this.template.set(null);
     this.scope.set(scope);
     this.suggestions.set(suggestions);
     this.packingChecked.set(suggestions.packing.map(() => true));

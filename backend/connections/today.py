@@ -141,7 +141,14 @@ def _reisen(user, today, tz):
         }
         for event in events
     ]
+    # Reisedokumente, die in den nächsten 30 Tagen ablaufen oder schon abgelaufen sind (Reisen V2 Stufe 4) – nur eigene
+    from reisen.models import TravelDocument
+
+    expiring = TravelDocument.objects.filter(owner=user, valid_until__isnull=False, valid_until__lte=today + timedelta(days=30),
+                                             valid_until__gte=today - timedelta(days=30)).order_by('valid_until', 'id')[:LIST_LIMIT]
     return {
+        'documents': [{'id': d.pk, 'title': d.title, 'valid_until': d.valid_until.isoformat(), 'expired': d.valid_until < today}
+                      for d in expiring],
         'current': trip_info(current),
         'upcoming': trip_info(upcoming),
         'events': sorted(event_rows + booking_rows, key=lambda r: r['at'])[:LIST_LIMIT],

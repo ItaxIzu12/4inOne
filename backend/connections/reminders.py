@@ -66,6 +66,10 @@ def build_digest(user, weekly: bool, tz_name: str | None = None) -> tuple[str, s
         when = datetime.fromisoformat(event['at']).astimezone(ZoneInfo(tz_name)).strftime('%H:%M')
         day_lines.append(f'  {when}  {event["title"]} ({event["trip_title"]})')
 
+    for doc in travel.get('documents', []):
+        verb = 'ist abgelaufen am' if doc['expired'] else 'läuft ab am'
+        day_lines.append(f'  Dokument  {doc["title"]} {verb} {_de(doc["valid_until"])}')
+
     task_lines = []
     for task in (household or {}).get('tasks', []):
         note = f'überfällig seit {_de(task["due_date"])}' if task['overdue'] else 'heute'

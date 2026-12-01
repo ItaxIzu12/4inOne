@@ -1,6 +1,8 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
+from .document_views import ChecklistTemplateViewSet, TravelDocumentViewSet
+
 from .views import (
     PackingItemViewSet,
     TripBookingViewSet,
@@ -19,6 +21,8 @@ router.register('packing-items', PackingItemViewSet, basename='reisen-packing-it
 router.register('tasks', TripTaskViewSet, basename='reisen-task')
 router.register('events', TripEventViewSet, basename='reisen-event')
 router.register('bookings', TripBookingViewSet, basename='reisen-booking')
+router.register('documents', TravelDocumentViewSet, basename='reisen-document')
+router.register('checklist-templates', ChecklistTemplateViewSet, basename='reisen-checklist-template')
 router.register('expenses', TripExpenseViewSet, basename='reisen-expense')
 router.register('budget-categories', TripBudgetCategoryViewSet, basename='reisen-budget-category')
 router.register('participants', TripParticipantViewSet, basename='reisen-participant')

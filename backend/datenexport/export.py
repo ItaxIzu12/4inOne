@@ -50,7 +50,7 @@ from organisation.models import (
     SharedCalendar, CalendarSubscription, SubscribedEvent,
 )
 from reisen.models import (
-    BoardingPass,
+    BoardingPass, ChecklistTemplate, TravelDocument,
     PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
 )
 
@@ -139,6 +139,16 @@ class _Export:
                 row[m2m.name] = [self.name(i) for i in ids] if m2m.related_model is User else ids
             out.append(row)
         return out
+
+    def _documents(self, user):
+        from reisen.documents import PlainFile
+
+        start = len(self.files)
+        rows = self.rows(TravelDocument._base_manager.filter(owner=user), files_dir='reisen-dokumente')
+        # Verschlüsselte Dateien entschlüsselt ins Archiv (sonst wäre der Export für die Person unbrauchbar)
+        self.files[start:] = [(path, PlainFile(ff.instance) if getattr(ff.instance, 'encrypted', False) else ff)
+                              for path, ff in self.files[start:]]
+        return rows
 
     def section(self, title: str, parts: dict) -> dict:
         data = {'bereich': title}
@@ -254,6 +264,9 @@ class _Export:
             'beglichen': self.rows(TripSettlement._base_manager.filter(trip__in=trips)),
             # Eigene Bordkarten: Angaben ja, der Code selbst nicht (Buchungscode, nur verschlüsselt gespeichert)
             'bordkarten': self.rows(BoardingPass._base_manager.filter(owner=user), exclude=('barcode_ciphertext',)),
+            # Eigene Reisedokumente mit Datei (Ausweis/Visum entschlüsselt – es sind die eigenen Daten) und Vorlagen
+            'dokumente': self._documents(user),
+            'vorlagen': self.rows(ChecklistTemplate._base_manager.filter(owner=user)),
         })
 
         verknuepfungen = self.section('Verknüpfungen', {

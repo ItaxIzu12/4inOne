@@ -1,7 +1,7 @@
 # Lumiknot Reisen — Produktspezifikation „Persönlicher Reisebegleiter“
 
 Stand: 30.11.2026 · Status: **verbindliche Entwicklungsgrundlage** (Auftrag „Lumiknot Travel – Premium Personal Travel
-Management“ vom 30.11.2026, `docs/DECISIONS.md` D29). E1, E2, E3, E4, E7 und E12 sind am 30.11.2026 freigegeben; die übrigen
+Management“ vom 30.11.2026, `docs/DECISIONS.md` D29). E1, E2, E3, E4, E7, E10 und E12 sind freigegeben (30.11./01.12.2026); die übrigen
 Entscheidungen in § 14 sind vor Beginn der jeweiligen Stufe zu klären.
 **Noch nicht implementiert.**
 
@@ -501,6 +501,6 @@ Fotos als Titelbild und Ideenbild ein. Damit entfällt der Grund „keine echten
 | E7 | Flughafen-Zeitzonen: Paket `airportsdata` (MIT, IATA → Zeitzone) oder eigene kuratierte Liste oder nur manuelle Auswahl | Paket nach Lizenzprüfung, sonst manuelle Auswahl mit Suche | **freigegeben 30.11.2026**: `airportsdata==20261103` (MIT, ohne Abhängigkeiten, Python ≥ 3.12; geprüft auf PyPI am 30.11.2026), Rückfall manuelle Auswahl |
 | E8 | Web-Push für Check-in-Erinnerungen | nicht in V2 (neue Infrastruktur, VAPID). In-App, Kalender, E-Mail-Digest genügen. | Infrastruktur |
 | E9 | Ideen teilen | nicht in V2 | Funktion |
-| E10 | Verschlüsselung von Dokumentdateien und Speicherkontingent | Ausweis-Scans verschlüsselt; Kontingent 250 MB je Person [A] | Sicherheit/Ressourcen |
+| E10 | Verschlüsselung von Dokumentdateien und Speicherkontingent | Ausweis-Scans verschlüsselt; Kontingent 250 MB je Person [A] | **freigegeben 01.12.2026** (`docs/DECISIONS.md` D32) |
 | E11 | Aus Reiseausgabe Transaktion in Finanzen anlegen | nicht in V2, nur verknüpfen | Finanzen |
 | E12 | Freeze aus `docs/REISEN_V1.md` aufheben (Reisen ist der nächste Ausbaubereich) | ja, mit dieser Spezifikation | **freigegeben 30.11.2026** (`docs/DECISIONS.md` D29) |
