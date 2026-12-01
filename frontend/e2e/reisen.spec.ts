@@ -697,7 +697,7 @@ test('Buchungen: Mietwagen und Flug im Ablauf, Ortszeit mit +1, fehlende Angaben
   await tab(page, 'Ablauf');
   const flight = page.locator('.event', { hasText: 'DUS → VRN' });
   await expect(flight).toContainText('Buchung');
-  await expect(flight.locator('.event__time')).toContainText('07:05');
+  await expect(flight.locator('.event__time')).toContainText('07:10');
   await expect(page.locator('.event', { hasText: 'Mietwagen abholen' })).toBeVisible();
   await expect(page.locator('.event', { hasText: 'Check-in Ferienwohnung Limone' })).toBeVisible();
   await noOverflow(page, 'Ablauf mit Buchungen');
@@ -717,4 +717,39 @@ test('Ortszeit: mit Zeitzone am Ziel gilt die Uhrzeit eines neuen Programmpunkts
   await expect(page.getByRole('dialog')).toContainText('Ortszeit Asia/Tokyo');
   await page.keyboard.press('Escape');
   // Bestehende ältere Programmpunkte ohne Zone bleiben in Gerätezeit (keine stille Umrechnung)
+});
+
+test('Flüge & Bordkarten: Untermenü, Flugkarte mit Bordkarte, Check-in-Hinweis, Archiv, Flug erfassen mit Flughafen', async ({ page }) => {
+  await openDemo(page);
+  // Untermenü: am Desktop in der Seitenleiste, auf Tablet/Handy als Reiterleiste der Seite – jeweils das sichtbare
+  await expect(page.locator('a:visible', { hasText: 'Meine Reisen' }).first()).toHaveAttribute('aria-current', 'page');
+  await page.locator('a:visible', { hasText: 'Flüge & Bordkarten' }).first().click();
+  await expect(page).toHaveURL(/\/demo\/reisen\/fluege$/);
+  await expect(page.getByRole('heading', { name: 'Flüge & Bordkarten', level: 1 })).toBeVisible();
+
+  const card = page.locator('app-flight-card').first();
+  await expect(card.locator('.flight__route')).toContainText('DUS');
+  await expect(card.locator('.flight__route')).toContainText('VRN');
+  await expect(card).toContainText('Italien Sommerurlaub');
+  await expect(card).toContainText('Gate');
+  await expect(card).toContainText('folgt');
+  await expect(card).toContainText('Check-in-Frist nicht hinterlegt');
+  await card.getByRole('button', { name: 'Bordkarte' }).click();
+  await expect(page.getByRole('dialog', { name: /DUS.*VRN/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.locator('.fl-archive summary').click();
+  await expect(page.locator('.fl-archive-list')).toContainText('DUS → LIS');
+
+  await page.getByRole('button', { name: 'Flug erfassen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Flug hinzufügen' })).toBeVisible();
+  await dialog.locator('#booking-from').fill('zrh');
+  await dialog.locator('#booking-to').click();
+  await expect(dialog).toContainText('Zurich Airport · Zeitzone Europe/Zurich übernommen – bitte prüfen');
+  await expect(dialog.locator('#booking-flight-number')).toBeVisible();
+  await expect(dialog).toContainText('Lumiknot errechnet keine Frist');
+  await page.keyboard.press('Escape');
+  await noOverflow(page, 'Flüge');
+  await axe(page);
 });

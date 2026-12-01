@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { ContactOption, PackingItem, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
+import { Airport, ContactOption, PackingItem, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances } from '../shared/travel-logic';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
@@ -216,8 +216,12 @@ export class DemoReisenApi {
   // in eine Buchung umwandeln (E4). Berlin behält seinen Ablauf als Programmpunkte (wie ältere echte Reisen).
   private bookingList: TripBooking[] = [
     demoBooking({ id: 1, trip: 2, kind: 'FLIGHT', title: 'Hinflug', status: 'BOOKED', provider: 'Beispiel-Airline', start_date: dateOnly(SUMMER),
-      start_time: '07:05', start_tz: 'Europe/Berlin', end_date: dateOnly(SUMMER), end_time: '08:25', end_tz: 'Europe/Rome', from_place: 'DUS',
-      to_place: 'VRN', reference_hint: 'X7••••', has_reference: true, visibility: 'PRIVATE', note: 'Beispiel · Flugnummer XY 1234' }),
+      start_time: '07:10', start_tz: 'Europe/Berlin', end_date: dateOnly(SUMMER), end_time: '08:25', end_tz: 'Europe/Rome', from_place: 'DUS',
+      to_place: 'VRN', reference_hint: 'X7••••', has_reference: true, visibility: 'PRIVATE', note: 'Beispieldaten',
+      airline: 'Beispiel-Airline', flight_number: 'XY 1234', terminal: '1', gate: '', cabin: 'ECONOMY', seat: '14C' }),
+    demoBooking({ id: 3, trip: 4, kind: 'FLIGHT', title: '', status: 'CONFIRMED', start_date: dateOnly(-60), start_time: '09:40',
+      start_tz: 'Europe/Berlin', end_date: dateOnly(-60), end_time: '11:55', end_tz: 'Europe/Lisbon', from_place: 'DUS', to_place: 'LIS',
+      airline: 'Beispiel-Airline', flight_number: 'XY 2210', cabin: 'ECONOMY', visibility: 'PRIVATE' }),
     demoBooking({ id: 2, trip: 2, kind: 'CAR_RENTAL', title: 'Mietwagen', status: 'CONFIRMED', provider: 'Beispiel-Vermietung', start_date: dateOnly(SUMMER),
       start_time: '09:30', start_tz: 'Europe/Rome', end_date: dateOnly(SUMMER + 7), end_time: '18:00', end_tz: 'Europe/Rome',
       from_place: 'Flughafen Verona', to_place: 'Flughafen Verona', cost_amount: '310.00', cost_currency: 'EUR' }),
@@ -435,6 +439,33 @@ export class DemoReisenApi {
     const ref = this.references.get(id);
     return ref ? of({ reference: ref }) : throwError(() => ({ status: 404 }));
   }
+  // ---------- Flüge (Stufe 3) ----------
+  flights(archive = false): Observable<TripBooking[]> {
+    const today = dateOnly(0);
+    const rows = this.bookingList
+      .filter((b) => b.kind === 'FLIGHT' && (archive ? (b.end_date ?? b.start_date) < today : (b.end_date ?? b.start_date) >= today))
+      .sort((a, b) => (archive ? b.starts_at.localeCompare(a.starts_at) : a.starts_at.localeCompare(b.starts_at)))
+      .map((b) => ({ ...b, trip_title: this.tripList.find((t) => t.id === b.trip)?.title ?? '',
+        boarding_passes: this.boardingList.filter((p) => demoMatches(p, b)).map((p) => p.id) }));
+    return of(rows);
+  }
+  airport(code: string): Observable<Airport> {
+    const found = DEMO_AIRPORTS.find((a) => a.iata === code.trim().toUpperCase());
+    return found ? of({ ...found }) : throwError(() => ({ status: 404 }));
+  }
+  airports(q: string): Observable<Airport[]> {
+    const needle = q.trim().toLowerCase();
+    if (needle.length < 2) return of([]);
+    return of(DEMO_AIRPORTS.filter((a) => a.iata.toLowerCase() === needle || a.city.toLowerCase().startsWith(needle) || a.name.toLowerCase().includes(needle)).slice(0, 8));
+  }
+  allBoardingPasses(): Observable<BoardingPass[]> {
+    return of(this.boardingList.map((p) => this.withMatch(p)));
+  }
+  private withMatch(p: BoardingPass): BoardingPass {
+    const booking = this.bookingList.find((b) => demoMatches(p, b));
+    return { ...p, booking: booking?.id ?? null, trip_title: this.tripList.find((t) => t.id === p.trip)?.title ?? '' };
+  }
+
   convertAccommodation(tripId: number): Observable<TripBooking> {
     const trip = this.tripList.find((t) => t.id === tripId);
     if (!trip || !trip.accommodation.trim()) return throwError(() => ({ status: 400 }));
@@ -622,7 +653,7 @@ export class DemoReisenApi {
   private boardingList: BoardingPass[] = [demoBoardingPass(2, dateOnly(SUMMER))];
   boardingPasses(tripId: number): Observable<BoardingPass[]> {
     if (!this.tripList.some((t) => t.id === tripId)) return throwError(() => ({ status: 404 }));
-    return of(this.boardingList.filter((b) => b.trip === tripId).map((b) => ({ ...b })));
+    return of(this.boardingList.filter((b) => b.trip === tripId).map((b) => this.withMatch(b)));
   }
   uploadBoardingPass(_tripId: number, _file: File): Observable<BoardingPass> {
     return throwError(() => ({ status: 400, error: { detail: 'Die Demo hat keinen Server: Wallet-Dateien, PDFs und Screenshots, die der Browser nicht selbst lesen kann (Safari, Firefox), liest erst die echte App. In Chrome klappt ein Screenshot auch hier.' } }));
@@ -652,7 +683,12 @@ export class DemoReisenApi {
       sequence: data?.sequence ?? '',
     };
     this.boardingList.push(pass);
-    return of({ ...pass });
+    const out = this.withMatch(pass);
+    if (!out.booking && pass.from_code && pass.to_code && pass.flight_date) {
+      out.suggestion = { kind: 'FLIGHT', from_place: pass.from_code, to_place: pass.to_code, start_date: pass.flight_date,
+        airline: pass.airline_name, flight_number: pass.flight_number, seat: pass.seat, status: 'BOOKED' };
+    }
+    return of(out);
   }
   deleteBoardingPass(id: number): Observable<void> {
     const index = this.boardingList.findIndex((b) => b.id === id);
@@ -675,6 +711,27 @@ function demoBoardingPass(trip: number, flightDate: string | null): BoardingPass
     group: '3', sequence: '67',
   };
 }
+
+/** Wie backend reisen/boarding_match.py: gleiche Reise, Flugtag und Strecke oder Flugnummer. */
+function demoMatches(p: BoardingPass, b: TripBooking): boolean {
+  if (p.trip !== b.trip || b.kind !== 'FLIGHT') return false;
+  if (p.flight_date && p.flight_date !== b.start_date) return false;
+  const norm = (v?: string) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z0-9]{2})0+/, '$1');
+  if (p.flight_number && b.flight_number && norm(p.flight_number) === norm(b.flight_number)) return true;
+  return !!p.from_code && !!p.to_code && norm(p.from_code) === norm(b.from_place) && norm(p.to_code) === norm(b.to_place);
+}
+
+/** Kleine Flughafenliste nur für die Demo (die echte App nutzt die lokale Liste im Backend, airportsdata). */
+const DEMO_AIRPORTS: Airport[] = [
+  { iata: 'DUS', name: 'Düsseldorf International Airport', city: 'Düsseldorf', country: 'DE', tz: 'Europe/Berlin' },
+  { iata: 'FRA', name: 'Frankfurt am Main International Airport', city: 'Frankfurt am Main', country: 'DE', tz: 'Europe/Berlin' },
+  { iata: 'MUC', name: 'Munich Airport', city: 'Munich', country: 'DE', tz: 'Europe/Berlin' },
+  { iata: 'BER', name: 'Berlin Brandenburg Airport', city: 'Berlin', country: 'DE', tz: 'Europe/Berlin' },
+  { iata: 'VRN', name: 'Verona / Villafranca Airport', city: 'Verona', country: 'IT', tz: 'Europe/Rome' },
+  { iata: 'LIS', name: 'Humberto Delgado Airport', city: 'Lisbon', country: 'PT', tz: 'Europe/Lisbon' },
+  { iata: 'ZRH', name: 'Zurich Airport', city: 'Zurich', country: 'CH', tz: 'Europe/Zurich' },
+  { iata: 'HND', name: 'Tokyo Haneda International Airport', city: 'Tokyo', country: 'JP', tz: 'Asia/Tokyo' },
+];
 
 function eventLocal(e: TripEvent): TripEvent['local'] {
   if (!e.timezone) return null;

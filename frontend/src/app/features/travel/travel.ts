@@ -49,7 +49,8 @@ import { ParticipantsEditor } from './shared/participants-editor';
 import { TravelEditorialTheme } from './shared/travel-editorial-theme';
 import { timezoneOptions } from './shared/trip-time';
 import { TripBookings } from './bookings/trip-bookings';
-import { BookingEditor, BookingEditorRequest } from './bookings/booking-editor';
+import { TravelSubnav } from './shared/travel-subnav';
+import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/booking-editor';
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripList } from './list/trip-list';
 import { TripPacking } from './packing/trip-packing';
@@ -134,6 +135,7 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     Segmented,
     TripBookings,
     BookingEditor,
+    TravelSubnav,
   ],
   templateUrl: './travel.html',
   styleUrls: ['./travel.scss', './travel-late.scss', './trip-dialogs.scss'],

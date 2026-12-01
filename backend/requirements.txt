@@ -22,6 +22,8 @@ Pillow==13.0.0
 # Bordkarte (reisen/boarding.py): Code aus Screenshot/PDF lesen – zxing-cpp (Apache-2.0), PDF rastern – pypdfium2 (BSD/Apache)
 zxing-cpp==3.1.1
 pypdfium2==5.14.0
+# Flughafen → Zeitzone (Reisen V2 Stufe 3, D30/E7): MIT, ohne Abhängigkeiten, lokal, kein Abruf von außen
+airportsdata==20261103
 pluggy==1.7.0
 psycopg2-binary==2.9.13
 pycparser==3.12

@@ -79,6 +79,13 @@ export const DEMO_ROUTES: Routes = [
         data: { dashboardNav: true, sidebarNav: true },
       },
       {
+        // Reisen V2 Stufe 3: erste Unterseite des Bereichs (Spezifikation § 3.1); vor 'reisen', damit sie nicht davon verdeckt wird
+        path: 'reisen/fluege',
+        title: brandTitle('Flüge & Bordkarten – Demo'),
+        loadComponent: () => import('./features/travel/flights/flights-page').then((m) => m.FlightsPage),
+        data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
         path: 'reisen',
         title: brandTitle('Reisen – Demo'),
         loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),

@@ -10,6 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .expense_fx import backfill_pending
 from . import boarding
@@ -354,3 +355,48 @@ class TripParticipantViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.
         if 'trip' in self.request.query_params:
             queryset = queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
         return queryset
+
+
+class AirportView(PrivateResponseMixin, APIView):
+    """Flughafen nachschlagen (`?code=FRA`) oder suchen (`?q=Frank`) – lokal aus `airportsdata` (Reisen V2 Stufe 3)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from . import airports
+
+        code = request.query_params.get('code')
+        if code is not None:
+            found = airports.lookup(code)
+            return Response(found) if found else Response(status=404)
+        return Response(airports.search(request.query_params.get('q', '')[:60]))
+
+
+class FlightListView(PrivateResponseMixin, APIView):
+    """Meine Flüge über alle Reisen (Reisen V2 Stufe 3): Flugbuchungen, die ich sehen darf (für Mitreisende oder meine
+    eigenen „Nur ich“), kommend oder als Archiv (`?archive=1`, nach dem Ankunftstag). Dazu meine Bordkarten, die zu
+    einem Flug passen (deterministisch, reisen/boarding_match.py)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .boarding_match import match_for
+        from .models import BoardingPass
+
+        archive = request.query_params.get('archive') in ('1', 'true')
+        today = timezone.localdate()
+        bookings = (
+            TripBooking.objects.filter(trip__in=trips_visible_to(request.user), kind=TripBooking.Kind.FLIGHT)
+            .filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=request.user))
+            .select_related('trip')
+        )
+        last_day = Coalesce('end_date', 'start_date')
+        bookings = bookings.annotate(last_day=last_day)
+        bookings = (bookings.filter(last_day__lt=today).order_by('-starts_at', '-id') if archive
+                    else bookings.filter(last_day__gte=today).order_by('starts_at', 'id'))
+        rows = list(bookings[:200])
+        passes = list(BoardingPass.objects.filter(owner=request.user, trip_id__in={b.trip_id for b in rows}))
+        data = TripBookingSerializer(rows, many=True, context={'request': request}).data
+        for row, booking in zip(data, rows):
+            row['boarding_passes'] = [bp.pk for bp in passes if match_for(bp, [booking]) == booking.pk]
+        return Response(data)

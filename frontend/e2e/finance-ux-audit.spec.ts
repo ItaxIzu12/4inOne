@@ -157,6 +157,8 @@ async function box(page: Page, selector: string) {
 }
 
 test('Stufe 1.1: iPhone 393 px — Monat, „Beträge ausblenden“ und „Anderer Zeitraum“ in einer Zeile, Hauptzahl früher', async ({ page }) => {
+  // Monatsmitte: vom 1. bis 7. steht gewollt der Monatsrückblick über der Kopfkarte
+  await page.clock.setFixedTime(new Date('2026-11-18T10:00:00'));
   await page.setViewportSize({ width: 393, height: 852 });
   await setup(page, 'overview', 'dark');
   const month = await box(page, '.month-switch');

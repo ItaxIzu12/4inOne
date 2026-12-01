@@ -49,6 +49,7 @@
             <button class="primary" aria-label="Reise erstellen" (click)="openTripEditor()"><app-icon name="plus" /><span>Reise</span></button>
           }
         </header>
+        <app-travel-subnav />
       }
     </div>
 
@@ -106,8 +107,10 @@
               [budgetSpent]="budgetSpent()"
               [budgetTotal]="budgetTotal()"
               [canEdit]="canEdit()"
+              [bookings]="bookings()"
               (openTab)="selectTab($event)"
               (editTrip)="openTripEditor(trip)"
+              (suggestFlight)="bookingRequest.set({ kind: 'FLIGHT', prefill: $event })"
             />
           }
           @case ('ablauf') {

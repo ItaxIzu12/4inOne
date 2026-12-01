@@ -16,6 +16,16 @@
           [attr.title]="link.label"
           ><app-icon [name]="link.icon" [class]="link.icon" /><span class="nav-label">{{ link.label }}</span></a
         >
+        @if (link.icon === 'travel' && travelSubpages().length) {
+          <!-- Untermenü Reisen (Reisen V2 Stufe 3): nur bei voller Seitenleiste sichtbar, auf Tablet/Handy übernimmt die Reiterleiste der Seite -->
+          <div class="subnav" role="group" aria-label="Reisen">
+            @for (page of travelSubpages(); track page.path) {
+              <a [routerLink]="page.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: page.exact }" ariaCurrentWhenActive="page"
+                ><app-icon [name]="page.icon" /><span class="nav-label">{{ page.label }}</span></a
+              >
+            }
+          </div>
+        }
       }
       <div class="nav-space"></div>
       <a [routerLink]="isDemoRoute() ? '/demo/familie' : '/familie'" routerLinkActive="active" ariaCurrentWhenActive="page" title="Personen &amp; Gruppen"

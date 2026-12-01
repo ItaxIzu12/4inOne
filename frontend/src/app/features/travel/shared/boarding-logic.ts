@@ -26,6 +26,11 @@ export interface BoardingPass {
   seat: string;
   group: string;
   sequence: string;
+  /** Passende Flugbuchung (beim Lesen zugeordnet, Reisen V2 Stufe 3) */
+  booking?: number | null;
+  trip_title?: string;
+  /** Nur nach dem Hinzufügen ohne passenden Flug: Vorschlag aus dem Code (deterministisch), gespeichert erst nach Okay */
+  suggestion?: { kind: 'FLIGHT'; from_place: string; to_place: string; start_date: string; airline: string; flight_number: string; seat: string; status: 'BOOKED' };
 }
 
 /** Formate von BarcodeDetector (Browser) → Lumiknot. */

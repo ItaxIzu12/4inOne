@@ -9,7 +9,7 @@ from core.fx import convert
 from core.models import Contact, home_currency_for
 
 from .expense_fx import _Rates, resnapshot_trip_currency, snapshot_expense
-from . import boarding, timezones
+from . import airports, boarding, timezones
 from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
 
@@ -343,6 +343,10 @@ class TripBookingSerializer(TripScopedSerializer):
 
     reference = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=MAX_REFERENCE)
     has_reference = serializers.SerializerMethodField()
+    # Check-in-Fristen als Ortszeit des Abflugs („YYYY-MM-DDTHH:MM“), Zeitpunkt rechnet das Backend (Stufe 3)
+    checkin_opens_local = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=16)
+    checkin_closes_local = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=16)
+    trip_title = serializers.CharField(source='trip.title', read_only=True)
     mine = serializers.SerializerMethodField()
 
     class Meta:
@@ -351,9 +355,30 @@ class TripBookingSerializer(TripScopedSerializer):
             'id', 'trip', 'kind', 'title', 'status', 'provider', 'start_date', 'start_time', 'start_tz', 'end_date',
             'end_time', 'end_tz', 'starts_at', 'ends_at', 'from_place', 'to_place', 'address', 'reference',
             'reference_hint', 'has_reference', 'free_cancellation_until', 'cost_amount', 'cost_currency', 'note',
-            'visibility', 'mine', 'created_at',
+            'visibility', 'mine', 'created_at', 'airline', 'flight_number', 'terminal', 'gate', 'cabin', 'seat',
+            'checkin_opens_at', 'checkin_closes_at', 'checkin_opens_local', 'checkin_closes_local', 'trip_title',
         ]
-        read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at']
+        read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'checkin_opens_at', 'checkin_closes_at']
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        zone = obj.start_tz or getattr(obj.trip, 'timezone', '')
+        for field in ('checkin_opens', 'checkin_closes'):
+            parts = timezones.local_parts(getattr(obj, f'{field}_at'), zone)
+            data[f'{field}_local'] = f'{parts[0]}T{parts[1]}' if parts else None
+        return data
+
+    @staticmethod
+    def _local(value: str | None, zone: str, field: str):
+        from datetime import datetime as _dt
+
+        if not value:
+            return None
+        try:
+            local = _dt.strptime(value, '%Y-%m-%dT%H:%M')
+        except ValueError:
+            raise serializers.ValidationError({field: 'Bitte Datum und Uhrzeit angeben.'})
+        return timezones.to_instant(local.date(), local.time(), zone)
 
     def get_has_reference(self, obj) -> bool:
         return bool(obj.reference_ciphertext)
@@ -390,6 +415,15 @@ class TripBookingSerializer(TripScopedSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         trip = current('trip')
+        if kind == TripBooking.Kind.FLIGHT:
+            # Flughafen bekannt und keine Zone gewählt: Zone aus der Flughafenliste (Vorschlag; die Oberfläche zeigt sie)
+            if not current('start_tz') and (found := airports.lookup(current('from_place'))):
+                attrs['start_tz'] = found['tz']
+            if not current('end_tz') and (found := airports.lookup(current('to_place'))):
+                attrs['end_tz'] = found['tz']
+            for field in ('from_place', 'to_place'):
+                if field in attrs and len(attrs[field].strip()) == 3:
+                    attrs[field] = attrs[field].strip().upper()
         start_tz = current('start_tz') or (trip.timezone if trip else '')
         end_tz = current('end_tz') or start_tz
         attrs['start_tz'], attrs['end_tz'] = start_tz, end_tz if end_date else ''
@@ -401,6 +435,12 @@ class TripBookingSerializer(TripScopedSerializer):
             attrs['ends_at'] = ends
         else:
             attrs['ends_at'] = None
+        for field in ('checkin_opens', 'checkin_closes'):
+            if f'{field}_local' in attrs:
+                attrs[f'{field}_at'] = self._local(attrs.pop(f'{field}_local'), start_tz, f'{field}_local')
+        opens, closes = current('checkin_opens_at'), current('checkin_closes_at')
+        if opens and closes and closes < opens:
+            raise serializers.ValidationError({'checkin_closes_local': 'Der Check-in schließt nicht, bevor er öffnet.'})
         request = self.context.get('request')
         others = self.instance is not None and request is not None and self.instance.created_by_id != request.user.id
         if others and ('reference' in attrs or ('visibility' in attrs and attrs['visibility'] != self.instance.visibility)):

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, output, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { ReisenApi, Trip } from '../../data/travel-api.service';
@@ -39,6 +39,14 @@ export class BoardingPasses {
   private readonly api = inject(ReisenApi);
   private readonly destroyRef = inject(DestroyRef);
   readonly trip = input.required<Trip>();
+  /** Darf Buchungen anlegen (dann wird ein Flug aus dem Code vorgeschlagen). */
+  readonly canEdit = input(false);
+  /** „Als Flug übernehmen“: Vorschlag aus dem Code einer neuen Bordkarte (Reisen V2 Stufe 3) – gespeichert erst im Dialog. */
+  readonly suggestFlight = output<NonNullable<BoardingPass['suggestion']>>();
+  /** Nach dem Hinzufügen ohne passenden Flug: der Vorschlag, bis man ihn übernimmt oder verwirft. */
+  readonly suggestion = signal<BoardingPass['suggestion'] | null>(null);
+  /** Ändert sich, sobald Bordkarten hinzukommen oder gehen (Eltern laden z. B. „Meine Flüge“ neu). */
+  readonly changed = output<void>();
 
   readonly passes = signal<BoardingPass[]>([]);
   readonly loaded = signal(false);
@@ -71,6 +79,12 @@ export class BoardingPasses {
   }
   meta(p: BoardingPass): string {
     return [p.flight_number, passDate(p.flight_date), p.seat ? `Sitz ${p.seat}` : ''].filter(Boolean).join(' · ');
+  }
+
+  takeSuggestion(): void {
+    const s = this.suggestion();
+    if (s) this.suggestFlight.emit(s);
+    this.suggestion.set(null);
   }
 
   async pick(event: Event): Promise<void> {
@@ -121,7 +135,10 @@ export class BoardingPasses {
       next: (pass) => {
         this.busy.set(false);
         this.message.set('Bordkarte hinzugefügt.');
+        this.suggestion.set(this.canEdit() && pass.suggestion ? pass.suggestion : null);
         this.load(this.trip().id);
+        this.changed.emit();
+        // Die Karte öffnet sich wie immer; ein Vorschlag steht danach in dieser Karte (unter der Liste)
         this.openId.set(pass.id);
       },
       error: (error) => {
@@ -140,6 +157,7 @@ export class BoardingPasses {
           this.openId.set(null);
           this.message.set('Bordkarte gelöscht.');
           this.load(this.trip().id);
+          this.changed.emit();
         },
         error: (error) => this.message.set(errorText(error) === 'Die Bordkarte ließ sich nicht hinzufügen.' ? 'Die Bordkarte ließ sich nicht löschen.' : errorText(error)),
       });

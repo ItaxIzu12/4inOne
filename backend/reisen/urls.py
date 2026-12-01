@@ -24,10 +24,14 @@ router.register('budget-categories', TripBudgetCategoryViewSet, basename='reisen
 router.register('participants', TripParticipantViewSet, basename='reisen-participant')
 router.register('settlements', TripSettlementViewSet, basename='reisen-settlement')
 from .boarding_views import BoardingPassDetailView, BoardingPassListView
+from .views import AirportView, FlightListView
 
 urlpatterns = [
     # Bordkarten (Schritt 1, docs/BORDKARTE_KONZEPT.md) – nur die eigenen
     path('boarding-passes/', BoardingPassListView.as_view(), name='reisen-boarding-passes'),
     path('boarding-passes/<int:pk>/', BoardingPassDetailView.as_view(), name='reisen-boarding-pass'),
+    # Reisen V2 Stufe 3: Flughäfen (lokal) und meine Flüge über alle Reisen
+    path('airports/', AirportView.as_view(), name='reisen-airports'),
+    path('flights/', FlightListView.as_view(), name='reisen-flights'),
     path('', include(router.urls)),
 ]

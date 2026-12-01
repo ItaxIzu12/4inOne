@@ -1,7 +1,8 @@
+import { BoardingPass } from '../shared/boarding-logic';
 import { Component, computed, input, output } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { ConnectionsSection } from '../../../shared/features/connections/connections-section';
-import { Trip, TripTask } from '../data/travel-api.service';
+import { Trip, TripBooking, TripTask } from '../data/travel-api.service';
 import { TRANSPORT_LABELS, cancellationInfo, dueLabel, filterTasks, formatMoney, initials, localDay, nights, peopleLabel, percent, transportIcon, tripDays, tripPhase, urgentTasks } from '../shared/travel-logic';
 import { TripPass } from '../shared/trip-pass';
 import { BoardingPasses } from '../shared/boarding/boarding-passes';
@@ -37,6 +38,8 @@ export class TripOverview {
   readonly openTab = output<TripTab>();
   /** Reise-Dialog öffnen (z. B. um die Stornofrist einzutragen). */
   readonly editTrip = output<void>();
+  /** Bordkarte ohne passenden Flug: Vorschlag an die Seite weiterreichen (öffnet den Buchungsdialog vorbelegt). */
+  readonly suggestFlight = output<NonNullable<BoardingPass['suggestion']>>();
 
   readonly today = localDay(new Date());
   readonly transportLabels = TRANSPORT_LABELS;
@@ -75,7 +78,16 @@ export class TripOverview {
     const t = this.trip();
     return !!(t.departure || t.accommodation || t.transport_type || t.transport_note || t.notes || t.free_cancellation_until);
   });
-  readonly cancellation = computed(() => cancellationInfo(this.trip(), this.today));
+  /** Buchungen der Reise (Reisen V2 Stufe 3): Stornofrist einer Unterkunftsbuchung, wenn die Reise selbst keine hat. */
+  readonly bookings = input<TripBooking[]>([]);
+  readonly cancellation = computed(() => {
+    const trip = this.trip();
+    if (trip.free_cancellation_until) return cancellationInfo(trip, this.today);
+    const next = this.bookings()
+      .filter((b) => b.kind === 'STAY' && b.status !== 'CANCELLED' && b.free_cancellation_until && b.free_cancellation_until >= this.today)
+      .sort((a, b) => a.free_cancellation_until!.localeCompare(b.free_cancellation_until!))[0];
+    return next ? cancellationInfo({ free_cancellation_until: next.free_cancellation_until, status: trip.status }, this.today) : null;
+  });
 
   money(value: number): string {
     return formatMoney(value, this.trip().currency, true);

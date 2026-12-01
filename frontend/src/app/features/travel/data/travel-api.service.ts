@@ -155,6 +155,30 @@ export interface TripBooking {
   /** Ich habe sie eingetragen (nur ich sehe die ganze Nummer, nur ich ändere Nummer und Sichtbarkeit). */
   mine: boolean;
   created_at?: string;
+  // Flugangaben (Reisen V2 Stufe 3), nur bei Art Flug genutzt
+  airline?: string;
+  flight_number?: string;
+  terminal?: string;
+  gate?: string;
+  cabin?: 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS' | 'FIRST' | '';
+  seat?: string;
+  checkin_opens_at?: string | null;
+  checkin_closes_at?: string | null;
+  /** Ortszeit des Abflugs „YYYY-MM-DDTHH:MM“ (lesen und schreiben) */
+  checkin_opens_local?: string | null;
+  checkin_closes_local?: string | null;
+  trip_title?: string;
+  /** Nur in `flights()`: eigene Bordkarten, die zu diesem Flug passen */
+  boarding_passes?: number[];
+}
+
+/** Flughafen aus der lokalen Liste (backend reisen/airports.py, airportsdata). */
+export interface Airport {
+  iata: string;
+  name: string;
+  city: string;
+  country: string;
+  tz: string;
 }
 /** Eine Reiseausgabe: Originalbetrag in Originalwährung = die tatsächliche Zahlung. Die Umrechnungen rechnet das
  * Backend beim Speichern (Schnappschuss) — leer, wenn damals kein Kurs verfügbar war. */
@@ -290,6 +314,16 @@ export class ReisenApi {
   bookingReference(id: number) {
     return this.http.get<{ reference: string }>(`${this.base}/bookings/${id}/reference/`);
   }
+  /** Meine Flüge über alle Reisen (Stufe 3): kommend oder Archiv. */
+  flights(archive = false) {
+    return this.http.get<TripBooking[]>(`${this.base}/flights/`, archive ? { params: { archive: '1' } } : {});
+  }
+  airport(code: string) {
+    return this.http.get<Airport>(`${this.base}/airports/`, { params: { code } });
+  }
+  airports(q: string) {
+    return this.http.get<Airport[]>(`${this.base}/airports/`, { params: { q } });
+  }
   /** E4: bisherige Unterkunft der Reise in eine Buchung umwandeln (alte Felder werden geleert). */
   convertAccommodation(tripId: number) {
     return this.http.post<TripBooking>(`${this.base}/trips/${tripId}/unterkunft-umwandeln/`, {});
@@ -363,6 +397,10 @@ export class ReisenApi {
   /** Code aus einem Screenshot (im Browser gelesen). */
   addBoardingPassCode(tripId: number, format: BarcodeFormat, message: string) {
     return this.http.post<BoardingPass>(`${API_BASE_URL}/reisen/boarding-passes/`, { trip: tripId, format, message });
+  }
+  /** Alle eigenen Bordkarten (Seite „Flüge & Bordkarten“). */
+  allBoardingPasses() {
+    return this.http.get<BoardingPass[]>(`${API_BASE_URL}/reisen/boarding-passes/`);
   }
   deleteBoardingPass(id: number) {
     return this.http.delete<void>(`${API_BASE_URL}/reisen/boarding-passes/${id}/`);

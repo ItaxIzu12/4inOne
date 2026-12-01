@@ -97,8 +97,7 @@
 .domain-sticky {
   padding: 0;
   border: 0;
-  border-radius: 0;
-  background: transparent;
+  background: transparent; // Radius bleibt der gemeinsame (unsichtbar auf transparenter Fläche, gleiche Kopfgeometrie wie alle Bereiche)
   margin-bottom: var(--space-4);
 }
 .domain-heading h1 {
@@ -108,9 +107,11 @@
   margin-bottom: 0;
 }
 @media (max-width: 760px) {
-  .domain-sticky { padding: 0; }
+  // Aussehen flach (ohne Symbol, unterstrichene Reiter), Maße wie in allen Bereichen (domain-layout.scss,
+  // geprüft von mobile-domain-controls.spec.ts): gleiche Innenabstände und Höhen von Kopf und Reiterleiste
+  .domain-sticky { padding: 10px; border: 1px solid transparent; }
   .domain-heading {
-    min-height: 36px;
+    min-height: 44px;
   }
   .domain-heading .domain-icon,
   .domain-heading .finance-intro,
@@ -118,10 +119,11 @@
     display: none;
   }
   .domain-sticky .domain-tabs {
-    padding: 0;
+    padding: 4px 0; // dieselbe senkrechte Innenkante wie die gemeinsame Reiterleiste (Höhe 54 px, bis 360 px 50 px)
     gap: 0;
-    min-height: var(--control-height);
-    margin-top: var(--space-1);
+    min-height: 48px;
+    margin-top: 10px;
+    border: 1px solid transparent;
     border-radius: 0;
     overflow: visible;
   }
@@ -144,9 +146,19 @@
   }
 }
 @media (max-width: 360px) {
+  .domain-sticky .domain-tabs {
+    padding-block: 2px;
+  }
   .domain-sticky .domain-tabs button {
     padding-inline: 0;
     font-size: 12px;
+    letter-spacing: -0.01em;
+  }
+}
+// 320 px: die fünf Bezeichnungen (12 px) brauchen 273 px, die Leiste hat 264 — etwas engere Laufweite statt kleinerer Schrift
+@media (max-width: 340px) {
+  .domain-sticky .domain-tabs button {
+    letter-spacing: -0.025em;
   }
 }
 @media (min-width: 761px) and (max-width: 1000px) {

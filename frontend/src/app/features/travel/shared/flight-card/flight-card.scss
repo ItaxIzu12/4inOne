@@ -1,0 +1,204 @@
+// Flugkarte (Reisen V2 Stufe 3): typografisch, Strecke groß, ruhige Linie mit Flugzeug-Symbol (kein 3D, keine Illustration).
+:host {
+  display: block;
+}
+.flight {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  box-shadow: var(--travel-card-shadow, none);
+}
+.flight.is-cancelled .flight__route {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.flight__trip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.flight__trip app-icon {
+  width: 14px;
+  height: 14px;
+}
+.flight__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.flight__label {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.flight__status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+.status--gray { background: var(--surface-sunken); color: var(--text-secondary); }
+.status--blue { background: var(--travel-soft); color: var(--text-link); }
+.status--green { background: var(--success-soft); color: var(--success); }
+.status--red { background: var(--error-soft); color: var(--error); }
+.flight__private {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.flight__private app-icon {
+  width: 14px;
+  height: 14px;
+}
+.flight__route {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+}
+.flight__route b {
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.flight__line {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 24px;
+  color: var(--text-link);
+}
+.flight__line::before {
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1.5px dashed var(--border-strong);
+  content: '';
+}
+.flight__line app-icon {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  background: var(--surface-card);
+  box-sizing: content-box;
+}
+.flight__when {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+}
+.flight__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.flight__facts div {
+  display: grid;
+  gap: 2px;
+}
+.flight__facts dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.flight__facts dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.flight__facts dd.is-missing {
+  color: var(--text-secondary);
+  font-weight: 400;
+  font-style: italic;
+}
+.flight__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.flight__checkin {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+}
+.flight__checkin.is-open {
+  color: var(--success);
+  font-weight: 600;
+}
+.flight__checkin.is-missing {
+  color: var(--text-secondary);
+}
+.flight__checkin app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.flight__actions {
+  display: flex;
+  gap: 8px;
+}
+.flight__pass {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--travel-fill);
+  color: var(--travel-on);
+  font: inherit;
+  font-size: var(--fs-button);
+  font-weight: 600;
+  cursor: pointer;
+}
+.flight__pass:hover {
+  background: var(--travel-fill-hover);
+}
+.flight__pass app-icon {
+  width: 18px;
+  height: 18px;
+}
+.flight__edit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.flight__edit:hover {
+  background: var(--surface-hover);
+}
+.flight__edit app-icon {
+  width: 18px;
+  height: 18px;
+}

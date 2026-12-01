@@ -1,22 +1,24 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { Field } from '../../../shared/ui/form/field';
-import { ModalForm } from '../../../shared/ui/form/modal-form';
-import { AppDatePicker } from '../../../shared/ui/form/date-picker';
-import { AppTimePicker } from '../../../shared/ui/form/time-picker';
-import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
-import { AmountInput } from '../../../shared/ui/directives/amount-input';
-import { CURRENCY_OPTIONS } from '../../../shared/ui/currency/currencies';
-import { parseMoneyInput } from '../../../shared/ui/currency/money-input';
-import { SubmissionKey } from '../../../shared/utils/idempotency';
-import { BookingKind, BookingStatus, ReisenApi, Trip, TripBooking } from '../data/travel-api.service';
-import { BOOKING_FIELDS, BOOKING_META, BOOKING_ORDER, BOOKING_STATUS } from '../shared/booking-logic';
-import { deviceZone, timezoneOptions } from '../shared/trip-time';
+import { AppIcon } from '../../../../shared/ui/icons/app-icon';
+import { Field } from '../../../../shared/ui/form/field';
+import { ModalForm } from '../../../../shared/ui/form/modal-form';
+import { AppDatePicker } from '../../../../shared/ui/form/date-picker';
+import { AppTimePicker } from '../../../../shared/ui/form/time-picker';
+import { AppSelect, SelectOption } from '../../../../shared/ui/form/select';
+import { AmountInput } from '../../../../shared/ui/directives/amount-input';
+import { CURRENCY_OPTIONS } from '../../../../shared/ui/currency/currencies';
+import { parseMoneyInput } from '../../../../shared/ui/currency/money-input';
+import { SubmissionKey } from '../../../../shared/utils/idempotency';
+import { Airport, BookingKind, BookingStatus, ReisenApi, Trip, TripBooking } from '../../data/travel-api.service';
+import { BOOKING_FIELDS, BOOKING_META, BOOKING_ORDER, BOOKING_STATUS } from '../booking-logic';
+import { deviceZone, timezoneOptions } from '../trip-time';
 
 /** Was der Dialog öffnet: eine neue Buchung (Art vorgewählt) oder eine bestehende. */
-export type BookingEditorRequest = { kind: BookingKind; booking?: undefined } | { booking: TripBooking; kind?: undefined };
+export type BookingEditorRequest =
+  | { kind: BookingKind; booking?: undefined; prefill?: Partial<TripBooking> }
+  | { booking: TripBooking; kind?: undefined; prefill?: undefined };
 
 /**
  * Buchung anlegen/bearbeiten (Reisen V2 Stufe 2): Art als Chips, darunter nur die Felder dieser Art. Zeiten sind
@@ -28,7 +30,7 @@ export type BookingEditorRequest = { kind: BookingKind; booking?: undefined } | 
   selector: 'app-booking-editor',
   imports: [ReactiveFormsModule, ModalForm, Field, AppIcon, AppDatePicker, AppTimePicker, AppSelect, AmountInput],
   templateUrl: './booking-editor.html',
-  styleUrls: ['../trip-dialogs.scss', './booking-editor.scss'],
+  styleUrls: ['../../trip-dialogs.scss', './booking-editor.scss'],
 })
 export class BookingEditor {
   private readonly api = inject(ReisenApi);
@@ -79,7 +81,28 @@ export class BookingEditor {
     cost_currency: [''],
     note: [''],
     visibility: ['TRIP'],
+    // Flug (Reisen V2 Stufe 3)
+    airline: [''],
+    flight_number: [''],
+    terminal: [''],
+    gate: [''],
+    cabin: [''],
+    seat: [''],
+    checkin_opens_date: [''],
+    checkin_opens_time: [''],
+    checkin_closes_date: [''],
+    checkin_closes_time: [''],
   });
+  readonly cabinOptions: SelectOption[] = [
+    { value: '', label: 'Keine Angabe' },
+    { value: 'ECONOMY', label: 'Economy' },
+    { value: 'PREMIUM_ECONOMY', label: 'Premium Economy' },
+    { value: 'BUSINESS', label: 'Business' },
+    { value: 'FIRST', label: 'First' },
+  ];
+  /** Gefundene Flughäfen zu Abflug/Ziel (lokale Liste); Zeitzone daraus nur als Vorschlag. */
+  readonly airportFrom = signal<Airport | null>(null);
+  readonly airportTo = signal<Airport | null>(null);
 
   constructor() {
     effect(() => {
@@ -91,8 +114,10 @@ export class BookingEditor {
   private reset(req: BookingEditorRequest): void {
     const trip = this.trip();
     const zone = trip.timezone || deviceZone();
-    const b = req.booking;
-    const kind = b?.kind ?? req.kind ?? 'STAY';
+    const b = req.booking ?? (req.prefill as TripBooking | undefined);
+    const kind = req.booking?.kind ?? req.kind ?? 'STAY';
+    this.airportFrom.set(null);
+    this.airportTo.set(null);
     this.kind.set(kind);
     this.error.set('');
     this.submitted.set(false);
@@ -116,7 +141,22 @@ export class BookingEditor {
       cost_currency: b?.cost_currency || trip.currency,
       note: b?.note ?? '',
       visibility: b?.visibility ?? (kind === 'FLIGHT' || kind === 'TRAIN' ? 'PRIVATE' : 'TRIP'),
+      airline: b?.airline ?? '',
+      flight_number: b?.flight_number ?? '',
+      terminal: b?.terminal ?? '',
+      gate: b?.gate ?? '',
+      cabin: b?.cabin ?? '',
+      seat: b?.seat ?? '',
+      checkin_opens_date: b?.checkin_opens_local?.slice(0, 10) ?? '',
+      checkin_opens_time: b?.checkin_opens_local?.slice(11, 16) ?? '',
+      checkin_closes_date: b?.checkin_closes_local?.slice(0, 10) ?? '',
+      checkin_closes_time: b?.checkin_closes_local?.slice(11, 16) ?? '',
     });
+    if (kind === 'FLIGHT') {
+      // Vorhandene Codes nachschlagen (Namen zeigen); Zone nur übernehmen, wenn noch keine eigene gesetzt ist
+      this.lookupAirport('from', !req.booking);
+      this.lookupAirport('to', !req.booking);
+    }
   }
 
   readonly title = computed(() => {
@@ -125,6 +165,29 @@ export class BookingEditor {
   });
   /** Nummer und Sichtbarkeit ändert nur, wer die Buchung eingetragen hat (Backend prüft dasselbe). */
   readonly ownsBooking = computed(() => !this.editing() || this.editing()!.mine);
+
+  /** Flughafen zu „Von“/„Nach“ aus der lokalen Liste; bei neuen Flügen die Zone als Vorschlag übernehmen. */
+  lookupAirport(which: 'from' | 'to', adoptZone = true): void {
+    if (this.kind() !== 'FLIGHT') return;
+    const control = which === 'from' ? this.form.controls.from_place : this.form.controls.to_place;
+    const code = control.value.trim().toUpperCase();
+    const target = which === 'from' ? this.airportFrom : this.airportTo;
+    if (code.length !== 3) {
+      target.set(null);
+      return;
+    }
+    control.setValue(code);
+    this.api
+      .airport(code)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (airport) => {
+          target.set(airport);
+          if (adoptZone) (which === 'from' ? this.form.controls.start_tz : this.form.controls.end_tz).setValue(airport.tz);
+        },
+        error: () => target.set(null),
+      });
+  }
 
   setKind(kind: BookingKind): void {
     if (this.editing()) return; // die Art einer bestehenden Buchung bleibt
@@ -154,6 +217,8 @@ export class BookingEditor {
     if (f.endNeedsTime && !v.end_time) out['end_time'] = 'Bitte gib die Uhrzeit an.';
     if (v.end_date && v.start_date && v.end_date < v.start_date) out['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.';
     if (v.cost_amount.trim() && parseMoneyInput(v.cost_amount) === null) out['cost_amount'] = 'Bitte gib einen gültigen Betrag ein.';
+    if (kind === 'FLIGHT' && !!v.checkin_opens_date !== !!v.checkin_opens_time) out['checkin_opens'] = 'Bitte Tag und Uhrzeit angeben.';
+    if (kind === 'FLIGHT' && !!v.checkin_closes_date !== !!v.checkin_closes_time) out['checkin_closes'] = 'Bitte Tag und Uhrzeit angeben.';
     return out;
   }
 
@@ -185,6 +250,18 @@ export class BookingEditor {
       cost_currency: amount === null ? '' : (v.cost_currency as TripBooking['cost_currency']),
       note: v.note.trim(),
     };
+    if (kind === 'FLIGHT') {
+      Object.assign(data, {
+        airline: v.airline.trim(),
+        flight_number: v.flight_number.trim().toUpperCase(),
+        terminal: v.terminal.trim(),
+        gate: v.gate.trim(),
+        cabin: v.cabin as TripBooking['cabin'],
+        seat: v.seat.trim().toUpperCase(),
+        checkin_opens_local: v.checkin_opens_date && v.checkin_opens_time ? `${v.checkin_opens_date}T${v.checkin_opens_time}` : null,
+        checkin_closes_local: v.checkin_closes_date && v.checkin_closes_time ? `${v.checkin_closes_date}T${v.checkin_closes_time}` : null,
+      });
+    }
     if (this.ownsBooking()) {
       data.visibility = v.visibility as TripBooking['visibility'];
       if (v.reference.trim() || !this.editing()) data.reference = v.reference.trim();

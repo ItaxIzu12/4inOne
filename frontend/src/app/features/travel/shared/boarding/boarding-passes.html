@@ -23,6 +23,15 @@
   </label>
   <p class="bp__note">Nur du siehst deine Bordkarten, auch bei geteilten Reisen. Gespeichert wird nur der Code, nicht das Bild oder PDF; nach der Reise wird er gelöscht. Für unterwegs liegt er auch auf diesem Gerät – bis einen Tag nach dem Flug, beim Abmelden sofort gelöscht.</p>
   <p class="bp__msg" role="status" aria-live="polite">{{ message() }}</p>
+  @if (suggestion(); as s) {
+    <div class="bp__suggest">
+      <p>Zu dieser Bordkarte gibt es noch keinen Flug in der Reise: <b>{{ s.from_place }} → {{ s.to_place }}</b>{{ s.flight_number ? ' · ' + s.flight_number : '' }}. Als Flug übernehmen? Du prüfst die Angaben vor dem Speichern.</p>
+      <div class="bp__suggest-actions">
+        <button type="button" class="bp__take" (click)="takeSuggestion()">Als Flug übernehmen</button>
+        <button type="button" class="link" (click)="suggestion.set(null)">Nicht jetzt</button>
+      </div>
+    </div>
+  }
 </section>
 
 @if (open(); as p) {

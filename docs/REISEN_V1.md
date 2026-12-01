@@ -360,3 +360,42 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.3 und § 5, Entsch
 - Tests: `backend/reisen/test_bookings.py` (19), Rechte-Matrix, `shared/booking-logic.spec.ts` (Zeitzonen inkl.
   Sommerzeit, Ablauf, Lücken), `e2e/reisen.spec.ts` (Buchungen, Ortszeit), `e2e-fullstack/buchungen.spec.ts`.
 
+## Reisen V2 Stufe 3: Flüge & Bordkarten (01.12.2026, Migration `reisen/0017_booking_flight_details`)
+
+Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 3.1 und § 4.4, E7 (`docs/DECISIONS.md` D30).
+
+- **Flugangaben an der Buchung** (statt eines eigenen 1:1-Modells – ein Serializer, keine Joins): `airline`,
+  `flight_number`, `terminal`, `gate`, `cabin` (Economy · Premium Economy · Business · First), `seat`,
+  `checkin_opens_at`/`checkin_closes_at`. Check-in-Fristen kommen als Ortszeit des Abflugs (`checkin_*_local`), das
+  Backend rechnet den Zeitpunkt; ohne Eintrag gibt es keine Frist (Lumiknot errechnet nichts). Flughafencodes werden
+  großgeschrieben.
+- **Flughäfen** (`reisen/airports.py`, Paket `airportsdata==20261103`, MIT, lokal): `GET airports/?code=FRA` bzw.
+  `?q=Frank`. Fehlt bei einem Flug die Zone, übernimmt das Backend die des Flughafens; der Dialog zeigt „Zeitzone …
+  übernommen – bitte prüfen“ (laut Paket ist die Genauigkeit nicht garantiert).
+- **Meine Flüge** (`GET flights/`, `?archive=1`): Flugbuchungen aller sichtbaren Reisen (für Mitreisende oder eigene
+  „Nur ich“), kommend nach Abflug sortiert bzw. Archiv nach Ankunftstag, mit `trip_title` und den passenden eigenen
+  Bordkarten.
+- **Bordkarte ↔ Flug** (`reisen/boarding_match.py`): beim Lesen zugeordnet – gleiche Reise, Flugtag und Strecke oder
+  Flugnummer („LH 0716“ = „LH716“), keine gespeicherte Verknüpfung. `GET boarding-passes/` ohne `?trip=` liefert alle
+  eigenen Bordkarten aus sichtbaren Reisen. Nach dem Hinzufügen ohne passenden Flug kommt ein **Vorschlag** aus dem
+  Code (deterministisch, keine KI); die Bordkarten-Karte fragt „Als Flug übernehmen?“, der Buchungsdialog öffnet
+  vorbelegt, gespeichert wird erst dort.
+- **Kalender und Heute** (`reisen/booking_moments.py`): Buchungen erscheinen über die vorhandene Verbindung
+  „Tagesablauf im Kalender“ (`TRIP_ITINERARY`, keine neue Verbindungsart): Check-in/-out, Flug/Zug/Transfer,
+  Mietwagen, „Check-in öffnet: FRA → HND“. Stornofristen von Unterkunftsbuchungen erscheinen über „Reisezeitraum im
+  Kalender“. „Heute“ (und damit die E-Mail-Übersicht) zeigt Abflüge und Check-in-Öffnungen des Tages. „Nur ich“-
+  Buchungen nur im eigenen Kalender.
+- **Seite „Flüge & Bordkarten“** (`/reisen/fluege`, `features/travel/flights/flights-page.*`): kommende Flüge als
+  Flugkarten (`shared/flight-card`), Reise-Auswahl für neue Flüge und Bordkarten (Standard: Reise des nächsten Flugs),
+  „Flug erfassen“, Bordkarten der gewählten Reise (derselbe Baustein wie in der Reise), Flugarchiv nach Jahr.
+- **Untermenü** (aus Stufe 1 nachgeholt): Meine Reisen · Flüge & Bordkarten – am Desktop eingerückt unter „Reisen“ in
+  der Seitenleiste, auf Tablet/Handy als Reiterleiste unter dem Seitentitel (`shared/travel-subnav.ts`). `/reisen`
+  bleibt „Meine Reisen“, bis die Übersicht kommt (Stufe 6). GitHub-Pages-Demo leitet `/reisen/fluege` zur Demo.
+- **Stornofrist in der Übersicht** liest jetzt auch Unterkunftsbuchungen (früheste kommende Frist, wenn die Reise
+  selbst keine hat). Die Bordkarte in Meine Reisen/auf der Startseite liest weiter nur das Reise-Feld (dort sind die
+  Buchungen nicht geladen).
+- Buchungsdialog liegt jetzt in `shared/booking-editor/` (gemeinsam für Reise und Flugseite).
+- Nicht gebaut: Passagiere je Flug, Entfernungen/CO₂, Live-Status, Gate-Meldungen, Online-Check-in, Web-Push (E8).
+- Tests: `backend/reisen/test_flights.py` (8), Rechte-Matrix (neue Listen automatisch), `e2e/reisen.spec.ts` (Flüge &
+  Bordkarten), Full-Stack unverändert grün.
+

@@ -562,6 +562,17 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
             what = trip.accommodation.strip() or trip.title
             items.append(DerivedItem(f'trip-cancel:{trip.pk}', AutoKind.TRIP_CALENDAR, f'Letzter Tag: {what} kostenlos stornieren',
                                      cancel, None, ObjectType.TRIP, trip.pk, 'reisen', context=trip.title))
+    # Stornofrist aus Unterkunftsbuchungen (Reisen V2 Stufe 3) – wie die Frist der Reise, je sichtbarer Buchung
+    calendar_trips = {pk: t for pk, t in trips.items() if not trip_problem(t) and t.status != 'DONE'}
+    if calendar_trips:
+        from reisen.booking_moments import visible_bookings
+
+        for booking in visible_bookings(user, list(calendar_trips)).filter(kind='STAY', free_cancellation_until__isnull=False):
+            cancel = booking.free_cancellation_until
+            if cancel >= timezone.localdate() and start <= cancel <= end:
+                items.append(DerivedItem(f'booking-cancel:{booking.pk}', AutoKind.TRIP_CALENDAR,
+                                         f'Letzter Tag: {booking.title} kostenlos stornieren', cancel, None, ObjectType.TRIP,
+                                         booking.trip_id, 'reisen', context=calendar_trips[booking.trip_id].title))
     itinerary = {pk: t for pk, t in _visible_sources(user, AutoKind.TRIP_ITINERARY, set(_active(user, AutoKind.TRIP_ITINERARY))).items()
                  if not trip_problem(t)}
     if itinerary:
@@ -577,6 +588,16 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
             items.append(DerivedItem(f'trip-event:{event.pk}', AutoKind.TRIP_ITINERARY, event.title, begins.date(), None,
                                      ObjectType.TRIP, event.trip_id, 'reisen', event.starts_at, event.ends_at,
                                      location=event.location, context=itinerary[event.trip_id].title))
+        # Buchungen (Reisen V2 Stufe 3): Check-in/-out, Abflug, Mietwagen, Check-in-Frist – abgeleitet, eine Quelle
+        from reisen.booking_moments import moments, visible_bookings
+
+        for booking in visible_bookings(user, list(itinerary)):
+            for m in moments(booking):
+                day = timezone.localtime(m.starts_at).date() if m.starts_at else m.day
+                if start <= day <= end:
+                    items.append(DerivedItem(m.key, AutoKind.TRIP_ITINERARY, m.title, day, None, ObjectType.TRIP, booking.trip_id,
+                                             'reisen', m.starts_at, m.ends_at, location=m.location,
+                                             context=itinerary[booking.trip_id].title))
     goals = _visible_sources(user, AutoKind.SAVINGS_REMINDER, set(_active(user, AutoKind.SAVINGS_REMINDER)))
     for goal in goals.values():
         day, _ = savings_day(goal)

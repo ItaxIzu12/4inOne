@@ -109,3 +109,41 @@
     margin: 0;
   }
 }
+
+// Vorschlag „Als Flug übernehmen“ (Reisen V2 Stufe 3): leise Fläche, die Entscheidung liegt bei der Person
+.bp__suggest {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--travel-soft);
+}
+.bp__suggest p {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+}
+.bp__suggest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.bp__take {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--travel-fill);
+  color: var(--travel-on);
+  font: inherit;
+  font-size: var(--fs-button);
+  font-weight: 600;
+  cursor: pointer;
+}
+.bp__take:hover {
+  background: var(--travel-fill-hover);
+}
+

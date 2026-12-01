@@ -259,6 +259,24 @@ class TripBooking(TripScopedModel):
     visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.TRIP)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
+    # Flugangaben (Reisen V2 Stufe 3): direkt an der Buchung statt eines eigenen 1:1-Modells – nur bei Art Flug genutzt.
+    # Abflug-/Zielflughafen stehen in from_place/to_place (IATA). Gate meist leer („folgt“). Check-in-Fristen trägt die
+    # Person selbst ein; Lumiknot errechnet sie nie.
+    class Cabin(models.TextChoices):
+        ECONOMY = 'ECONOMY', 'Economy'
+        PREMIUM_ECONOMY = 'PREMIUM_ECONOMY', 'Premium Economy'
+        BUSINESS = 'BUSINESS', 'Business'
+        FIRST = 'FIRST', 'First'
+
+    airline = models.CharField(max_length=60, blank=True, default='')
+    flight_number = models.CharField(max_length=12, blank=True, default='')
+    terminal = models.CharField(max_length=10, blank=True, default='')
+    gate = models.CharField(max_length=10, blank=True, default='')
+    cabin = models.CharField(max_length=15, choices=Cabin.choices, blank=True, default='')
+    seat = models.CharField(max_length=6, blank=True, default='')
+    checkin_opens_at = models.DateTimeField(null=True, blank=True)
+    checkin_closes_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         ordering = ['starts_at', 'id']
         indexes = [models.Index(fields=['trip', 'starts_at'])]

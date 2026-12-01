@@ -1736,3 +1736,21 @@ die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
 - Reise-Dialog: „Zeitzone am Ziel“ unter „Wohin?“; Programmpunkt-Dialog zeigt „Ortszeit …“ als Hinweis am Tag.
 - Travel-Editorial-Flächen gelten jetzt für alle Dialoge in Reisen (Selektor `app-reisen app-modal-form`).
 
+## Reisen V2 Stufe 3: Flugkarte, Flugseite, Untermenü (01.12.2026)
+
+- **Flugkarte** (`features/travel/shared/flight-card/`): Karte mit Haarlinie und Travel-Schatten; oben Kleinzeile
+  „HINFLUG · XY 1234 · BEISPIEL-AIRLINE“ (Großbuchstaben, sekundär), Status-Pille, „Nur ich“; groß die Strecke
+  „DUS ··· ✈ ··· VRN“ (Display-Schrift 28–36 px, gestrichelte Linie in `--border-strong`, Flugzeug-Symbol in
+  `--text-link` auf Kartenfläche – kein 3D, keine Illustration); Tag und Spanne in Ortszeit; Faktenzeile Terminal ·
+  Gate · Sitz · Klasse (fehlend kursiv „fehlt“/„folgt“ in Sekundärfarbe); Fuß mit Check-in-Zeile (offen in
+  `--success`, ohne Eintrag der Hinweis „Check-in-Frist nicht hinterlegt – … bitte bei der Airline prüfen“) und
+  Knopf „Bordkarte“ (Füllfläche, 44 px).
+- **Seite „Flüge & Bordkarten“**: Seitentitel mit Unterzeile, Untermenü, „Deine Flüge“ mit „+ Flug erfassen“, Reise-
+  Auswahl (`app-select`), Flugkarten, darunter die Bordkarten-Karte, „Flugarchiv“ als aufklappbare Karte (`details`)
+  mit Jahresgruppen.
+- **Untermenü Reisen**: Seitenleiste ≥ 1101 px eingerückt (16-px-Symbole, 36 px hoch, linke Haarlinie), sonst
+  Reiterleiste `app-travel-subnav` (Spur `--surface-pressed`, aktive Seite weiß mit leichtem Schatten, 40 px,
+  waagerecht scrollbar). Bisher nur Reisen; das Muster ist für andere Bereiche wiederverwendbar.
+- **Bordkarte ohne Flug**: leise Fläche (`--travel-soft`) mit Frage „Als Flug übernehmen?“, Hauptknopf und Link
+  „Nicht jetzt“.
+

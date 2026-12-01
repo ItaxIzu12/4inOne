@@ -416,3 +416,27 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
 }
+
+/* Untermenü eines Bereichs in der Seitenleiste (Reisen V2 Stufe 3): eingerückt unter dem aktiven Bereich, nur bei
+   voller Seitenleiste (≥ 1101 px); auf Tablet (schmale Leiste) und Handy steht es als Reiterleiste auf der Seite. */
+.sidebar .subnav {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 6px 18px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-subtle);
+}
+.sidebar .subnav a {
+  min-height: 36px;
+  font-size: var(--fs-meta);
+}
+.sidebar .subnav a app-icon {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 1100px) {
+  .sidebar .subnav {
+    display: none;
+  }
+}
+

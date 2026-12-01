@@ -25,12 +25,12 @@
 
   @if (fields().from) {
     <div class="field-row">
-      <app-field [label]="fields().from!" [error]="fieldError('from_place')">
-        <input id="booking-from" formControlName="from_place" maxlength="160" [placeholder]="kind() === 'FLIGHT' ? 'z. B. FRA' : ''" data-autofocus />
+      <app-field [label]="fields().from!" [error]="fieldError('from_place')" [hint]="airportFrom() ? airportFrom()!.name + ' · Zeitzone ' + airportFrom()!.tz + ' übernommen – bitte prüfen' : ''">
+        <input id="booking-from" formControlName="from_place" maxlength="160" [placeholder]="kind() === 'FLIGHT' ? 'z. B. FRA' : ''" (blur)="lookupAirport('from')" data-autofocus />
       </app-field>
       @if (fields().to) {
-        <app-field [label]="fields().to!" [error]="fieldError('to_place')">
-          <input id="booking-to" formControlName="to_place" maxlength="160" [placeholder]="kind() === 'FLIGHT' ? 'z. B. HND' : ''" />
+        <app-field [label]="fields().to!" [error]="fieldError('to_place')" [hint]="airportTo() ? airportTo()!.name + ' · Zeitzone ' + airportTo()!.tz + ' übernommen – bitte prüfen' : ''">
+          <input id="booking-to" formControlName="to_place" maxlength="160" [placeholder]="kind() === 'FLIGHT' ? 'z. B. HND' : ''" (blur)="lookupAirport('to')" />
         </app-field>
       }
     </div>
@@ -65,6 +65,50 @@
         <app-select [options]="zoneOptions" formControlName="end_tz" inputId="booking-end-tz" />
       </app-field>
     }
+  }
+
+  @if (kind() === 'FLIGHT') {
+    <div class="field-row">
+      <app-field label="Fluggesellschaft" [optional]="true">
+        <input id="booking-airline" formControlName="airline" maxlength="60" />
+      </app-field>
+      <app-field label="Flugnummer" [optional]="true">
+        <input id="booking-flight-number" formControlName="flight_number" maxlength="12" placeholder="z. B. LH 716" autocomplete="off" />
+      </app-field>
+    </div>
+    <div class="field-row">
+      <app-field label="Terminal" [optional]="true">
+        <input id="booking-terminal" formControlName="terminal" maxlength="10" />
+      </app-field>
+      <app-field label="Gate" [optional]="true" hint="Steht meist erst am Abflugtag fest.">
+        <input id="booking-gate" formControlName="gate" maxlength="10" />
+      </app-field>
+    </div>
+    <div class="field-row">
+      <app-field label="Klasse" [optional]="true">
+        <app-select [options]="cabinOptions" formControlName="cabin" inputId="booking-cabin" />
+      </app-field>
+      <app-field label="Sitzplatz" [optional]="true">
+        <input id="booking-seat" formControlName="seat" maxlength="6" placeholder="z. B. 34K" autocomplete="off" />
+      </app-field>
+    </div>
+    <p class="booking-checkin-intro">Check-in (Ortszeit des Abflugs, optional) – steht in der Buchungsbestätigung oder bei der Airline. Lumiknot errechnet keine Frist.</p>
+    <div class="field-row">
+      <app-field label="Check-in öffnet" [optional]="true" [error]="fieldError('checkin_opens')">
+        <app-date-picker mode="date" formControlName="checkin_opens_date" [clearable]="true" />
+      </app-field>
+      <app-field label="Uhrzeit" [optional]="true">
+        <app-time-picker formControlName="checkin_opens_time" [clearable]="true" />
+      </app-field>
+    </div>
+    <div class="field-row">
+      <app-field label="Check-in schließt" [optional]="true" [error]="fieldError('checkin_closes')">
+        <app-date-picker mode="date" formControlName="checkin_closes_date" [clearable]="true" />
+      </app-field>
+      <app-field label="Uhrzeit" [optional]="true">
+        <app-time-picker formControlName="checkin_closes_time" [clearable]="true" />
+      </app-field>
+    </div>
   }
 
   @if (kind() === 'STAY' || kind() === 'ACTIVITY' || kind() === 'OTHER') {
