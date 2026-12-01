@@ -51,7 +51,7 @@ from organisation.models import (
 )
 from reisen.models import (
     BoardingPass,
-    PackingItem, Trip, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
+    PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
 )
 
 User = get_user_model()
@@ -242,6 +242,11 @@ class _Export:
             'reisen': self.rows(Trip._base_manager.filter(id__in=trips)),
             'teilnehmende': self.rows(TripParticipant._base_manager.filter(trip__in=trips)),
             'ablauf': self.rows(TripEvent._base_manager.filter(trip__in=trips)),
+            # Buchungen: für Mitreisende sichtbare und die eigenen „Nur ich“-Buchungen; die Buchungsnummer nur als Kürzel
+            'buchungen': self.rows(
+                TripBooking._base_manager.filter(trip__in=trips).filter(Q(visibility='TRIP') | Q(created_by=user)),
+                exclude=('reference_ciphertext',),
+            ),
             'planung': self.rows(TripTask._base_manager.filter(trip__in=trips)),
             'packliste': self.rows(PackingItem._base_manager.filter(trip__in=trips)),
             'budget': self.rows(TripBudgetCategory._base_manager.filter(trip__in=trips)),

@@ -1,7 +1,7 @@
 # Lumiknot Reisen — Produktspezifikation „Persönlicher Reisebegleiter“
 
 Stand: 30.11.2026 · Status: **verbindliche Entwicklungsgrundlage** (Auftrag „Lumiknot Travel – Premium Personal Travel
-Management“ vom 30.11.2026, `docs/DECISIONS.md` D29). E1, E2, E3 und E12 sind am 30.11.2026 freigegeben; die übrigen
+Management“ vom 30.11.2026, `docs/DECISIONS.md` D29). E1, E2, E3, E4, E7 und E12 sind am 30.11.2026 freigegeben; die übrigen
 Entscheidungen in § 14 sind vor Beginn der jeweiligen Stufe zu klären.
 **Noch nicht implementiert.**
 
@@ -495,10 +495,10 @@ Fotos als Titelbild und Ideenbild ein. Damit entfällt der Grund „keine echten
 | E1 | Travel-Farbwelt (Primary, Accent, Soft Sky) als neue Reise-Primitiven | übernehmen, Accent nur für Flächen/Grafik | **freigegeben 30.11.2026** |
 | E2 | Bereichs-Ausnahme „Travel Editorial“ (Cloud, Text, Border, Deep Ocean, Schatten) analog Finance Evergreen | übernehmen, nur im Reise-Inhalt, Shell bleibt gemeinsam | **freigegeben 30.11.2026** |
 | E3 | Bildsprache: eigene Fotos als Titel-/Ideenbild, Scrims nur ohne Verlauf | übernehmen | **freigegeben 30.11.2026** |
-| E4 | Alte Unterkunfts-/Transportfelder in Buchungen überführen (Datenmigration) | erst anzeigen, dann auf Wunsch je Reise „in Buchung umwandeln“, keine automatische Migration | Daten |
+| E4 | Alte Unterkunfts-/Transportfelder in Buchungen überführen (Datenmigration) | erst anzeigen, dann auf Wunsch je Reise „in Buchung umwandeln“, keine automatische Migration | **freigegeben 30.11.2026** |
 | E5 | Entwürfe ohne Datum erlauben (Spalten nullable) oder Ideen ohne Datum nur in Entdecken | Entwurf mit Zeitraum, Ideen in Entdecken | Modell |
 | E6 | `TRIP_FINANCE` in Heimatwährung | ja, mit Finanzen abstimmen | Finanzen |
-| E7 | Flughafen-Zeitzonen: Paket `airportsdata` (MIT, IATA → Zeitzone) oder eigene kuratierte Liste oder nur manuelle Auswahl | Paket nach Lizenzprüfung, sonst manuelle Auswahl mit Suche | Abhängigkeit |
+| E7 | Flughafen-Zeitzonen: Paket `airportsdata` (MIT, IATA → Zeitzone) oder eigene kuratierte Liste oder nur manuelle Auswahl | Paket nach Lizenzprüfung, sonst manuelle Auswahl mit Suche | **freigegeben 30.11.2026**: `airportsdata==20261103` (MIT, ohne Abhängigkeiten, Python ≥ 3.12; geprüft auf PyPI am 30.11.2026), Rückfall manuelle Auswahl |
 | E8 | Web-Push für Check-in-Erinnerungen | nicht in V2 (neue Infrastruktur, VAPID). In-App, Kalender, E-Mail-Digest genügen. | Infrastruktur |
 | E9 | Ideen teilen | nicht in V2 | Funktion |
 | E10 | Verschlüsselung von Dokumentdateien und Speicherkontingent | Ausweis-Scans verschlüsselt; Kontingent 250 MB je Person [A] | Sicherheit/Ressourcen |

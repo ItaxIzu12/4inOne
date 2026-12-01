@@ -114,9 +114,22 @@
             <app-trip-itinerary
               [trip]="trip"
               [events]="events()"
+              [bookings]="bookings()"
               [canEdit]="canEdit()"
               (add)="openEventEditor(undefined, $event)"
               (edit)="openEventEditor($event)"
+              (editBooking)="openBookingEditor($event)"
+            />
+          }
+          @case ('buchungen') {
+            <app-trip-bookings
+              [trip]="trip"
+              [bookings]="bookings()"
+              [canEdit]="canEdit()"
+              [isOwner]="isOwner()"
+              (add)="openBookingEditor($event)"
+              (edit)="openBookingEditor($event)"
+              (convert)="convertAccommodation()"
             />
           }
           @case ('planung') {
@@ -213,6 +226,9 @@
     <h3 class="form-step"><span aria-hidden="true">1</span>Wohin?</h3>
     <app-field label="Reiseziel" [error]="destinationError()">
       <input id="trip-destination" formControlName="destination" maxlength="160" required placeholder="z. B. Berlin" autocomplete="off" />
+    </app-field>
+    <app-field label="Zeitzone am Ziel" [optional]="true" hint="Uhrzeiten im Ablauf und in Buchungen gelten dann als Ortszeit.">
+      <app-select [options]="timezoneOptions" formControlName="timezone" inputId="trip-timezone" />
     </app-field>
     <app-field label="Name der Reise" [error]="titleError()">
       <input id="trip-title" formControlName="title" maxlength="120" required placeholder="z. B. Berlin Wochenende" />
@@ -397,7 +413,7 @@
       }
     </div>
   </div>
-  <app-field label="Tag">
+  <app-field label="Tag" [hint]="eventZoneHint()">
     <app-date-picker mode="date" formControlName="date" />
   </app-field>
   <div class="field-row">
@@ -721,3 +737,13 @@
     </footer>
   </div>
 </app-modal>
+
+@if (selectedTrip(); as bookingTrip) {
+  <app-booking-editor
+    [trip]="bookingTrip"
+    [request]="bookingRequest()"
+    (saved)="bookingSaved($event)"
+    (removed)="bookingRemoved($event)"
+    (closed)="bookingRequest.set(null)"
+  />
+}

@@ -6,7 +6,7 @@ import { TRANSPORT_LABELS, cancellationInfo, dueLabel, filterTasks, formatMoney,
 import { TripPass } from '../shared/trip-pass';
 import { BoardingPasses } from '../shared/boarding/boarding-passes';
 
-export type TripTab = 'uebersicht' | 'ablauf' | 'planung' | 'packliste' | 'budget';
+export type TripTab = 'uebersicht' | 'ablauf' | 'buchungen' | 'planung' | 'packliste' | 'budget';
 
 /** So viele offene Aufgaben zeigt „Bis zur Abreise“; der Rest steht in der Planung. */
 const NEXT_TASKS = 4;

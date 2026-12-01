@@ -318,3 +318,45 @@ Verhalten für Nutzer:innen, keine Migration.
 - Tests: `travel.spec.ts` (vier Reiter, alte Links landen in Vorbereitung mit richtiger Ansicht), `e2e/reisen.spec.ts`
   (Hilfsfunktion `tab()` wählt Vorbereitung + Ansicht).
 
+## Reisen V2 Stufe 2: Zeitzonen und Buchungen (01.12.2026, Migration `reisen/0016_trip_timezone_bookings`)
+
+Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.3 und § 5, Entscheidungen E4/E7 (`docs/DECISIONS.md` D30).
+
+- **Zeitzone am Ziel** (`Trip.timezone`, IANA, optional, geprüft gegen `zoneinfo`): im Reise-Dialog unter „Wohin?“.
+  Standard für neue Programmpunkte und Buchungen.
+- **Programmpunkte in Ortszeit** (`TripEvent.timezone`): mit Zone sendet der Dialog `starts_local`/`ends_local`
+  („YYYY-MM-DDTHH:MM“), das Backend rechnet den Zeitpunkt (`reisen/timezones.py`, nur Standardbibliothek); gelesen
+  kommt `local` (Datum/Uhrzeit in der Zone). Ältere Einträge ohne Zone bleiben unverändert in Gerätezeit – keine
+  stille Umrechnung. Der Dialog nennt „Ortszeit Asia/Tokyo“ beim Tag.
+- **Buchungen** (`TripBooking`, TripScoped): Unterkunft · Flug · Zugfahrt · Mietwagen · Transfer · Aktivität · Sonstiges,
+  Status Geplant · Gebucht · Bestätigt · Storniert, Ortszeit (Datum, optional Uhrzeit) + Zone je Beginn/Ende, daraus
+  `starts_at`/`ends_at`. Pflichtangaben je Art im Backend (`BOOKING_REQUIRED`). Buchungsnummer nur verschlüsselt
+  (gleicher Schlüssel wie Bordkarten), gelesen nur als Kürzel „K7••••“; ganz über `bookings/<id>/reference/` und nur
+  für die Person, die sie eingetragen hat (sonst 404). Sichtbarkeit „Für Mitreisende“ oder „Nur ich“ (Standard bei
+  Flug/Zug); „Nur ich“ sieht und ändert niemand sonst (404). Nummer und Sichtbarkeit ändert nur, wer die Buchung
+  eingetragen hat. Kosten optional mit Währung, Stornofrist bei Unterkünften. Obergrenze 500 je Reise, Anlage
+  idempotent, `reisen_write`-Throttle.
+- **Reiter „Buchungen“** (`bookings/trip-bookings.*`, Reiter jetzt Übersicht · Ablauf · Buchungen · Vorbereitung ·
+  Budget): nach Art gruppiert, Status in Worten, Ortszeiten mit Zone und „+1“, fehlende/unbestätigte Angaben sichtbar
+  („noch nicht gebucht“, „Ankunft fehlt“, „Buchungsnummer fehlt“), Nummer gekürzt mit „Anzeigen“ (nur eigene).
+  Dialog `bookings/booking-editor.*` (eigene Komponente, speichert selbst; Felder je Art, Zeitzonen-Auswahl).
+- **Ablauf zeigt Buchungen abgeleitet** (keine Kopie): Unterkunft → Check-in/Check-out, Mietwagen → abholen/
+  zurückgeben, Fahrten und Aktivitäten → ein Eintrag mit Marke „Buchung“; Stornierte erscheinen nicht. Bearbeiten
+  öffnet die Buchung.
+- **E4 – Unterkunft umwandeln:** `POST trips/<id>/unterkunft-umwandeln/` (wer die Reise bearbeiten darf) legt aus
+  `accommodation`, `accommodation_area`, `free_cancellation_until` eine Unterkunftsbuchung an und leert die Felder
+  (atomar). Keine automatische Migration. Transport-Felder bleiben (für eine Fahrt fehlen Orte und Zeiten).
+- **Noch nicht umgestellt** (eigene Stufen): Stornofrist-Erinnerung und Bordkarten-Marke lesen weiter das Reise-Feld,
+  nicht die Unterkunftsbuchung; Kalender-Ableitung der Buchungen (`TRIP_BOOKINGS_CALENDAR`, Stufe 3); Flughafenliste
+  `airportsdata` (Stufe 3 mit den Flugdetails).
+- **Finanz-Kategorie „Reisen“** nimmt die neue Reisefarbe an: `finanzen/category_colors.py` `REISEN = #126f9c`, Migration
+  `finanzen/0028_category_color_travel_editorial` färbt nur private Kategorien mit genau der alten automatischen Farbe
+  `#197390` um (Haushalts-Kategorien und eigene Farben bleiben, umkehrbar; Umfärben vom Nutzer freigegeben am
+  01.12.2026). Die Lücke stammte aus Stufe 1 (dort war die Backend-Suite nicht erneut gelaufen).
+- Demo: Italien hat einen Hinflug („Nur ich“, Beispiel-Airline, Nummer gekürzt) und einen Mietwagen; die Ferienwohnung
+  steht noch als Freitext und lässt sich umwandeln. Berlin behält seinen Ablauf als Programmpunkte.
+- Datenexport: `reisen.json` › `buchungen` (eigene „Nur ich“ und geteilte, ohne Chiffretext). Rechte-Matrix:
+  `booking`, `booking_secret`, `booking_private`.
+- Tests: `backend/reisen/test_bookings.py` (19), Rechte-Matrix, `shared/booking-logic.spec.ts` (Zeitzonen inkl.
+  Sommerzeit, Ablauf, Lücken), `e2e/reisen.spec.ts` (Buchungen, Ortszeit), `e2e-fullstack/buchungen.spec.ts`.
+

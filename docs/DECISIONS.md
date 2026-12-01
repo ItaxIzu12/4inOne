@@ -166,3 +166,19 @@ nach Finanzen der nächste Ausbaubereich. Verbindliche Grundlage: `docs/reisen/R
 und Reihenfolge `docs/reisen/REISEN_V2_SCOPE.md` (im Auftrag „Travel V1“, im Projekt „Reisen V2“). Jede Stufe endet mit
 vollem Testlauf; Migrationen bleiben additiv. Markenentscheidungen E1–E3 (Travel Editorial) im selben Zug freigegeben
 (`docs/BRAND_IDENTITY.md` § 12, `docs/SECTION_IDENTITY.md`). Offen bleiben E4–E11 (vor der jeweiligen Stufe).
+
+## D30 — Reisen V2: Buchungen ohne automatische Datenübernahme, Flughafen-Zeitzonen aus `airportsdata` (30.11.2026, Nutzerentscheidung E4, E7)
+
+- **E4:** Die bisherigen Felder `Trip.accommodation`, `accommodation_area`, `free_cancellation_until`, `transport_type`
+  und `transport_note` bleiben bestehen und werden **nicht** automatisch in das neue Buchungsmodell migriert. Je Reise
+  kann die Person sie auf Wunsch „in Buchung umwandeln“; bis dahin zeigt die Reise beide Quellen ohne Doppelung.
+- **E7:** Zeitzonen von Flughäfen (IATA → IANA-Zone) kommen aus dem Python-Paket `airportsdata` (Version `20261103`,
+  MIT-Lizenz, keine weiteren Abhängigkeiten, Python ≥ 3.12; Metadaten am 30.11.2026 auf PyPI geprüft), lokal, ohne
+  Abruf von außen. Fehlt ein Flughafen, wählt die Person die Zeitzone von Hand (Suche über die IANA-Liste).
+
+## D31 — Finanz-Kategorie „Reisen“ folgt der neuen Reisefarbe (01.12.2026, Nutzerentscheidung)
+
+Automatisch vergebene „Reisen“-Farbe in Finanzen von `#197390` auf `#126f9c` (Travel Editorial, E1). Migration
+`finanzen/0028_category_color_travel_editorial` färbt nur private Kategorien mit genau der alten automatischen Farbe um;
+Haushalts-Kategorien und selbst gewählte Farben bleiben unverändert; rückwärts umkehrbar (Muster 0023/0024).
+

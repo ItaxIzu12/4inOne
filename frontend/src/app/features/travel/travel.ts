@@ -34,6 +34,8 @@ import {
   PackingItem,
   ReisenApi,
   Trip,
+  TripBooking,
+  BookingKind,
   TripBudgetCategory,
   TripEvent,
   TripEventKind,
@@ -45,6 +47,9 @@ import { guessClimate } from './shared/trip-suggestions';
 import { SmartSetup, SuggestionScope } from './shared/smart-setup';
 import { ParticipantsEditor } from './shared/participants-editor';
 import { TravelEditorialTheme } from './shared/travel-editorial-theme';
+import { timezoneOptions } from './shared/trip-time';
+import { TripBookings } from './bookings/trip-bookings';
+import { BookingEditor, BookingEditorRequest } from './bookings/booking-editor';
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripList } from './list/trip-list';
 import { TripPacking } from './packing/trip-packing';
@@ -54,6 +59,7 @@ import { TripOverview, TripTab } from './overview/trip-overview';
 import { TripItinerary } from './itinerary/trip-itinerary';
 import {
   BUDGET_COLOR,
+  addDays,
   BUDGET_META,
   BUDGET_ORDER,
   EVENT_KIND_META,
@@ -83,14 +89,15 @@ export type { TripTab } from './overview/trip-overview';
 /** Innerhalb einer Reise genau vier Reiter (docs/REISEN_V1.md). */
 /** Reiter-Knöpfe einer Reise (Reisen V2 Stufe 1, 30.11.2026): Planung und Packliste sind unter „Vorbereitung“
  * zusammengefasst (docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 3.2); ihre Ansichten und Adressen bleiben. */
-export type TripTabButton = 'uebersicht' | 'ablauf' | 'vorbereitung' | 'budget';
+export type TripTabButton = 'uebersicht' | 'ablauf' | 'buchungen' | 'vorbereitung' | 'budget';
 const TABS: { key: TripTabButton; label: string; icon: IconName }[] = [
   { key: 'uebersicht', label: 'Übersicht', icon: 'home' },
   { key: 'ablauf', label: 'Ablauf', icon: 'calendar' },
+  { key: 'buchungen', label: 'Buchungen', icon: 'ticket' },
   { key: 'vorbereitung', label: 'Vorbereitung', icon: 'check-circle' },
   { key: 'budget', label: 'Budget', icon: 'coins' },
 ];
-const VIEWS: TripTab[] = ['uebersicht', 'ablauf', 'planung', 'packliste', 'budget'];
+const VIEWS: TripTab[] = ['uebersicht', 'ablauf', 'buchungen', 'planung', 'packliste', 'budget'];
 /** Ansicht → Reiter-Knopf */
 export function tabButtonFor(view: TripTab): TripTabButton {
   return view === 'planung' || view === 'packliste' ? 'vorbereitung' : view;
@@ -125,6 +132,8 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     MobileAction,
     TravelEditorialTheme,
     Segmented,
+    TripBookings,
+    BookingEditor,
   ],
   templateUrl: './travel.html',
   styleUrls: ['./travel.scss', './travel-late.scss', './trip-dialogs.scss'],
@@ -224,8 +233,11 @@ export class Reisen {
     accommodation_area: ['', Validators.maxLength(120)],
     transport_note: ['', Validators.maxLength(160)],
     free_cancellation_until: [''],
+    timezone: [''],
     notes: ['', Validators.maxLength(5000)],
   });
+  /** Zeitzone am Ziel (Reisen V2 Stufe 2) – Standard für Programmpunkte und Buchungen dieser Reise. */
+  readonly timezoneOptions = timezoneOptions();
   readonly tripTouched = signal(false);
   /** Wetter am Ziel ist vorbelegt (aus Reisemonat oder Wintersport), nicht selbst gewählt — dann darf es mitwandern. */
   readonly climateGuessed = signal(false);
@@ -287,6 +299,9 @@ export class Reisen {
   readonly packing = signal<PackingItem[]>([]);
   readonly tasks = signal<TripTask[]>([]);
   readonly events = signal<TripEvent[]>([]);
+  /** Buchungen der Reise (Reisen V2 Stufe 2) – sichtbare: für Mitreisende plus die eigenen „Nur ich“. */
+  readonly bookings = signal<TripBooking[]>([]);
+  readonly bookingRequest = signal<BookingEditorRequest | null>(null);
   readonly expenses = signal<TripExpense[]>([]);
   readonly budgetCategories = signal<TripBudgetCategory[]>([]);
   readonly detailLoading = signal(false);
@@ -479,6 +494,7 @@ export class Reisen {
     this.tasks.set([]);
     this.expenses.set([]);
     this.budgetCategories.set([]);
+    this.bookings.set([]);
   }
   retryTripDetail(): void {
     const id = this.selectedTripId();
@@ -494,6 +510,7 @@ export class Reisen {
       packing: this.api.packingItems(tripId),
       tasks: this.api.tasks(tripId),
       events: this.api.events(tripId),
+      bookings: this.api.bookings(tripId),
       expenses: this.api.expenses(tripId),
       budgetCategories: this.api.budgetCategories(tripId),
     })
@@ -504,6 +521,7 @@ export class Reisen {
           this.packing.set(r.packing);
           this.tasks.set(r.tasks);
           this.events.set(r.events);
+          this.bookings.set(r.bookings);
           this.expenses.set(r.expenses);
           this.budgetCategories.set(r.budgetCategories);
           this.detailLoading.set(false);
@@ -605,6 +623,7 @@ export class Reisen {
       accommodation_area: trip?.accommodation_area ?? '',
       transport_note: trip?.transport_note ?? '',
       free_cancellation_until: trip?.free_cancellation_until ?? '',
+      timezone: trip?.timezone ?? '',
       notes: trip?.notes ?? '',
     });
     this.settingTripForm = false;
@@ -682,6 +701,7 @@ export class Reisen {
           accommodation_area: v.accommodation_area.trim(),
           transport_note: v.transport_note.trim(),
           free_cancellation_until: v.free_cancellation_until || null,
+          timezone: v.timezone,
           notes: v.notes,
           // Neue Reise: die Landeswährung, wenn das Ziel eindeutig ein Land nennt („Tokio, Japan“ → JPY).
           ...(wasCreate ? { currency: currencyForDestination(v.destination)?.code ?? this.homeCurrency() as Trip['currency'] } : {}),
@@ -1074,15 +1094,20 @@ export class Reisen {
     const trip = this.selectedTrip();
     const today = localDay(new Date());
     const during = !!trip && trip.start_date <= today && today <= trip.end_date;
+    // Ortszeit (Reisen V2 Stufe 2): neue Programmpunkte in der Zone der Reise, bestehende in ihrer eigenen Zone;
+    // ältere Einträge ohne Zone bleiben in der Zeit dieses Geräts (keine stille Umrechnung).
+    const zone = item ? (item.timezone ?? '') : (trip?.timezone ?? '');
+    this.eventZone.set(zone);
     const start = item ? new Date(item.starts_at) : null;
     const end = item?.ends_at ? new Date(item.ends_at) : null;
     const hhmm = (d: Date | null) => (d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '');
+    const local = zone && item?.local ? item.local : null;
     this.eventForm.reset({
       title: item?.title ?? '',
       kind: item?.kind ?? 'ACTIVITY',
-      date: start ? localDay(start) : day || (during ? today : (trip?.start_date ?? today)),
-      start: hhmm(start),
-      end: hhmm(end),
+      date: local ? local.start_date : start ? localDay(start) : day || (during ? today : (trip?.start_date ?? today)),
+      start: local ? local.start_time : hhmm(start),
+      end: local ? (local.end_time ?? '') : hhmm(end),
       location: item?.location ?? '',
       note: item?.note ?? '',
     });
@@ -1091,6 +1116,40 @@ export class Reisen {
     this.eventFormError.set('');
     this.eventEditor.set(true);
   }
+  /** Zone, in der der Programmpunkt-Dialog Uhrzeiten versteht (leer = Zeit dieses Geräts). */
+  readonly eventZone = signal('');
+  readonly eventZoneHint = computed(() => (this.eventZone() ? `Ortszeit ${this.eventZone().replace(/_/g, ' ')}` : ''));
+
+  // ---------- Buchungen (Reisen V2 Stufe 2) ----------
+  openBookingEditor(target: BookingKind | TripBooking): void {
+    this.bookingRequest.set(typeof target === 'string' ? { kind: target } : { booking: target });
+  }
+  bookingSaved(saved: TripBooking): void {
+    const exists = this.bookings().some((b) => b.id === saved.id);
+    this.bookings.update((items) => (exists ? items.map((b) => (b.id === saved.id ? saved : b)) : [...items, saved]).sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id));
+    this.bookingRequest.set(null);
+  }
+  bookingRemoved(id: number): void {
+    this.bookings.update((items) => items.filter((b) => b.id !== id));
+    this.bookingRequest.set(null);
+  }
+  /** E4: bisherige Unterkunft in eine Buchung umwandeln (die Reise-Felder werden dabei geleert). */
+  convertAccommodation(): void {
+    const tripId = this.selectedTripId();
+    if (!tripId) return;
+    this.actionError.set('');
+    this.api
+      .convertAccommodation(tripId)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (booking) => {
+          this.bookings.update((items) => [...items, booking].sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id));
+          this.refreshTrips();
+        },
+        error: () => this.actionError.set('Die Unterkunft konnte nicht umgewandelt werden. Bitte versuche es erneut.'),
+      });
+  }
+
   closeEventEditor(): void {
     if (!this.eventSaving()) this.eventEditor.set(false);
   }
@@ -1118,6 +1177,11 @@ export class Reisen {
       // Endet es früher als es beginnt, geht es über Mitternacht (Nachtzug, Flug) – dann am nächsten Tag
       if (endsAt < startsAt) endsAt.setDate(endsAt.getDate() + 1);
     }
+    const zone = this.eventZone();
+    // Mit Zone: Ortszeit senden, das Backend rechnet den Zeitpunkt; ohne Zone wie bisher (Zeit dieses Geräts)
+    const when = zone
+      ? { timezone: zone, starts_local: `${v.date}T${v.start}`, ends_local: v.end ? `${v.end < v.start ? addDays(v.date, 1) : v.date}T${v.end}` : null }
+      : { starts_at: startsAt.toISOString(), ends_at: endsAt ? endsAt.toISOString() : null };
     const id = this.editEventId();
     this.eventSaving.set(true);
     this.eventFormError.set('');
@@ -1127,8 +1191,7 @@ export class Reisen {
           trip: tripId,
           title: v.title.trim(),
           kind: v.kind,
-          starts_at: startsAt.toISOString(),
-          ends_at: endsAt ? endsAt.toISOString() : null,
+          ...when,
           location: v.location.trim(),
           note: v.note.trim(),
         },

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { ContactOption, PackingItem, Trip, TripBalances, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
+import { ContactOption, PackingItem, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
+import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances } from '../shared/travel-logic';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
 import { DEMO_RATES } from '../../../core/fx/fx.service';
@@ -25,6 +26,24 @@ function dateOnly(daysOffset: number): string {
   const d = new Date();
   d.setDate(d.getDate() + daysOffset);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function demoBooking(data: Partial<TripBooking> & Pick<TripBooking, 'id' | 'trip' | 'kind' | 'start_date'>): TripBooking {
+  const b: TripBooking = {
+    title: '', status: 'PLANNED', provider: '', start_time: null, start_tz: '', end_date: null, end_time: null, end_tz: '',
+    starts_at: '', ends_at: null, from_place: '', to_place: '', address: '', reference_hint: '', has_reference: false,
+    free_cancellation_until: null, cost_amount: null, cost_currency: '', note: '', visibility: 'TRIP', mine: true, ...data,
+  };
+  return withInstants(b);
+}
+/** Wie das Backend: Zeitpunkte aus Ortszeit und Zone (ohne Zone die Zone des Geräts). */
+function withInstants(b: TripBooking): TripBooking {
+  const zone = b.start_tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const endZone = b.end_tz || zone;
+  return {
+    ...b,
+    starts_at: zonedToIso(b.start_date, b.start_time, zone),
+    ends_at: b.end_date ? zonedToIso(b.end_date, b.end_time, endZone) : null,
+  };
 }
 function at(daysOffset: number, hhmm: string): string {
   const d = new Date();
@@ -192,6 +211,17 @@ export class DemoReisenApi {
     { id: 5, trip: 1, title: 'Check-out', kind: 'STAY', starts_at: at(BERLIN + 2, '11:00'), ends_at: null, location: 'Hotel Central', note: '' },
     { id: 6, trip: 1, title: 'ICE nach Düsseldorf', kind: 'TRANSPORT', starts_at: at(BERLIN + 2, '16:29'), ends_at: at(BERLIN + 2, '20:50'), location: 'Berlin Hbf', note: 'Wagen 3, Platz 21' },
   ];
+  // Buchungen (Reisen V2 Stufe 2) – Beispieldaten für Italien: Hinflug nur für mich (Buchungsnummer gekürzt),
+  // Mietwagen für alle. Die alte Unterkunft („Ferienwohnung Limone“) bleibt bewusst als Freitext stehen und lässt sich
+  // in eine Buchung umwandeln (E4). Berlin behält seinen Ablauf als Programmpunkte (wie ältere echte Reisen).
+  private bookingList: TripBooking[] = [
+    demoBooking({ id: 1, trip: 2, kind: 'FLIGHT', title: 'Hinflug', status: 'BOOKED', provider: 'Beispiel-Airline', start_date: dateOnly(SUMMER),
+      start_time: '07:05', start_tz: 'Europe/Berlin', end_date: dateOnly(SUMMER), end_time: '08:25', end_tz: 'Europe/Rome', from_place: 'DUS',
+      to_place: 'VRN', reference_hint: 'X7••••', has_reference: true, visibility: 'PRIVATE', note: 'Beispiel · Flugnummer XY 1234' }),
+    demoBooking({ id: 2, trip: 2, kind: 'CAR_RENTAL', title: 'Mietwagen', status: 'CONFIRMED', provider: 'Beispiel-Vermietung', start_date: dateOnly(SUMMER),
+      start_time: '09:30', start_tz: 'Europe/Rome', end_date: dateOnly(SUMMER + 7), end_time: '18:00', end_tz: 'Europe/Rome',
+      from_place: 'Flughafen Verona', to_place: 'Flughafen Verona', cost_amount: '310.00', cost_currency: 'EUR' }),
+  ];
   private expenseList: TripExpense[] = [
     { id: 1, trip: 1, title: 'Hotelanzahlung', amount: '200.00', date: dateOnly(-6), category: 'UNTERKUNFT', currency: 'EUR', amount_trip: '200.00', home_currency: 'EUR', amount_home: '200.00', paid_by: 1, paid_by_name: 'Sophie' },
     { id: 2, trip: 1, title: 'Bahntickets', amount: '80.00', date: dateOnly(-7), category: 'TRANSPORT', currency: 'EUR', amount_trip: '80.00', home_currency: 'EUR', amount_home: '80.00', paid_by: 301, paid_by_name: 'Max' },
@@ -350,24 +380,70 @@ export class DemoReisenApi {
   }
 
   events(tripId: number): Observable<TripEvent[]> {
-    return of(this.eventList.filter((e) => e.trip === tripId).map((e) => ({ ...e })));
+    return of(this.eventList.filter((e) => e.trip === tripId).map((e) => ({ ...e, local: eventLocal(e) })));
   }
-  saveEvent(data: Partial<Omit<TripEvent, 'id'>>, id?: number): Observable<TripEvent> {
+  saveEvent(input: Partial<Omit<TripEvent, 'id'>>, id?: number): Observable<TripEvent> {
+    // Ortszeit + Zone → Zeitpunkt (wie backend TripEventSerializer)
+    const { starts_local, ends_local, ...data } = input;
+    if (data.timezone && starts_local) data.starts_at = zonedToIso(starts_local.slice(0, 10), starts_local.slice(11, 16), data.timezone);
+    if (data.timezone && ends_local !== undefined) data.ends_at = ends_local ? zonedToIso(ends_local.slice(0, 10), ends_local.slice(11, 16), data.timezone) : null;
     if (id) {
       const index = this.eventList.findIndex((e) => e.id === id);
       if (index === -1) return throwError(() => ({ status: 404 }));
       this.eventList[index] = { ...this.eventList[index], ...data };
-      return of(this.eventList[index]);
+      return of({ ...this.eventList[index], local: eventLocal(this.eventList[index]) });
     }
     const created: TripEvent = { id: this.nextId++, trip: 0, title: '', kind: 'ACTIVITY', starts_at: new Date().toISOString(), ends_at: null, location: '', note: '', ...data };
     this.eventList.push(created);
-    return of(created);
+    return of({ ...created, local: eventLocal(created) });
   }
   removeEvent(id: number): Observable<void> {
     const index = this.eventList.findIndex((e) => e.id === id);
     if (index === -1) return throwError(() => ({ status: 404 }));
     this.eventList.splice(index, 1);
     return of(undefined);
+  }
+
+  bookings(tripId: number): Observable<TripBooking[]> {
+    return of(this.bookingList.filter((b) => b.trip === tripId).sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id).map((b) => ({ ...b })));
+  }
+  saveBooking(input: Partial<Omit<TripBooking, 'id'>>, id?: number): Observable<TripBooking> {
+    const { reference, ...data } = input;
+    const ref = reference === undefined ? {} : { reference_hint: reference.trim() ? maskedPnr(reference.trim()) : '', has_reference: !!reference.trim() };
+    if (id) {
+      const index = this.bookingList.findIndex((b) => b.id === id);
+      if (index === -1) return throwError(() => ({ status: 404 }));
+      this.bookingList[index] = withInstants({ ...this.bookingList[index], ...data, ...ref });
+      if (reference !== undefined) this.references.set(id, reference.trim());
+      return of({ ...this.bookingList[index] });
+    }
+    const trip = this.tripList.find((t) => t.id === data.trip);
+    const created = demoBooking({ id: this.nextId++, trip: 0, kind: 'OTHER', start_date: dateOnly(0), ...data, ...ref,
+      start_tz: data.start_tz || trip?.timezone || '', mine: true } as TripBooking);
+    if (reference?.trim()) this.references.set(created.id, reference.trim());
+    this.bookingList.push(created);
+    return of({ ...created });
+  }
+  removeBooking(id: number): Observable<void> {
+    const index = this.bookingList.findIndex((b) => b.id === id);
+    if (index === -1) return throwError(() => ({ status: 404 }));
+    this.bookingList.splice(index, 1);
+    return of(undefined);
+  }
+  private references = new Map<number, string>([[1, 'X7K2PQ']]);
+  bookingReference(id: number): Observable<{ reference: string }> {
+    const ref = this.references.get(id);
+    return ref ? of({ reference: ref }) : throwError(() => ({ status: 404 }));
+  }
+  convertAccommodation(tripId: number): Observable<TripBooking> {
+    const trip = this.tripList.find((t) => t.id === tripId);
+    if (!trip || !trip.accommodation.trim()) return throwError(() => ({ status: 400 }));
+    const created = demoBooking({ id: this.nextId++, trip: tripId, kind: 'STAY', title: trip.accommodation, address: trip.accommodation_area,
+      start_date: trip.start_date, end_date: trip.end_date, start_tz: trip.timezone ?? '', end_tz: trip.timezone ?? '',
+      free_cancellation_until: trip.free_cancellation_until ?? null });
+    this.bookingList.push(created);
+    Object.assign(trip, { accommodation: '', accommodation_area: '', free_cancellation_until: null });
+    return of({ ...created });
   }
 
   expenses(tripId: number): Observable<TripExpense[]> {
@@ -598,4 +674,11 @@ function demoBoardingPass(trip: number, flightDate: string | null): BoardingPass
     to_name: 'Verona', flight_date: flightDate, boarding_time: '06:30', departure_time: '07:10', gate: 'B42', seat: '14C',
     group: '3', sequence: '67',
   };
+}
+
+function eventLocal(e: TripEvent): TripEvent['local'] {
+  if (!e.timezone) return null;
+  const start = localParts(e.starts_at, e.timezone);
+  const end = e.ends_at ? localParts(e.ends_at, e.timezone) : null;
+  return { start_date: start.date, start_time: start.time, end_date: end?.date ?? null, end_time: end?.time ?? null };
 }

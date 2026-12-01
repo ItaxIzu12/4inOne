@@ -1,7 +1,7 @@
 /* Travel Editorial: Reise-Inhalt auf Cloud mit weißen Karten, Text in Reise-Tinte, Haarlinien, dezente mehrschichtige
    Schatten; Kopf- und Bordkartenfläche Deep Ocean. Werte aus shared/styles/tokens.css, Kontraste in
    docs/DESIGN_TOKENS.md. Feldränder und Fokus bleiben global (≥ 3:1). */
-:is(.reisen-page, app-reisen > app-modal-form, app-reisen > app-modal) {
+:is(.reisen-page, app-reisen app-modal-form, app-reisen app-modal) {
   --surface-app: var(--lk-travel-cloud);
   --surface-background: var(--lk-travel-cloud);
   --surface-card: var(--lk-white);
@@ -20,7 +20,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) :is(.reisen-page, app-reisen > app-modal-form, app-reisen > app-modal) {
+  :root:not([data-theme='light']) :is(.reisen-page, app-reisen app-modal-form, app-reisen app-modal) {
     --surface-app: var(--lk-ocean-900);
     --surface-background: var(--lk-ocean-900);
     --surface-card: var(--lk-ocean-850);
@@ -42,7 +42,7 @@
   }
 }
 
-:root[data-theme='dark'] :is(.reisen-page, app-reisen > app-modal-form, app-reisen > app-modal) {
+:root[data-theme='dark'] :is(.reisen-page, app-reisen app-modal-form, app-reisen app-modal) {
   --surface-app: var(--lk-ocean-900);
   --surface-background: var(--lk-ocean-900);
   --surface-card: var(--lk-ocean-850);

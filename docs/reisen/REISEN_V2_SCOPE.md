@@ -64,7 +64,7 @@ Jede Stufe endet mit vollem Testlauf und funktionsfähiger App (`AGENTS.md` § 1
 |---|---|---|
 | **0 · Fundament** ✅ 30.11.2026 | Korrekturen V1–V5, V7; Zerlegung `travel.ts` ohne Verhaltensänderung (V6, teilweise: Formular-Dialoge folgen mit Stufe 1/2) | erledigt |
 | **1 · Marke und Navigation** ✅ 30.11.2026 | Farbwelt, Bereichs-Ausnahme, Bildsprache in Tokens und Doku; neue Reise-Reiter (Vorbereitung zusammengeführt). **Untermenü, Unterrouten und Umleitungen verschoben** in die Stufe, die die erste neue Unterseite bringt (3 oder 5) – vorher hätte das Untermenü nur einen Eintrag | erledigt (E1–E3, E12 freigegeben) |
-| **2 · Zeitzonen und Buchungen** | `Trip.timezone`, `TripEvent.timezone`, `TripBooking` (alle Arten), Ablauf mit Buchungen, Reiter Buchungen | E4, E7 |
+| **2 · Zeitzonen und Buchungen** ✅ 01.12.2026 | `Trip.timezone`, `TripEvent.timezone`, `TripBooking` (alle Arten), Ablauf mit Buchungen, Reiter Buchungen, Unterkunft umwandeln (E4). Stornofrist-Anzeige aus Buchungen, Kalender und Flughafenliste folgen in Stufe 3 | erledigt (E4, E7) |
 | **3 · Flüge & Bordkarten** | (falls vor Stufe 5: Untermenü, Unterrouten, Umleitungen aus Stufe 1) `FlightDetail`, Flugseite, Flugkarte, Check-in-Erinnerungen, Bordkarte ↔ Flug, Flug-Vorschlag aus BCBP, Archiv, Kalender `TRIP_BOOKINGS_CALENDAR` | Stufe 2 |
 | **4 · Dokumente & Checklisten** | `TravelDocument`, Download, Gültigkeit, Vorlagen, Seite Dokumente & Checklisten | E10 |
 | **5 · Entdecken** | (falls vor Stufe 3: Untermenü, Unterrouten, Umleitungen aus Stufe 1) `TripIdea`, Seite, Übernahme in Reisen | – (unabhängig, kann parallel zu 2–4) |
@@ -116,4 +116,7 @@ Jede Stufe endet mit vollem Testlauf und funktionsfähiger App (`AGENTS.md` § 1
 
 Aus `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 14. **E1, E2, E3 und E12 sind am 30.11.2026 freigegeben**
 (`docs/DECISIONS.md` D29, `docs/BRAND_IDENTITY.md` § 12): Stufe 0 und Stufe 1 können beginnen, sobald beauftragt.
-Offen: E4 und E7 (vor Stufe 2), E10 (vor Stufe 4), E6 (vor Stufe 6), E5, E8, E9, E11.
+E4 und E7 am 30.11.2026 freigegeben (Stufe 2 kann beginnen): alte Unterkunfts-/Transportfelder werden nicht
+automatisch übernommen, nur je Reise auf Wunsch „in Buchung umwandeln“; Flughafen-Zeitzonen aus `airportsdata`
+(Version `20261103`, MIT, ohne Abhängigkeiten), sonst manuelle Auswahl mit Suche.
+Offen: E10 (vor Stufe 4), E6 (vor Stufe 6), E5, E8, E9, E11.

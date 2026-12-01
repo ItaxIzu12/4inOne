@@ -96,6 +96,9 @@ class Trip(models.Model):
     # Bis wann sich die Unterkunft kostenlos stornieren lässt (steht in der Buchungsbestätigung). Nur ein Datum, keine
     # Buchungsdaten von außen; das Frontend zeigt die Frist in der Übersicht und auf der Bordkarte.
     free_cancellation_until = models.DateField(null=True, blank=True)
+    # Zeitzone am Ziel (IANA, z. B. „Asia/Tokyo“), Reisen V2 Stufe 2: Standard für neue Programmpunkte und Buchungen;
+    # leer = keine Angabe (dann gilt wie bisher die Zeit des Geräts). Validiert gegen zoneinfo.available_timezones().
+    timezone = models.CharField(max_length=64, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -191,6 +194,9 @@ class TripEvent(TripScopedModel):
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
     location = models.CharField(max_length=240, blank=True)
+    # Ortszeitzone (IANA), Reisen V2 Stufe 2: gesetzt, wenn die Uhrzeit als Ortszeit eingegeben wurde; starts_at bleibt
+    # der Zeitpunkt (UTC). Leer bei älteren Einträgen – die werden nie still umgerechnet.
+    timezone = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
         ordering = ['starts_at', 'id']
@@ -199,6 +205,70 @@ class TripEvent(TripScopedModel):
             models.CheckConstraint(
                 condition=models.Q(ends_at__isnull=True) | models.Q(ends_at__gte=models.F('starts_at')),
                 name='trip_event_end_after_start',
+            ),
+        ]
+
+
+class TripBooking(TripScopedModel):
+    """Eine Buchung der Reise (Reisen V2 Stufe 2, docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 4.3): Unterkunft, Flug,
+    Zug, Mietwagen, Transfer, Aktivität. Selbst eingetragen – keine Buchungs-APIs. Zeiten als Ortszeit (Datum, optional
+    Uhrzeit) plus IANA-Zeitzone des Ortes; `starts_at`/`ends_at` sind daraus berechnete Zeitpunkte (UTC) zum Sortieren
+    und für Erinnerungen. Die Buchungsnummer liegt nur verschlüsselt vor (wie Bordkarten-Codes, reisen/boarding.py)
+    und ist nur für die Person lesbar, die sie eingetragen hat. Sichtbarkeit: für Mitreisende oder nur für mich."""
+
+    class Kind(models.TextChoices):
+        STAY = 'STAY', 'Unterkunft'
+        FLIGHT = 'FLIGHT', 'Flug'
+        TRAIN = 'TRAIN', 'Zugfahrt'
+        CAR_RENTAL = 'CAR_RENTAL', 'Mietwagen'
+        TRANSFER = 'TRANSFER', 'Transfer'
+        ACTIVITY = 'ACTIVITY', 'Aktivität'
+        OTHER = 'OTHER', 'Sonstiges'
+
+    class Status(models.TextChoices):
+        PLANNED = 'PLANNED', 'Geplant'
+        BOOKED = 'BOOKED', 'Gebucht'
+        CONFIRMED = 'CONFIRMED', 'Bestätigt'
+        CANCELLED = 'CANCELLED', 'Storniert'
+
+    class Visibility(models.TextChoices):
+        TRIP = 'TRIP', 'Für Mitreisende'
+        PRIVATE = 'PRIVATE', 'Nur ich'
+
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    title = models.CharField(max_length=120, blank=True, default='')
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.PLANNED)
+    provider = models.CharField(max_length=120, blank=True, default='')
+    start_date = models.DateField()
+    start_time = models.TimeField(null=True, blank=True)
+    start_tz = models.CharField(max_length=64, blank=True, default='')
+    end_date = models.DateField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
+    end_tz = models.CharField(max_length=64, blank=True, default='')
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField(null=True, blank=True)
+    from_place = models.CharField(max_length=160, blank=True, default='')
+    to_place = models.CharField(max_length=160, blank=True, default='')
+    address = models.CharField(max_length=240, blank=True, default='')
+    reference_ciphertext = models.TextField(blank=True, default='')
+    reference_hint = models.CharField(max_length=12, blank=True, default='')
+    free_cancellation_until = models.DateField(null=True, blank=True)
+    cost_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    cost_currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True, default='')
+    note = models.CharField(max_length=500, blank=True, default='')
+    visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.TRIP)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        ordering = ['starts_at', 'id']
+        indexes = [models.Index(fields=['trip', 'starts_at'])]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_date__isnull=True) | models.Q(end_date__gte=models.F('start_date')),
+                name='trip_booking_end_after_start',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | models.Q(cost_amount__gte=0), name='trip_booking_cost_not_negative'
             ),
         ]
 

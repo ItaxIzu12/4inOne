@@ -41,6 +41,8 @@ export interface Trip {
   transport_note: string;
   /** Bis wann die Unterkunft kostenlos storniert werden kann („YYYY-MM-DD“), sonst null. Höchstens der erste Reisetag. */
   free_cancellation_until?: string | null;
+  /** Zeitzone am Ziel (IANA, z. B. „Asia/Tokyo“), leer = keine Angabe (Reisen V2 Stufe 2). */
+  timezone?: string;
   created_at: string;
   updated_at: string;
   packing_total: number;
@@ -110,6 +112,49 @@ export interface TripEvent {
   location: string;
   /** z. B. Buchungsnummer, Gleis, Sitzplatz */
   note: string;
+  /** Ortszeitzone (Reisen V2 Stufe 2); leer bei älteren Einträgen – die bleiben in Gerätezeit. */
+  timezone?: string;
+  /** Ortszeit in `timezone` (nur lesen); null ohne Zone. */
+  local?: { start_date: string; start_time: string; end_date: string | null; end_time: string | null } | null;
+  /** Schreiben als Ortszeit „YYYY-MM-DDTHH:MM“ (mit `timezone`) – das Backend rechnet den Zeitpunkt. */
+  starts_local?: string;
+  ends_local?: string | null;
+}
+
+export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
+export type BookingStatus = 'PLANNED' | 'BOOKED' | 'CONFIRMED' | 'CANCELLED';
+/** Eine Buchung der Reise (Reisen V2 Stufe 2, backend reisen.TripBooking). Ortszeit + Zone; `starts_at`/`ends_at`
+ * rechnet das Backend. Die Buchungsnummer kommt nur gekürzt (`reference_hint`), ganz über `bookingReference()`. */
+export interface TripBooking {
+  id: number;
+  trip: number;
+  kind: BookingKind;
+  title: string;
+  status: BookingStatus;
+  provider: string;
+  start_date: string;
+  start_time: string | null;
+  start_tz: string;
+  end_date: string | null;
+  end_time: string | null;
+  end_tz: string;
+  starts_at: string;
+  ends_at: string | null;
+  from_place: string;
+  to_place: string;
+  address: string;
+  /** nur schreiben */
+  reference?: string;
+  reference_hint: string;
+  has_reference: boolean;
+  free_cancellation_until: string | null;
+  cost_amount: string | null;
+  cost_currency: CurrencyCode | '';
+  note: string;
+  visibility: 'TRIP' | 'PRIVATE';
+  /** Ich habe sie eingetragen (nur ich sehe die ganze Nummer, nur ich ändere Nummer und Sichtbarkeit). */
+  mine: boolean;
+  created_at?: string;
 }
 /** Eine Reiseausgabe: Originalbetrag in Originalwährung = die tatsächliche Zahlung. Die Umrechnungen rechnet das
  * Backend beim Speichern (Schnappschuss) — leer, wenn damals kein Kurs verfügbar war. */
@@ -228,6 +273,26 @@ export class ReisenApi {
   }
   removeEvent(id: number) {
     return this.http.delete<void>(`${this.base}/events/${id}/`);
+  }
+
+  bookings(tripId: number) {
+    return this.http.get<TripBooking[]>(`${this.base}/bookings/`, { params: new HttpParams().set('trip', tripId) });
+  }
+  saveBooking(data: Partial<Omit<TripBooking, 'id'>>, id?: number, idempotencyKey?: string) {
+    return id
+      ? this.http.patch<TripBooking>(`${this.base}/bookings/${id}/`, data)
+      : this.http.post<TripBooking>(`${this.base}/bookings/`, data, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
+  }
+  removeBooking(id: number) {
+    return this.http.delete<void>(`${this.base}/bookings/${id}/`);
+  }
+  /** Ganze Buchungsnummer – nur für die Person, die sie eingetragen hat (sonst 404). */
+  bookingReference(id: number) {
+    return this.http.get<{ reference: string }>(`${this.base}/bookings/${id}/reference/`);
+  }
+  /** E4: bisherige Unterkunft der Reise in eine Buchung umwandeln (alte Felder werden geleert). */
+  convertAccommodation(tripId: number) {
+    return this.http.post<TripBooking>(`${this.base}/trips/${tripId}/unterkunft-umwandeln/`, {});
   }
 
   expenses(tripId: number) {

@@ -1,0 +1,116 @@
+<app-modal-form
+  [icon]="icon()"
+  [formGroup]="form"
+  [title]="title()"
+  [open]="!!request()"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="editing() ? 'Buchung löschen' : ''"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  @if (!editing()) {
+    <div class="transport-field">
+      <span class="baggage-field__label" id="booking-kind-label">Art</span>
+      <div class="category-chips" role="group" aria-labelledby="booking-kind-label">
+        @for (k of kinds; track k.value) {
+          <button type="button" class="category-chip" style="--c: var(--travel-accent)" [attr.aria-pressed]="kind() === k.value" (click)="setKind(k.value)">
+            <app-icon [name]="k.icon" aria-hidden="true" />{{ k.label }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (fields().from) {
+    <div class="field-row">
+      <app-field [label]="fields().from!" [error]="fieldError('from_place')">
+        <input id="booking-from" formControlName="from_place" maxlength="160" [placeholder]="kind() === 'FLIGHT' ? 'z. B. FRA' : ''" data-autofocus />
+      </app-field>
+      @if (fields().to) {
+        <app-field [label]="fields().to!" [error]="fieldError('to_place')">
+          <input id="booking-to" formControlName="to_place" maxlength="160" [placeholder]="kind() === 'FLIGHT' ? 'z. B. HND' : ''" />
+        </app-field>
+      }
+    </div>
+  }
+  <app-field [label]="fields().title" [error]="fieldError('title')" [optional]="fields().title.includes('optional')">
+    <input id="booking-title" formControlName="title" maxlength="120" [attr.data-autofocus]="fields().from ? null : ''" />
+  </app-field>
+
+  <div class="field-row">
+    <app-field [label]="fields().start" [error]="fieldError('start_date')">
+      <app-date-picker mode="date" formControlName="start_date" />
+    </app-field>
+    <app-field label="Uhrzeit" [optional]="!fields().needsTime" [error]="fieldError('start_time')">
+      <app-time-picker formControlName="start_time" [clearable]="!fields().needsTime" />
+    </app-field>
+  </div>
+  <app-field label="Zeitzone" hint="Ortszeit des Ortes – Lumiknot rechnet daraus den richtigen Zeitpunkt.">
+    <app-select [options]="zoneOptions" formControlName="start_tz" inputId="booking-start-tz" />
+  </app-field>
+
+  @if (fields().end) {
+    <div class="field-row">
+      <app-field [label]="fields().end!" [optional]="!fields().needsEnd" [error]="fieldError('end_date')">
+        <app-date-picker mode="date" formControlName="end_date" />
+      </app-field>
+      <app-field label="Uhrzeit" [optional]="!fields().endNeedsTime" [error]="fieldError('end_time')">
+        <app-time-picker formControlName="end_time" [clearable]="!fields().endNeedsTime" />
+      </app-field>
+    </div>
+    @if (kind() !== 'STAY') {
+      <app-field label="Zeitzone am Ende">
+        <app-select [options]="zoneOptions" formControlName="end_tz" inputId="booking-end-tz" />
+      </app-field>
+    }
+  }
+
+  @if (kind() === 'STAY' || kind() === 'ACTIVITY' || kind() === 'OTHER') {
+    <app-field label="Adresse oder Ort" [optional]="true">
+      <input id="booking-address" formControlName="address" maxlength="240" />
+    </app-field>
+  }
+  @if (kind() === 'STAY') {
+    <app-field label="Kostenlos stornierbar bis" [optional]="true" hint="Steht in der Buchungsbestätigung.">
+      <app-date-picker mode="date" formControlName="free_cancellation_until" [clearable]="true" />
+    </app-field>
+  }
+
+  <div class="field-row">
+    <app-field label="Status">
+      <app-select [options]="statusOptions" formControlName="status" inputId="booking-status" />
+    </app-field>
+    <app-field label="Anbieter" [optional]="true">
+      <input id="booking-provider" formControlName="provider" maxlength="120" />
+    </app-field>
+  </div>
+
+  @if (ownsBooking()) {
+    <app-field
+      label="Buchungsnummer"
+      [optional]="true"
+      [hint]="editing()?.has_reference ? 'Gespeichert: ' + editing()!.reference_hint + ' – leer lassen, um sie zu behalten.' : 'Wird verschlüsselt gespeichert und nur gekürzt gezeigt. Nur du siehst sie ganz.'"
+    >
+      <input id="booking-reference" formControlName="reference" maxlength="40" autocomplete="off" spellcheck="false" />
+    </app-field>
+    <app-field label="Wer sieht die Buchung?">
+      <app-select [options]="visibilityOptions" formControlName="visibility" inputId="booking-visibility" />
+    </app-field>
+  } @else {
+    <p class="muted small booking-owner-note">Buchungsnummer und Sichtbarkeit ändert nur, wer die Buchung eingetragen hat.</p>
+  }
+
+  <div class="field-row">
+    <app-field label="Kosten" [optional]="true" [error]="fieldError('cost_amount')">
+      <input id="booking-cost" formControlName="cost_amount" inputmode="decimal" />
+    </app-field>
+    <app-field label="Währung">
+      <app-select [options]="currencyOptions" formControlName="cost_currency" inputId="booking-currency" />
+    </app-field>
+  </div>
+  <app-field label="Notiz" [optional]="true" hint="z. B. Gleis, Sitzplatz, Treffpunkt">
+    <input id="booking-note" formControlName="note" maxlength="500" />
+  </app-field>
+</app-modal-form>

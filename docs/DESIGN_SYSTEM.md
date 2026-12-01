@@ -1719,3 +1719,20 @@ die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
   bleiben, `?tab=vorbereitung` öffnet die Aufgaben. Pfeiltasten wandern über die vier Reiter.
 - Fotos (E3) kommen mit den Titelbildern (Stufe 2+); bis dahin keine Bildflächen.
 
+## Reisen V2 Stufe 2: Buchungen und Ortszeit (01.12.2026)
+
+- **Reiter „Buchungen“** (`features/travel/bookings/trip-bookings.*`): Karte mit Kopf „Buchungen“ + Hauptaktion
+  „+ Buchung“; Gruppen je Art als kleine Großbuchstaben-Überschrift mit Symbol (bed, travel, train, car, bus, ticket,
+  map-pin); jede Buchung als Zeile mit Haarlinie: Titel (bei Fahrten „FRA → HND“), `status`-Pille (Geplant grau,
+  Gebucht blau, Bestätigt grün, Storniert rot + durchgestrichen), „Nur ich“ mit Schloss, Tag und Spanne in Ortszeit
+  („13:25 – 08:10 GMT+9 +1“), Anbieter · Adresse · Kosten, Buchungsnummer gekürzt in Tabellenziffern mit Link
+  „Anzeigen/Verbergen“, Lücken in `--warning` mit info-Symbol. Bisherige Unterkunft als gestrichelte Zeile mit
+  „In Buchung umwandeln“ (am Handy darunter, volle Breite).
+- **Buchungsdialog** (`bookings/booking-editor.*`): Art als Chips (wie Programmpunkt), danach nur die Felder dieser
+  Art; Zeitzonen über `app-select` mit allen IANA-Zonen („Asia/Tokyo · GMT+9“, Gerätezone zuerst); Zeilen am Handy
+  untereinander. Buchungsnummer ohne Anzeige des gespeicherten Werts (nur Kürzel im Hinweis).
+- **Ablauf:** abgeleitete Einträge tragen die Marke „Buchung“ (`--travel-soft` / `--text-link`, Pille, nur Zusatz zum
+  Text); Uhrzeiten anderer Zonen mit Kürzel.
+- Reise-Dialog: „Zeitzone am Ziel“ unter „Wohin?“; Programmpunkt-Dialog zeigt „Ortszeit …“ als Hinweis am Tag.
+- Travel-Editorial-Flächen gelten jetzt für alle Dialoge in Reisen (Selektor `app-reisen app-modal-form`).
+

@@ -1,0 +1,27 @@
+// Buchung anlegen/bearbeiten (Reisen V2 Stufe 2). Chips aus ../trip-dialogs.scss; hier nur Zeilen und Hinweise.
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+.field-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.baggage-field__label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+.booking-owner-note {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+@media (max-width: 480px) {
+  .field-row {
+    flex-direction: column;
+    gap: 0;
+  }
+}

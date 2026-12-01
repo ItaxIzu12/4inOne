@@ -58,7 +58,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('heading', { name: 'Reise erstellt' })).toBeVisible();
     await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien');
-    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Vorbereitung', 'Budget']);
+    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget']);
     await expect(page.locator('app-trip-overview .facts')).toContainText('DUS');
     await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('60 Tage bis zur Abreise');
     await expect(page.locator('app-trip-overview .pass__route')).toContainText('DUS');
@@ -665,4 +665,56 @@ test('Wer schuldet wem: Max schuldet Sophie 70 €, „nur für Max“ zählt nu
   await page.goto('/demo/reisen?trip=4&tab=budget');
   await expect(page.locator('app-trip-budget')).toBeVisible();
   await expect(page.locator('app-trip-split')).toHaveCount(0);
+});
+
+test('Buchungen: Mietwagen und Flug im Ablauf, Ortszeit mit +1, fehlende Angaben sichtbar, Nummer nur gekürzt', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=2');
+  await tab(page, 'Buchungen');
+  await expect(page).toHaveURL(/tab=buchungen/);
+  const list = page.locator('app-trip-bookings');
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen']);
+  await expect(list.locator('.bk').first()).toContainText('Nur ich');
+  await expect(list.locator('.bk__code').first()).toHaveText('X7••••');
+  await list.getByRole('button', { name: /Buchungsnummer anzeigen/ }).click();
+  await expect(list.locator('.bk__code').first()).toHaveText('X7K2PQ');
+  // Bisherige Unterkunft (Freitext) → Buchung
+  await expect(list.locator('.bk-legacy')).toContainText('Ferienwohnung Limone');
+  await list.getByRole('button', { name: 'In Buchung umwandeln' }).click();
+  await expect(list.locator('.bk-legacy')).toHaveCount(0);
+  await expect(list.locator('.bk__title')).toContainText(['Ferienwohnung Limone']);
+  await expect(list.locator('.bk', { hasText: 'Ferienwohnung Limone' })).toContainText('noch nicht gebucht');
+
+  // Neue Buchung: Flug über Nacht mit zwei Zeitzonen
+  await list.getByRole('button', { name: 'Buchung', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Flug' }).click();
+  await dialog.locator('#booking-from').fill('VRN');
+  await dialog.locator('#booking-to').fill('DUS');
+  await submit(page);
+  await expect(dialog.getByText('Bitte gib die Uhrzeit an.').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await tab(page, 'Ablauf');
+  const flight = page.locator('.event', { hasText: 'DUS → VRN' });
+  await expect(flight).toContainText('Buchung');
+  await expect(flight.locator('.event__time')).toContainText('07:05');
+  await expect(page.locator('.event', { hasText: 'Mietwagen abholen' })).toBeVisible();
+  await expect(page.locator('.event', { hasText: 'Check-in Ferienwohnung Limone' })).toBeVisible();
+  await noOverflow(page, 'Ablauf mit Buchungen');
+  await axe(page);
+});
+
+test('Ortszeit: mit Zeitzone am Ziel gilt die Uhrzeit eines neuen Programmpunkts als Ortszeit', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=2');
+  await page.locator('.trip-edit button').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#trip-timezone').click();
+  await page.getByRole('option', { name: /^Asia\/Tokyo · / }).click();
+  await submit(page);
+  await expect(page.locator('app-modal-form [role="dialog"]')).toHaveCount(0);
+  await tab(page, 'Ablauf');
+  await page.locator('app-trip-itinerary .primary').click();
+  await expect(page.getByRole('dialog')).toContainText('Ortszeit Asia/Tokyo');
+  await page.keyboard.press('Escape');
+  // Bestehende ältere Programmpunkte ohne Zone bleiben in Gerätezeit (keine stille Umrechnung)
 });

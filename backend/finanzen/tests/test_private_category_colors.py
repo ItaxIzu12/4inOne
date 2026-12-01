@@ -133,10 +133,11 @@ def test_summary_marks_uncategorised_expenses_like_sonstiges(client_user):
 
 
 def test_migration_recolors_existing_categories_by_meaning():
-    """0019 färbt nach Bedeutung, 0023 und 0024 ziehen auf die Bereichs-Tokens nach."""
+    """0019 färbt nach Bedeutung, 0023, 0024 und 0028 ziehen auf die Bereichs-Tokens nach."""
     first = import_module('finanzen.migrations.0019_category_colors_by_meaning')
     tokens = import_module('finanzen.migrations.0023_category_colors_area_tokens')
     lumiknot = import_module('finanzen.migrations.0024_category_colors_veyora')
+    editorial = import_module('finanzen.migrations.0028_category_color_travel_editorial')
     user = get_user_model().objects.create_user(username='mig')
     reisen = Category.objects.create(owner=user, name='Reisen', color='#1f5c41')
     eigene = Category.objects.create(owner=user, name='Haustier', color='#3a8a63')
@@ -145,6 +146,7 @@ def test_migration_recolors_existing_categories_by_meaning():
     first.recolor(django_apps, None)
     tokens.recolor(django_apps, None)
     lumiknot.recolor(django_apps, None)
+    editorial.recolor(django_apps, None)
 
     reisen.refresh_from_db(); eigene.refresh_from_db(); household_cat.refresh_from_db()
     assert reisen.color == cc.REISEN
@@ -153,15 +155,17 @@ def test_migration_recolors_existing_categories_by_meaning():
 
 
 def test_migrations_together_keep_the_same_mapping_as_the_live_code():
-    """Die Migrationen kopieren die Zuordnung absichtlich. 0019, dann 0023, dann 0024
+    """Die Migrationen kopieren die Zuordnung absichtlich. 0019, dann 0023, 0024 und 0028
     muss genau die Farben des laufenden Codes ergeben."""
     first = import_module('finanzen.migrations.0019_category_colors_by_meaning')
     tokens = import_module('finanzen.migrations.0023_category_colors_area_tokens')
     lumiknot = import_module('finanzen.migrations.0024_category_colors_veyora')
+    editorial = import_module('finanzen.migrations.0028_category_color_travel_editorial')
     for name in ['Reisen', 'Wohnen', 'Lebensmittel', 'Mobilität', 'Freizeit', 'Gesundheit', 'Sonstiges', 'Kino', 'xyz']:
         color = first.color_for_name(name)
         color = tokens.CHANGES.get(color, color)
-        assert lumiknot.CHANGES.get(color, color) == cc.color_for_name(name)
+        color = lumiknot.CHANGES.get(color, color)
+        assert editorial.CHANGES.get(color, color) == cc.color_for_name(name)
 
 
 def test_token_migration_only_touches_old_automatic_colors_and_is_reversible():
@@ -210,3 +214,25 @@ def user_household():
     from core.models import Household
 
     return Household.objects.create(name='Haushalt für Migrationstest')
+
+
+def test_travel_editorial_migration_only_touches_the_old_automatic_travel_color_and_is_reversible():
+    """0028 (Umfärben freigegeben 01.12.2026): nur private Kategorien mit genau der alten automatischen Reisefarbe."""
+    editorial = import_module('finanzen.migrations.0028_category_color_travel_editorial')
+    user = get_user_model().objects.create_user(username='mig4')
+    alt_reisen = Category.objects.create(owner=user, name='Urlaub', color='#197390')
+    gross = Category.objects.create(owner=user, name='Ferien', color='#197390'.upper())  # Großschreibung egal
+    eigene_farbe = Category.objects.create(owner=user, name='Reisekasse', color='#123456')
+    household_cat = Category.objects.create(household=user_household(), name='Reisen', color='#197390')
+
+    editorial.recolor(django_apps, None)
+    for c in (alt_reisen, gross, eigene_farbe, household_cat):
+        c.refresh_from_db()
+    assert (alt_reisen.color, gross.color) == ('#126f9c', '#126f9c')
+    assert eigene_farbe.color == '#123456'
+    assert household_cat.color == '#197390'  # Haushalts-Kategorien bleiben unberührt
+
+    editorial.restore(django_apps, None)
+    alt_reisen.refresh_from_db()
+    assert alt_reisen.color == '#197390'
+

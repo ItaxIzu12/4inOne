@@ -12,12 +12,14 @@ from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 
 from .expense_fx import backfill_pending
-from .models import PackingItem, Trip, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from . import boarding
+from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
 from .throttling import ReisenWriteRateThrottle
 from .serializers import (
     PackingItemSerializer,
+    TripBookingSerializer,
     TripBudgetCategorySerializer,
     TripEventSerializer,
     TripSettlementSerializer,
@@ -37,6 +39,7 @@ MAX_ITEMS_PER_TRIP = {
     'TripEvent': 1000,
     'TripExpense': 2000,
     'TripSettlement': 1000,
+    'TripBooking': 500,
 }
 
 
@@ -164,6 +167,25 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
         # Haushalt anzulegen (siehe TripParticipant-Docstring) — kann später ausdrücklich entfernt werden.
         TripParticipant.objects.create(trip=trip, user=self.request.user, role=TripParticipant.Role.OWNER)
 
+    @action(detail=True, methods=['post'], url_path='unterkunft-umwandeln')
+    def convert_accommodation(self, request, pk=None):
+        """E4 (docs/DECISIONS.md D30): die bisherige Unterkunft der Reise (Freitext) auf Wunsch in eine Buchung
+        umwandeln. Nur wer die Reise bearbeiten darf (TripAccessPermission); atomar: Buchung anlegen, alte Felder leeren
+        – so steht die Unterkunft danach nie doppelt."""
+        trip = self.get_object()
+        if not trip.accommodation.strip():
+            raise ValidationError({'detail': 'Diese Reise hat keine Unterkunft zum Umwandeln.'})
+        with transaction.atomic():
+            booking = TripBooking.objects.create(
+                trip=trip, kind=TripBooking.Kind.STAY, title=trip.accommodation, address=trip.accommodation_area,
+                start_date=trip.start_date, end_date=trip.end_date, start_tz=trip.timezone, end_tz=trip.timezone,
+                starts_at=_to_instant(trip.start_date, trip.timezone), ends_at=_to_instant(trip.end_date, trip.timezone),
+                free_cancellation_until=trip.free_cancellation_until, created_by=request.user,
+            )
+            trip.accommodation, trip.accommodation_area, trip.free_cancellation_until = '', '', None
+            trip.save(update_fields=['accommodation', 'accommodation_area', 'free_cancellation_until', 'updated_at'])
+        return Response(TripBookingSerializer(booking, context={'request': request}).data, status=201)
+
     @action(detail=False, methods=['get'])
     def overlaps(self, request):
         """Reisen, an denen der Nutzer tatsächlich beteiligt ist (Ersteller ODER Teilnehmer), deren Zeitraum
@@ -266,6 +288,39 @@ class TripExpenseViewSet(TripScopedViewSet):
     def list(self, request, *args, **kwargs):
         backfill_pending(self.get_queryset())
         return super().list(request, *args, **kwargs)
+
+
+def _to_instant(day, name):
+    from .timezones import to_instant
+
+    return to_instant(day, None, name)
+
+
+class TripBookingViewSet(TripScopedViewSet):
+    """Buchungen (Reisen V2 Stufe 2). Zusätzlich zur Reise-Regel: „Nur ich“-Buchungen sieht und ändert nur, wer sie
+    eingetragen hat – auch in geteilten Reisen (für alle anderen gibt es sie nicht, 404)."""
+
+    queryset = TripBooking.objects.select_related('trip')
+    serializer_class = TripBookingSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=self.request.user))
+
+    @idempotent('reisen.booking.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    def save_new(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    @action(detail=True, methods=['get'])
+    def reference(self, request, pk=None):
+        """Die ganze Buchungsnummer – nur für die Person, die sie eingetragen hat (Name + Nummer erlauben oft das
+        Umbuchen). Alle anderen bekommen 404, als gäbe es keine."""
+        booking = self.get_object()
+        if booking.created_by_id != request.user.id or not booking.reference_ciphertext:
+            raise NotFound()
+        return Response({'reference': boarding.decrypt(booking.reference_ciphertext) or ''})
 
 
 class TripBudgetCategoryViewSet(TripScopedViewSet):

@@ -77,7 +77,7 @@ Freigabestufen nach `AGENTS.md` § 1 und `docs/BRAND_GOVERNANCE.md` § 5.
 
 ## 6. Offene Entscheidungen für dich
 
-> Stand 30.11.2026: Punkt 1 entschieden (Freeze aufgehoben, D29); Marke E1–E3 freigegeben. Weitere offene
+> Stand 30.11.2026: Punkt 1 entschieden (Freeze aufgehoben, D29); Marke E1–E3 freigegeben; E4 und E7 freigegeben (D30). Weitere offene
 > Entscheidungen: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 14.
 
 1. Gilt der Freeze aus `docs/REISEN_V1.md` weiter, oder ist Reisen jetzt (nach Finanzen) der nächste Bereich für
@@ -98,3 +98,4 @@ eine Datenmigration und braucht deine Freigabe (`AGENTS.md` § 2.7).
 |---|---|---|
 | 30.11.2026 | **Stufe 0 · Fundament** | erledigt: TS1 (Kontrast, Tokens), TS2 (`?trip=`), TS3 (Nachrechnen gezielt), TS4 (Throttle, Obergrenzen), TS5 (Offline-Bordkarte läuft ab), TS6 teilweise (Vorschläge, Teilnehmer, Optionen aus `travel.ts` gelöst; Formular-Dialoge folgen mit Stufe 1/2), TS12 (Testdateinamen). Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 0“. |
 | 30.11.2026 | **Stufe 1 · Marke und Navigation** | erledigt: Travel-Farbwelt (E1), Bereichsflächen Travel Editorial hell/dunkel (E2), Bordkarte in Deep Ocean, Reiter „Vorbereitung“ (Aufgaben + Packliste). Verschoben: Untermenü und Unterrouten bis zur ersten neuen Unterseite. Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 1“. |
+| 01.12.2026 | **Stufe 2 · Zeitzonen und Buchungen** | erledigt: Zielzeitzone, Programmpunkte in Ortszeit, Buchungsmodell mit verschlüsselter Nummer und Sichtbarkeit, Reiter Buchungen, Ablauf mit Buchungen, Unterkunft umwandeln. Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 2“. Finanz-Kategoriefarbe „Reisen“ folgt der neuen Reisefarbe (`#126f9c`, Migration `finanzen/0028`, Umfärben freigegeben 01.12.2026). |
