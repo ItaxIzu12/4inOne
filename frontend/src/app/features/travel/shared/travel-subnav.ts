@@ -6,6 +6,7 @@ import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
 export const TRAVEL_SUBPAGES: { label: string; path: string; icon: IconName; exact: boolean }[] = [
   { label: 'Meine Reisen', path: '', icon: 'travel', exact: true },
   { label: 'Flüge & Bordkarten', path: 'fluege', icon: 'ticket', exact: false },
+  { label: 'Dokumente & Checklisten', path: 'dokumente', icon: 'folder', exact: false },
 ];
 
 /**

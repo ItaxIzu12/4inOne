@@ -1,0 +1,107 @@
+// Reisen › Dokumente & Checklisten (Reisen V2 Stufe 4)
+:host {
+  display: block;
+  color: var(--text-primary);
+}
+.library {
+  max-width: var(--content-max-width);
+  margin: auto;
+  padding: 34px var(--content-padding-x) var(--space-8);
+}
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.page-heading h1 {
+  margin: 0;
+  font-size: var(--fs-page);
+}
+.subtitle {
+  margin: 4px 0 16px;
+}
+.lib-section {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.lib-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-subsection);
+}
+.lib-section h2 app-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--error);
+}
+.lib-usage {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  margin: 0 0 22px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.lib-usage .bar {
+  height: 6px;
+}
+.lib-templates h3 {
+  margin: 16px 0 6px;
+  font-size: var(--fs-secondary);
+}
+.tpl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tpl__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.tpl__text {
+  display: grid;
+  flex: 1;
+  min-width: 160px;
+}
+.tpl__delete {
+  color: var(--error);
+}
+.tpl__rename {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tpl__rename input {
+  flex: 1;
+  min-width: 160px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+}
+.lib-error {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+@media (max-width: 760px) {
+  .library {
+    padding-top: 20px;
+  }
+}

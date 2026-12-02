@@ -1754,3 +1754,20 @@ die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
 - **Bordkarte ohne Flug**: leise Fläche (`--travel-soft`) mit Frage „Als Flug übernehmen?“, Hauptknopf und Link
   „Nicht jetzt“.
 
+## Reisen V2 Stufe 4: Dokumente und Vorlagen (02.12.2026)
+
+- **Dokumentliste** (`features/travel/shared/document-list/`): Zeilen mit Symbol-Kachel (40 px, `--travel-soft`), Name,
+  Art (eigene Bezeichnung zuerst), Gültigkeit in Worten (rot = abgelaufen/vor Reiseende, bernstein = bald/3-Monats-
+  Hinweis, sonst sekundär), Sichtbarkeit („Nur ich“ mit Schloss, „Für Mitreisende“, „Von Mitreisenden geteilt“), Knopf
+  „Öffnen“ (Schloss-Symbol bei verschlüsselten Scans) und Bearbeiten nur bei eigenen.
+- **Dokumentdialog** (`shared/document-editor/`): Art als Chips, Name, eigene Bezeichnung, Reise (auf der Seite), „Gültig
+  bis“, Ausstellerland bei Ausweis/Visum, gestrichelte Dateiauswahl „PDF oder Foto wählen“; bei Ausweis/Visum der
+  Schloss-Hinweis „Für die Erinnerung genügen Name und Ablaufdatum – ein Scan ist nicht nötig …“; „Wer sieht das
+  Dokument?“ nur, wo Teilen erlaubt ist.
+- **Eigene Vorlagen** (`shared/template-menu.ts`): Link „Eigene Vorlagen“ öffnet eine Fläche mit der Liste und „Aktuelle
+  Liste als Vorlage speichern“ (Feld + Knopf); anwenden über den Vorschlagsdialog mit Kopf „Vorlage „…““.
+- **Seite „Dokumente & Checklisten“**: „Bitte prüfen“ zuerst, dann reiseunabhängig und je Reise, Speicherbalken, Karte
+  „Eigene Vorlagen“ (umbenennen inline, löschen in Fehlerfarbe).
+- **Reiterleiste am Handy:** sechs Reiter füllen die Breite, wo sie passen, sonst wischbar (`min-width: max-content`
+  statt Stauchen); der aktive Reiter scrollt beim Öffnen ins Bild.
+

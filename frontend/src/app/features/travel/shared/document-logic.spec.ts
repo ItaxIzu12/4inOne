@@ -22,6 +22,7 @@ describe('Reisedokumente: Gültigkeit (Hinweis, keine Einreiseberatung)', () => 
   it('eigene Kategorie vor der festen, Größe lesbar', () => {
     expect(documentLabel({ category: 'OTHER', custom_category: 'Impfpass' })).toBe('Impfpass');
     expect(documentLabel({ category: 'HOTEL', custom_category: '' })).toBe('Hotelunterlagen');
+    expect(fileSize(0)).toBe('0 KB');
     expect(fileSize(2048)).toBe('2 KB');
     expect(fileSize(3 * 1024 * 1024)).toBe('3,0 MB');
   });

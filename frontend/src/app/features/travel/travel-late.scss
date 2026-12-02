@@ -378,17 +378,19 @@
   .field-row {
     flex-direction: column;
   }
-  // Vier Reiter auf 360 px ohne Scrollen, Symbole nur am Rechner.
+  // Sechs Reiter (Stufe 4): füllen die Breite, wo sie passen; sonst wischbar statt ineinander gequetscht. Symbole nur
+  // am Rechner.
   .tabs {
     gap: 0;
     border: 1px solid var(--border-subtle);
     background: var(--surface-sunken);
   }
   .tabs button {
-    flex: 1 1 auto;
+    flex: 1 0 auto;
+    min-width: max-content;
     justify-content: center;
     margin-bottom: 0;
-    padding: 0 3px;
+    padding: 0 8px;
     border-bottom: 0;
     font-size: var(--fs-meta);
   }

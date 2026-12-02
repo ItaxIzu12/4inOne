@@ -399,3 +399,41 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 3.1 und § 4.4, E7 (
 - Tests: `backend/reisen/test_flights.py` (8), Rechte-Matrix (neue Listen automatisch), `e2e/reisen.spec.ts` (Flüge &
   Bordkarten), Full-Stack unverändert grün.
 
+## Reisen V2 Stufe 4: Dokumente & Checklisten (02.12.2026, Migration `reisen/0018_travel_documents_templates`)
+
+Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.6, E10 (`docs/DECISIONS.md` D32).
+
+- **Reisedokumente** (`TravelDocument`, `reisen/document_views.py`, `reisen/documents.py`): gehören genau einer Person,
+  optional zu einer Reise (Reise gelöscht → Dokument bleibt ohne Reise). Kategorien Buchungsbestätigung · Flugunterlagen
+  · Hotelunterlagen · Reiseversicherung · Ausweis/Reisepass · Visum/Einreise · Gesundheit · Sonstiges, dazu eigene
+  Bezeichnung. „Gültig bis“, bei Ausweis/Visum Ausstellerland. **Datei optional** (PDF, PNG, JPG, WebP über
+  `core/files.py`, 10 MB, Inhalt geprüft, Fotos ohne Metadaten neu kodiert, private Ablage ohne URL).
+- **Ausweis/Visum:** Datei zusätzlich verschlüsselt (`TRAVEL_DOCUMENT_KEYS`, sonst vom `SECRET_KEY` abgeleitet; Wechsel
+  wie bei Bordkarten), immer „Nur ich“; ein Scan ist nie nötig, der Dialog sagt das. Kategorie gewechselt → Datei wird
+  passend ver- bzw. entschlüsselt.
+- **Sichtbarkeit:** „Nur ich“ (Standard) oder „Für Mitreisende dieser Reise“ – Mitreisende lesen und öffnen, ändern nie
+  (403); ohne Reise oder bei Ausweis/Visum immer privat (Backend prüft). Aus der Reise entfernt → kein Zugriff mehr.
+- **Kontingent** 250 MB je Person (`documents/usage/`), höchstens 2.000 Dokumente; Upload atomar (kein Dokument ohne
+  gültige Datei).
+- **Abruf:** `documents/<id>/file/` nur mit Recht, `no-store`, `nosniff`, Dateiname bereinigt; im Browser als Blob
+  geöffnet (nie eine öffentliche Adresse).
+- **Erinnerung:** „Heute“ liefert eigene Dokumente, die in 30 Tagen ablaufen oder seit höchstens 30 Tagen abgelaufen sind
+  (`documents`); die E-Mail-Übersicht nennt sie. In der Oberfläche Hinweise in Worten (`shared/document-logic.ts`):
+  abgelaufen · läuft vor Reiseende ab · läuft bald ab · bei Ausweisen weniger als 3 Monate nach der Rückkehr („manche
+  Länder verlangen mehr – bitte prüfen“, keine Einreiseberatung). Die Startseite zeigt die Dokumente noch nicht.
+- **Eigene Vorlagen** (`ChecklistTemplate`, privat, je Packliste oder Reisevorbereitung, Einträge als bereinigte Liste,
+  höchstens 300 Einträge und 100 Vorlagen): in Vorbereitung › „Eigene Vorlagen“ die aktuelle Liste unter einem Namen
+  speichern (`from_trip`) und anwenden – anwenden öffnet den bekannten Vorschlagsdialog („Vorlage „…““, schon
+  Vorhandenes fehlt, nur Angehaktes wird übernommen). Feste Regel-Vorlagen bleiben.
+- **Reise › Reiter „Dokumente“** (sechs Reiter; am Handy wischbar, der aktive Reiter scrollt ins Bild) und **Seite
+  „Dokumente & Checklisten“** (`/reisen/dokumente`): „Bitte prüfen“ (rot/bernstein), reiseunabhängig, je Reise,
+  belegter Speicher, Vorlagen umbenennen/löschen. Untermenü um den dritten Eintrag erweitert.
+- Datenexport: `reisen.json` › `dokumente` (mit Dateien, Ausweis/Visum entschlüsselt – es sind die eigenen Daten) und
+  `vorlagen`. Rechte-Matrix: `document_private`, `template`; geteilte Dokumente in `test_documents.py`.
+- Demo: Reisepass ohne Scan, Auslandskrankenversicherung, geteilte Hotelbestätigung, Vorlage „Städtetrip Winter“;
+  Dateien legt erst die echte App ab (Hinweis statt Fehler).
+- Nicht gebaut: Dokumente offline auf dem Gerät (Stufe 7), Dokumente auf der Startseite, Virenscan.
+- Tests: `backend/reisen/test_documents.py` (9), `shared/document-logic.spec.ts`, `e2e/reisen.spec.ts` (Dokumente,
+  eigene Vorlage); `e2e-fullstack/erstnutzer.spec.ts` an die Reiter seit Stufe 1 angepasst (Packliste/Aufgaben unter
+  Vorbereitung – der Test lief in Stufe 1–3 nicht mit und war seitdem rot).
+

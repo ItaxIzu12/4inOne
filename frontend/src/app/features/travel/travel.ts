@@ -451,6 +451,8 @@ export class Reisen {
       const tab = (LEGACY_TABS[raw] ?? raw) as TripTab;
       this.tab.set(VIEWS.includes(tab) ? tab : 'uebersicht');
       this.actionError.set('');
+      // Sechs Reiter: am Handy ist die Leiste wischbar – den aktiven Reiter sichtbar machen (ohne die Seite zu scrollen)
+      setTimeout(() => document.getElementById(`reisen-tab-${this.tabButton()}`)?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }));
     });
     this.load();
     this.loadTemplates();

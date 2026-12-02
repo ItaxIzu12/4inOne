@@ -49,6 +49,13 @@ export const APP_AREA_ROUTES: Routes = [
         data: { shell: 'bare', hideHeader: true },
       },
       {
+        // Reisen V2 Stufe 4: Dokumente & Checklisten
+        path: 'reisen/dokumente',
+        title: brandTitle('Dokumente & Checklisten'),
+        loadComponent: () => import('./features/travel/library/documents-page').then((m) => m.DocumentsPage),
+        data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
+      },
+      {
         // Reisen V2 Stufe 3: erste Unterseite des Bereichs (Spezifikation § 3.1); vor 'reisen', damit sie nicht davon verdeckt wird
         path: 'reisen/fluege',
         title: brandTitle('Flüge & Bordkarten'),

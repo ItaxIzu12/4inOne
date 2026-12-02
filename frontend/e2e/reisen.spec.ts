@@ -753,3 +753,51 @@ test('Flüge & Bordkarten: Untermenü, Flugkarte mit Bordkarte, Check-in-Hinweis
   await noOverflow(page, 'Flüge');
   await axe(page);
 });
+
+test('Dokumente: in der Reise ohne Datei anlegen, Ausweis bleibt privat, Seite mit „Bitte prüfen“ und Vorlagen', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=1');
+  await tab(page, 'Dokumente');
+  await expect(page).toHaveURL(/tab=dokumente/);
+  const docs = page.locator('app-trip-documents');
+  await expect(docs).toContainText('Hotel Central – Bestätigung');
+  await expect(docs).toContainText('Für Mitreisende');
+
+  await docs.getByRole('button', { name: 'Dokument', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Ausweis / Reisepass' }).click();
+  await expect(dialog).toContainText('ein Scan ist nicht nötig');
+  await expect(dialog.locator('#doc-visibility')).toHaveCount(0); // Ausweis: immer privat
+  await dialog.locator('#doc-title').fill('Personalausweis');
+  await submit(page);
+  await expect(page.locator('app-modal-form [role="dialog"]')).toHaveCount(0);
+  await expect(docs.locator('.dl__item', { hasText: 'Personalausweis' })).toContainText('Nur ich');
+
+  // Seite „Dokumente & Checklisten“: Reisepass ohne Scan, Vorlagen
+  await page.goto('/demo/reisen/dokumente');
+  await expect(page.getByRole('heading', { name: 'Dokumente & Checklisten', level: 1 })).toBeVisible();
+  await expect(page.locator('#lib-general').locator('..')).toContainText('Reisepass');
+  await expect(page.locator('.lib-templates')).toContainText('Städtetrip Winter');
+  await page.getByRole('button', { name: 'Vorlage Städtetrip Winter umbenennen' }).click();
+  await page.locator('.tpl__rename input').fill('Winter in der Stadt');
+  await page.locator('.tpl__rename').getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.lib-templates')).toContainText('Winter in der Stadt');
+  await noOverflow(page, 'Dokumente & Checklisten');
+  await axe(page);
+});
+
+test('Eigene Vorlage: aus der Packliste speichern und in einer anderen Reise anwenden (nur Angehaktes)', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=1');
+  await tab(page, 'Packliste');
+  const menu = page.locator('app-trip-packing app-template-menu');
+  await menu.getByRole('button', { name: 'Eigene Vorlagen' }).click();
+  await menu.getByLabel('Aktuelle Liste als Vorlage speichern').fill('Berlin-Liste');
+  await menu.getByRole('button', { name: 'Speichern' }).click();
+  await expect(menu).toContainText('Vorlage „Berlin-Liste“ gespeichert');
+
+  await page.goto('/demo/reisen?trip=3&tab=packliste');
+  await page.locator('app-trip-packing app-template-menu').getByRole('button', { name: 'Eigene Vorlagen' }).click();
+  await page.locator('app-trip-packing app-template-menu').getByRole('button', { name: /^Städtetrip Winter/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Vorlage „Städtetrip Winter“' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Artikel übernehmen/ })).toBeVisible();
+});
