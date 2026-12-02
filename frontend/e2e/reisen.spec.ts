@@ -801,3 +801,49 @@ test('Eigene Vorlage: aus der Packliste speichern und in einer anderen Reise anw
   await expect(dialog.getByRole('heading', { name: 'Vorlage „Städtetrip Winter“' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: /Artikel übernehmen/ })).toBeVisible();
 });
+
+test('Entdecken: Ideen filtern, anlegen, als Programmpunkt übernehmen und Reise aus einem Ziel planen', async ({ page }) => {
+  await openDemo(page, '/demo/reisen/entdecken');
+  await expect(page.getByRole('heading', { name: 'Entdecken', level: 1 })).toBeVisible();
+  const cards = page.locator('.dc-card');
+  await expect(cards).toHaveCount(4);
+  await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Natur' }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(page.locator('.dc-card', { hasText: 'Wanderführer Lofoten' }).getByRole('link')).toHaveAttribute('rel', /noopener/);
+  await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Alle' }).click();
+
+  // Neue Sehenswürdigkeit, Link ohne http wird abgelehnt
+  await page.getByRole('button', { name: 'Idee', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Sehenswürdigkeit' }).click();
+  await dialog.locator('#idea-title').fill('Museumsinsel');
+  await dialog.locator('#idea-place').fill('Berlin');
+  await dialog.locator('#idea-url').fill('javascript:alert(1)');
+  await submit(page);
+  await expect(page.getByText('Bitte eine Adresse mit http:// oder https:// angeben.').first()).toBeVisible();
+  await dialog.locator('#idea-url').fill('');
+  await submit(page);
+  await expect(page.locator('app-modal-form [role="dialog"]')).toHaveCount(0);
+  const card = page.locator('.dc-card', { hasText: 'Museumsinsel' });
+  await expect(card).toBeVisible();
+
+  // Übernehmen: erst Bestätigung mit Reise, Tag, Uhrzeit
+  await card.getByRole('button', { name: 'In Reise übernehmen' }).click();
+  const adopt = page.getByRole('dialog', { name: 'In Reise übernehmen' });
+  await expect(adopt).toContainText('als Programmpunkt im Ablauf');
+  await submit(page);
+  await expect(page.getByText('Bitte Tag und Uhrzeit wählen.').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Reiseziel → Reise-Dialog vorbelegt
+  await page.locator('.dc-card', { hasText: 'Madeira' }).getByRole('button', { name: 'Reise daraus planen' }).click();
+  await expect(page).toHaveURL(/\/demo\/reisen/);
+  const trip = page.getByRole('dialog', { name: 'Reise erstellen' });
+  await expect(trip.locator('#trip-destination')).toHaveValue('Portugal');
+  await expect(trip.locator('#trip-title')).toHaveValue('Madeira');
+  await page.keyboard.press('Escape');
+
+  await page.goto('/demo/reisen/entdecken');
+  await noOverflow(page, 'Entdecken');
+  await axe(page);
+});

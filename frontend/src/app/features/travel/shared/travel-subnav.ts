@@ -5,6 +5,7 @@ import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
 /** Unterseiten von Reisen (Reisen V2 Stufe 3, Spezifikation § 3.1). Weitere Einträge kommen mit ihrer Stufe dazu. */
 export const TRAVEL_SUBPAGES: { label: string; path: string; icon: IconName; exact: boolean }[] = [
   { label: 'Meine Reisen', path: '', icon: 'travel', exact: true },
+  { label: 'Entdecken', path: 'entdecken', icon: 'star', exact: false },
   { label: 'Flüge & Bordkarten', path: 'fluege', icon: 'ticket', exact: false },
   { label: 'Dokumente & Checklisten', path: 'dokumente', icon: 'folder', exact: false },
 ];

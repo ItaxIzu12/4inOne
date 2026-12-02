@@ -533,3 +533,54 @@ class ChecklistTemplate(models.Model):
 
     class Meta:
         ordering = ['kind', 'title', 'id']
+
+
+def trip_idea_path(instance, filename):
+    import uuid
+
+    return f'reisen/{instance.owner_id}/ideen/{uuid.uuid4().hex}'
+
+
+class TripIdea(models.Model):
+    """Reiseidee in „Entdecken“ (Reisen V2 Stufe 5, Spezifikation § 4.5): persönliche Wunschliste, kein Katalog.
+    Ohne Datum – Reiseideen sind bewusst kein Trip (siehe Trip-Docstring). Links werden nie vom Server abgerufen (keine
+    Vorschaubilder fremder Seiten); ein Foto ist immer ein eigenes (core/files.py, privat). Übernahme in eine Reise legt
+    nur nach Bestätigung etwas an; `trip` merkt sich, wohin die Idee übernommen wurde."""
+
+    class Kind(models.TextChoices):
+        DESTINATION = 'DESTINATION', 'Reiseziel'
+        SIGHT = 'SIGHT', 'Sehenswürdigkeit'
+        STAY = 'STAY', 'Unterkunft'
+        LINK = 'LINK', 'Webseite'
+        NOTE = 'NOTE', 'Notiz'
+
+    class Category(models.TextChoices):
+        NATURE = 'NATURE', 'Natur'
+        CITY = 'CITY', 'Städte'
+        CULTURE = 'CULTURE', 'Kultur'
+        RELAX = 'RELAX', 'Erholung'
+        OTHER = 'OTHER', 'Sonstiges'
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_ideas')
+    kind = models.CharField(max_length=11, choices=Kind.choices, default=Kind.DESTINATION)
+    title = models.CharField(max_length=120)
+    place = models.CharField(max_length=160, blank=True, default='')
+    country = models.CharField(max_length=60, blank=True, default='')
+    category = models.CharField(max_length=7, choices=Category.choices, default=Category.OTHER)
+    custom_category = models.CharField(max_length=40, blank=True, default='')
+    url = models.URLField(max_length=500, blank=True, default='')
+    note = models.TextField(max_length=2000, blank=True, default='')
+    season = models.CharField(max_length=60, blank=True, default='')  # „Mai bis Juni“, „Winter“
+    image = models.FileField(storage=_private_storage, upload_to=trip_idea_path, max_length=200, blank=True)
+    image_type = models.CharField(max_length=40, blank=True, default='')
+    image_size = models.PositiveIntegerField(default=0)
+    trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='ideas')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['owner', 'category'])]
+
+    def __str__(self) -> str:
+        return self.title

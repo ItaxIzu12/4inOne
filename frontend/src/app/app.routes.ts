@@ -223,7 +223,7 @@ const ALL_ROUTES: Routes = [
 // es dort nicht (kein Backend) — ihre Adressen führen zur passenden Stelle der Demo, alles Übrige zur 404-Seite.
 const DEMO_ONLY_KEPT = new Set(['', 'demo', 'impressum', 'datenschutz', 'nutzungsbedingungen', 'barrierefreiheit', '**']);
 const DEMO_ONLY_REDIRECTS: Routes = [
-  ...['finanzen', 'haushalt', 'organisation', 'reisen', 'reisen/fluege', 'reisen/dokumente', 'familie'].map((area) => ({
+  ...['finanzen', 'haushalt', 'organisation', 'reisen', 'reisen/entdecken', 'reisen/fluege', 'reisen/dokumente', 'familie'].map((area) => ({
     path: area,
     redirectTo: ({ queryParams }: { queryParams: Record<string, string> }) =>
       inject(Router).createUrlTree(['/demo', area], { queryParams }),

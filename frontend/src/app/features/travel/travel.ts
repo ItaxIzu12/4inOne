@@ -445,6 +445,9 @@ export class Reisen {
     // Die Adresse ist die Quelle: ?trip= öffnet eine Reise, ?tab= den Reiter — so funktionieren Zurück-Taste und
     // Links aus Dashboard oder Verknüpfungen.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      // „Reise daraus planen“ aus Entdecken (Stufe 5): ?idee=<id> öffnet den Reise-Dialog vorbelegt – gespeichert wird erst dort
+      const ideaId = Number(params.get('idee'));
+      if (Number.isInteger(ideaId) && ideaId > 0) untracked(() => this.planFromIdea(ideaId));
       const id = Number(params.get('trip'));
       this.selectedTripId.set(Number.isInteger(id) && id > 0 ? id : null);
       const raw = params.get('tab') ?? '';
@@ -622,7 +625,26 @@ export class Reisen {
     const next = control.value.includes(value) ? control.value.filter((v) => v !== value) : [...control.value, value];
     control.setValue(order.filter((v) => next.includes(v)));
   }
+  /** Reiseidee, aus der die gerade geöffnete neue Reise geplant wird (Stufe 5). */
+  private fromIdea: number | null = null;
+  private planFromIdea(ideaId: number): void {
+    this.api
+      .idea(ideaId)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (idea) => {
+          void this.router.navigate([], { relativeTo: this.route, queryParams: { idee: null }, queryParamsHandling: 'merge', replaceUrl: true });
+          this.openTripEditor();
+          this.fromIdea = idea.id;
+          const where = [idea.place, idea.country].filter((v) => v.trim()).join(', ') || idea.title;
+          this.tripForm.patchValue({ destination: where, title: idea.title, notes: [idea.note, idea.url].filter((v) => v.trim()).join('\n') });
+        },
+        error: () => undefined,
+      });
+  }
+
   openTripEditor(trip?: Trip): void {
+    this.fromIdea = null;
     this.tripToday.set(todayIso());
     this.cancelSaved.set(trip?.free_cancellation_until ?? '');
     this.settingTripForm = true;
@@ -753,6 +775,10 @@ export class Reisen {
             this.trips.update((list) => [...list, saved]);
             this.openTrip(saved.id);
             this.setup.open(saved);
+            // Aus „Entdecken“ geplant (Stufe 5): die Idee merkt sich die neue Reise
+            const ideaId = this.fromIdea;
+            this.fromIdea = null;
+            if (ideaId) this.api.saveIdea({ trip: saved.id }, null, ideaId).pipe(takeUntilDestroyed(this.destroy)).subscribe({ error: () => undefined });
           } else {
             this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t)));
           }

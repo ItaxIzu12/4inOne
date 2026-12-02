@@ -437,3 +437,29 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.6, E10 (`docs/DECI
   eigene Vorlage); `e2e-fullstack/erstnutzer.spec.ts` an die Reiter seit Stufe 1 angepasst (Packliste/Aufgaben unter
   Vorbereitung – der Test lief in Stufe 1–3 nicht mit und war seitdem rot).
 
+## Reisen V2 Stufe 5: Entdecken (02.12.2026, Migration `reisen/0019_trip_ideas`)
+
+Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
+
+- **Reiseideen** (`TripIdea`, `reisen/idea_views.py`): persönliche Wunschliste, kein Katalog, keine Bewertungen oder
+  Preise. Arten Reiseziel · Sehenswürdigkeit · Unterkunft · Webseite · Notiz; Kategorien Natur · Städte · Kultur ·
+  Erholung · Sonstiges plus eigene; Ort, Land, „Wann passt es?“, Notiz, Link. Ohne Datum – Ideen sind bewusst kein Trip.
+  Nur die eigenen (andere: 404), höchstens 1.000.
+- **Links** nur `http(s)` (kein `javascript:`/`data:`/`file:`), werden gespeichert, aber **nie vom Server abgerufen**
+  (keine Vorschaubilder fremder Seiten, keine SSRF-Fläche); in der Oberfläche als Host mit
+  `rel="noopener noreferrer nofollow"`.
+- **Eigenes Foto** optional (`core/files.py`, JPG/PNG/WebP, Kameradaten entfernt, privat, `ideas/<id>/image/`), zählt
+  zum gemeinsamen Reisen-Speicher von 250 MB (Dokumente + Fotos, D32). Ohne Foto eine ruhige Fläche in Deep Ocean mit
+  Ort/Titel – **keine** Stock- oder KI-Bilder (E3).
+- **In Reise übernehmen** (immer mit Bestätigung, die Idee bleibt): Reiseziel → „Reise daraus planen“ öffnet den
+  Reise-Dialog vorbelegt (`/reisen?idee=<id>`, Ziel aus Ort/Land, Name, Notiz/Link); nach dem Speichern merkt sich die
+  Idee die Reise. Sehenswürdigkeit/Webseite/Notiz → Programmpunkt (Reise, Tag, Uhrzeit; mit Zielzeitzone als Ortszeit).
+  Unterkunft → geplante Unterkunftsbuchung über den Reisezeitraum. Die Karte zeigt danach „In Reise „…““.
+- **Seite „Entdecken“** (`/reisen/entdecken`, `features/travel/discover/`): Filter Alle · Natur · Städte · Kultur ·
+  Erholung · In Reisen, Karten (Desktop automatisch 3–4 Spalten, Handy 2), Ideen-Dialog, Übernahme-Dialog. Untermenü:
+  Meine Reisen · Entdecken · Flüge & Bordkarten · Dokumente & Checklisten.
+- Datenexport: `reisen.json` › `ideen` mit Fotos. Rechte-Matrix: `idea`.
+- Demo: Madeira, Porto, Reichstagskuppel (in Berlin übernommen), Beispiel-Link Lofoten – ohne Fotos.
+- Nicht gebaut: Ideen teilen (E9), Karte, automatische Vorschläge.
+- Tests: `backend/reisen/test_ideas.py` (5), `shared/idea-logic.spec.ts`, `e2e/reisen.spec.ts` (Entdecken).
+

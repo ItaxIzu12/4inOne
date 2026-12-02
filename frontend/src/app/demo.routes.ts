@@ -79,6 +79,13 @@ export const DEMO_ROUTES: Routes = [
         data: { dashboardNav: true, sidebarNav: true },
       },
       {
+        // Reisen V2 Stufe 5: Entdecken
+        path: 'reisen/entdecken',
+        title: brandTitle('Entdecken – Demo'),
+        loadComponent: () => import('./features/travel/discover/discover-page').then((m) => m.DiscoverPage),
+        data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
         // Reisen V2 Stufe 4: Dokumente & Checklisten
         path: 'reisen/dokumente',
         title: brandTitle('Dokumente & Checklisten – Demo'),

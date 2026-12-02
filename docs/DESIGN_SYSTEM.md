@@ -1771,3 +1771,16 @@ die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
 - **Reiterleiste am Handy:** sechs Reiter füllen die Breite, wo sie passen, sonst wischbar (`min-width: max-content`
   statt Stauchen); der aktive Reiter scrollt beim Öffnen ins Bild.
 
+## Reisen V2 Stufe 5: Entdecken (02.12.2026)
+
+- **Ideenkarte** (`features/travel/discover/`): Bildfläche 16:10 – eigenes Foto (`object-fit: cover`) oder ruhige Fläche
+  in `--travel-hero-bg` (Deep Ocean) mit Art-Symbol und Ort/Titel in Display-Schrift, unten links; darunter Kleinzeile
+  „REISEZIEL · NATUR“, Titel, Ort/Land und „Wann passt es?“ mit Symbol, Notiz (3 Zeilen), Link als Host mit
+  Extern-Symbol, „In Reise „…““ in Linkfarbe, Aktion „Reise daraus planen“ bzw. „In Reise übernehmen“ (Tönungsfläche)
+  und Bearbeiten. Raster `auto-fill, minmax(260px, 1fr)`, am Handy zwei Spalten. Keine Stock-/KI-Bilder (E3).
+- Filter als `app-segmented` (Alle · Natur · Städte · Kultur · Erholung · In Reisen).
+- Ideen-Dialog: Art- und Kategorie-Chips, Ort | Land, eigene Kategorie, „Wann passt es?“, Link mit Hinweis „Wird nur
+  gespeichert – Lumiknot ruft die Seite nicht ab“, Notiz, gestrichelte Fotoauswahl mit Datenschutz-Satz.
+- Übernahme-Dialog: Satz, was entsteht („als Programmpunkt im Ablauf“ / „als geplante Unterkunft …“), Reise, Tag |
+  Uhrzeit; Bestätigung mit „Übernehmen“.
+

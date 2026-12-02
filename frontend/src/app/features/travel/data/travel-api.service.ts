@@ -203,6 +203,28 @@ export interface ChecklistTemplate {
   created_at?: string;
 }
 
+export type IdeaKind = 'DESTINATION' | 'SIGHT' | 'STAY' | 'LINK' | 'NOTE';
+export type IdeaCategory = 'NATURE' | 'CITY' | 'CULTURE' | 'RELAX' | 'OTHER';
+/** Reiseidee in „Entdecken“ (Reisen V2 Stufe 5): privat, ohne Datum; Foto immer ein eigenes, Link nie abgerufen. */
+export interface TripIdea {
+  id: number;
+  kind: IdeaKind;
+  title: string;
+  place: string;
+  country: string;
+  category: IdeaCategory;
+  custom_category: string;
+  url: string;
+  note: string;
+  season: string;
+  has_image: boolean;
+  /** In diese Reise übernommen */
+  trip: number | null;
+  trip_title?: string;
+  remove_image?: boolean;
+  created_at?: string;
+}
+
 /** Flughafen aus der lokalen Liste (backend reisen/airports.py, airportsdata). */
 export interface Airport {
   iata: string;
@@ -355,6 +377,30 @@ export class ReisenApi {
   airports(q: string) {
     return this.http.get<Airport[]>(`${this.base}/airports/`, { params: { q } });
   }
+  // ---------- Entdecken (Stufe 5) ----------
+  ideas() {
+    return this.http.get<TripIdea[]>(`${this.base}/ideas/`);
+  }
+  idea(id: number) {
+    return this.http.get<TripIdea>(`${this.base}/ideas/${id}/`);
+  }
+  saveIdea(data: Partial<TripIdea>, image: File | null, id?: number) {
+    let body: FormData | Partial<TripIdea> = data;
+    if (image) {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(data)) if (value !== undefined && value !== null) form.append(key, String(value));
+      form.append('image', image);
+      body = form;
+    }
+    return id ? this.http.patch<TripIdea>(`${this.base}/ideas/${id}/`, body) : this.http.post<TripIdea>(`${this.base}/ideas/`, body);
+  }
+  removeIdea(id: number) {
+    return this.http.delete<void>(`${this.base}/ideas/${id}/`);
+  }
+  ideaImage(id: number) {
+    return this.http.get(`${this.base}/ideas/${id}/image/`, { responseType: 'blob' });
+  }
+
   // ---------- Dokumente und Vorlagen (Stufe 4) ----------
   /** Mit Reise: deren Dokumente (eigene + für Mitreisende); ohne: alle eigenen. */
   documents(tripId?: number) {

@@ -1,0 +1,176 @@
+<app-travel-editorial-theme />
+<app-shell
+  ><main id="main-content" class="reisen-page domain-page discover" tabindex="-1">
+    <header class="page-heading">
+      <div>
+        <h1>Entdecken</h1>
+        <p class="subtitle muted">Deine Wunschliste: Ziele, Orte, Unterkünfte und Links, die du dir merken willst – bis daraus eine Reise wird.</p>
+      </div>
+      <button type="button" class="primary" (click)="openEditor()"><app-icon name="plus" aria-hidden="true" />Idee</button>
+    </header>
+    <app-travel-subnav />
+
+    @if (loading()) {
+      <p class="muted" role="status">Wird geladen …</p>
+    } @else if (error()) {
+      <div class="card">
+        <p>{{ error() }}</p>
+        <button type="button" class="primary" (click)="load()">Erneut versuchen</button>
+      </div>
+    } @else {
+      <app-segmented class="dc-filter" label="Ideen filtern" [options]="filterOptions" [value]="filter()" (valueChange)="filter.set($event)" />
+      @if (adoptNote()) {
+        <p class="dc-note" role="status"><app-icon name="check" aria-hidden="true" />{{ adoptNote() }}</p>
+      }
+      @if (shown().length) {
+        <ul class="dc-grid">
+          @for (idea of shown(); track idea.id) {
+            <li class="dc-card">
+              <div class="dc-card__media" [class.has-photo]="!!photos()[idea.id]">
+                @if (photos()[idea.id]; as src) {
+                  <img [src]="src" alt="" />
+                } @else {
+                  <span class="dc-card__type" aria-hidden="true">
+                    <app-icon [name]="kindMeta[idea.kind].icon" />
+                    <b>{{ idea.place || idea.title }}</b>
+                  </span>
+                }
+              </div>
+              <div class="dc-card__body">
+                <p class="dc-card__kicker">{{ kindMeta[idea.kind].label }} · {{ categoryLabel(idea) }}</p>
+                <h2 class="dc-card__title">{{ idea.title }}</h2>
+                @if (idea.place || idea.country) {
+                  <p class="dc-card__meta"><app-icon name="map-pin" aria-hidden="true" />{{ where(idea) }}</p>
+                }
+                @if (idea.season) {
+                  <p class="dc-card__meta"><app-icon name="calendar" aria-hidden="true" />{{ idea.season }}</p>
+                }
+                @if (idea.note) {
+                  <p class="dc-card__note">{{ idea.note }}</p>
+                }
+                @if (idea.url && host(idea.url)) {
+                  <a class="dc-card__link" [href]="idea.url" target="_blank" rel="noopener noreferrer nofollow"><app-icon name="external" aria-hidden="true" />{{ host(idea.url) }}</a>
+                }
+                @if (idea.trip_title) {
+                  <p class="dc-card__trip"><app-icon name="travel" aria-hidden="true" />In Reise „{{ idea.trip_title }}“</p>
+                }
+                <div class="dc-card__actions">
+                  @if (idea.kind === 'DESTINATION' || editableTrips().length) {
+                    <button type="button" class="dc-adopt" (click)="adopt(idea)">{{ idea.kind === 'DESTINATION' ? 'Reise daraus planen' : 'In Reise übernehmen' }}</button>
+                  }
+                  <button type="button" class="dc-edit" [attr.aria-label]="idea.title + ' bearbeiten'" (click)="openEditor(idea)"><app-icon name="edit" /></button>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="card empty">
+          <app-icon name="star" aria-hidden="true" />
+          <p>{{ filter() === 'ALL' ? 'Noch keine Ideen. Merke dir Ziele, Orte oder Links – ohne Datum, ganz für dich.' : 'Hier ist noch nichts.' }}</p>
+        </div>
+      }
+    }
+  </main></app-shell
+>
+
+<app-modal-form
+  icon="star"
+  [formGroup]="form"
+  [title]="editing() ? 'Idee bearbeiten' : 'Idee hinzufügen'"
+  [open]="editorOpen()"
+  [saving]="saving()"
+  [error]="formError()"
+  [deleteLabel]="editing() ? 'Idee löschen' : ''"
+  (submitted)="saveIdea()"
+  (closed)="editorOpen.set(false)"
+  (deleted)="deleteIdea()"
+>
+  <div class="transport-field">
+    <span class="baggage-field__label" id="idea-kind-label">Art</span>
+    <div class="category-chips" role="group" aria-labelledby="idea-kind-label">
+      @for (k of kinds; track k.value) {
+        <button type="button" class="category-chip" style="--c: var(--travel-accent)" [attr.aria-pressed]="kind() === k.value" (click)="kind.set(k.value)">
+          <app-icon [name]="k.icon" aria-hidden="true" />{{ k.label }}
+        </button>
+      }
+    </div>
+  </div>
+  <app-field label="Name" [error]="submitted() && !form.controls.title.value.trim() ? 'Bitte gib einen Namen an.' : ''">
+    <input id="idea-title" formControlName="title" maxlength="120" placeholder="z. B. Madeira" data-autofocus />
+  </app-field>
+  <div class="field-row">
+    <app-field label="Ort" [optional]="true">
+      <input id="idea-place" formControlName="place" maxlength="160" />
+    </app-field>
+    <app-field label="Land" [optional]="true">
+      <input id="idea-country" formControlName="country" maxlength="60" />
+    </app-field>
+  </div>
+  <div class="transport-field">
+    <span class="baggage-field__label" id="idea-cat-label">Kategorie</span>
+    <div class="category-chips" role="group" aria-labelledby="idea-cat-label">
+      @for (c of categories; track c.value) {
+        <button type="button" class="category-chip" style="--c: var(--travel-accent)" [attr.aria-pressed]="category() === c.value" (click)="category.set(c.value)">
+          <app-icon [name]="c.icon" aria-hidden="true" />{{ c.label }}
+        </button>
+      }
+    </div>
+  </div>
+  <app-field label="Eigene Kategorie" [optional]="true" hint="z. B. Kulinarik – ersetzt die Kategorie in der Anzeige">
+    <input id="idea-custom" formControlName="custom_category" maxlength="40" />
+  </app-field>
+  <app-field label="Wann passt es?" [optional]="true" hint="z. B. April bis Juni, Winter">
+    <input id="idea-season" formControlName="season" maxlength="60" />
+  </app-field>
+  <app-field label="Link" [optional]="true" hint="Wird nur gespeichert – Lumiknot ruft die Seite nicht ab.">
+    <input id="idea-url" formControlName="url" maxlength="500" inputmode="url" placeholder="https://" />
+  </app-field>
+  <app-field label="Notiz" [optional]="true">
+    <textarea id="idea-note" formControlName="note" maxlength="2000" rows="3"></textarea>
+  </app-field>
+  <div class="dc-photo">
+    <span class="baggage-field__label">Eigenes Foto <span class="muted">(optional)</span></span>
+    @if (photoFile(); as f) {
+      <p class="dc-photo__name">{{ f.name }} <button type="button" class="link" (click)="photoFile.set(null)">Entfernen</button></p>
+    } @else if (editing()?.has_image && !removePhoto()) {
+      <p class="dc-photo__name">Foto gespeichert <button type="button" class="link" (click)="removePhoto.set(true)">Foto entfernen</button></p>
+    }
+    <label class="dc-photo__pick">
+      <input type="file" accept="image/jpeg,image/png,image/webp" (change)="pickPhoto($event)" />
+      <app-icon name="image" aria-hidden="true" />Foto wählen
+    </label>
+    <p class="muted small">Nur du siehst es. Standort und Kameradaten werden entfernt.</p>
+  </div>
+</app-modal-form>
+
+<app-modal-form
+  icon="travel"
+  [formGroup]="adoptForm"
+  [title]="'In Reise übernehmen'"
+  [open]="!!adopting()"
+  [saving]="adoptSaving()"
+  [error]="adoptError()"
+  submitLabel="Übernehmen"
+  (submitted)="confirmAdopt()"
+  (closed)="adopting.set(null)"
+>
+  @if (adopting(); as idea) {
+    <p class="dc-adopt-intro">
+      „{{ idea.title }}“ wird {{ adoptKind() === 'stay' ? 'als geplante Unterkunft (noch nicht gebucht) unter Buchungen' : 'als Programmpunkt im Ablauf' }} eingetragen. Die Idee bleibt erhalten.
+    </p>
+  }
+  <app-field label="Reise">
+    <app-select [options]="tripOptions()" [value]="adoptForm.controls.trip.value" (valueChange)="adoptTripChanged($event)" inputId="adopt-trip" />
+  </app-field>
+  @if (adoptKind() === 'event') {
+    <div class="field-row">
+      <app-field label="Tag">
+        <app-date-picker mode="date" formControlName="date" />
+      </app-field>
+      <app-field label="Uhrzeit">
+        <app-time-picker formControlName="time" />
+      </app-field>
+    </div>
+  }
+</app-modal-form>

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
+import { Airport, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances } from '../shared/travel-logic';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
@@ -26,6 +26,10 @@ function dateOnly(daysOffset: number): string {
   const d = new Date();
   d.setDate(d.getDate() + daysOffset);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function demoIdea(data: Partial<TripIdea> & Pick<TripIdea, 'id'>): TripIdea {
+  return { kind: 'DESTINATION', title: '', place: '', country: '', category: 'OTHER', custom_category: '', url: '', note: '', season: '',
+    has_image: false, trip: null, ...data };
 }
 function demoDocument(data: Partial<TravelDocument> & Pick<TravelDocument, 'id'>): TravelDocument {
   return { trip: null, category: 'OTHER', custom_category: '', title: '', valid_until: null, issuing_country: '', note: '', visibility: 'PRIVATE',
@@ -468,6 +472,44 @@ export class DemoReisenApi {
   private withMatch(p: BoardingPass): BoardingPass {
     const booking = this.bookingList.find((b) => demoMatches(p, b));
     return { ...p, booking: booking?.id ?? null, trip_title: this.tripList.find((t) => t.id === p.trip)?.title ?? '' };
+  }
+
+  // ---------- Entdecken (Stufe 5) – Beispielideen ohne Fotos (keine Stock-Bilder; Fotos legt erst die echte App ab) ----------
+  private ideaList: TripIdea[] = [
+    demoIdea({ id: 1, kind: 'DESTINATION', title: 'Madeira', country: 'Portugal', category: 'NATURE', season: 'April bis Juni', note: 'Levada-Wanderungen, Pico do Arieiro zum Sonnenaufgang' }),
+    demoIdea({ id: 2, kind: 'DESTINATION', title: 'Porto', country: 'Portugal', category: 'CITY', season: 'Frühling oder Herbst' }),
+    demoIdea({ id: 3, kind: 'SIGHT', title: 'Reichstagskuppel', place: 'Berlin', country: 'Deutschland', category: 'CULTURE', note: 'Vorher online anmelden', trip: 1 }),
+    demoIdea({ id: 4, kind: 'LINK', title: 'Wanderführer Lofoten', category: 'NATURE', url: 'https://example.org/lofoten', note: 'Beispiel-Link' }),
+  ];
+  ideas(): Observable<TripIdea[]> {
+    return of(this.ideaList.map((i) => ({ ...i, trip_title: this.tripList.find((t) => t.id === i.trip)?.title ?? '' })));
+  }
+  idea(id: number): Observable<TripIdea> {
+    const found = this.ideaList.find((i) => i.id === id);
+    return found ? of({ ...found }) : throwError(() => ({ status: 404 }));
+  }
+  saveIdea(input: Partial<TripIdea>, image: File | null, id?: number): Observable<TripIdea> {
+    if (image) return throwError(() => ({ status: 400, error: { image: ['Die Demo hat keinen Server: eigene Fotos legst du erst in der echten App ab.'] } }));
+    if (input.url && !/^https?:\/\//i.test(input.url)) return throwError(() => ({ status: 400, error: { url: ['Bitte eine Adresse mit http:// oder https:// angeben.'] } }));
+    const { remove_image, ...data } = input;
+    void remove_image;
+    const withTitle = (i: TripIdea) => ({ ...i, trip_title: this.tripList.find((t) => t.id === i.trip)?.title ?? '' });
+    if (id) {
+      const index = this.ideaList.findIndex((i) => i.id === id);
+      if (index === -1) return throwError(() => ({ status: 404 }));
+      this.ideaList[index] = { ...this.ideaList[index], ...data };
+      return of(withTitle(this.ideaList[index]));
+    }
+    const created = demoIdea({ id: this.nextId++, title: '', ...data });
+    this.ideaList.unshift(created);
+    return of(withTitle(created));
+  }
+  removeIdea(id: number): Observable<void> {
+    this.ideaList = this.ideaList.filter((i) => i.id !== id);
+    return of(undefined);
+  }
+  ideaImage(_id: number): Observable<Blob> {
+    return throwError(() => ({ status: 404 }));
   }
 
   // ---------- Dokumente und Vorlagen (Stufe 4) – Beispieldaten, Dateien erst in der echten App ----------

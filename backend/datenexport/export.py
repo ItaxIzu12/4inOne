@@ -50,7 +50,7 @@ from organisation.models import (
     SharedCalendar, CalendarSubscription, SubscribedEvent,
 )
 from reisen.models import (
-    BoardingPass, ChecklistTemplate, TravelDocument,
+    BoardingPass, ChecklistTemplate, TravelDocument, TripIdea,
     PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
 )
 
@@ -267,6 +267,8 @@ class _Export:
             # Eigene Reisedokumente mit Datei (Ausweis/Visum entschlüsselt – es sind die eigenen Daten) und Vorlagen
             'dokumente': self._documents(user),
             'vorlagen': self.rows(ChecklistTemplate._base_manager.filter(owner=user)),
+            # Entdecken: eigene Reiseideen mit eigenem Foto
+            'ideen': self.rows(TripIdea._base_manager.filter(owner=user), files_dir='reisen-ideen'),
         })
 
         verknuepfungen = self.section('Verknüpfungen', {
