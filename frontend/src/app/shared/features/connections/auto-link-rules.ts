@@ -150,15 +150,34 @@ export function tripItinerary(status: string, eventCount: number): AutoPreview {
 }
 
 /** R3 – wie backend connections/auto_links.trip_finance_problem / describe(TRIP_FINANCE). */
-export function tripFinance(title: string, start: string | null, status: string, budget: string | null, currency: string, isOwner: boolean): AutoPreview {
+/** E6 (02.12.2026): Budget in fremder Währung → Euro zum Richtkurs (Finanzen V1 rechnet nur in Euro), ganze Euro. */
+export function tripBudgetInEur(budget: string | null, currency: string, rateToEur: number | null): number | null {
+  if (!budget) return null;
+  if (!currency || currency === 'EUR') return Number(budget);
+  return rateToEur ? Math.round(Number(budget) * rateToEur) : null;
+}
+
+export function tripFinance(
+  title: string,
+  start: string | null,
+  status: string,
+  budget: string | null,
+  currency: string,
+  isOwner: boolean,
+  /** Kurs Reisewährung → EUR (null = gerade keiner) – nur bei fremder Währung nötig */
+  rateToEur: number | null = null,
+): AutoPreview {
   if (!isOwner) return { preview: '', problem: 'Nur wer die Reise angelegt hat, kann ihr Budget in Finanzen planen – es gilt für die ganze Reisegruppe.' };
   if (status === 'CANCELLED') return { preview: '', problem: 'Die Reise ist abgesagt.' };
   if (!budget || Number(budget) <= 0) return { preview: '', problem: 'Trage zuerst ein Reisebudget ein — ohne Betrag gibt es nichts zu planen.' };
-  if (currency && currency !== 'EUR') return { preview: '', problem: `Das Reisebudget ist in ${currency} – Finanzen plant nur Beträge in Euro.` };
+  const foreign = !!currency && currency !== 'EUR';
+  const eur = tripBudgetInEur(budget, currency, rateToEur);
+  if (eur === null) return { preview: '', problem: `Für ${currency} liegt gerade kein aktueller Richtkurs vor – sobald er da ist, plant Finanzen den Betrag in Euro.` };
   if (!start) return { preview: '', problem: '' };
   const month = `${MONTHS[Number(start.slice(5, 7)) - 1]} ${start.slice(0, 4)}`;
+  const converted = foreign ? ` (≈ aus ${budget} ${currency} zum Richtkurs; der tatsächliche Kurs deiner Bank kann abweichen)` : '';
   return {
-    preview: `Finanzen › Geplant: ${euro(budget)} im ${month} (Abreise) — keine Buchung. Eine Ausgabe mit dem Namen „${title}“ in diesem Monat ersetzt den Planwert.`,
+    preview: `Finanzen › Geplant: ${euro(eur.toFixed(2))}${converted} im ${month} (Abreise) — keine Buchung. Eine Ausgabe mit dem Namen „${title}“ in diesem Monat ersetzt den Planwert.`,
     problem: '',
   };
 }

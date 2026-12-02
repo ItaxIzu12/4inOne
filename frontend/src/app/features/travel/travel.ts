@@ -21,6 +21,7 @@ import { Segmented, SegmentOption } from '../../shared/ui/data/segmented';
 import { Modal } from '../../shared/ui/modal/modal';
 import { ConnectionsSection } from '../../shared/features/connections/connections-section';
 import { HomeCurrency } from '../../core/fx/home-currency';
+import { FxService } from '../../core/fx/fx.service';
 import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 import { GuideStep, StartGuide } from '../../shared/features/start-guide/start-guide';
@@ -149,6 +150,8 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
 })
 export class Reisen {
   private api = inject(ReisenApi);
+  /** E6: Richtkurs für die Vorschau „Reisebudget in Finanzen“ (Finanzen V1 rechnet in Euro) */
+  private readonly fx = inject(FxService);
   /** Heimatwährung (Einstellungen → Profil) — Ziel jeder Umrechnung, nie fest vorgegeben. */
   readonly homeCurrency = inject(HomeCurrency).code;
   private destroy = inject(DestroyRef);
@@ -283,7 +286,8 @@ export class Reisen {
       // R3: Budget und Währung stehen nicht im Reise-Dialog, sondern in Reise › Budget – Vorschau aus der gespeicherten Reise.
       TRIP_FINANCE: ((saved) =>
         saved
-          ? tripFinance(v.title.trim(), v.start_date || null, v.status, saved.budget_amount, saved.currency, saved.my_role === 'OWNER')
+          ? tripFinance(v.title.trim(), v.start_date || null, v.status, saved.budget_amount, saved.currency, saved.my_role === 'OWNER',
+              this.fx.preview(1, saved.currency, 'EUR')?.rate ?? null)
           : { preview: '', problem: 'Lege die Reise zuerst an und trage in „Budget“ ein Reisebudget ein.' })(
         this.trips().find((t) => t.id === this.editTripId()),
       ),
@@ -645,6 +649,7 @@ export class Reisen {
 
   openTripEditor(trip?: Trip): void {
     this.fromIdea = null;
+    if (trip && trip.currency !== 'EUR') this.fx.ensureLoaded(); // Vorschau „Reisebudget in Finanzen“ (E6)
     this.tripToday.set(todayIso());
     this.cancelSaved.set(trip?.free_cancellation_until ?? '');
     this.settingTripForm = true;

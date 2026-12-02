@@ -191,3 +191,13 @@ Haushalts-Kategorien und selbst gewählte Farben bleiben unverändert; rückwär
 - Ein Ausweis muss nie als Datei gespeichert werden; für die Gültigkeitserinnerung genügen Art, Land und Ablaufdatum.
 - Speicherkontingent für Reisedokumente: 250 MB je Person; darüber lehnt das Backend neue Dateien mit klarer Meldung ab.
 
+## D33 — Reisebudget in Finanzen auch bei fremder Reisewährung (02.12.2026, Nutzerentscheidung E6)
+
+Die Verbindung „Reisebudget in Finanzen planen“ (`TRIP_FINANCE`) lehnt Reisen in fremder Währung nicht mehr ab. Weil
+Finanzen in V1 ausschließlich in Euro rechnet (`docs/FINANZEN_V1.md` Nr. 6, D21–D26), wird das Budget zum aktuellen
+EZB-Richtkurs (`core/fx.py`) in Euro umgerechnet, auf ganze Euro gerundet und als geplante Ausgabe im Abreisemonat
+gezeigt – mit dem Hinweis „≈ aus JPY (Richtkurs)“ im Titel und „der tatsächliche Kurs deiner Bank kann abweichen“ in der
+Vorschau. Ohne aktuellen Kurs wird nichts geplant und nichts geraten. Weiter gilt: nur die Person, die die Reise angelegt
+hat; eine Ausgabe mit dem Reisenamen im selben Monat ersetzt den Planwert; Reiseausgaben werden nicht gebucht. Sobald
+Finanzen mehrere Währungen kann, folgt die Umrechnung der Heimatwährung.
+

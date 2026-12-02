@@ -192,6 +192,22 @@ FINANCE_CURRENCY = 'EUR'
 TRIP_OWNER_ONLY = 'Nur wer die Reise angelegt hat'
 
 
+def trip_budget_in_finance_currency(trip):
+    """E6 (02.12.2026): Reisebudget in der Währung von Finanzen (V1 nur EUR, docs/FINANZEN_V1.md Nr. 6). Andere
+    Reisewährungen zum aktuellen EZB-Richtkurs, auf ganze Euro gerundet (Planwert, kein Buchungsbetrag). Liefert
+    (Betrag, Kurs) oder (None, None), wenn gerade kein Kurs vorliegt – dann wird nichts geraten."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    from core.fx import convert, get_rate
+
+    if trip.currency == FINANCE_CURRENCY:
+        return trip.budget_amount, None
+    rate = get_rate(trip.currency, FINANCE_CURRENCY)
+    if rate is None:
+        return None, None
+    return convert(trip.budget_amount, rate).quantize(Decimal('1'), rounding=ROUND_HALF_UP), rate
+
+
 def trip_finance_problem(trip, user) -> str:
     """R3: Das Reisebudget erscheint als geplante Ausgabe im Monat der Abreise – nur mit eingetragenem Budget in Euro
     (Finanzen rechnet in Euro) und nur für die Person, die die Reise angelegt hat (das Budget gilt der ganzen Gruppe;
@@ -202,8 +218,8 @@ def trip_finance_problem(trip, user) -> str:
         return 'Die Reise ist abgesagt.'
     if trip.budget_amount is None or trip.budget_amount <= 0:
         return 'Trage zuerst ein Reisebudget ein — ohne Betrag gibt es nichts zu planen.'
-    if trip.currency != FINANCE_CURRENCY:
-        return f'Das Reisebudget ist in {trip.currency} – Finanzen plant nur Beträge in Euro.'
+    if trip.currency != FINANCE_CURRENCY and trip_budget_in_finance_currency(trip)[0] is None:
+        return f'Für {trip.currency} liegt gerade kein aktueller Richtkurs vor – sobald er da ist, plant Finanzen den Betrag in Euro.'
     return ''
 
 
@@ -258,7 +274,10 @@ def describe(user, kind: str, source) -> tuple[str, str]:
         if problem:
             return '', problem
         month = f'{MONTHS[source.start_date.month - 1]} {source.start_date.year}'
-        return (f'Finanzen › Geplant: {_euro(source.budget_amount)} im {month} (Abreise) — keine Buchung. Eine Ausgabe '
+        amount, rate = trip_budget_in_finance_currency(source)
+        converted = (f' (≈ aus {source.budget_amount} {source.currency} zum Richtkurs vom {_de(rate.rate_date)}; der tatsächliche '
+                     f'Kurs deiner Bank kann abweichen)') if rate else ''
+        return (f'Finanzen › Geplant: {_euro(amount)}{converted} im {month} (Abreise) — keine Buchung. Eine Ausgabe '
                 f'mit dem Namen „{source.title}“ in diesem Monat ersetzt den Planwert.', '')
     if kind == AutoKind.SAVINGS_REMINDER:
         day, problem = savings_day(source)
@@ -438,10 +457,15 @@ def trip_planned(user, start: date, end: date, month_rows) -> list[dict]:
             # nur der Rest des Budgets, nie doppelt (FCS § 6.5 Nr. 3).
             if spending is None:
                 spending = linked_trip_spending_map(user, list(links))
-            remaining = trip.budget_amount - spending.get(trip.pk, 0)
+            amount, rate = trip_budget_in_finance_currency(trip)
+            if amount is None:
+                continue
+            remaining = amount - spending.get(trip.pk, 0)
             if remaining > 0:
+                # Umgerechnet (E6): der Titel sagt, dass es ein Richtwert ist – passend gebucht wird weiter über den Reisenamen
+                title = trip.title.strip() + (f' · ≈ aus {trip.currency} (Richtkurs)' if rate else '')
                 items.append({'kind': 'TRIP', 'key': f'trip:{trip.pk}', 'id': None, 'source_id': trip.pk,
-                              'title': trip.title.strip(), 'category': None, 'amount': remaining, 'date': trip.start_date})
+                              'title': title, 'category': None, 'amount': remaining, 'date': trip.start_date})
     return items
 
 

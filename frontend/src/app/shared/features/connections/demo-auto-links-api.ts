@@ -1,3 +1,4 @@
+import { DEMO_RATES } from '../../../core/fx/fx.service';
 import { Injectable, Injector, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { HAUSHALT_DATA_PROVIDER } from '../../../features/household/data/household-data-provider';
@@ -26,6 +27,7 @@ import {
   savingsReminderDay,
   tripCalendar,
   tripFinance,
+  tripBudgetInEur,
   tripItinerary,
 } from './auto-link-rules';
 import { AutoKind, AutoLinkState, AutoSourceType, AutoStatus, DerivedCalendarItem, LinkedHouseholdTask } from './auto-links-api.service';
@@ -160,7 +162,7 @@ export class DemoAutoLinksApi {
       }
       case 'TRIP_FINANCE': {
         const t = this.trips().find((x) => String(x.id) === source);
-        return t ? tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER') : null;
+        return t ? tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER', demoRateToEur(t.currency)) : null;
       }
       case 'SAVINGS_REMINDER': {
         const g = this.goals().find((x) => String(x.id) === source);
@@ -290,13 +292,23 @@ export class DemoAutoLinksApi {
   activeTripFinance(): { title: string; start_date: string; amount: string }[] {
     const ids = this.links.filter((l) => l.kind === 'TRIP_FINANCE' && l.status === 'ACTIVE').map((l) => l.source);
     return this.trips()
-      .filter((t) => ids.includes(String(t.id)) && !tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER').problem)
-      // Finance V1: verknüpfte Reisekosten sind Wirklichkeit — geplant bleibt nur der Rest des Budgets
-      .map((t) => ({ title: t.title, start_date: t.start_date, amount: (Number(t.budget_amount ?? 0) - this.linkedTripSpending(String(t.id))).toFixed(2) }))
+      .filter((t) => ids.includes(String(t.id)) && !tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER', demoRateToEur(t.currency)).problem)
+      // Finance V1: verknüpfte Reisekosten sind Wirklichkeit — geplant bleibt nur der Rest des Budgets (E6: fremde Währung zum Demo-Kurs in Euro)
+      .map((t) => ({
+        title: t.currency && t.currency !== 'EUR' ? `${t.title} · ≈ aus ${t.currency} (Richtkurs)` : t.title,
+        start_date: t.start_date,
+        amount: ((tripBudgetInEur(t.budget_amount, t.currency, demoRateToEur(t.currency)) ?? 0) - this.linkedTripSpending(String(t.id))).toFixed(2),
+      }))
       .filter((t) => Number(t.amount) > 0);
   }
   activeContractFinance(): ContractFacts[] {
     const ids = this.links.filter((l) => l.kind === 'CONTRACT_FINANCE' && l.status === 'ACTIVE').map((l) => l.source);
     return this.folder().filter((e) => e.kind === 'vertrag' && ids.includes(String(e.id))).map((e) => ({ ...this.facts(e), name: e.name }));
   }
+}
+
+/** Demo-Kurs Reisewährung → EUR (feste, als Beispiel gekennzeichnete Kurse aus DEMO_RATES). */
+function demoRateToEur(currency: string): number | null {
+  const perEur = DEMO_RATES[currency];
+  return currency === 'EUR' ? 1 : perEur ? 1 / perEur : null;
 }

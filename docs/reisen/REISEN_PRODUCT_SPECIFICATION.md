@@ -497,7 +497,7 @@ Fotos als Titelbild und Ideenbild ein. Damit entfällt der Grund „keine echten
 | E3 | Bildsprache: eigene Fotos als Titel-/Ideenbild, Scrims nur ohne Verlauf | übernehmen | **freigegeben 30.11.2026** |
 | E4 | Alte Unterkunfts-/Transportfelder in Buchungen überführen (Datenmigration) | erst anzeigen, dann auf Wunsch je Reise „in Buchung umwandeln“, keine automatische Migration | **freigegeben 30.11.2026** |
 | E5 | Entwürfe ohne Datum erlauben (Spalten nullable) oder Ideen ohne Datum nur in Entdecken | Entwurf mit Zeitraum, Ideen in Entdecken | Modell |
-| E6 | `TRIP_FINANCE` in Heimatwährung | ja, mit Finanzen abstimmen | Finanzen |
+| E6 | `TRIP_FINANCE` in Heimatwährung | ja, mit Finanzen abstimmen | **freigegeben 02.12.2026** (`docs/DECISIONS.md` D33): Finanzen V1 rechnet nur in Euro – Umrechnung zum Richtkurs in Euro |
 | E7 | Flughafen-Zeitzonen: Paket `airportsdata` (MIT, IATA → Zeitzone) oder eigene kuratierte Liste oder nur manuelle Auswahl | Paket nach Lizenzprüfung, sonst manuelle Auswahl mit Suche | **freigegeben 30.11.2026**: `airportsdata==20261103` (MIT, ohne Abhängigkeiten, Python ≥ 3.12; geprüft auf PyPI am 30.11.2026), Rückfall manuelle Auswahl |
 | E8 | Web-Push für Check-in-Erinnerungen | nicht in V2 (neue Infrastruktur, VAPID). In-App, Kalender, E-Mail-Digest genügen. | Infrastruktur |
 | E9 | Ideen teilen | nicht in V2 | Funktion |

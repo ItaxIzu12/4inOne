@@ -77,7 +77,7 @@ Freigabestufen nach `AGENTS.md` § 1 und `docs/BRAND_GOVERNANCE.md` § 5.
 
 ## 6. Offene Entscheidungen für dich
 
-> Stand 30.11.2026: Punkt 1 entschieden (Freeze aufgehoben, D29); Marke E1–E3 freigegeben; E4 und E7 freigegeben (D30); E10 freigegeben (D32). Weitere offene
+> Stand 30.11.2026: Punkt 1 entschieden (Freeze aufgehoben, D29); Marke E1–E3 freigegeben; E4 und E7 freigegeben (D30); E10 freigegeben (D32); E6 freigegeben und umgesetzt (D33). Weitere offene
 > Entscheidungen: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 14.
 
 1. Gilt der Freeze aus `docs/REISEN_V1.md` weiter, oder ist Reisen jetzt (nach Finanzen) der nächste Bereich für

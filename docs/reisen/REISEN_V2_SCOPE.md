@@ -120,4 +120,5 @@ E4 und E7 am 30.11.2026 freigegeben (Stufe 2 kann beginnen): alte Unterkunfts-/T
 automatisch übernommen, nur je Reise auf Wunsch „in Buchung umwandeln“; Flughafen-Zeitzonen aus `airportsdata`
 (Version `20261103`, MIT, ohne Abhängigkeiten), sonst manuelle Auswahl mit Suche.
 E10 am 01.12.2026 freigegeben (D32): Ausweis-Scans verschlüsselt, 250 MB Speicher je Person – Stufe 4 kann beginnen.
-Offen: E6 (vor Stufe 6), E5, E8, E9, E11.
+E6 am 02.12.2026 freigegeben (D33, umgesetzt): fremde Reisewährung zum Richtkurs in Euro (Finanzen V1 nur Euro).
+Offen: E5, E8, E9, E11.

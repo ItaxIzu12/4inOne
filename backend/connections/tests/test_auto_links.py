@@ -514,16 +514,37 @@ def test_trip_budget_is_planned_in_the_departure_month_and_a_booking_replaces_it
     assert _trip_planned(anna, start) == []
 
 
-def test_trip_budget_needs_an_owner_euros_and_an_amount(w):
+def test_trip_budget_needs_an_owner_a_rate_and_an_amount(w):
     anna, ben, today = w['anna'], w['ben'], timezone.localdate()
     trip = Trip.objects.create(owner=anna, title='Davos', start_date=today, end_date=today, currency='CHF', budget_amount=Decimal('500'))
     TripParticipant.objects.create(trip=trip, user=ben, role=TripParticipant.Role.EDITOR)
     no_budget = Trip.objects.create(owner=anna, title='Ohne', start_date=today, end_date=today)
 
+    # E6: ohne aktuellen Kurs wird nichts geraten (Testdatenbank hat keine Kurse)
     states = {s['kind']: s for s in _client(anna).get(AUTO, {'source_type': 'TRIP', 'source_id': trip.pk}).data}
-    assert states['TRIP_FINANCE']['problem'].startswith('Das Reisebudget ist in CHF')
+    assert states['TRIP_FINANCE']['problem'].startswith('Für CHF liegt gerade kein aktueller Richtkurs vor')
     other = {s['kind']: s for s in _client(ben).get(AUTO, {'source_type': 'TRIP', 'source_id': trip.pk}).data}
     assert other['TRIP_FINANCE']['available'] is False
     _link(ben, 'TRIP_FINANCE', trip.pk, expect=403)
     _link(anna, 'TRIP_FINANCE', no_budget.pk)
     assert _trip_planned(anna, today) == []
+
+
+def test_foreign_trip_budget_is_planned_in_euro_at_the_reference_rate(w, monkeypatch):
+    """E6 (02.12.2026): Finanzen V1 rechnet nur in Euro – ein Budget in JPY erscheint zum EZB-Richtkurs als ganze Euro,
+    der Titel sagt, dass es ein Richtwert ist; eine Ausgabe mit dem Reisenamen ersetzt den Planwert weiterhin."""
+    from core.models import ExchangeRate
+
+    monkeypatch.setattr('core.fx.refresh_if_due', lambda: None)
+    anna, today = w['anna'], timezone.localdate()
+    ExchangeRate.objects.create(currency='JPY', rate=Decimal('160'), rate_date=today)
+    start = _next_month(today) + timedelta(days=9)
+    trip = Trip.objects.create(owner=anna, title='Japan', start_date=start, end_date=start + timedelta(days=9), currency='JPY',
+                               budget_amount=Decimal('250000'))
+    state = _link(anna, 'TRIP_FINANCE', trip.pk)
+    assert state['preview'].startswith('Finanzen › Geplant: 1.563,00 € (≈ aus 250000.00 JPY zum Richtkurs vom')
+    planned = _trip_planned(anna, start)
+    assert [(p['title'], p['amount']) for p in planned] == [('Japan · ≈ aus JPY (Richtkurs)', '1563.00')]
+    Transaction.objects.create(owner=anna, type='EXPENSE', amount=Decimal('1500'), description='Japan', datum=start)
+    assert _trip_planned(anna, start) == []
+

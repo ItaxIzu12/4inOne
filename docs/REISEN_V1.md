@@ -463,3 +463,13 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
 - Nicht gebaut: Ideen teilen (E9), Karte, automatische Vorschläge.
 - Tests: `backend/reisen/test_ideas.py` (5), `shared/idea-logic.spec.ts`, `e2e/reisen.spec.ts` (Entdecken).
 
+## Reisebudget in Finanzen bei fremder Währung (E6, 02.12.2026)
+
+- `TRIP_FINANCE` geht jetzt auch für Reisen in fremder Währung (`docs/DECISIONS.md` D33): Budget zum aktuellen
+  EZB-Richtkurs in Euro (Finanzen V1 rechnet nur in Euro), auf ganze Euro gerundet, im Abreisemonat geplant. Titel in
+  Finanzen „Japan · ≈ aus JPY (Richtkurs)“, Vorschau mit Kursdatum und dem Satz „der tatsächliche Kurs deiner Bank kann
+  abweichen“. Ohne Kurs: Hinweis statt Planwert. Backend `connections/auto_links.py` (`trip_budget_in_finance_currency`),
+  Frontend `shared/features/connections/auto-link-rules.ts` (`tripBudgetInEur`, Vorschau mit `FxService`), Demo mit den
+  festen Demo-Kursen.
+- Tests: `connections/tests/test_auto_links.py` (JPY → Euro, ohne Kurs), `auto-link-rules.spec.ts`.
+
