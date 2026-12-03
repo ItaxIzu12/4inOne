@@ -9,7 +9,8 @@ from core.fx import convert
 from core.models import Contact, home_currency_for
 
 from .expense_fx import _Rates, resnapshot_trip_currency, snapshot_expense
-from .models import PackingItem, Trip, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from . import airports, boarding, timezones
+from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
 
 def _display_name(user) -> str:
@@ -95,7 +96,7 @@ class TripSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'title', 'destination', 'departure', 'start_date', 'end_date', 'notes', 'status',
             'travel_type', 'transport_type', 'baggage', 'climate', 'budget_amount', 'currency',
-            'accommodation', 'accommodation_area', 'transport_note', 'free_cancellation_until',
+            'accommodation', 'accommodation_area', 'transport_note', 'free_cancellation_until', 'timezone',
             'created_at', 'updated_at',
             'packing_total', 'packing_packed', 'tasks_open', 'tasks_total', 'events_count', 'budget_spent',
             'participants', 'my_role',
@@ -148,6 +149,11 @@ class TripSerializer(serializers.ModelSerializer):
     def validate_baggage(self, value):
         order = [choice for choice, _ in Trip.BaggageType.choices]
         return [choice for choice in order if choice in set(value)]
+
+    def validate_timezone(self, value):
+        if value and not timezones.is_valid(value):
+            raise serializers.ValidationError('Unbekannte Zeitzone.')
+        return value
 
     def validate_budget_amount(self, value):
         if value is not None and value < 0:
@@ -265,16 +271,184 @@ class TripTaskSerializer(TripScopedSerializer):
 
 
 class TripEventSerializer(TripScopedSerializer):
+    """Programmpunkt. Zwei Wege, die Zeit zu senden: wie bisher `starts_at`/`ends_at` als Zeitpunkt, oder (Reisen V2
+    Stufe 2) als Ortszeit `starts_local`/`ends_local` („YYYY-MM-DDTHH:MM“) mit `timezone` – dann rechnet das Backend
+    den Zeitpunkt. Lesend kommen `starts_local`/`ends_local` in der Zone des Eintrags (leer ohne Zone)."""
+
+    starts_local = serializers.DateTimeField(write_only=True, required=False, format=None, input_formats=['%Y-%m-%dT%H:%M'], default_timezone=None)
+    ends_local = serializers.DateTimeField(write_only=True, required=False, allow_null=True, input_formats=['%Y-%m-%dT%H:%M'], default_timezone=None)
+    local = serializers.SerializerMethodField()
+
     class Meta:
         model = TripEvent
-        fields = ['id', 'trip', 'title', 'kind', 'starts_at', 'ends_at', 'location', 'note', 'created_at']
+        fields = ['id', 'trip', 'title', 'kind', 'starts_at', 'ends_at', 'location', 'note', 'timezone', 'starts_local',
+                  'ends_local', 'local', 'created_at']
         read_only_fields = ['id', 'created_at']
+        extra_kwargs = {'starts_at': {'required': False}}
+
+    def get_local(self, obj) -> dict | None:
+        if not obj.timezone:
+            return None
+        start = timezones.local_parts(obj.starts_at, obj.timezone)
+        end = timezones.local_parts(obj.ends_at, obj.timezone)
+        return {'start_date': start[0], 'start_time': start[1], 'end_date': end[0] if end else None,
+                'end_time': end[1] if end else None}
+
+    def validate_timezone(self, value):
+        if value and not timezones.is_valid(value):
+            raise serializers.ValidationError('Unbekannte Zeitzone.')
+        return value
 
     def validate(self, attrs):
+        starts_local = attrs.pop('starts_local', None)
+        ends_local = attrs.pop('ends_local', serializers.empty)
+        if starts_local is not None or ends_local is not serializers.empty:
+            name = attrs.get('timezone', getattr(self.instance, 'timezone', ''))
+            if not name:
+                raise serializers.ValidationError({'timezone': 'Für eine Ortszeit braucht es eine Zeitzone.'})
+            if starts_local is not None:
+                attrs['starts_at'] = timezones.to_instant(starts_local.date(), starts_local.time(), name)
+            if ends_local is not serializers.empty:
+                attrs['ends_at'] = timezones.to_instant(ends_local.date(), ends_local.time(), name) if ends_local else None
+        if self.instance is None and 'starts_at' not in attrs:
+            raise serializers.ValidationError({'starts_at': 'Bitte gib den Beginn an.'})
         start = attrs.get('starts_at', getattr(self.instance, 'starts_at', None))
         end = attrs.get('ends_at', getattr(self.instance, 'ends_at', None))
         if end and start and end < start:
             raise serializers.ValidationError({'ends_at': 'Das Ende darf nicht vor dem Beginn liegen.'})
+        return attrs
+
+
+BOOKING_REQUIRED = {
+    # Pflichtangaben je Art (docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 4.3)
+    TripBooking.Kind.STAY: ('title', 'end_date'),
+    TripBooking.Kind.FLIGHT: ('from_place', 'to_place', 'start_time'),
+    TripBooking.Kind.TRAIN: ('from_place', 'to_place', 'start_time'),
+    TripBooking.Kind.CAR_RENTAL: ('from_place', 'start_time', 'end_date', 'end_time'),
+    TripBooking.Kind.TRANSFER: ('from_place', 'to_place', 'start_time'),
+    TripBooking.Kind.ACTIVITY: ('title',),
+    TripBooking.Kind.OTHER: ('title',),
+}
+BOOKING_FIELD_LABELS = {
+    'title': 'Bitte gib einen Namen an.', 'end_date': 'Bitte gib das Ende an.', 'from_place': 'Bitte gib an, wo es losgeht.',
+    'to_place': 'Bitte gib das Ziel an.', 'start_time': 'Bitte gib die Uhrzeit an.', 'end_time': 'Bitte gib die Uhrzeit an.',
+}
+MAX_REFERENCE = 40
+
+
+class TripBookingSerializer(TripScopedSerializer):
+    """Buchung (Reisen V2 Stufe 2). Die Buchungsnummer kommt als `reference` (nur schreiben) und wird verschlüsselt;
+    gelesen wird nur `reference_hint` („K7••••“). Die ganze Nummer gibt `bookings/<id>/reference/` – nur der Person,
+    die sie eingetragen hat. Zeitpunkte (`starts_at`/`ends_at`) rechnet das Backend aus Ortszeit und Zone."""
+
+    reference = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=MAX_REFERENCE)
+    has_reference = serializers.SerializerMethodField()
+    # Check-in-Fristen als Ortszeit des Abflugs („YYYY-MM-DDTHH:MM“), Zeitpunkt rechnet das Backend (Stufe 3)
+    checkin_opens_local = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=16)
+    checkin_closes_local = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=16)
+    trip_title = serializers.CharField(source='trip.title', read_only=True)
+    mine = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TripBooking
+        fields = [
+            'id', 'trip', 'kind', 'title', 'status', 'provider', 'start_date', 'start_time', 'start_tz', 'end_date',
+            'end_time', 'end_tz', 'starts_at', 'ends_at', 'from_place', 'to_place', 'address', 'reference',
+            'reference_hint', 'has_reference', 'free_cancellation_until', 'cost_amount', 'cost_currency', 'note',
+            'visibility', 'mine', 'created_at', 'airline', 'flight_number', 'terminal', 'gate', 'cabin', 'seat',
+            'checkin_opens_at', 'checkin_closes_at', 'checkin_opens_local', 'checkin_closes_local', 'trip_title',
+        ]
+        read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'checkin_opens_at', 'checkin_closes_at']
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        zone = obj.start_tz or getattr(obj.trip, 'timezone', '')
+        for field in ('checkin_opens', 'checkin_closes'):
+            parts = timezones.local_parts(getattr(obj, f'{field}_at'), zone)
+            data[f'{field}_local'] = f'{parts[0]}T{parts[1]}' if parts else None
+        return data
+
+    @staticmethod
+    def _local(value: str | None, zone: str, field: str):
+        from datetime import datetime as _dt
+
+        if not value:
+            return None
+        try:
+            local = _dt.strptime(value, '%Y-%m-%dT%H:%M')
+        except ValueError:
+            raise serializers.ValidationError({field: 'Bitte Datum und Uhrzeit angeben.'})
+        return timezones.to_instant(local.date(), local.time(), zone)
+
+    def get_has_reference(self, obj) -> bool:
+        return bool(obj.reference_ciphertext)
+
+    def get_mine(self, obj) -> bool:
+        request = self.context.get('request')
+        return bool(request and obj.created_by_id == request.user.id)
+
+    def validate_start_tz(self, value):
+        if value and not timezones.is_valid(value):
+            raise serializers.ValidationError('Unbekannte Zeitzone.')
+        return value
+
+    validate_end_tz = validate_start_tz
+
+    def validate_cost_amount(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Der Betrag darf nicht negativ sein.')
+        return value
+
+    def validate(self, attrs):
+        current = lambda field: attrs.get(field, getattr(self.instance, field, None))  # noqa: E731
+        kind = current('kind')
+        errors = {}
+        for field in BOOKING_REQUIRED.get(kind, ()):
+            value = current(field)
+            if value in (None, ''):
+                errors[field] = BOOKING_FIELD_LABELS[field]
+        start_date, end_date = current('start_date'), current('end_date')
+        if start_date and end_date and end_date < start_date:
+            errors['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.'
+        if current('cost_amount') is not None and not current('cost_currency'):
+            errors['cost_currency'] = 'Bitte gib die Währung an.'
+        if errors:
+            raise serializers.ValidationError(errors)
+        trip = current('trip')
+        if kind == TripBooking.Kind.FLIGHT:
+            # Flughafen bekannt und keine Zone gewählt: Zone aus der Flughafenliste (Vorschlag; die Oberfläche zeigt sie)
+            if not current('start_tz') and (found := airports.lookup(current('from_place'))):
+                attrs['start_tz'] = found['tz']
+            if not current('end_tz') and (found := airports.lookup(current('to_place'))):
+                attrs['end_tz'] = found['tz']
+            for field in ('from_place', 'to_place'):
+                if field in attrs and len(attrs[field].strip()) == 3:
+                    attrs[field] = attrs[field].strip().upper()
+        start_tz = current('start_tz') or (trip.timezone if trip else '')
+        end_tz = current('end_tz') or start_tz
+        attrs['start_tz'], attrs['end_tz'] = start_tz, end_tz if end_date else ''
+        attrs['starts_at'] = timezones.to_instant(start_date, current('start_time'), start_tz)
+        if end_date:
+            starts, ends = attrs['starts_at'], timezones.to_instant(end_date, current('end_time'), end_tz)
+            if ends < starts and current('end_time') and current('start_time'):
+                raise serializers.ValidationError({'end_time': 'Das Ende liegt vor dem Beginn.'})
+            attrs['ends_at'] = ends
+        else:
+            attrs['ends_at'] = None
+        for field in ('checkin_opens', 'checkin_closes'):
+            if f'{field}_local' in attrs:
+                attrs[f'{field}_at'] = self._local(attrs.pop(f'{field}_local'), start_tz, f'{field}_local')
+        opens, closes = current('checkin_opens_at'), current('checkin_closes_at')
+        if opens and closes and closes < opens:
+            raise serializers.ValidationError({'checkin_closes_local': 'Der Check-in schließt nicht, bevor er öffnet.'})
+        request = self.context.get('request')
+        others = self.instance is not None and request is not None and self.instance.created_by_id != request.user.id
+        if others and ('reference' in attrs or ('visibility' in attrs and attrs['visibility'] != self.instance.visibility)):
+            raise serializers.ValidationError({'reference': 'Buchungsnummer und Sichtbarkeit ändert nur, wer die Buchung eingetragen hat.'})
+        if 'reference' in attrs:
+            raw = attrs.pop('reference').strip()
+            attrs['reference_ciphertext'] = boarding.encrypt(raw) if raw else ''
+            attrs['reference_hint'] = boarding.masked_pnr(raw) if raw else ''
         return attrs
 
 

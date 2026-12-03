@@ -1,7 +1,8 @@
 import { Component, computed, input, output } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { Trip, TripEvent } from '../data/travel-api.service';
-import { EVENT_KIND_META, eventIcon, eventTime, itinerary, localDay } from '../shared/travel-logic';
+import { Trip, TripBooking, TripEvent } from '../data/travel-api.service';
+import { EVENT_KIND_META, ItineraryEntry, eventIcon, itinerary, localDay } from '../shared/travel-logic';
+import { BOOKING_META } from '../shared/booking-logic';
 
 /**
  * Reise › Ablauf (12.11.2026): jeder Reisetag als Abschnitt, darin die Programmpunkte nach Uhrzeit – Zugfahrt,
@@ -18,23 +19,30 @@ import { EVENT_KIND_META, eventIcon, eventTime, itinerary, localDay } from '../s
 export class TripItinerary {
   readonly trip = input.required<Trip>();
   readonly events = input.required<TripEvent[]>();
+  /** Buchungen erscheinen abgeleitet (Check-in, Abflug …) – Quelle bleibt die Buchung (Reisen V2 Stufe 2). */
+  readonly bookings = input<TripBooking[]>([]);
   readonly canEdit = input(true);
   /** Neuer Programmpunkt, vorbelegt mit dem Tag („YYYY-MM-DD“), an dem man „Hinzufügen“ gewählt hat. */
   readonly add = output<string>();
   readonly edit = output<TripEvent>();
+  readonly editBooking = output<TripBooking>();
 
   readonly today = localDay(new Date());
   protected readonly kindMeta = EVENT_KIND_META;
-  protected readonly time = eventTime;
-  readonly days = computed(() => itinerary(this.trip(), this.events(), this.today));
-  readonly planned = computed(() => this.days().filter((d) => d.tripDay && d.events.length).length);
+  protected readonly bookingMeta = BOOKING_META;
+  readonly days = computed(() => itinerary(this.trip(), this.events(), this.today, this.bookings()));
+  readonly planned = computed(() => this.days().filter((d) => d.tripDay && d.entries.length).length);
+  readonly hasEntries = computed(() => this.days().some((d) => d.entries.length));
   readonly tripDayCount = computed(() => this.days().filter((d) => d.tripDay).length);
 
-  icon(event: TripEvent) {
-    return eventIcon(event.kind, this.trip().transport_type);
+  icon(entry: ItineraryEntry) {
+    return entry.moment ? entry.moment.icon : eventIcon(entry.kind, this.trip().transport_type);
   }
-  /** „Ort · Notiz“ – nur, was eingetragen ist. */
-  meta(event: TripEvent): string {
-    return [event.location, event.note].filter((v) => v?.trim()).join(' · ');
+  label(entry: ItineraryEntry): string {
+    return entry.moment ? `Buchung · ${this.bookingMeta[entry.moment.booking.kind].label}` : this.kindMeta[entry.kind].label;
+  }
+  open(entry: ItineraryEntry): void {
+    if (entry.event) this.edit.emit(entry.event);
+    else if (entry.moment) this.editBooking.emit(entry.moment.booking);
   }
 }

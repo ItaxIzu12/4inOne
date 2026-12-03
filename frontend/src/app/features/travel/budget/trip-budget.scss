@@ -140,8 +140,8 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--c, #8a93a3) 13%, var(--surface-card));
-  color: color-mix(in srgb, var(--c, #8a93a3) 75%, var(--text-primary));
+  background: color-mix(in srgb, var(--c) 13%, var(--surface-card));
+  color: color-mix(in srgb, var(--c) 75%, var(--text-primary));
 }
 .exp__icon app-icon {
   width: 18px;
@@ -269,10 +269,10 @@
   color: var(--c, var(--text-secondary));
 }
 .cat .bar > span {
-  background: var(--c, var(--blue));
+  background: var(--c, var(--travel-graphic));
 }
 .cat .bar--over > span {
-  background: #d6334f;
+  background: var(--error);
 }
 @media (max-width: 560px) {
   .kpis:not(.kpis--single) {

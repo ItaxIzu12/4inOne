@@ -12,7 +12,7 @@
 @if (!showSwitch()) {
   <!-- F3: weniger Bedienelemente über der Hauptzahl – andere Zeiträume nur auf Wunsch -->
   <button type="button" class="period-more" [attr.aria-expanded]="false" (click)="expand()">
-    <app-icon name="calendar" aria-hidden="true" />Anderer Zeitraum
+    <app-icon name="clock" aria-hidden="true" /><span class="ctl-label">Anderer Zeitraum</span>
   </button>
 }
 
@@ -119,7 +119,7 @@
                 <li>
                   <span class="tops__name"><span class="dot" [style.background]="c.color" aria-hidden="true"></span>{{ c.name }}</span>
                   <b class="num">{{ money(c.amount) }}</b>
-                  <span class="tops__bar" aria-hidden="true"><span [style.width.%]="c.pct" [style.background]="c.color"></span></span>
+                  <span data-finance-chart class="tops__bar" aria-hidden="true"><span [style.width.%]="c.pct" [style.background]="c.color"></span></span>
                 </li>
               }
             </ul>

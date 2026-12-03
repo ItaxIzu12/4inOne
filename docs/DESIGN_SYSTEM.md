@@ -33,9 +33,9 @@ Dunkelwerte und alle weiteren Rollen (Deaktiviert, Fokus, Zustände, Ebenen, Bew
   `npm run check:brand`) – nur Logo, Farbpunkte, Dekor, nie Text (2,2–4,4:1 auf Weiß).
 - Bereiche — **Akzente, keine Flächenfüller** (Symbol, kleiner Aktiv-Indikator, kleine Statusinfo), abgedunkelt aus
   den Logo-Farben: Finanzen `--finance-accent #0e7957` · Haushalt `--household-accent #955e28` · Organisation
-  `--organization-accent #6a59cc` · Reisen `--travel-accent #197390` (≥ 4,5:1 auf Weiß, Ivory und Papier; `--*-fill`
-  gleich, weißer Text darauf ≥ 5,3:1); je `--*-soft` als helle Fläche (`#e3f4ee` · `#fef3e8` · `#efecfc` · `#e4f3f7`,
-  Akzent darauf ≥ 4,6:1). Dunkelmodus: `#5cc79c` · `#f2a35c` · `#a99bf2` · `#6cc3e0` (≥ 6,3:1 auf den Karten).
+  `--organization-accent #6a59cc` · Reisen `--travel-accent #126f9c` (seit 30.11.2026 Travel Editorial; ≥ 4,5:1 auf Weiß, Ivory und Papier; `--*-fill`
+  gleich, weißer Text darauf ≥ 5,3:1); je `--*-soft` als helle Fläche (`#e3f4ee` · `#fef3e8` · `#efecfc` · `#e8f5fc`,
+  Akzent darauf ≥ 4,6:1). Dunkelmodus: `#5cc79c` · `#f2a35c` · `#a99bf2` · `#6cc0ea` (≥ 6,3:1 auf den Karten).
 - Status überall gleich: `--success #1e7a4d`, `--warning #8a5a00`, `--error #b3261e` (= `--danger`), `--info #245fb0`,
   je mit `--*-soft`. Status nie nur über Farbe (immer Text dazu). Badges sparsam, nur für echten Status.
 
@@ -209,7 +209,9 @@ Reiter `features/finance/contracts/finance-contracts-tab.*` aus den Daten-Bauste
 `app-select`, `app-date-picker`, `app-modal`). Eine Zahl je Ansicht (Fixkosten pro Monat), Normalisierung als ruhige
 Zweitzeile, Zahlungen eines Vertrags auf `--surface-sunken` abgesetzt statt als Karte in der Karte; übersprungene und
 stornierte Zahlungen grau und durchgestrichen, immer mit Statuswort. Am Handy alles einspaltig, Knöpfe der Zahlungen
-in voller Breite unter der Zeile; ohne Querscrollen ab 320 px (`e2e/finance-contracts.spec.ts`). Keine neuen Tokens.
+in voller Breite unter der Zeile; ohne Querscrollen ab 320 px (`e2e/finance-contracts.spec.ts`).
+„Vertrag hinzufügen“ ist die Hauptaktion im Seitenkopf und auf dem Handy der schwebende Knopf. `app-scope-note`
+zeigt die Sichtbarkeit je Vertrag und direkt vor dem Speichern. Keine neuen Tokens.
 
 ### Finanzen › Budgets mit eigenem Zeitraum (28.11.2026)
 
@@ -217,7 +219,10 @@ in voller Breite unter der Zeile; ohne Querscrollen ab 320 px (`e2e/finance-cont
 `app-state-block`, `app-segmented` und den Formular-Bausteinen. Verlaufskurve selbst gezeichnet (SVG, keine
 Diagramm-Bibliothek, wie `app-spend-curve`): Linie in `--area-fill`, Tempo gestrichelt in `--text-secondary`, Punkt
 für heute als HTML (bleibt rund); Bedeutung immer zusätzlich als Satz („… unter dem gleichmäßigen Tempo“). Kategorie-
-Chips 44 px als Pille mit Farbpunkt, gewählt mit Rand in Tinte, Fläche `--surface-pressed` und 600. Keine neuen Tokens.
+Chips 44 px als Pille mit Farbpunkt, gewählt mit Rand in Tinte, Fläche `--surface-pressed` und 600.
+Die Segmentfelder in Finanzdialogen zeigen die aktuelle Auswahl mit Bereichsfarbe und Haken. Beim Verlassen
+einer Reisezuordnung werden vorausgefüllte Angaben durch eigene Eingaben oder die Ausgangswerte ersetzt.
+Keine neuen Tokens.
 
 ### Finanzen › Sparbuch (29.11.2026)
 
@@ -225,6 +230,8 @@ Chips 44 px als Pille mit Farbpunkt, gewählt mit Rand in Tinte, Fläche `--surf
 `app-segmented`, `app-state-block` und den Formular-Bausteinen. Eigene Karte statt Knöpfen in den Ziel-Karten (die
 sind selbst Knöpfe — keine verschachtelten Bedienelemente). Tatsächlich Gespartes, geplante und benötigte Rate stehen
 nebeneinander und sind in Worten eingeordnet; keine Bank- oder Kontooptik. Archiv als `<details>` (44 px Zeile).
+„Sparrate bearbeiten“ führt zum Ziel-Editor. Eine neue Monatsrate wählt standardmäßig „Bis auf Weiteres“.
+„Stand korrigieren“ füllt den aktuellen Sparstand vor und bucht nur die Differenz zum neuen Stand.
 Keine neuen Tokens.
 
 ### Finanzen › Übersicht V1 (29.11.2026)
@@ -233,9 +240,8 @@ Keine neuen Tokens.
 Budgetwarnungen) aus den Daten-Bausteinen. Das „Bento“ des Auftrags ist hier ein **Raster mit fester Lesereihenfolge
 und echtem Inhalt** (Kopfkarte → Monat in Zahlen | Entwicklung → Transaktionen | Anstehendes, Budgets, Sparziele) —
 keine beliebige Kachelwand (AGENTS § 6). Jede Kennzahl steht genau einmal: Einnahmen/Ausgaben/Gespart in der
-Kopfkarte, Überschuss/Sparquote/Reserviertes/Unverplantes in „Monat in Zahlen“. Das Säulendiagramm beantwortet eine
-Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden“ ersetzt Beträge durch „••• €“ statt sie
-zu verwischen (Bildschirmleser lesen sonst weiter vor). Ausbau 29.11.2026: Raster `.ov-grid` mit `grid-template-areas`
+Kopfkarte, Überschuss, Sparquote, Reserviertes und „Vom Einkommen nach Planung übrig“ in „Monat in Zahlen“. Das Säulendiagramm beantwortet eine
+Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden“ maskiert Geldbeträge und blendet Finanzkurven, Säulen und Fortschrittsbalken samt ihren Diagrammbeschreibungen aus. Die Monatsnavigation bleibt bedienbar. Ausbau 29.11.2026: Raster `.ov-grid` mit `grid-template-areas`
 (3/2/1 Spalten), Karten reagieren mit Container-Queries auf ihre eigene Breite statt auf das Fenster. Keine neuen Tokens.
 
 ### Referenz und Migrationsstand
@@ -567,8 +573,9 @@ zu verwischen (Bildschirmleser lesen sonst weiter vor). Ausbau 29.11.2026: Raste
   Monat ohne Budget und ohne Daten ersetzt sie Kopfkarte, Kurve und leere Karten (keine Wand aus Nullen, kein zweiter
   Startknopf). (2) Unter der großen Zahl aufklappbar „Wie entsteht diese Zahl?“ (`details.calc`): Monatsbudget −
   ausgegeben − Geplant − Sparbeiträge = Noch verfügbar. (3) Begriffe erklärt, wo sie stehen: `shared/ui/term-hint`
-  (`app-term-hint`, (i) 18 px, Klickfläche 44 px, Toggletip statt Hover, Blase Tinte/weiß, bleibt per Messung 16 px im
-  Bild, Escape/Klick daneben schließt, Text als Statusmeldung) bei Geplant, Sparbeiträge (Übersicht + Budgets) und
+  (`app-term-hint`, (i) 18 px, Klickfläche 44 px, Öffnen per Klick oder Tastatur. Hover und aktiver Zustand heben
+  das Symbol hervor. Blase mit `--surface-elevated`, `--text-primary` und `--border-control` in beiden Modi,
+  bleibt per Messung 16 px im Bild, Escape/Klick daneben schließt, Text als Statusmeldung) bei Geplant, Sparbeiträge (Übersicht + Budgets) und
   Fixkosten; unter „Geplant“ in Transaktionen ein Erklärsatz über der Liste.
   **Monatsrückblick und Fixkosten (29.10.2026):** (4) In den ersten sieben Tagen des laufenden Monats (nicht bei
   sichtbarer Startliste) steht oben in der Übersicht `section.review` „Dein {Vormonat} im Rückblick“: Zeile mit
@@ -1136,6 +1143,52 @@ Prioritize:
 - minimal decoration;
 - green as accent rather than full-page theme.
 
+
+**Stufe 1 umgesetzt (29.11.2026):** Steuerzeile der Übersicht (Monat, `ov-privacy`, `period-more`) als eine Zeile;
+Knöpfe am Handy symbolisch mit `.ctl-label` (visuell verborgen). Die Datumszeile in der Übersicht schrumpft nie unter
+ihre Inhaltsbreite (`min-width: max-content`, Monat mindestens 164 px), sonst rutschen die Knöpfe um.
+
+### Finance Evergreen (freigegeben 29.11.2026, Umsetzung Stufe 2)
+
+Freigegeben mit E1–E5 (`docs/FRONTEND_REFINEMENT_PLAN.md` § 1, `docs/BRAND_IDENTITY.md` § 12). Für den
+**Dunkelmodus des Finanz-Inhalts** gilt statt „green as accent rather than full-page theme“: grünstichige Flächen nach
+der Tabelle unten (Ausnahme in `docs/SECTION_IDENTITY.md`). Hell bleibt Grün Akzent. Werte aus der Referenz gemessen
+(`docs/FRONTEND_DESIGN_AUDIT.md` § 2), flach: keine Verläufe, kein Glas, kein Leuchten.
+
+| Token (Bereich, nur `[data-area='finance']`, dunkel) | Wert | Einsatz | Kontrast |
+|---|---|---|---|
+| `--finance-canvas` | `#0B180D` | Grund des Finanz-Inhalts | — |
+| `--finance-raised` | `#132515` | Blatt, Steuerflächen, Umschalter-Spur | — |
+| `--finance-surface` | `#030804` | Zeilen- und Feldkarten | Titel `#FEFFFD` 20,1 : 1 |
+| `--finance-chip` | `#163018` | Chips, Symbol-Kacheln | Label `#C3D0C6` 8,9 : 1 |
+| `--finance-line` | `rgba(193,214,195,.12)` | Haarlinie an Karten | dekorativ |
+| `--finance-edge` | `rgba(255,255,255,.06)` | helle Oberkante (`inset 0 1px 0`) statt Schatten | dekorativ |
+| `--finance-mint` (= `--finance-accent` dunkel) | `#7FFE8B` | Hauptaktion, aktive Wahl, Kopfkarte, positive Beträge | auf Karte 15,8 : 1 |
+| `--finance-mint-soft` | `#8BF094` | aktive Pille | — |
+| `--finance-on-mint` | `#04210B` | Schrift auf Mint | 13,4 : 1 |
+| `--finance-text-2` | `#C1D6C3` | Sekundärtext | 13,1 : 1 |
+| `--finance-muted` | `#8FA593` | Meta | 7,1 : 1 |
+| `--finance-negative` | `#FF6B78` | Ausgaben-Hinweise (nie allein) | 7,3 : 1 (gemessenes `#D72D47`: 4,19 : 1, zu wenig) |
+
+Hellmodus: Struktur gleich (gefüllte Kopfkarte, Pillen, Zeilenkarten), Text-Akzent bleibt `#0E7957` (5,4 : 1),
+Mint nur als Fläche mit Schrift `#04210B`, nie als Text (1,28 : 1 auf Weiß). Radien bleiben 8 · 12 · 16.
+Richtungsblatt: `docs/audits/finanzen-frontend-2026-11-29/richtung-evergreen-iphone.jpg`.
+
+**Aktueller Stand (29.11.2026):** Die vorstehende Tabelle dokumentiert die ursprüngliche Freigabe.
+Die Finanz-Komponententokens verwenden im Dunkelmodus den bestehenden Textakzent `--lk-finance-ink-dark`
+für Aktionen, Links und Fortschritt. Die Kopfkarte nutzt einen Verlauf innerhalb der dunklen Waldgrünflächen
+mit heller Schrift, einer feinen Oberkante und neutralem Schatten. Inhaltskarten verwenden die gehobene
+Evergreen-Fläche, neutralen Schatten und 20 px Radius. Die Kopfkarte hat 24 px Radius. Im Hellmodus bleibt
+die Kopfkarte flach getönt. Die Radien gelten in beiden Modi.
+
+Der Finanz-Reiterkopf steht auf der Bereichsfläche. Titel und Hauptaktion folgen der Ansicht. Auf kleinen Bildschirmen
+bilden der Titel und fünf sichtbare Textreiter eine kompakte Navigation. Die Hauptaktion bleibt am unteren Rand
+erreichbar. Eine Fläche und eine Unterkante kennzeichnen den gewählten Reiter. Finanzdialoge verwenden
+für Text, Eingabefelder und Aktionen die lokalen semantischen Tokens. Fußaktionen „Abbrechen“ und „Speichern“
+zeigen Kreuz und Haken aus der gemeinsamen Symbolfamilie. In Dialogen mit eigenem Formular projiziert
+`app-modal` den Titel über `modalHeading` oberhalb des Scrollbereichs. Titel und Schließen-Kreuz
+bleiben beim Scrollen sichtbar.
+
 ## Haushalt
 
 Can feel warm and friendly, but tasks/information stay primary.
@@ -1172,6 +1225,10 @@ Active navigation:
 - domain accent and/or light domain background.
 
 Do not rely only on color; preserve text/shape/state cues.
+
+- **Tablet-Symbolleiste (E4, 29.11.2026):** 761–1100 px zeigt die Seitenleiste nur Symbole (80 px Spalte, Ziele
+  52 px), das Logo als Bildmarke (`<app-brand layout="symbol">`), die Namen stecken in `.nav-label` (für
+  Screenreader) und `title` (Tooltip). Ab 1101 px volle Seitenleiste, bis 760 px untere Navigation unverändert.
 
 ## Profile menu
 
@@ -1571,7 +1628,8 @@ Handy zwei). Darunter Tagesliste und die einzelne Kontextkarte. Dadurch bleiben 
 
 - **Dritte Runde (22.11.2026):**
   - Dunkelmodus: `shared/styles/theme-dark.css` (in `angular.json › styles`), `core/theme/theme.service.ts` (`ThemeService`, Wahl in
-    `localStorage › 4io-darstellung`, `data-theme` an `<html>`, Routen mit `data.theme = 'light'` bleiben hell),
+    `localStorage › 4io-darstellung`, `data-theme` an `<html>`, Routen mit `data.theme = 'light'` bleiben hell.
+    Seit 29.11.2026 ist Dunkel der Standard ohne gespeicherte Wahl. Alle drei Optionen werden explizit gespeichert),
     Einstellungen-Gruppe `#darstellung` (`.settings-theme`, `.settings-theme__option`). Neue Tokens: `--text-link`,
     `--text-link-hover`, `--chart-red|blue|amber|green` (+ `-soft`), `--chart-track`; `:root { color-scheme: light }` als
     Grundlage für `light-dark()`. Bereiche: `--accent` = `--*-fill` (Flächen), `--text-link` = `--*-accent` (Text).
@@ -1613,3 +1671,156 @@ Handy zwei). Darunter Tagesliste und die einzelne Kontextkarte. Dadurch bleiben 
   min-width: max-content` (nie überlappen), Kurzform über `.tab-label--short`, gewählter Reiter wird per
   `afterNextRender` in die Leiste gescrollt. `app-status-label` bricht nie um (`white-space: nowrap`). Umschalter mit
   `aria-pressed` behalten ihren Namen. Bericht und Screenshots: `docs/audits/FINANZEN_V1_UX_AUDIT_2026-11-29.md`.
+
+### Finanzen im Alltag (29.11.2026)
+
+Die Monatsübersicht beginnt mit dem Budgetrest, der nächsten anstehenden Zahlung und maximal drei Buchungen.
+Monatskennzahlen und Diagramme folgen danach. In der Budgetkarte stehen Einnahmen, Ausgaben und Sparen
+in einer gemeinsamen Zeile. Buchungen und Verträge erhalten feine Trennlinien. Der Bereich nutzt weiterhin
+die Evergreen-Flächen und denselben Akzent in Navigation und Aktionen. Transaktionen und Verträge beginnen mit
+Suche und Liste. Sprunglinks fokussieren die Budgetabschnitte. Jede Sparzielkarte besitzt eine eigene Aktion,
+die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
+
+## Reisen V2 Stufe 0: Kontrast und Tokens (30.11.2026)
+
+- **Kontrastfehler behoben:** Hauptknöpfe der Reise-Reiter (`shared/trip-common.scss` `.primary`, Schnell-Eingabe in
+  Planung und Packliste) lagen auf `--travel-accent` (Textfarbe, im Dunkelmodus `#6cc3e0`) mit weißer Schrift, Kontrast
+  1,99:1. Jetzt liegen sie auf `--travel-fill` mit `--travel-on`: 5,84:1 im Dunkelmodus (gemessen), hell unverändert.
+- **Keine festen Farbwerte mehr in `features/travel`:** rund 120 Hex-, `light-dark()`- und `rgb()`-Werte durch
+  semantische Tokens ersetzt (`--success(-soft)`, `--warning(-soft)`, `--info(-soft)`, `--error`, `--border-subtle/
+  -default/-strong/-disabled`, `--surface-sunken/-disabled`, `--chart-track`, `--text-secondary/-disabled/-link`,
+  `--travel-soft/-fill/-on`, `--shadow-subtle/-raised`, neu `--travel-fill-hover/-deep/-deeper`, `docs/DESIGN_TOKENS.md`).
+  Budgetkategorien (`BUDGET_COLOR`) zeigen auf Tokens: Unterkunft `--travel-fill`, Transport `--chart-blue`, Essen
+  `--chart-amber`, Aktivitäten `--chart-green`, Shopping `--organization-accent` (nicht Rot – Rot heißt „über Budget“),
+  Sonstiges `--text-secondary`, Reserve `--border-strong`; damit haben sie erstmals Dunkelvarianten.
+- **Bewusste Ausnahmen:** Codefläche der Bordkarte reines Weiß/Schwarz in beiden Modi (Scanner am Gate), Masken
+  (`mask: radial-gradient(… #000 …)`) sind Alpha, keine Farbe.
+- Die Travel-Farbwelt (Primary `#126F9C`, Accent `#249BD1`, Flächen, `docs/SECTION_IDENTITY.md` › Travel Editorial)
+  ist freigegeben, aber noch **nicht** umgesetzt (Stufe 1). Optisch ändern sich in Stufe 0 nur Nuancen: einige
+  Blautöne aus der Zeit vor den Tokens werden zu Bereichs-Tönung bzw. neutralen Rändern.
+
+## Reisen V2 Stufe 1: Travel Editorial und Vorbereitung (30.11.2026)
+
+- **Farbwelt (E1):** Reise-Primitiven Primary `#126F9C` (Text, Knöpfe, Navigation), Soft Sky `#E8F5FC`, neu Accent
+  `#249BD1` als `--travel-graphic` für Balken und Fortschrittsringe (nie Text). Dunkel: Ink `#6CC0EA`, Fill `#126F9C`,
+  Tönung `#163040`. Das blaue Logo-Element (`#2197BE`) bleibt. Werte und Kontraste: `docs/DESIGN_TOKENS.md`. Landing,
+  Tile-Footer, Verbindungshinweise und Animated Beam nutzen den neuen Primary-Wert.
+- **Bereichsflächen (E2):** `<app-travel-editorial-theme />` (ungekapselt, nur `.reisen-page` und die Reise-Dialoge,
+  Muster Finance Evergreen) setzt im Reise-Inhalt Cloud als Grund, weiße Karten, Reise-Tinte als Text, Haarlinien
+  `#DFE7ED`, kühle Spuren (`--surface-pressed` = Border-Fläche, Hover/eingelassen = Cloud) und einen zweischichtigen
+  Kartenschatten (`--travel-card-shadow`, in `shared/trip-common.scss` `.card`). Dunkel: Ozean-Flächen
+  `#0C1A24`/`#10222F`/`#163040`, Text `#E7EFF5`/`#A9BCCB`. Shell, Navigation, Schriften, Fokus und Feldränder bleiben
+  global.
+- **Bordkarte in Deep Ocean:** `app-trip-pass`, Live-Bordkarte im Reise-Dialog und Vollbild-Bordkarte nutzen in Reisen
+  `--travel-hero-bg` (`#12394E`, Weiß 12,2:1), Abriss `--travel-hero-deep`; außerhalb von Reisen (Startseite) bleibt die
+  Reise-Füllfarbe.
+- **Reiter „Vorbereitung“:** vier Reiter statt fünf (Übersicht · Ablauf · Vorbereitung · Budget). Darin
+  `app-segmented` „Aufgaben | Packliste“ (`.prep-switch`); die Ansichten und Adressen `?tab=planung|packliste`
+  bleiben, `?tab=vorbereitung` öffnet die Aufgaben. Pfeiltasten wandern über die vier Reiter.
+- Fotos (E3) kommen mit den Titelbildern (Stufe 2+); bis dahin keine Bildflächen.
+
+## Reisen V2 Stufe 2: Buchungen und Ortszeit (01.12.2026)
+
+- **Reiter „Buchungen“** (`features/travel/bookings/trip-bookings.*`): Karte mit Kopf „Buchungen“ + Hauptaktion
+  „+ Buchung“; Gruppen je Art als kleine Großbuchstaben-Überschrift mit Symbol (bed, travel, train, car, bus, ticket,
+  map-pin); jede Buchung als Zeile mit Haarlinie: Titel (bei Fahrten „FRA → HND“), `status`-Pille (Geplant grau,
+  Gebucht blau, Bestätigt grün, Storniert rot + durchgestrichen), „Nur ich“ mit Schloss, Tag und Spanne in Ortszeit
+  („13:25 – 08:10 GMT+9 +1“), Anbieter · Adresse · Kosten, Buchungsnummer gekürzt in Tabellenziffern mit Link
+  „Anzeigen/Verbergen“, Lücken in `--warning` mit info-Symbol. Bisherige Unterkunft als gestrichelte Zeile mit
+  „In Buchung umwandeln“ (am Handy darunter, volle Breite).
+- **Buchungsdialog** (`bookings/booking-editor.*`): Art als Chips (wie Programmpunkt), danach nur die Felder dieser
+  Art; Zeitzonen über `app-select` mit allen IANA-Zonen („Asia/Tokyo · GMT+9“, Gerätezone zuerst); Zeilen am Handy
+  untereinander. Buchungsnummer ohne Anzeige des gespeicherten Werts (nur Kürzel im Hinweis).
+- **Ablauf:** abgeleitete Einträge tragen die Marke „Buchung“ (`--travel-soft` / `--text-link`, Pille, nur Zusatz zum
+  Text); Uhrzeiten anderer Zonen mit Kürzel.
+- Reise-Dialog: „Zeitzone am Ziel“ unter „Wohin?“; Programmpunkt-Dialog zeigt „Ortszeit …“ als Hinweis am Tag.
+- Travel-Editorial-Flächen gelten jetzt für alle Dialoge in Reisen (Selektor `app-reisen app-modal-form`).
+
+## Reisen V2 Stufe 3: Flugkarte, Flugseite, Untermenü (01.12.2026)
+
+- **Flugkarte** (`features/travel/shared/flight-card/`): Karte mit Haarlinie und Travel-Schatten; oben Kleinzeile
+  „HINFLUG · XY 1234 · BEISPIEL-AIRLINE“ (Großbuchstaben, sekundär), Status-Pille, „Nur ich“; groß die Strecke
+  „DUS ··· ✈ ··· VRN“ (Display-Schrift 28–36 px, gestrichelte Linie in `--border-strong`, Flugzeug-Symbol in
+  `--text-link` auf Kartenfläche – kein 3D, keine Illustration); Tag und Spanne in Ortszeit; Faktenzeile Terminal ·
+  Gate · Sitz · Klasse (fehlend kursiv „fehlt“/„folgt“ in Sekundärfarbe); Fuß mit Check-in-Zeile (offen in
+  `--success`, ohne Eintrag der Hinweis „Check-in-Frist nicht hinterlegt – … bitte bei der Airline prüfen“) und
+  Knopf „Bordkarte“ (Füllfläche, 44 px).
+- **Seite „Flüge & Bordkarten“**: Seitentitel mit Unterzeile, Untermenü, „Deine Flüge“ mit „+ Flug erfassen“, Reise-
+  Auswahl (`app-select`), Flugkarten, darunter die Bordkarten-Karte, „Flugarchiv“ als aufklappbare Karte (`details`)
+  mit Jahresgruppen.
+- **Untermenü Reisen**: Seitenleiste ≥ 1101 px eingerückt (16-px-Symbole, 36 px hoch, linke Haarlinie), sonst
+  Reiterleiste `app-travel-subnav` (Spur `--surface-pressed`, aktive Seite weiß mit leichtem Schatten, 40 px,
+  waagerecht scrollbar). Bisher nur Reisen; das Muster ist für andere Bereiche wiederverwendbar.
+- **Bordkarte ohne Flug**: leise Fläche (`--travel-soft`) mit Frage „Als Flug übernehmen?“, Hauptknopf und Link
+  „Nicht jetzt“.
+
+## Reisen V2 Stufe 4: Dokumente und Vorlagen (02.12.2026)
+
+- **Dokumentliste** (`features/travel/shared/document-list/`): Zeilen mit Symbol-Kachel (40 px, `--travel-soft`), Name,
+  Art (eigene Bezeichnung zuerst), Gültigkeit in Worten (rot = abgelaufen/vor Reiseende, bernstein = bald/3-Monats-
+  Hinweis, sonst sekundär), Sichtbarkeit („Nur ich“ mit Schloss, „Für Mitreisende“, „Von Mitreisenden geteilt“), Knopf
+  „Öffnen“ (Schloss-Symbol bei verschlüsselten Scans) und Bearbeiten nur bei eigenen.
+- **Dokumentdialog** (`shared/document-editor/`): Art als Chips, Name, eigene Bezeichnung, Reise (auf der Seite), „Gültig
+  bis“, Ausstellerland bei Ausweis/Visum, gestrichelte Dateiauswahl „PDF oder Foto wählen“; bei Ausweis/Visum der
+  Schloss-Hinweis „Für die Erinnerung genügen Name und Ablaufdatum – ein Scan ist nicht nötig …“; „Wer sieht das
+  Dokument?“ nur, wo Teilen erlaubt ist.
+- **Eigene Vorlagen** (`shared/template-menu.ts`): Link „Eigene Vorlagen“ öffnet eine Fläche mit der Liste und „Aktuelle
+  Liste als Vorlage speichern“ (Feld + Knopf); anwenden über den Vorschlagsdialog mit Kopf „Vorlage „…““.
+- **Seite „Dokumente & Checklisten“**: „Bitte prüfen“ zuerst, dann reiseunabhängig und je Reise, Speicherbalken, Karte
+  „Eigene Vorlagen“ (umbenennen inline, löschen in Fehlerfarbe).
+- **Reiterleiste am Handy:** sechs Reiter füllen die Breite, wo sie passen, sonst wischbar (`min-width: max-content`
+  statt Stauchen); der aktive Reiter scrollt beim Öffnen ins Bild.
+
+## Reisen V2 Stufe 5: Entdecken (02.12.2026)
+
+- **Ideenkarte** (`features/travel/discover/`): Bildfläche 16:10 – eigenes Foto (`object-fit: cover`) oder ruhige Fläche
+  in `--travel-hero-bg` (Deep Ocean) mit Art-Symbol und Ort/Titel in Display-Schrift, unten links; darunter Kleinzeile
+  „REISEZIEL · NATUR“, Titel, Ort/Land und „Wann passt es?“ mit Symbol, Notiz (3 Zeilen), Link als Host mit
+  Extern-Symbol, „In Reise „…““ in Linkfarbe, Aktion „Reise daraus planen“ bzw. „In Reise übernehmen“ (Tönungsfläche)
+  und Bearbeiten. Raster `auto-fill, minmax(260px, 1fr)`, am Handy zwei Spalten. Keine Stock-/KI-Bilder (E3).
+- Filter als `app-segmented` (Alle · Natur · Städte · Kultur · Erholung · In Reisen).
+- Ideen-Dialog: Art- und Kategorie-Chips, Ort | Land, eigene Kategorie, „Wann passt es?“, Link mit Hinweis „Wird nur
+  gespeichert – Lumiknot ruft die Seite nicht ab“, Notiz, gestrichelte Fotoauswahl mit Datenschutz-Satz.
+- Übernahme-Dialog: Satz, was entsteht („als Programmpunkt im Ablauf“ / „als geplante Unterkunft …“), Reise, Tag |
+  Uhrzeit; Bestätigung mit „Übernehmen“.
+
+## Reisen V2 Stufe 6: Übersicht und „Unterwegs“ im Haushalt (02.12.2026)
+
+- **Reisen › Übersicht** (`features/travel/home/`): eine Spalte, Abstand 16 px. Oben die bestehende Bordkarte
+  (`app-trip-pass`, Deep Ocean) der Fokus-Reise; ohne Reise eine weiße Karte mit Reise-Symbol, Satz und den Knöpfen
+  „Reise erstellen“ (primär) und „Entdecken“. Darunter Zeilenkarten im Muster von Haushalt › Demnächst: 40-px-Kachel
+  (Radius md), fetter Titel, kleine Zeile, Pfeil rechts, mindestens 56 px hoch, Haarlinie dazwischen. In „Braucht deine
+  Aufmerksamkeit“ ist die Kachel gelb (`--warning-soft`/`--warning`) bzw. rot (`--error-soft`/`--error`), sonst in der
+  Reisefarbe (`--travel-soft`). „Vorbereitung“ | „Budget & Sparen“ nebeneinander ab 861 px: Zeilen mit Label, Wert rechts
+  und 6-px-Balken (fertig grün, über Budget rot); in „Budget & Sparen“ zwei Blöcke mit Kleinüberschrift in Versalien
+  („REISEBUDGET“, „GESPART“), Betrag in Abschnittsgröße. Flüge als `app-flight-card` mit Reisename. Schnellzugriff: vier
+  48-px-Kacheln mit Rand und Symbol in Reisefarbe, am Handy (≤ 760 px) drei gestapelte Kacheln, „Reise erstellen“
+  übernimmt dort der schwebende Knopf.
+- **Untermenü Reisen**: neu „Übersicht“ (Haus-Symbol) vorn, „Meine Reisen“ zeigt auf `/reisen/meine-reisen`.
+- **Haushalt › Heute › Unterwegs**: nur wenn jemand seine Abwesenheit teilt; volle Breite zwischen „Heute fällig“ und
+  „Demnächst | Einkauf“ (Handy untereinander). Zeilen wie „Demnächst“ (nicht klickbar): Reise-Symbol, Name (bei sich
+  selbst „(Du)“), darunter „Gerade unterwegs“ / „Letzter Reisetag“ / „Ab morgen“ / „In 12 Tagen“, rechts der Zeitraum
+  („14.–16. Dez.“). Kein Reiseziel.
+
+## Reisen V2 Stufe 7: Offline-Kopie und Feinschliff (03.12.2026)
+
+- **Karte „Offline auf diesem Gerät“** (`shared/offline/trip-offline-card`, in der Reise-Übersicht vor „Gehört zu
+  dieser Reise“): Raster 40 px Kachel (`--travel-soft`, Download-Symbol) | Text | Knopf. Text: Titel in
+  Abschnittsgröße, darunter Erklärung bzw. „Offline-Stand von heute, 08:12 · …“ (`role="status"`), Fehler mit
+  `role="alert"`. Knopf „Offline verfügbar machen“ primär (während des Speicherns „Wird gespeichert …“), danach
+  „Offline-Kopie entfernen“ sekundär. ≤ 640 px steht der Knopf in voller Breite unter dem Text. Ohne Konto/IndexedDB
+  rendert die Karte nichts (kein Leerabstand).
+- **Umschalter „Offline“ in der Dokumentliste**: 44 px hoch, Rand `--border-subtle`, Download-Symbol; eingeschaltet
+  Fläche `--travel-soft`, Rand `--travel-accent`, Haken-Symbol, `aria-pressed="true"`. Bei Ausweis/Visum zuerst eine
+  Hinweis-Fläche (`--surface-recessed`, Radius md) unter dem Eintrag mit „Trotzdem offline speichern“ (primär) und
+  „Abbrechen“ (sekundär).
+- **`/offline` › Reisen** (`shared/offline/offline-trips`): Karten wie die übrigen Offline-Karten (Radius 20 px). Kicker
+  mit Reise-Symbol in `--travel-graphic`, Titel 22 px, Zeitraum · Ziel, Stand-Zeile auf `--travel-soft` (fett,
+  Meta-Größe), „Unterkunft“ mit Adresse und Knopf „Kopieren“ (44 px, Haken nach Erfolg), „Ablauf“ als `details`
+  (bei einer Reise offen): Tageskopf fett mit kleiner Zusatzzeile, Einträge mit fester Zeitspalte (Ziffern tabellarisch,
+  nicht umbrechend). „Deine Dokumente“: Zeilen ≥ 56 px mit Art-Symbol, Titel, Art · Reise · Größe, Pfeil.
+- **Gemeinsame Knöpfe**: `.secondary` (44 px, `--travel-soft`, Rand `--border-subtle`, Text `--text-link-hover`) steht
+  jetzt auch in `shared/trip-common.scss` neben `.primary`; beide gedimmt bei `disabled`.
+- **Umbruch bei 320 px**: Bordkarten-Zeilen (`.bp__text small`) und Dokumentnamen/-zeilen dürfen überall umbrechen
+  (`overflow-wrap: anywhere`).
+

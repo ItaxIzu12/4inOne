@@ -1,0 +1,167 @@
+// Reise › Buchungen (Reisen V2 Stufe 2). Karten und Status aus ../shared/trip-common.scss.
+.bk-intro {
+  margin: 4px 0 0;
+}
+.bk-legacy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-md);
+}
+.bk-legacy > app-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--text-link);
+}
+.bk-legacy p {
+  display: grid;
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .bk-legacy .secondary {
+    flex: 1 1 100%;
+  }
+}
+.bk-legacy small {
+  color: var(--text-secondary);
+}
+.bk-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.bk-group app-icon {
+  width: 16px;
+  height: 16px;
+}
+.bk-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bk {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+}
+.bk.is-cancelled .bk__title {
+  text-decoration: line-through;
+}
+.bk__main {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.bk__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bk__title {
+  font-size: var(--fs-body);
+}
+.bk__private {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.bk__private app-icon {
+  width: 14px;
+  height: 14px;
+}
+.bk__when,
+.bk__meta,
+.bk__ref,
+.bk__gaps {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.bk__when {
+  color: var(--text-primary);
+}
+.bk__code {
+  margin: 0 6px;
+  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.bk__gaps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warning);
+}
+.bk__gaps app-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.field-error {
+  margin: 0 0 12px;
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+}
+// wie in den anderen Reitern (dort je eigene Kopie; Zusammenführen in shared/trip-common.scss ist ein eigener Schritt)
+.icon-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--surface-hover);
+}
+.icon-btn app-icon {
+  width: 18px;
+  height: 18px;
+}
+.secondary {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--travel-soft);
+  color: var(--text-link-hover);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.secondary:hover {
+  border-color: var(--border-default);
+}

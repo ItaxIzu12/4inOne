@@ -17,13 +17,16 @@ export interface SegmentOption<T extends string = string> {
   standalone: true,
   imports: [AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'radiogroup', '[attr.aria-label]': 'label()', '[class.is-full]': 'fullWidth()', '(keydown)': 'onKeydown($event)' },
+  host: { role: 'radiogroup', '[attr.aria-label]': 'label()', '[class.is-full]': 'fullWidth()', '[class.has-selection-indicator]': 'highlightSelection()', '(keydown)': 'onKeydown($event)' },
   template: `
     @for (option of options(); track option.value) {
       <button type="button" role="radio" class="seg__option" [attr.aria-checked]="option.value === value()"
         [attr.tabindex]="option.value === value() ? 0 : -1" (click)="value.set(option.value)">
         @if (option.icon) {
           <app-icon [name]="option.icon" aria-hidden="true" />
+        }
+        @if (highlightSelection() && option.value === value()) {
+          <app-icon class="seg__check" name="check" aria-hidden="true" />
         }
         <span>{{ option.label }}</span>
       </button>
@@ -48,8 +51,20 @@ export interface SegmentOption<T extends string = string> {
       background: var(--state-selected-bg, var(--surface-card)); color: var(--text-primary); font-weight: var(--fw-semibold);
       box-shadow: var(--elevation-1);
     }
+    :host(.has-selection-indicator) .seg__option {
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    :host(.has-selection-indicator) .seg__option[aria-checked='true'] {
+      background: var(--area-fill);
+      color: var(--area-on);
+      font-weight: var(--fw-bold);
+    }
     .seg__option:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+    :host(.has-selection-indicator) .seg__option[aria-checked='true']:focus-visible { outline-color: var(--area-on); }
     .seg__option app-icon { width: 16px; height: 16px; }
+    .seg__check { flex: none; }
   `,
 })
 export class Segmented<T extends string = string> {
@@ -58,6 +73,8 @@ export class Segmented<T extends string = string> {
   readonly value = model.required<T>();
   readonly label = input.required<string>();
   readonly fullWidth = input(false);
+  /** Hervorgehobene Auswahl für Segmentfelder in Formularen. */
+  readonly highlightSelection = input(false);
 
   onKeydown(event: KeyboardEvent) {
     const list = this.options();

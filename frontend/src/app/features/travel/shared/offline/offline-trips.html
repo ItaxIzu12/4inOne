@@ -1,0 +1,62 @@
+<!-- /offline › Reisen (Reisen V2 Stufe 7): nur, was auf diesem Gerät offline genommen wurde -->
+@if (message()) {
+  <p class="ot-msg" role="alert">{{ message() }}</p>
+}
+@for (t of trips(); track t.copy.id) {
+  <section class="off__card ot" [attr.aria-labelledby]="'ot-' + t.copy.id">
+    <p class="ot__kicker"><app-icon name="travel" aria-hidden="true" />Reise · auch ohne Netz</p>
+    <h2 class="ot__title" [id]="'ot-' + t.copy.id">{{ t.copy.trip.title }}</h2>
+    <p class="ot__lead">{{ t.range }}@if (t.copy.trip.destination) { · {{ t.copy.trip.destination }}}</p>
+    <p class="ot__stand"><app-icon name="download" aria-hidden="true" />{{ t.stand }} – Änderungen seitdem fehlen hier.</p>
+
+    @if (t.stays.length) {
+      <h3 class="ot__sub">Unterkunft</h3>
+      <ul class="ot__list">
+        @for (s of t.stays; track s.id) {
+          <li class="ot__stay">
+            <span class="ot__text"><b>{{ s.title }}</b><small>{{ s.address }}</small></span>
+            <button type="button" class="ot__copy" (click)="copy(s.id, s.address)" [attr.aria-label]="'Adresse von ' + s.title + ' kopieren'">
+              <app-icon [name]="copied() === s.id ? 'check' : 'clipboard'" aria-hidden="true" />{{ copied() === s.id ? 'Kopiert' : 'Kopieren' }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (t.days.length) {
+      <details class="ot__plan" [open]="trips().length === 1">
+        <summary>Ablauf ({{ t.days.length === 1 ? '1 Tag' : t.days.length + ' Tage' }})</summary>
+        @for (day of t.days; track day.key) {
+          <h3 class="ot__day" [class.ot__day--today]="day.today">{{ day.label }}@if (day.sub) { <small>{{ day.sub }}</small>}@if (day.today) { <small>· Heute</small>}</h3>
+          <ul class="ot__list">
+            @for (e of day.entries; track e.key) {
+              <li class="ot__entry">
+                <span class="ot__time">{{ e.time || '–' }}</span>
+                <span class="ot__text"><b>{{ e.title }}</b>@if (e.meta) {<small>{{ e.meta }}</small>}</span>
+              </li>
+            }
+          </ul>
+        }
+      </details>
+    } @else {
+      <p class="ot__lead">Noch kein Ablauf eingetragen.</p>
+    }
+  </section>
+}
+@if (docs().length) {
+  <section class="off__card ot" aria-labelledby="ot-docs">
+    <p class="ot__kicker"><app-icon name="folder" aria-hidden="true" />Dokumente · auch ohne Netz</p>
+    <h2 class="ot__title" id="ot-docs">Deine Dokumente</h2>
+    <ul class="ot__list">
+      @for (d of docs(); track d.id) {
+        <li>
+          <button type="button" class="ot__doc" (click)="openDoc(d)">
+            <app-icon class="ot__doc-icon" [name]="meta[d.meta.category].icon" aria-hidden="true" />
+            <span class="ot__text"><b>{{ d.meta.title }}</b><small>{{ label(d.meta) }}@if (d.meta.trip_title) { · {{ d.meta.trip_title }}} · {{ size(d.size) }}</small></span>
+            <app-icon name="arrow" aria-hidden="true" />
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+}

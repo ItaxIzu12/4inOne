@@ -25,11 +25,12 @@ import { FinanceTransactionsTab } from './transactions/finance-transactions-tab'
 import { FinanceBudgetsTab } from './budgets/finance-budgets-tab';
 import { FinanceGoalsTab } from './goals/finance-goals-tab';
 import { FinanceContractsTab } from './contracts/finance-contracts-tab';
+import { FinanceEvergreenTheme } from './shared/finance-evergreen-theme';
 import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 // Bisherige Exporte bleiben über diese Datei erreichbar
 export type { FinanceTab, ListRow, TransactionKind } from './finance-context';
-const FINANCE_TABS: { key: FinanceTab; label: string; short?: string; icon: IconName }[] = [
+const FINANCE_TABS: readonly { key: FinanceTab; label: string; short?: string; icon: IconName }[] = [
   { key: 'overview', label: 'Übersicht', icon: 'home' },
   { key: 'transactions', label: 'Transaktionen', icon: 'list' },
   { key: 'contracts', label: 'Verträge & Abos', short: 'Verträge', icon: 'file-text' },
@@ -55,7 +56,7 @@ function planAlertMessage(summary: FinanceSummary | null, shownMonth: string): s
 @Component({
   selector: 'app-private-finance',
   standalone: true,
-  imports: [MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
+  imports: [FinanceEvergreenTheme, MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
   templateUrl: './private-finance.html',
   // Die Reiter lesen Zustand und Aktionen über FINANCE_CONTEXT (finance-context.ts)
   providers: [{ provide: FINANCE_CONTEXT, useExisting: forwardRef(() => PrivateFinance) }],
@@ -117,6 +118,7 @@ export class PrivateFinance {
     if (this.section() === 'income') this.form.controls.type.setValue('INCOME');
   }
   readonly tabs = FINANCE_TABS;
+  readonly activeTab = computed(() => this.tabs.find(({ key }) => key === this.tab())!);
   /** Der gemeinsame Dialog (editor/finance-editor) — open() setzt dort den Verbindungs-Baustein zurück. */
   private readonly editorDialog = viewChild(FinanceEditor);
   private readonly contractsTab = viewChild(FinanceContractsTab);
@@ -256,6 +258,7 @@ export class PrivateFinance {
     this.band().map((seg) => `${seg.label} ${this.money(seg.amount.toFixed(2))}`).join(', '),
   );
   protected readonly Math = Math;
+  protected readonly amountsHidden = amountsHidden;
 
   // ---------- Reiter: Kennzahlen und Diagramme (finance-tabs.ts) ----------
   readonly prevMonth = computed(() => shiftYm(this.month(), -1));

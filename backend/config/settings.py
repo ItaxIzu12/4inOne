@@ -39,6 +39,8 @@ SECRET_KEY_FALLBACKS = env.list('SECRET_KEY_FALLBACKS', default=[])
 # Bordkarten (reisen/boarding.py): eigener Schlüssel unabhängig vom SECRET_KEY. Der erste verschlüsselt, alle weiteren
 # (und SECRET_KEY samt Fallbacks) entschlüsseln noch – so lässt er sich wechseln, ohne gespeicherte Karten zu verlieren.
 BOARDING_PASS_KEYS = env.list('BOARDING_PASS_KEYS', default=[])
+# Reisedokumente (reisen/documents.py, D32): eigener Schlüssel für Ausweis- und Visum-Dateien, gleiches Muster.
+TRAVEL_DOCUMENT_KEYS = env.list('TRAVEL_DOCUMENT_KEYS', default=[])
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Bewusst: DEBUG ist standardmäßig False und muss aktiv per .env auf True
@@ -302,6 +304,8 @@ REST_FRAMEWORK = {
         # hintereinander abgehakt werden.
         'connections_write': f"{env.int('RATE_LIMIT_CONNECTIONS_WRITE', default=60)}/min",
         'haushalt_write': f"{env.int('RATE_LIMIT_HAUSHALT_WRITE', default=120)}/min",
+        # Dasselbe für Reisen (reisen/throttling.py) — großzügig wie Haushalt (viele Packlisten-Häkchen).
+        'reisen_write': f"{env.int('RATE_LIMIT_REISEN_WRITE', default=120)}/min",
         # Ortssuche beim Tippen (core/places.py) — je Person; Photon ist ein Gemeinschaftsdienst.
         'places': f"{env.int('RATE_LIMIT_PLACES', default=60)}/min",
         # Globale Suche beim Tippen (connections/search.py), je Person.

@@ -63,7 +63,16 @@ for (const mode of ['light', 'dark'] as const) {
       await page.locator('app-finance-period-budgets').getByRole('button', { name: 'Verlauf' }).click();
       await axe(page);
       await page.getByRole('button', { name: 'Budget mit Zeitraum' }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      const dialog = page.getByRole('dialog');
+      const assignment = dialog.getByRole('radiogroup', { name: 'Zuordnung' });
+      await expect(assignment.getByRole('radio', { name: 'Ohne', checked: true }).locator('.seg__check')).toBeVisible();
+      await assignment.getByRole('radio', { name: 'Reise' }).click();
+      await expect(assignment.getByRole('radio', { name: 'Reise', checked: true }).locator('.seg__check')).toBeVisible();
+      await expect(dialog.getByText('Reise wählen')).toBeVisible();
+      await assignment.getByRole('radio', { name: 'Haushalt' }).click();
+      await expect(assignment.getByRole('radio', { name: 'Haushalt', checked: true }).locator('.seg__check')).toBeVisible();
+      await expect(dialog.getByLabel('Name')).toHaveAttribute('placeholder', 'z. B. Umzug');
+      await expect(dialog.getByText('Reise wählen')).toHaveCount(0);
       await axe(page);
     });
   }

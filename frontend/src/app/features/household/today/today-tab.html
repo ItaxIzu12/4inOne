@@ -152,6 +152,25 @@
         </ul>
       </section>
 
+      <!-- Unterwegs (Reisen V2 Stufe 6): nur Name und Zeitraum, nur wenn die reisende Person es eingeschaltet hat -->
+      @if (absences().length) {
+        <section class="card today__away" aria-labelledby="away-heading">
+          <div class="card-head">
+            <h2 id="away-heading"><app-icon name="travel" aria-hidden="true" />Unterwegs</h2>
+            <span class="muted small">nächste 30 Tage</span>
+          </div>
+          <ul class="soon-list">
+            @for (a of absences(); track a.key) {
+              <li class="away">
+                <span class="soon__icon" aria-hidden="true"><app-icon name="travel" /></span>
+                <span class="soon__text"><b>{{ a.mine ? a.name + ' (Du)' : a.name }}</b><small>{{ absenceStatus(a) }}</small></span>
+                <span class="soon__date"><b>{{ absenceRange(a) }}</b></span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       <!-- Einkauf -->
       <section class="card today__shop" aria-labelledby="shop-heading">
         <div class="card-head">

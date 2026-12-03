@@ -247,3 +247,13 @@
 .tx-recurring {
   margin-top: var(--space-5);
 }
+
+.card.all-rows {
+  box-shadow: none;
+}
+.all-rows .row-btn.transaction {
+  background: transparent;
+}
+.all-rows .row-btn.transaction:hover {
+  background: var(--surface-hover);
+}

@@ -1,3 +1,4 @@
+import { DEMO_RATES } from '../../../core/fx/fx.service';
 import { Injectable, Injector, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { HAUSHALT_DATA_PROVIDER } from '../../../features/household/data/household-data-provider';
@@ -26,9 +27,11 @@ import {
   savingsReminderDay,
   tripCalendar,
   tripFinance,
+  tripBudgetInEur,
   tripItinerary,
+  tripAbsence,
 } from './auto-link-rules';
-import { AutoKind, AutoLinkState, AutoSourceType, AutoStatus, DerivedCalendarItem, LinkedHouseholdTask } from './auto-links-api.service';
+import { AutoKind, AutoLinkState, AutoSourceType, AutoStatus, DerivedCalendarItem, HouseholdAbsence, LinkedHouseholdTask } from './auto-links-api.service';
 
 interface DemoLink {
   id: number;
@@ -40,7 +43,7 @@ interface DemoLink {
 const KINDS_FOR: Record<AutoSourceType, AutoKind[]> = {
   CONTRACT: ['CONTRACT_FINANCE', 'CONTRACT_REMINDER'],
   DEVICE: ['DEVICE_MAINTENANCE'],
-  TRIP: ['TRIP_CALENDAR', 'TRIP_ITINERARY', 'TRIP_FINANCE'],
+  TRIP: ['TRIP_CALENDAR', 'TRIP_ITINERARY', 'TRIP_FINANCE', 'TRIP_ABSENCE'],
   SAVINGS_GOAL: ['SAVINGS_REMINDER'],
   PAYMENT_RULE: ['PAYMENT_CALENDAR'],
   HOUSEHOLD: ['HOUSEHOLD_TASKS'],
@@ -55,6 +58,7 @@ const LABEL: Record<AutoKind, string> = {
   SAVINGS_REMINDER: 'Sparziel-Erinnerung',
   HOUSEHOLD_TASKS: 'Haushaltsaufgaben in Organisation',
   PAYMENT_CALENDAR: 'Zahlungstermine im Kalender',
+  TRIP_ABSENCE: 'Abwesenheit im Haushalt',
 };
 function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -160,7 +164,11 @@ export class DemoAutoLinksApi {
       }
       case 'TRIP_FINANCE': {
         const t = this.trips().find((x) => String(x.id) === source);
-        return t ? tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER') : null;
+        return t ? tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER', demoRateToEur(t.currency)) : null;
+      }
+      case 'TRIP_ABSENCE': {
+        const t = this.trips().find((x) => String(x.id) === source);
+        return t ? tripAbsence(t.start_date, t.end_date, t.status) : null;
       }
       case 'SAVINGS_REMINDER': {
         const g = this.goals().find((x) => String(x.id) === source);
@@ -281,6 +289,20 @@ export class DemoAutoLinksApi {
       .map((t) => ({ id: t.id, title: t.title, due_date: t.due_date, room: t.room, assigned_to_me: t.assigned_to_name === 'Sophie' }));
     return of({ household_id: DEMO_HOUSEHOLD_ID, tasks });
   }
+  /** Reisen V2 Stufe 6: eigene eingeschaltete Reisen der nächsten 30 Tage (Demo: nur Sophie, wie das Backend nur Name und Zeitraum). */
+  householdAbsences(): Observable<HouseholdAbsence[]> {
+    const ids = this.links.filter((l) => l.kind === 'TRIP_ABSENCE' && l.status === 'ACTIVE').map((l) => l.source);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
+    const until = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}-${String(limit.getDate()).padStart(2, '0')}`;
+    return of(
+      this.trips()
+        .filter((t) => ids.includes(String(t.id)) && t.status !== 'CANCELLED' && t.end_date >= today && t.start_date <= until)
+        .sort((a, b) => a.start_date.localeCompare(b.start_date))
+        .map((t) => ({ key: `absence:${t.id}`, name: 'Sophie', mine: true, start_date: t.start_date, end_date: t.end_date, away_now: t.start_date <= today })),
+    );
+  }
   completeHouseholdTask(id: number | string): Observable<unknown> {
     return this.injector.get(HAUSHALT_DATA_PROVIDER).completeTask(id);
   }
@@ -290,13 +312,23 @@ export class DemoAutoLinksApi {
   activeTripFinance(): { title: string; start_date: string; amount: string }[] {
     const ids = this.links.filter((l) => l.kind === 'TRIP_FINANCE' && l.status === 'ACTIVE').map((l) => l.source);
     return this.trips()
-      .filter((t) => ids.includes(String(t.id)) && !tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER').problem)
-      // Finance V1: verknüpfte Reisekosten sind Wirklichkeit — geplant bleibt nur der Rest des Budgets
-      .map((t) => ({ title: t.title, start_date: t.start_date, amount: (Number(t.budget_amount ?? 0) - this.linkedTripSpending(String(t.id))).toFixed(2) }))
+      .filter((t) => ids.includes(String(t.id)) && !tripFinance(t.title, t.start_date, t.status, t.budget_amount, t.currency, t.my_role === 'OWNER', demoRateToEur(t.currency)).problem)
+      // Finance V1: verknüpfte Reisekosten sind Wirklichkeit — geplant bleibt nur der Rest des Budgets (E6: fremde Währung zum Demo-Kurs in Euro)
+      .map((t) => ({
+        title: t.currency && t.currency !== 'EUR' ? `${t.title} · ≈ aus ${t.currency} (Richtkurs)` : t.title,
+        start_date: t.start_date,
+        amount: ((tripBudgetInEur(t.budget_amount, t.currency, demoRateToEur(t.currency)) ?? 0) - this.linkedTripSpending(String(t.id))).toFixed(2),
+      }))
       .filter((t) => Number(t.amount) > 0);
   }
   activeContractFinance(): ContractFacts[] {
     const ids = this.links.filter((l) => l.kind === 'CONTRACT_FINANCE' && l.status === 'ACTIVE').map((l) => l.source);
     return this.folder().filter((e) => e.kind === 'vertrag' && ids.includes(String(e.id))).map((e) => ({ ...this.facts(e), name: e.name }));
   }
+}
+
+/** Demo-Kurs Reisewährung → EUR (feste, als Beispiel gekennzeichnete Kurse aus DEMO_RATES). */
+function demoRateToEur(currency: string): number | null {
+  const perEur = DEMO_RATES[currency];
+  return currency === 'EUR' ? 1 : perEur ? 1 / perEur : null;
 }

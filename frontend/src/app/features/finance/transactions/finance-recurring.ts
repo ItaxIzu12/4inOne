@@ -10,6 +10,7 @@ import { formatMoneyInput, normalizeMoneyInput } from '../../../shared/ui/curren
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { Field } from '../../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
 import {
@@ -46,7 +47,7 @@ interface RuleDraft {
 @Component({
   selector: 'app-finance-recurring',
   standalone: true,
-  imports: [AutoLinks, Card, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal],
+  imports: [AutoLinks, Card, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card heading="Wiederkehrende Zahlungen" subtitle="Miete, Abos, Gehalt — geplant, bis du sie bestätigst" [level]="2">
@@ -106,9 +107,9 @@ interface RuleDraft {
     </app-card>
 
     <app-modal [open]="dialogOpen()" labelledBy="rc-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
+      <h2 modalHeading id="rc-dialog-title" class="rc__dialog-title">{{ editing() ? 'Zahlung bearbeiten' : 'Neue wiederkehrende Zahlung' }}</h2>
       <form class="rc__form" (submit)="$event.preventDefault(); save()" novalidate>
-        <h2 id="rc-dialog-title" class="rc__dialog-title">{{ editing() ? 'Zahlung bearbeiten' : 'Neue wiederkehrende Zahlung' }}</h2>
-        <app-segmented [options]="types" [(value)]="draftType" label="Art der Zahlung" [fullWidth]="true" />
+        <app-segmented [options]="types" [(value)]="draftType" label="Art der Zahlung" [fullWidth]="true" [highlightSelection]="true" />
         <app-field label="Name" [error]="errors()['title'] ?? ''"><input [value]="draft().title" (input)="patch('title', $any($event.target).value)" maxlength="120" placeholder="z. B. Miete" /></app-field>
         <div class="rc__two">
           <app-field label="Betrag" [error]="errors()['amount'] ?? ''"><input inputmode="decimal" [value]="draft().amount" (input)="patch('amount', $any($event.target).value)" placeholder="0,00" /></app-field>
@@ -129,8 +130,8 @@ interface RuleDraft {
         <div class="rc__foot">
           @if (editing()) { <button type="button" class="rc__btn rc__btn--danger" [disabled]="busy()" (click)="remove()">Löschen</button> }
           <span class="rc__spacer"></span>
-          <button type="button" class="rc__btn" (click)="dialogOpen.set(false)">Abbrechen</button>
-          <button type="submit" class="rc__btn rc__btn--primary" [disabled]="busy()">Speichern</button>
+          <button type="button" class="finance-modal-action rc__btn" (click)="dialogOpen.set(false)"><app-icon name="close" aria-hidden="true" />Abbrechen</button>
+          <button type="submit" class="finance-modal-action rc__btn rc__btn--primary" [disabled]="busy()"><app-icon name="check" aria-hidden="true" />Speichern</button>
         </div>
       </form>
     </app-modal>

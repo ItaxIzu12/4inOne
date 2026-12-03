@@ -59,6 +59,13 @@ export interface LinkSuggestionDto {
   other?: ConnectedObject;
 }
 
+export interface TripSavingsGoal {
+  id: number;
+  title: string;
+  current_amount: string;
+  target_amount: string;
+}
+
 export interface ConnectionOption {
   type: ConnectionObjectType;
   label: string;
@@ -70,6 +77,11 @@ export interface ConnectionOption {
 export class ConnectionsApi {
   private readonly http = inject(HttpClient);
   private readonly base = `${API_BASE_URL}/connections`;
+
+  /** Reisen V2 Stufe 6: nur die EIGENEN, mit der Reise verknüpften Sparziele (backend connections/trip_overview.savings). */
+  tripSavings(tripId: number): Observable<TripSavingsGoal[]> {
+    return this.http.get<TripSavingsGoal[]>(`${this.base}/reisen/${tripId}/sparziel/`);
+  }
 
   list(type: ConnectionObjectType, id: number): Observable<ConnectionDto[]> {
     return this.http.get<ConnectionDto[]>(`${this.base}/`, { params: { object_type: type, object_id: id } });

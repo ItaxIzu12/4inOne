@@ -30,6 +30,7 @@ from django.utils import timezone
 
 from connections.models import AutoAction, AutoKind, AutoLink, AutoLinkEvent, AutoStatus, ObjectType
 from connections.registry import KINDS
+from core.invitations import display_name
 
 SOURCE_TYPE = {
     AutoKind.CONTRACT_FINANCE: ObjectType.CONTRACT,
@@ -38,6 +39,7 @@ SOURCE_TYPE = {
     AutoKind.TRIP_CALENDAR: ObjectType.TRIP,
     AutoKind.TRIP_ITINERARY: ObjectType.TRIP,
     AutoKind.TRIP_FINANCE: ObjectType.TRIP,
+    AutoKind.TRIP_ABSENCE: ObjectType.TRIP,
     AutoKind.SAVINGS_REMINDER: ObjectType.SAVINGS_GOAL,
     AutoKind.PAYMENT_CALENDAR: ObjectType.PAYMENT_RULE,
     AutoKind.HOUSEHOLD_TASKS: 'HOUSEHOLD',
@@ -46,7 +48,7 @@ SOURCE_TYPE = {
 KINDS_FOR_SOURCE = {
     ObjectType.CONTRACT: [AutoKind.CONTRACT_FINANCE, AutoKind.CONTRACT_REMINDER],
     ObjectType.DEVICE: [AutoKind.DEVICE_MAINTENANCE],
-    ObjectType.TRIP: [AutoKind.TRIP_CALENDAR, AutoKind.TRIP_ITINERARY, AutoKind.TRIP_FINANCE],
+    ObjectType.TRIP: [AutoKind.TRIP_CALENDAR, AutoKind.TRIP_ITINERARY, AutoKind.TRIP_FINANCE, AutoKind.TRIP_ABSENCE],
     ObjectType.SAVINGS_GOAL: [AutoKind.SAVINGS_REMINDER],
     ObjectType.PAYMENT_RULE: [AutoKind.PAYMENT_CALENDAR],
     'HOUSEHOLD': [AutoKind.HOUSEHOLD_TASKS],
@@ -192,6 +194,22 @@ FINANCE_CURRENCY = 'EUR'
 TRIP_OWNER_ONLY = 'Nur wer die Reise angelegt hat'
 
 
+def trip_budget_in_finance_currency(trip):
+    """E6 (02.12.2026): Reisebudget in der Währung von Finanzen (V1 nur EUR, docs/FINANZEN_V1.md Nr. 6). Andere
+    Reisewährungen zum aktuellen EZB-Richtkurs, auf ganze Euro gerundet (Planwert, kein Buchungsbetrag). Liefert
+    (Betrag, Kurs) oder (None, None), wenn gerade kein Kurs vorliegt – dann wird nichts geraten."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    from core.fx import convert, get_rate
+
+    if trip.currency == FINANCE_CURRENCY:
+        return trip.budget_amount, None
+    rate = get_rate(trip.currency, FINANCE_CURRENCY)
+    if rate is None:
+        return None, None
+    return convert(trip.budget_amount, rate).quantize(Decimal('1'), rounding=ROUND_HALF_UP), rate
+
+
 def trip_finance_problem(trip, user) -> str:
     """R3: Das Reisebudget erscheint als geplante Ausgabe im Monat der Abreise – nur mit eingetragenem Budget in Euro
     (Finanzen rechnet in Euro) und nur für die Person, die die Reise angelegt hat (das Budget gilt der ganzen Gruppe;
@@ -202,8 +220,8 @@ def trip_finance_problem(trip, user) -> str:
         return 'Die Reise ist abgesagt.'
     if trip.budget_amount is None or trip.budget_amount <= 0:
         return 'Trage zuerst ein Reisebudget ein — ohne Betrag gibt es nichts zu planen.'
-    if trip.currency != FINANCE_CURRENCY:
-        return f'Das Reisebudget ist in {trip.currency} – Finanzen plant nur Beträge in Euro.'
+    if trip.currency != FINANCE_CURRENCY and trip_budget_in_finance_currency(trip)[0] is None:
+        return f'Für {trip.currency} liegt gerade kein aktueller Richtkurs vor – sobald er da ist, plant Finanzen den Betrag in Euro.'
     return ''
 
 
@@ -258,8 +276,18 @@ def describe(user, kind: str, source) -> tuple[str, str]:
         if problem:
             return '', problem
         month = f'{MONTHS[source.start_date.month - 1]} {source.start_date.year}'
-        return (f'Finanzen › Geplant: {_euro(source.budget_amount)} im {month} (Abreise) — keine Buchung. Eine Ausgabe '
+        amount, rate = trip_budget_in_finance_currency(source)
+        converted = (f' (≈ aus {source.budget_amount} {source.currency} zum Richtkurs vom {_de(rate.rate_date)}; der tatsächliche '
+                     f'Kurs deiner Bank kann abweichen)') if rate else ''
+        return (f'Finanzen › Geplant: {_euro(amount)}{converted} im {month} (Abreise) — keine Buchung. Eine Ausgabe '
                 f'mit dem Namen „{source.title}“ in diesem Monat ersetzt den Planwert.', '')
+    if kind == AutoKind.TRIP_ABSENCE:
+        problem = trip_problem(source) or ('' if _household_of(user) is not None else
+                                           'Du bist in keinem Haushalt – sobald du einem beitrittst, sehen die anderen dort, dass du unterwegs bist.')
+        if problem:
+            return '', problem
+        return (f'Haushalt › Heute: „{display_name(user)} unterwegs“ vom {_de(source.start_date)} bis {_de(source.end_date)} – '
+                f'die anderen im Haushalt sehen nur deinen Namen und den Zeitraum, kein Reiseziel und keine Details.', '')
     if kind == AutoKind.SAVINGS_REMINDER:
         day, problem = savings_day(source)
         if not day:
@@ -438,10 +466,15 @@ def trip_planned(user, start: date, end: date, month_rows) -> list[dict]:
             # nur der Rest des Budgets, nie doppelt (FCS § 6.5 Nr. 3).
             if spending is None:
                 spending = linked_trip_spending_map(user, list(links))
-            remaining = trip.budget_amount - spending.get(trip.pk, 0)
+            amount, rate = trip_budget_in_finance_currency(trip)
+            if amount is None:
+                continue
+            remaining = amount - spending.get(trip.pk, 0)
             if remaining > 0:
+                # Umgerechnet (E6): der Titel sagt, dass es ein Richtwert ist – passend gebucht wird weiter über den Reisenamen
+                title = trip.title.strip() + (f' · ≈ aus {trip.currency} (Richtkurs)' if rate else '')
                 items.append({'kind': 'TRIP', 'key': f'trip:{trip.pk}', 'id': None, 'source_id': trip.pk,
-                              'title': trip.title.strip(), 'category': None, 'amount': remaining, 'date': trip.start_date})
+                              'title': title, 'category': None, 'amount': remaining, 'date': trip.start_date})
     return items
 
 
@@ -562,6 +595,17 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
             what = trip.accommodation.strip() or trip.title
             items.append(DerivedItem(f'trip-cancel:{trip.pk}', AutoKind.TRIP_CALENDAR, f'Letzter Tag: {what} kostenlos stornieren',
                                      cancel, None, ObjectType.TRIP, trip.pk, 'reisen', context=trip.title))
+    # Stornofrist aus Unterkunftsbuchungen (Reisen V2 Stufe 3) – wie die Frist der Reise, je sichtbarer Buchung
+    calendar_trips = {pk: t for pk, t in trips.items() if not trip_problem(t) and t.status != 'DONE'}
+    if calendar_trips:
+        from reisen.booking_moments import visible_bookings
+
+        for booking in visible_bookings(user, list(calendar_trips)).filter(kind='STAY', free_cancellation_until__isnull=False):
+            cancel = booking.free_cancellation_until
+            if cancel >= timezone.localdate() and start <= cancel <= end:
+                items.append(DerivedItem(f'booking-cancel:{booking.pk}', AutoKind.TRIP_CALENDAR,
+                                         f'Letzter Tag: {booking.title} kostenlos stornieren', cancel, None, ObjectType.TRIP,
+                                         booking.trip_id, 'reisen', context=calendar_trips[booking.trip_id].title))
     itinerary = {pk: t for pk, t in _visible_sources(user, AutoKind.TRIP_ITINERARY, set(_active(user, AutoKind.TRIP_ITINERARY))).items()
                  if not trip_problem(t)}
     if itinerary:
@@ -577,6 +621,16 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
             items.append(DerivedItem(f'trip-event:{event.pk}', AutoKind.TRIP_ITINERARY, event.title, begins.date(), None,
                                      ObjectType.TRIP, event.trip_id, 'reisen', event.starts_at, event.ends_at,
                                      location=event.location, context=itinerary[event.trip_id].title))
+        # Buchungen (Reisen V2 Stufe 3): Check-in/-out, Abflug, Mietwagen, Check-in-Frist – abgeleitet, eine Quelle
+        from reisen.booking_moments import moments, visible_bookings
+
+        for booking in visible_bookings(user, list(itinerary)):
+            for m in moments(booking):
+                day = timezone.localtime(m.starts_at).date() if m.starts_at else m.day
+                if start <= day <= end:
+                    items.append(DerivedItem(m.key, AutoKind.TRIP_ITINERARY, m.title, day, None, ObjectType.TRIP, booking.trip_id,
+                                             'reisen', m.starts_at, m.ends_at, location=m.location,
+                                             context=itinerary[booking.trip_id].title))
     goals = _visible_sources(user, AutoKind.SAVINGS_REMINDER, set(_active(user, AutoKind.SAVINGS_REMINDER)))
     for goal in goals.values():
         day, _ = savings_day(goal)
@@ -596,6 +650,46 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
                                      ObjectType.PAYMENT_RULE, o.rule_id, 'finanzen'))
     items.sort(key=lambda i: (i.date, i.title.casefold(), i.key))
     return [i.as_dict() for i in items]
+
+
+ABSENCE_DAYS = 30
+
+
+def household_absences(user, today: date | None = None) -> list[dict]:
+    """Reisen V2 Stufe 6: Wer aus meinem Haushalt in den nächsten 30 Tagen (oder gerade) unterwegs ist – nur wer das
+    für die eigene Reise eingeschaltet hat (TRIP_ABSENCE, Person für Person). Bewusst nur Name und Zeitraum: kein
+    Reisetitel, kein Ziel, keine Mitreisenden. Bei jedem Lesen neu geprüft: Mitgliedschaft, Zugriff auf die Reise,
+    nicht abgesagt; wer den Haushalt verlässt, verschwindet sofort."""
+    from core.models import HouseholdMembership
+    from reisen.models import Trip
+
+    household = _household_of(user)
+    if household is None:
+        return []
+    today = today or timezone.localdate()
+    until = today + timedelta(days=ABSENCE_DAYS)
+    member_ids = list(HouseholdMembership.objects.filter(household=household).values_list('user_id', flat=True))
+    links = (AutoLink.objects.filter(kind=AutoKind.TRIP_ABSENCE, status=AutoStatus.ACTIVE, owner_id__in=member_ids)
+             .select_related('owner'))
+    rows = []
+    for link in links:
+        # Aktiver Haushalt der Person muss derselbe sein (wer in mehreren ist, zeigt es nur dem aktuellen)
+        if _household_of(link.owner) != household:
+            continue
+        trip = (KINDS[ObjectType.TRIP].visible(link.owner).filter(pk=link.source_id, end_date__gte=today, start_date__lte=until)
+                .exclude(status=Trip.Status.CANCELLED).first())
+        if trip is None:
+            continue
+        rows.append({
+            'key': f'absence:{link.pk}',
+            'name': display_name(link.owner),
+            'mine': link.owner_id == user.pk,
+            'start_date': trip.start_date.isoformat(),
+            'end_date': trip.end_date.isoformat(),
+            'away_now': trip.start_date <= today,
+        })
+    rows.sort(key=lambda r: (r['start_date'], r['name']))
+    return rows
 
 
 def household_tasks(user):

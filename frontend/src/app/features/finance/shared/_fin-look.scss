@@ -12,17 +12,23 @@
   grid-template-columns: minmax(0, 1fr); // die alte .kpis-Regel legt vier Spalten an
   gap: 24px;
   margin-bottom: 24px;
-  padding: 28px 32px 24px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--surface-card);
+  // keine Karte um die gefüllte Fläche (kein Kasten im Kasten): die Fläche selbst ist die Kopfkarte
+  padding: 0;
+  border: 0;
+  background: none;
 }
+// Gemeinsame Budget- und Betragskarte aller Finanzansichten.
 .fin-hero__top {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px 48px;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--fin-panel-radius, var(--card-radius));
+  background: var(--fin-panel-bg, var(--finance-soft));
+  box-shadow: var(--fin-panel-shadow, var(--card-shadow));
 }
 .fin-hero .kpi.fin-hero__main {
   display: grid;
@@ -71,7 +77,7 @@
   font-weight: 600;
 }
 
-// Ruhige Werte als Spalten mit Haarlinie (keine Kacheln)
+// Kennzahlen in der Kopfkarte
 .hero-stats {
   display: flex;
   gap: 0;
@@ -79,20 +85,18 @@
   padding: 0;
   list-style: none;
 }
+.fin-hero .hero-stats {
+  gap: 8px;
+}
 .fin-hero .hero-stat {
   display: grid;
   align-content: start;
   gap: 2px;
   min-width: 0;
-  padding: 0 24px;
-  border: 0;
-  border-left: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: none;
-}
-.fin-hero .hero-stat:first-child {
-  padding-left: 0;
-  border-left: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--fin-stat-bg, var(--surface-card));
 }
 .hero-stat dt,
 .hero-stat .kpi__label {
@@ -233,17 +237,17 @@
 @media (max-width: 760px) {
   .kpis.fin-hero {
     gap: 20px;
-    padding: 20px 18px 18px;
   }
   .fin-hero__top {
-    gap: 20px;
+    padding: var(--space-4);
+    gap: var(--space-4);
   }
   .hero-stats {
     width: 100%;
   }
   .fin-hero .hero-stat {
     flex: 1 1 0;
-    padding: 0 12px;
+    padding: 10px 12px;
   }
   .hero-stat b,
   .hero-stat .kpi__value {
@@ -272,13 +276,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     gap: 0 12px;
-    padding: 10px 0 0;
-    border-top: 1px solid var(--border-subtle);
-    border-left: 0;
-  }
-  .fin-hero .hero-stat:first-child {
-    padding-top: 10px;
-    border-top: 1px solid var(--border-subtle);
+    padding: 10px 12px;
   }
   .hero-stat dd {
     justify-items: end;

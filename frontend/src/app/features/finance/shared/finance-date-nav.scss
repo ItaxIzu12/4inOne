@@ -159,9 +159,18 @@
   margin: 0 0 0 auto;
 }
 @media (max-width: 900px) {
-  :host(.in-period) .date-row,
   :host(.in-toolbar) .date-row {
     flex: 1 1 100%;
     margin-left: 0;
+  }
+  // Übersicht (Stufe 1.1): die Datumszeile teilt sich die Zeile mit „Beträge ausblenden“ und „Anderer Zeitraum“
+  :host(.in-period) .date-row {
+    flex: 1 1 auto;
+    min-width: max-content; // nie zusammendrücken: lieber rutschen die beiden Knöpfe in eine zweite Zeile
+    margin-left: 0;
+  }
+  // „November 2026“ braucht 164 px (statt der allgemeinen 176): so passt die Zeile ab 393 px
+  :host(.in-period) .month-pick:not(.range-pick) {
+    min-width: 164px;
   }
 }

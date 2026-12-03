@@ -3,7 +3,7 @@
     <div>
       <h2 id="it-title" class="card-title"><app-icon name="calendar" aria-hidden="true" />Tagesablauf</h2>
       <p class="muted it-count">
-        @if (events().length) {
+        @if (hasEntries()) {
           {{ planned() }} von {{ tripDayCount() }} {{ tripDayCount() === 1 ? 'Tag' : 'Tagen' }} geplant
         } @else {
           Zugfahrt, Check-in, Führung – mit Uhrzeit, Ort und Buchungsnummer. Unterwegs hast du alles auf einen Blick.
@@ -27,21 +27,24 @@
             <span class="day__sub">{{ day.sub }}</span>
           }
         </div>
-        @if (day.events.length) {
+        @if (day.entries.length) {
           <ul class="events">
-            @for (event of day.events; track event.id) {
-              <li class="event" [class]="'event--' + event.kind.toLowerCase()">
-                <span class="event__time">{{ time(event) }}</span>
-                <span class="event__icon" aria-hidden="true"><app-icon [name]="icon(event)" /></span>
+            @for (entry of day.entries; track entry.key) {
+              <li class="event" [class]="'event--' + entry.kind.toLowerCase()" [class.event--booking]="!!entry.moment">
+                <span class="event__time">{{ entry.time }}</span>
+                <span class="event__icon" aria-hidden="true"><app-icon [name]="icon(entry)" /></span>
                 <span class="event__text">
-                  <b>{{ event.title }}</b>
+                  <b>{{ entry.title }}</b>
                   <small>
-                    <span class="sr-only">{{ kindMeta[event.kind].label }}</span>
-                    @if (meta(event); as m) { {{ m }} }
+                    <span class="sr-only">{{ label(entry) }}</span>
+                    @if (entry.moment) {
+                      <span class="event__badge" aria-hidden="true">Buchung</span>
+                    }
+                    @if (entry.meta) { {{ entry.meta }} }
                   </small>
                 </span>
-                @if (canEdit()) {
-                  <button type="button" class="icon-btn" [attr.aria-label]="event.title + ' bearbeiten'" (click)="edit.emit(event)">
+                @if (canEdit() && (entry.event || entry.moment?.booking?.mine || entry.moment?.booking?.visibility === 'TRIP')) {
+                  <button type="button" class="icon-btn" [attr.aria-label]="entry.title + ' bearbeiten'" (click)="open(entry)">
                     <app-icon name="edit" />
                   </button>
                 }

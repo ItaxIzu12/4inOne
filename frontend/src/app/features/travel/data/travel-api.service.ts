@@ -41,6 +41,8 @@ export interface Trip {
   transport_note: string;
   /** Bis wann die Unterkunft kostenlos storniert werden kann („YYYY-MM-DD“), sonst null. Höchstens der erste Reisetag. */
   free_cancellation_until?: string | null;
+  /** Zeitzone am Ziel (IANA, z. B. „Asia/Tokyo“), leer = keine Angabe (Reisen V2 Stufe 2). */
+  timezone?: string;
   created_at: string;
   updated_at: string;
   packing_total: number;
@@ -110,6 +112,126 @@ export interface TripEvent {
   location: string;
   /** z. B. Buchungsnummer, Gleis, Sitzplatz */
   note: string;
+  /** Ortszeitzone (Reisen V2 Stufe 2); leer bei älteren Einträgen – die bleiben in Gerätezeit. */
+  timezone?: string;
+  /** Ortszeit in `timezone` (nur lesen); null ohne Zone. */
+  local?: { start_date: string; start_time: string; end_date: string | null; end_time: string | null } | null;
+  /** Schreiben als Ortszeit „YYYY-MM-DDTHH:MM“ (mit `timezone`) – das Backend rechnet den Zeitpunkt. */
+  starts_local?: string;
+  ends_local?: string | null;
+}
+
+export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
+export type BookingStatus = 'PLANNED' | 'BOOKED' | 'CONFIRMED' | 'CANCELLED';
+/** Eine Buchung der Reise (Reisen V2 Stufe 2, backend reisen.TripBooking). Ortszeit + Zone; `starts_at`/`ends_at`
+ * rechnet das Backend. Die Buchungsnummer kommt nur gekürzt (`reference_hint`), ganz über `bookingReference()`. */
+export interface TripBooking {
+  id: number;
+  trip: number;
+  kind: BookingKind;
+  title: string;
+  status: BookingStatus;
+  provider: string;
+  start_date: string;
+  start_time: string | null;
+  start_tz: string;
+  end_date: string | null;
+  end_time: string | null;
+  end_tz: string;
+  starts_at: string;
+  ends_at: string | null;
+  from_place: string;
+  to_place: string;
+  address: string;
+  /** nur schreiben */
+  reference?: string;
+  reference_hint: string;
+  has_reference: boolean;
+  free_cancellation_until: string | null;
+  cost_amount: string | null;
+  cost_currency: CurrencyCode | '';
+  note: string;
+  visibility: 'TRIP' | 'PRIVATE';
+  /** Ich habe sie eingetragen (nur ich sehe die ganze Nummer, nur ich ändere Nummer und Sichtbarkeit). */
+  mine: boolean;
+  created_at?: string;
+  // Flugangaben (Reisen V2 Stufe 3), nur bei Art Flug genutzt
+  airline?: string;
+  flight_number?: string;
+  terminal?: string;
+  gate?: string;
+  cabin?: 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS' | 'FIRST' | '';
+  seat?: string;
+  checkin_opens_at?: string | null;
+  checkin_closes_at?: string | null;
+  /** Ortszeit des Abflugs „YYYY-MM-DDTHH:MM“ (lesen und schreiben) */
+  checkin_opens_local?: string | null;
+  checkin_closes_local?: string | null;
+  trip_title?: string;
+  /** Nur in `flights()`: eigene Bordkarten, die zu diesem Flug passen */
+  boarding_passes?: number[];
+}
+
+export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
+/** Reisedokument (Reisen V2 Stufe 4, backend reisen.TravelDocument): gehört einer Person, optional zu einer Reise; Datei
+ * optional (Ausweis/Visum verschlüsselt). „Für Mitreisende“ nur bei Reise-Dokumenten ohne Ausweisbezug. */
+export interface TravelDocument {
+  id: number;
+  trip: number | null;
+  trip_title?: string;
+  category: DocumentCategory;
+  custom_category: string;
+  title: string;
+  valid_until: string | null;
+  issuing_country: string;
+  note: string;
+  visibility: 'PRIVATE' | 'TRIP';
+  has_file: boolean;
+  file_name: string;
+  content_type: string;
+  size: number;
+  encrypted: boolean;
+  mine: boolean;
+  created_at?: string;
+}
+/** Eigene Vorlage für Packliste oder Reisevorbereitung (Reisen V2 Stufe 4). */
+export interface ChecklistTemplate {
+  id: number;
+  kind: 'PACKING' | 'TASKS';
+  title: string;
+  items: { title: string; category?: PackingCategory; quantity?: number }[];
+  created_at?: string;
+}
+
+export type IdeaKind = 'DESTINATION' | 'SIGHT' | 'STAY' | 'LINK' | 'NOTE';
+export type IdeaCategory = 'NATURE' | 'CITY' | 'CULTURE' | 'RELAX' | 'OTHER';
+/** Reiseidee in „Entdecken“ (Reisen V2 Stufe 5): privat, ohne Datum; Foto immer ein eigenes, Link nie abgerufen. */
+export interface TripIdea {
+  id: number;
+  kind: IdeaKind;
+  title: string;
+  place: string;
+  country: string;
+  category: IdeaCategory;
+  custom_category: string;
+  url: string;
+  note: string;
+  season: string;
+  has_image: boolean;
+  /** In diese Reise übernommen */
+  trip: number | null;
+  trip_title?: string;
+  remove_image?: boolean;
+  created_at?: string;
+}
+
+/** Flughafen aus der lokalen Liste (backend reisen/airports.py, airportsdata). */
+export interface Airport {
+  iata: string;
+  name: string;
+  city: string;
+  country: string;
+  tz: string;
 }
 /** Eine Reiseausgabe: Originalbetrag in Originalwährung = die tatsächliche Zahlung. Die Umrechnungen rechnet das
  * Backend beim Speichern (Schnappschuss) — leer, wenn damals kein Kurs verfügbar war. */
@@ -230,6 +352,96 @@ export class ReisenApi {
     return this.http.delete<void>(`${this.base}/events/${id}/`);
   }
 
+  bookings(tripId: number) {
+    return this.http.get<TripBooking[]>(`${this.base}/bookings/`, { params: new HttpParams().set('trip', tripId) });
+  }
+  saveBooking(data: Partial<Omit<TripBooking, 'id'>>, id?: number, idempotencyKey?: string) {
+    return id
+      ? this.http.patch<TripBooking>(`${this.base}/bookings/${id}/`, data)
+      : this.http.post<TripBooking>(`${this.base}/bookings/`, data, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
+  }
+  removeBooking(id: number) {
+    return this.http.delete<void>(`${this.base}/bookings/${id}/`);
+  }
+  /** Ganze Buchungsnummer – nur für die Person, die sie eingetragen hat (sonst 404). */
+  bookingReference(id: number) {
+    return this.http.get<{ reference: string }>(`${this.base}/bookings/${id}/reference/`);
+  }
+  /** Meine Flüge über alle Reisen (Stufe 3): kommend oder Archiv. */
+  flights(archive = false) {
+    return this.http.get<TripBooking[]>(`${this.base}/flights/`, archive ? { params: { archive: '1' } } : {});
+  }
+  airport(code: string) {
+    return this.http.get<Airport>(`${this.base}/airports/`, { params: { code } });
+  }
+  airports(q: string) {
+    return this.http.get<Airport[]>(`${this.base}/airports/`, { params: { q } });
+  }
+  // ---------- Entdecken (Stufe 5) ----------
+  ideas() {
+    return this.http.get<TripIdea[]>(`${this.base}/ideas/`);
+  }
+  idea(id: number) {
+    return this.http.get<TripIdea>(`${this.base}/ideas/${id}/`);
+  }
+  saveIdea(data: Partial<TripIdea>, image: File | null, id?: number) {
+    let body: FormData | Partial<TripIdea> = data;
+    if (image) {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(data)) if (value !== undefined && value !== null) form.append(key, String(value));
+      form.append('image', image);
+      body = form;
+    }
+    return id ? this.http.patch<TripIdea>(`${this.base}/ideas/${id}/`, body) : this.http.post<TripIdea>(`${this.base}/ideas/`, body);
+  }
+  removeIdea(id: number) {
+    return this.http.delete<void>(`${this.base}/ideas/${id}/`);
+  }
+  ideaImage(id: number) {
+    return this.http.get(`${this.base}/ideas/${id}/image/`, { responseType: 'blob' });
+  }
+
+  // ---------- Dokumente und Vorlagen (Stufe 4) ----------
+  /** Mit Reise: deren Dokumente (eigene + für Mitreisende); ohne: alle eigenen. */
+  documents(tripId?: number) {
+    return this.http.get<TravelDocument[]>(`${this.base}/documents/`, tripId ? { params: { trip: tripId } } : {});
+  }
+  saveDocument(data: Partial<TravelDocument>, file: File | null, id?: number) {
+    let body: FormData | Partial<TravelDocument> = data;
+    if (file) {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(data)) {
+        if (value !== undefined && value !== null) form.append(key, String(value));
+      }
+      form.append('file', file);
+      body = form;
+    }
+    return id ? this.http.patch<TravelDocument>(`${this.base}/documents/${id}/`, body) : this.http.post<TravelDocument>(`${this.base}/documents/`, body);
+  }
+  removeDocument(id: number) {
+    return this.http.delete<void>(`${this.base}/documents/${id}/`);
+  }
+  documentFile(id: number) {
+    return this.http.get(`${this.base}/documents/${id}/file/`, { responseType: 'blob' });
+  }
+  documentUsage() {
+    return this.http.get<{ used: number; quota: number }>(`${this.base}/documents/usage/`);
+  }
+  templates(kind?: ChecklistTemplate['kind']) {
+    return this.http.get<ChecklistTemplate[]>(`${this.base}/checklist-templates/`, kind ? { params: { kind } } : {});
+  }
+  saveTemplate(data: Partial<ChecklistTemplate> & { from_trip?: number }, id?: number) {
+    return id ? this.http.patch<ChecklistTemplate>(`${this.base}/checklist-templates/${id}/`, data) : this.http.post<ChecklistTemplate>(`${this.base}/checklist-templates/`, data);
+  }
+  removeTemplate(id: number) {
+    return this.http.delete<void>(`${this.base}/checklist-templates/${id}/`);
+  }
+
+  /** E4: bisherige Unterkunft der Reise in eine Buchung umwandeln (alte Felder werden geleert). */
+  convertAccommodation(tripId: number) {
+    return this.http.post<TripBooking>(`${this.base}/trips/${tripId}/unterkunft-umwandeln/`, {});
+  }
+
   expenses(tripId: number) {
     return this.http.get<TripExpense[]>(`${this.base}/expenses/`, {
       params: new HttpParams().set('trip', tripId),
@@ -298,6 +510,10 @@ export class ReisenApi {
   /** Code aus einem Screenshot (im Browser gelesen). */
   addBoardingPassCode(tripId: number, format: BarcodeFormat, message: string) {
     return this.http.post<BoardingPass>(`${API_BASE_URL}/reisen/boarding-passes/`, { trip: tripId, format, message });
+  }
+  /** Alle eigenen Bordkarten (Seite „Flüge & Bordkarten“). */
+  allBoardingPasses() {
+    return this.http.get<BoardingPass[]>(`${API_BASE_URL}/reisen/boarding-passes/`);
   }
   deleteBoardingPass(id: number) {
     return this.http.delete<void>(`${API_BASE_URL}/reisen/boarding-passes/${id}/`);

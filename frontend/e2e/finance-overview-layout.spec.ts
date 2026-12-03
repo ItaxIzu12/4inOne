@@ -41,7 +41,7 @@ for (const width of [390, 1440]) {
     const calc = hero.locator('.calc .breakdown');
     await expect(calc).toContainText('Monatsbudget');
     await expect(calc).toContainText('Bereits ausgegeben');
-    await expect(calc).toContainText('Noch verfügbar');
+    await expect(calc).toContainText('Im Budget übrig');
     const hint = hero.getByRole('button', { name: 'Was bedeutet „Sparbeiträge“?' });
     await hint.click();
     await expect(hint).toHaveAttribute('aria-expanded', 'true');

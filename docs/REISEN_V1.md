@@ -1,6 +1,11 @@
 # Reisen V1 — Stand (eingefroren)
 
 Stand: 09.10.2026. Grundlage: „4inOne – REISEN V1 – FINALER MASTER PROMPT“.
+Bestandsanalyse vom 30.11.2026: `docs/reisen/REISEN_CURRENT_STATE_AUDIT.md`, `docs/reisen/REISEN_FEATURE_INVENTORY.md`,
+`docs/reisen/REISEN_DEVELOPMENT_STATUS.md` (Erstfassung: `docs/audits/REISEN_V1_BESTANDSANALYSE_2026-11-30.md`).
+**Nächste Stufe (30.11.2026, verbindlich, noch nicht gebaut):** `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md`,
+`docs/reisen/REISEN_GAP_ANALYSIS.md`, `docs/reisen/REISEN_V2_SCOPE.md`. Wo die Spezifikation etwas anderes festlegt,
+gilt sie; bis zur Umsetzung beschreibt dieses Dokument den gebauten Stand.
 Eine Reise ist ein klarer Container für **Übersicht, Planung, Packliste und Budget**.
 
 ## Analyse
@@ -164,7 +169,7 @@ getestet). Das Frontend lädt beim Öffnen einer Reise deren vier Listen paralle
 - Frontend: `travel.spec.ts` (Meine Reisen, Leer-/Lade-/Fehlerzustände, Reiter, alte Links, Tastatur, CRUD,
   Validierung, Überschneidung, Aufgaben, Teilnehmer, Packliste, Budget, Leserechte), `travel-logic.spec.ts`,
   `trip-suggestions.spec.ts`.
-- E2E: `e2e/travel.spec.ts` (manuelle Testfälle 1–11 inkl. 360/390/430/820/1440 px und axe), angepasst
+- E2E: `e2e/reisen.spec.ts` (bis 11/2026 `e2e/travel.spec.ts`; manuelle Testfälle 1–11 inkl. 360/390/430/820/1440 px und axe), angepasst
   `mobile-domain-controls`, `scroll-lock`, `demo-pages`.
 
 ## Bewusst nicht in V1
@@ -180,6 +185,9 @@ Hauptaktion auf Meine Reisen: „+ Reise“. Planung → „Vorschläge für Auf
 „Vorlage verwenden“ nur Packstücke.
 
 ## Freeze
+
+**Aufgehoben am 30.11.2026** (`docs/DECISIONS.md` D29): Reisen wird nach `docs/reisen/REISEN_V2_SCOPE.md` ausgebaut.
+Historischer Text:
 
 Nach diesem Stand nur noch Bugfixes, Sicherheits-, Barrierefreiheits-, Performance- und UX-Korrekturen aus echten
 Tests. Keine neuen Hauptreiter, keine externen APIs, bevor alle vier Bereiche getestet sind. Danach: Connection Engine V1.
@@ -268,4 +276,259 @@ wo gebucht wurde. Alles wird selbst eingetragen; weiterhin keine Buchungs-, Flug
   löscht ihn. Sehen dürfen alle Mitreisenden (`GET trips/<id>/balances/`), vermerken nur Besitzer:in und
   Bearbeiter:innen; Zahler, „Für wen“ und Begleichungen nur mit Mitreisenden (Backend prüft). Nichts geht nach Finanzen.
 - Alleinreise: keine Karte, kein „… hat bezahlt“. Migration `reisen/0014_expense_split_settlements`.
-- Tests: `backend/reisen/test_split.py`, `trip-split.spec.ts`, e2e „Wer schuldet wem“ in `e2e/travel.spec.ts`.
+- Tests: `backend/reisen/test_split.py`, `trip-split.spec.ts`, e2e „Wer schuldet wem“ in `e2e/reisen.spec.ts`.
+
+## Reisen V2 Stufe 0: Korrekturen (30.11.2026)
+
+Grundlage: `docs/reisen/REISEN_V2_SCOPE.md` § 5, Befunde aus `docs/reisen/REISEN_CURRENT_STATE_AUDIT.md` § 6. Kein neues
+Verhalten für Nutzer:innen, keine Migration.
+
+- **`?trip=` robust (R3):** ungültige Werte („abc“, „-1“, zu groß) auf `tasks/`, `events/`, `packing-items/`,
+  `expenses/`, `budget-categories/`, `settlements/`, `participants/` geben eine leere Liste statt HTTP 500;
+  `packing-items/zuruecksetzen/?trip=abc` gibt 404 (`reisen/views.py` `trip_id_param`).
+- **Nachrechnen gezielt (R4):** `backfill_pending` läuft nur noch für Liste, Detail, `summary` und `balances`, bei einer
+  einzelnen Reise nur über deren Ausgaben (vorher bei jeder Anfrage über alle sichtbaren Reisen, auch bei
+  Überschneidungsprüfung und Speichern). Korrektur zum Audit: geschrieben wurde schon vorher nur, wenn es offene
+  Ausgaben gab; jede Anfrage kostete aber eine zusätzliche Abfrage über alle Reisen.
+- **Schreibbegrenzung und Obergrenzen (R5):** `reisen_write` (`RATE_LIMIT_REISEN_WRITE`, Standard 120/min je Person,
+  `reisen/throttling.py`) für alle schreibenden Reisen-Endpunkte, Lesen unbegrenzt. Höchstens 1.000 Reisen je Konto,
+  je Reise 1.000 Packstücke/Aufgaben/Programmpunkte/Begleichungen und 2.000 Ausgaben (weit über normaler Nutzung).
+- **Offline-Bordkarte (R2):** die Kopie auf dem Gerät gilt bis einen Tag nach dem Flug, ohne Flugdatum bis einen Tag
+  nach Reiseende, ohne beides höchstens 30 Tage; Abgelaufenes wird schon beim Lesen gelöscht (auch auf `/offline`).
+  Hinweis in der Bordkarten-Karte nennt, dass der Code auch auf dem Gerät liegt.
+- **Kontrast und Tokens (R1, R8):** siehe `docs/DESIGN_SYSTEM.md` › „Reisen V2 Stufe 0“.
+- **`travel.ts` zerlegt (R7, ohne Verhaltensänderung):** Vorschläge → `shared/smart-setup.ts` (`SmartSetup`),
+  Teilnehmer-Dialog → `shared/participants-editor.ts` (`ParticipantsEditor`), Auswahllisten → `shared/trip-options.ts`;
+  1.641 → 1.394 Zeilen. Die Formular-Dialoge (Reise, Aufgabe, Packstück, Programm, Ausgabe, Budget) bleiben vorerst in
+  `travel.ts` und werden mit der Neugestaltung in Stufe 1/2 gelöst.
+- Tests: `backend/reisen/test_stufe0.py` (45), `shared/smart-setup.spec.ts`, erweitert `shared/boarding-logic.spec.ts`.
+
+## Reisen V2 Stufe 1: Travel Editorial und Vorbereitung (30.11.2026)
+
+- **Reiter:** Übersicht · Ablauf · **Vorbereitung** · Budget. „Vorbereitung“ enthält „Aufgaben“ (bisher Reiter
+  „Planung“) und „Packliste“ als Umschalter. Adressen bleiben: `?tab=planung` → Aufgaben, `?tab=packliste` →
+  Packliste, neu `?tab=vorbereitung` → Aufgaben; ältere (`packlisten`, `erinnerungen`) wie bisher. Links aus
+  Übersicht, Dashboard und Startleitfaden funktionieren unverändert.
+- **Gestaltung:** Travel-Farbwelt und Bereichsflächen (Cloud, weiße Karten, Deep-Ocean-Bordkarte, dunkel Ozean),
+  Details `docs/DESIGN_SYSTEM.md` › „Reisen V2 Stufe 1“.
+- **Bewusst verschoben:** Unterseiten (`/reisen/meine-reisen`, Entdecken, Flüge & Bordkarten, Dokumente) und das
+  Untermenü in der Seitenleiste. Ohne eine zweite fertige Unterseite hätte das Untermenü nur einen Eintrag und jede
+  Adresse hätte sich ohne Nutzen geändert. Beides kommt mit der ersten neuen Unterseite (Stufe 3 Flüge oder Stufe 5
+  Entdecken, je nachdem was zuerst gebaut wird; `docs/reisen/REISEN_V2_SCOPE.md`).
+- Tests: `travel.spec.ts` (vier Reiter, alte Links landen in Vorbereitung mit richtiger Ansicht), `e2e/reisen.spec.ts`
+  (Hilfsfunktion `tab()` wählt Vorbereitung + Ansicht).
+
+## Reisen V2 Stufe 2: Zeitzonen und Buchungen (01.12.2026, Migration `reisen/0016_trip_timezone_bookings`)
+
+Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.3 und § 5, Entscheidungen E4/E7 (`docs/DECISIONS.md` D30).
+
+- **Zeitzone am Ziel** (`Trip.timezone`, IANA, optional, geprüft gegen `zoneinfo`): im Reise-Dialog unter „Wohin?“.
+  Standard für neue Programmpunkte und Buchungen.
+- **Programmpunkte in Ortszeit** (`TripEvent.timezone`): mit Zone sendet der Dialog `starts_local`/`ends_local`
+  („YYYY-MM-DDTHH:MM“), das Backend rechnet den Zeitpunkt (`reisen/timezones.py`, nur Standardbibliothek); gelesen
+  kommt `local` (Datum/Uhrzeit in der Zone). Ältere Einträge ohne Zone bleiben unverändert in Gerätezeit – keine
+  stille Umrechnung. Der Dialog nennt „Ortszeit Asia/Tokyo“ beim Tag.
+- **Buchungen** (`TripBooking`, TripScoped): Unterkunft · Flug · Zugfahrt · Mietwagen · Transfer · Aktivität · Sonstiges,
+  Status Geplant · Gebucht · Bestätigt · Storniert, Ortszeit (Datum, optional Uhrzeit) + Zone je Beginn/Ende, daraus
+  `starts_at`/`ends_at`. Pflichtangaben je Art im Backend (`BOOKING_REQUIRED`). Buchungsnummer nur verschlüsselt
+  (gleicher Schlüssel wie Bordkarten), gelesen nur als Kürzel „K7••••“; ganz über `bookings/<id>/reference/` und nur
+  für die Person, die sie eingetragen hat (sonst 404). Sichtbarkeit „Für Mitreisende“ oder „Nur ich“ (Standard bei
+  Flug/Zug); „Nur ich“ sieht und ändert niemand sonst (404). Nummer und Sichtbarkeit ändert nur, wer die Buchung
+  eingetragen hat. Kosten optional mit Währung, Stornofrist bei Unterkünften. Obergrenze 500 je Reise, Anlage
+  idempotent, `reisen_write`-Throttle.
+- **Reiter „Buchungen“** (`bookings/trip-bookings.*`, Reiter jetzt Übersicht · Ablauf · Buchungen · Vorbereitung ·
+  Budget): nach Art gruppiert, Status in Worten, Ortszeiten mit Zone und „+1“, fehlende/unbestätigte Angaben sichtbar
+  („noch nicht gebucht“, „Ankunft fehlt“, „Buchungsnummer fehlt“), Nummer gekürzt mit „Anzeigen“ (nur eigene).
+  Dialog `bookings/booking-editor.*` (eigene Komponente, speichert selbst; Felder je Art, Zeitzonen-Auswahl).
+- **Ablauf zeigt Buchungen abgeleitet** (keine Kopie): Unterkunft → Check-in/Check-out, Mietwagen → abholen/
+  zurückgeben, Fahrten und Aktivitäten → ein Eintrag mit Marke „Buchung“; Stornierte erscheinen nicht. Bearbeiten
+  öffnet die Buchung.
+- **E4 – Unterkunft umwandeln:** `POST trips/<id>/unterkunft-umwandeln/` (wer die Reise bearbeiten darf) legt aus
+  `accommodation`, `accommodation_area`, `free_cancellation_until` eine Unterkunftsbuchung an und leert die Felder
+  (atomar). Keine automatische Migration. Transport-Felder bleiben (für eine Fahrt fehlen Orte und Zeiten).
+- **Noch nicht umgestellt** (eigene Stufen): Stornofrist-Erinnerung und Bordkarten-Marke lesen weiter das Reise-Feld,
+  nicht die Unterkunftsbuchung; Kalender-Ableitung der Buchungen (`TRIP_BOOKINGS_CALENDAR`, Stufe 3); Flughafenliste
+  `airportsdata` (Stufe 3 mit den Flugdetails).
+- **Finanz-Kategorie „Reisen“** nimmt die neue Reisefarbe an: `finanzen/category_colors.py` `REISEN = #126f9c`, Migration
+  `finanzen/0028_category_color_travel_editorial` färbt nur private Kategorien mit genau der alten automatischen Farbe
+  `#197390` um (Haushalts-Kategorien und eigene Farben bleiben, umkehrbar; Umfärben vom Nutzer freigegeben am
+  01.12.2026). Die Lücke stammte aus Stufe 1 (dort war die Backend-Suite nicht erneut gelaufen).
+- Demo: Italien hat einen Hinflug („Nur ich“, Beispiel-Airline, Nummer gekürzt) und einen Mietwagen; die Ferienwohnung
+  steht noch als Freitext und lässt sich umwandeln. Berlin behält seinen Ablauf als Programmpunkte.
+- Datenexport: `reisen.json` › `buchungen` (eigene „Nur ich“ und geteilte, ohne Chiffretext). Rechte-Matrix:
+  `booking`, `booking_secret`, `booking_private`.
+- Tests: `backend/reisen/test_bookings.py` (19), Rechte-Matrix, `shared/booking-logic.spec.ts` (Zeitzonen inkl.
+  Sommerzeit, Ablauf, Lücken), `e2e/reisen.spec.ts` (Buchungen, Ortszeit), `e2e-fullstack/buchungen.spec.ts`.
+
+## Reisen V2 Stufe 3: Flüge & Bordkarten (01.12.2026, Migration `reisen/0017_booking_flight_details`)
+
+Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 3.1 und § 4.4, E7 (`docs/DECISIONS.md` D30).
+
+- **Flugangaben an der Buchung** (statt eines eigenen 1:1-Modells – ein Serializer, keine Joins): `airline`,
+  `flight_number`, `terminal`, `gate`, `cabin` (Economy · Premium Economy · Business · First), `seat`,
+  `checkin_opens_at`/`checkin_closes_at`. Check-in-Fristen kommen als Ortszeit des Abflugs (`checkin_*_local`), das
+  Backend rechnet den Zeitpunkt; ohne Eintrag gibt es keine Frist (Lumiknot errechnet nichts). Flughafencodes werden
+  großgeschrieben.
+- **Flughäfen** (`reisen/airports.py`, Paket `airportsdata==20261103`, MIT, lokal): `GET airports/?code=FRA` bzw.
+  `?q=Frank`. Fehlt bei einem Flug die Zone, übernimmt das Backend die des Flughafens; der Dialog zeigt „Zeitzone …
+  übernommen – bitte prüfen“ (laut Paket ist die Genauigkeit nicht garantiert).
+- **Meine Flüge** (`GET flights/`, `?archive=1`): Flugbuchungen aller sichtbaren Reisen (für Mitreisende oder eigene
+  „Nur ich“), kommend nach Abflug sortiert bzw. Archiv nach Ankunftstag, mit `trip_title` und den passenden eigenen
+  Bordkarten.
+- **Bordkarte ↔ Flug** (`reisen/boarding_match.py`): beim Lesen zugeordnet – gleiche Reise, Flugtag und Strecke oder
+  Flugnummer („LH 0716“ = „LH716“), keine gespeicherte Verknüpfung. `GET boarding-passes/` ohne `?trip=` liefert alle
+  eigenen Bordkarten aus sichtbaren Reisen. Nach dem Hinzufügen ohne passenden Flug kommt ein **Vorschlag** aus dem
+  Code (deterministisch, keine KI); die Bordkarten-Karte fragt „Als Flug übernehmen?“, der Buchungsdialog öffnet
+  vorbelegt, gespeichert wird erst dort.
+- **Kalender und Heute** (`reisen/booking_moments.py`): Buchungen erscheinen über die vorhandene Verbindung
+  „Tagesablauf im Kalender“ (`TRIP_ITINERARY`, keine neue Verbindungsart): Check-in/-out, Flug/Zug/Transfer,
+  Mietwagen, „Check-in öffnet: FRA → HND“. Stornofristen von Unterkunftsbuchungen erscheinen über „Reisezeitraum im
+  Kalender“. „Heute“ (und damit die E-Mail-Übersicht) zeigt Abflüge und Check-in-Öffnungen des Tages. „Nur ich“-
+  Buchungen nur im eigenen Kalender.
+- **Seite „Flüge & Bordkarten“** (`/reisen/fluege`, `features/travel/flights/flights-page.*`): kommende Flüge als
+  Flugkarten (`shared/flight-card`), Reise-Auswahl für neue Flüge und Bordkarten (Standard: Reise des nächsten Flugs),
+  „Flug erfassen“, Bordkarten der gewählten Reise (derselbe Baustein wie in der Reise), Flugarchiv nach Jahr.
+- **Untermenü** (aus Stufe 1 nachgeholt): Meine Reisen · Flüge & Bordkarten – am Desktop eingerückt unter „Reisen“ in
+  der Seitenleiste, auf Tablet/Handy als Reiterleiste unter dem Seitentitel (`shared/travel-subnav.ts`). `/reisen`
+  bleibt „Meine Reisen“, bis die Übersicht kommt (Stufe 6). GitHub-Pages-Demo leitet `/reisen/fluege` zur Demo.
+- **Stornofrist in der Übersicht** liest jetzt auch Unterkunftsbuchungen (früheste kommende Frist, wenn die Reise
+  selbst keine hat). Die Bordkarte in Meine Reisen/auf der Startseite liest weiter nur das Reise-Feld (dort sind die
+  Buchungen nicht geladen).
+- Buchungsdialog liegt jetzt in `shared/booking-editor/` (gemeinsam für Reise und Flugseite).
+- Nicht gebaut: Passagiere je Flug, Entfernungen/CO₂, Live-Status, Gate-Meldungen, Online-Check-in, Web-Push (E8).
+- Tests: `backend/reisen/test_flights.py` (8), Rechte-Matrix (neue Listen automatisch), `e2e/reisen.spec.ts` (Flüge &
+  Bordkarten), Full-Stack unverändert grün.
+
+## Reisen V2 Stufe 4: Dokumente & Checklisten (02.12.2026, Migration `reisen/0018_travel_documents_templates`)
+
+Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.6, E10 (`docs/DECISIONS.md` D32).
+
+- **Reisedokumente** (`TravelDocument`, `reisen/document_views.py`, `reisen/documents.py`): gehören genau einer Person,
+  optional zu einer Reise (Reise gelöscht → Dokument bleibt ohne Reise). Kategorien Buchungsbestätigung · Flugunterlagen
+  · Hotelunterlagen · Reiseversicherung · Ausweis/Reisepass · Visum/Einreise · Gesundheit · Sonstiges, dazu eigene
+  Bezeichnung. „Gültig bis“, bei Ausweis/Visum Ausstellerland. **Datei optional** (PDF, PNG, JPG, WebP über
+  `core/files.py`, 10 MB, Inhalt geprüft, Fotos ohne Metadaten neu kodiert, private Ablage ohne URL).
+- **Ausweis/Visum:** Datei zusätzlich verschlüsselt (`TRAVEL_DOCUMENT_KEYS`, sonst vom `SECRET_KEY` abgeleitet; Wechsel
+  wie bei Bordkarten), immer „Nur ich“; ein Scan ist nie nötig, der Dialog sagt das. Kategorie gewechselt → Datei wird
+  passend ver- bzw. entschlüsselt.
+- **Sichtbarkeit:** „Nur ich“ (Standard) oder „Für Mitreisende dieser Reise“ – Mitreisende lesen und öffnen, ändern nie
+  (403); ohne Reise oder bei Ausweis/Visum immer privat (Backend prüft). Aus der Reise entfernt → kein Zugriff mehr.
+- **Kontingent** 250 MB je Person (`documents/usage/`), höchstens 2.000 Dokumente; Upload atomar (kein Dokument ohne
+  gültige Datei).
+- **Abruf:** `documents/<id>/file/` nur mit Recht, `no-store`, `nosniff`, Dateiname bereinigt; im Browser als Blob
+  geöffnet (nie eine öffentliche Adresse).
+- **Erinnerung:** „Heute“ liefert eigene Dokumente, die in 30 Tagen ablaufen oder seit höchstens 30 Tagen abgelaufen sind
+  (`documents`); die E-Mail-Übersicht nennt sie. In der Oberfläche Hinweise in Worten (`shared/document-logic.ts`):
+  abgelaufen · läuft vor Reiseende ab · läuft bald ab · bei Ausweisen weniger als 3 Monate nach der Rückkehr („manche
+  Länder verlangen mehr – bitte prüfen“, keine Einreiseberatung). Die Startseite zeigt die Dokumente noch nicht.
+- **Eigene Vorlagen** (`ChecklistTemplate`, privat, je Packliste oder Reisevorbereitung, Einträge als bereinigte Liste,
+  höchstens 300 Einträge und 100 Vorlagen): in Vorbereitung › „Eigene Vorlagen“ die aktuelle Liste unter einem Namen
+  speichern (`from_trip`) und anwenden – anwenden öffnet den bekannten Vorschlagsdialog („Vorlage „…““, schon
+  Vorhandenes fehlt, nur Angehaktes wird übernommen). Feste Regel-Vorlagen bleiben.
+- **Reise › Reiter „Dokumente“** (sechs Reiter; am Handy wischbar, der aktive Reiter scrollt ins Bild) und **Seite
+  „Dokumente & Checklisten“** (`/reisen/dokumente`): „Bitte prüfen“ (rot/bernstein), reiseunabhängig, je Reise,
+  belegter Speicher, Vorlagen umbenennen/löschen. Untermenü um den dritten Eintrag erweitert.
+- Datenexport: `reisen.json` › `dokumente` (mit Dateien, Ausweis/Visum entschlüsselt – es sind die eigenen Daten) und
+  `vorlagen`. Rechte-Matrix: `document_private`, `template`; geteilte Dokumente in `test_documents.py`.
+- Demo: Reisepass ohne Scan, Auslandskrankenversicherung, geteilte Hotelbestätigung, Vorlage „Städtetrip Winter“;
+  Dateien legt erst die echte App ab (Hinweis statt Fehler).
+- Nicht gebaut: Dokumente offline auf dem Gerät (Stufe 7), Dokumente auf der Startseite, Virenscan.
+- Tests: `backend/reisen/test_documents.py` (9), `shared/document-logic.spec.ts`, `e2e/reisen.spec.ts` (Dokumente,
+  eigene Vorlage); `e2e-fullstack/erstnutzer.spec.ts` an die Reiter seit Stufe 1 angepasst (Packliste/Aufgaben unter
+  Vorbereitung – der Test lief in Stufe 1–3 nicht mit und war seitdem rot).
+
+## Reisen V2 Stufe 5: Entdecken (02.12.2026, Migration `reisen/0019_trip_ideas`)
+
+Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
+
+- **Reiseideen** (`TripIdea`, `reisen/idea_views.py`): persönliche Wunschliste, kein Katalog, keine Bewertungen oder
+  Preise. Arten Reiseziel · Sehenswürdigkeit · Unterkunft · Webseite · Notiz; Kategorien Natur · Städte · Kultur ·
+  Erholung · Sonstiges plus eigene; Ort, Land, „Wann passt es?“, Notiz, Link. Ohne Datum – Ideen sind bewusst kein Trip.
+  Nur die eigenen (andere: 404), höchstens 1.000.
+- **Links** nur `http(s)` (kein `javascript:`/`data:`/`file:`), werden gespeichert, aber **nie vom Server abgerufen**
+  (keine Vorschaubilder fremder Seiten, keine SSRF-Fläche); in der Oberfläche als Host mit
+  `rel="noopener noreferrer nofollow"`.
+- **Eigenes Foto** optional (`core/files.py`, JPG/PNG/WebP, Kameradaten entfernt, privat, `ideas/<id>/image/`), zählt
+  zum gemeinsamen Reisen-Speicher von 250 MB (Dokumente + Fotos, D32). Ohne Foto eine ruhige Fläche in Deep Ocean mit
+  Ort/Titel – **keine** Stock- oder KI-Bilder (E3).
+- **In Reise übernehmen** (immer mit Bestätigung, die Idee bleibt): Reiseziel → „Reise daraus planen“ öffnet den
+  Reise-Dialog vorbelegt (`/reisen?idee=<id>`, Ziel aus Ort/Land, Name, Notiz/Link); nach dem Speichern merkt sich die
+  Idee die Reise. Sehenswürdigkeit/Webseite/Notiz → Programmpunkt (Reise, Tag, Uhrzeit; mit Zielzeitzone als Ortszeit).
+  Unterkunft → geplante Unterkunftsbuchung über den Reisezeitraum. Die Karte zeigt danach „In Reise „…““.
+- **Seite „Entdecken“** (`/reisen/entdecken`, `features/travel/discover/`): Filter Alle · Natur · Städte · Kultur ·
+  Erholung · In Reisen, Karten (Desktop automatisch 3–4 Spalten, Handy 2), Ideen-Dialog, Übernahme-Dialog. Untermenü:
+  Meine Reisen · Entdecken · Flüge & Bordkarten · Dokumente & Checklisten.
+- Datenexport: `reisen.json` › `ideen` mit Fotos. Rechte-Matrix: `idea`.
+- Demo: Madeira, Porto, Reichstagskuppel (in Berlin übernommen), Beispiel-Link Lofoten – ohne Fotos.
+- Nicht gebaut: Ideen teilen (E9), Karte, automatische Vorschläge.
+- Tests: `backend/reisen/test_ideas.py` (5), `shared/idea-logic.spec.ts`, `e2e/reisen.spec.ts` (Entdecken).
+
+## Reisebudget in Finanzen bei fremder Währung (E6, 02.12.2026)
+
+- `TRIP_FINANCE` geht jetzt auch für Reisen in fremder Währung (`docs/DECISIONS.md` D33): Budget zum aktuellen
+  EZB-Richtkurs in Euro (Finanzen V1 rechnet nur in Euro), auf ganze Euro gerundet, im Abreisemonat geplant. Titel in
+  Finanzen „Japan · ≈ aus JPY (Richtkurs)“, Vorschau mit Kursdatum und dem Satz „der tatsächliche Kurs deiner Bank kann
+  abweichen“. Ohne Kurs: Hinweis statt Planwert. Backend `connections/auto_links.py` (`trip_budget_in_finance_currency`),
+  Frontend `shared/features/connections/auto-link-rules.ts` (`tripBudgetInEur`, Vorschau mit `FxService`), Demo mit den
+  festen Demo-Kursen.
+- Tests: `connections/tests/test_auto_links.py` (JPY → Euro, ohne Kurs), `auto-link-rules.spec.ts`.
+
+## Reisen V2 Stufe 6: Übersicht, Sparfortschritt, Abwesenheit im Haushalt (02.12.2026, Migration `connections/0008_trip_absence_auto_link`)
+
+- **Übersicht unter `/reisen`** (`features/travel/home/travel-home`, Regeln in `shared/overview-logic.ts`): die laufende
+  Reise (früheste Rückkehr zuerst), sonst die nächste als Bordkarte; abgesagte und abgeschlossene nie. Darunter
+  „Braucht deine Aufmerksamkeit“ (höchstens 5, sortiert nach Stichtag, Rot vor Gelb): Dokumente, die abgelaufen sind,
+  vor Ende einer kommenden Reise oder in 30 Tagen ablaufen; Fristen für kostenloses Stornieren (Unterkunft der Reise
+  und Buchungen der Fokus-Reise) in 14 Tagen; Online-Check-in, der in 2 Tagen öffnet oder offen ist. Dann Vorbereitung
+  der Fokus-Reise (Packliste, Aufgaben, Buchungen, Ablauf – nur Eingetragenes), „Budget & Sparen“ (Reisebudget in
+  Reisewährung und Sparfortschritt getrennt), die nächsten zwei Flüge, offene Listen weiterer Reisen, gemerkte Ideen
+  ohne Reise und ein Schnellzugriff (Reise erstellen, Flug erfassen, Dokument ablegen, Idee merken). Ohne Reise: Hinweis
+  mit „Reise erstellen“ und „Entdecken“; ganz ohne Reisen bleibt der leere Zustand bzw. der Startleitfaden. Die Seite
+  ändert nichts – jede Zeile führt an die Stelle, an der man es erledigt.
+- **Meine Reisen zieht nach `/reisen/meine-reisen`** (dieselbe Komponente, Route-Daten `view: 'list'`). Alle bisherigen
+  Links bleiben gültig: `?trip=`, `?tab=`, `?idee=` und `?neu=reise` funktionieren unter beiden Adressen; „Meine Reisen“
+  in der Reise führt in die Liste. Untermenü: Übersicht · Meine Reisen · Entdecken · Flüge & Bordkarten · Dokumente &
+  Checklisten (GitHub-Pages-Demo leitet `/reisen/meine-reisen` auf die Demo um).
+- **Sparfortschritt**: aus den mit der Reise verknüpften EIGENEN Sparzielen (bestehender Endpunkt
+  `GET /api/v1/connections/reisen/<id>/sparziel/`, jetzt `ConnectionsApi.tripSavings`); Mitreisende sehen nie fremde
+  Sparziele. Ohne Verknüpfung der Hinweis, wo man eines verbindet. Kein neues Datenfeld.
+- **Abwesenheit im Haushalt** (neue Verbindung `TRIP_ABSENCE`, `docs/DECISIONS.md` D34): im Reise-Dialog unter „Mit
+  anderen Bereichen verbinden“ „Im Haushalt zeigen, dass ich unterwegs bin“ – aus, bis man es einschaltet, je Person und
+  Reise (auch als Mitreisende:r). Haushalt › Heute zeigt dann „Unterwegs“ mit **nur Name und Zeitraum** (kein Titel,
+  Ziel, Mitreisende), für Reisen, die gerade laufen oder in 30 Tagen beginnen. Bei jedem Lesen geprüft: Mitgliedschaft im
+  selben (aktiven) Haushalt, Zugriff auf die Reise, nicht abgesagt; wer den Haushalt verlässt oder aus der Reise
+  entfernt wird, verschwindet sofort. Pausieren/Aufheben wie jede Verbindung; die Reise zu löschen entfernt sie.
+  Endpunkt `GET /api/v1/connections/auto/household-absences/`; ohne Haushalt erklärt die Vorschau, warum nichts erscheint.
+- Tests: `connections/tests/test_trip_absence.py` (5), Matrix-Test um `TRIP_ABSENCE` erweitert,
+  `shared/overview-logic.spec.ts`, `auto-link-rules.spec.ts`, `travel.spec.ts` (Übersicht), `e2e/reisen.spec.ts`
+  (Übersicht, Abwesenheit im Haushalt).
+
+## Reisen V2 Stufe 7: Offline-Kopie und Feinschliff (03.12.2026, keine Migration)
+
+- **Reise offline** (Spezifikation § 7): in der Reise-Übersicht die Karte „Offline auf diesem Gerät“ – nur mit Konto
+  (in der Demo ausgeblendet, `ReisenApi.cachesOffline`), nur für kommende und laufende Reisen, nur auf Wunsch je Gerät.
+  „Offline verfügbar machen“ speichert Reise, Ablauf und Buchungen (inkl. Flüge und Unterkunft) und legt die eigenen
+  Bordkarten wie bisher ab; die Karte zeigt danach „Offline-Stand von heute, 08:12“. Jedes Öffnen der Reise mit Netz
+  frischt die Kopie aus den ohnehin geladenen Daten auf (kein Zusatzabruf). Abgesagte Buchungen und die Buchungsnummer
+  liegen nie auf dem Gerät (nur die gekürzte Fassung, die die API ohnehin liefert).
+- **Dokumente offline**: in jeder Dokumentliste (Reiter Dokumente, Seite „Dokumente & Checklisten“) bei Dokumenten mit
+  Datei ein Umschalter „Offline“ (`aria-pressed`). Ausweis und Visum erst nach dem Hinweis, dass die Kopie
+  **unverschlüsselt** im Speicher dieses Browsers liegt („Trotzdem offline speichern“). Höchstens 50 MB je Gerät; ist
+  der Platz voll, sagt Lumiknot das, statt still zu scheitern.
+- **Speicher**: IndexedDB `lumiknot-reisen-offline` mit den Ablagen `trips` und `docs`
+  (`shared/trip-offline.ts`, Regeln in `shared/trip-offline-logic.ts`, Zustand in `shared/trip-offline-sync.ts`). Kein
+  HTTP-Cache der API. Gelöscht wird beim Abmelden (`clearOfflineData`, ganze Datenbank), ab dem zweiten Tag nach
+  Reiseende, bei Absage (beim nächsten Lesen, auch ohne Netz) und auf Wunsch („Offline-Kopie entfernen“). Dokumente ohne
+  Reise bleiben bis zum Abmelden oder Ausschalten. Bordkarten bleiben im bisherigen Gerätespeicher (Schritt 1).
+- **Seite `/offline`** (ohne Netz, ohne Sitzung): zusätzlich je Reise eine Karte mit Zeitraum, Stand, Unterkunft mit
+  Adresse zum Kopieren und dem Ablauf Tag für Tag (bei mehreren Reisen eingeklappt), dazu „Deine Dokumente“ zum Öffnen
+  der gespeicherten Dateien. Seitenhintergrund folgt jetzt dem Thema (vorher fester heller Wert, dunkel kontrastschwach).
+- **Feinschliff Handy/iPad und A11y-Gesamtprüfung**: alle 13 Reise-Ansichten (Übersicht, Meine Reisen, alle Reiter,
+  Flüge, Dokumente, Entdecken) mit axe WCAG 2.2 AA hell und dunkel bei 390 und 1440 px ohne Befund, 320/360/430 px und
+  Tablet ohne Querscrollen, alle Bedienelemente ≥ 44 px. Behoben: Bordkarten-Zeile und lange Dokumentnamen
+  („Auslandskrankenversicherung“) brachen bei 320/360 px nicht um. Bewegung: alle Reise-Animationen folgen der globalen
+  Regel für reduzierte Bewegung (`styles.css`), neue Bausteine haben keine eigene Animation.
+- Tests: `shared/trip-offline-logic.spec.ts` (7), `e2e/reisen-offline.spec.ts` (6, mit nachgestellter API),
+  `e2e/reisen-a11y.spec.ts` (5), `e2e-fullstack/reise-offline.spec.ts` (echtes Backend: keine Buchungsnummer auf dem
+  Gerät, Löschen beim Abmelden).
+

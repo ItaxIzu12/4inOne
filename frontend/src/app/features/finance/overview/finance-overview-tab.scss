@@ -1,9 +1,3 @@
-// Finanzen › Übersicht (overview/finance-overview-tab).
-.stack {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-}
 .limits {
   container-type: inline-size;
   display: grid;
@@ -159,11 +153,7 @@ app-finance-period {
 }
 
 // Übersicht V1 (29.11.2026): Schalter „Beträge ausblenden“ und die Zeile „Monat in Zahlen | Entwicklung“.
-.ov-tools {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-2);
-}
+// Steuerzeile (Stufe 1.1, 29.11.2026): Monat, „Beträge ausblenden“ und „Anderer Zeitraum“ in einer Zeile
 .ov-privacy {
   display: inline-flex;
   align-items: center;
@@ -194,7 +184,7 @@ app-finance-period {
 .ov-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'hero' 'figures' 'side' 'tx' 'trend';
+  grid-template-areas: 'hero' 'upcoming' 'tx' 'figures' 'curve' 'trend' 'budgets' 'goals' 'hints';
   gap: var(--space-5);
   align-items: start;
 }
@@ -202,32 +192,62 @@ app-finance-period {
   margin: 0;
   min-width: 0;
 }
-.ov-hero { grid-area: hero; }
-.ov-figures { grid-area: figures; }
-.ov-trend { grid-area: trend; }
+.ov-grid .ov-hero { grid-area: hero; margin: 0; }
+.ov-upcoming { grid-area: upcoming; }
 .ov-tx { grid-area: tx; }
-.ov-side { grid-area: side; }
-// Tablet: zwei Spalten — Zahlen neben Entwicklung, Transaktionen neben Anstehendem/Budgets/Sparzielen
+.ov-figures { grid-area: figures; }
+.ov-curve { grid-area: curve; }
+.ov-trend { grid-area: trend; }
+.ov-budgets { grid-area: budgets; }
+.ov-goals { grid-area: goals; }
+.ov-hints { grid-area: hints; }
+
+.ov-hero .fin-hero__top { display: grid; }
+.ov-hero .hero-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+.ov-hero .hero-stat {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.ov-hero .hero-stat dd {
+  display: block;
+}
+.ov-hero .hero-stat small {
+  display: block;
+}
+.ov-hero .hero-stat__dot { display: none; }
+
+@media (max-width: 760px) {
+  .ov-hero .fin-hero__top { padding: var(--space-4); }
+  .ov-hero .hero-stat .kpi__value { font-size: var(--fs-body); }
+}
 @media (min-width: 900px) {
   .ov-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'hero hero' 'figures trend' 'tx side';
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-areas:
+      'hero upcoming'
+      'hero tx'
+      'figures curve'
+      'trend trend'
+      'budgets goals'
+      'hints hints';
   }
 }
-// Rechner (UX-Audit 29.11.: bei 1440 px waren drei Spalten neben der Seitenleiste nur ~330 px breit — Listen
-// brachen um, Beträge überlagerten Prozente): zwei Spalten, rechts die schmalere Spalte für Zahlen und Anstehendes,
-// links Kopfkarte, Transaktionen und Entwicklung.
-@media (min-width: 1200px) {
-  .ov-grid {
-    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
-    grid-template-areas: 'hero figures' 'tx side' 'trend side';
-  }
-}
-// Große Bildschirme: drei Spalten erst, wenn jede Spalte genug Platz hat
 @media (min-width: 1600px) {
   .ov-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas: 'hero hero figures' 'tx trend side';
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'hero upcoming tx'
+      'figures curve curve'
+      'trend budgets goals'
+      'hints hints hints';
   }
 }
 
@@ -256,4 +276,37 @@ app-finance-period {
   .goal-mini__top small {
     white-space: nowrap;
   }
+}
+
+// Handy: eine Zeile statt drei — Monat nimmt den Platz, die beiden Knöpfe nur als Symbol (44 px, Name für Screenreader)
+@media (max-width: 760px) {
+  // ab 393 px (iPhone 15/16) eine Zeile; schmaler rutschen die Knöpfe rechtsbündig in eine zweite Zeile
+  app-finance-period.ov-period--month {
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .ov-privacy {
+    flex: none;
+    justify-content: center;
+    width: var(--control-height);
+    padding: 0;
+  }
+  .ov-privacy .ctl-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.card.statement {
+  box-shadow: none;
+}
+.statement .row-btn.transaction {
+  background: transparent;
+}
+.statement .row-btn.transaction:hover {
+  background: var(--surface-hover);
 }

@@ -3,29 +3,7 @@
 } @else if (error()) {
   <app-card><app-state-block kind="error" [text]="error()" (action)="load()" /></app-card>
 } @else {
-  @let t = totals();
-  <section class="ct-head" aria-label="Verträge und Abos im Überblick">
-    <app-card>
-      <div class="ct-head__grid">
-        <app-metric size="hero" label="Laufende Fixkosten pro Monat" [value]="eur(t.monthly)"
-          [caption]="'≈ ' + eur(t.yearly) + ' im Jahr · ' + t.running + (t.running === 1 ? ' laufender Vertrag' : ' laufende Verträge')" />
-        <div class="ct-head__side">
-          <app-metric size="compact" label="Einmalige Kosten" [value]="eur(t.oneTime)" caption="laufende Verträge, nicht im Monatswert" />
-          @if (nextDeadline(); as next) {
-            <app-metric size="compact" label="Nächste Kündigungsfrist" [value]="date(next.cancellation_deadline)" [caption]="next.name" />
-          } @else {
-            <app-metric size="compact" label="Nächste Kündigungsfrist" value="—" caption="keine Frist eingetragen" />
-          }
-        </div>
-      </div>
-      @if (t.hiddenCosts) {
-        <p class="ct-note">{{ t.hiddenCosts }} {{ t.hiddenCosts === 1 ? 'Vertrag hat' : 'Verträge haben' }} einen privaten Betrag einer anderen Person — nicht in den Summen.</p>
-      }
-    </app-card>
-  </section>
-
-  <app-card heading="Verträge & Abos" subtitle="Dieselben Verträge wie in Haushalt › Zuhause — hier mit Kosten und Zahlungen">
-    <button cardAction type="button" class="ct-btn ct-btn--primary" (click)="edit(null)">Vertrag hinzufügen</button>
+  <app-card heading="Verträge im Haushalt" subtitle="Kosten, Laufzeiten und geplante Zahlungen">
     @if (contracts().length) {
       <div class="ct-filters">
         <app-segmented [options]="filters" [(value)]="filter" label="Verträge nach Status filtern" />
@@ -33,14 +11,15 @@
       </div>
     }
     @if (!contracts().length) {
-      <app-state-block title="Noch kein Vertrag" text="Lege Miete, Strom, Handy oder Streaming einmal an — mit Kosten, Laufzeit und Kündigungsfrist."
-        actionLabel="Vertrag hinzufügen" (action)="edit(null)" />
+      <app-state-block title="Noch kein Vertrag" text="Lege über „Vertrag hinzufügen“ zum Beispiel Miete, Strom oder Streaming an." />
     } @else if (!visible().length) {
       <app-state-block title="Kein Vertrag passt" text="Ändere den Filter oder den Suchbegriff." />
     } @else {
       <ul class="ct-list">
         @for (c of visible(); track c.id) {
           @let rule = ruleOf(c);
+          @let payments = paymentsOf(c);
+          @let next = nextPayment(c);
           <li class="ct-item">
             <div class="ct-item__head">
               <div class="ct-item__titles">
@@ -51,13 +30,17 @@
             </div>
             <dl class="ct-facts">
               <div><dt>Kosten</dt><dd><span class="num">{{ costText(c) }}</span>@if (normalizedText(c)) {<small>{{ normalizedText(c) }}</small>}</dd></div>
+              <div><dt>Nächste Zahlung</dt><dd>{{ next ? date(next.date) : '—' }}</dd></div>
               <div><dt>Laufzeit</dt><dd>@if (c.start_date) {seit {{ date(c.start_date) }}}@if (c.start_date && c.end_date) { · }@if (c.end_date) {bis {{ date(c.end_date) }}}@if (!c.start_date && !c.end_date) {nicht eingetragen}<small>{{ c.auto_renewal ? 'verlängert sich automatisch' : 'endet ohne Verlängerung' }}</small></dd></div>
               <div><dt>Kündigen bis</dt><dd>{{ c.cancellation_deadline ? date(c.cancellation_deadline) : '—' }}@if (c.next_cost && c.next_cost_from) {<small>ab {{ date(c.next_cost_from) }}: {{ costText({ ...c, cost: c.next_cost }) }}</small>}</dd></div>
             </dl>
+            <app-scope-note class="ct-scope" scope="shared">
+              Für Erwachsene im Haushalt sichtbar · {{ c.cost_visible === false ? 'Betrag für dich ausgeblendet' : 'Betrag nur für dich sichtbar' }}
+            </app-scope-note>
             @if (rule) {
               <div class="ct-pay">
                 <p class="ct-pay__h">Zahlungen in Finanzen</p>
-                @for (o of paymentsOf(c); track o.date) {
+                @for (o of payments; track o.date) {
                   <div class="ct-pay__row" [class.is-muted]="o.status === 'skipped' || o.status === 'cancelled'">
                     <span class="ct-pay__date">{{ date(o.date) }}</span>
                     <span class="num ct-pay__amount">−{{ euro(o.amount) }}</span>
@@ -83,11 +66,10 @@
                 <button type="button" class="ct-btn ct-btn--soft" [disabled]="busy()" (click)="plan(c)">Zahlung in Finanzen planen</button>
               }
               <button type="button" class="ct-btn" (click)="edit(c)" [attr.aria-label]="c.name + ' bearbeiten'">Bearbeiten</button>
-              @if (documents(c); as n) {
-                <a class="ct-link" [routerLink]="folderLink()" [queryParams]="{ tab: 'zuhause', bereich: 'vertraege' }">{{ n === 1 ? '1 Dokument' : n + ' Dokumente' }} im Haushaltsordner</a>
-              } @else {
-                <a class="ct-link" [routerLink]="folderLink()" [queryParams]="{ tab: 'zuhause', bereich: 'vertraege' }">Dokumente im Haushaltsordner</a>
-              }
+              @let documentCount = documents(c);
+              <a class="ct-link" [routerLink]="folderLink()" [queryParams]="{ tab: 'zuhause', bereich: 'vertraege', vertrag: c.id }" [fragment]="'haushalt-vertrag-' + c.id">
+                {{ documentCount === 1 ? '1 Dokument' : documentCount ? documentCount + ' Dokumente' : 'Dokumente' }} im Haushaltsordner
+              </a>
             </div>
           </li>
         }
@@ -95,11 +77,32 @@
     }
     @if (notice()) { <p class="ct-note" role="status">{{ notice() }}</p> }
   </app-card>
+
+  @let t = totals();
+  <section class="ct-head" aria-label="Verträge und Abos im Überblick">
+    <app-card>
+      <div class="ct-head__grid">
+        <app-metric size="hero" label="Laufende Fixkosten pro Monat" [value]="eur(t.monthly)"
+          [caption]="'≈ ' + eur(t.yearly) + ' im Jahr · ' + t.running + (t.running === 1 ? ' laufender Vertrag' : ' laufende Verträge')" />
+        <div class="ct-head__side">
+          <app-metric size="compact" label="Einmalige Kosten" [value]="eur(t.oneTime)" caption="laufende Verträge, nicht im Monatswert" />
+          @if (nextDeadline(); as next) {
+            <app-metric size="compact" label="Nächste Kündigungsfrist" [value]="date(next.cancellation_deadline)" [caption]="next.name" />
+          } @else {
+            <app-metric size="compact" label="Nächste Kündigungsfrist" value="—" caption="keine Frist eingetragen" />
+          }
+        </div>
+      </div>
+      @if (t.hiddenCosts) {
+        <p class="ct-note">{{ t.hiddenCosts }} {{ t.hiddenCosts === 1 ? 'Vertrag hat' : 'Verträge haben' }} einen privaten Betrag einer anderen Person — nicht in den Summen.</p>
+      }
+    </app-card>
+  </section>
 }
 
 <app-modal [open]="dialogOpen()" labelledBy="ct-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
+  <h2 modalHeading id="ct-dialog-title" class="ct-form__title">{{ editing() ? 'Vertrag bearbeiten' : 'Vertrag hinzufügen' }}</h2>
   <form class="ct-form" (submit)="$event.preventDefault(); save()" novalidate>
-    <h2 id="ct-dialog-title" class="ct-form__title">{{ editing() ? 'Vertrag bearbeiten' : 'Vertrag hinzufügen' }}</h2>
     <app-field label="Name" [error]="errors()['name'] ?? ''"><input [value]="draft().name" (input)="patch('name', $any($event.target).value)" maxlength="120" placeholder="z. B. Internet" /></app-field>
     <div class="ct-two">
       <app-field label="Anbieter" [optional]="true"><input [value]="draft().provider" (input)="patch('provider', $any($event.target).value)" maxlength="120" /></app-field>
@@ -124,13 +127,20 @@
     </div>
     <label class="ct-check"><input type="checkbox" [checked]="draft().reminder" (change)="patch('reminder', $any($event.target).checked)" /> Kündigungserinnerung im Kalender (Organisation)</label>
     @if (errors()['reminder']) { <p class="ct-error" role="alert">{{ errors()['reminder'] }}</p> }
-    <p class="ct-hint">Gespeichert im Haushaltsordner — sichtbar für alle Erwachsenen im Haushalt, den Betrag siehst nur du. Änderungen wirken auf noch nicht bestätigte Zahlungen; bestätigte Transaktionen bleiben unverändert.</p>
+    @if (editing()) {
+      <p class="ct-hint">Änderungen wirken auf offene Zahlungen. Bestätigte Transaktionen bleiben erhalten.</p>
+    }
     @if (errors()['form']) { <p class="ct-error" role="alert">{{ errors()['form'] }}</p> }
+    <app-scope-note class="ct-scope" scope="shared">
+      <strong>Sichtbarkeit im Haushaltsordner</strong><br />
+      Erwachsene in deinem Haushalt sehen die Vertragsdetails.
+      {{ editing()?.cost_visible === false ? 'Der Betrag ist für dich ausgeblendet.' : 'Den Betrag siehst nur du.' }}
+    </app-scope-note>
     <div class="ct-form__foot">
       @if (editing()) { <button type="button" class="ct-btn ct-btn--danger" [disabled]="busy()" (click)="remove()">Löschen</button> }
       <span class="ct-spacer"></span>
-      <button type="button" class="ct-btn" (click)="dialogOpen.set(false)">Abbrechen</button>
-      <button type="submit" class="ct-btn ct-btn--primary" [disabled]="busy()">Speichern</button>
+      <button type="button" class="finance-modal-action ct-btn" (click)="dialogOpen.set(false)"><app-icon name="close" aria-hidden="true" />Abbrechen</button>
+      <button type="submit" class="finance-modal-action ct-btn ct-btn--primary" [disabled]="busy()"><app-icon name="check" aria-hidden="true" />Speichern</button>
     </div>
   </form>
 </app-modal>

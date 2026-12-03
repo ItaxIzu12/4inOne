@@ -96,6 +96,9 @@ class Trip(models.Model):
     # Bis wann sich die Unterkunft kostenlos stornieren lässt (steht in der Buchungsbestätigung). Nur ein Datum, keine
     # Buchungsdaten von außen; das Frontend zeigt die Frist in der Übersicht und auf der Bordkarte.
     free_cancellation_until = models.DateField(null=True, blank=True)
+    # Zeitzone am Ziel (IANA, z. B. „Asia/Tokyo“), Reisen V2 Stufe 2: Standard für neue Programmpunkte und Buchungen;
+    # leer = keine Angabe (dann gilt wie bisher die Zeit des Geräts). Validiert gegen zoneinfo.available_timezones().
+    timezone = models.CharField(max_length=64, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -191,6 +194,9 @@ class TripEvent(TripScopedModel):
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
     location = models.CharField(max_length=240, blank=True)
+    # Ortszeitzone (IANA), Reisen V2 Stufe 2: gesetzt, wenn die Uhrzeit als Ortszeit eingegeben wurde; starts_at bleibt
+    # der Zeitpunkt (UTC). Leer bei älteren Einträgen – die werden nie still umgerechnet.
+    timezone = models.CharField(max_length=64, blank=True, default='')
 
     class Meta:
         ordering = ['starts_at', 'id']
@@ -199,6 +205,88 @@ class TripEvent(TripScopedModel):
             models.CheckConstraint(
                 condition=models.Q(ends_at__isnull=True) | models.Q(ends_at__gte=models.F('starts_at')),
                 name='trip_event_end_after_start',
+            ),
+        ]
+
+
+class TripBooking(TripScopedModel):
+    """Eine Buchung der Reise (Reisen V2 Stufe 2, docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 4.3): Unterkunft, Flug,
+    Zug, Mietwagen, Transfer, Aktivität. Selbst eingetragen – keine Buchungs-APIs. Zeiten als Ortszeit (Datum, optional
+    Uhrzeit) plus IANA-Zeitzone des Ortes; `starts_at`/`ends_at` sind daraus berechnete Zeitpunkte (UTC) zum Sortieren
+    und für Erinnerungen. Die Buchungsnummer liegt nur verschlüsselt vor (wie Bordkarten-Codes, reisen/boarding.py)
+    und ist nur für die Person lesbar, die sie eingetragen hat. Sichtbarkeit: für Mitreisende oder nur für mich."""
+
+    class Kind(models.TextChoices):
+        STAY = 'STAY', 'Unterkunft'
+        FLIGHT = 'FLIGHT', 'Flug'
+        TRAIN = 'TRAIN', 'Zugfahrt'
+        CAR_RENTAL = 'CAR_RENTAL', 'Mietwagen'
+        TRANSFER = 'TRANSFER', 'Transfer'
+        ACTIVITY = 'ACTIVITY', 'Aktivität'
+        OTHER = 'OTHER', 'Sonstiges'
+
+    class Status(models.TextChoices):
+        PLANNED = 'PLANNED', 'Geplant'
+        BOOKED = 'BOOKED', 'Gebucht'
+        CONFIRMED = 'CONFIRMED', 'Bestätigt'
+        CANCELLED = 'CANCELLED', 'Storniert'
+
+    class Visibility(models.TextChoices):
+        TRIP = 'TRIP', 'Für Mitreisende'
+        PRIVATE = 'PRIVATE', 'Nur ich'
+
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    title = models.CharField(max_length=120, blank=True, default='')
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.PLANNED)
+    provider = models.CharField(max_length=120, blank=True, default='')
+    start_date = models.DateField()
+    start_time = models.TimeField(null=True, blank=True)
+    start_tz = models.CharField(max_length=64, blank=True, default='')
+    end_date = models.DateField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
+    end_tz = models.CharField(max_length=64, blank=True, default='')
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField(null=True, blank=True)
+    from_place = models.CharField(max_length=160, blank=True, default='')
+    to_place = models.CharField(max_length=160, blank=True, default='')
+    address = models.CharField(max_length=240, blank=True, default='')
+    reference_ciphertext = models.TextField(blank=True, default='')
+    reference_hint = models.CharField(max_length=12, blank=True, default='')
+    free_cancellation_until = models.DateField(null=True, blank=True)
+    cost_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    cost_currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True, default='')
+    note = models.CharField(max_length=500, blank=True, default='')
+    visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.TRIP)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    # Flugangaben (Reisen V2 Stufe 3): direkt an der Buchung statt eines eigenen 1:1-Modells – nur bei Art Flug genutzt.
+    # Abflug-/Zielflughafen stehen in from_place/to_place (IATA). Gate meist leer („folgt“). Check-in-Fristen trägt die
+    # Person selbst ein; Lumiknot errechnet sie nie.
+    class Cabin(models.TextChoices):
+        ECONOMY = 'ECONOMY', 'Economy'
+        PREMIUM_ECONOMY = 'PREMIUM_ECONOMY', 'Premium Economy'
+        BUSINESS = 'BUSINESS', 'Business'
+        FIRST = 'FIRST', 'First'
+
+    airline = models.CharField(max_length=60, blank=True, default='')
+    flight_number = models.CharField(max_length=12, blank=True, default='')
+    terminal = models.CharField(max_length=10, blank=True, default='')
+    gate = models.CharField(max_length=10, blank=True, default='')
+    cabin = models.CharField(max_length=15, choices=Cabin.choices, blank=True, default='')
+    seat = models.CharField(max_length=6, blank=True, default='')
+    checkin_opens_at = models.DateTimeField(null=True, blank=True)
+    checkin_closes_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['starts_at', 'id']
+        indexes = [models.Index(fields=['trip', 'starts_at'])]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_date__isnull=True) | models.Q(end_date__gte=models.F('start_date')),
+                name='trip_booking_end_after_start',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | models.Q(cost_amount__gte=0), name='trip_booking_cost_not_negative'
             ),
         ]
 
@@ -365,3 +453,134 @@ class BoardingPass(models.Model):
     class Meta:
         ordering = ['flight_date', 'id']
         indexes = [models.Index(fields=['owner', 'trip'])]
+
+
+def travel_document_path(instance, filename):
+    # Zufälliger Speichername je Person; der Originalname wird nie als Pfad verwendet.
+    import uuid
+
+    return f'reisen/{instance.owner_id}/{uuid.uuid4().hex}'
+
+
+def _private_storage():
+    from core.files import private_storage
+
+    return private_storage()
+
+
+class TravelDocument(models.Model):
+    """Reisedokument (Reisen V2 Stufe 4, docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 4.6, D32): Buchungsbestätigung,
+    Versicherung, Ausweis-Hinweis … – gehört genau einer Person, optional zu einer Reise. Datei optional; ein Ausweis muss
+    nie als Datei gespeichert werden (für die Erinnerung genügen Art, Land, Ablaufdatum). Dateien der Kategorien Ausweis
+    und Visum werden zusätzlich verschlüsselt (reisen/documents.py). „Für Mitreisende“ geht nur bei Reise-Dokumenten
+    ohne Ausweisbezug; Mitreisende lesen dann nur, ändern nie."""
+
+    class Category(models.TextChoices):
+        BOOKING = 'BOOKING', 'Buchungsbestätigung'
+        FLIGHT = 'FLIGHT', 'Flugunterlagen'
+        HOTEL = 'HOTEL', 'Hotelunterlagen'
+        INSURANCE = 'INSURANCE', 'Reiseversicherung'
+        ID = 'ID', 'Ausweis / Reisepass'
+        VISA = 'VISA', 'Visum / Einreise'
+        HEALTH = 'HEALTH', 'Gesundheit'
+        OTHER = 'OTHER', 'Sonstiges'
+
+    class Visibility(models.TextChoices):
+        PRIVATE = 'PRIVATE', 'Nur ich'
+        TRIP = 'TRIP', 'Für Mitreisende'
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='travel_documents')
+    # Reise gelöscht: das Dokument bleibt (z. B. Versicherungspolice), nur ohne Reise
+    trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
+    category = models.CharField(max_length=10, choices=Category.choices, default=Category.OTHER)
+    custom_category = models.CharField(max_length=60, blank=True, default='')
+    title = models.CharField(max_length=120)
+    valid_until = models.DateField(null=True, blank=True)
+    issuing_country = models.CharField(max_length=60, blank=True, default='')
+    note = models.CharField(max_length=500, blank=True, default='')
+    visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.PRIVATE)
+    file = models.FileField(storage=_private_storage, upload_to=travel_document_path, max_length=200, blank=True)
+    file_name = models.CharField(max_length=160, blank=True, default='')
+    content_type = models.CharField(max_length=100, blank=True, default='')
+    size = models.PositiveIntegerField(default=0)
+    encrypted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['valid_until', 'title', 'id']
+        indexes = [models.Index(fields=['owner', 'trip'])]
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class ChecklistTemplate(models.Model):
+    """Eigene Vorlage für Packliste oder Reisevorbereitung (Reisen V2 Stufe 4): aus einer bestehenden Liste gespeichert,
+    beim Anwenden wird nur Angehaktes übernommen (wie die festen Vorschläge). Privat je Person; Einträge als kleine Liste."""
+
+    class Kind(models.TextChoices):
+        PACKING = 'PACKING', 'Packliste'
+        TASKS = 'TASKS', 'Reisevorbereitung'
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='checklist_templates')
+    kind = models.CharField(max_length=7, choices=Kind.choices)
+    title = models.CharField(max_length=80)
+    # [{"title": "Reisepass", "category": "DOKUMENTE", "quantity": 1}] – Kategorie nur bei Packlisten
+    items = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['kind', 'title', 'id']
+
+
+def trip_idea_path(instance, filename):
+    import uuid
+
+    return f'reisen/{instance.owner_id}/ideen/{uuid.uuid4().hex}'
+
+
+class TripIdea(models.Model):
+    """Reiseidee in „Entdecken“ (Reisen V2 Stufe 5, Spezifikation § 4.5): persönliche Wunschliste, kein Katalog.
+    Ohne Datum – Reiseideen sind bewusst kein Trip (siehe Trip-Docstring). Links werden nie vom Server abgerufen (keine
+    Vorschaubilder fremder Seiten); ein Foto ist immer ein eigenes (core/files.py, privat). Übernahme in eine Reise legt
+    nur nach Bestätigung etwas an; `trip` merkt sich, wohin die Idee übernommen wurde."""
+
+    class Kind(models.TextChoices):
+        DESTINATION = 'DESTINATION', 'Reiseziel'
+        SIGHT = 'SIGHT', 'Sehenswürdigkeit'
+        STAY = 'STAY', 'Unterkunft'
+        LINK = 'LINK', 'Webseite'
+        NOTE = 'NOTE', 'Notiz'
+
+    class Category(models.TextChoices):
+        NATURE = 'NATURE', 'Natur'
+        CITY = 'CITY', 'Städte'
+        CULTURE = 'CULTURE', 'Kultur'
+        RELAX = 'RELAX', 'Erholung'
+        OTHER = 'OTHER', 'Sonstiges'
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_ideas')
+    kind = models.CharField(max_length=11, choices=Kind.choices, default=Kind.DESTINATION)
+    title = models.CharField(max_length=120)
+    place = models.CharField(max_length=160, blank=True, default='')
+    country = models.CharField(max_length=60, blank=True, default='')
+    category = models.CharField(max_length=7, choices=Category.choices, default=Category.OTHER)
+    custom_category = models.CharField(max_length=40, blank=True, default='')
+    url = models.URLField(max_length=500, blank=True, default='')
+    note = models.TextField(max_length=2000, blank=True, default='')
+    season = models.CharField(max_length=60, blank=True, default='')  # „Mai bis Juni“, „Winter“
+    image = models.FileField(storage=_private_storage, upload_to=trip_idea_path, max_length=200, blank=True)
+    image_type = models.CharField(max_length=40, blank=True, default='')
+    image_size = models.PositiveIntegerField(default=0)
+    trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='ideas')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['owner', 'category'])]
+
+    def __str__(self) -> str:
+        return self.title

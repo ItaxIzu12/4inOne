@@ -1,0 +1,166 @@
+// /offline › Reisen: Karten wie auf der Offline-Seite (off__card dort global für die Seite); Reise-Akzent nur im Symbol.
+:host {
+  display: contents;
+}
+.off__card {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  background: var(--surface-card, #fff);
+}
+.ot__kicker {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+.ot__kicker app-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--travel-graphic, currentColor);
+}
+.ot__title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.ot__lead {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.ot__stand {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--travel-soft);
+  font-size: var(--fs-meta, 13px);
+  font-weight: 600;
+}
+.ot__stand app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.ot__sub,
+.ot__day {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ot__day small {
+  margin-left: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ot__day--today {
+  color: var(--text-link-hover, var(--text-link));
+}
+.ot__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ot__list li {
+  border-top: 1px solid var(--border-subtle);
+}
+.ot__stay,
+.ot__entry {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 0;
+}
+.ot__time {
+  flex: none;
+  min-width: 4.6em;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ot__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ot__text small {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.ot__copy {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md, 10px);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ot__copy app-icon {
+  width: 16px;
+  height: 16px;
+}
+.ot__plan summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ot__doc {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ot__doc app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-link, currentColor);
+}
+.ot__doc .ot__doc-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text-secondary);
+}
+.ot__copy:focus-visible,
+.ot__doc:focus-visible,
+.ot__plan summary:focus-visible {
+  outline: 3px solid var(--focus-ring, var(--brand-primary, #101820));
+  outline-offset: 2px;
+}
+.ot-msg {
+  margin: 0;
+  color: var(--error);
+  font-size: 14px;
+  font-weight: 600;
+}

@@ -1,6 +1,8 @@
 import { IconName } from '../../../shared/ui/icons/app-icon';
-import { BudgetCategory, PackingCategory, PackingItem, Trip, TripBalances, TripBudgetCategory, TripEvent, TripEventKind, TripExpense, TripSettlement, TripTask, TripStatus } from '../data/travel-api.service';
+import { BudgetCategory, PackingCategory, PackingItem, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripEventKind, TripExpense, TripSettlement, TripTask, TripStatus } from '../data/travel-api.service';
 import { formatAmount } from '../../../shared/ui/currency/currencies';
+import { BookingMoment, bookingMoments } from './booking-logic';
+import { dayDiff, deviceZone, zonedClock } from './trip-time';
 import { parseMoneyInput } from '../../../shared/ui/currency/money-input';
 
 // ---------- Status ----------
@@ -313,13 +315,14 @@ export function taskTimeline(
 
 // ---------- Budget: Farben je Kategorie (gestapelter Balken, immer mit Beschriftung) ----------
 export const BUDGET_COLOR: Record<BudgetCategory, string> = {
-  UNTERKUNFT: '#197390',
-  TRANSPORT: '#5b8fc7',
-  ESSEN: '#d9822b',
-  AKTIVITAETEN: '#2e9b57',
-  SHOPPING: '#c94f7c',
-  SONSTIGES: '#8a93a3',
-  RESERVE: '#b6c1cf',
+  // Semantische Tokens statt Hexwerten (30.11.2026): folgen dem Dunkelmodus; die Kategorie steht immer als Wort daneben.
+  UNTERKUNFT: 'var(--travel-fill)',
+  TRANSPORT: 'var(--chart-blue)',
+  ESSEN: 'var(--chart-amber)',
+  AKTIVITAETEN: 'var(--chart-green)',
+  SHOPPING: 'var(--organization-accent)', // nicht Rot: Rot heißt in Lumiknot „über Budget“
+  SONSTIGES: 'var(--text-secondary)',
+  RESERVE: 'var(--border-strong)',
 };
 
 // ---------- Tagesablauf (12.11.2026) ----------
@@ -360,17 +363,59 @@ export interface ItineraryDay {
   /** Ein Tag der Reise selbst (auch ohne Einträge) – vorher/nachher erscheinen nur mit Einträgen */
   tripDay: boolean;
   events: TripEvent[];
+  /** Programmpunkte und abgeleitete Buchungen (Reisen V2 Stufe 2), nach Zeitpunkt */
+  entries: ItineraryEntry[];
+}
+
+/** Eintrag im Ablauf: ein Programmpunkt oder ein aus einer Buchung abgeleiteter Moment (Check-in, Abflug …). */
+export interface ItineraryEntry {
+  key: string;
+  sort: string;
+  title: string;
+  time: string;
+  kind: TripEventKind;
+  meta: string;
+  event?: TripEvent;
+  moment?: BookingMoment;
+}
+
+/** Tag eines Programmpunkts: mit Ortszeitzone deren Kalendertag, sonst (ältere Einträge) der Tag auf diesem Gerät. */
+function eventDay(e: TripEvent): string {
+  return e.local?.start_date ?? localDay(new Date(e.starts_at));
+}
+/** Zeit eines Programmpunkts: mit Ortszeitzone in Ortszeit (mit Kürzel, wenn sie von der Gerätezeit abweicht). */
+export function eventClock(e: TripEvent, device = deviceZone()): string {
+  if (!e.timezone || !e.local) return eventTime(e);
+  const start = zonedClock(e.starts_at, e.timezone, device);
+  if (!e.ends_at || !e.local.end_time) return start;
+  const end = zonedClock(e.ends_at, e.timezone, device);
+  const diff = e.local.end_date ? dayDiff(e.local.start_date, e.local.end_date) : 0;
+  return `${start} – ${end}${diff > 0 ? ` +${diff}` : ''}`;
 }
 /**
  * Der Tagesablauf: jeder Reisetag als eigener Abschnitt (auch ohne Einträge – so sieht man freie Tage), Einträge nach
  * Uhrzeit. Was vor dem ersten oder nach dem letzten Tag liegt, steht gesammelt davor bzw. danach.
  */
-export function itinerary(trip: Pick<Trip, 'start_date' | 'end_date'>, events: TripEvent[], today: string): ItineraryDay[] {
+export function itinerary(
+  trip: Pick<Trip, 'start_date' | 'end_date'>,
+  events: TripEvent[],
+  today: string,
+  bookings: TripBooking[] = [],
+  device = deviceZone(),
+): ItineraryDay[] {
   const sorted = [...events].sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id);
-  const dayOf = (e: TripEvent) => localDay(new Date(e.starts_at));
+  const dayOf = (e: TripEvent) => eventDay(e);
+  const all: (ItineraryEntry & { day: string })[] = [
+    ...sorted.map((e) => ({ key: `e${e.id}`, sort: e.starts_at, day: dayOf(e), title: e.title, time: eventClock(e, device), kind: e.kind,
+      meta: [e.location, e.note].filter((v) => v?.trim()).join(' · '), event: e })),
+    ...bookings.flatMap((b) => bookingMoments(b, device)).map((m) => ({ key: m.key, sort: m.sort, day: m.day, title: m.title, time: m.time,
+      kind: m.kind, meta: m.meta, moment: m })),
+  ].sort((a, b) => a.sort.localeCompare(b.sort) || a.key.localeCompare(b.key));
+  const entriesOn = (test: (day: string) => boolean) => all.filter((x) => test(x.day));
   const days: ItineraryDay[] = [];
   const before = sorted.filter((e) => dayOf(e) < trip.start_date);
-  if (before.length) days.push({ key: 'vorher', label: 'Vor der Reise', sub: '', today: false, tripDay: false, events: before });
+  const beforeEntries = entriesOn((d) => d < trip.start_date);
+  if (beforeEntries.length) days.push({ key: 'vorher', label: 'Vor der Reise', sub: '', today: false, tripDay: false, events: before, entries: beforeEntries });
   const total = tripDays(trip);
   for (let i = 0; i < total; i++) {
     const iso = addDays(trip.start_date, i);
@@ -382,10 +427,12 @@ export function itinerary(trip: Pick<Trip, 'start_date' | 'end_date'>, events: T
       today: iso === today,
       tripDay: true,
       events: sorted.filter((e) => dayOf(e) === iso),
+      entries: entriesOn((d) => d === iso),
     });
   }
   const after = sorted.filter((e) => dayOf(e) > trip.end_date);
-  if (after.length) days.push({ key: 'nachher', label: 'Nach der Reise', sub: '', today: false, tripDay: false, events: after });
+  const afterEntries = entriesOn((d) => d > trip.end_date);
+  if (afterEntries.length) days.push({ key: 'nachher', label: 'Nach der Reise', sub: '', today: false, tripDay: false, events: after, entries: afterEntries });
   return days;
 }
 

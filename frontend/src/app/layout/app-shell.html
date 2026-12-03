@@ -1,7 +1,9 @@
 <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
 <div class="shell" [attr.data-area]="brandContext()">
   <aside class="sidebar">
-    <a [routerLink]="links()[0].path" [attr.aria-label]="homeLabel"><app-brand [context]="brandContext()" /></a>
+    <a class="sidebar-brand" [routerLink]="links()[0].path" [attr.aria-label]="homeLabel"
+      ><app-brand class="brand-full" [context]="brandContext()" /><app-brand class="brand-symbol" layout="symbol" [context]="brandContext()"
+    /></a>
     <p class="claim">Dein Alltag. Alles verbunden.</p>
     <nav aria-label="Hauptnavigation">
       @for (link of links(); track link.label; let first = $first) {
@@ -11,12 +13,23 @@
           routerLinkActive="active"
           [routerLinkActiveOptions]="first ? startMatch : areaMatch"
           ariaCurrentWhenActive="page"
-          ><app-icon [name]="link.icon" [class]="link.icon" />{{ link.label }}</a
+          [attr.title]="link.label"
+          ><app-icon [name]="link.icon" [class]="link.icon" /><span class="nav-label">{{ link.label }}</span></a
         >
+        @if (link.icon === 'travel' && travelSubpages().length) {
+          <!-- Untermenü Reisen (Reisen V2 Stufe 3): nur bei voller Seitenleiste sichtbar, auf Tablet/Handy übernimmt die Reiterleiste der Seite -->
+          <div class="subnav" role="group" aria-label="Reisen">
+            @for (page of travelSubpages(); track page.path) {
+              <a [routerLink]="page.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: page.exact }" ariaCurrentWhenActive="page"
+                ><app-icon [name]="page.icon" /><span class="nav-label">{{ page.label }}</span></a
+              >
+            }
+          </div>
+        }
       }
       <div class="nav-space"></div>
-      <a [routerLink]="isDemoRoute() ? '/demo/familie' : '/familie'" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><app-icon name="people" />Personen &amp; Gruppen</a
+      <a [routerLink]="isDemoRoute() ? '/demo/familie' : '/familie'" routerLinkActive="active" ariaCurrentWhenActive="page" title="Personen &amp; Gruppen"
+        ><app-icon name="people" /><span class="nav-label">Personen &amp; Gruppen</span></a
       >
     </nav>
   </aside>

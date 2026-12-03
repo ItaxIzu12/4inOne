@@ -398,3 +398,45 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   .mobile-nav { padding-inline: 2px; }
   .mobile-nav a { font-size: 11px; letter-spacing: -0.01em; }
 }
+
+// Tablet-Shell (E4, freigegeben 29.11.2026): 761–1100 px schmale Symbolleiste statt voller Seitenleiste — für alle
+// Bereiche. Namen bleiben für Screenreader und als Tooltip (title); das Logo zeigt nur die Bildmarke (<app-brand
+// layout="symbol">). Vorher hatte ein iPad hoch (820 px) nur ≈ 530 px Inhalt (docs/FRONTEND_DESIGN_AUDIT.md A3).
+.brand-symbol { display: none; }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .shell { grid-template-columns: 80px minmax(0, 1fr); }
+  .sidebar { align-items: center; padding: 22px 8px; }
+  .sidebar-brand { display: grid; place-items: center; width: 52px; height: 52px; }
+  .brand-full { display: none; }
+  .brand-symbol { display: block; font-size: 26px; }
+  .claim { display: none; }
+  .sidebar nav { justify-items: center; margin-top: 28px; }
+  .sidebar nav a { justify-content: center; width: 52px; min-height: 52px; padding: 0; gap: 0; }
+  .nav-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+
+/* Untermenü eines Bereichs in der Seitenleiste (Reisen V2 Stufe 3): eingerückt unter dem aktiven Bereich, nur bei
+   voller Seitenleiste (≥ 1101 px); auf Tablet (schmale Leiste) und Handy steht es als Reiterleiste auf der Seite. */
+.sidebar .subnav {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 6px 18px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-subtle);
+}
+.sidebar .subnav a {
+  min-height: 36px;
+  font-size: var(--fs-meta);
+}
+.sidebar .subnav a app-icon {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 1100px) {
+  .sidebar .subnav {
+    display: none;
+  }
+}
+

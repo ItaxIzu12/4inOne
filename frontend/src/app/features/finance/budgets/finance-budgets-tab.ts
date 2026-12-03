@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { FinancePeriodBudgets } from './finance-period-budgets';
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
@@ -15,7 +16,7 @@ import { FINANCE_CONTEXT, TransactionKind } from '../finance-context';
 @Component({
   selector: 'app-finance-budgets-tab',
   standalone: true,
-  imports: [AppIcon, BudgetYearCard, BudgetYearOverview, FinanceDateNav, Modal, TermHint, FinancePeriodBudgets],
+  imports: [NgTemplateOutlet, AppIcon, BudgetYearCard, BudgetYearOverview, FinanceDateNav, Modal, TermHint, FinancePeriodBudgets],
   templateUrl: './finance-budgets-tab.html',
   // Reihenfolge wie vor der Aufteilung: Diagramme, Bausteine, Finanz-Look, späte Bausteine, eigene Regeln
   styleUrls: ['../shared/finance-charts.scss', '../shared/finance-blocks.scss', '../shared/_fin-look.scss', '../shared/finance-blocks-late.scss', './finance-budgets-tab.scss'],
@@ -101,6 +102,12 @@ export class FinanceBudgetsTab {
     this.ctx.setMonth(value);
     if (sameYear) this.yearOpen.set(false);
   }
+  jumpTo(event: MouseEvent, target: HTMLElement) {
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  }
+
   /** „Budgets je Monat“ öffnen; die Liste scrollt selbst — der gewählte Monat wird in den sichtbaren Teil geholt. */
   openYear() {
     this.yearOpen.set(true);

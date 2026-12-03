@@ -1,0 +1,95 @@
+// Reisen › Flüge & Bordkarten (Reisen V2 Stufe 3)
+:host {
+  display: block;
+  color: var(--text-primary);
+}
+.flights-page {
+  max-width: var(--content-max-width);
+  margin: auto;
+  padding: 34px var(--content-padding-x) var(--space-8);
+}
+.page-heading h1 {
+  margin: 0;
+  font-size: var(--fs-page);
+}
+.subtitle {
+  margin: 4px 0 16px;
+}
+.fl-section {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.fl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fl-head h2,
+.fl-year {
+  margin: 0;
+  font-size: var(--fs-section);
+}
+.fl-year {
+  margin: 16px 0 6px;
+  font-size: var(--fs-subsection);
+}
+.fl-trip {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+}
+.fl-trip label {
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+.primary:disabled {
+  opacity: var(--state-disabled-opacity, 0.5);
+  cursor: default;
+}
+.fl-error {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.fl-archive summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fl-archive summary app-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text-link);
+}
+.fl-archive summary small {
+  font-weight: 400;
+}
+.fl-archive-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-archive-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.field-error {
+  color: var(--error);
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .flights-page {
+    padding-top: 20px;
+  }
+}

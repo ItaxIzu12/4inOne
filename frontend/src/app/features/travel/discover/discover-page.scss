@@ -1,0 +1,261 @@
+// Reisen › Entdecken (Reisen V2 Stufe 5): Karten mit eigenem Foto oder ruhiger Fläche in Deep Ocean, nie Stock-Bilder.
+:host {
+  display: block;
+  color: var(--text-primary);
+}
+.discover {
+  max-width: var(--content-max-width);
+  margin: auto;
+  padding: 34px var(--content-padding-x) var(--space-8);
+}
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.page-heading h1 {
+  margin: 0;
+  font-size: var(--fs-page);
+}
+.subtitle {
+  margin: 4px 0 16px;
+}
+.dc-filter {
+  margin-bottom: 16px;
+}
+.dc-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--success);
+  font-weight: 600;
+}
+.dc-note app-icon {
+  width: 16px;
+  height: 16px;
+}
+.dc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dc-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  box-shadow: var(--travel-card-shadow, none);
+}
+.dc-card__media {
+  aspect-ratio: 16 / 10;
+  background: var(--travel-hero-bg, var(--travel-fill));
+}
+.dc-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dc-card__type {
+  display: grid;
+  align-content: end;
+  gap: 8px;
+  height: 100%;
+  padding: 16px 18px;
+  box-sizing: border-box;
+  color: var(--travel-on);
+}
+.dc-card__type app-icon {
+  width: 22px;
+  height: 22px;
+  opacity: 0.85;
+}
+.dc-card__type b {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.dc-card__body {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px 16px 12px;
+}
+.dc-card__kicker {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.dc-card__title {
+  margin: 0;
+  font-size: var(--fs-card-heading);
+}
+.dc-card__meta,
+.dc-card__trip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.dc-card__trip {
+  color: var(--text-link);
+  font-weight: 600;
+}
+.dc-card__meta app-icon,
+.dc-card__trip app-icon,
+.dc-card__link app-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.dc-card__note {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.dc-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--text-link);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.dc-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.dc-adopt {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--travel-soft);
+  color: var(--text-link-hover, var(--text-link));
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dc-edit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.dc-edit app-icon {
+  width: 18px;
+  height: 18px;
+}
+.dc-adopt-intro {
+  margin: 0 0 14px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+.field-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.baggage-field__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+.dc-photo {
+  margin: 4px 0 8px;
+}
+.dc-photo__name {
+  margin: 0 0 8px;
+  font-size: var(--fs-meta);
+}
+.dc-photo__pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px dashed var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-link);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dc-photo__pick:focus-within {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--brand-primary));
+  outline-offset: 2px;
+}
+.dc-photo__pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.dc-photo__pick app-icon {
+  width: 18px;
+  height: 18px;
+}
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+@media (max-width: 480px) {
+  .dc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .dc-card__type b {
+    font-size: 1.1rem;
+  }
+  .dc-card__body {
+    padding: 10px 12px;
+  }
+  .dc-card__actions {
+    flex-wrap: wrap;
+  }
+  .dc-adopt {
+    width: 100%;
+  }
+  .field-row {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+@media (max-width: 760px) {
+  .discover {
+    padding-top: 20px;
+  }
+}

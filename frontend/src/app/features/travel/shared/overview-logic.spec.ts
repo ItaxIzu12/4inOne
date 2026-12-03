@@ -1,0 +1,103 @@
+import { TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.service';
+import { attentionItems, focusTrip, openChecklists, preparation, savedIdeas, savingsProgress } from './overview-logic';
+
+const TODAY = '2027-03-10';
+
+function trip(extra: Partial<Trip>): Trip {
+  return {
+    id: 1, title: 'Reise', destination: '', departure: '', start_date: '2027-03-20', end_date: '2027-03-24', notes: '', status: 'PLANNED',
+    travel_type: '', transport_type: '', baggage: [], climate: '', budget_amount: null, currency: 'EUR', accommodation: '',
+    accommodation_area: '', transport_note: '', created_at: '', updated_at: '2027-01-01', packing_total: 0, packing_packed: 0,
+    tasks_open: 0, tasks_total: 0, events_count: 0, budget_spent: '0.00', participants: [], my_role: 'OWNER', ...extra,
+  };
+}
+function doc(extra: Partial<TravelDocument>): TravelDocument {
+  return {
+    id: 1, trip: null, category: 'ID', custom_category: '', title: 'Reisepass', valid_until: null, issuing_country: '', note: '',
+    visibility: 'PRIVATE', has_file: false, file_name: '', content_type: '', size: 0, encrypted: false, mine: true, ...extra,
+  };
+}
+function booking(extra: Partial<TripBooking>): TripBooking {
+  return {
+    id: 1, trip: 1, kind: 'STAY', title: 'Hotel Central', status: 'BOOKED', provider: '', start_date: '2027-03-20', start_time: null, start_tz: '',
+    end_date: null, end_time: null, end_tz: '', starts_at: '2027-03-20T14:00:00.000Z', ends_at: null, from_place: '', to_place: '', address: '',
+    reference_hint: '', has_reference: false, free_cancellation_until: null, cost_amount: null, cost_currency: '', note: '',
+    visibility: 'TRIP', mine: true, ...extra,
+  };
+}
+
+describe('Reisen-Übersicht (overview-logic)', () => {
+  it('stellt die laufende Reise vor die nächste und lässt Abgesagte und Abgeschlossene weg', () => {
+    const next = trip({ id: 2, start_date: '2027-04-01', end_date: '2027-04-05' });
+    const soon = trip({ id: 3, start_date: '2027-03-15', end_date: '2027-03-16' });
+    const cancelled = trip({ id: 4, start_date: '2027-03-11', end_date: '2027-03-12', status: 'CANCELLED' });
+    expect(focusTrip([next, soon, cancelled], TODAY)?.id).toBe(3);
+    const ongoing = trip({ id: 5, start_date: '2027-03-08', end_date: '2027-03-12', status: 'CONFIRMED' });
+    expect(focusTrip([next, soon, ongoing], TODAY)?.id).toBe(5);
+    expect(focusTrip([trip({ id: 6, start_date: '2027-01-01', end_date: '2027-01-03', status: 'DONE' })], TODAY)).toBeNull();
+  });
+
+  it('Hinweise: Dokumente, Stornofristen und Check-in nach Stichtag sortiert, nichts Ungültiges', () => {
+    const t = trip({ id: 1, title: 'Lissabon', free_cancellation_until: '2027-03-15', accommodation: 'Casa Azul' });
+    const items = attentionItems(
+      {
+        trips: [t],
+        documents: [
+          doc({ id: 1, valid_until: '2027-03-22' }), // läuft vor Reiseende ab
+          doc({ id: 2, title: 'Visum', category: 'VISA', valid_until: '2030-01-01' }), // gültig → kein Hinweis
+          doc({ id: 3, title: 'Alt', category: 'OTHER', valid_until: '2027-03-01', trip: 99 }), // abgelaufen
+        ],
+        bookings: [
+          booking({ id: 7, free_cancellation_until: '2027-03-11' }),
+          booking({ id: 8, free_cancellation_until: '2027-05-01' }), // zu weit weg
+          booking({ id: 9, free_cancellation_until: '2027-03-11', status: 'CANCELLED' }),
+        ],
+        flights: [
+          booking({ id: 11, kind: 'FLIGHT', flight_number: 'TP 571', checkin_opens_at: '2027-03-11T08:00:00.000Z', starts_at: '2027-03-12T08:00:00.000Z' }),
+        ],
+      },
+      TODAY,
+      new Date('2027-03-10T09:00:00.000Z'),
+    );
+    expect(items.map((i) => i.key)).toEqual(['doc:3', 'booking-cancel:7', 'checkin:11', 'trip-cancel:1', 'doc:1']);
+    expect(items[0].tone).toBe('red');
+    expect(items[3].title).toBe('Casa Azul kostenlos stornieren');
+    expect(items[2].detail).toBe('Online-Check-in öffnet morgen');
+  });
+
+  it('Check-in ist offen, solange er nicht geschlossen ist', () => {
+    const flight = booking({ id: 3, kind: 'FLIGHT', flight_number: 'LH 1', checkin_opens_at: '2027-03-09T08:00:00.000Z', checkin_closes_at: '2027-03-10T20:00:00.000Z' });
+    const open = attentionItems({ trips: [], documents: [], bookings: [], flights: [flight] }, TODAY, new Date('2027-03-10T09:00:00.000Z'));
+    expect(open[0]).toMatchObject(({ detail: 'Online-Check-in ist offen', tone: 'red', days: 0 }));
+    expect(attentionItems({ trips: [], documents: [], bookings: [], flights: [flight] }, TODAY, new Date('2027-03-10T21:00:00.000Z'))).toEqual([]);
+  });
+
+  it('Vorbereitung zeigt nur Eingetragenes, ohne Prozent bei leeren Listen', () => {
+    const steps = preparation(trip({ packing_total: 10, packing_packed: 4, tasks_total: 3, tasks_open: 0, events_count: 1 }), 2);
+    expect(steps.map((s) => [s.key, s.value, s.pct])).toEqual([
+      ['packing', '4 von 10 gepackt', 40],
+      ['tasks', 'Alles erledigt', 100],
+      ['bookings', '2 Buchungen', null],
+      ['itinerary', '1 Programmpunkt', null],
+    ]);
+    expect(preparation(trip({}), 0)[0].pct).toBeNull();
+  });
+
+  it('offene Listen nur für weitere kommende Reisen, Ideen nur ohne Reise', () => {
+    const focus = trip({ id: 1, tasks_open: 2 });
+    const other = trip({ id: 2, start_date: '2027-05-01', end_date: '2027-05-03', packing_total: 3, packing_packed: 1 });
+    const done = trip({ id: 3, start_date: '2027-06-01', end_date: '2027-06-03' });
+    expect(openChecklists([focus, other, done], focus, TODAY).map((r) => [r.trip.id, r.tasks, r.unpacked])).toEqual([[2, 0, 2]]);
+    const idea = (id: number, trip: number | null, created_at: string): TripIdea => ({
+      id, kind: 'DESTINATION', title: `Idee ${id}`, place: '', country: '', category: 'OTHER', custom_category: '', url: '', note: '', season: '',
+      has_image: false, trip, created_at,
+    });
+    expect(savedIdeas([idea(1, null, '2027-01-01'), idea(2, 5, '2027-03-01'), idea(3, null, '2027-02-01')]).map((i) => i.id)).toEqual([3, 1]);
+  });
+
+  it('Sparfortschritt getrennt vom Budget, auf 100 % begrenzt', () => {
+    expect(savingsProgress([])).toBeNull();
+    expect(savingsProgress([{ id: 1, title: 'Japan', current_amount: '1800.00', target_amount: '3000.00' }])).toEqual({ current: 1800, target: 3000, pct: 60 });
+    expect(savingsProgress([{ id: 1, title: 'A', current_amount: '500', target_amount: '400' }])?.pct).toBe(100);
+  });
+});

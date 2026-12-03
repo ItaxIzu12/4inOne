@@ -158,3 +158,73 @@ auf Kategorien, eine Reise oder den Haushalt bezogen. Sie laufen **parallel** un
 jede Transaktion zählt je Budget höchstens einmal. Neues Modell, additive Migration.
 Umgesetzt 28.11.2026 (`finanzen.PeriodBudget`, `calculation.period_budget_figures`); überschneidende Budgets sind
 unabhängige Sichten, Summen über mehrere Budgets werden bewusst nicht gebildet.
+
+## D29 — Reisen: Freeze aufgehoben, Spezifikation „Lumiknot Travel“ verbindlich (30.11.2026, Nutzerentscheidung E12)
+
+Der Freeze aus `docs/REISEN_V1.md` („nur Korrekturen, bis alle vier Bereiche getestet sind“) ist aufgehoben. Reisen ist
+nach Finanzen der nächste Ausbaubereich. Verbindliche Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md`, Umfang
+und Reihenfolge `docs/reisen/REISEN_V2_SCOPE.md` (im Auftrag „Travel V1“, im Projekt „Reisen V2“). Jede Stufe endet mit
+vollem Testlauf; Migrationen bleiben additiv. Markenentscheidungen E1–E3 (Travel Editorial) im selben Zug freigegeben
+(`docs/BRAND_IDENTITY.md` § 12, `docs/SECTION_IDENTITY.md`). Offen bleiben E4–E11 (vor der jeweiligen Stufe).
+
+## D30 — Reisen V2: Buchungen ohne automatische Datenübernahme, Flughafen-Zeitzonen aus `airportsdata` (30.11.2026, Nutzerentscheidung E4, E7)
+
+- **E4:** Die bisherigen Felder `Trip.accommodation`, `accommodation_area`, `free_cancellation_until`, `transport_type`
+  und `transport_note` bleiben bestehen und werden **nicht** automatisch in das neue Buchungsmodell migriert. Je Reise
+  kann die Person sie auf Wunsch „in Buchung umwandeln“; bis dahin zeigt die Reise beide Quellen ohne Doppelung.
+- **E7:** Zeitzonen von Flughäfen (IATA → IANA-Zone) kommen aus dem Python-Paket `airportsdata` (Version `20261103`,
+  MIT-Lizenz, keine weiteren Abhängigkeiten, Python ≥ 3.12; Metadaten am 30.11.2026 auf PyPI geprüft), lokal, ohne
+  Abruf von außen. Fehlt ein Flughafen, wählt die Person die Zeitzone von Hand (Suche über die IANA-Liste).
+
+## D31 — Finanz-Kategorie „Reisen“ folgt der neuen Reisefarbe (01.12.2026, Nutzerentscheidung)
+
+Automatisch vergebene „Reisen“-Farbe in Finanzen von `#197390` auf `#126f9c` (Travel Editorial, E1). Migration
+`finanzen/0028_category_color_travel_editorial` färbt nur private Kategorien mit genau der alten automatischen Farbe um;
+Haushalts-Kategorien und selbst gewählte Farben bleiben unverändert; rückwärts umkehrbar (Muster 0023/0024).
+
+## D32 — Reisedokumente: Ausweis-Scans verschlüsselt, Kontingent 250 MB je Person (01.12.2026, Nutzerentscheidung E10)
+
+- Dateien der Kategorien Ausweis/Visum (freiwillig abgelegte Scans) werden zusätzlich verschlüsselt gespeichert – eigener
+  Schlüssel nach dem Muster `BOARDING_PASS_KEYS` (erster verschlüsselt, weitere entschlüsseln noch; ohne Angabe vom
+  `SECRET_KEY` abgeleitet). Alle übrigen Reisedokumente liegen wie andere Uploads in der privaten Ablage ohne URL
+  (`core/files.py`), Abruf nur über geprüfte Endpunkte.
+- Ein Ausweis muss nie als Datei gespeichert werden; für die Gültigkeitserinnerung genügen Art, Land und Ablaufdatum.
+- Speicherkontingent für Reisedokumente: 250 MB je Person; darüber lehnt das Backend neue Dateien mit klarer Meldung ab.
+
+## D33 — Reisebudget in Finanzen auch bei fremder Reisewährung (02.12.2026, Nutzerentscheidung E6)
+
+Die Verbindung „Reisebudget in Finanzen planen“ (`TRIP_FINANCE`) lehnt Reisen in fremder Währung nicht mehr ab. Weil
+Finanzen in V1 ausschließlich in Euro rechnet (`docs/FINANZEN_V1.md` Nr. 6, D21–D26), wird das Budget zum aktuellen
+EZB-Richtkurs (`core/fx.py`) in Euro umgerechnet, auf ganze Euro gerundet und als geplante Ausgabe im Abreisemonat
+gezeigt – mit dem Hinweis „≈ aus JPY (Richtkurs)“ im Titel und „der tatsächliche Kurs deiner Bank kann abweichen“ in der
+Vorschau. Ohne aktuellen Kurs wird nichts geplant und nichts geraten. Weiter gilt: nur die Person, die die Reise angelegt
+hat; eine Ausgabe mit dem Reisenamen im selben Monat ersetzt den Planwert; Reiseausgaben werden nicht gebucht. Sobald
+Finanzen mehrere Währungen kann, folgt die Umrechnung der Heimatwährung.
+
+## D34 — Abwesenheit im Haushalt: nur auf Wunsch, nur Name und Zeitraum (02.12.2026, Reisen V2 Stufe 6)
+
+Reisen kann im eigenen Haushalt zeigen, dass jemand unterwegs ist (`TRIP_ABSENCE`, Connection Engine V2). Weil das
+erstmals etwas aus einer persönlichen Reise für andere Personen sichtbar macht, gilt: aus, bis die reisende Person es
+für genau diese Reise einschaltet (auch Mitreisende nur für sich selbst); im Haushalt erscheinen nur ihr Name und der
+Zeitraum – kein Titel, kein Ziel, keine Mitreisenden, keine Buchungen. Alles wird bei jedem Lesen geprüft
+(Mitgliedschaft im selben aktiven Haushalt, Zugriff auf die Reise, nicht abgesagt) und nichts kopiert; Haushalt verlassen,
+aus der Reise entfernt werden, Pausieren, Aufheben oder Löschen der Reise beenden die Anzeige sofort. Sichtbar sind
+Reisen, die laufen oder in den nächsten 30 Tagen beginnen.
+
+## D35 — Reisen V2: bewusst nicht enthalten (03.12.2026, Nutzerentscheidung E5, E8, E9, E11)
+
+Die vier offenen Fragen aus `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 14 sind nach Empfehlung entschieden. Für V2
+wird nichts davon gebaut; eine spätere Version kann jede Frage neu stellen, dann mit eigener Freigabe.
+
+- **E5 – Reisen ohne Datum:** Eine Reise hat immer einen Zeitraum (Spalten bleiben Pflicht). Pläne ohne Termin sind
+  Ideen in Entdecken (`TripIdea`, Stufe 5) und werden erst mit Zeitraum zur Reise. Countdown, Ablauf, Übersicht und
+  Kalender rechnen weiter nur mit festen Daten.
+- **E8 – Web-Push für Check-in-Erinnerungen:** nicht in V2. Push bräuchte neue Infrastruktur (VAPID-Schlüssel,
+  Push-Dienst, Abo-Verwaltung) und unter iOS eine installierte App. Erinnerungen bleiben in der App (Heute, Übersicht),
+  im Kalender und in der E-Mail-Zusammenfassung.
+- **E9 – Ideen teilen:** nicht in V2. Ideen bleiben privat (nur die Person, die sie gemerkt hat). Teilen bräuchte
+  Freigaben und Rechte je Idee und Regeln für die Übernahme in eine gemeinsame Reise.
+- **E11 – Transaktion in Finanzen aus einer Reiseausgabe:** nicht in V2. Reise und Finanzen bleiben nur verknüpft
+  (Reisebudget, Sparziel, `TRIP_FINANCE`); Ausgaben bleiben in der Reise. Bei geteilten Ausgaben wäre offen, wessen
+  Konto mit welchem Anteil belastet wird, und doppelte Buchungen wären leicht möglich.
+

@@ -11,17 +11,20 @@ import { writeFileSync } from 'node:fs';
 test.skip(!process.env['FINANCE_AUDIT'], 'nur mit FINANCE_AUDIT=1');
 
 const TABS = ['overview', 'transactions', 'contracts', 'budgets', 'goals'];
-const WIDTHS = [320, 375, 390, 768, 1024, 1440, 1920];
+// Standard: die sieben Prüfbreiten; FINANCE_AUDIT_SIZES="393x852,820x1180" prüft Geräte (Breite x Höhe)
+const SIZES: [number, number][] = process.env['FINANCE_AUDIT_SIZES']
+  ? process.env['FINANCE_AUDIT_SIZES'].split(',').map((s) => s.split('x').map(Number) as [number, number])
+  : [320, 375, 390, 768, 1024, 1440, 1920].map((w) => [w, w < 768 ? 844 : 1000]);
 const OUT = 'test-results/finance-audit';
 
 for (const mode of ['light', 'dark'] as const) {
-  for (const width of WIDTHS) {
-    test(`audit ${mode} ${width}`, async ({ page }) => {
+  for (const [width, height] of SIZES) {
+    test(`audit ${mode} ${width}x${height}`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.addInitScript((m) => localStorage.setItem('4io-darstellung', m), mode);
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: mode });
       await page.route('http://localhost:8000/api/**', (r) => r.abort());
-      await page.setViewportSize({ width, height: width < 768 ? 844 : 1000 });
+      await page.setViewportSize({ width, height });
       const report: Record<string, unknown> = {};
       for (const tab of TABS) {
         await page.goto(`/demo/finanzen?tab=${tab}`);

@@ -1,0 +1,91 @@
+// Reisedokument anlegen/bearbeiten (Reisen V2 Stufe 4). Chips aus ../../trip-dialogs.scss.
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+.field-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.baggage-field__label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+.muted {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.doc-file {
+  margin: 4px 0 16px;
+}
+.doc-file__hint,
+.doc-file__name {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.doc-file__name {
+  align-items: center;
+  color: var(--text-primary);
+}
+.doc-file__hint app-icon,
+.doc-file__name app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.doc-file__pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px dashed var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-link);
+  font-weight: 600;
+  cursor: pointer;
+}
+.doc-file__pick:focus-within {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--brand-primary));
+  outline-offset: 2px;
+}
+.doc-file__pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.doc-file__pick app-icon {
+  width: 18px;
+  height: 18px;
+}
+.link {
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.field-error {
+  margin: 6px 0 0;
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+}
+@media (max-width: 480px) {
+  .field-row {
+    flex-direction: column;
+    gap: 0;
+  }
+}

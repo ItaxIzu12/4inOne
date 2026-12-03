@@ -150,6 +150,7 @@ export class Haushalt {
       queryParams: {
         tab: tab === 'heute' ? null : tab,
         bereich: tab === 'zuhause' ? this.zuhauseSection() : null,
+        ...(tab === 'zuhause' && this.zuhauseSection() === 'vertraege' ? {} : { vertrag: null }),
         ansicht: tab === 'aufgaben' && this.aufgabenView() !== 'alle' ? this.aufgabenView() : null,
       },
       queryParamsHandling: 'merge',

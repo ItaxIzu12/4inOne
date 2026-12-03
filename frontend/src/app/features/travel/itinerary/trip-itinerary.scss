@@ -50,7 +50,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--travel-fill);
-  color: #fff;
+  color: var(--travel-on);
   font-size: var(--fs-meta);
   font-weight: 700;
 }
@@ -176,3 +176,16 @@
     grid-area: edit;
   }
 }
+
+// Aus einer Buchung abgeleitet (Reisen V2 Stufe 2): kleine Marke, sonst wie ein Programmpunkt
+.event__badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--travel-soft);
+  color: var(--text-link);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+

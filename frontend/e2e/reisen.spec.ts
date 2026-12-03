@@ -21,9 +21,17 @@ async function submit(page: Page) {
   await page.locator('app-modal-form form').evaluate((f: HTMLFormElement) => f.requestSubmit());
 }
 async function tab(page: Page, label: string) {
+  // Seit Reisen V2 Stufe 1 liegen Planung (jetzt „Aufgaben“) und Packliste unter „Vorbereitung“.
+  const prep: Record<string, string> = { Planung: 'Aufgaben', Packliste: 'Packliste' };
+  if (prep[label]) {
+    await page.locator('.tabs[role="tablist"] [role="tab"]', { hasText: 'Vorbereitung' }).click();
+    await page.getByRole('radiogroup', { name: 'Vorbereitung' }).getByRole('radio', { name: prep[label] }).click();
+    return;
+  }
   await page.locator('.tabs[role="tablist"] [role="tab"]', { hasText: label }).click();
 }
-async function openDemo(page: Page, path = '/demo/reisen') {
+// Stufe 6: /demo/reisen ist die Übersicht – die meisten Tests beginnen bei der Liste aller Reisen
+async function openDemo(page: Page, path = '/demo/reisen/meine-reisen') {
   await page.route('http://localhost:8000/api/**', (r) => r.abort());
   await page.goto(path);
   await expect(page.locator('main h1')).toBeVisible();
@@ -51,7 +59,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('heading', { name: 'Reise erstellt' })).toBeVisible();
     await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien');
-    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Planung', 'Packliste', 'Budget']);
+    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
     await expect(page.locator('app-trip-overview .facts')).toContainText('DUS');
     await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('60 Tage bis zur Abreise');
     await expect(page.locator('app-trip-overview .pass__route')).toContainText('DUS');
@@ -533,7 +541,7 @@ test('viele Reisen bleiben übersichtlich: Bordkarte nur für jetzt und als Näc
   await page.route('**/api/v1/notifications/**', (r) => r.fulfill({ json: { unread: 0, items: [] } }));
   await page.route('**/api/v1/invitations/**', (r) => r.fulfill({ json: { received: [], sent: [], declined: [] } }));
   await page.route('**/api/v1/reisen/trips/**', (r) => r.fulfill({ json: trips }));
-  await page.goto('/reisen');
+  await page.goto('/reisen/meine-reisen');
 
   const list = page.locator('app-trip-list');
   await expect(list.getByRole('heading', { name: 'Jetzt unterwegs' })).toBeVisible();
@@ -658,4 +666,231 @@ test('Wer schuldet wem: Max schuldet Sophie 70 €, „nur für Max“ zählt nu
   await page.goto('/demo/reisen?trip=4&tab=budget');
   await expect(page.locator('app-trip-budget')).toBeVisible();
   await expect(page.locator('app-trip-split')).toHaveCount(0);
+});
+
+test('Buchungen: Mietwagen und Flug im Ablauf, Ortszeit mit +1, fehlende Angaben sichtbar, Nummer nur gekürzt', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=2');
+  await tab(page, 'Buchungen');
+  await expect(page).toHaveURL(/tab=buchungen/);
+  const list = page.locator('app-trip-bookings');
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen']);
+  await expect(list.locator('.bk').first()).toContainText('Nur ich');
+  await expect(list.locator('.bk__code').first()).toHaveText('X7••••');
+  await list.getByRole('button', { name: /Buchungsnummer anzeigen/ }).click();
+  await expect(list.locator('.bk__code').first()).toHaveText('X7K2PQ');
+  // Bisherige Unterkunft (Freitext) → Buchung
+  await expect(list.locator('.bk-legacy')).toContainText('Ferienwohnung Limone');
+  await list.getByRole('button', { name: 'In Buchung umwandeln' }).click();
+  await expect(list.locator('.bk-legacy')).toHaveCount(0);
+  await expect(list.locator('.bk__title')).toContainText(['Ferienwohnung Limone']);
+  await expect(list.locator('.bk', { hasText: 'Ferienwohnung Limone' })).toContainText('noch nicht gebucht');
+
+  // Neue Buchung: Flug über Nacht mit zwei Zeitzonen
+  await list.getByRole('button', { name: 'Buchung', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Flug' }).click();
+  await dialog.locator('#booking-from').fill('VRN');
+  await dialog.locator('#booking-to').fill('DUS');
+  await submit(page);
+  await expect(dialog.getByText('Bitte gib die Uhrzeit an.').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await tab(page, 'Ablauf');
+  const flight = page.locator('.event', { hasText: 'DUS → VRN' });
+  await expect(flight).toContainText('Buchung');
+  await expect(flight.locator('.event__time')).toContainText('07:10');
+  await expect(page.locator('.event', { hasText: 'Mietwagen abholen' })).toBeVisible();
+  await expect(page.locator('.event', { hasText: 'Check-in Ferienwohnung Limone' })).toBeVisible();
+  await noOverflow(page, 'Ablauf mit Buchungen');
+  await axe(page);
+});
+
+test('Ortszeit: mit Zeitzone am Ziel gilt die Uhrzeit eines neuen Programmpunkts als Ortszeit', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=2');
+  await page.locator('.trip-edit button').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#trip-timezone').click();
+  await page.getByRole('option', { name: /^Asia\/Tokyo · / }).click();
+  await submit(page);
+  await expect(page.locator('app-modal-form [role="dialog"]')).toHaveCount(0);
+  await tab(page, 'Ablauf');
+  await page.locator('app-trip-itinerary .primary').click();
+  await expect(page.getByRole('dialog')).toContainText('Ortszeit Asia/Tokyo');
+  await page.keyboard.press('Escape');
+  // Bestehende ältere Programmpunkte ohne Zone bleiben in Gerätezeit (keine stille Umrechnung)
+});
+
+test('Flüge & Bordkarten: Untermenü, Flugkarte mit Bordkarte, Check-in-Hinweis, Archiv, Flug erfassen mit Flughafen', async ({ page }) => {
+  await openDemo(page);
+  // Untermenü: am Desktop in der Seitenleiste, auf Tablet/Handy als Reiterleiste der Seite – jeweils das sichtbare
+  await expect(page.locator('a:visible', { hasText: 'Meine Reisen' }).first()).toHaveAttribute('aria-current', 'page');
+  await page.locator('a:visible', { hasText: 'Flüge & Bordkarten' }).first().click();
+  await expect(page).toHaveURL(/\/demo\/reisen\/fluege$/);
+  await expect(page.getByRole('heading', { name: 'Flüge & Bordkarten', level: 1 })).toBeVisible();
+
+  const card = page.locator('app-flight-card').first();
+  await expect(card.locator('.flight__route')).toContainText('DUS');
+  await expect(card.locator('.flight__route')).toContainText('VRN');
+  await expect(card).toContainText('Italien Sommerurlaub');
+  await expect(card).toContainText('Gate');
+  await expect(card).toContainText('folgt');
+  await expect(card).toContainText('Check-in-Frist nicht hinterlegt');
+  await card.getByRole('button', { name: 'Bordkarte' }).click();
+  await expect(page.getByRole('dialog', { name: /DUS.*VRN/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.locator('.fl-archive summary').click();
+  await expect(page.locator('.fl-archive-list')).toContainText('DUS → LIS');
+
+  await page.getByRole('button', { name: 'Flug erfassen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Flug hinzufügen' })).toBeVisible();
+  await dialog.locator('#booking-from').fill('zrh');
+  await dialog.locator('#booking-to').click();
+  await expect(dialog).toContainText('Zurich Airport · Zeitzone Europe/Zurich übernommen – bitte prüfen');
+  await expect(dialog.locator('#booking-flight-number')).toBeVisible();
+  await expect(dialog).toContainText('Lumiknot errechnet keine Frist');
+  await page.keyboard.press('Escape');
+  await noOverflow(page, 'Flüge');
+  await axe(page);
+});
+
+test('Dokumente: in der Reise ohne Datei anlegen, Ausweis bleibt privat, Seite mit „Bitte prüfen“ und Vorlagen', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=1');
+  await tab(page, 'Dokumente');
+  await expect(page).toHaveURL(/tab=dokumente/);
+  const docs = page.locator('app-trip-documents');
+  await expect(docs).toContainText('Hotel Central – Bestätigung');
+  await expect(docs).toContainText('Für Mitreisende');
+
+  await docs.getByRole('button', { name: 'Dokument', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Ausweis / Reisepass' }).click();
+  await expect(dialog).toContainText('ein Scan ist nicht nötig');
+  await expect(dialog.locator('#doc-visibility')).toHaveCount(0); // Ausweis: immer privat
+  await dialog.locator('#doc-title').fill('Personalausweis');
+  await submit(page);
+  await expect(page.locator('app-modal-form [role="dialog"]')).toHaveCount(0);
+  await expect(docs.locator('.dl__item', { hasText: 'Personalausweis' })).toContainText('Nur ich');
+
+  // Seite „Dokumente & Checklisten“: Reisepass ohne Scan, Vorlagen
+  await page.goto('/demo/reisen/dokumente');
+  await expect(page.getByRole('heading', { name: 'Dokumente & Checklisten', level: 1 })).toBeVisible();
+  await expect(page.locator('#lib-general').locator('..')).toContainText('Reisepass');
+  await expect(page.locator('.lib-templates')).toContainText('Städtetrip Winter');
+  await page.getByRole('button', { name: 'Vorlage Städtetrip Winter umbenennen' }).click();
+  await page.locator('.tpl__rename input').fill('Winter in der Stadt');
+  await page.locator('.tpl__rename').getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.lib-templates')).toContainText('Winter in der Stadt');
+  await noOverflow(page, 'Dokumente & Checklisten');
+  await axe(page);
+});
+
+test('Eigene Vorlage: aus der Packliste speichern und in einer anderen Reise anwenden (nur Angehaktes)', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=1');
+  await tab(page, 'Packliste');
+  const menu = page.locator('app-trip-packing app-template-menu');
+  await menu.getByRole('button', { name: 'Eigene Vorlagen' }).click();
+  await menu.getByLabel('Aktuelle Liste als Vorlage speichern').fill('Berlin-Liste');
+  await menu.getByRole('button', { name: 'Speichern' }).click();
+  await expect(menu).toContainText('Vorlage „Berlin-Liste“ gespeichert');
+
+  await page.goto('/demo/reisen?trip=3&tab=packliste');
+  await page.locator('app-trip-packing app-template-menu').getByRole('button', { name: 'Eigene Vorlagen' }).click();
+  await page.locator('app-trip-packing app-template-menu').getByRole('button', { name: /^Städtetrip Winter/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Vorlage „Städtetrip Winter“' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Artikel übernehmen/ })).toBeVisible();
+});
+
+test('Entdecken: Ideen filtern, anlegen, als Programmpunkt übernehmen und Reise aus einem Ziel planen', async ({ page }) => {
+  await openDemo(page, '/demo/reisen/entdecken');
+  await expect(page.getByRole('heading', { name: 'Entdecken', level: 1 })).toBeVisible();
+  const cards = page.locator('.dc-card');
+  await expect(cards).toHaveCount(4);
+  await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Natur' }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(page.locator('.dc-card', { hasText: 'Wanderführer Lofoten' }).getByRole('link')).toHaveAttribute('rel', /noopener/);
+  await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Alle' }).click();
+
+  // Neue Sehenswürdigkeit, Link ohne http wird abgelehnt
+  await page.getByRole('button', { name: 'Idee', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Sehenswürdigkeit' }).click();
+  await dialog.locator('#idea-title').fill('Museumsinsel');
+  await dialog.locator('#idea-place').fill('Berlin');
+  await dialog.locator('#idea-url').fill('javascript:alert(1)');
+  await submit(page);
+  await expect(page.getByText('Bitte eine Adresse mit http:// oder https:// angeben.').first()).toBeVisible();
+  await dialog.locator('#idea-url').fill('');
+  await submit(page);
+  await expect(page.locator('app-modal-form [role="dialog"]')).toHaveCount(0);
+  const card = page.locator('.dc-card', { hasText: 'Museumsinsel' });
+  await expect(card).toBeVisible();
+
+  // Übernehmen: erst Bestätigung mit Reise, Tag, Uhrzeit
+  await card.getByRole('button', { name: 'In Reise übernehmen' }).click();
+  const adopt = page.getByRole('dialog', { name: 'In Reise übernehmen' });
+  await expect(adopt).toContainText('als Programmpunkt im Ablauf');
+  await submit(page);
+  await expect(page.getByText('Bitte Tag und Uhrzeit wählen.').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Reiseziel → Reise-Dialog vorbelegt
+  await page.locator('.dc-card', { hasText: 'Madeira' }).getByRole('button', { name: 'Reise daraus planen' }).click();
+  await expect(page).toHaveURL(/\/demo\/reisen/);
+  const trip = page.getByRole('dialog', { name: 'Reise erstellen' });
+  await expect(trip.locator('#trip-destination')).toHaveValue('Portugal');
+  await expect(trip.locator('#trip-title')).toHaveValue('Madeira');
+  await page.keyboard.press('Escape');
+
+  await page.goto('/demo/reisen/entdecken');
+  await noOverflow(page, 'Entdecken');
+  await axe(page);
+});
+
+test('Reisen-Übersicht (Stufe 6): nächste Reise, Hinweise, Vorbereitung, Budget und Sparen getrennt, Wege weiter', async ({ page }) => {
+  await openDemo(page, '/demo/reisen');
+  await expect(page.locator('main h1')).toHaveText('Reisen');
+  await expect(page.locator('a:visible', { hasText: 'Übersicht' }).first()).toHaveAttribute('aria-current', 'page');
+  const home = page.locator('app-travel-home');
+  await expect(home.locator('.th-hero')).toContainText('Berlin Wochenende');
+  await expect(home.getByRole('heading', { name: 'Braucht deine Aufmerksamkeit' })).toBeVisible();
+  await expect(home.locator('.th-attention')).toContainText('Hotel Central kostenlos stornieren');
+  await expect(home.getByRole('heading', { name: 'Vorbereitung' })).toBeVisible();
+  await expect(home).toContainText('12 von 24 gepackt');
+  await expect(home.getByRole('heading', { name: 'Reisebudget' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'Gespart' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'Nächste Flüge' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'Gemerkte Ideen' })).toBeVisible();
+  await axe(page);
+
+  // Ein Hinweis führt in die Reise, „Meine Reisen“ in die Liste
+  await home.locator('.th-attention .th-row').first().click();
+  await expect(page).toHaveURL(/trip=1/);
+  await expect(page).toHaveURL(/tab=buchungen/);
+  await page.getByRole('button', { name: 'Meine Reisen' }).click();
+  await expect(page).toHaveURL(/\/demo\/reisen\/meine-reisen$/);
+  await expect(page.locator('main h1')).toHaveText('Meine Reisen');
+  await expect(page.locator('app-trip-list')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('/demo/reisen');
+  await expect(page.locator('app-travel-home')).toBeVisible();
+  await noOverflow(page, 'Übersicht 390px');
+});
+
+test('Abwesenheit im Haushalt (Stufe 6): erst nach Einschalten, nur Name und Zeitraum', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=1');
+  await page.getByRole('button', { name: 'Reise bearbeiten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reise bearbeiten' });
+  await dialog.getByText('Im Haushalt zeigen, dass ich unterwegs bin').click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  // Ohne Neuladen in den Haushalt (die Demo hält Änderungen nur im Speicher)
+  await page.locator('a:visible[href="/demo/haushalt"]').first().click();
+  const away = page.locator('.today__away');
+  await expect(away.getByRole('heading', { name: 'Unterwegs' })).toBeVisible();
+  await expect(away).toContainText('Sophie (Du)');
+  await expect(away).not.toContainText('Berlin');
 });

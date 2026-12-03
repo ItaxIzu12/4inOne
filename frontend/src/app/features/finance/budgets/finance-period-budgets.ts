@@ -9,6 +9,7 @@ import { formatMoneyInput, normalizeMoneyInput } from '../../../shared/ui/curren
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { Field } from '../../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
 import { BudgetTrip, FinanceCategory, PeriodBudget, PeriodBudgetState, PrivateFinanceApi, euros } from '../data/private-finance-api.service';
@@ -27,6 +28,7 @@ interface Draft {
   title: string; amount: string; start: string; end: string; categories: number[];
   source: '' | 'TRIP' | 'HOUSEHOLD'; trip: string; warn: string;
 }
+type TripFields = Pick<Draft, 'title' | 'start' | 'end'>;
 
 /**
  * Finanzen › Budgets › Budgets mit eigenem Zeitraum (D28): z. B. Urlaub oder Umzug, parallel zum Monatsbudget und nie
@@ -36,7 +38,7 @@ interface Draft {
 @Component({
   selector: 'app-finance-period-budgets',
   standalone: true,
-  imports: [Card, ProgressMeter, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal],
+  imports: [Card, ProgressMeter, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card heading="Budgets mit eigenem Zeitraum" subtitle="Urlaub, Umzug, Projekt — läuft neben dem Monatsbudget, wird nie dazugezählt">
@@ -60,18 +62,18 @@ interface Draft {
                 </div>
                 <app-status-label [text]="f.finished && f.state !== 'over' ? 'Abgeschlossen im Rahmen' : state(b).text" [tone]="f.finished && f.state !== 'over' ? 'success' : state(b).tone" />
               </div>
-              <app-progress-meter [value]="+f.spent" [planned]="+f.planned" [max]="+b.amount" [label]="'Budget ' + b.title"
+              <app-progress-meter data-finance-chart [value]="+f.spent" [planned]="+f.planned" [max]="+b.amount" [label]="'Budget ' + b.title"
                 [valueText]="euro(f.spent) + ' von ' + euro(b.amount) + ' verbraucht' + (+f.planned > 0 ? ', ' + euro(f.planned) + ' geplant' : '')" />
               <p class="pb__figures num">
                 <strong>{{ +f.remaining >= 0 ? euro(f.remaining) + ' übrig' : euro(abs(f.remaining)) + ' darüber' }}</strong>
                 <span>{{ euro(f.spent) }} verbraucht@if (+f.planned > 0) { · {{ euro(f.planned) }} geplant }@if (+f.refunds > 0) { · {{ euro(f.refunds) }} erstattet } · von {{ euro(b.amount) }}</span>
               </p>
               <div class="pb__actions">
-                <button type="button" class="pb__btn" (click)="toggle(b)" [attr.aria-expanded]="openId() === b.id" [attr.aria-controls]="'pb-detail-' + b.id">{{ openId() === b.id ? 'Verlauf ausblenden' : 'Verlauf' }}</button>
+                <button data-finance-chart type="button" class="pb__btn" (click)="toggle(b)" [attr.aria-expanded]="openId() === b.id" [attr.aria-controls]="'pb-detail-' + b.id">{{ openId() === b.id ? 'Verlauf ausblenden' : 'Verlauf' }}</button>
                 <button type="button" class="pb__btn" (click)="edit(b)" [attr.aria-label]="b.title + ' bearbeiten'">Bearbeiten</button>
               </div>
               @if (openId() === b.id) {
-                <div class="pb__detail" [id]="'pb-detail-' + b.id">
+                <div data-finance-chart class="pb__detail" [id]="'pb-detail-' + b.id">
                   @if (curve(); as c) {
                     <div class="pb__chartwrap">
                     <svg class="pb__chart" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" [attr.aria-label]="c.summary">
@@ -95,11 +97,11 @@ interface Draft {
     </app-card>
 
     <app-modal [open]="dialogOpen()" labelledBy="pb-dialog-title" [dismissOnBackdrop]="false" (closed)="dialogOpen.set(false)">
+      <h2 modalHeading id="pb-dialog-title" class="pb__dialog-title">{{ editing() ? 'Budget bearbeiten' : 'Budget mit Zeitraum' }}</h2>
       <form class="pb__form" (submit)="$event.preventDefault(); save()" novalidate>
-        <h2 id="pb-dialog-title" class="pb__dialog-title">{{ editing() ? 'Budget bearbeiten' : 'Budget mit Zeitraum' }}</h2>
-        <app-field label="Name" [error]="errors()['title'] ?? ''"><input [value]="draft().title" (input)="patch('title', $any($event.target).value)" maxlength="120" placeholder="z. B. Urlaub Juli" /></app-field>
+        <app-field label="Name" [error]="errors()['title'] ?? ''"><input [value]="draft().title" (input)="patch('title', $any($event.target).value)" maxlength="120" [placeholder]="draft().source === 'HOUSEHOLD' ? 'z. B. Umzug' : draft().source === 'TRIP' ? 'z. B. Reisebudget' : 'z. B. Urlaub Juli'" /></app-field>
         <app-field label="Betrag" [error]="errors()['amount'] ?? ''"><input inputmode="decimal" [value]="draft().amount" (input)="patch('amount', $any($event.target).value)" placeholder="0,00" /></app-field>
-        <app-segmented [options]="sources" [value]="draft().source" (valueChange)="setSource($event)" label="Zuordnung" [fullWidth]="true" />
+        <app-segmented [options]="sources" [value]="draft().source" (valueChange)="setSource($event)" label="Zuordnung" [fullWidth]="true" [highlightSelection]="true" />
         @if (draft().source === 'TRIP') {
           <app-field label="Reise" [error]="errors()['source_id'] ?? ''"><app-select [options]="tripOptions()" [value]="draft().trip" (valueChange)="chooseTrip($event)" placeholder="Reise wählen" /></app-field>
         }
@@ -123,8 +125,8 @@ interface Draft {
         <div class="pb__foot">
           @if (editing()) { <button type="button" class="pb__btn pb__btn--danger" [disabled]="busy()" (click)="remove()">Löschen</button> }
           <span class="pb__spacer"></span>
-          <button type="button" class="pb__btn" (click)="dialogOpen.set(false)">Abbrechen</button>
-          <button type="submit" class="pb__btn pb__btn--primary" [disabled]="busy()">Speichern</button>
+          <button type="button" class="finance-modal-action pb__btn" (click)="dialogOpen.set(false)"><app-icon name="close" aria-hidden="true" />Abbrechen</button>
+          <button type="submit" class="finance-modal-action pb__btn pb__btn--primary" [disabled]="busy()"><app-icon name="check" aria-hidden="true" />Speichern</button>
         </div>
       </form>
     </app-modal>
@@ -202,6 +204,7 @@ export class FinancePeriodBudgets {
   readonly draft = signal<Draft>(this.blank());
   readonly errors = signal<Record<string, string>>({});
   private readonly createKey = new SubmissionKey();
+  private beforeTrip: TripFields | null = null;
 
   readonly sources: SegmentOption<'' | 'TRIP' | 'HOUSEHOLD'>[] = [{ value: '', label: 'Ohne' }, { value: 'TRIP', label: 'Reise' }, { value: 'HOUSEHOLD', label: 'Haushalt' }];
   readonly warnOptions: SelectOption[] = [{ value: '70', label: '70 % des Budgets' }, { value: '80', label: '80 % des Budgets' }, { value: '90', label: '90 % des Budgets' }, { value: '100', label: 'Erst bei 100 %' }];
@@ -276,6 +279,7 @@ export class FinancePeriodBudgets {
     this.editing.set(b);
     this.errors.set({});
     this.createKey.reset();
+    this.beforeTrip = null;
     this.draft.set(b ? {
       title: b.title, amount: formatMoneyInput(b.amount), start: b.start_date, end: b.end_date, categories: [...b.categories],
       source: b.source_type, trip: b.source_id ? String(b.source_id) : '', warn: String(b.warn_percent),
@@ -284,14 +288,42 @@ export class FinancePeriodBudgets {
     if (!this.trips().length) this.api.budgetTrips().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (t) => this.trips.set(Array.isArray(t) ? t : []) });
   }
   patch<K extends keyof Draft>(key: K, value: Draft[K]) {
+    if (this.beforeTrip && (key === 'title' || key === 'start' || key === 'end')) {
+      this.beforeTrip = { ...this.beforeTrip, [key]: value };
+    }
     this.draft.update((d) => ({ ...d, [key]: value }));
   }
-  setSource(value: '' | 'TRIP' | 'HOUSEHOLD') {
-    this.patch('source', value);
+  setSource(value: Draft['source']) {
+    const draft = this.draft();
+    if (draft.source === value) return;
+
+    const fields = draft.source === 'TRIP' ? this.beforeTrip ?? this.independentFields(draft) : {};
+    this.beforeTrip = null;
+    this.draft.set({ ...draft, ...fields, source: value, trip: '' });
+    this.errors.update((errors) => ({ ...errors, source_id: '' }));
   }
   chooseTrip(value: string) {
     const trip = this.trips().find((t) => String(t.id) === value);
-    this.draft.update((d) => ({ ...d, trip: value, ...(trip ? { start: trip.start_date, end: trip.end_date, title: d.title || `Reise ${trip.title}` } : {}) }));
+    const draft = this.draft();
+    if (!trip || draft.source !== 'TRIP' || draft.trip === value) return;
+
+    this.beforeTrip ??= this.independentFields(draft);
+    this.draft.set({ ...draft, trip: value, start: trip.start_date, end: trip.end_date,
+      title: this.beforeTrip.title.trim() ? this.beforeTrip.title : `Reise ${trip.title}` });
+    this.errors.update((errors) => ({ ...errors, source_id: '' }));
+  }
+  private independentFields(draft: Draft): TripFields {
+    const linked = this.trips().find((trip) => String(trip.id) === draft.trip);
+    if (!linked) return { title: draft.title, start: draft.start, end: draft.end };
+
+    // Bei gespeicherten Budgets sind nur die unverändert übernommenen Vorschläge reisegebunden.
+    const defaults = this.blank();
+    const usesTripDates = draft.start === linked.start_date && draft.end === linked.end_date;
+    return {
+      title: draft.title === `Reise ${linked.title}` ? '' : draft.title,
+      start: usesTripDates ? defaults.start : draft.start,
+      end: usesTripDates ? defaults.end : draft.end,
+    };
   }
   toggleCategory(id: number) {
     this.draft.update((d) => ({ ...d, categories: d.categories.includes(id) ? d.categories.filter((c) => c !== id) : [...d.categories, id] }));

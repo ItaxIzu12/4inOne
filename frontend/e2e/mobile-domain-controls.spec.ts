@@ -73,7 +73,7 @@ for (const width of [320, 360, 390]) {
   });
 }
 
-// Reisen V1: Meine Reisen hat keine Reiter, nur „Reise erstellen“ (am Handy unten); in einer Reise fünf Reiter in einer
+// Reisen: Übersicht und Meine Reisen haben keine Reiter, nur „Reise erstellen“ (am Handy unten); in einer Reise sechs Reiter in einer
 // Zeile, „Bearbeiten“ bleibt im Kopf erreichbar und es gibt keinen schwebenden Knopf.
 for (const width of [320, 360, 390]) {
   test(`Reisen: mobile actions at ${width}px`, async ({ page }) => {
@@ -87,7 +87,7 @@ for (const width of [320, 360, 390]) {
 
     await page.goto('/demo/reisen?trip=1&tab=budget');
     const tabs = page.locator('.tabs[role="tablist"] [role="tab"]');
-    await expect(tabs).toHaveCount(5);
+    await expect(tabs).toHaveCount(6); // seit Reisen V2 Stufe 4: Übersicht, Ablauf, Buchungen, Vorbereitung, Budget, Dokumente
     const tops = await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
     expect(new Set(tops).size).toBe(1);
     await expect(tabs.filter({ hasText: 'Budget' })).toHaveAttribute('aria-selected', 'true');

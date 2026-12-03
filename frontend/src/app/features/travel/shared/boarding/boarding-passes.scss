@@ -30,7 +30,7 @@
     border-color: color-mix(in srgb, var(--travel-accent) 30%, var(--border-subtle));
   }
   &:focus-visible {
-    outline: 3px solid var(--focus-ring, var(--brand-primary, #101820));
+    outline: 3px solid var(--focus-ring, var(--brand-primary));
     outline-offset: 2px;
   }
 }
@@ -45,6 +45,9 @@
   small {
     color: var(--text-secondary);
     font-size: var(--fs-meta);
+    // .num hält Ziffern zusammen – hier darf die Zeile zwischen den Angaben umbrechen (320 px)
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 .bp__go {
@@ -78,7 +81,7 @@
   padding: 0 16px;
   border-radius: 999px;
   background: var(--travel-fill, var(--brand-primary));
-  color: #fff;
+  color: var(--travel-on);
   font-weight: 600;
   cursor: pointer;
   app-icon {
@@ -94,7 +97,7 @@
     cursor: pointer;
   }
   &:focus-within {
-    outline: 3px solid var(--focus-ring, var(--brand-primary, #101820));
+    outline: 3px solid var(--focus-ring, var(--brand-primary));
     outline-offset: 2px;
   }
   &.is-busy {
@@ -109,3 +112,41 @@
     margin: 0;
   }
 }
+
+// Vorschlag „Als Flug übernehmen“ (Reisen V2 Stufe 3): leise Fläche, die Entscheidung liegt bei der Person
+.bp__suggest {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--travel-soft);
+}
+.bp__suggest p {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+}
+.bp__suggest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.bp__take {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--travel-fill);
+  color: var(--travel-on);
+  font: inherit;
+  font-size: var(--fs-button);
+  font-weight: 600;
+  cursor: pointer;
+}
+.bp__take:hover {
+  background: var(--travel-fill-hover);
+}
+

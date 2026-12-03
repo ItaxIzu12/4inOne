@@ -32,10 +32,10 @@ const SHORT_MONTH = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Au
         <div class="mf__cell">
           <app-metric size="compact" label="Für Sparziele reserviert" [value]="money(o().reserved)" caption="gespart und eingeplante Raten" />
         </div>
-        <div class="mf__cell">
-          <app-metric size="compact" label="Unverplant" [value]="money(o().unallocated)" [tone]="+o().unallocated < 0 ? 'negative' : 'area'"
+        <div class="mf__cell mf__cell--explained">
+          <app-metric size="compact" label="Vom Einkommen nach Planung übrig" [value]="money(o().unallocated)" [tone]="+o().unallocated < 0 ? 'negative' : 'area'"
             [caption]="+o().unallocated < 0 ? 'Fehlbetrag: mehr verplant als eingenommen' : 'nach Ausgaben, Geplantem und Sparzielen'" />
-          <app-term-hint term="Unverplant" text="Einnahmen minus tatsächliche Ausgaben, geplante Zahlungen und für Sparziele Reserviertes. Kein Kontostand — Lumiknot kennt keine Bankguthaben." />
+          <app-term-hint term="Vom Einkommen nach Planung übrig" text="Einnahmen minus tatsächliche Ausgaben, geplante Zahlungen und für Sparziele Reserviertes. Kein Kontostand — Lumiknot kennt keine Bankguthaben." />
         </div>
       </div>
     </app-card>
@@ -46,6 +46,7 @@ const SHORT_MONTH = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Au
     /* Schmale Spalte (Rechner: dritte Spalte neben der Kopfkarte): untereinander statt gequetscht */
     @container (max-width: 420px) { .mf { grid-template-columns: 1fr; gap: var(--space-3); } }
     .mf__cell { position: relative; padding-top: var(--space-3); border-top: var(--border-width) solid var(--border-subtle); }
+    .mf__cell--explained { padding-inline-end: var(--space-5); }
     .mf__cell app-term-hint { position: absolute; top: var(--space-2); right: 0; }
   `,
 })
@@ -141,7 +142,7 @@ const KIND_LABEL: Record<PlannedItem['kind'], string> = {
   imports: [Card, StatusLabel, AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-card heading="Anstehende Zahlungen" subtitle="Nächste 30 Tage · geplant, noch nicht ausgegeben">
+    <app-card heading="Anstehende Zahlungen" subtitle="Nächste 30 Tage">
       <button cardAction type="button" class="up__link" (click)="showAll.emit()">Alle geplanten <app-icon name="arrow" aria-hidden="true" /></button>
       @if (items().length) {
         <ul class="up__list">
@@ -261,7 +262,7 @@ export class FinanceBudgetWarnings {
           }
         </ul>
       }
-      <p class="rf__note">Für Sparziele reserviert und Unverplant gelten je Monatsbudget — siehe Monatsansicht.</p>
+      <p class="rf__note">Für Sparziele reservierte Beträge und der Rest vom Einkommen nach Planung stehen in der Monatsansicht.</p>
     </app-card>
   `,
   styles: `

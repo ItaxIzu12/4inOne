@@ -1,0 +1,72 @@
+<app-modal-form
+  icon="folder"
+  [formGroup]="form"
+  [title]="title()"
+  [open]="!!request()"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="editing()?.mine ? 'Dokument löschen' : ''"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  <div class="transport-field">
+    <span class="baggage-field__label" id="doc-kind-label">Art</span>
+    <div class="category-chips" role="group" aria-labelledby="doc-kind-label">
+      @for (c of categories; track c.value) {
+        <button type="button" class="category-chip" style="--c: var(--travel-accent)" [attr.aria-pressed]="category() === c.value" (click)="setCategory(c.value)">
+          <app-icon [name]="c.icon" aria-hidden="true" />{{ c.label }}
+        </button>
+      }
+    </div>
+  </div>
+  <app-field label="Name" [error]="submitted() && !form.controls.title.value.trim() ? 'Bitte gib einen Namen an.' : ''">
+    <input id="doc-title" formControlName="title" maxlength="120" [placeholder]="sensitive() ? 'z. B. Reisepass' : 'z. B. Hotelbestätigung'" data-autofocus />
+  </app-field>
+  <app-field label="Eigene Bezeichnung" [optional]="true" hint="Ersetzt die Art in der Anzeige, z. B. „Impfpass“.">
+    <input id="doc-custom" formControlName="custom_category" maxlength="60" />
+  </app-field>
+  @if (trips().length) {
+    <app-field label="Reise" [optional]="true">
+      <app-select [options]="tripOptions()" [value]="form.controls.trip.value" (valueChange)="tripChanged($event)" inputId="doc-trip" />
+    </app-field>
+  }
+  <div class="field-row">
+    <app-field label="Gültig bis" [optional]="true" hint="Lumiknot erinnert, bevor es abläuft.">
+      <app-date-picker mode="date" formControlName="valid_until" [clearable]="true" />
+    </app-field>
+    @if (sensitive()) {
+      <app-field label="Ausstellerland" [optional]="true">
+        <input id="doc-country" formControlName="issuing_country" maxlength="60" />
+      </app-field>
+    }
+  </div>
+
+  <div class="doc-file">
+    <span class="baggage-field__label">Datei <span class="muted">(optional)</span></span>
+    @if (sensitive()) {
+      <p class="doc-file__hint"><app-icon name="lock" aria-hidden="true" />Für die Erinnerung genügen Name und Ablaufdatum – ein Scan ist nicht nötig. Legst du doch einen ab, wird er verschlüsselt gespeichert und nur du siehst ihn.</p>
+    }
+    @if (file(); as f) {
+      <p class="doc-file__name"><app-icon name="file-text" aria-hidden="true" />{{ f.name }} · {{ size(f.size) }} <button type="button" class="link" (click)="file.set(null)">Entfernen</button></p>
+    } @else if (editing()?.has_file) {
+      <p class="doc-file__name"><app-icon name="file-text" aria-hidden="true" />{{ editing()!.file_name }} · {{ size(editing()!.size) }}</p>
+    }
+    <label class="doc-file__pick">
+      <input type="file" [accept]="accept" (change)="pick($event)" />
+      <app-icon name="upload" aria-hidden="true" />{{ editing()?.has_file || file() ? 'Andere Datei wählen' : 'PDF oder Foto wählen' }}
+    </label>
+    @if (fileError()) {
+      <p class="field-error" role="alert">{{ fileError() }}</p>
+    }
+  </div>
+
+  @if (showVisibility()) {
+    <app-field label="Wer sieht das Dokument?">
+      <app-select [options]="visibilityOptions" formControlName="visibility" inputId="doc-visibility" />
+    </app-field>
+  }
+  <app-field label="Notiz" [optional]="true">
+    <input id="doc-note" formControlName="note" maxlength="500" />
+  </app-field>
+</app-modal-form>

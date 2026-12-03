@@ -45,19 +45,48 @@ test('Zahlung planen, einmal bestätigen, überspringen und Planung lösen', asy
   await expect(page.getByText('Bestätigte Transaktionen bleiben.', { exact: false }).first()).toBeVisible();
 });
 
-test('Vertrag anlegen: erscheint in Finanzen und im Haushaltsordner, Filter und Suche', async ({ page }) => {
+test('Vertrag anlegen, suchen, im Haushalt öffnen, bearbeiten und löschen', async ({ page }) => {
   await setup(page);
-  await page.getByRole('button', { name: 'Vertrag hinzufügen' }).first().click();
+  const add = page.getByRole('button', { name: 'Vertrag hinzufügen', exact: true });
+  await add.click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Name', { exact: true }).fill('Zeitschrift Lumi');
+  const name = dialog.getByLabel('Name', { exact: true });
+  const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
+  await save.click();
+  await expect(dialog.getByText('Gib dem Vertrag einen Namen.')).toBeVisible();
+  await name.fill('Zeitschrift Lumi');
   await dialog.getByLabel('Betrag (optional)').fill('13,99');
-  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await save.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Zeitschrift Lumi' })).toBeVisible();
+
+  const item = page.locator('.ct-item').filter({ hasText: 'Zeitschrift Lumi' });
   await page.getByRole('searchbox', { name: 'Verträge durchsuchen' }).fill('zeitschrift lumi');
   await expect(page.locator('.ct-item')).toHaveCount(1);
   await page.getByRole('radio', { name: 'Beendet' }).click();
   await expect(page.getByText('Kein Vertrag passt')).toBeVisible();
+  await page.getByRole('radio', { name: 'Alle', exact: true }).click();
+  await item.getByRole('link', { name: /im Haushaltsordner/ }).click();
+  await expect(page.locator('app-ordner-tab .rows [aria-current="true"]')).toContainText('Zeitschrift Lumi');
+  await page.goBack();
+
+  const edit = item.getByRole('button', { name: 'Zeitschrift Lumi bearbeiten' });
+  await edit.click();
+  await name.fill('Ungeänderter Entwurf');
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(item).toBeVisible();
+
+  await edit.click();
+  await name.fill('Lumi Magazin');
+  await save.click();
+  const edited = page.locator('.ct-item').filter({ hasText: 'Lumi Magazin' });
+  await expect(dialog).toBeHidden();
+  await expect(edited).toBeVisible();
+
+  await edited.getByRole('button', { name: 'Lumi Magazin bearbeiten' }).click();
+  await dialog.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(edited).toHaveCount(0);
 });
 
 for (const mode of ['light', 'dark'] as const) {
@@ -66,7 +95,9 @@ for (const mode of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 900 });
       await setup(page, mode);
       await axe(page);
-      await page.getByRole('button', { name: 'Vertrag hinzufügen' }).first().click();
+      const add = page.getByRole('button', { name: 'Vertrag hinzufügen', exact: true });
+      await expect(add).toHaveCount(1);
+      await add.click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await axe(page);
     });
@@ -78,4 +109,25 @@ test('kein Querscrollen bei 320 px', async ({ page }) => {
   await setup(page);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+for (const width of [390, 1440]) {
+  test('Haushaltslink markiert genau den Vertrag bei ' + width + ' px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await setup(page);
+    const contract = page.locator('.ct-item').filter({ has: page.getByRole('heading', { name: 'Handyvertrag Sophie' }) });
+    await contract.getByRole('link', { name: /im Haushaltsordner/ }).click();
+    await expect(page).toHaveURL(/\/demo\/haushalt/);
+
+    const selected = page.locator('app-ordner-tab .rows [aria-current="true"]');
+    await expect(selected).toHaveCount(1);
+    await expect(selected).toContainText('Handyvertrag Sophie');
+    await expect(selected).toBeInViewport();
+  });
+}
+
+test('Fehlender Vertragslink zeigt einen Hinweis und markiert keinen anderen Vertrag', async ({ page }) => {
+  await page.goto('/demo/haushalt?tab=zuhause&bereich=vertraege&vertrag=999999999');
+  await expect(page.getByRole('status').filter({ hasText: 'Dieser Vertrag existiert nicht.' })).toBeVisible();
+  await expect(page.locator('app-ordner-tab .rows [aria-current="true"]')).toHaveCount(0);
 });

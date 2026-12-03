@@ -24,6 +24,9 @@
       </div>
     }
     }
+    @if (canEdit()) {
+      <app-template-menu [templates]="templates()" [canSave]="false" [note]="templateNote()" (use)="useTemplate.emit($event)" />
+    }
   </section>
 } @else {
   <section class="card progress" aria-labelledby="pk-progress">
@@ -126,6 +129,7 @@
           }
         </div>
       }
+      <app-template-menu [templates]="templates()" [canSave]="true" [note]="templateNote()" (use)="useTemplate.emit($event)" (save)="saveTemplate.emit($event)" />
       @if (packed() > 0) {
         @if (confirmReset()) {
           <div class="confirm" role="alert">

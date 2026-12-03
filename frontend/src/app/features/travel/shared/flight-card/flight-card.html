@@ -1,0 +1,48 @@
+<article class="flight" [class.is-cancelled]="flight().status === 'CANCELLED'" [attr.aria-label]="'Flug ' + flight().from_place + ' nach ' + flight().to_place">
+  @if (showTrip() && flight().trip_title) {
+    <p class="flight__trip"><app-icon name="travel" aria-hidden="true" />{{ flight().trip_title }}</p>
+  }
+  <div class="flight__top">
+    <span class="flight__label">{{ label() || 'Flug' }}</span>
+    <span [class]="'flight__status status--' + status[flight().status].tone">{{ status[flight().status].label }}</span>
+    @if (flight().visibility === 'PRIVATE') {
+      <span class="flight__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
+    }
+  </div>
+  <div class="flight__route" aria-hidden="true">
+    <b>{{ flight().from_place || '???' }}</b>
+    <span class="flight__line"><app-icon name="travel" /></span>
+    <b>{{ flight().to_place || '???' }}</b>
+  </div>
+  <p class="flight__when"><span>{{ day() }}</span>@if (span()) {<span class="num"> · {{ span() }}</span>}</p>
+  <dl class="flight__facts">
+    <div><dt>Terminal</dt><dd [class.is-missing]="!flight().terminal">{{ flight().terminal || 'fehlt' }}</dd></div>
+    <div><dt>Gate</dt><dd [class.is-missing]="!flight().gate">{{ flight().gate || 'folgt' }}</dd></div>
+    <div><dt>Sitz</dt><dd [class.is-missing]="!flight().seat">{{ flight().seat || 'fehlt' }}</dd></div>
+    @if (cabin()) {
+      <div><dt>Klasse</dt><dd>{{ cabin() }}</dd></div>
+    }
+  </dl>
+  <div class="flight__foot">
+    @if (checkin(); as c) {
+      <p class="flight__checkin" [class.is-open]="c.open">
+        <app-icon name="clock" aria-hidden="true" />
+        @if (c.open) { Check-in ist geöffnet } @else if (c.closed) { Check-in geschlossen } @else { Check-in öffnet {{ c.opens }} }
+      </p>
+    } @else {
+      <p class="flight__checkin is-missing">
+        <app-icon name="clock" aria-hidden="true" />Check-in-Frist nicht hinterlegt – meist 24–48 Stunden vor Abflug, bitte bei der Airline prüfen
+      </p>
+    }
+    <div class="flight__actions">
+      @if (hasPass()) {
+        <button type="button" class="flight__pass" (click)="openPass.emit()"><app-icon name="ticket" aria-hidden="true" />Bordkarte</button>
+      }
+      @if (canEdit()) {
+        <button type="button" class="flight__edit" [attr.aria-label]="'Flug ' + flight().from_place + ' nach ' + flight().to_place + ' bearbeiten'" (click)="edit.emit()">
+          <app-icon name="edit" />
+        </button>
+      }
+    </div>
+  </div>
+</article>

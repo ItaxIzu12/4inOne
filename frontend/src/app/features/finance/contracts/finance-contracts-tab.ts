@@ -9,12 +9,14 @@ import { Card } from '../../../shared/ui/data/card';
 import { Metric } from '../../../shared/ui/data/metric';
 import { SearchField } from '../../../shared/ui/data/search-field';
 import { SegmentOption, Segmented } from '../../../shared/ui/data/segmented';
+import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
 import { StateBlock } from '../../../shared/ui/data/state-block';
 import { StatusLabel, StatusTone } from '../../../shared/ui/data/status-label';
 import { formatMoneyInput, normalizeMoneyInput } from '../../../shared/ui/currency/money-input';
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { Field } from '../../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
 import { FolderEntryDto, FolderEntryInput } from '../../household/data/household-api.service';
@@ -56,7 +58,7 @@ interface Draft {
 @Component({
   selector: 'app-finance-contracts-tab',
   standalone: true,
-  imports: [Card, Metric, SearchField, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, RouterLink],
+  imports: [Card, Metric, SearchField, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, RouterLink, AppIcon, ScopeNote],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './finance-contracts-tab.html',
   styleUrl: './finance-contracts-tab.scss',
@@ -142,6 +144,13 @@ export class FinanceContractsTab {
   paymentsOf(c: FolderEntryDto) {
     const rule = this.ruleOf(c);
     return rule ? this.occurrences().filter((o) => o.rule === rule.id).slice(0, 3) : [];
+  }
+  nextPayment(c: FolderEntryDto) {
+    const rule = this.ruleOf(c);
+    if (!rule) return undefined;
+    return this.occurrences()
+      .filter((o) => o.rule === rule.id && (o.status === 'planned' || o.status === 'due'))
+      .reduce<RuleOccurrence | undefined>((first, o) => !first || o.date < first.date ? o : first, undefined);
   }
   status(c: FolderEntryDto) {
     return STATUS[c.effective_status] ?? STATUS['ACTIVE'];

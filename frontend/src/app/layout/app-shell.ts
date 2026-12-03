@@ -2,6 +2,7 @@ import { GlobalSearch } from '../shared/features/global-search/global-search';
 import { ErrorNoticeDirective } from '../shared/ui/error-notice/error-notice';
 import { Component, DestroyRef, input, output, ElementRef, HostListener, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { TRAVEL_SUBPAGES } from '../features/travel/shared/travel-subnav';
 import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { BRAND, BRAND_SECTIONS, BrandContext, brandAreaForUrl } from '../core/brand/brand.config';
 import { filter } from 'rxjs';
@@ -94,6 +95,12 @@ export class AppShell {
   });
   /** Kleine Zeile unter dem Namen im Profil-Knopf. */
   readonly accountHint = computed(() => (this.isDemoRoute() ? 'Vorschau' : 'Mein Konto'));
+  /** Unterseiten des aktiven Bereichs in der Seitenleiste (Desktop) – bisher nur Reisen (Reisen V2 Stufe 3). */
+  readonly travelSubpages = computed(() => {
+    if (this.brandContext() !== 'travel') return [];
+    const base = this.isDemoRoute() ? '/demo/reisen' : '/reisen';
+    return TRAVEL_SUBPAGES.map((page) => ({ ...page, path: page.path ? `${base}/${page.path}` : base }));
+  });
   readonly links = computed(() => {
     const live = !this.isDemoRoute();
     const base = live ? '/' : '/demo';

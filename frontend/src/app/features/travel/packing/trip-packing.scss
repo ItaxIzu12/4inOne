@@ -37,7 +37,7 @@
   cursor: pointer;
 }
 .chips button[aria-pressed='true'] {
-  border-color: light-dark(#b9cdf3, #2e384c);
+  border-color: var(--border-default);
   background: var(--blue-soft);
   color: var(--text-link-hover);
   font-weight: 600;
@@ -97,8 +97,8 @@
   padding: 0 16px;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--blue);
-  color: #fff;
+  background: var(--travel-fill);
+  color: var(--travel-on);
   font: inherit;
   font-size: var(--fs-secondary);
   font-weight: 600;
@@ -235,7 +235,7 @@
   font-size: var(--fs-secondary);
 }
 .soft--danger {
-  border-color: light-dark(#f2c4cd, #4b3035);
+  border-color: color-mix(in srgb, var(--error) 35%, var(--border-subtle));
   color: var(--error);
 }
 @media (max-width: 560px) {
@@ -287,7 +287,7 @@
 }
 .cat-tile:focus-visible,
 .group__head:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
 .cat-tile b {
@@ -313,7 +313,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(var(--travel-accent) var(--p, 0%), var(--travel-soft) 0);
+  background: conic-gradient(var(--travel-graphic) var(--p, 0%), var(--travel-soft) 0);
   -webkit-mask: radial-gradient(circle, transparent 0 18px, #000 19px);
   mask: radial-gradient(circle, transparent 0 18px, #000 19px);
 }
@@ -329,7 +329,7 @@
   background: var(--travel-fill);
 }
 .cat-tile.is-full .cat-tile__ring app-icon {
-  color: #fff;
+  color: var(--travel-on);
   stroke-width: 3;
 }
 .group {
@@ -364,7 +364,7 @@
   height: 26px;
   border-radius: 50%;
   background: var(--travel-fill);
-  color: #fff;
+  color: var(--travel-on);
 }
 .all-packed app-icon {
   width: 15px;

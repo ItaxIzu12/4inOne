@@ -50,8 +50,8 @@ from organisation.models import (
     SharedCalendar, CalendarSubscription, SubscribedEvent,
 )
 from reisen.models import (
-    BoardingPass,
-    PackingItem, Trip, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
+    BoardingPass, ChecklistTemplate, TravelDocument, TripIdea,
+    PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
 )
 
 User = get_user_model()
@@ -139,6 +139,16 @@ class _Export:
                 row[m2m.name] = [self.name(i) for i in ids] if m2m.related_model is User else ids
             out.append(row)
         return out
+
+    def _documents(self, user):
+        from reisen.documents import PlainFile
+
+        start = len(self.files)
+        rows = self.rows(TravelDocument._base_manager.filter(owner=user), files_dir='reisen-dokumente')
+        # Verschlüsselte Dateien entschlüsselt ins Archiv (sonst wäre der Export für die Person unbrauchbar)
+        self.files[start:] = [(path, PlainFile(ff.instance) if getattr(ff.instance, 'encrypted', False) else ff)
+                              for path, ff in self.files[start:]]
+        return rows
 
     def section(self, title: str, parts: dict) -> dict:
         data = {'bereich': title}
@@ -242,6 +252,11 @@ class _Export:
             'reisen': self.rows(Trip._base_manager.filter(id__in=trips)),
             'teilnehmende': self.rows(TripParticipant._base_manager.filter(trip__in=trips)),
             'ablauf': self.rows(TripEvent._base_manager.filter(trip__in=trips)),
+            # Buchungen: für Mitreisende sichtbare und die eigenen „Nur ich“-Buchungen; die Buchungsnummer nur als Kürzel
+            'buchungen': self.rows(
+                TripBooking._base_manager.filter(trip__in=trips).filter(Q(visibility='TRIP') | Q(created_by=user)),
+                exclude=('reference_ciphertext',),
+            ),
             'planung': self.rows(TripTask._base_manager.filter(trip__in=trips)),
             'packliste': self.rows(PackingItem._base_manager.filter(trip__in=trips)),
             'budget': self.rows(TripBudgetCategory._base_manager.filter(trip__in=trips)),
@@ -249,6 +264,11 @@ class _Export:
             'beglichen': self.rows(TripSettlement._base_manager.filter(trip__in=trips)),
             # Eigene Bordkarten: Angaben ja, der Code selbst nicht (Buchungscode, nur verschlüsselt gespeichert)
             'bordkarten': self.rows(BoardingPass._base_manager.filter(owner=user), exclude=('barcode_ciphertext',)),
+            # Eigene Reisedokumente mit Datei (Ausweis/Visum entschlüsselt – es sind die eigenen Daten) und Vorlagen
+            'dokumente': self._documents(user),
+            'vorlagen': self.rows(ChecklistTemplate._base_manager.filter(owner=user)),
+            # Entdecken: eigene Reiseideen mit eigenem Foto
+            'ideen': self.rows(TripIdea._base_manager.filter(owner=user), files_dir='reisen-ideen'),
         })
 
         verknuepfungen = self.section('Verknüpfungen', {

@@ -7,7 +7,8 @@ import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-noti
 import { lockScrollWhile } from '../../../shared/utils/scroll-lock/scroll-lock';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { map, of, switchMap } from 'rxjs';
 import { AttachmentField, AttachmentItem } from '../../../shared/features/attachments/attachment-field';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -116,6 +117,8 @@ export class OrdnerTab {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly requestedContract = toSignal(this.route.queryParamMap.pipe(map((params) => params.get('vertrag'))));
   readonly saved = output<string>();
   /** Steigt bei jedem „Gerät/Vertrag hinzufügen“ im Seitenkopf; > 0 öffnet das Formular. */
   readonly newRequest = input(0);
@@ -129,6 +132,12 @@ export class OrdnerTab {
   protected readonly isContracts = computed(() => this.section() === 'vertraege');
   protected readonly kind = computed<FolderKind>(() => (this.isContracts() ? 'vertrag' : 'geraet'));
   protected readonly contracts = computed(() => (this.entries() ?? []).filter((e) => e.kind === 'vertrag'));
+  private readonly linkedContractId = computed(() => {
+    const requested = this.requestedContract();
+    if (requested == null || !this.isContracts() || this.entries() === null) return undefined;
+    return this.contracts().find((contract) => String(contract.id) === requested)?.id ?? null;
+  });
+  protected readonly linkedContractMissing = computed(() => this.linkedContractId() === null);
   protected readonly devices = computed(() => (this.entries() ?? []).filter((e) => e.kind === 'geraet'));
   protected readonly stats = computed(() => contractStats(this.contracts()));
   protected readonly dStats = computed(() => deviceStats(this.devices()));
@@ -168,7 +177,7 @@ export class OrdnerTab {
   private readonly sheetScrollLock = lockScrollWhile(() => this.sheetOpen(), true);
   protected readonly selected = computed(() => {
     const list = this.visible();
-    return list.find((c) => c.id === this.selectedId()) ?? list[0] ?? null;
+    return list.find((c) => c.id === this.selectedId()) ?? (this.linkedContractMissing() ? null : list[0] ?? null);
   });
   /** Vertragsnummer kommt nur aus der Detailantwort. */
   protected readonly contractNumber = signal<{ id: Id; value: string } | null>(null);
@@ -247,6 +256,20 @@ export class OrdnerTab {
         this.lastRequest = request;
         untracked(() => this.openNew());
       }
+    });
+    effect(() => {
+      const id = this.linkedContractId();
+      if (id === undefined) return;
+      this.selectedId.set(id);
+      this.sheetOpen.set(false);
+      if (id === null) return;
+      this.showStatus('');
+      this.detailTab.set('details');
+      afterNextRender(() => {
+        const row = document.getElementById(`haushalt-vertrag-${id}`);
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }, { injector: this.injector });
     });
     // Vertrags- bzw. Seriennummer nur für den gewählten Eintrag nachladen (nie in der Liste).
     effect(() => {

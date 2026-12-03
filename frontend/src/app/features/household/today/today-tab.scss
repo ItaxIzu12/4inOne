@@ -23,6 +23,32 @@
 .today__shop {
   grid-area: shop;
 }
+// Reisen V2 Stufe 6: „Unterwegs“ nur, wenn jemand seine Abwesenheit teilt – dann über Demnächst und Einkauf
+.today:has(.today__away) {
+  grid-template-areas:
+    'tasks tasks'
+    'away away'
+    'soon shop';
+}
+.today__away {
+  grid-area: away;
+}
+.away {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
+  border-top: 1px solid var(--surface-sunken);
+}
+.soon-list li.away:first-child {
+  border-top: 0;
+}
+.away small {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
 .card + .card {
   margin-top: 0; // im Raster regelt gap den Abstand
 }
@@ -353,6 +379,9 @@ ul {
   .today {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'tasks' 'soon' 'shop';
+  }
+  .today:has(.today__away) {
+    grid-template-areas: 'tasks' 'away' 'soon' 'shop';
   }
 }
 @media (max-width: 560px) {

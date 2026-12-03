@@ -1,14 +1,16 @@
+<app-finance-evergreen-theme />
 <app-save-feedback [message]="notice()" [actionLabel]="noticeAction()?.actionLabel ?? ''" (action)="runNoticeAction()" (dismissed)="notice.set(''); noticeAction.set(null)" />
 <app-finance-import-dialog [open]="importOpen()" [history]="transactions()" [categories]="categories()" (closed)="importOpen.set(false)" (imported)="onImported($event)" />
 <app-shell
-  ><main id="main-content" class="finance-page domain-page" [class.finance-overview]="tab() === 'overview'" tabindex="-1">
+  ><main id="main-content" class="finance-page domain-page" [class.finance-overview]="tab() === 'overview'" [class.finance-amounts-hidden]="amountsHidden()" tabindex="-1">
     <div class="domain-sticky">
       <header class="page-head domain-heading">
+        @let active = activeTab();
         <div class="identity">
-          <span class="wallet domain-icon"><app-icon name="finance" /></span>
+          <span class="wallet domain-icon" aria-hidden="true"><app-icon [name]="active.key === 'overview' ? 'finance' : active.icon" /></span>
           <div>
-            <h1>Finanzen</h1>
-            <p class="overview-intro">{{ intro() }}</p>
+            <h1>{{ active.key === 'overview' ? 'Finanzen' : active.label }}</h1>
+            <p class="finance-intro">{{ intro() }}</p>
           </div>
         </div>
         @let action = headAction();

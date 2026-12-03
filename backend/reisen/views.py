@@ -7,16 +7,20 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, PermissionDenied
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .expense_fx import backfill_pending
-from .models import PackingItem, Trip, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from . import boarding
+from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
+from .throttling import ReisenWriteRateThrottle
 from .serializers import (
     PackingItemSerializer,
+    TripBookingSerializer,
     TripBudgetCategorySerializer,
     TripEventSerializer,
     TripSettlementSerializer,
@@ -25,6 +29,37 @@ from .serializers import (
     TripSerializer,
     TripTaskSerializer,
 )
+
+
+MAX_ID = 2_147_483_647
+# Obergrenzen gegen Frontend-Bugs und Missbrauch (Bestandsanalyse 30.11.2026, R5) — weit über normaler Nutzung.
+MAX_TRIPS_PER_OWNER = 1000
+MAX_ITEMS_PER_TRIP = {
+    'PackingItem': 1000,
+    'TripTask': 1000,
+    'TripEvent': 1000,
+    'TripExpense': 2000,
+    'TripSettlement': 1000,
+    'TripBooking': 500,
+}
+
+
+def trip_id_param(raw) -> int | None:
+    """`?trip=` als gültige ID oder None. Ungültige Werte („abc“, „-1“, zu groß) führten früher zu HTTP 500
+    (Bestandsanalyse 30.11.2026, R3); jetzt verhalten sie sich wie eine unbekannte Reise."""
+    if raw is None or not str(raw).isdigit():
+        return None
+    value = int(raw)
+    return value if 1 <= value <= MAX_ID else None
+
+
+class WriteThrottleMixin:
+    """Schreibende Anfragen begrenzen (reisen_write), Lesen nie."""
+
+    def get_throttles(self):
+        if self.request.method in SAFE_METHODS:
+            return []
+        return [ReisenWriteRateThrottle()]
 
 
 def trips_visible_to(user):
@@ -67,7 +102,7 @@ class PrivateResponseMixin:
         return response
 
 
-class TripViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
+class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
     """Eine Reise gehört ihrem Ersteller (owner), ist aber für alle Teilnehmer sichtbar — siehe
     trips_visible_to() und TripAccessPermission."""
 
@@ -78,8 +113,14 @@ class TripViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
     queryset = Trip.objects.all()
 
     def get_queryset(self):
-        # Vor dem Zählen: Ausgaben aus einem Kursausfall nachrechnen, damit „Ausgegeben“ sie wieder enthält.
-        backfill_pending(TripExpense.objects.filter(trip__in=trips_visible_to(self.request.user)))
+        # Vor dem Zählen: Ausgaben aus einem Kursausfall nachrechnen, damit „Ausgegeben“ sie wieder enthält — nur für
+        # Ansichten, die Summen zeigen, und bei einer einzelnen Reise nur für diese (vorher bei jeder Anfrage über
+        # alle sichtbaren Reisen, Bestandsanalyse R4).
+        if self.action in ('list', 'retrieve', 'summary', 'balances'):
+            pending = TripExpense.objects.filter(trip__in=trips_visible_to(self.request.user))
+            if self.kwargs.get('pk') is not None:
+                pending = pending.filter(trip_id=trip_id_param(self.kwargs['pk']) or 0)
+            backfill_pending(pending)
         queryset = annotate_trip_counts(trips_visible_to(self.request.user))
         # Meine Reisen: ?scope=upcoming (läuft noch oder kommt), past (vorbei) oder cancelled (abgesagt).
         scope = self.request.query_params.get('scope')
@@ -120,10 +161,31 @@ class TripViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
         return Response(balances(self.get_object()))
 
     def perform_create(self, serializer):
+        if Trip.objects.filter(owner=self.request.user).count() >= MAX_TRIPS_PER_OWNER:
+            raise ValidationError({'detail': f'Höchstens {MAX_TRIPS_PER_OWNER} Reisen je Konto.'})
         trip = serializer.save(owner=self.request.user)
         # Solo-Reise: der Ersteller ist automatisch der einzige Teilnehmer, ohne vorher eine Gruppe oder einen
         # Haushalt anzulegen (siehe TripParticipant-Docstring) — kann später ausdrücklich entfernt werden.
         TripParticipant.objects.create(trip=trip, user=self.request.user, role=TripParticipant.Role.OWNER)
+
+    @action(detail=True, methods=['post'], url_path='unterkunft-umwandeln')
+    def convert_accommodation(self, request, pk=None):
+        """E4 (docs/DECISIONS.md D30): die bisherige Unterkunft der Reise (Freitext) auf Wunsch in eine Buchung
+        umwandeln. Nur wer die Reise bearbeiten darf (TripAccessPermission); atomar: Buchung anlegen, alte Felder leeren
+        – so steht die Unterkunft danach nie doppelt."""
+        trip = self.get_object()
+        if not trip.accommodation.strip():
+            raise ValidationError({'detail': 'Diese Reise hat keine Unterkunft zum Umwandeln.'})
+        with transaction.atomic():
+            booking = TripBooking.objects.create(
+                trip=trip, kind=TripBooking.Kind.STAY, title=trip.accommodation, address=trip.accommodation_area,
+                start_date=trip.start_date, end_date=trip.end_date, start_tz=trip.timezone, end_tz=trip.timezone,
+                starts_at=_to_instant(trip.start_date, trip.timezone), ends_at=_to_instant(trip.end_date, trip.timezone),
+                free_cancellation_until=trip.free_cancellation_until, created_by=request.user,
+            )
+            trip.accommodation, trip.accommodation_area, trip.free_cancellation_until = '', '', None
+            trip.save(update_fields=['accommodation', 'accommodation_area', 'free_cancellation_until', 'updated_at'])
+        return Response(TripBookingSerializer(booking, context={'request': request}).data, status=201)
 
     @action(detail=False, methods=['get'])
     def overlaps(self, request):
@@ -146,7 +208,7 @@ class TripViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
         return Response(TripSerializer(queryset, many=True, context={'request': request}).data)
 
 
-class TripScopedViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
+class TripScopedViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
     """Für alles, was an eine Trip hängt (Packliste/Aufgaben/Termine/Ausgaben/Budget). Sichtbar für Ersteller UND
     Teilnehmer, schreibbar nur für Ersteller und Teilnehmer mit Rolle OWNER/EDITOR (siehe
     TripContentAccessPermission). Optionaler Query-Parameter ?trip=<id> grenzt auf eine einzelne Reise ein, da
@@ -159,10 +221,19 @@ class TripScopedViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = self.queryset.filter(Q(trip__owner=self.request.user) | Q(trip__participants__user=self.request.user)).distinct()
-        trip_id = self.request.query_params.get('trip')
-        if trip_id is not None:
-            queryset = queryset.filter(trip_id=trip_id)
+        if 'trip' in self.request.query_params:
+            queryset = queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
         return queryset
+
+    def perform_create(self, serializer):
+        limit = MAX_ITEMS_PER_TRIP.get(self.queryset.model.__name__)
+        trip = serializer.validated_data.get('trip')
+        if limit and trip is not None and self.queryset.model.objects.filter(trip=trip).count() >= limit:
+            raise ValidationError({'detail': f'Höchstens {limit} Einträge dieser Art je Reise.'})
+        self.save_new(serializer)
+
+    def save_new(self, serializer):
+        serializer.save()
 
 
 class PackingItemViewSet(TripScopedViewSet):
@@ -173,7 +244,7 @@ class PackingItemViewSet(TripScopedViewSet):
     @action(detail=False, methods=['post'], url_path='zuruecksetzen')
     def reset(self, request):
         """Alle Häkchen einer Reise auf einmal zurücknehmen (?trip=<id>) — nur mit Schreibrecht an der Reise."""
-        trip = trips_visible_to(request.user).filter(pk=request.query_params.get('trip') or 0).first()
+        trip = trips_visible_to(request.user).filter(pk=trip_id_param(request.query_params.get('trip')) or 0).first()
         if trip is None:
             raise NotFound()
         if trip.owner_id != request.user.id and not TripParticipant.objects.filter(
@@ -202,7 +273,7 @@ class TripSettlementViewSet(TripScopedViewSet):
     serializer_class = TripSettlementSerializer
     http_method_names = ['get', 'post', 'delete', 'head', 'options']
 
-    def perform_create(self, serializer):
+    def save_new(self, serializer):
         serializer.save(created_by=self.request.user)
 
 
@@ -220,12 +291,45 @@ class TripExpenseViewSet(TripScopedViewSet):
         return super().list(request, *args, **kwargs)
 
 
+def _to_instant(day, name):
+    from .timezones import to_instant
+
+    return to_instant(day, None, name)
+
+
+class TripBookingViewSet(TripScopedViewSet):
+    """Buchungen (Reisen V2 Stufe 2). Zusätzlich zur Reise-Regel: „Nur ich“-Buchungen sieht und ändert nur, wer sie
+    eingetragen hat – auch in geteilten Reisen (für alle anderen gibt es sie nicht, 404)."""
+
+    queryset = TripBooking.objects.select_related('trip')
+    serializer_class = TripBookingSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=self.request.user))
+
+    @idempotent('reisen.booking.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    def save_new(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    @action(detail=True, methods=['get'])
+    def reference(self, request, pk=None):
+        """Die ganze Buchungsnummer – nur für die Person, die sie eingetragen hat (Name + Nummer erlauben oft das
+        Umbuchen). Alle anderen bekommen 404, als gäbe es keine."""
+        booking = self.get_object()
+        if booking.created_by_id != request.user.id or not booking.reference_ciphertext:
+            raise NotFound()
+        return Response({'reference': boarding.decrypt(booking.reference_ciphertext) or ''})
+
+
 class TripBudgetCategoryViewSet(TripScopedViewSet):
     queryset = TripBudgetCategory.objects.all()
     serializer_class = TripBudgetCategorySerializer
 
 
-class TripParticipantViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
+class TripParticipantViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
     """Teilnehmer einer Reise. Sichtbar für jeden mit Zugriff auf die Reise (siehe get_queryset()); verwalten
     (hinzufügen/Rolle ändern/entfernen) dürfen nur Ersteller und Teilnehmer mit Rolle OWNER — außer man entfernt
     sich selbst, das darf jeder (siehe TripParticipantManagePermission)."""
@@ -248,7 +352,51 @@ class TripParticipantViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
         queryset = TripParticipant.objects.filter(
             Q(trip__owner=self.request.user) | Q(trip__participants__user=self.request.user)
         ).distinct()
-        trip_id = self.request.query_params.get('trip')
-        if trip_id is not None:
-            queryset = queryset.filter(trip_id=trip_id)
+        if 'trip' in self.request.query_params:
+            queryset = queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
         return queryset
+
+
+class AirportView(PrivateResponseMixin, APIView):
+    """Flughafen nachschlagen (`?code=FRA`) oder suchen (`?q=Frank`) – lokal aus `airportsdata` (Reisen V2 Stufe 3)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from . import airports
+
+        code = request.query_params.get('code')
+        if code is not None:
+            found = airports.lookup(code)
+            return Response(found) if found else Response(status=404)
+        return Response(airports.search(request.query_params.get('q', '')[:60]))
+
+
+class FlightListView(PrivateResponseMixin, APIView):
+    """Meine Flüge über alle Reisen (Reisen V2 Stufe 3): Flugbuchungen, die ich sehen darf (für Mitreisende oder meine
+    eigenen „Nur ich“), kommend oder als Archiv (`?archive=1`, nach dem Ankunftstag). Dazu meine Bordkarten, die zu
+    einem Flug passen (deterministisch, reisen/boarding_match.py)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .boarding_match import match_for
+        from .models import BoardingPass
+
+        archive = request.query_params.get('archive') in ('1', 'true')
+        today = timezone.localdate()
+        bookings = (
+            TripBooking.objects.filter(trip__in=trips_visible_to(request.user), kind=TripBooking.Kind.FLIGHT)
+            .filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=request.user))
+            .select_related('trip')
+        )
+        last_day = Coalesce('end_date', 'start_date')
+        bookings = bookings.annotate(last_day=last_day)
+        bookings = (bookings.filter(last_day__lt=today).order_by('-starts_at', '-id') if archive
+                    else bookings.filter(last_day__gte=today).order_by('starts_at', 'id'))
+        rows = list(bookings[:200])
+        passes = list(BoardingPass.objects.filter(owner=request.user, trip_id__in={b.trip_id for b in rows}))
+        data = TripBookingSerializer(rows, many=True, context={'request': request}).data
+        for row, booking in zip(data, rows):
+            row['boarding_passes'] = [bp.pk for bp in passes if match_for(bp, [booking]) == booking.pk]
+        return Response(data)

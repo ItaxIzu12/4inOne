@@ -11,6 +11,10 @@ freigegeben (`AGENTS.md` § 1).
 
 ---
 
+Der Seitenkopf zeigt den gewählten Finanzreiter. „Vertrag hinzufügen“ ist die Hauptaktion im Kopf beziehungsweise am Handy der schwebende Knopf. Bearbeitungsdialoge verwenden Kreuz und Haken für Abbrechen und Speichern. Titel und Schließen-Kreuz bleiben beim Scrollen sichtbar.
+
+Die visuelle Gestaltung der Finanzansichten ist in `DESIGN_SYSTEM.md` unter „Finance Evergreen“ beschrieben.
+
 ## 1. Grundsätze
 
 1. **Weiterbauen statt neu bauen.** Bestehende Modelle (`Transaction`, `Category`, `MonthlyBudget`, `SavingsGoal`,
@@ -102,10 +106,16 @@ Sparbeiträge und Entnahmen sind **keine** Transaktionen, sondern `SavingsContri
 - Zuordnung einer Buchung zum Monat: nach `datum`; zur Kategorie: nach `category` (Erstattung: nach `refund_of.category`,
   sonst eigene Kategorie).
 
+Im Budgetdialog füllt eine Reisezuordnung den Zeitraum und bei leerem Namen einen Vorschlag vor. Beim Wechsel
+zu „Ohne“ oder „Haushalt“ werden reisebezogene Vorgaben zurückgesetzt und eigene Angaben übernommen.
+
 ### 3.5 Sparziele, Beiträge, Entnahmen
 
 - Beitrag erhöht, Entnahme senkt den Sparstand. Der Stand darf nicht unter 0 fallen.
-- Ein Ziel mit Sparrate reserviert die Rate im Monat vorab (bestehend, „für Sparraten eingeplant“).
+- Ein Ziel mit Sparrate reserviert die Rate im Monat vorab („für Sparraten eingeplant“). Eine Monatsrate
+  in einem neuen Ziel wählt standardmäßig „Bis auf Weiteres“, solange der Zeitraum nicht ausdrücklich gewählt wurde.
+  Über „Stand korrigieren“ wird der aktuelle Stand vorausgefüllt. Die API bucht die Differenz zum neuen Stand
+  unter der bestehenden Datenbanksperre und akzeptiert weiterhin vorzeichenbehaftete Korrekturbeträge.
 - Pausierte Ziele binden nichts (bestehend).
 
 ### 3.6 Verträge und Zahlungsintervalle
@@ -297,6 +307,9 @@ Fehlerformat: bestehendes DRF-Format mit deutschen Feldmeldungen. Drosselung: Su
 
 ## 8. Berechtigungen und Datenisolation
 
+Die Vertragsansicht und der Speicherdialog zeigen, wer die Vertragsdetails im Haushalt und wer den Betrag sehen kann.
+Der Anzeigemodus „Beträge ausblenden“ verbirgt auch die Finanzdiagramme und Fortschrittsbalken.
+
 | Regel | Umsetzung |
 |---|---|
 | Nur angemeldete Personen | `IsAuthenticated` (bestehend) |
@@ -397,7 +410,7 @@ Kurzfassung; Einträge in `docs/DECISIONS.md` (D21–D26).
    Summen), `contracts/{id}/zahlung/` (POST planen, idempotent und je Vertrag eine Regel per DB-Constraint; DELETE
    lösen, bestätigte Transaktionen bleiben). Frontend: Reiter „Verträge & Abos“ (`features/finance/contracts/`),
    Daten über `HAUSHALT_DATA_PROVIDER` (echt Haushalts-API, Demo Demo-Haushalt), Anlegen/Bearbeiten/Löschen im selben
-   Haushaltsordner, Kündigungserinnerung im Kalender über die Connection Engine (`CONTRACT_REMINDER`), Dokumente bleiben
+   Haushaltsordner, Vertragslink zur markierten Vertragszeile unter Haushalt › Zuhause › Verträge, Kündigungserinnerung im Kalender über die Connection Engine (`CONTRACT_REMINDER`), Dokumente bleiben
    im Haushaltsordner (sichtbar für Erwachsene im Haushalt, im Ein-Personen-Haushalt privat). Tests:
    `finanzen/tests/test_contracts_v1.py`, `shared/contracts-finance.spec.ts`, `e2e/finance-contracts.spec.ts`.
 2b. ✅ **28.11.2026 — Unterseite Budgets (D28):** Migration `0026_period_budgets` (additiv): `PeriodBudget` (Titel,
@@ -453,3 +466,10 @@ Kurzfassung; Einträge in `docs/DECISIONS.md` (D21–D26).
 6. ✅ Oberflächen (Übersicht, Erfassen, anstehende Zahlungen, Sparverlauf) — Schritte 2–2d, UX-Audit 29.11.2026.
 7. ✅ **29.11.2026 — Abschlussprüfung:** `docs/audits/FINANZEN_V1_ABSCHLUSS_2026-11-29.md` (Migration 0027 auf
    PostgreSQL mit Altdaten repariert, N+1 behoben, fehlende Tests ergänzt, toter Code entfernt).
+
+### Navigation in der Finanzansicht (29.11.2026)
+
+Die Monatsansicht zeigt Budgetrest, nächste Zahlungen und aktuelle Buchungen zuerst. Die Links in den Vorschauen öffnen
+die vollständigen Listen. Bei Verträgen stammt „Nächste Zahlung“ aus dem frühesten noch offenen Vorkommen der
+zugehörigen Zahlungsregel. Bei Kategorie-Budgets und Budgets mit eigenem Zeitraum bleiben Sprünge im aktuellen Monat
+und Reiter. „Sparbuch öffnen“ wählt das Ziel vor, ohne eine Buchung auszulösen.

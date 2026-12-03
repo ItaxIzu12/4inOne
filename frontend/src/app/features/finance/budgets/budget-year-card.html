@@ -5,14 +5,14 @@
     <app-icon name="edit" aria-hidden="true" />Budgets je Monat
   </button>
 
-  <p class="year__total">
+  <p data-finance-chart class="year__total">
     @if (l.amount) {
       <b>{{ l.amount }}</b>
     }
     <span>{{ l.of }}</span>
   </p>
   @if (l.verdict) {
-    <p class="year__verdict" [class.is-over]="!l.ok"><app-icon [name]="l.ok ? 'check-circle' : 'info'" aria-hidden="true" />{{ l.verdict }}</p>
+    <p data-finance-chart class="year__verdict" [class.is-over]="!l.ok"><app-icon [name]="l.ok ? 'check-circle' : 'info'" aria-hidden="true" />{{ l.verdict }}</p>
   }
 
   <ol class="year__bars">
@@ -25,7 +25,7 @@
           [attr.aria-current]="b.month === selected() ? 'true' : null"
           (click)="monthPick.emit(b.month)"
         >
-          <span class="bar__track" aria-hidden="true">
+          <span data-finance-chart class="bar__track" aria-hidden="true">
             @if (b.plan) {
               <span class="bar__plan" [style.height.%]="b.plan"></span>
             }
@@ -37,13 +37,13 @@
             }
           </span>
           <!-- WCAG 2.5.3: vorgelesen wird der sichtbare Monatsname, die Werte folgen unsichtbar -->
-          <span class="bar__name"><span class="bar__short">{{ b.short }}</span><span class="bar__letter">{{ b.letter }}</span></span><span class="sr-only">: {{ b.label }}. Monat anzeigen</span>
+          <span class="bar__name"><span class="bar__short">{{ b.short }}</span><span class="bar__letter">{{ b.letter }}</span></span><span data-finance-chart class="sr-only">: {{ b.label }}.</span><span class="sr-only"> Monat anzeigen</span>
         </button>
       </li>
     }
   </ol>
 
-  <ul class="year__legend">
+  <ul data-finance-chart class="year__legend">
     <li><span class="key key--held" aria-hidden="true"></span>Im Budget</li>
     <li><span class="key key--over" aria-hidden="true"></span>Überschritten</li>
     <li><span class="key key--current" aria-hidden="true"></span>Laufender Monat</li>

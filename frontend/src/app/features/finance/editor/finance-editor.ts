@@ -209,6 +209,13 @@ export class FinanceEditor {
     const original = this.ctx.transactions().find((t) => t.id === id);
     if (original) this.ctx.form.patchValue({ category: String(original.category) });
   }
+  protected updateDefaultGoalPeriod(rate: string): void {
+    const period = this.ctx.form.controls.plan_scope;
+    if (this.editId() != null || period.dirty) return;
+    const scope = this.ctx.amount(rate) ? 'open' : 'single';
+    if (period.value !== scope) period.setValue(scope);
+  }
+
   readonly scopeOptions: SelectOption[] = [
     { value: 'single', label: 'Nur diesen Monat' },
     { value: 'until', label: 'Mehrere Monate' },

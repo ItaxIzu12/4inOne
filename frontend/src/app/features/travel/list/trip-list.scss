@@ -18,7 +18,7 @@
 .group__count {
   padding: 1px 8px;
   border-radius: 999px;
-  background: light-dark(#eef1f6, #242a33);
+  background: var(--surface-sunken);
   color: var(--text-secondary);
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -59,7 +59,7 @@
   font-weight: 600;
 }
 .when--live {
-  color: light-dark(#17723f, #91e9b7);
+  color: var(--success);
 }
 .when--past {
   color: var(--text-secondary);
@@ -96,12 +96,12 @@
 }
 .later-card:hover {
   border-color: color-mix(in srgb, var(--travel-accent) 30%, var(--border-subtle));
-  box-shadow: 0 8px 20px rgb(16 24 32 / 0.07);
+  box-shadow: var(--shadow-subtle);
   transform: translateY(-2px);
 }
 .later-card:focus-visible,
 .row:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
 .later-card__head {
@@ -177,7 +177,7 @@
 .leaf small {
   padding: 2px 0;
   background: var(--travel-fill);
-  color: #fff;
+  color: var(--travel-on);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;

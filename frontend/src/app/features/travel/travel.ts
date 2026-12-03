@@ -1,5 +1,5 @@
 import { AutoLinks } from '../../shared/features/connections/auto-links';
-import { tripCalendar, tripFinance, tripItinerary } from '../../shared/features/connections/auto-link-rules';
+import { tripAbsence, tripCalendar, tripFinance, tripItinerary } from '../../shared/features/connections/auto-link-rules';
 import { SubmissionKey } from '../../shared/utils/idempotency';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { AmountInput } from '../../shared/ui/directives/amount-input';
@@ -17,23 +17,28 @@ import { AppSelect, SelectOption } from '../../shared/ui/form/select';
 import { ModalForm } from '../../shared/ui/form/modal-form';
 import { AppTimePicker } from '../../shared/ui/form/time-picker';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
+import { Segmented, SegmentOption } from '../../shared/ui/data/segmented';
 import { Modal } from '../../shared/ui/modal/modal';
 import { ConnectionsSection } from '../../shared/features/connections/connections-section';
 import { HomeCurrency } from '../../core/fx/home-currency';
+import { FxService } from '../../core/fx/fx.service';
 import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 import { GuideStep, StartGuide } from '../../shared/features/start-guide/start-guide';
-import { Invitation, InvitationsService } from '../../core/invitations/invitations.service';
+import { InvitationsService } from '../../core/invitations/invitations.service';
 import { CURRENCY_OPTIONS, currencyForDestination } from '../../shared/ui/currency/currencies';
 import { FxHint } from '../../shared/ui/currency/fx-hint';
 import {
   BaggageType,
   BudgetCategory,
-  ContactOption,
   PackingCategory,
   PackingItem,
   ReisenApi,
   Trip,
+  TripBooking,
+  BookingKind,
+  TravelDocument,
+  ChecklistTemplate,
   TripBudgetCategory,
   TripEvent,
   TripEventKind,
@@ -41,8 +46,20 @@ import {
   TripParticipant,
   TripTask,
 } from './data/travel-api.service';
-import { buildTripSuggestions, guessClimate, SuggestedPackingItem, SuggestedTask } from './shared/trip-suggestions';
+import { guessClimate } from './shared/trip-suggestions';
+import { SmartSetup, SuggestionScope } from './shared/smart-setup';
+import { ParticipantsEditor } from './shared/participants-editor';
+import { TravelEditorialTheme } from './shared/travel-editorial-theme';
+import { timezoneOptions } from './shared/trip-time';
+import { TripBookings } from './bookings/trip-bookings';
+import { TravelSubnav } from './shared/travel-subnav';
+import { TripDocuments } from './documents/trip-documents';
+import { DocumentEditor, DocumentEditorRequest } from './shared/document-editor/document-editor';
+import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/booking-editor';
+import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripList } from './list/trip-list';
+import { TravelHome } from './home/travel-home';
+import { TripOfflineSync } from './shared/trip-offline-sync';
 import { TripPacking } from './packing/trip-packing';
 import { TripBudget } from './budget/trip-budget';
 import { TripPlanning } from './planning/trip-planning';
@@ -50,6 +67,7 @@ import { TripOverview, TripTab } from './overview/trip-overview';
 import { TripItinerary } from './itinerary/trip-itinerary';
 import {
   BUDGET_COLOR,
+  addDays,
   BUDGET_META,
   BUDGET_ORDER,
   EVENT_KIND_META,
@@ -64,7 +82,6 @@ import {
   STATUS_ORDER,
   STATUS_TONE,
   dateRange,
-  dueLabel,
   parseBudgetAmount,
   formatMoney,
   localDay,
@@ -74,19 +91,28 @@ import {
 } from './shared/travel-logic';
 
 export { formatMoney, localDay } from './shared/travel-logic';
-export type SuggestionScope = 'all' | 'tasks' | 'packing';
+export type { SuggestionScope } from './shared/smart-setup';
 export type { TripTab } from './overview/trip-overview';
 
 /** Innerhalb einer Reise genau vier Reiter (docs/REISEN_V1.md). */
-const TABS: { key: TripTab; label: string; icon: IconName }[] = [
+/** Reiter-Knöpfe einer Reise (Reisen V2 Stufe 1, 30.11.2026): Planung und Packliste sind unter „Vorbereitung“
+ * zusammengefasst (docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 3.2); ihre Ansichten und Adressen bleiben. */
+export type TripTabButton = 'uebersicht' | 'ablauf' | 'buchungen' | 'vorbereitung' | 'budget' | 'dokumente';
+const TABS: { key: TripTabButton; label: string; icon: IconName }[] = [
   { key: 'uebersicht', label: 'Übersicht', icon: 'home' },
   { key: 'ablauf', label: 'Ablauf', icon: 'calendar' },
-  { key: 'planung', label: 'Planung', icon: 'check-circle' },
-  { key: 'packliste', label: 'Packliste', icon: 'luggage' },
+  { key: 'buchungen', label: 'Buchungen', icon: 'ticket' },
+  { key: 'vorbereitung', label: 'Vorbereitung', icon: 'check-circle' },
   { key: 'budget', label: 'Budget', icon: 'coins' },
+  { key: 'dokumente', label: 'Dokumente', icon: 'folder' },
 ];
+const VIEWS: TripTab[] = ['uebersicht', 'ablauf', 'buchungen', 'planung', 'packliste', 'budget', 'dokumente'];
+/** Ansicht → Reiter-Knopf */
+export function tabButtonFor(view: TripTab): TripTabButton {
+  return view === 'planung' || view === 'packliste' ? 'vorbereitung' : view;
+}
 /** Alte Links (vor V1) landen im passenden neuen Reiter. */
-const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinnerungen: 'planung' };
+const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinnerungen: 'planung', vorbereitung: 'planung' };
 
 @Component({
   selector: 'app-reisen',
@@ -107,23 +133,36 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     AutoLinks,
     ConnectionsSection,
     TripList,
+    TravelHome,
     TripOverview,
     TripItinerary,
     TripPlanning,
     TripPacking,
     TripBudget,
     MobileAction,
+    TravelEditorialTheme,
+    Segmented,
+    TripBookings,
+    BookingEditor,
+    TravelSubnav,
+    TripDocuments,
+    DocumentEditor,
   ],
   templateUrl: './travel.html',
   styleUrls: ['./travel.scss', './travel-late.scss', './trip-dialogs.scss'],
 })
 export class Reisen {
   private api = inject(ReisenApi);
+  /** E6: Richtkurs für die Vorschau „Reisebudget in Finanzen“ (Finanzen V1 rechnet in Euro) */
+  private readonly fx = inject(FxService);
   /** Heimatwährung (Einstellungen → Profil) — Ziel jeder Umrechnung, nie fest vorgegeben. */
   readonly homeCurrency = inject(HomeCurrency).code;
   private destroy = inject(DestroyRef);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
+  private readonly offline = inject(TripOfflineSync);
+  /** Reisen V2 Stufe 6: /reisen zeigt ohne ?trip= die Übersicht, /reisen/meine-reisen die Liste aller Reisen. */
+  protected readonly listView = this.route.snapshot.data['view'] === 'list';
   private router = inject(Router);
   protected readonly formatMoney = formatMoney;
   protected readonly range = dateRange;
@@ -131,6 +170,11 @@ export class Reisen {
   protected readonly longRange = longRange;
 
   readonly tabs = TABS;
+  readonly tabButton = computed(() => tabButtonFor(this.tab()));
+  readonly prepOptions: SegmentOption<TripTab>[] = [
+    { value: 'planung', label: 'Aufgaben', icon: 'check-circle' },
+    { value: 'packliste', label: 'Packliste', icon: 'luggage' },
+  ];
   readonly statusLabels = STATUS_LABELS;
   readonly statusTone = STATUS_TONE;
 
@@ -153,39 +197,12 @@ export class Reisen {
   readonly isOwner = computed(() => this.selectedTrip()?.my_role === 'OWNER');
 
   readonly statusOptions: SelectOption[] = STATUS_ORDER.map((value) => ({ value, label: STATUS_LABELS[value] }));
-  // Optional und nur Grundlage für die Vorschläge (trip-suggestions.ts) — deshalb immer mit „Keine Angabe“.
-  readonly travelTypeOptions: SelectOption[] = [
-    { value: '', label: 'Keine Angabe' },
-    { value: 'CITY_TRIP', label: 'Städtereise' },
-    { value: 'BEACH', label: 'Strandurlaub' },
-    { value: 'BUSINESS', label: 'Geschäftsreise' },
-    { value: 'ROAD_TRIP', label: 'Roadtrip' },
-    { value: 'ACTIVE', label: 'Aktivurlaub' },
-    { value: 'WINTER', label: 'Wintersport' },
-    { value: 'FAMILY', label: 'Familienreise' },
-    { value: 'GENERAL', label: 'Allgemein' },
-  ];
-  readonly transportTypeOptions: SelectOption[] = [
-    { value: '', label: 'Keine Angabe' },
-    { value: 'FLIGHT', label: 'Flugzeug' },
-    { value: 'TRAIN', label: 'Zug' },
-    { value: 'CAR', label: 'Auto' },
-    { value: 'BUS', label: 'Bus' },
-    { value: 'OTHER', label: 'Sonstiges' },
-  ];
-  readonly climateOptions: SelectOption[] = [
-    { value: '', label: 'Keine Angabe' },
-    { value: 'WARM', label: 'Warm' },
-    { value: 'MILD', label: 'Mild' },
-    { value: 'COLD', label: 'Kalt' },
-    { value: 'SNOW', label: 'Schnee' },
-  ];
+  // Optional und nur Grundlage für die Vorschläge (trip-suggestions.ts) — Listen in shared/trip-options.ts.
+  readonly travelTypeOptions = TRAVEL_TYPE_OPTIONS;
+  readonly transportTypeOptions = TRANSPORT_TYPE_OPTIONS;
+  readonly climateOptions = CLIMATE_OPTIONS;
   /** Gepäck: kombinierbar als Chips — nichts gewählt = keine Angabe. */
-  readonly baggageOptions: { value: BaggageType; label: string }[] = [
-    { value: 'HAND_LUGGAGE', label: 'Handgepäck' },
-    { value: 'CHECKED_BAGGAGE', label: 'Aufgabegepäck' },
-    { value: 'CAR_LUGGAGE', label: 'Gepäck im Auto' },
-  ];
+  readonly baggageOptions = BAGGAGE_OPTIONS;
   readonly packingCategoryOrder: PackingCategory[] = PACKING_ORDER;
   readonly packingCategoryLabels = Object.fromEntries(PACKING_ORDER.map((c) => [c, PACKING_META[c].label])) as Record<PackingCategory, string>;
   readonly packingCategoryOptions: SelectOption[] = PACKING_ORDER.map((value) => ({ value, label: PACKING_META[value].label }));
@@ -234,8 +251,11 @@ export class Reisen {
     accommodation_area: ['', Validators.maxLength(120)],
     transport_note: ['', Validators.maxLength(160)],
     free_cancellation_until: [''],
+    timezone: [''],
     notes: ['', Validators.maxLength(5000)],
   });
+  /** Zeitzone am Ziel (Reisen V2 Stufe 2) – Standard für Programmpunkte und Buchungen dieser Reise. */
+  readonly timezoneOptions = timezoneOptions();
   readonly tripTouched = signal(false);
   /** Wetter am Ziel ist vorbelegt (aus Reisemonat oder Wintersport), nicht selbst gewählt — dann darf es mitwandern. */
   readonly climateGuessed = signal(false);
@@ -269,10 +289,14 @@ export class Reisen {
     return {
       TRIP_CALENDAR: tripCalendar(v.title.trim(), v.start_date || null, v.end_date || null, v.status, v.free_cancellation_until || null),
       TRIP_ITINERARY: tripItinerary(v.status, this.editTripId() && this.editTripId() === this.selectedTripId() ? this.events().length : 0),
+      // Stufe 6: ob ich in einem Haushalt bin, weiß nur der Server – ohne Haushalt ersetzt seine Vorschau diese hier nicht,
+      // das Anlegen bleibt aber erlaubt (wie beim Backend) und zeigt danach den Hinweis.
+      TRIP_ABSENCE: tripAbsence(v.start_date || null, v.end_date || null, v.status),
       // R3: Budget und Währung stehen nicht im Reise-Dialog, sondern in Reise › Budget – Vorschau aus der gespeicherten Reise.
       TRIP_FINANCE: ((saved) =>
         saved
-          ? tripFinance(v.title.trim(), v.start_date || null, v.status, saved.budget_amount, saved.currency, saved.my_role === 'OWNER')
+          ? tripFinance(v.title.trim(), v.start_date || null, v.status, saved.budget_amount, saved.currency, saved.my_role === 'OWNER',
+              this.fx.preview(1, saved.currency, 'EUR')?.rate ?? null)
           : { preview: '', problem: 'Lege die Reise zuerst an und trage in „Budget“ ein Reisebudget ein.' })(
         this.trips().find((t) => t.id === this.editTripId()),
       ),
@@ -297,6 +321,12 @@ export class Reisen {
   readonly packing = signal<PackingItem[]>([]);
   readonly tasks = signal<TripTask[]>([]);
   readonly events = signal<TripEvent[]>([]);
+  /** Buchungen der Reise (Reisen V2 Stufe 2) – sichtbare: für Mitreisende plus die eigenen „Nur ich“. */
+  readonly bookings = signal<TripBooking[]>([]);
+  readonly bookingRequest = signal<BookingEditorRequest | null>(null);
+  /** Dokumente der Reise (Reisen V2 Stufe 4) – eigene und für Mitreisende geteilte. */
+  readonly documents = signal<TravelDocument[]>([]);
+  readonly documentRequest = signal<DocumentEditorRequest | null>(null);
   readonly expenses = signal<TripExpense[]>([]);
   readonly budgetCategories = signal<TripBudgetCategory[]>([]);
   readonly detailLoading = signal(false);
@@ -428,14 +458,20 @@ export class Reisen {
     // Die Adresse ist die Quelle: ?trip= öffnet eine Reise, ?tab= den Reiter — so funktionieren Zurück-Taste und
     // Links aus Dashboard oder Verknüpfungen.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      // „Reise daraus planen“ aus Entdecken (Stufe 5): ?idee=<id> öffnet den Reise-Dialog vorbelegt – gespeichert wird erst dort
+      const ideaId = Number(params.get('idee'));
+      if (Number.isInteger(ideaId) && ideaId > 0) untracked(() => this.planFromIdea(ideaId));
       const id = Number(params.get('trip'));
       this.selectedTripId.set(Number.isInteger(id) && id > 0 ? id : null);
       const raw = params.get('tab') ?? '';
       const tab = (LEGACY_TABS[raw] ?? raw) as TripTab;
-      this.tab.set(TABS.some((t) => t.key === tab) ? tab : 'uebersicht');
+      this.tab.set(VIEWS.includes(tab) ? tab : 'uebersicht');
       this.actionError.set('');
+      // Sechs Reiter: am Handy ist die Leiste wischbar – den aktiven Reiter sichtbar machen (ohne die Seite zu scrollen)
+      setTimeout(() => document.getElementById(`reisen-tab-${this.tabButton()}`)?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }));
     });
     this.load();
+    this.loadTemplates();
     // Geteilte Reisen ändern sich auch durch andere (Teilnehmer entfernt, Reise gelöscht): kommt man in den Tab
     // zurück, die Liste leise neu laden — eine nicht mehr zugängliche Reise zeigt dann „kein Zugriff“.
     const onVisible = () => {
@@ -489,6 +525,8 @@ export class Reisen {
     this.tasks.set([]);
     this.expenses.set([]);
     this.budgetCategories.set([]);
+    this.bookings.set([]);
+    this.documents.set([]);
   }
   retryTripDetail(): void {
     const id = this.selectedTripId();
@@ -504,6 +542,8 @@ export class Reisen {
       packing: this.api.packingItems(tripId),
       tasks: this.api.tasks(tripId),
       events: this.api.events(tripId),
+      bookings: this.api.bookings(tripId),
+      documents: this.api.documents(tripId),
       expenses: this.api.expenses(tripId),
       budgetCategories: this.api.budgetCategories(tripId),
     })
@@ -514,9 +554,14 @@ export class Reisen {
           this.packing.set(r.packing);
           this.tasks.set(r.tasks);
           this.events.set(r.events);
+          this.bookings.set(r.bookings);
+          this.documents.set(r.documents);
           this.expenses.set(r.expenses);
           this.budgetCategories.set(r.budgetCategories);
           this.detailLoading.set(false);
+          // Stufe 7: liegt die Reise offline auf diesem Gerät, die Kopie gleich mit auffrischen
+          const loaded = this.selectedTrip();
+          if (loaded?.id === tripId) void this.offline.refreshFrom(loaded, r.events, r.bookings);
         },
         error: () => {
           this.detailLoading.set(false);
@@ -529,9 +574,12 @@ export class Reisen {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { trip: id, tab: tab === 'uebersicht' ? null : tab } });
   }
   backToList(): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { trip: null, tab: null } });
+    if (this.listView) void this.router.navigate([], { relativeTo: this.route, queryParams: { trip: null, tab: null } });
+    else void this.router.navigate([this.demoMode ? '/demo/reisen/meine-reisen' : '/reisen/meine-reisen']);
   }
-  selectTab(tab: TripTab): void {
+  selectTab(target: TripTab | TripTabButton): void {
+    // „Vorbereitung“ öffnet die Aufgaben, solange man nicht schon in Aufgaben oder Packliste ist.
+    const tab: TripTab = target === 'vorbereitung' ? (tabButtonFor(this.tab()) === 'vorbereitung' ? this.tab() : 'planung') : target;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { tab: tab === 'uebersicht' ? null : tab },
@@ -542,7 +590,7 @@ export class Reisen {
   onTabKeydown(event: KeyboardEvent): void {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     const keys = TABS.map((t) => t.key);
-    const index = keys.indexOf(this.tab());
+    const index = keys.indexOf(this.tabButton());
     const next = keys[(index + (event.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
     this.selectTab(next);
     setTimeout(() => document.getElementById(`reisen-tab-${next}`)?.focus());
@@ -594,7 +642,27 @@ export class Reisen {
     const next = control.value.includes(value) ? control.value.filter((v) => v !== value) : [...control.value, value];
     control.setValue(order.filter((v) => next.includes(v)));
   }
+  /** Reiseidee, aus der die gerade geöffnete neue Reise geplant wird (Stufe 5). */
+  private fromIdea: number | null = null;
+  private planFromIdea(ideaId: number): void {
+    this.api
+      .idea(ideaId)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (idea) => {
+          void this.router.navigate([], { relativeTo: this.route, queryParams: { idee: null }, queryParamsHandling: 'merge', replaceUrl: true });
+          this.openTripEditor();
+          this.fromIdea = idea.id;
+          const where = [idea.place, idea.country].filter((v) => v.trim()).join(', ') || idea.title;
+          this.tripForm.patchValue({ destination: where, title: idea.title, notes: [idea.note, idea.url].filter((v) => v.trim()).join('\n') });
+        },
+        error: () => undefined,
+      });
+  }
+
   openTripEditor(trip?: Trip): void {
+    this.fromIdea = null;
+    if (trip && trip.currency !== 'EUR') this.fx.ensureLoaded(); // Vorschau „Reisebudget in Finanzen“ (E6)
     this.tripToday.set(todayIso());
     this.cancelSaved.set(trip?.free_cancellation_until ?? '');
     this.settingTripForm = true;
@@ -613,6 +681,7 @@ export class Reisen {
       accommodation_area: trip?.accommodation_area ?? '',
       transport_note: trip?.transport_note ?? '',
       free_cancellation_until: trip?.free_cancellation_until ?? '',
+      timezone: trip?.timezone ?? '',
       notes: trip?.notes ?? '',
     });
     this.settingTripForm = false;
@@ -690,6 +759,7 @@ export class Reisen {
           accommodation_area: v.accommodation_area.trim(),
           transport_note: v.transport_note.trim(),
           free_cancellation_until: v.free_cancellation_until || null,
+          timezone: v.timezone,
           notes: v.notes,
           // Neue Reise: die Landeswährung, wenn das Ziel eindeutig ein Land nennt („Tokio, Japan“ → JPY).
           ...(wasCreate ? { currency: currencyForDestination(v.destination)?.code ?? this.homeCurrency() as Trip['currency'] } : {}),
@@ -722,7 +792,11 @@ export class Reisen {
           if (wasCreate) {
             this.trips.update((list) => [...list, saved]);
             this.openTrip(saved.id);
-            this.openSmartSetup(saved);
+            this.setup.open(saved);
+            // Aus „Entdecken“ geplant (Stufe 5): die Idee merkt sich die neue Reise
+            const ideaId = this.fromIdea;
+            this.fromIdea = null;
+            if (ideaId) this.api.saveIdea({ trip: saved.id }, null, ideaId).pipe(takeUntilDestroyed(this.destroy)).subscribe({ error: () => undefined });
           } else {
             this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t)));
           }
@@ -756,19 +830,7 @@ export class Reisen {
       });
   }
 
-  // ---------- Teilnehmer ----------
-  readonly participantsEditorTripId = signal<number | null>(null);
-  readonly participantsEditorTrip = computed(() => this.trips().find((t) => t.id === this.participantsEditorTripId()) ?? null);
-  /** Teilnehmer verwalten darf nur, wer OWNER ist (reisen/permissions.py TripParticipantManagePermission). */
-  readonly canManageParticipants = computed(() => this.participantsEditorTrip()?.my_role === 'OWNER');
-  readonly participantsSaving = signal(false);
-  readonly participantsError = signal('');
-  readonly contacts = signal<ContactOption[]>([]);
-  readonly contactOptions = computed<SelectOption[]>(() => this.contacts().map((c) => ({ value: String(c.id), label: c.name })));
-  readonly newParticipantContactId = signal<number | null>(null);
-  readonly newParticipantContactValue = computed(() => (this.newParticipantContactId() !== null ? String(this.newParticipantContactId()) : ''));
-  readonly newParticipantRole = signal<'VIEWER' | 'EDITOR'>('VIEWER');
-  readonly participantsNotice = signal('');
+  // ---------- Teilnehmer — Zustand in shared/participants-editor.ts ----------
   private readonly invitations = inject(InvitationsService);
   private readonly demoMode = inject(DEMO_MODE);
   // Startleitfaden (21.11.2026): Schritte aus echten Daten (GuideService), nie in der Demo; neu geladen, sobald sich
@@ -797,122 +859,29 @@ export class Reisen {
   private readonly reloadOnJoin = effect(() => {
     if (this.invitations.membershipVersion()) untracked(() => this.refreshTrips());
   });
-  /** Offene Einladungen zu dieser Reise (dieselbe Quelle wie Glocke und Personen & Gruppen). */
-  readonly pendingInvites = computed(() => {
-    const tripId = this.participantsEditorTripId();
-    return this.invitations.sent().filter((i) => i.scope.type === 'TRIP' && i.scope.id === tripId);
+  readonly people = new ParticipantsEditor({
+    api: this.api,
+    invitations: this.invitations,
+    demoMode: this.demoMode,
+    destroy: this.destroy,
+    trips: this.trips,
+    refresh: () => this.refreshTrips(),
+    left: () => {
+      this.backToList();
+      this.load();
+    },
   });
-
   openParticipantsEditor(): void {
     const trip = this.selectedTrip();
-    if (!trip) return;
-    this.participantsEditorTripId.set(trip.id);
-    this.participantsError.set('');
-    this.participantsNotice.set('');
-    this.newParticipantContactId.set(null);
-    this.newParticipantRole.set('VIEWER');
-    if (trip.my_role !== 'OWNER') return;
-    if (!this.demoMode) this.invitations.refresh();
-    this.api
-      .contacts()
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (contacts) => this.contacts.set(contacts),
-        error: () => this.contacts.set([]),
-      });
-  }
-  closeParticipantsEditor(): void {
-    if (this.participantsSaving()) return;
-    this.participantsEditorTripId.set(null);
-  }
-  addParticipant(): void {
-    const tripId = this.participantsEditorTripId();
-    const contactId = this.newParticipantContactId();
-    if (!tripId || contactId === null || this.participantsSaving()) return;
-    const name = this.contacts().find((c) => c.id === contactId)?.name ?? 'Die Person';
-    this.participantsSaving.set(true);
-    this.participantsError.set('');
-    this.participantsNotice.set('');
-    this.api
-      .inviteParticipant(tripId, contactId, this.newParticipantRole())
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.participantsSaving.set(false);
-          this.newParticipantContactId.set(null);
-          this.newParticipantRole.set('VIEWER');
-          this.participantsNotice.set(`Einladung gesendet. ${name} ist dabei, sobald ${name} annimmt.`);
-          if (!this.demoMode) this.invitations.refresh();
-        },
-        error: (err: unknown) => {
-          this.participantsSaving.set(false);
-          this.participantsError.set(InvitationsService.errorText(err));
-        },
-      });
-  }
-  revokeInvite(invitation: Invitation): void {
-    this.participantsNotice.set('');
-    this.invitations.revoke(invitation).pipe(takeUntilDestroyed(this.destroy)).subscribe();
-  }
-  changeParticipantRole(participant: TripParticipant, role: TripParticipant['role']): void {
-    this.participantsError.set('');
-    this.api
-      .updateParticipantRole(participant.id, role)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => this.refreshTrips(),
-        error: () => this.participantsError.set(`Die Rolle von „${participant.display_name}“ konnte nicht geändert werden.`),
-      });
-  }
-  removeParticipant(participant: TripParticipant): void {
-    this.participantsError.set('');
-    this.api
-      .removeParticipant(participant.id)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          // Wer die Reise selbst verlässt, sieht sie danach nicht mehr — zurück zu Meine Reisen.
-          if (participant.is_self && this.participantsEditorTrip()?.my_role !== 'OWNER') {
-            this.participantsEditorTripId.set(null);
-            this.backToList();
-            this.load();
-            return;
-          }
-          this.refreshTrips();
-        },
-        error: () => this.participantsError.set(`„${participant.display_name}“ konnte nicht entfernt werden.`),
-      });
+    if (trip) this.people.open(trip);
   }
 
-  // ---------- Vorschläge (Smart Setup, regelbasiert und optional) ----------
-  /** Nicht null: Teaser- oder Prüf-Stufe ist offen. Erscheint direkt nach dem Anlegen einer Reise oder auf Wunsch
-   * („Vorlage verwenden“, „Vorschläge ansehen“) — nie beim Bearbeiten, und übernommen wird nur, was angehakt ist. */
-  readonly smartSetupTrip = signal<Trip | null>(null);
-  readonly smartSetupReview = signal(false);
-  /** Aus der Planung nur Aufgaben, aus der Packliste nur Packstücke; direkt nach dem Anlegen beides. */
-  readonly smartSetupScope = signal<SuggestionScope>('all');
-  readonly smartSetupSuggestions = signal<{ packing: SuggestedPackingItem[]; tasks: SuggestedTask[] }>({ packing: [], tasks: [] });
-  readonly smartSetupPackingChecked = signal<boolean[]>([]);
-  readonly smartSetupTasksChecked = signal<boolean[]>([]);
-  readonly smartSetupPackingGroups = computed(() => {
-    const items = this.smartSetupSuggestions().packing;
-    return this.packingCategoryOrder
-      .map((category) => ({
-        category,
-        label: this.packingCategoryLabels[category],
-        icon: PACKING_META[category].icon,
-        entries: items.map((item, index) => ({ item, index })).filter((entry) => entry.item.category === category),
-      }))
-      .filter((group) => group.entries.length > 0);
+
+  // ---------- Vorschläge (Smart Setup, regelbasiert und optional) — Zustand in shared/smart-setup.ts ----------
+  readonly setup = new SmartSetup(this.api, this.destroy, (tripId) => {
+    if (this.selectedTripId() === tripId) this.loadTripDetail(tripId, true);
+    this.refreshTrips();
   });
-  readonly smartSetupEmpty = computed(() => !this.smartSetupSuggestions().packing.length && !this.smartSetupSuggestions().tasks.length);
-  readonly smartSetupTotal = computed(() => this.smartSetupSuggestions().packing.length + this.smartSetupSuggestions().tasks.length);
-  readonly smartSetupSelected = computed(
-    () => this.smartSetupPackingChecked().filter(Boolean).length + this.smartSetupTasksChecked().filter(Boolean).length,
-  );
-  readonly smartSetupAllSelected = computed(() => this.smartSetupSelected() === this.smartSetupTotal());
-  /** R2: Ist gesetzt, stammen die Vorschläge aus der Packliste dieser früheren Reise statt aus der Vorlage. */
-  readonly smartSetupSource = signal<Trip | null>(null);
   /** R2: andere Reisen mit Packliste, jüngste zuerst (höchstens fünf). */
   readonly copySources = computed(() =>
     this.trips()
@@ -935,134 +904,58 @@ export class Reisen {
           const packing = items
             .filter((i) => !existing.has(i.title.toLocaleLowerCase('de')))
             .map((i) => ({ title: i.title, quantity: i.quantity, category: i.category }));
-          this.smartSetupScope.set('packing');
-          this.smartSetupSuggestions.set({ packing, tasks: [] });
-          this.smartSetupPackingChecked.set(packing.map(() => true));
-          this.smartSetupTasksChecked.set([]);
-          this.smartSetupError.set('');
-          this.smartSetupSource.set(source);
-          this.smartSetupReview.set(true);
-          this.smartSetupTrip.set(trip);
+          this.setup.openCopy(trip, source, packing);
         },
         error: () => this.actionError.set(`Die Packliste von „${source.title}“ konnte nicht geladen werden. Bitte versuche es erneut.`),
       });
   }
-  readonly smartSetupHead = computed(() => {
-    const source = this.smartSetupSource();
-    if (source) return { title: `Packliste von „${source.title}“`, icon: 'luggage' as IconName, empty: 'Alles aus dieser Packliste steht schon auf deiner.' };
-    const scope = this.smartSetupScope();
-    if (scope === 'tasks') return { title: 'Vorschläge für die Planung', icon: 'list' as IconName, empty: 'Alle vorgeschlagenen Aufgaben stehen schon in deiner Planung.' };
-    if (scope === 'packing') return { title: 'Vorschläge für die Packliste', icon: 'luggage' as IconName, empty: 'Alle vorgeschlagenen Dinge stehen schon auf deiner Packliste.' };
-    return { title: `Vorschläge für ${this.smartSetupTrip()?.title ?? 'deine Reise'}`, icon: 'bulb' as IconName, empty: 'Alles Vorgeschlagene steht schon auf deinen Listen.' };
-  });
-  /** Worauf die (festen, regelbasierten) Vorlagen beruhen — ehrlich, ohne „KI“. */
-  readonly smartSetupBasis = computed(() => {
-    const trip = this.smartSetupTrip();
-    if (!trip) return '';
-    const source = this.smartSetupSource();
-    if (source) return `Aus deiner Reise ${source.title} (${shortRange(source)}). Wähle aus, was du übernehmen möchtest – alles ist zunächst ungepackt.`;
-    const label = (options: SelectOption[], value: string) => (value ? options.find((o) => o.value === value)?.label : undefined);
-    const facts = [
-      label(this.travelTypeOptions, trip.travel_type),
-      label(this.climateOptions, trip.climate),
-      label(this.transportTypeOptions, trip.transport_type),
-      ...this.baggageOptions.filter((o) => trip.baggage?.includes(o.value)).map((o) => o.label),
-    ].filter((f): f is string => !!f);
-    return facts.length
-      ? `Passend zu ${facts.join(' · ')}. Wähle aus, was du übernehmen möchtest.`
-      : 'Allgemeine Vorlage. Mit Reiseart, Wetter am Ziel, Transport und Gepäck werden die Vorschläge genauer.';
-  });
-  readonly smartSetupSubmitLabel = computed(() => {
-    const n = this.smartSetupSelected();
-    if (!n) return 'Nichts ausgewählt';
-    if (this.smartSetupScope() === 'tasks') return n === 1 ? '1 Aufgabe übernehmen' : `${n} Aufgaben übernehmen`;
-    if (this.smartSetupScope() === 'packing') return `${n} Artikel übernehmen`;
-    return n === 1 ? '1 Vorschlag übernehmen' : `${n} Vorschläge übernehmen`;
-  });
-  readonly smartSetupSaving = signal(false);
-  readonly smartSetupError = signal('');
-
-  suggestionDue(date: string | null): string {
-    if (!date) return '';
-    const due = dueLabel(date, localDay(new Date()));
-    return due.urgent ? due.text : `Bis ${due.text}`;
+  // ---------- Eigene Vorlagen (Reisen V2 Stufe 4) ----------
+  readonly templates = signal<ChecklistTemplate[]>([]);
+  readonly templateNote = signal('');
+  readonly packingTemplates = computed(() => this.templates().filter((t) => t.kind === 'PACKING').map((t) => ({ id: t.id, label: `${t.title} · ${t.items.length}` })));
+  readonly taskTemplates = computed(() => this.templates().filter((t) => t.kind === 'TASKS').map((t) => ({ id: t.id, label: `${t.title} · ${t.items.length}` })));
+  private loadTemplates(): void {
+    this.api.templates().pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: (t) => this.templates.set(t), error: () => this.templates.set([]) });
   }
+  useTemplate(id: number): void {
+    const trip = this.selectedTrip();
+    const template = this.templates().find((t) => t.id === id);
+    if (!trip || !template) return;
+    const lower = (v: string) => v.toLocaleLowerCase('de');
+    if (template.kind === 'PACKING') {
+      const existing = new Set(this.packing().map((i) => lower(i.title)));
+      const packing = template.items.filter((i) => !existing.has(lower(i.title)))
+        .map((i) => ({ title: i.title, quantity: i.quantity ?? 1, category: i.category ?? 'SONSTIGES' }));
+      this.setup.openTemplate(trip, template.title, 'packing', packing, []);
+    } else {
+      const existing = new Set(this.tasks().map((t) => lower(t.title)));
+      const tasks = template.items.filter((i) => !existing.has(lower(i.title))).map((i) => ({ title: i.title, due_date: null }));
+      this.setup.openTemplate(trip, template.title, 'tasks', [], tasks);
+    }
+  }
+  saveTemplate(kind: ChecklistTemplate['kind'], title: string): void {
+    const tripId = this.selectedTripId();
+    if (!tripId) return;
+    this.templateNote.set('');
+    this.api
+      .saveTemplate({ kind, title, from_trip: tripId })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (saved) => {
+          this.templates.update((list) => [...list, saved]);
+          this.templateNote.set(`Vorlage „${saved.title}“ gespeichert (${saved.items.length} Einträge).`);
+        },
+        error: () => this.templateNote.set('Die Vorlage konnte nicht gespeichert werden.'),
+      });
+  }
+
   openSuggestionsForSelected(scope: SuggestionScope = 'all'): void {
     const trip = this.selectedTrip();
     if (!trip) return;
     const packed = new Set(this.packing().map((i) => i.title.toLocaleLowerCase('de')));
     const tasks = new Set(this.tasks().map((t) => t.title.toLocaleLowerCase('de')));
-    this.openSmartSetup(trip, (title) => packed.has(title.toLocaleLowerCase('de')), (title) => tasks.has(title.toLocaleLowerCase('de')), scope);
-    this.smartSetupReview.set(true);
-  }
-  private openSmartSetup(
-    trip: Trip,
-    hasItem: (title: string) => boolean = () => false,
-    hasTask: (title: string) => boolean = () => false,
-    scope: SuggestionScope = 'all',
-  ): void {
-    const all = buildTripSuggestions(trip);
-    const suggestions = {
-      packing: scope === 'tasks' ? [] : all.packing.filter((i) => !hasItem(i.title)),
-      tasks: scope === 'packing' ? [] : all.tasks.filter((t) => !hasTask(t.title)),
-    };
-    this.smartSetupSource.set(null);
-    this.smartSetupScope.set(scope);
-    this.smartSetupSuggestions.set(suggestions);
-    this.smartSetupPackingChecked.set(suggestions.packing.map(() => true));
-    this.smartSetupTasksChecked.set(suggestions.tasks.map(() => true));
-    this.smartSetupReview.set(false);
-    this.smartSetupError.set('');
-    this.smartSetupTrip.set(trip);
-  }
-  toggleAllSuggestions(): void {
-    const next = !this.smartSetupAllSelected();
-    this.smartSetupPackingChecked.update((flags) => flags.map(() => next));
-    this.smartSetupTasksChecked.update((flags) => flags.map(() => next));
-  }
-  skipSmartSetup(): void {
-    if (!this.smartSetupSaving()) this.smartSetupTrip.set(null);
-  }
-  reviewSmartSetup(): void {
-    this.smartSetupReview.set(true);
-  }
-  togglePackingSuggestion(index: number): void {
-    this.smartSetupPackingChecked.update((flags) => flags.map((v, i) => (i === index ? !v : v)));
-  }
-  toggleTaskSuggestion(index: number): void {
-    this.smartSetupTasksChecked.update((flags) => flags.map((v, i) => (i === index ? !v : v)));
-  }
-  acceptSelectedSmartSetup(): void {
-    const trip = this.smartSetupTrip();
-    if (!trip || this.smartSetupSaving()) return;
-    const packing = this.smartSetupSuggestions().packing.filter((_, i) => this.smartSetupPackingChecked()[i]);
-    const tasks = this.smartSetupSuggestions().tasks.filter((_, i) => this.smartSetupTasksChecked()[i]);
-    if (!packing.length && !tasks.length) {
-      this.smartSetupTrip.set(null);
-      return;
-    }
-    this.smartSetupSaving.set(true);
-    this.smartSetupError.set('');
-    // Ganz normale Einträge über die bestehenden Endpunkte — danach wie jeder andere bearbeit- und löschbar.
-    forkJoin([
-      ...packing.map((item) =>
-        this.api.savePackingItem({ trip: trip.id, title: item.title, quantity: item.quantity, category: item.category, is_packed: false }),
-      ),
-      ...tasks.map((task) => this.api.saveTask({ trip: trip.id, title: task.title, due_date: task.due_date, status: 'OPEN' })),
-    ])
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.smartSetupSaving.set(false);
-          this.smartSetupTrip.set(null);
-          if (this.selectedTripId() === trip.id) this.loadTripDetail(trip.id, true);
-          this.refreshTrips();
-        },
-        error: () => {
-          this.smartSetupSaving.set(false);
-          this.smartSetupError.set('Einige Vorschläge konnten nicht übernommen werden. Bitte versuche es erneut.');
-        },
-      });
+    this.setup.open(trip, (title) => packed.has(title.toLocaleLowerCase('de')), (title) => tasks.has(title.toLocaleLowerCase('de')), scope);
+    this.setup.startReview();
   }
 
   // ---------- Packliste ----------
@@ -1303,15 +1196,20 @@ export class Reisen {
     const trip = this.selectedTrip();
     const today = localDay(new Date());
     const during = !!trip && trip.start_date <= today && today <= trip.end_date;
+    // Ortszeit (Reisen V2 Stufe 2): neue Programmpunkte in der Zone der Reise, bestehende in ihrer eigenen Zone;
+    // ältere Einträge ohne Zone bleiben in der Zeit dieses Geräts (keine stille Umrechnung).
+    const zone = item ? (item.timezone ?? '') : (trip?.timezone ?? '');
+    this.eventZone.set(zone);
     const start = item ? new Date(item.starts_at) : null;
     const end = item?.ends_at ? new Date(item.ends_at) : null;
     const hhmm = (d: Date | null) => (d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '');
+    const local = zone && item?.local ? item.local : null;
     this.eventForm.reset({
       title: item?.title ?? '',
       kind: item?.kind ?? 'ACTIVITY',
-      date: start ? localDay(start) : day || (during ? today : (trip?.start_date ?? today)),
-      start: hhmm(start),
-      end: hhmm(end),
+      date: local ? local.start_date : start ? localDay(start) : day || (during ? today : (trip?.start_date ?? today)),
+      start: local ? local.start_time : hhmm(start),
+      end: local ? (local.end_time ?? '') : hhmm(end),
       location: item?.location ?? '',
       note: item?.note ?? '',
     });
@@ -1320,6 +1218,54 @@ export class Reisen {
     this.eventFormError.set('');
     this.eventEditor.set(true);
   }
+  /** Zone, in der der Programmpunkt-Dialog Uhrzeiten versteht (leer = Zeit dieses Geräts). */
+  readonly eventZone = signal('');
+  readonly eventZoneHint = computed(() => (this.eventZone() ? `Ortszeit ${this.eventZone().replace(/_/g, ' ')}` : ''));
+
+  // ---------- Buchungen (Reisen V2 Stufe 2) ----------
+  openBookingEditor(target: BookingKind | TripBooking): void {
+    this.bookingRequest.set(typeof target === 'string' ? { kind: target } : { booking: target });
+  }
+  bookingSaved(saved: TripBooking): void {
+    const exists = this.bookings().some((b) => b.id === saved.id);
+    this.bookings.update((items) => (exists ? items.map((b) => (b.id === saved.id ? saved : b)) : [...items, saved]).sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id));
+    this.bookingRequest.set(null);
+  }
+  bookingRemoved(id: number): void {
+    this.bookings.update((items) => items.filter((b) => b.id !== id));
+    this.bookingRequest.set(null);
+  }
+  documentSaved(doc: TravelDocument): void {
+    const tripId = this.selectedTripId();
+    const exists = this.documents().some((d) => d.id === doc.id);
+    this.documents.update((items) => {
+      const next = exists ? items.map((d) => (d.id === doc.id ? doc : d)) : [...items, doc];
+      return next.filter((d) => d.trip === tripId);
+    });
+    this.documentRequest.set(null);
+  }
+  documentRemoved(id: number): void {
+    this.documents.update((items) => items.filter((d) => d.id !== id));
+    this.documentRequest.set(null);
+  }
+
+  /** E4: bisherige Unterkunft in eine Buchung umwandeln (die Reise-Felder werden dabei geleert). */
+  convertAccommodation(): void {
+    const tripId = this.selectedTripId();
+    if (!tripId) return;
+    this.actionError.set('');
+    this.api
+      .convertAccommodation(tripId)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (booking) => {
+          this.bookings.update((items) => [...items, booking].sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id));
+          this.refreshTrips();
+        },
+        error: () => this.actionError.set('Die Unterkunft konnte nicht umgewandelt werden. Bitte versuche es erneut.'),
+      });
+  }
+
   closeEventEditor(): void {
     if (!this.eventSaving()) this.eventEditor.set(false);
   }
@@ -1347,6 +1293,11 @@ export class Reisen {
       // Endet es früher als es beginnt, geht es über Mitternacht (Nachtzug, Flug) – dann am nächsten Tag
       if (endsAt < startsAt) endsAt.setDate(endsAt.getDate() + 1);
     }
+    const zone = this.eventZone();
+    // Mit Zone: Ortszeit senden, das Backend rechnet den Zeitpunkt; ohne Zone wie bisher (Zeit dieses Geräts)
+    const when = zone
+      ? { timezone: zone, starts_local: `${v.date}T${v.start}`, ends_local: v.end ? `${v.end < v.start ? addDays(v.date, 1) : v.date}T${v.end}` : null }
+      : { starts_at: startsAt.toISOString(), ends_at: endsAt ? endsAt.toISOString() : null };
     const id = this.editEventId();
     this.eventSaving.set(true);
     this.eventFormError.set('');
@@ -1356,8 +1307,7 @@ export class Reisen {
           trip: tripId,
           title: v.title.trim(),
           kind: v.kind,
-          starts_at: startsAt.toISOString(),
-          ends_at: endsAt ? endsAt.toISOString() : null,
+          ...when,
           location: v.location.trim(),
           note: v.note.trim(),
         },

@@ -15,6 +15,7 @@ import {
   FinanceYearMonth,
   FinanceYearSummary,
   GoalBooking,
+  GoalBookingInput,
   GoalPreview,
   ImportResult,
   BudgetTrip,
@@ -303,18 +304,26 @@ export class DemoPrivateFinanceApi {
     return of(this.goalList.filter((g) => g.status === 'ARCHIVED').map((g) => ({ ...g, rates: goalRates(g) })));
   }
   /** Wie goals/{id}/buchen/: Grenzen 0 … Zielbetrag, Erreicht/Aktiv automatisch, archiviert gesperrt. */
-  bookGoal(id: number, body: { kind: 'CONTRIBUTION' | 'WITHDRAWAL' | 'CORRECTION'; amount: string; date?: string; note?: string }): Observable<SavingsGoal> {
+  bookGoal(id: number, body: GoalBookingInput): Observable<SavingsGoal> {
     const goal = this.goalList.find((g) => g.id === id);
     if (!goal) return throwError(() => ({ status: 404 }));
-    const amount = Number(body.amount.replace(',', '.'));
-    if (!amount || (body.kind !== 'CORRECTION' && amount < 0)) return throwError(() => ({ status: 400, error: { amount: ['Bitte einen Betrag zwischen 0,01 € und 999.999,99 € angeben.'] } }));
+    const isNewBalance = body.new_balance !== undefined;
+    const raw = (body.new_balance ?? body.amount ?? '').replace(',', '.');
+    const amount = Number(raw);
+    if (!/^-?\d+(?:\.\d{1,2})?$/.test(raw) || Math.abs(amount) > 999999.99 ||
+        (isNewBalance ? amount < 0 : amount === 0 || (body.kind !== 'CORRECTION' && amount < 0))) {
+      return throwError(() => ({ status: 400, error: { amount: ['Bitte einen gültigen Betrag angeben.'] } }));
+    }
     if (goal.status === 'ARCHIVED') return throwError(() => ({ status: 400, error: { detail: 'Das Sparziel ist archiviert. Hole es zuerst aus dem Archiv.' } }));
-    const change = body.kind === 'WITHDRAWAL' ? -amount : amount;
-    const balance = Math.round((Number(goal.current_amount) + change) * 100) / 100;
+    const before = Math.round(Number(goal.current_amount) * 100);
+    const cents = Math.round(amount * 100);
+    const change = (isNewBalance ? cents - before : body.kind === 'WITHDRAWAL' ? -cents : cents) / 100;
+    const balance = isNewBalance ? amount : Math.round((Number(goal.current_amount) + change) * 100) / 100;
+    if (change === 0) return throwError(() => ({ status: 400, error: { amount: ['Der Sparstand ist unverändert.'] } }));
     if (balance < 0) return throwError(() => ({ status: 400, error: { amount: [`Es sind nur ${goal.current_amount.replace('.', ',')} € gespart.`] } }));
     if (balance > Number(goal.target_amount)) return throwError(() => ({ status: 400, error: { amount: ['Damit wäre mehr gespart als das Ziel. Erhöhe zuerst den Zielbetrag.'] } }));
     this.contributionList.push({ id: this.nextId++, goal: id, goal_title: goal.title, amount: money(change), kind: body.kind,
-      date: body.date ?? new Date().toLocaleDateString('sv-SE') });
+      date: body.date ?? new Date().toLocaleDateString('sv-SE'), note: body.note?.trim().slice(0, 160) });
     goal.current_amount = money(balance);
     if (balance >= Number(goal.target_amount) && goal.status === 'ACTIVE') goal.status = 'COMPLETED';
     else if (balance < Number(goal.target_amount) && goal.status === 'COMPLETED') goal.status = 'ACTIVE';
@@ -331,7 +340,7 @@ export class DemoPrivateFinanceApi {
     const rows: GoalBooking[] = [];
     if (opening !== 0) rows.push({ id: -id, date: list[0]?.date ?? goal?.plan_month ?? new Date().toLocaleDateString('sv-SE'), amount: money(opening), kind: 'OPENING', note: 'Bereits gespart', balance: money((balance += opening)) });
     for (const c of list) {
-      rows.push({ id: c.id, date: c.date, amount: c.amount, kind: c.kind ?? (Number(c.amount) < 0 ? 'WITHDRAWAL' : 'CONTRIBUTION'), note: '', balance: money((balance += Number(c.amount))) });
+      rows.push({ id: c.id, date: c.date, amount: c.amount, kind: c.kind ?? (Number(c.amount) < 0 ? 'WITHDRAWAL' : 'CONTRIBUTION'), note: c.note ?? '', balance: money((balance += Number(c.amount))) });
     }
     return of(rows.reverse());
   }

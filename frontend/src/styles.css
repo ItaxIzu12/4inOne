@@ -116,6 +116,13 @@ cite {
   --organization-on: var(--lk-white);
   --travel-fill: var(--lk-travel-ink);
   --travel-on: var(--lk-white);
+  /* Abdunkelungen der Reise-Füllfläche (Hover, Bordkarten-Abriss), 30.11.2026 statt color-mix mit #000 in Komponenten.
+     Hängen an --travel-fill und folgen damit dem Dunkelmodus; weißer Text darauf bleibt lesbar (dunkler = mehr Kontrast). */
+  /* Balken, Ringe, Grafik in Reisen (Accent; auf Weiß 3,14:1 – nie für Text) */
+  --travel-graphic: var(--lk-travel-accent);
+  --travel-fill-hover: color-mix(in srgb, var(--travel-fill) 85%, var(--lk-midnight));
+  --travel-fill-deep: color-mix(in srgb, var(--travel-fill) 76%, var(--lk-midnight));
+  --travel-fill-deeper: color-mix(in srgb, var(--travel-fill) 66%, var(--lk-midnight));
 
   /* ---------- Links und Diagrammfarben (22.11.2026, Dunkelmodus: dunkle Werte in shared/styles/theme-dark.css) ---------- */
   --text-link: var(--lk-midnight);

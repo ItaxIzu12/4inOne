@@ -109,7 +109,7 @@ export function connectionHints(type: ConnectionObjectType, ids: () => readonly 
       width: 13px;
       height: 13px;
     }
-    .dom-reisen { --hint-soft: var(--travel-soft, #e4f3f7); --hint-text: var(--travel-accent, #197390); }
+    .dom-reisen { --hint-soft: var(--travel-soft, #e8f5fc); --hint-text: var(--travel-accent, #126f9c); }
     .dom-finanzen { --hint-soft: var(--finance-soft, #e3f4ee); --hint-text: var(--finance-accent, #0e7957); }
     .dom-haushalt { --hint-soft: var(--household-soft, #fef3e8); --hint-text: var(--household-accent, #955e28); }
     .dom-organisation { --hint-soft: var(--organization-soft, #efecfc); --hint-text: var(--organization-accent, #6a59cc); }

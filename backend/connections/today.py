@@ -118,20 +118,40 @@ def _reisen(user, today, tz):
             'days_until': (trip.start_date - today).days,
         }
 
+    # Buchungen heute (Reisen V2 Stufe 3): Abflug, Check-in öffnet, Mietwagen … – nur mit Uhrzeit, wie Programmpunkte
+    from reisen.booking_moments import moments, visible_bookings
+
+    booking_rows = []
+    for booking in visible_bookings(user, trips.values_list('pk', flat=True)).filter(
+        Q(starts_at__lt=end, starts_at__gte=start - timedelta(days=1)) | Q(ends_at__gte=start, ends_at__lt=end)
+        | Q(checkin_opens_at__gte=start, checkin_opens_at__lt=end)
+    ):
+        for m in moments(booking):
+            if m.starts_at and start <= m.starts_at < end:
+                booking_rows.append({'id': booking.pk, 'booking': True, 'trip_id': booking.trip_id, 'trip_title': booking.trip.title,
+                                     'title': m.title, 'at': m.starts_at.isoformat(), 'location': m.location})
+    event_rows = [
+        {
+            'id': event.pk,
+            'trip_id': event.trip_id,
+            'trip_title': event.trip.title,
+            'title': event.title,
+            'at': event.starts_at.isoformat(),
+            'location': event.location,
+        }
+        for event in events
+    ]
+    # Reisedokumente, die in den nächsten 30 Tagen ablaufen oder schon abgelaufen sind (Reisen V2 Stufe 4) – nur eigene
+    from reisen.models import TravelDocument
+
+    expiring = TravelDocument.objects.filter(owner=user, valid_until__isnull=False, valid_until__lte=today + timedelta(days=30),
+                                             valid_until__gte=today - timedelta(days=30)).order_by('valid_until', 'id')[:LIST_LIMIT]
     return {
+        'documents': [{'id': d.pk, 'title': d.title, 'valid_until': d.valid_until.isoformat(), 'expired': d.valid_until < today}
+                      for d in expiring],
         'current': trip_info(current),
         'upcoming': trip_info(upcoming),
-        'events': [
-            {
-                'id': event.pk,
-                'trip_id': event.trip_id,
-                'trip_title': event.trip.title,
-                'title': event.title,
-                'at': event.starts_at.isoformat(),
-                'location': event.location,
-            }
-            for event in events
-        ],
+        'events': sorted(event_rows + booking_rows, key=lambda r: r['at'])[:LIST_LIMIT],
         'tasks': [
             {
                 'id': task.pk,

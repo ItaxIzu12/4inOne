@@ -1,20 +1,14 @@
 @let s = summary();
 <app-finance-date-nav />
 @if (activeBudget(); as budget) {
-  <!-- Eine Kopfkarte: links das Budget (Betrag, Gültigkeit, ändern), rechts was davon übrig ist — mit Balken und der
-       Rechnung, warum (Ausgaben, Geplantes und Sparen binden Budget). -->
   <section class="kpis fin-hero fin-hero--budget" aria-labelledby="budget-figure">
-    <div class="fin-hero__top">
-      <div class="kpi fin-hero__plan">
-        <h2 class="kpi__label">Monatsbudget</h2>
-        <p class="kpi__value fin-hero__value">{{ eur(budget.amount) }}</p>
-        <p class="kpi__hint fin-hero__sub">für {{ monthLabel() }} · Gültig: {{ span(budget) }}</p>
-      </div>
+    <div class="fin-hero__top budget-summary">
       <div class="kpi kpi--left fin-hero__main" [class.kpi--danger]="!!overBudget()">
-        <h2 id="budget-figure" class="kpi__label">{{ overBudget() ? 'Über dem Monatsbudget' : 'Noch verfügbar' }}</h2>
+        <h2 id="budget-figure" class="kpi__label">{{ overBudget() ? 'Über dem Monatsbudget' : 'Im Budget übrig' }}</h2>
         <p class="kpi__value fin-hero__value">{{ eur(overBudget() ?? s?.available) }}</p>
+        <p class="kpi__hint fin-hero__sub">Monatsbudget <b>{{ eur(budget.amount) }}</b> · {{ span(budget) }}</p>
         <span
-          class="budget-bar"
+          data-finance-chart class="budget-bar"
           [class.is-over]="!!overBudget()"
           role="progressbar"
           aria-label="Monatsbudget verbraucht"
@@ -25,6 +19,7 @@
           ><span [style.width.%]="spentShare()"></span
         ></span>
         <p class="kpi__hint fin-hero__sub">{{ overBudget() ? 'Budget überschritten' : freeShare() + ' % verfügbar' }}@if (!overBudget() && perDay() && daysLeft() > 1) { · etwa <b>{{ eur(perDay()) }} pro Tag</b>}</p>
+        <ng-container [ngTemplateOutlet]="budgetLinks" />
         <dl class="breakdown" aria-label="So setzt sich der verfügbare Betrag zusammen">
           <div><dt>Monatsbudget</dt><dd>{{ eur(budget.amount) }}</dd></div>
           <div><dt>Bereits ausgegeben</dt><dd>− {{ eur(spentNow()) }}</dd></div>
@@ -42,7 +37,7 @@
           @if (bookedSaved() > 0 || plannedSaved() > 0) {
             <div><dt>Sparbeiträge<app-term-hint term="Sparbeiträge" [text]="savingsHint" />@if (plannedSaved() > 0) {<small>davon {{ eur(plannedSaved()) }} eingeplant</small>}</dt><dd>− {{ eur(bookedSaved() + plannedSaved()) }}</dd></div>
           }
-          <div class="breakdown__total"><dt>{{ overBudget() ? 'Über dem Budget' : 'Verfügbar' }}</dt><dd>{{ eur(overBudget() ?? s?.available) }}</dd></div>
+          <div class="breakdown__total"><dt>{{ overBudget() ? 'Über dem Budget' : 'Im Budget übrig' }}</dt><dd>{{ eur(overBudget() ?? s?.available) }}</dd></div>
         </dl>
       </div>
     </div>
@@ -67,10 +62,20 @@
   </section>
 }
 
+@if (!activeBudget()) {
+  <ng-container [ngTemplateOutlet]="budgetLinks" />
+}
+<ng-template #budgetLinks>
+  <nav class="budget-jumps" aria-label="Abschnitte in Budgets">
+    <a class="link" href="#catbudget-h" (click)="jumpTo($event, categoriesHeading)">Kategorie-Budgets <app-icon name="arrow" aria-hidden="true" /></a>
+    <a class="link" href="#period-budgets" (click)="jumpTo($event, periodBudgetsSection)">Budgets mit eigenem Zeitraum <app-icon name="arrow" aria-hidden="true" /></a>
+  </nav>
+</ng-template>
+
 <div class="grid grid--chart" [class.grid--single]="!showBudgetStatus()">
   <section class="card" aria-labelledby="catbudget-h">
     <div class="card-head">
-      <h2 id="catbudget-h">Kategorie-Budgets<app-term-hint term="Kategorie-Budgets" [text]="categoryHint" /></h2>
+      <h2 id="catbudget-h" #categoriesHeading tabindex="-1">Kategorie-Budgets<app-term-hint term="Kategorie-Budgets" [text]="categoryHint" /></h2>
       @if (catBudgets().length) {
         <button type="button" class="soft" (click)="openCategories()"><app-icon name="tag" />Kategorien verwalten</button>
       }
@@ -100,7 +105,7 @@
                   <b>{{ b.category.name }}</b>
                   <span class="budget-row__left" [class.is-bad]="b.left < 0">{{ b.left >= 0 ? eur(b.left) + ' verfügbar' : eur(-b.left) + ' über dem Budget' }}</span>
                 </span>
-                <span class="track" [class]="'track track--' + b.tone" aria-hidden="true"
+                <span data-finance-chart class="track" [class]="'track track--' + b.tone" aria-hidden="true"
                   ><span [style.width.%]="Math.min(100, share(b.spent, b.limit))"></span
                   >@if (b.planned) {<span class="track__planned" [style.width.%]="Math.max(0, Math.min(100 - share(b.spent, b.limit), share(b.planned, b.limit)))"></span>}</span
                 >
@@ -154,7 +159,9 @@
 </div>
 
 <!-- Budgets mit eigenem Zeitraum (D28): parallel zum Monatsbudget, nie addiert -->
-<app-finance-period-budgets class="period-budgets" [categories]="ctx.categories()" (changed)="ctx.load()" />
+<section class="period-budgets" id="period-budgets" #periodBudgetsSection tabindex="-1" aria-label="Budgets mit eigenem Zeitraum">
+  <app-finance-period-budgets [categories]="ctx.categories()" (changed)="ctx.load()" />
+</section>
 
 <!-- Dein Jahr: Ausgaben gegen Budget je Monat; ohne Jahresdaten (Laden/Fehler) die kurze Zeile -->
 @if (yearSummary(); as y) {

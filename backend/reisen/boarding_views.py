@@ -16,9 +16,19 @@ from rest_framework.views import APIView
 from core.throttling import LocalCacheThrottle
 from reisen import boarding
 from reisen.models import BoardingPass
+from reisen.boarding_match import match_for
 from reisen.views import trips_visible_to
 
 MAX_ID = 2_147_483_647
+
+
+def _visible_flights(user, trip_ids):
+    from django.db.models import Q
+
+    from reisen.models import TripBooking
+
+    return list(TripBooking.objects.filter(trip_id__in=trip_ids, kind=TripBooking.Kind.FLIGHT)
+                .filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=user)))
 MAX_PER_TRIP = 20
 
 
@@ -35,8 +45,8 @@ class CodeInput(serializers.Serializer):
     message = serializers.CharField(max_length=boarding.MAX_MESSAGE, trim_whitespace=False)
 
 
-def present(bp: BoardingPass) -> dict:
-    return {
+def present(bp: BoardingPass, booking: int | None = None) -> dict:
+    return {'booking': booking, 'trip_title': bp.trip.title if bp.trip_id else '',
         'id': bp.pk, 'trip': bp.trip_id, 'format': bp.barcode_format, 'message': boarding.decrypt(bp.barcode_ciphertext),
         'source': bp.source, 'passenger_name': bp.passenger_name, 'pnr_hint': bp.pnr_hint, 'airline_name': bp.airline_name,
         'flight_number': bp.flight_number, 'from_code': bp.from_code, 'from_name': bp.from_name, 'to_code': bp.to_code,
@@ -71,10 +81,18 @@ class BoardingPassListView(_View):
         return trips_visible_to(request.user).filter(pk=trip_id).first()
 
     def get(self, request):
-        trip = self._trip(request, request.query_params.get('trip'))
-        if trip is None:
-            return Response({'detail': 'Reise nicht gefunden.'}, status=404)
-        return Response([present(bp) for bp in BoardingPass.objects.filter(owner=request.user, trip=trip)])
+        # Ohne ?trip= alle eigenen Bordkarten (Seite „Flüge & Bordkarten“, Reisen V2 Stufe 3) – nur aus Reisen, die ich
+        # (noch) sehen darf.
+        if 'trip' not in request.query_params:
+            passes = BoardingPass.objects.filter(owner=request.user, trip__in=trips_visible_to(request.user)).select_related('trip')
+        else:
+            trip = self._trip(request, request.query_params.get('trip'))
+            if trip is None:
+                return Response({'detail': 'Reise nicht gefunden.'}, status=404)
+            passes = BoardingPass.objects.filter(owner=request.user, trip=trip).select_related('trip')
+        passes = list(passes)
+        flights = _visible_flights(request.user, {bp.trip_id for bp in passes})
+        return Response([present(bp, match_for(bp, flights)) for bp in passes])
 
     def post(self, request):
         upload = request.FILES.get('file')
@@ -111,7 +129,16 @@ class BoardingPassListView(_View):
             boarding_time=data.boarding_time[:20], departure_time=data.departure_time[:20], gate=data.gate[:10],
             seat=data.seat[:6], group=data.group[:10], sequence=data.sequence[:6],
         )
-        return Response(present(bp), status=status.HTTP_201_CREATED)
+        booking = match_for(bp, _visible_flights(request.user, {trip.pk}))
+        body = present(bp, booking)
+        # Kein passender Flug: Vorschlag aus dem Code (deterministisch, keine KI) – gespeichert wird er erst, wenn die
+        # Person ihn in der Oberfläche übernimmt (ganz normale Buchung über bookings/).
+        if booking is None and bp.from_code and bp.to_code and bp.flight_date:
+            body['suggestion'] = {
+                'kind': 'FLIGHT', 'from_place': bp.from_code, 'to_place': bp.to_code, 'start_date': bp.flight_date.isoformat(),
+                'airline': bp.airline_name, 'flight_number': bp.flight_number, 'seat': bp.seat, 'status': 'BOOKED',
+            }
+        return Response(body, status=status.HTTP_201_CREATED)
 
 
 class BoardingPassDetailView(_View):

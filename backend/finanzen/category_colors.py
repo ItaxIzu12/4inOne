@@ -28,7 +28,7 @@ LEBENSMITTEL = '#a8326e'  # Beere
 MOBILITAET = '#4a3aa7'    # Indigo (dunkler und blauer als das Organisation-Violett)
 FREIZEIT = '#dca800'      # Gelb
 GESUNDHEIT = '#1baf7a'    # Aqua-Grün
-REISEN = '#197390'        # Petrol = Bereich Reisen (--travel-fill)
+REISEN = '#126f9c'        # Primary = Bereich Reisen (--travel-fill, Travel Editorial seit 30.11.2026)
 NEUTRAL = '#8a93a3'       # Grau für Sonstiges und Unbekanntes
 
 CATEGORY_PALETTE = [WOHNEN, LEBENSMITTEL, MOBILITAET, FREIZEIT, GESUNDHEIT, REISEN, NEUTRAL]

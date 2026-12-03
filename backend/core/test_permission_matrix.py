@@ -32,7 +32,7 @@ from finanzen.models import Account, Category, MonthlyBudget, PaymentRule, Perio
 from finanzen.models import Category as LegacyCategory
 from haushalt.models import FolderEntry, ShoppingItem, ShoppingList, Task
 from organisation.models import PersonalEvent, PersonalFile, PersonalNote, PersonalTask
-from reisen.models import PackingItem, Trip, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from reisen.models import ChecklistTemplate, PackingItem, TravelDocument, Trip, TripIdea, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
 pytestmark = pytest.mark.django_db
 
@@ -114,6 +114,18 @@ def world(tmp_path, monkeypatch):
         objs['trip_event' + suffix] = TripEvent.objects.create(trip=trip, title=f'{marker}-Museum', starts_at=now + timedelta(days=11))
         objs['expense' + suffix] = TripExpense.objects.create(trip=trip, title=f'{marker}-Hotel', amount=Decimal('280'), date=today)
         objs['budget_category' + suffix] = TripBudgetCategory.objects.create(trip=trip, category='UNTERKUNFT', planned_amount=Decimal('500'))
+        objs['booking' + suffix] = TripBooking.objects.create(
+            trip=trip, kind='STAY', title=f'{marker}-Hotel Central', start_date=trip.start_date, end_date=trip.end_date,
+            starts_at=now + timedelta(days=10), created_by=sophie)
+    # Reisedokumente: geteilt mit Mitreisenden (BERLIN) und privat in derselben Reise (GEHEIM); Vorlage privat
+    objs['document'] = TravelDocument.objects.create(owner=sophie, trip=berlin, category='BOOKING', title=f'{TRIP}-Hotelbestätigung', visibility='TRIP')
+    objs['document_private'] = TravelDocument.objects.create(owner=sophie, trip=berlin, category='ID', title=f'{PRIVATE}-Reisepass')
+    objs['idea'] = TripIdea.objects.create(owner=sophie, title=f'{PRIVATE}-Madeira', note=f'{PRIVATE}-Levadas')
+    objs['template'] = ChecklistTemplate.objects.create(owner=sophie, kind='PACKING', title=f'{PRIVATE}-Vorlage', items=[{'title': f'{PRIVATE}-Pass'}])
+    # „Nur ich“-Buchung in der geteilten Reise: Ben reist mit, sieht sie aber nie (Marker GEHEIM)
+    objs['booking_private'] = TripBooking.objects.create(
+        trip=berlin, kind='FLIGHT', title=f'{PRIVATE}-Flug', from_place='DUS', to_place='BER', start_date=berlin.start_date,
+        starts_at=now + timedelta(days=10), visibility='PRIVATE', created_by=sophie)
     # Wer schuldet wem: Begleichungen (Beträge tragen keinen Marker – geprüft wird der Statuscode)
     objs['settlement'] = TripSettlement.objects.create(trip=berlin, from_user=ben, to_user=sophie, amount=Decimal('30'))
     objs['settlement_secret'] = TripSettlement.objects.create(trip=secret, from_user=alex, to_user=sophie, amount=Decimal('30'))
@@ -148,6 +160,12 @@ DETAIL = {
     'trip_task_secret': ('/api/v1/reisen/tasks/{}/', PRIVATE),
     'trip_event': ('/api/v1/reisen/events/{}/', TRIP),
     'trip_event_secret': ('/api/v1/reisen/events/{}/', PRIVATE),
+    'booking': ('/api/v1/reisen/bookings/{}/', TRIP),
+    'booking_secret': ('/api/v1/reisen/bookings/{}/', PRIVATE),
+    'booking_private': ('/api/v1/reisen/bookings/{}/', PRIVATE),
+    'document_private': ('/api/v1/reisen/documents/{}/', PRIVATE),
+    'template': ('/api/v1/reisen/checklist-templates/{}/', PRIVATE),
+    'idea': ('/api/v1/reisen/ideas/{}/', PRIVATE),
     'expense': ('/api/v1/reisen/expenses/{}/', TRIP),
     'expense_secret': ('/api/v1/reisen/expenses/{}/', PRIVATE),
     'budget_category': ('/api/v1/reisen/budget-categories/{}/', TRIP),
@@ -262,7 +280,7 @@ def test_direct_access_to_foreign_objects_reveals_nothing(world, who):
 def test_trip_viewer_can_read_but_never_change_the_shared_trip(world):
     ben = api(world['ben'])
     o = world['objs']
-    for name in ('trip', 'packing', 'trip_task', 'trip_event', 'expense', 'budget_category'):
+    for name in ('trip', 'packing', 'trip_task', 'trip_event', 'expense', 'budget_category', 'booking'):
         url = DETAIL[name][0].format(o[name].pk)
         assert ben.get(url).status_code == 200
         assert ben.patch(url, {'title': 'gekapert', 'planned_amount': '1'}, format='json').status_code == 403, name
@@ -493,6 +511,10 @@ DETAIL_VIEW_COVERAGE = {
     'EventViewSet': 'DETAIL event', 'NoteViewSet': 'DETAIL note', 'FileViewSet': 'DETAIL file + file_content',
     'TripViewSet': 'DETAIL trip + secret_trip', 'PackingItemViewSet': 'DETAIL packing', 'TripTaskViewSet': 'DETAIL trip_task',
     'TripEventViewSet': 'DETAIL trip_event', 'TripExpenseViewSet': 'DETAIL expense',
+    'TripBookingViewSet': 'DETAIL booking + booking_secret + booking_private + reisen/test_bookings.py',
+    'TravelDocumentViewSet': 'DETAIL document_private + reisen/test_documents.py (geteilt: lesen ja, ändern nein)',
+    'ChecklistTemplateViewSet': 'DETAIL template + reisen/test_documents.py',
+    'TripIdeaViewSet': 'DETAIL idea + reisen/test_ideas.py',
     'TripBudgetCategoryViewSet': 'DETAIL budget_category', 'TripParticipantViewSet': 'DETAIL participant + role test',
     'TripSettlementViewSet': 'DETAIL settlement + settlement_secret + reisen/test_split.py',
     'ConnectionDetailView': 'DETAIL connection + test_connections_never_reveal_a_private_target',

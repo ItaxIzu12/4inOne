@@ -3,7 +3,7 @@ import { AutoLinksApi } from '../../shared/features/connections/auto-links-api.s
 import { DemoAutoLinksApi } from '../../shared/features/connections/demo-auto-links-api';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
 import { DemoReisenApi } from './data/demo-travel-api';
 import { Reisen } from './travel';
@@ -44,8 +44,10 @@ describe('Reisen V1 (Demo)', () => {
     return fixture.nativeElement as HTMLElement;
   }
   /** Seite unter einer Adresse öffnen, z. B. '/?trip=1&tab=planung'. */
-  async function open(url = '/'): Promise<{ fixture: Fixture; root: HTMLElement }> {
+  async function open(url = '/', view: 'list' | 'overview' = 'list'): Promise<{ fixture: Fixture; root: HTMLElement }> {
     await TestBed.inject(Router).navigateByUrl(url);
+    // Stufe 6: /reisen/meine-reisen trägt data.view = 'list', /reisen zeigt die Übersicht
+    TestBed.inject(ActivatedRoute).snapshot.data = view === 'list' ? { view } : {};
     const fixture = TestBed.createComponent(Reisen);
     return { fixture, root: await settle(fixture) };
   }
@@ -97,6 +99,20 @@ describe('Reisen V1 (Demo)', () => {
     expect(root.querySelector('.tabs')).toBeNull();
   });
 
+  it('Übersicht (Stufe 6): nächste Reise als Bordkarte, Vorbereitung, Budget getrennt vom Sparen, Schnellzugriff', async () => {
+    const { root } = await open('/', 'overview');
+    expect(text(root.querySelector('h1'))).toBe('Reisen');
+    const home = root.querySelector('app-travel-home')!;
+    expect(home).not.toBeNull();
+    expect(root.querySelector('app-trip-list')).toBeNull();
+    expect(text(home.querySelector('.th-hero'))).toContain('Berlin Wochenende');
+    expect(text(home)).toContain('Vorbereitung');
+    expect(text(home)).toContain('12 von 24 gepackt');
+    expect(text(home)).toContain('Reisebudget');
+    expect(text(home)).toContain('Kein Sparziel verknüpft');
+    expect(Array.from(home.querySelectorAll('.th-quick__item')).map(text)).toEqual(['Reise erstellen', 'Flug erfassen', 'Dokument ablegen', 'Idee merken']);
+  });
+
   it('a real account without trips shows the empty state with one way to start, never a demo trip', async () => {
     vi.spyOn(DemoReisenApi.prototype, 'trips').mockReturnValue(of([]));
     const { root } = await open();
@@ -144,12 +160,12 @@ describe('Reisen V1 (Demo)', () => {
 
   // ---------- Reise öffnen ----------
 
-  it('opening a trip shows exactly five tabs and the overview with concrete numbers', async () => {
+  it('opening a trip shows six tabs (Buchungen, Dokumente; Planung und Packliste unter Vorbereitung) and the overview with concrete numbers', async () => {
     const { fixture, root } = await open();
     root.querySelector<HTMLButtonElement>('app-trip-list .pass')!.click();
     const page = await settle(fixture);
     expect(text(page.querySelector('h1'))).toBe('Berlin Wochenende');
-    expect(Array.from(page.querySelectorAll('.tabs button')).map(text)).toEqual(['Übersicht', 'Ablauf', 'Planung', 'Packliste', 'Budget']);
+    expect(Array.from(page.querySelectorAll('.tabs button')).map(text)).toEqual(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
     const pass = page.querySelector('app-trip-overview .pass')!;
     expect(text(pass.querySelector('.pass__stub'))).toBe('12 Tage bis zur Abreise');
     expect(Array.from(pass.querySelectorAll('button.pass__chip')).map(text)).toEqual(['4 Aufgaben offen', '12/24 gepackt', '280 € übrig']);
@@ -170,9 +186,11 @@ describe('Reisen V1 (Demo)', () => {
 
   it('old links (?tab=packlisten, ?tab=erinnerungen) land in the new tabs', async () => {
     let { root } = await open('/?trip=1&tab=packlisten');
-    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-packliste');
+    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-vorbereitung');
+    expect(root.querySelector('.prep-switch [aria-checked="true"]')?.textContent?.trim()).toBe('Packliste');
     ({ root } = await open('/?trip=1&tab=erinnerungen'));
-    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-planung');
+    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-vorbereitung');
+    expect(root.querySelector('.prep-switch [aria-checked="true"]')?.textContent?.trim()).toBe('Aufgaben');
   });
 
   it('tabs can be switched with the arrow keys, and "Meine Reisen" leads back', async () => {
@@ -335,12 +353,12 @@ describe('Reisen V1 (Demo)', () => {
     button(root, 'Verwalten').click();
     const page = await settle(fixture);
     expect(text(page.querySelector('#participants-heading'))).toBe('Teilnehmer – Berlin Wochenende');
-    fixture.componentInstance.newParticipantContactId.set(302);
-    fixture.componentInstance.addParticipant();
+    fixture.componentInstance.people.contactId.set(302);
+    fixture.componentInstance.people.add();
     await settle(fixture);
     // Einladen statt Hinzufügen: Lena ist erst dabei, wenn sie annimmt.
     expect(fixture.componentInstance.selectedTrip()!.participants.map((p) => p.display_name)).not.toContain('Lena');
-    expect(fixture.componentInstance.participantsNotice()).toBe('Einladung gesendet. Lena ist dabei, sobald Lena annimmt.');
+    expect(fixture.componentInstance.people.notice()).toBe('Einladung gesendet. Lena ist dabei, sobald Lena annimmt.');
     expect(fixture.componentInstance.inviteRoleOptions.map((o) => o.value)).toEqual(['VIEWER', 'EDITOR']);
   });
 

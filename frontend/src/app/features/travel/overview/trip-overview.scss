@@ -28,7 +28,7 @@
 }
 .link:focus-visible,
 .tile-card:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
 // ---------- Linie bis zur Abreise ----------
@@ -92,7 +92,7 @@
   height: 28px;
   border: 0;
   background: var(--travel-fill);
-  color: #fff;
+  color: var(--travel-on);
 }
 .track__depart .track__dot app-icon {
   width: 16px;
@@ -126,7 +126,7 @@
 }
 .tile-card:hover {
   border-color: color-mix(in srgb, var(--travel-accent) 30%, var(--border-subtle));
-  box-shadow: 0 6px 16px rgb(16 24 32 / 0.06);
+  box-shadow: var(--shadow-subtle);
 }
 .tile-card__text {
   display: grid;
@@ -170,7 +170,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(var(--travel-accent) var(--p, 0%), var(--travel-soft) 0);
+  background: conic-gradient(var(--travel-graphic) var(--p, 0%), var(--travel-soft) 0);
   -webkit-mask: radial-gradient(circle, transparent 0 21px, #000 22px);
   mask: radial-gradient(circle, transparent 0 21px, #000 22px);
 }
@@ -217,9 +217,14 @@
   color: var(--text-secondary);
 }
 // ---------- Gehört zu dieser Reise ----------
-.ov-links {
+.ov-links,
+.ov-offline {
   display: block;
   margin-bottom: 16px;
+}
+// in der Demo/ohne IndexedDB rendert die Offline-Karte nichts – dann auch kein Abstand
+.ov-offline:empty {
+  display: none;
 }
 // ---------- Reisedetails ----------
 .details .card-title {

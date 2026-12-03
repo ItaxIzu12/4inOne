@@ -53,6 +53,21 @@
   --lk-finance-ink-dark: #5cc79c;
   --lk-finance-tint-dark: #17302a;
   --lk-finance-fill-dark: #1f7a5c;
+  /* Finance Evergreen (freigegeben 29.11.2026, E1/E2/E5; Werte aus der Referenz gemessen, docs/FRONTEND_DESIGN_AUDIT.md
+     § 2): Flächen nur für den Dunkelmodus des Finanz-Inhalts, Mint als Akzent dunkel. Nie als Text auf Hell. */
+  --lk-evergreen-950: #030804; /* Zeilen- und Feldkarten */
+  --lk-evergreen-925: #091009; /* eingelassene Felder */
+  --lk-evergreen-900: #0b180d; /* Grund des Finanz-Inhalts */
+  --lk-evergreen-850: #132515; /* gehobene Fläche, Spur */
+  --lk-evergreen-800: #163018; /* Chip, Kachel, gedrückt */
+  --lk-evergreen-text-2: #c1d6c3; /* 13,1:1 auf 950 */
+  --lk-evergreen-muted: #8fa593; /* 7,1:1 auf 900 */
+  --lk-mint-400: #7ffe8b; /* Akzent, 15,8:1 auf 950 */
+  --lk-mint-300: #8bf094; /* aktive Pille */
+  --lk-mint-ink: #04210b; /* Schrift auf Mint, 13,4:1 */
+  --lk-mint-ink-2: #1b4d24; /* Zweittext auf Mint, 7,7:1 */
+  --lk-mint-negative: #8f0f21; /* Rot auf Mint, 7,3:1 */
+  --lk-finance-negative-dark: #ff6b78; /* 7,3:1 auf 950 (gemessenes #d72d47 nur 4,19:1) */
 
   --lk-household-brand: #f59a42;
   --lk-household-ink: #955e28;
@@ -68,12 +83,26 @@
   --lk-organization-tint-dark: #25213d;
   --lk-organization-fill-dark: #5b4bc0;
 
+  /* Reisen: Travel Editorial (freigegeben 30.11.2026, E1–E2, docs/SECTION_IDENTITY.md). Das Logo-Element bleibt
+     --lk-travel-brand. Kontraste: Primary 5,56:1 auf Weiß (Text, Knöpfe), Accent 3,14:1 → nur Flächen/Grafik,
+     Border 1,25:1 → nur dekorativ; Dunkelwerte 30.11.2026 gemessen (docs/DESIGN_TOKENS.md). */
   --lk-travel-brand: #2197be;
-  --lk-travel-ink: #197390;
-  --lk-travel-tint: #e4f3f7;
-  --lk-travel-ink-dark: #6cc3e0;
-  --lk-travel-tint-dark: #17303a;
-  --lk-travel-fill-dark: #1d6d88;
+  --lk-travel-ink: #126f9c; /* Primary */
+  --lk-travel-accent: #249bd1; /* Accent */
+  --lk-travel-tint: #e8f5fc; /* Soft Sky */
+  --lk-travel-cloud: #f4f7fa; /* Cloud: Grund des Reise-Inhalts */
+  --lk-travel-deep: #12394e; /* Deep Ocean: Kopf-/Bordkartenfläche */
+  --lk-travel-text: #172c3c; /* Text im Reise-Inhalt */
+  --lk-travel-line: #dfe7ed; /* Border: Haarlinien */
+  --lk-travel-ink-dark: #6cc0ea; /* 8,0:1 auf Ozean 850 */
+  --lk-travel-tint-dark: #163040;
+  --lk-travel-fill-dark: #126f9c; /* Weiß darauf 5,56:1 */
+  --lk-ocean-950: #08141c;
+  --lk-ocean-900: #0c1a24; /* Grund des Reise-Inhalts dunkel */
+  --lk-ocean-850: #10222f; /* Karten */
+  --lk-ocean-800: #163040; /* erhöht, Hover, Tönung */
+  --lk-ocean-text: #e7eff5; /* 14:1 auf Ozean 850 */
+  --lk-ocean-text-2: #a9bccb; /* 8,3:1 auf Ozean 850 */
 
   /* Status (hell ≥ 4,5:1 auf Weiß und Ivory; dunkel ≥ 7:1 auf Nacht 900) */
   --lk-green-700: #1e7a4d;

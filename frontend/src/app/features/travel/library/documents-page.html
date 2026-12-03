@@ -1,0 +1,84 @@
+<app-travel-editorial-theme />
+<app-shell
+  ><main id="main-content" class="reisen-page domain-page library" tabindex="-1">
+    <header class="page-heading">
+      <div>
+        <h1>Dokumente &amp; Checklisten</h1>
+        <p class="subtitle muted">Deine Reiseunterlagen mit Ablaufdaten und deine eigenen Vorlagen für Packliste und Vorbereitung.</p>
+      </div>
+      <button type="button" class="primary" (click)="request.set({})"><app-icon name="plus" aria-hidden="true" />Dokument</button>
+    </header>
+    <app-travel-subnav />
+
+    @if (loading()) {
+      <p class="muted" role="status">Wird geladen …</p>
+    } @else if (error()) {
+      <div class="card lib-error">
+        <p>{{ error() }}</p>
+        <button type="button" class="primary" (click)="load()">Erneut versuchen</button>
+      </div>
+    } @else {
+      @if (attention().length) {
+        <section class="lib-section" aria-labelledby="lib-attention">
+          <h2 id="lib-attention"><app-icon name="info" aria-hidden="true" />Bitte prüfen</h2>
+          <app-document-list [documents]="attention()" [trips]="trips()" [showTrip]="true" (edit)="request.set({ document: $event })" />
+        </section>
+      }
+      <section class="lib-section" aria-labelledby="lib-general">
+        <h2 id="lib-general">Reiseunabhängig</h2>
+        @if (general().length) {
+          <app-document-list [documents]="general()" [trips]="trips()" (edit)="request.set({ document: $event })" />
+        } @else {
+          <p class="muted">Reisepass, Personalausweis, Jahrespolice – für die Erinnerung genügen Name und Ablaufdatum, ein Scan ist nicht nötig.</p>
+        }
+      </section>
+      @for (group of byTrip(); track group.title) {
+        <section class="lib-section" [attr.aria-label]="group.title">
+          <h2>{{ group.title }}</h2>
+          <app-document-list [documents]="group.items" [trips]="trips()" (edit)="request.set({ document: $event })" />
+        </section>
+      }
+      @if (usage(); as u) {
+        <p class="lib-usage">
+          <span>Speicher: {{ size(u.used) }} von {{ size(u.quota) }} belegt</span>
+          <span class="bar" aria-hidden="true"><span [style.width.%]="usagePercent()"></span></span>
+        </p>
+      }
+
+      <section class="card lib-templates" aria-labelledby="lib-tpl">
+        <h2 id="lib-tpl" class="card-title"><app-icon name="clipboard" aria-hidden="true" />Eigene Vorlagen</h2>
+        <p class="muted">Speichern kannst du eine Vorlage in jeder Reise unter Vorbereitung › „Eigene Vorlagen“. Beim Anwenden übernimmst du nur, was angehakt ist.</p>
+        @for (block of [{ label: 'Packliste', items: packingTemplates() }, { label: 'Reisevorbereitung', items: taskTemplates() }]; track block.label) {
+          <h3>{{ block.label }}</h3>
+          @if (block.items.length) {
+            <ul class="tpl">
+              @for (t of block.items; track t.id) {
+                <li class="tpl__item">
+                  @if (renaming() === t.id) {
+                    <form class="tpl__rename" (submit)="$event.preventDefault(); rename(t, name.value)">
+                      <label class="sr-only" [for]="'tpl-name-' + t.id">Neuer Name</label>
+                      <input #name [id]="'tpl-name-' + t.id" [value]="t.title" maxlength="80" />
+                      <button type="submit" class="primary">Speichern</button>
+                      <button type="button" class="link" (click)="renaming.set(null)">Abbrechen</button>
+                    </form>
+                  } @else {
+                    <div class="tpl__text"><b>{{ t.title }}</b><small class="muted">{{ t.items.length }} {{ t.items.length === 1 ? 'Eintrag' : 'Einträge' }}</small></div>
+                    <button type="button" class="link" (click)="renaming.set(t.id)" [attr.aria-label]="'Vorlage ' + t.title + ' umbenennen'">Umbenennen</button>
+                    <button type="button" class="link tpl__delete" (click)="removeTemplate(t)" [attr.aria-label]="'Vorlage ' + t.title + ' löschen'">Löschen</button>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">Noch keine.</p>
+          }
+        }
+        @if (templateMessage()) {
+          <p class="muted" role="status">{{ templateMessage() }}</p>
+        }
+      </section>
+    }
+  </main></app-shell
+>
+
+<app-document-editor [request]="request()" [trips]="trips()" (saved)="saved($event)" (removed)="removed($event)" (closed)="request.set(null)" />

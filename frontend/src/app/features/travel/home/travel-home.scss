@@ -1,0 +1,229 @@
+// Reisen › Übersicht (Reisen V2 Stufe 6): eine Spalte mit klarer Reihenfolge, Vorbereitung | Budget & Sparen
+// nebeneinander ab Tablet. Nur globale Tokens und die Travel-Editorial-Werte (trip-common.scss), keine eigene Farbe.
+:host {
+  display: grid;
+  gap: 16px;
+}
+.th-hero {
+  min-width: 0;
+}
+.th-none {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+}
+.th-none > app-icon {
+  width: 32px;
+  height: 32px;
+  color: var(--blue-text);
+}
+.th-none__actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+.th-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+// ---------- Zeilen (Hinweise, offene Listen, Ideen) ----------
+.th-rows,
+.th-prep {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.th-rows li + li,
+.th-prep li + li {
+  border-top: 1px solid var(--line);
+}
+.th-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.th-row__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--blue-soft);
+  color: var(--blue-text);
+}
+.th-attention .th-row__icon {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.th-attention .th-row__icon--red {
+  background: var(--error-soft);
+  color: var(--error);
+}
+.th-row__icon app-icon {
+  width: 20px;
+  height: 20px;
+}
+.th-row__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.th-row__text b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.th-row__go {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+.th-row:hover .th-row__text b {
+  color: var(--text-link-hover);
+}
+.th-row:focus-visible,
+.th-prep__row:focus-visible,
+.th-quick__item:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--brand-primary));
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}
+// ---------- Vorbereitung ----------
+.th-prep__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.th-prep__label {
+  font-weight: 600;
+}
+.th-prep__value {
+  color: var(--text-muted);
+  font-size: var(--fs-secondary);
+}
+.th-prep__row .bar {
+  grid-column: 1 / -1;
+}
+// ---------- Budget & Sparen ----------
+.th-money {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+}
+.th-money + .th-money {
+  border-top: 1px solid var(--line);
+}
+.th-money h3 {
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.th-money__line b {
+  font-size: var(--fs-subsection);
+}
+.th-money__warn {
+  color: var(--error);
+}
+.link--inline {
+  min-height: 0;
+  padding: 0;
+}
+// ---------- Flüge ----------
+.th-section {
+  display: grid;
+  gap: 12px;
+}
+.th-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+// ---------- Schnellzugriff ----------
+.th-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.th-quick__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.th-quick__item:hover {
+  background: var(--surface-hover);
+}
+.th-quick__item app-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--blue-text);
+}
+@media (max-width: 860px) {
+  .th-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .th-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+// Angular entfernt das Leerzeichen zwischen Betrag und „von …“
+.th-money__line .muted {
+  margin-left: 0.3em;
+}
+a.link {
+  text-decoration: none;
+}
+// Am Handy übernimmt der schwebende Knopf des Bereichs „Reise erstellen“ (domain-layout.scss, ≤ 760 px)
+@media (max-width: 760px) {
+  .th-quick__item--create {
+    display: none;
+  }
+  .th-quick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .th-quick__item {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 64px;
+    padding: 8px;
+    text-align: center;
+  }
+}

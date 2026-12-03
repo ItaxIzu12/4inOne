@@ -116,7 +116,7 @@ export class AnimatedBeam {
   readonly container = input.required<HTMLElement>();
   readonly from = input.required<HTMLElement>();
   readonly to = input.required<HTMLElement>();
-  readonly color = input('#197390');
+  readonly color = input('#126f9c');
   /** Biegung der Linie in px (positiv nach oben). */
   readonly curvature = input(0);
   readonly delay = input(0);

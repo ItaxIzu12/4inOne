@@ -107,3 +107,6 @@ beta-nutzung*.md
 .claude/settings.local.json
 CLAUDE.local.md
 
+
+# Lokale Agent-Skills (stageshow), nicht Teil des Projekts
+.agents/skills/stageshow/

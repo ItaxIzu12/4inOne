@@ -11,7 +11,7 @@ let uid = 0;
 const KINDS_FOR: Record<AutoSourceType, AutoKind[]> = {
   CONTRACT: ['CONTRACT_FINANCE', 'CONTRACT_REMINDER'],
   DEVICE: ['DEVICE_MAINTENANCE'],
-  TRIP: ['TRIP_CALENDAR', 'TRIP_ITINERARY', 'TRIP_FINANCE'],
+  TRIP: ['TRIP_CALENDAR', 'TRIP_ITINERARY', 'TRIP_FINANCE', 'TRIP_ABSENCE'],
   SAVINGS_GOAL: ['SAVINGS_REMINDER'],
   PAYMENT_RULE: ['PAYMENT_CALENDAR'],
   HOUSEHOLD: ['HOUSEHOLD_TASKS'],
@@ -27,6 +27,7 @@ const TARGET: Record<AutoKind, { label: string; path: string; query: Record<stri
   SAVINGS_REMINDER: { label: 'Im Kalender ansehen', path: '/organisation', query: { tab: 'calendar' } },
   HOUSEHOLD_TASKS: { label: 'Aufgaben ansehen', path: '/organisation', query: { tab: 'tasks' } },
   PAYMENT_CALENDAR: { label: 'Im Kalender ansehen', path: '/organisation', query: { tab: 'calendar' } },
+  TRIP_ABSENCE: { label: 'Im Haushalt ansehen', path: '/haushalt', query: {} },
 };
 
 interface Wish {

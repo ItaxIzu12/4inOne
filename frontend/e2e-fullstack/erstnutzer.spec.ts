@@ -208,13 +208,15 @@ test('6 · Reisen: Reise, Packliste, Aufgabe, Budget', async () => {
   await expect(sug).toHaveCount(0);
 
   const nav = p.getByRole('tablist', { name: 'Bereiche dieser Reise' });
-  await nav.getByRole('tab', { name: 'Packliste', exact: true }).click();
+  // Seit Reisen V2 Stufe 1: Packliste und Aufgaben (vorher „Planung“) liegen unter „Vorbereitung“
+  await nav.getByRole('tab', { name: 'Vorbereitung', exact: true }).click();
+  await p.getByRole('radiogroup', { name: 'Vorbereitung' }).getByRole('radio', { name: 'Packliste' }).click();
   await expect(p.getByRole('checkbox', { name: /Reisepass/ })).toBeVisible();
   await expect(p.getByRole('checkbox', { name: /Versicherung/ })).toHaveCount(0);
   await p.getByRole('checkbox', { name: /Reisepass/ }).check();
   await expect(p.getByRole('checkbox', { name: /Reisepass/ })).toBeChecked();
 
-  await nav.getByRole('tab', { name: 'Planung', exact: true }).click();
+  await p.getByRole('radiogroup', { name: 'Vorbereitung' }).getByRole('radio', { name: 'Aufgaben' }).click();
   await expect(p.getByRole('checkbox', { name: /Unterkunft prüfen/ })).toBeVisible();
   await p.getByRole('checkbox', { name: /Unterkunft prüfen/ }).check();
   await p.waitForTimeout(500);

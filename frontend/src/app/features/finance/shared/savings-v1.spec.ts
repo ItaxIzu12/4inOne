@@ -38,6 +38,16 @@ describe('Demo savings ledger (same rules as goals/{id}/buchen/)', () => {
     expect(history.map((h) => h.kind)).toEqual(['CORRECTION', 'CONTRIBUTION', 'OPENING']);
   });
 
+  it('records the difference and note when the saved balance is corrected to zero', async () => {
+    const goal = (await firstValueFrom(api.save('goals', { title: 'Test', target_amount: '200.00', current_amount: '50.01', status: 'ACTIVE',
+      monthly_amount: '10.00', plan_month: null, plan_end_month: null, plan_open_ended: true, currency: 'EUR' }))) as { id: number };
+    const result = await firstValueFrom(api.bookGoal(goal.id, { kind: 'CORRECTION', new_balance: '0', note: 'Korrekturgrund' }));
+    expect(result).toMatchObject({ current_amount: '0.00', monthly_amount: '10.00' });
+    const history = await firstValueFrom(api.goalBookings(goal.id));
+    expect(history[0]).toMatchObject({ amount: '-50.01', balance: '0.00', note: 'Korrekturgrund', kind: 'CORRECTION' });
+    await expect(firstValueFrom(api.bookGoal(goal.id, { kind: 'CORRECTION', new_balance: '0' }))).rejects.toMatchObject({ status: 400 });
+  });
+
   it('archived goals leave the normal list, cannot be booked and come back on reactivation', async () => {
     const goal = (await firstValueFrom(api.save('goals', { title: 'Archivtest', target_amount: '100.00', current_amount: '10.00', status: 'ACTIVE', monthly_amount: null,
       target_date: null, plan_month: null, plan_end_month: null, plan_open_ended: false, currency: 'EUR' }))) as { id: number };

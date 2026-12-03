@@ -22,6 +22,7 @@ import { DemoOrganisationApi } from './features/organization/data/demo-organizat
 import { OrganisationApi } from './features/organization/data/organization-api.service';
 import { DemoReisenApi } from './features/travel/data/demo-travel-api';
 import { ReisenApi } from './features/travel/data/travel-api.service';
+import { TripOfflineSync } from './features/travel/shared/trip-offline-sync';
 
 /** Alle Demo-Dienste (nur unter /demo) – auch für Tests, die die Demo als Ganzes prüfen. */
 export const DEMO_PROVIDERS: Provider[] = [
@@ -30,6 +31,8 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
   { provide: OrganisationApi, useClass: DemoOrganisationApi },
   { provide: ReisenApi, useClass: DemoReisenApi },
+  // eigene Instanz unter /demo, damit sie die Demo-API sieht (cachesOffline = false → nichts aufs Gerät)
+  TripOfflineSync,
   { provide: FxService, useClass: DemoFxService },
   { provide: HomeCurrency, useClass: DemoHomeCurrency },
   { provide: ContactsApiService, useClass: DemoContactsApiService },
@@ -77,6 +80,34 @@ export const DEMO_ROUTES: Routes = [
         loadComponent: () =>
           import('./features/organization/organization').then((m) => m.Organisation),
         data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
+        // Reisen V2 Stufe 5: Entdecken
+        path: 'reisen/entdecken',
+        title: brandTitle('Entdecken – Demo'),
+        loadComponent: () => import('./features/travel/discover/discover-page').then((m) => m.DiscoverPage),
+        data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
+        // Reisen V2 Stufe 4: Dokumente & Checklisten
+        path: 'reisen/dokumente',
+        title: brandTitle('Dokumente & Checklisten – Demo'),
+        loadComponent: () => import('./features/travel/library/documents-page').then((m) => m.DocumentsPage),
+        data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
+        // Reisen V2 Stufe 3: erste Unterseite des Bereichs (Spezifikation § 3.1); vor 'reisen', damit sie nicht davon verdeckt wird
+        path: 'reisen/fluege',
+        title: brandTitle('Flüge & Bordkarten – Demo'),
+        loadComponent: () => import('./features/travel/flights/flights-page').then((m) => m.FlightsPage),
+        data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
+        // Reisen V2 Stufe 6: Liste aller Reisen; /demo/reisen ist die Übersicht
+        path: 'reisen/meine-reisen',
+        title: brandTitle('Meine Reisen – Demo'),
+        loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),
+        data: { dashboardNav: true, sidebarNav: true, view: 'list' },
       },
       {
         path: 'reisen',

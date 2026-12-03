@@ -1,0 +1,189 @@
+// Liste von Reisedokumenten (Reisen V2 Stufe 4)
+:host {
+  display: block;
+}
+.dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dl__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+}
+.dl__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--travel-soft);
+  color: var(--text-link);
+}
+.dl__icon app-icon {
+  width: 20px;
+  height: 20px;
+}
+.dl__main {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.dl__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+// lange deutsche Wörter („Auslandskrankenversicherung“) brechen bei 320 px statt quer zu scrollen
+.dl__head b,
+.dl__meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dl__kind,
+.dl__meta,
+.dl__note {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.dl__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+}
+.dl__note {
+  margin: 0;
+}
+.dl__valid--red {
+  color: var(--error);
+  font-weight: 600;
+}
+.dl__valid--amber {
+  color: var(--warning);
+  font-weight: 600;
+}
+.dl__private {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dl__private app-icon {
+  width: 13px;
+  height: 13px;
+}
+.dl__actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.dl__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--travel-soft);
+  color: var(--text-link-hover, var(--text-link));
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dl__open app-icon {
+  width: 16px;
+  height: 16px;
+}
+.dl__offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dl__offline:hover {
+  background: var(--surface-hover);
+}
+.dl__offline--on {
+  border-color: var(--travel-accent);
+  background: var(--travel-soft);
+  color: var(--text-link-hover, var(--text-link));
+}
+.dl__offline:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.dl__offline app-icon {
+  width: 16px;
+  height: 16px;
+}
+.dl__confirm {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-recessed);
+  font-size: var(--fs-meta);
+}
+.dl__confirm p {
+  margin: 0 0 8px;
+}
+.dl__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dl__edit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.dl__edit:hover {
+  background: var(--surface-hover);
+}
+.dl__edit app-icon {
+  width: 18px;
+  height: 18px;
+}
+.dl-msg {
+  margin: 0 0 10px;
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+@media (max-width: 480px) {
+  .dl__item {
+    flex-wrap: wrap;
+  }
+  .dl__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

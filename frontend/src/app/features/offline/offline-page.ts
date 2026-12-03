@@ -9,15 +9,17 @@ import { OfflineShopping, OfflineSnapshot } from '../household/shared/offline-sh
 import { BoardingPassView } from '../travel/shared/boarding/boarding-pass-view';
 import { BoardingPass, passDate } from '../travel/shared/boarding-logic';
 import { offlinePasses } from '../travel/shared/boarding-offline';
+import { OfflineTrips } from '../travel/shared/offline/offline-trips';
 
 /**
  * /offline (22.11.2026): Start ohne Netz. Die Sitzung lässt sich nicht prüfen, also zeigt Lumiknot nur, was ohnehin auf
- * diesem Gerät liegt: den zuletzt geladenen Stand der Einkaufslisten. Abhaken wird gemerkt; sobald wieder Netz da ist,
+ * diesem Gerät liegt: den zuletzt geladenen Stand der Einkaufslisten, Bordkarten und (Reisen V2 Stufe 7) offline
+ * genommene Reisen und Dokumente. Abhaken wird gemerkt; sobald wieder Netz da ist,
  * lädt die Seite die App neu und der Einkaufs-Reiter überträgt die Änderungen.
  */
 @Component({
   selector: 'app-offline-page',
-  imports: [AppIcon, BoardingPassView, Brand, DatePipe, DoneToggle],
+  imports: [AppIcon, BoardingPassView, Brand, DatePipe, DoneToggle, OfflineTrips],
   templateUrl: './offline-page.html',
   styleUrl: './offline-page.scss',
 })

@@ -11,6 +11,7 @@
     [attr.aria-labelledby]="labelledBy()"
     [attr.aria-owns]="notices.message() ? 'global-error-notice' : null"
   >
+    <div class="modal-heading"><ng-content select="[modalHeading]" /></div>
     <!-- Scrollbereich: das Panel selbst schneidet ab, damit das Schließen-Kreuz beim Scrollen stehen bleibt -->
     <div class="modal-scroll">
       <ng-content />

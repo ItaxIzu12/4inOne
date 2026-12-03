@@ -3,6 +3,7 @@ import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
 import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
 import { Component, computed, inject, output, signal } from '@angular/core';
 import { catchError, forkJoin, of } from 'rxjs';
+import { AutoLinksApi, HouseholdAbsence } from '../../../shared/features/connections/auto-links-api.service';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
 import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
 import { HaushaltOverviewDto, Id, MemberLoadDto, TaskDto, TaskRoom, UpcomingDeadlineDto } from '../data/household-api.service';
@@ -80,6 +81,9 @@ export class UebersichtTab {
   protected readonly tasks = signal<TaskDto[]>([]);
   private readonly doneTasks = signal<TaskDto[]>([]);
   private readonly members = signal<MemberLoadDto[]>([]);
+  /** Reisen V2 Stufe 6: wer bald oder gerade unterwegs ist (nur Name und Zeitraum, nur auf Wunsch der Reisenden). */
+  private readonly autoLinks = inject(AutoLinksApi);
+  protected readonly absences = signal<HouseholdAbsence[]>([]);
 
   protected readonly upcomingDays = UPCOMING_DAYS;
   protected readonly formatDate = formatDate;
@@ -122,6 +126,8 @@ export class UebersichtTab {
 
   protected load(): void {
     if (!this.demoMode) this.guide.load(); // mit jedem Neuladen: frisch angelegte Einträge sofort abhaken
+    // Getrennt geladen: „Unterwegs“ ist eine Zusatzangabe und darf „Heute“ nie aufhalten
+    this.autoLinks.householdAbsences().pipe(catchError(() => of([] as HouseholdAbsence[]))).subscribe((rows) => this.absences.set(rows));
     forkJoin({
       overview: this.provider.getOverview(),
       // Zusatzangaben: fehlen sie, zeigt „Heute“ das Wesentliche trotzdem
@@ -193,4 +199,17 @@ export class UebersichtTab {
   }
 
   protected readonly today = todayIso();
+
+  /** „12.–15. Dez.“ bzw. „30. Nov. – 2. Dez.“ */
+  protected absenceRange(a: HouseholdAbsence): string {
+    const d = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('de-DE', { ...opts, timeZone: 'UTC' });
+    if (a.start_date === a.end_date) return d(a.start_date, { day: 'numeric', month: 'short' });
+    if (a.start_date.slice(0, 7) === a.end_date.slice(0, 7)) return `${d(a.start_date, { day: 'numeric' })}–${d(a.end_date, { day: 'numeric', month: 'short' })}`;
+    return `${d(a.start_date, { day: 'numeric', month: 'short' })} – ${d(a.end_date, { day: 'numeric', month: 'short' })}`;
+  }
+  protected absenceStatus(a: HouseholdAbsence): string {
+    if (a.away_now) return a.end_date === this.today ? 'Letzter Reisetag' : 'Gerade unterwegs';
+    const days = Math.round((Date.parse(`${a.start_date}T12:00:00Z`) - Date.parse(`${this.today}T12:00:00Z`)) / 86_400_000);
+    return days === 1 ? 'Ab morgen' : `In ${days} Tagen`;
+  }
 }

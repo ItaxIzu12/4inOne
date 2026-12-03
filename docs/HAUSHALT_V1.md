@@ -9,7 +9,7 @@ Stand: 06.10.2026. Grundlage: „4inOne – HAUSHALT V1 – FINALER MASTER PROMP
   Wiederholung über `recurrence_days` / `recurrence_months`, Erledigungsprotokoll (`TaskCompletion`).
 - Einkaufslisten (`ShoppingList`, mehrere pro Haushalt), Einträge (`ShoppingItem`), Schnellauswahl (`ItemMemory`),
   Einkaufsabschluss (`ShoppingTrip`).
-- Haushaltsordner (`FolderEntry`) mit Art `vertrag` / `geraet`, Kündigungs-, Garantie- und Wartungsfristen.
+- Haushaltsordner (`FolderEntry`) mit Art `vertrag` / `geraet`, Kündigungs-, Garantie- und Wartungsfristen. Ein Vertragslink aus Finanzen markiert und fokussiert die passende Zeile; fehlt sie nach dem Laden, erscheint „Dieser Vertrag existiert nicht.“
 - Übersicht `GET /api/haushalt/uebersicht/`, Haushaltsgrenze über `HouseholdScopedPermission`,
   Kind-Konten ohne Ordnerzugriff (`NoChildAccount`).
 
@@ -102,3 +102,10 @@ Haushalt V1 ist mit diesem Stand eingefroren. Änderungen nur noch als Fehlerbeh
 Haushalt nutzt das globale Design System (docs/DESIGN_SYSTEM.md). Untertitel „Alles rund um dein Zuhause.“ Einzelperson
 zuerst: Hinweise auf gemeinsames Arbeiten erscheinen nur bei mehr als einer Person im Haushalt. Reiter und
 Hauptaktionen unverändert (Heute · Aufgaben · Einkaufen · Zuhause; Zuhause mit Geräte/Verträge).
+
+## Heute › Unterwegs (02.12.2026, aus Reisen V2 Stufe 6)
+
+Schaltet jemand in einer eigenen Reise „Im Haushalt zeigen, dass ich unterwegs bin“ ein, erscheint in Heute die Karte
+„Unterwegs“ mit Name und Zeitraum (laufend oder Beginn in 30 Tagen) – nie Reiseziel, Titel oder Mitreisende.
+Ohne eingeschaltete Reise gibt es die Karte nicht. Regeln und Datenschutz: `docs/REISEN_V1.md` › „Reisen V2 Stufe 6“,
+`docs/DECISIONS.md` D34.

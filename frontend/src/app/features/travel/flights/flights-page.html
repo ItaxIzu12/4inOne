@@ -1,0 +1,95 @@
+<app-travel-editorial-theme />
+<app-shell
+  ><main id="main-content" class="reisen-page domain-page flights-page" tabindex="-1">
+    <header class="page-heading">
+      <div>
+        <h1>Flüge &amp; Bordkarten</h1>
+        <p class="subtitle muted">Deine Flüge aus allen Reisen – mit Ortszeit, Check-in und der Bordkarte der Airline.</p>
+      </div>
+    </header>
+    <app-travel-subnav />
+
+    @if (loading()) {
+      <p class="muted" role="status">Flüge werden geladen …</p>
+    } @else if (error()) {
+      <div class="card fl-error">
+        <p>{{ error() }}</p>
+        <button type="button" class="primary" (click)="load()">Erneut versuchen</button>
+      </div>
+    } @else {
+      <section aria-labelledby="fl-upcoming" class="fl-section">
+        <div class="fl-head">
+          <h2 id="fl-upcoming">Deine Flüge</h2>
+          @if (editableTrips().length) {
+            <button type="button" class="primary" (click)="addFlight()" [disabled]="!canEditSelected()"><app-icon name="plus" aria-hidden="true" />Flug erfassen</button>
+          }
+        </div>
+        @if (trips().length > 1) {
+          <div class="fl-trip">
+            <label for="fl-trip-select">Reise für neue Flüge und Bordkarten</label>
+            <app-select inputId="fl-trip-select" [options]="tripOptions()" [value]="tripId() ? '' + tripId() : ''" (valueChange)="tripId.set(+$event || null)" />
+          </div>
+        }
+        @for (f of flights(); track f.id) {
+          <app-flight-card
+            [flight]="f"
+            [showTrip]="true"
+            [hasPass]="!!passFor(f)"
+            [canEdit]="canEdit(f)"
+            (openPass)="openPassId.set(passFor(f)!.id)"
+            (edit)="edit(f)"
+          />
+        } @empty {
+          <div class="card empty">
+            <app-icon name="travel" aria-hidden="true" />
+            <p>
+              Noch keine Flüge.
+              @if (editableTrips().length) {
+                Erfasse einen Flug mit Abflug, Ziel und Ortszeit – oder füge unten eine Bordkarte hinzu, Lumiknot schlägt den Flug dann vor.
+              } @else {
+                Lege zuerst eine Reise an; Flüge gehören immer zu einer Reise.
+              }
+            </p>
+          </div>
+        }
+      </section>
+
+      @if (selectedTrip(); as trip) {
+        <section aria-label="Bordkarten" class="fl-section">
+          <app-boarding-passes [trip]="trip" [canEdit]="canEditSelected()" (changed)="refresh()" (suggestFlight)="bookingRequest.set({ kind: 'FLIGHT', prefill: $event })" />
+        </section>
+      }
+
+      <details class="card fl-archive" (toggle)="loadArchive($any($event.target).open)">
+        <summary><app-icon name="archive" aria-hidden="true" /><span>Flugarchiv</span><small class="muted">Abgeschlossene Flüge</small></summary>
+        @if (archiveError()) {
+          <p class="field-error">{{ archiveError() }}</p>
+        } @else if (archive() === null) {
+          <p class="muted">Wird geladen …</p>
+        } @else {
+          @for (group of archiveByYear(); track group.year) {
+            <h3 class="fl-year">{{ group.year }}</h3>
+            <ul class="fl-archive-list">
+              @for (f of group.items; track f.id) {
+                <li>
+                  <b>{{ title(f) }}</b>
+                  <span class="muted">{{ archiveLine(f) }}</span>
+                  @if (f.trip_title) { <span class="muted fl-archive-trip">{{ f.trip_title }}</span> }
+                </li>
+              }
+            </ul>
+          } @empty {
+            <p class="muted">Noch keine abgeschlossenen Flüge.</p>
+          }
+        }
+      </details>
+    }
+  </main></app-shell
+>
+
+@if (openPass(); as pass) {
+  <app-boarding-pass-view [pass]="pass" [tripTitle]="pass.trip_title || ''" (closed)="openPassId.set(null)" (remove)="removePass($event)" />
+}
+@if (selectedTrip(); as trip) {
+  <app-booking-editor [trip]="trip" [request]="bookingRequest()" (saved)="saved()" (removed)="saved()" (closed)="bookingRequest.set(null)" />
+}
