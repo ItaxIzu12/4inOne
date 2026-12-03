@@ -496,11 +496,11 @@ Fotos als Titelbild und Ideenbild ein. Damit entfällt der Grund „keine echten
 | E2 | Bereichs-Ausnahme „Travel Editorial“ (Cloud, Text, Border, Deep Ocean, Schatten) analog Finance Evergreen | übernehmen, nur im Reise-Inhalt, Shell bleibt gemeinsam | **freigegeben 30.11.2026** |
 | E3 | Bildsprache: eigene Fotos als Titel-/Ideenbild, Scrims nur ohne Verlauf | übernehmen | **freigegeben 30.11.2026** |
 | E4 | Alte Unterkunfts-/Transportfelder in Buchungen überführen (Datenmigration) | erst anzeigen, dann auf Wunsch je Reise „in Buchung umwandeln“, keine automatische Migration | **freigegeben 30.11.2026** |
-| E5 | Entwürfe ohne Datum erlauben (Spalten nullable) oder Ideen ohne Datum nur in Entdecken | Entwurf mit Zeitraum, Ideen in Entdecken | Modell |
+| E5 | Entwürfe ohne Datum erlauben (Spalten nullable) oder Ideen ohne Datum nur in Entdecken | Entwurf mit Zeitraum, Ideen in Entdecken | **entschieden 03.12.2026** (`docs/DECISIONS.md` D35): Reise immer mit Zeitraum, Pläne ohne Termin als Idee in Entdecken |
 | E6 | `TRIP_FINANCE` in Heimatwährung | ja, mit Finanzen abstimmen | **freigegeben 02.12.2026** (`docs/DECISIONS.md` D33): Finanzen V1 rechnet nur in Euro – Umrechnung zum Richtkurs in Euro |
 | E7 | Flughafen-Zeitzonen: Paket `airportsdata` (MIT, IATA → Zeitzone) oder eigene kuratierte Liste oder nur manuelle Auswahl | Paket nach Lizenzprüfung, sonst manuelle Auswahl mit Suche | **freigegeben 30.11.2026**: `airportsdata==20261103` (MIT, ohne Abhängigkeiten, Python ≥ 3.12; geprüft auf PyPI am 30.11.2026), Rückfall manuelle Auswahl |
-| E8 | Web-Push für Check-in-Erinnerungen | nicht in V2 (neue Infrastruktur, VAPID). In-App, Kalender, E-Mail-Digest genügen. | Infrastruktur |
-| E9 | Ideen teilen | nicht in V2 | Funktion |
+| E8 | Web-Push für Check-in-Erinnerungen | nicht in V2 (neue Infrastruktur, VAPID). In-App, Kalender, E-Mail-Digest genügen. | **entschieden 03.12.2026** (D35): nicht in V2 |
+| E9 | Ideen teilen | nicht in V2 | **entschieden 03.12.2026** (D35): nicht in V2, Ideen bleiben privat |
 | E10 | Verschlüsselung von Dokumentdateien und Speicherkontingent | Ausweis-Scans verschlüsselt; Kontingent 250 MB je Person [A] | **freigegeben 01.12.2026** (`docs/DECISIONS.md` D32) |
-| E11 | Aus Reiseausgabe Transaktion in Finanzen anlegen | nicht in V2, nur verknüpfen | Finanzen |
+| E11 | Aus Reiseausgabe Transaktion in Finanzen anlegen | nicht in V2, nur verknüpfen | **entschieden 03.12.2026** (D35): nicht in V2, nur verknüpfen |
 | E12 | Freeze aus `docs/REISEN_V1.md` aufheben (Reisen ist der nächste Ausbaubereich) | ja, mit dieser Spezifikation | **freigegeben 30.11.2026** (`docs/DECISIONS.md` D29) |

@@ -121,4 +121,4 @@ automatisch übernommen, nur je Reise auf Wunsch „in Buchung umwandeln“; Flu
 (Version `20261103`, MIT, ohne Abhängigkeiten), sonst manuelle Auswahl mit Suche.
 E10 am 01.12.2026 freigegeben (D32): Ausweis-Scans verschlüsselt, 250 MB Speicher je Person – Stufe 4 kann beginnen.
 E6 am 02.12.2026 freigegeben (D33, umgesetzt): fremde Reisewährung zum Richtkurs in Euro (Finanzen V1 nur Euro).
-Offen: E5, E8, E9, E11.
+E5, E8, E9 und E11 am 03.12.2026 nach Empfehlung entschieden (D35): nicht in V2, Reisen immer mit Zeitraum.

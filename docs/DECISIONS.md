@@ -210,3 +210,21 @@ Zeitraum – kein Titel, kein Ziel, keine Mitreisenden, keine Buchungen. Alles w
 (Mitgliedschaft im selben aktiven Haushalt, Zugriff auf die Reise, nicht abgesagt) und nichts kopiert; Haushalt verlassen,
 aus der Reise entfernt werden, Pausieren, Aufheben oder Löschen der Reise beenden die Anzeige sofort. Sichtbar sind
 Reisen, die laufen oder in den nächsten 30 Tagen beginnen.
+
+## D35 — Reisen V2: bewusst nicht enthalten (03.12.2026, Nutzerentscheidung E5, E8, E9, E11)
+
+Die vier offenen Fragen aus `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 14 sind nach Empfehlung entschieden. Für V2
+wird nichts davon gebaut; eine spätere Version kann jede Frage neu stellen, dann mit eigener Freigabe.
+
+- **E5 – Reisen ohne Datum:** Eine Reise hat immer einen Zeitraum (Spalten bleiben Pflicht). Pläne ohne Termin sind
+  Ideen in Entdecken (`TripIdea`, Stufe 5) und werden erst mit Zeitraum zur Reise. Countdown, Ablauf, Übersicht und
+  Kalender rechnen weiter nur mit festen Daten.
+- **E8 – Web-Push für Check-in-Erinnerungen:** nicht in V2. Push bräuchte neue Infrastruktur (VAPID-Schlüssel,
+  Push-Dienst, Abo-Verwaltung) und unter iOS eine installierte App. Erinnerungen bleiben in der App (Heute, Übersicht),
+  im Kalender und in der E-Mail-Zusammenfassung.
+- **E9 – Ideen teilen:** nicht in V2. Ideen bleiben privat (nur die Person, die sie gemerkt hat). Teilen bräuchte
+  Freigaben und Rechte je Idee und Regeln für die Übernahme in eine gemeinsame Reise.
+- **E11 – Transaktion in Finanzen aus einer Reiseausgabe:** nicht in V2. Reise und Finanzen bleiben nur verknüpft
+  (Reisebudget, Sparziel, `TRIP_FINANCE`); Ausgaben bleiben in der Reise. Bei geteilten Ausgaben wäre offen, wessen
+  Konto mit welchem Anteil belastet wird, und doppelte Buchungen wären leicht möglich.
+
