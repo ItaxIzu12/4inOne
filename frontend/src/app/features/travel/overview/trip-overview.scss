@@ -217,9 +217,14 @@
   color: var(--text-secondary);
 }
 // ---------- Gehört zu dieser Reise ----------
-.ov-links {
+.ov-links,
+.ov-offline {
   display: block;
   margin-bottom: 16px;
+}
+// in der Demo/ohne IndexedDB rendert die Offline-Karte nichts – dann auch kein Abstand
+.ov-offline:empty {
+  display: none;
 }
 // ---------- Reisedetails ----------
 .details .card-title {

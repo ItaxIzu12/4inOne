@@ -110,7 +110,7 @@ V1–V4 und V7 sind durch den bestehenden Freeze gedeckt (Bugfix, A11y, Sicherhe
 | Gültigkeitserinnerungen | ⬜ | `valid_until`, Benachrichtigung, Übersicht | BE, FE | S–M |
 | Keine Pflicht für Ausweis-Scans | – | Ausweis ohne Datei möglich, Hinweis bei Scan | FE | S |
 | Sichere Ablage | 🟡 `core/files.py`, private Ablage vorhanden [G]. Verschlüsselung der Dateien ⬜ | Download-Endpunkt, Kontingent, ggf. Verschlüsselung | BE, ENT (E10) | M |
-| Offline je Dokument | ⬜ | IndexedDB, Löschen beim Abmelden | FE | M |
+| Offline je Dokument | ✅ Stufe 7 | – | FE | – |
 | Packliste, Vorbereitungsliste | ✅ [G] | in „Vorbereitung“ zusammenführen | FE | S |
 | Wiederverwendbare eigene Vorlagen | ⬜ (nur feste Regeln) [G] | `ChecklistTemplate` | BE, MIG, FE | M |
 | Seite „Dokumente & Checklisten“ | ⬜ | reiseübergreifende Ansicht | FE | M |
@@ -132,8 +132,8 @@ V1–V4 und V7 sind durch den bestehenden Freeze gedeckt (Bugfix, A11y, Sicherhe
 | Bottom Sheets | ✅ `shared/ui/modal` ≤ 640 px [G] | nutzen | – | – |
 | Mehrspaltige Planung am Desktop | 🟡 Ablauf einspaltig [A] | Layout Ablauf + Buchungen | FE | M |
 | Bordkarte in ≤ 2 Tipps | 🟡 Übersicht › Karte Bordkarten [G] | Schnellzugriff in Übersicht und Flugseite | FE | S |
-| Reiseinhalte offline | ⬜ nur Bordkarten [G] | Offline-Kopie § 7 der Spezifikation | FE | L |
-| Touch ≥ 44/48 px, 320 px – Desktop, AA hell/dunkel | ✅ bis auf Kontrast [G] | V1, Prüfung aller neuen Ansichten | FE | – |
+| Reiseinhalte offline | ✅ Stufe 7 (Reise, Ablauf, Buchungen, Dokumente) | – | FE | – |
+| Touch ≥ 44/48 px, 320 px – Desktop, AA hell/dunkel | ✅ Stufe 7 geprüft (`e2e/reisen-a11y.spec.ts`) | – | FE | – |
 
 ## 10. Connection Engine
 

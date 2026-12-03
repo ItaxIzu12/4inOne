@@ -19,9 +19,10 @@ const NEXT_TASKS = 4;
  * „Gehört zu dieser Reise“ (Verknüpfungen mit Terminen, Aufgaben, Sparzielen und Haushalt, samt Vorschlägen) und
  * die Reisedetails. Konkrete Zahlen statt eines erfundenen Scores; jede Karte führt in ihren Reiter.
  */
+import { TripOfflineCard } from '../shared/offline/trip-offline-card';
 @Component({
   selector: 'app-trip-overview',
-  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripPass],
+  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripPass, TripOfflineCard],
   templateUrl: './trip-overview.html',
   styleUrls: ['../shared/trip-common.scss', './trip-overview.scss'],
 })

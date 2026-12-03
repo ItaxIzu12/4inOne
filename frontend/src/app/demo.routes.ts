@@ -22,6 +22,7 @@ import { DemoOrganisationApi } from './features/organization/data/demo-organizat
 import { OrganisationApi } from './features/organization/data/organization-api.service';
 import { DemoReisenApi } from './features/travel/data/demo-travel-api';
 import { ReisenApi } from './features/travel/data/travel-api.service';
+import { TripOfflineSync } from './features/travel/shared/trip-offline-sync';
 
 /** Alle Demo-Dienste (nur unter /demo) – auch für Tests, die die Demo als Ganzes prüfen. */
 export const DEMO_PROVIDERS: Provider[] = [
@@ -30,6 +31,8 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
   { provide: OrganisationApi, useClass: DemoOrganisationApi },
   { provide: ReisenApi, useClass: DemoReisenApi },
+  // eigene Instanz unter /demo, damit sie die Demo-API sieht (cachesOffline = false → nichts aufs Gerät)
+  TripOfflineSync,
   { provide: FxService, useClass: DemoFxService },
   { provide: HomeCurrency, useClass: DemoHomeCurrency },
   { provide: ContactsApiService, useClass: DemoContactsApiService },

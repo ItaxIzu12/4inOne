@@ -69,7 +69,7 @@ Jede Stufe endet mit vollem Testlauf und funktionsfähiger App (`AGENTS.md` § 1
 | **4 · Dokumente & Checklisten** ✅ 02.12.2026 | `TravelDocument` (verschlüsselte Ausweis-/Visum-Dateien, Kontingent, Sichtbarkeit), Download, Gültigkeitshinweise (Heute, E-Mail), eigene Vorlagen, Reiter Dokumente, Seite `/reisen/dokumente`. Offline je Dokument verschoben in Stufe 7 | erledigt (E10) |
 | **5 · Entdecken** ✅ 02.12.2026 | `TripIdea` mit eigenem Foto, Links ohne Abruf, Seite `/reisen/entdecken`, Übernahme in Reisen mit Bestätigung (Reise planen, Programmpunkt, geplante Unterkunft) | erledigt |
 | **6 · Übersicht und Verbindungen** ✅ 02.12.2026 | Bereichs-Übersicht unter `/reisen` mit Priorisierung (Meine Reisen → `/reisen/meine-reisen`, alte Links gültig), Sparfortschritt aus verknüpften Sparzielen, Abwesenheit im Haushalt (`TRIP_ABSENCE`, opt-in, nur Name und Zeitraum), `TRIP_FINANCE` bei fremder Währung in Euro (E6) | erledigt |
-| **7 · Offline und Feinschliff** | Offline-Kopie der Reise und Dokumente, Handy/iPad-Verfeinerung, Bewegung, A11y-Gesamtprüfung | Stufen 1–6 |
+| **7 · Offline und Feinschliff** ✅ 03.12.2026 | Offline-Kopie der Reise und Dokumente (IndexedDB, opt-in je Gerät, Löschen nach Reise und beim Abmelden), Seite `/offline` mit Reisen und Dokumenten, Handy/iPad-Verfeinerung, Bewegung, A11y-Gesamtprüfung aller Reise-Ansichten | erledigt |
 
 ## 6. Abnahmekriterien (gesamt)
 

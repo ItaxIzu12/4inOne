@@ -113,13 +113,13 @@ Beleg: **[G]** geprüft (Code oder Test am 30.11.2026), **[D]** laut Doku, **[A]
 |---|---|---|---|
 | Logo und Titel über Marke | ✅ | App-Shell `<app-brand>`, `brandTitle('Reisen')` | [G] `check:brand` grün |
 | Bereichsakzent über Tokens | 🟡 | `tokens.css`, `theme-dark.css`, `travel*.scss` | [G] rund 20 feste Farbwerte daneben |
-| Kontrast WCAG 2.2 AA | 🔴 | siehe oben | [G] |
+| Kontrast WCAG 2.2 AA | ✅ | `e2e/reisen-a11y.spec.ts` | [G] Stufe 7: alle Reise-Ansichten hell/dunkel ohne axe-Befund |
 | Responsive 360–1440 px ohne Querscrollen | ✅ | `e2e/reisen.spec.ts` | [G] |
 | Tastatur, 44-px-Ziele, Leer-/Lade-/Fehlerzustände | ✅ | `travel.spec.ts`, E2E | [G] |
-| Stufe-1-Verfeinerung Handy/iPad (wie Finanzen) | ⬜ | – | [G] Git-Verlauf |
+| Stufe-1-Verfeinerung Handy/iPad (wie Finanzen) | ✅ | `e2e/reisen-a11y.spec.ts` | [G] Stufe 7: 320 px – Desktop ohne Querscrollen, Touch ≥ 44 px |
 | PWA-Manifest und Service Worker | ✅ | `public/manifest.webmanifest`, `ngsw-config.json` | [G] Dateien |
 | PWA-Installation auf iOS/Android | ❔ | – | nicht prüfbar ohne Gerät |
-| Reiseinhalte offline lesen | ⬜ | – | [G] keine `dataGroups`, Offline-Seite nur mit Bordkarten |
+| Reiseinhalte offline lesen | ✅ | `shared/trip-offline*.ts`, `shared/offline/`, `features/offline/` | [G] Stufe 7: Reise und Dokumente opt-in, IndexedDB, kein API-Cache |
 
 ## 8. Authentifizierung, Autorisierung, Datenisolation
 

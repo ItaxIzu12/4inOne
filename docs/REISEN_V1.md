@@ -502,3 +502,33 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
 - Tests: `connections/tests/test_trip_absence.py` (5), Matrix-Test um `TRIP_ABSENCE` erweitert,
   `shared/overview-logic.spec.ts`, `auto-link-rules.spec.ts`, `travel.spec.ts` (Übersicht), `e2e/reisen.spec.ts`
   (Übersicht, Abwesenheit im Haushalt).
+
+## Reisen V2 Stufe 7: Offline-Kopie und Feinschliff (03.12.2026, keine Migration)
+
+- **Reise offline** (Spezifikation § 7): in der Reise-Übersicht die Karte „Offline auf diesem Gerät“ – nur mit Konto
+  (in der Demo ausgeblendet, `ReisenApi.cachesOffline`), nur für kommende und laufende Reisen, nur auf Wunsch je Gerät.
+  „Offline verfügbar machen“ speichert Reise, Ablauf und Buchungen (inkl. Flüge und Unterkunft) und legt die eigenen
+  Bordkarten wie bisher ab; die Karte zeigt danach „Offline-Stand von heute, 08:12“. Jedes Öffnen der Reise mit Netz
+  frischt die Kopie aus den ohnehin geladenen Daten auf (kein Zusatzabruf). Abgesagte Buchungen und die Buchungsnummer
+  liegen nie auf dem Gerät (nur die gekürzte Fassung, die die API ohnehin liefert).
+- **Dokumente offline**: in jeder Dokumentliste (Reiter Dokumente, Seite „Dokumente & Checklisten“) bei Dokumenten mit
+  Datei ein Umschalter „Offline“ (`aria-pressed`). Ausweis und Visum erst nach dem Hinweis, dass die Kopie
+  **unverschlüsselt** im Speicher dieses Browsers liegt („Trotzdem offline speichern“). Höchstens 50 MB je Gerät; ist
+  der Platz voll, sagt Lumiknot das, statt still zu scheitern.
+- **Speicher**: IndexedDB `lumiknot-reisen-offline` mit den Ablagen `trips` und `docs`
+  (`shared/trip-offline.ts`, Regeln in `shared/trip-offline-logic.ts`, Zustand in `shared/trip-offline-sync.ts`). Kein
+  HTTP-Cache der API. Gelöscht wird beim Abmelden (`clearOfflineData`, ganze Datenbank), ab dem zweiten Tag nach
+  Reiseende, bei Absage (beim nächsten Lesen, auch ohne Netz) und auf Wunsch („Offline-Kopie entfernen“). Dokumente ohne
+  Reise bleiben bis zum Abmelden oder Ausschalten. Bordkarten bleiben im bisherigen Gerätespeicher (Schritt 1).
+- **Seite `/offline`** (ohne Netz, ohne Sitzung): zusätzlich je Reise eine Karte mit Zeitraum, Stand, Unterkunft mit
+  Adresse zum Kopieren und dem Ablauf Tag für Tag (bei mehreren Reisen eingeklappt), dazu „Deine Dokumente“ zum Öffnen
+  der gespeicherten Dateien. Seitenhintergrund folgt jetzt dem Thema (vorher fester heller Wert, dunkel kontrastschwach).
+- **Feinschliff Handy/iPad und A11y-Gesamtprüfung**: alle 13 Reise-Ansichten (Übersicht, Meine Reisen, alle Reiter,
+  Flüge, Dokumente, Entdecken) mit axe WCAG 2.2 AA hell und dunkel bei 390 und 1440 px ohne Befund, 320/360/430 px und
+  Tablet ohne Querscrollen, alle Bedienelemente ≥ 44 px. Behoben: Bordkarten-Zeile und lange Dokumentnamen
+  („Auslandskrankenversicherung“) brachen bei 320/360 px nicht um. Bewegung: alle Reise-Animationen folgen der globalen
+  Regel für reduzierte Bewegung (`styles.css`), neue Bausteine haben keine eigene Animation.
+- Tests: `shared/trip-offline-logic.spec.ts` (7), `e2e/reisen-offline.spec.ts` (6, mit nachgestellter API),
+  `e2e/reisen-a11y.spec.ts` (5), `e2e-fullstack/reise-offline.spec.ts` (echtes Backend: keine Buchungsnummer auf dem
+  Gerät, Löschen beim Abmelden).
+

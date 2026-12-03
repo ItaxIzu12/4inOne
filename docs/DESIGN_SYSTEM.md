@@ -1801,3 +1801,26 @@ die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
   „Demnächst | Einkauf“ (Handy untereinander). Zeilen wie „Demnächst“ (nicht klickbar): Reise-Symbol, Name (bei sich
   selbst „(Du)“), darunter „Gerade unterwegs“ / „Letzter Reisetag“ / „Ab morgen“ / „In 12 Tagen“, rechts der Zeitraum
   („14.–16. Dez.“). Kein Reiseziel.
+
+## Reisen V2 Stufe 7: Offline-Kopie und Feinschliff (03.12.2026)
+
+- **Karte „Offline auf diesem Gerät“** (`shared/offline/trip-offline-card`, in der Reise-Übersicht vor „Gehört zu
+  dieser Reise“): Raster 40 px Kachel (`--travel-soft`, Download-Symbol) | Text | Knopf. Text: Titel in
+  Abschnittsgröße, darunter Erklärung bzw. „Offline-Stand von heute, 08:12 · …“ (`role="status"`), Fehler mit
+  `role="alert"`. Knopf „Offline verfügbar machen“ primär (während des Speicherns „Wird gespeichert …“), danach
+  „Offline-Kopie entfernen“ sekundär. ≤ 640 px steht der Knopf in voller Breite unter dem Text. Ohne Konto/IndexedDB
+  rendert die Karte nichts (kein Leerabstand).
+- **Umschalter „Offline“ in der Dokumentliste**: 44 px hoch, Rand `--border-subtle`, Download-Symbol; eingeschaltet
+  Fläche `--travel-soft`, Rand `--travel-accent`, Haken-Symbol, `aria-pressed="true"`. Bei Ausweis/Visum zuerst eine
+  Hinweis-Fläche (`--surface-recessed`, Radius md) unter dem Eintrag mit „Trotzdem offline speichern“ (primär) und
+  „Abbrechen“ (sekundär).
+- **`/offline` › Reisen** (`shared/offline/offline-trips`): Karten wie die übrigen Offline-Karten (Radius 20 px). Kicker
+  mit Reise-Symbol in `--travel-graphic`, Titel 22 px, Zeitraum · Ziel, Stand-Zeile auf `--travel-soft` (fett,
+  Meta-Größe), „Unterkunft“ mit Adresse und Knopf „Kopieren“ (44 px, Haken nach Erfolg), „Ablauf“ als `details`
+  (bei einer Reise offen): Tageskopf fett mit kleiner Zusatzzeile, Einträge mit fester Zeitspalte (Ziffern tabellarisch,
+  nicht umbrechend). „Deine Dokumente“: Zeilen ≥ 56 px mit Art-Symbol, Titel, Art · Reise · Größe, Pfeil.
+- **Gemeinsame Knöpfe**: `.secondary` (44 px, `--travel-soft`, Rand `--border-subtle`, Text `--text-link-hover`) steht
+  jetzt auch in `shared/trip-common.scss` neben `.primary`; beide gedimmt bei `disabled`.
+- **Umbruch bei 320 px**: Bordkarten-Zeilen (`.bp__text small`) und Dokumentnamen/-zeilen dürfen überall umbrechen
+  (`overflow-wrap: anywhere`).
+

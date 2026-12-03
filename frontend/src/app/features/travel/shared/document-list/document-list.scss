@@ -43,6 +43,13 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 10px;
+  min-width: 0;
+}
+// lange deutsche Wörter („Auslandskrankenversicherung“) brechen bei 320 px statt quer zu scrollen
+.dl__head b,
+.dl__meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .dl__kind,
 .dl__meta,
@@ -99,6 +106,53 @@
 .dl__open app-icon {
   width: 16px;
   height: 16px;
+}
+.dl__offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dl__offline:hover {
+  background: var(--surface-hover);
+}
+.dl__offline--on {
+  border-color: var(--travel-accent);
+  background: var(--travel-soft);
+  color: var(--text-link-hover, var(--text-link));
+}
+.dl__offline:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.dl__offline app-icon {
+  width: 16px;
+  height: 16px;
+}
+.dl__confirm {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-recessed);
+  font-size: var(--fs-meta);
+}
+.dl__confirm p {
+  margin: 0 0 8px;
+}
+.dl__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .dl__edit {
   display: grid;

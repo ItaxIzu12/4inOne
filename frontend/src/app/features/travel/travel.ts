@@ -59,6 +59,7 @@ import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/boo
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripList } from './list/trip-list';
 import { TravelHome } from './home/travel-home';
+import { TripOfflineSync } from './shared/trip-offline-sync';
 import { TripPacking } from './packing/trip-packing';
 import { TripBudget } from './budget/trip-budget';
 import { TripPlanning } from './planning/trip-planning';
@@ -159,6 +160,7 @@ export class Reisen {
   private destroy = inject(DestroyRef);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
+  private readonly offline = inject(TripOfflineSync);
   /** Reisen V2 Stufe 6: /reisen zeigt ohne ?trip= die Übersicht, /reisen/meine-reisen die Liste aller Reisen. */
   protected readonly listView = this.route.snapshot.data['view'] === 'list';
   private router = inject(Router);
@@ -557,6 +559,9 @@ export class Reisen {
           this.expenses.set(r.expenses);
           this.budgetCategories.set(r.budgetCategories);
           this.detailLoading.set(false);
+          // Stufe 7: liegt die Reise offline auf diesem Gerät, die Kopie gleich mit auffrischen
+          const loaded = this.selectedTrip();
+          if (loaded?.id === tripId) void this.offline.refreshFrom(loaded, r.events, r.bookings);
         },
         error: () => {
           this.detailLoading.set(false);

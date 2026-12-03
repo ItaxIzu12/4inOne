@@ -45,6 +45,9 @@
   small {
     color: var(--text-secondary);
     font-size: var(--fs-meta);
+    // .num hält Ziffern zusammen – hier darf die Zeile zwischen den Angaben umbrechen (320 px)
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 .bp__go {

@@ -210,6 +210,28 @@ small {
   width: 20px;
   height: 20px;
 }
+// Sekundär wie in travel.scss (Reisen V2 Stufe 7: auch für geteilte Bausteine wie Offline-Karte und Dokumentliste)
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--travel-soft);
+  color: var(--text-link-hover);
+  font: inherit;
+  font-size: var(--fs-button);
+  font-weight: 600;
+  cursor: pointer;
+}
+.primary:disabled,
+.secondary:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
 .chev {
   flex: 0 0 18px;
   width: 18px;
