@@ -201,3 +201,12 @@ Vorschau. Ohne aktuellen Kurs wird nichts geplant und nichts geraten. Weiter gil
 hat; eine Ausgabe mit dem Reisenamen im selben Monat ersetzt den Planwert; Reiseausgaben werden nicht gebucht. Sobald
 Finanzen mehrere Währungen kann, folgt die Umrechnung der Heimatwährung.
 
+## D34 — Abwesenheit im Haushalt: nur auf Wunsch, nur Name und Zeitraum (02.12.2026, Reisen V2 Stufe 6)
+
+Reisen kann im eigenen Haushalt zeigen, dass jemand unterwegs ist (`TRIP_ABSENCE`, Connection Engine V2). Weil das
+erstmals etwas aus einer persönlichen Reise für andere Personen sichtbar macht, gilt: aus, bis die reisende Person es
+für genau diese Reise einschaltet (auch Mitreisende nur für sich selbst); im Haushalt erscheinen nur ihr Name und der
+Zeitraum – kein Titel, kein Ziel, keine Mitreisenden, keine Buchungen. Alles wird bei jedem Lesen geprüft
+(Mitgliedschaft im selben aktiven Haushalt, Zugriff auf die Reise, nicht abgesagt) und nichts kopiert; Haushalt verlassen,
+aus der Reise entfernt werden, Pausieren, Aufheben oder Löschen der Reise beenden die Anzeige sofort. Sichtbar sind
+Reisen, die laufen oder in den nächsten 30 Tagen beginnen.

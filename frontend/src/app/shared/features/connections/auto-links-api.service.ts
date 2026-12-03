@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api.config';
 
 /** Connection Engine V2 (backend connections/auto_links.py): abgeleitete Verbindungen — eine Quelle, kein Kopieren. */
-export type AutoKind = 'CONTRACT_FINANCE' | 'CONTRACT_REMINDER' | 'DEVICE_MAINTENANCE' | 'TRIP_CALENDAR' | 'TRIP_ITINERARY' | 'TRIP_FINANCE' | 'SAVINGS_REMINDER' | 'HOUSEHOLD_TASKS' | 'PAYMENT_CALENDAR';
+export type AutoKind = 'CONTRACT_FINANCE' | 'CONTRACT_REMINDER' | 'DEVICE_MAINTENANCE' | 'TRIP_CALENDAR' | 'TRIP_ITINERARY' | 'TRIP_FINANCE' | 'SAVINGS_REMINDER' | 'HOUSEHOLD_TASKS' | 'PAYMENT_CALENDAR' | 'TRIP_ABSENCE';
 export type AutoSourceType = 'CONTRACT' | 'DEVICE' | 'TRIP' | 'SAVINGS_GOAL' | 'PAYMENT_RULE' | 'HOUSEHOLD';
 export type AutoStatus = 'ACTIVE' | 'PAUSED';
 
@@ -48,6 +48,16 @@ export interface LinkedHouseholdTask {
   assigned_to_me: boolean;
 }
 
+/** Reisen V2 Stufe 6: Wer aus dem Haushalt bald oder gerade unterwegs ist — bewusst nur Name und Zeitraum. */
+export interface HouseholdAbsence {
+  key: string;
+  name: string;
+  mine: boolean;
+  start_date: string;
+  end_date: string;
+  away_now: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AutoLinksApi {
   private readonly http = inject(HttpClient);
@@ -70,6 +80,9 @@ export class AutoLinksApi {
   }
   householdTasks(): Observable<{ household_id: number | null; tasks: LinkedHouseholdTask[] }> {
     return this.http.get<{ household_id: number | null; tasks: LinkedHouseholdTask[] }>(`${this.base}/household-tasks/`);
+  }
+  householdAbsences(): Observable<HouseholdAbsence[]> {
+    return this.http.get<HouseholdAbsence[]>(`${this.base}/household-absences/`);
   }
   /** Erledigen über die Haushalt-API — derselbe Datensatz, keine Kopie (CON-03). */
   completeHouseholdTask(id: number | string): Observable<unknown> {

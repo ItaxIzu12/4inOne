@@ -41,8 +41,13 @@
           <div class="heading-copy">
             <span class="heading-icon domain-icon"><app-icon name="travel" /></span>
             <div>
-              <h1>Reisen</h1>
-              <p class="subtitle">Wohin, wann und was noch fehlt – jede Reise auf einen Blick.</p>
+              @if (listView) {
+                <h1>Meine Reisen</h1>
+                <p class="subtitle">Alle Reisen – bevorstehend, vergangen und abgesagt.</p>
+              } @else {
+                <h1>Reisen</h1>
+                <p class="subtitle">Wohin, wann und was noch fehlt – jede Reise auf einen Blick.</p>
+              }
             </div>
           </div>
           @if (trips().length) {
@@ -75,7 +80,11 @@
       }
       <!-- ohne Reise trägt der Leitfaden den Einstieg; die leere Karte der Liste wäre doppelt -->
       @if (!(showGuide() && !trips().length)) {
-        <app-trip-list [trips]="trips()" (open)="openTrip($event)" (create)="openTripEditor()" />
+        @if (listView || !trips().length) {
+          <app-trip-list [trips]="trips()" (open)="openTrip($event)" (create)="openTripEditor()" />
+        } @else {
+          <app-travel-home [trips]="trips()" (open)="openTrip($event.id, $event.tab)" (create)="openTripEditor()" />
+        }
       }
     } @else {
       @if (actionError()) {

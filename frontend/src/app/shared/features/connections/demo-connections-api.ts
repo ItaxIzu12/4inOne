@@ -5,7 +5,7 @@ import { HAUSHALT_DATA_PROVIDER } from '../../../features/household/data/househo
 import { OrganisationApi } from '../../../features/organization/data/organization-api.service';
 import { ReisenApi } from '../../../features/travel/data/travel-api.service';
 import { RelevanceFacts, URGENT_EVERY_DAYS, commonWord, dueDuring, fits } from './connection-relevance';
-import { ConnectedObject, ConnectionDto, ConnectionObjectType, ConnectionOption, LinkSuggestionDto } from './connections-api.service';
+import { ConnectedObject, ConnectionDto, ConnectionObjectType, ConnectionOption, LinkSuggestionDto, TripSavingsGoal } from './connections-api.service';
 
 /** Erlaubte Paare (Quelle, Ziel, Standardrelation, Bezeichnung) — Spiegel von backend/connections/registry.py
  *  ALLOWED_PAIRS und models.RelationType (geprüft in backend/connections/tests/test_demo_mirror.py). */
@@ -191,6 +191,21 @@ export class DemoConnectionsApi {
     };
     if (focus) item.other = same(row.link.a, focus.type, focus.id) ? row.b : row.a;
     return item;
+  }
+
+  /** Reisen V2 Stufe 6: mit der Reise verknüpfte Sparziele, Beträge live aus der Finanzen-Demo. */
+  tripSavings(tripId: number): Observable<TripSavingsGoal[]> {
+    const ids = this.links
+      .filter((l) => (same(l.a, 'TRIP', tripId) && l.b.type === 'SAVINGS_GOAL') || (same(l.b, 'TRIP', tripId) && l.a.type === 'SAVINGS_GOAL'))
+      .map((l) => (l.a.type === 'SAVINGS_GOAL' ? l.a.id : l.b.id));
+    if (!ids.length) return of([]);
+    const month = new Date().toISOString().slice(0, 7);
+    return of(
+      this.sync(this.injector.get(PrivateFinanceApi).goals(month), [])
+        .filter((g) => ids.includes(String(g.id)))
+        .sort((a, b) => a.id - b.id)
+        .map((g) => ({ id: g.id, title: g.title, current_amount: String(g.current_amount), target_amount: String(g.target_amount) })),
+    );
   }
 
   list(type: ConnectionObjectType, id: number): Observable<ConnectionDto[]> {

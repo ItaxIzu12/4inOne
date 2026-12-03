@@ -30,7 +30,8 @@ async function tab(page: Page, label: string) {
   }
   await page.locator('.tabs[role="tablist"] [role="tab"]', { hasText: label }).click();
 }
-async function openDemo(page: Page, path = '/demo/reisen') {
+// Stufe 6: /demo/reisen ist die Übersicht – die meisten Tests beginnen bei der Liste aller Reisen
+async function openDemo(page: Page, path = '/demo/reisen/meine-reisen') {
   await page.route('http://localhost:8000/api/**', (r) => r.abort());
   await page.goto(path);
   await expect(page.locator('main h1')).toBeVisible();
@@ -540,7 +541,7 @@ test('viele Reisen bleiben übersichtlich: Bordkarte nur für jetzt und als Näc
   await page.route('**/api/v1/notifications/**', (r) => r.fulfill({ json: { unread: 0, items: [] } }));
   await page.route('**/api/v1/invitations/**', (r) => r.fulfill({ json: { received: [], sent: [], declined: [] } }));
   await page.route('**/api/v1/reisen/trips/**', (r) => r.fulfill({ json: trips }));
-  await page.goto('/reisen');
+  await page.goto('/reisen/meine-reisen');
 
   const list = page.locator('app-trip-list');
   await expect(list.getByRole('heading', { name: 'Jetzt unterwegs' })).toBeVisible();
@@ -846,4 +847,50 @@ test('Entdecken: Ideen filtern, anlegen, als Programmpunkt übernehmen und Reise
   await page.goto('/demo/reisen/entdecken');
   await noOverflow(page, 'Entdecken');
   await axe(page);
+});
+
+test('Reisen-Übersicht (Stufe 6): nächste Reise, Hinweise, Vorbereitung, Budget und Sparen getrennt, Wege weiter', async ({ page }) => {
+  await openDemo(page, '/demo/reisen');
+  await expect(page.locator('main h1')).toHaveText('Reisen');
+  await expect(page.locator('a:visible', { hasText: 'Übersicht' }).first()).toHaveAttribute('aria-current', 'page');
+  const home = page.locator('app-travel-home');
+  await expect(home.locator('.th-hero')).toContainText('Berlin Wochenende');
+  await expect(home.getByRole('heading', { name: 'Braucht deine Aufmerksamkeit' })).toBeVisible();
+  await expect(home.locator('.th-attention')).toContainText('Hotel Central kostenlos stornieren');
+  await expect(home.getByRole('heading', { name: 'Vorbereitung' })).toBeVisible();
+  await expect(home).toContainText('12 von 24 gepackt');
+  await expect(home.getByRole('heading', { name: 'Reisebudget' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'Gespart' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'Nächste Flüge' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'Gemerkte Ideen' })).toBeVisible();
+  await axe(page);
+
+  // Ein Hinweis führt in die Reise, „Meine Reisen“ in die Liste
+  await home.locator('.th-attention .th-row').first().click();
+  await expect(page).toHaveURL(/trip=1/);
+  await expect(page).toHaveURL(/tab=buchungen/);
+  await page.getByRole('button', { name: 'Meine Reisen' }).click();
+  await expect(page).toHaveURL(/\/demo\/reisen\/meine-reisen$/);
+  await expect(page.locator('main h1')).toHaveText('Meine Reisen');
+  await expect(page.locator('app-trip-list')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('/demo/reisen');
+  await expect(page.locator('app-travel-home')).toBeVisible();
+  await noOverflow(page, 'Übersicht 390px');
+});
+
+test('Abwesenheit im Haushalt (Stufe 6): erst nach Einschalten, nur Name und Zeitraum', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=1');
+  await page.getByRole('button', { name: 'Reise bearbeiten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reise bearbeiten' });
+  await dialog.getByText('Im Haushalt zeigen, dass ich unterwegs bin').click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  // Ohne Neuladen in den Haushalt (die Demo hält Änderungen nur im Speicher)
+  await page.locator('a:visible[href="/demo/haushalt"]').first().click();
+  const away = page.locator('.today__away');
+  await expect(away.getByRole('heading', { name: 'Unterwegs' })).toBeVisible();
+  await expect(away).toContainText('Sophie (Du)');
+  await expect(away).not.toContainText('Berlin');
 });

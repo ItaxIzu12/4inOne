@@ -1784,3 +1784,20 @@ die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
 - Übernahme-Dialog: Satz, was entsteht („als Programmpunkt im Ablauf“ / „als geplante Unterkunft …“), Reise, Tag |
   Uhrzeit; Bestätigung mit „Übernehmen“.
 
+## Reisen V2 Stufe 6: Übersicht und „Unterwegs“ im Haushalt (02.12.2026)
+
+- **Reisen › Übersicht** (`features/travel/home/`): eine Spalte, Abstand 16 px. Oben die bestehende Bordkarte
+  (`app-trip-pass`, Deep Ocean) der Fokus-Reise; ohne Reise eine weiße Karte mit Reise-Symbol, Satz und den Knöpfen
+  „Reise erstellen“ (primär) und „Entdecken“. Darunter Zeilenkarten im Muster von Haushalt › Demnächst: 40-px-Kachel
+  (Radius md), fetter Titel, kleine Zeile, Pfeil rechts, mindestens 56 px hoch, Haarlinie dazwischen. In „Braucht deine
+  Aufmerksamkeit“ ist die Kachel gelb (`--warning-soft`/`--warning`) bzw. rot (`--error-soft`/`--error`), sonst in der
+  Reisefarbe (`--travel-soft`). „Vorbereitung“ | „Budget & Sparen“ nebeneinander ab 861 px: Zeilen mit Label, Wert rechts
+  und 6-px-Balken (fertig grün, über Budget rot); in „Budget & Sparen“ zwei Blöcke mit Kleinüberschrift in Versalien
+  („REISEBUDGET“, „GESPART“), Betrag in Abschnittsgröße. Flüge als `app-flight-card` mit Reisename. Schnellzugriff: vier
+  48-px-Kacheln mit Rand und Symbol in Reisefarbe, am Handy (≤ 760 px) drei gestapelte Kacheln, „Reise erstellen“
+  übernimmt dort der schwebende Knopf.
+- **Untermenü Reisen**: neu „Übersicht“ (Haus-Symbol) vorn, „Meine Reisen“ zeigt auf `/reisen/meine-reisen`.
+- **Haushalt › Heute › Unterwegs**: nur wenn jemand seine Abwesenheit teilt; volle Breite zwischen „Heute fällig“ und
+  „Demnächst | Einkauf“ (Handy untereinander). Zeilen wie „Demnächst“ (nicht klickbar): Reise-Symbol, Name (bei sich
+  selbst „(Du)“), darunter „Gerade unterwegs“ / „Letzter Reisetag“ / „Ab morgen“ / „In 12 Tagen“, rechts der Zeitraum
+  („14.–16. Dez.“). Kein Reiseziel.

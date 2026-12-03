@@ -3,7 +3,7 @@ import { AutoLinksApi } from '../../shared/features/connections/auto-links-api.s
 import { DemoAutoLinksApi } from '../../shared/features/connections/demo-auto-links-api';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
 import { DemoReisenApi } from './data/demo-travel-api';
 import { Reisen } from './travel';
@@ -44,8 +44,10 @@ describe('Reisen V1 (Demo)', () => {
     return fixture.nativeElement as HTMLElement;
   }
   /** Seite unter einer Adresse öffnen, z. B. '/?trip=1&tab=planung'. */
-  async function open(url = '/'): Promise<{ fixture: Fixture; root: HTMLElement }> {
+  async function open(url = '/', view: 'list' | 'overview' = 'list'): Promise<{ fixture: Fixture; root: HTMLElement }> {
     await TestBed.inject(Router).navigateByUrl(url);
+    // Stufe 6: /reisen/meine-reisen trägt data.view = 'list', /reisen zeigt die Übersicht
+    TestBed.inject(ActivatedRoute).snapshot.data = view === 'list' ? { view } : {};
     const fixture = TestBed.createComponent(Reisen);
     return { fixture, root: await settle(fixture) };
   }
@@ -95,6 +97,20 @@ describe('Reisen V1 (Demo)', () => {
     expect(later[1]).toContain('Packliste 2 von 8');
     // Keine globalen Reiter wie Packlisten/Budget/Erinnerungen auf Meine Reisen.
     expect(root.querySelector('.tabs')).toBeNull();
+  });
+
+  it('Übersicht (Stufe 6): nächste Reise als Bordkarte, Vorbereitung, Budget getrennt vom Sparen, Schnellzugriff', async () => {
+    const { root } = await open('/', 'overview');
+    expect(text(root.querySelector('h1'))).toBe('Reisen');
+    const home = root.querySelector('app-travel-home')!;
+    expect(home).not.toBeNull();
+    expect(root.querySelector('app-trip-list')).toBeNull();
+    expect(text(home.querySelector('.th-hero'))).toContain('Berlin Wochenende');
+    expect(text(home)).toContain('Vorbereitung');
+    expect(text(home)).toContain('12 von 24 gepackt');
+    expect(text(home)).toContain('Reisebudget');
+    expect(text(home)).toContain('Kein Sparziel verknüpft');
+    expect(Array.from(home.querySelectorAll('.th-quick__item')).map(text)).toEqual(['Reise erstellen', 'Flug erfassen', 'Dokument ablegen', 'Idee merken']);
   });
 
   it('a real account without trips shows the empty state with one way to start, never a demo trip', async () => {

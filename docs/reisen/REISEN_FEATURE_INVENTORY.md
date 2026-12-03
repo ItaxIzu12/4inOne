@@ -89,7 +89,9 @@ Beleg: **[G]** geprüft (Code oder Test am 30.11.2026), **[D]** laut Doku, **[A]
 | Nachrechnen nach Kursausfall | ✅ | `backfill_pending` | [G]; läuft bei jedem GET (Audit R4) |
 | Wer schuldet wem, als beglichen markieren | ✅ | `split.py`, `TripSettlement`, `budget/trip-split.*` | [G] |
 | Keine Finanztransaktion aus Reiseausgaben | ✅ | – | [D] getestet laut `REISEN_V1.md` |
-| Reisebudget in Finanzen planen (`TRIP_FINANCE`) | 🟡 | `connections/auto_links.py` `trip_finance_problem` | [G] nur EUR, nur Ersteller:in |
+| Reisebudget in Finanzen planen (`TRIP_FINANCE`) | ✅ | `connections/auto_links.py` `trip_finance_problem` | [G] fremde Währung zum Richtkurs in Euro (E6), nur Ersteller:in |
+| Abwesenheit im Haushalt (`TRIP_ABSENCE`) | ✅ | `connections/auto_links.py` `household_absences` | [G] opt-in, nur Name und Zeitraum (Stufe 6) |
+| Reisen-Übersicht mit Priorisierung | ✅ | `features/travel/home/`, `shared/overview-logic.ts` | [G] Stufe 6 |
 | Finanzen › Budgets liest Reisen | ✅ | Hook `TRIP_SOURCES` | [G] |
 | Reise ↔ Sparziel/Transaktion verknüpfen | ✅ | `connections/registry.py` | [G] |
 

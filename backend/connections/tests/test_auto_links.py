@@ -413,7 +413,7 @@ def test_trip_itinerary_shows_program_points_with_time_only_when_linked_and_only
     assert ice['context'] == 'Berlin'
 
     states = _client(anna).get(AUTO, {'source_type': 'TRIP', 'source_id': trip.pk}).data
-    assert [s['kind'] for s in states] == ['TRIP_CALENDAR', 'TRIP_ITINERARY', 'TRIP_FINANCE']
+    assert [s['kind'] for s in states] == ['TRIP_CALENDAR', 'TRIP_ITINERARY', 'TRIP_FINANCE', 'TRIP_ABSENCE']
     assert states[1]['preview'].startswith('Organisation › Kalender: 2 Programmpunkte mit Uhrzeit')
 
     # Zeitraum der Abfrage zählt

@@ -100,6 +100,13 @@ export const DEMO_ROUTES: Routes = [
         data: { dashboardNav: true, sidebarNav: true },
       },
       {
+        // Reisen V2 Stufe 6: Liste aller Reisen; /demo/reisen ist die Übersicht
+        path: 'reisen/meine-reisen',
+        title: brandTitle('Meine Reisen – Demo'),
+        loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),
+        data: { dashboardNav: true, sidebarNav: true, view: 'list' },
+      },
+      {
         path: 'reisen',
         title: brandTitle('Reisen – Demo'),
         loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),

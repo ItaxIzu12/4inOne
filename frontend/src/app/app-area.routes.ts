@@ -70,6 +70,13 @@ export const APP_AREA_ROUTES: Routes = [
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
       },
       {
+        // Reisen V2 Stufe 6: Liste aller Reisen; /reisen ist jetzt die Übersicht (dieselbe Komponente, ?trip= gilt auf beiden)
+        path: 'reisen/meine-reisen',
+        title: brandTitle('Meine Reisen'),
+        loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),
+        data: { shell: 'bare', dashboardNav: true, sidebarNav: true, view: 'list' },
+      },
+      {
         path: 'reisen',
         title: brandTitle('Reisen'),
         loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),

@@ -2,6 +2,7 @@ from django.urls import path
 
 from connections.views import (
     AutoCalendarView,
+    AutoHouseholdAbsencesView,
     AutoHouseholdTasksView,
     AutoLinkDetailView,
     AutoLinkListCreateView,
@@ -38,6 +39,7 @@ urlpatterns = [
     # Connection Engine V2: abgeleitete Verbindungen (connections/auto_links.py)
     path('auto/', AutoLinkListCreateView.as_view(), name='auto-links'),
     path('auto/calendar/', AutoCalendarView.as_view(), name='auto-links-calendar'),
+    path('auto/household-absences/', AutoHouseholdAbsencesView.as_view(), name='auto-links-household-absences'),
     path('auto/household-tasks/', AutoHouseholdTasksView.as_view(), name='auto-links-household-tasks'),
     path('auto/<int:pk>/', AutoLinkDetailView.as_view(), name='auto-link-detail'),
     path('<int:pk>/', ConnectionDetailView.as_view(), name='connection-detail'),

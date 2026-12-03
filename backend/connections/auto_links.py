@@ -30,6 +30,7 @@ from django.utils import timezone
 
 from connections.models import AutoAction, AutoKind, AutoLink, AutoLinkEvent, AutoStatus, ObjectType
 from connections.registry import KINDS
+from core.invitations import display_name
 
 SOURCE_TYPE = {
     AutoKind.CONTRACT_FINANCE: ObjectType.CONTRACT,
@@ -38,6 +39,7 @@ SOURCE_TYPE = {
     AutoKind.TRIP_CALENDAR: ObjectType.TRIP,
     AutoKind.TRIP_ITINERARY: ObjectType.TRIP,
     AutoKind.TRIP_FINANCE: ObjectType.TRIP,
+    AutoKind.TRIP_ABSENCE: ObjectType.TRIP,
     AutoKind.SAVINGS_REMINDER: ObjectType.SAVINGS_GOAL,
     AutoKind.PAYMENT_CALENDAR: ObjectType.PAYMENT_RULE,
     AutoKind.HOUSEHOLD_TASKS: 'HOUSEHOLD',
@@ -46,7 +48,7 @@ SOURCE_TYPE = {
 KINDS_FOR_SOURCE = {
     ObjectType.CONTRACT: [AutoKind.CONTRACT_FINANCE, AutoKind.CONTRACT_REMINDER],
     ObjectType.DEVICE: [AutoKind.DEVICE_MAINTENANCE],
-    ObjectType.TRIP: [AutoKind.TRIP_CALENDAR, AutoKind.TRIP_ITINERARY, AutoKind.TRIP_FINANCE],
+    ObjectType.TRIP: [AutoKind.TRIP_CALENDAR, AutoKind.TRIP_ITINERARY, AutoKind.TRIP_FINANCE, AutoKind.TRIP_ABSENCE],
     ObjectType.SAVINGS_GOAL: [AutoKind.SAVINGS_REMINDER],
     ObjectType.PAYMENT_RULE: [AutoKind.PAYMENT_CALENDAR],
     'HOUSEHOLD': [AutoKind.HOUSEHOLD_TASKS],
@@ -279,6 +281,13 @@ def describe(user, kind: str, source) -> tuple[str, str]:
                      f'Kurs deiner Bank kann abweichen)') if rate else ''
         return (f'Finanzen › Geplant: {_euro(amount)}{converted} im {month} (Abreise) — keine Buchung. Eine Ausgabe '
                 f'mit dem Namen „{source.title}“ in diesem Monat ersetzt den Planwert.', '')
+    if kind == AutoKind.TRIP_ABSENCE:
+        problem = trip_problem(source) or ('' if _household_of(user) is not None else
+                                           'Du bist in keinem Haushalt – sobald du einem beitrittst, sehen die anderen dort, dass du unterwegs bist.')
+        if problem:
+            return '', problem
+        return (f'Haushalt › Heute: „{display_name(user)} unterwegs“ vom {_de(source.start_date)} bis {_de(source.end_date)} – '
+                f'die anderen im Haushalt sehen nur deinen Namen und den Zeitraum, kein Reiseziel und keine Details.', '')
     if kind == AutoKind.SAVINGS_REMINDER:
         day, problem = savings_day(source)
         if not day:
@@ -641,6 +650,46 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
                                      ObjectType.PAYMENT_RULE, o.rule_id, 'finanzen'))
     items.sort(key=lambda i: (i.date, i.title.casefold(), i.key))
     return [i.as_dict() for i in items]
+
+
+ABSENCE_DAYS = 30
+
+
+def household_absences(user, today: date | None = None) -> list[dict]:
+    """Reisen V2 Stufe 6: Wer aus meinem Haushalt in den nächsten 30 Tagen (oder gerade) unterwegs ist – nur wer das
+    für die eigene Reise eingeschaltet hat (TRIP_ABSENCE, Person für Person). Bewusst nur Name und Zeitraum: kein
+    Reisetitel, kein Ziel, keine Mitreisenden. Bei jedem Lesen neu geprüft: Mitgliedschaft, Zugriff auf die Reise,
+    nicht abgesagt; wer den Haushalt verlässt, verschwindet sofort."""
+    from core.models import HouseholdMembership
+    from reisen.models import Trip
+
+    household = _household_of(user)
+    if household is None:
+        return []
+    today = today or timezone.localdate()
+    until = today + timedelta(days=ABSENCE_DAYS)
+    member_ids = list(HouseholdMembership.objects.filter(household=household).values_list('user_id', flat=True))
+    links = (AutoLink.objects.filter(kind=AutoKind.TRIP_ABSENCE, status=AutoStatus.ACTIVE, owner_id__in=member_ids)
+             .select_related('owner'))
+    rows = []
+    for link in links:
+        # Aktiver Haushalt der Person muss derselbe sein (wer in mehreren ist, zeigt es nur dem aktuellen)
+        if _household_of(link.owner) != household:
+            continue
+        trip = (KINDS[ObjectType.TRIP].visible(link.owner).filter(pk=link.source_id, end_date__gte=today, start_date__lte=until)
+                .exclude(status=Trip.Status.CANCELLED).first())
+        if trip is None:
+            continue
+        rows.append({
+            'key': f'absence:{link.pk}',
+            'name': display_name(link.owner),
+            'mine': link.owner_id == user.pk,
+            'start_date': trip.start_date.isoformat(),
+            'end_date': trip.end_date.isoformat(),
+            'away_now': trip.start_date <= today,
+        })
+    rows.sort(key=lambda r: (r['start_date'], r['name']))
+    return rows
 
 
 def household_tasks(user):

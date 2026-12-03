@@ -473,3 +473,32 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
   festen Demo-Kursen.
 - Tests: `connections/tests/test_auto_links.py` (JPY → Euro, ohne Kurs), `auto-link-rules.spec.ts`.
 
+## Reisen V2 Stufe 6: Übersicht, Sparfortschritt, Abwesenheit im Haushalt (02.12.2026, Migration `connections/0008_trip_absence_auto_link`)
+
+- **Übersicht unter `/reisen`** (`features/travel/home/travel-home`, Regeln in `shared/overview-logic.ts`): die laufende
+  Reise (früheste Rückkehr zuerst), sonst die nächste als Bordkarte; abgesagte und abgeschlossene nie. Darunter
+  „Braucht deine Aufmerksamkeit“ (höchstens 5, sortiert nach Stichtag, Rot vor Gelb): Dokumente, die abgelaufen sind,
+  vor Ende einer kommenden Reise oder in 30 Tagen ablaufen; Fristen für kostenloses Stornieren (Unterkunft der Reise
+  und Buchungen der Fokus-Reise) in 14 Tagen; Online-Check-in, der in 2 Tagen öffnet oder offen ist. Dann Vorbereitung
+  der Fokus-Reise (Packliste, Aufgaben, Buchungen, Ablauf – nur Eingetragenes), „Budget & Sparen“ (Reisebudget in
+  Reisewährung und Sparfortschritt getrennt), die nächsten zwei Flüge, offene Listen weiterer Reisen, gemerkte Ideen
+  ohne Reise und ein Schnellzugriff (Reise erstellen, Flug erfassen, Dokument ablegen, Idee merken). Ohne Reise: Hinweis
+  mit „Reise erstellen“ und „Entdecken“; ganz ohne Reisen bleibt der leere Zustand bzw. der Startleitfaden. Die Seite
+  ändert nichts – jede Zeile führt an die Stelle, an der man es erledigt.
+- **Meine Reisen zieht nach `/reisen/meine-reisen`** (dieselbe Komponente, Route-Daten `view: 'list'`). Alle bisherigen
+  Links bleiben gültig: `?trip=`, `?tab=`, `?idee=` und `?neu=reise` funktionieren unter beiden Adressen; „Meine Reisen“
+  in der Reise führt in die Liste. Untermenü: Übersicht · Meine Reisen · Entdecken · Flüge & Bordkarten · Dokumente &
+  Checklisten (GitHub-Pages-Demo leitet `/reisen/meine-reisen` auf die Demo um).
+- **Sparfortschritt**: aus den mit der Reise verknüpften EIGENEN Sparzielen (bestehender Endpunkt
+  `GET /api/v1/connections/reisen/<id>/sparziel/`, jetzt `ConnectionsApi.tripSavings`); Mitreisende sehen nie fremde
+  Sparziele. Ohne Verknüpfung der Hinweis, wo man eines verbindet. Kein neues Datenfeld.
+- **Abwesenheit im Haushalt** (neue Verbindung `TRIP_ABSENCE`, `docs/DECISIONS.md` D34): im Reise-Dialog unter „Mit
+  anderen Bereichen verbinden“ „Im Haushalt zeigen, dass ich unterwegs bin“ – aus, bis man es einschaltet, je Person und
+  Reise (auch als Mitreisende:r). Haushalt › Heute zeigt dann „Unterwegs“ mit **nur Name und Zeitraum** (kein Titel,
+  Ziel, Mitreisende), für Reisen, die gerade laufen oder in 30 Tagen beginnen. Bei jedem Lesen geprüft: Mitgliedschaft im
+  selben (aktiven) Haushalt, Zugriff auf die Reise, nicht abgesagt; wer den Haushalt verlässt oder aus der Reise
+  entfernt wird, verschwindet sofort. Pausieren/Aufheben wie jede Verbindung; die Reise zu löschen entfernt sie.
+  Endpunkt `GET /api/v1/connections/auto/household-absences/`; ohne Haushalt erklärt die Vorschau, warum nichts erscheint.
+- Tests: `connections/tests/test_trip_absence.py` (5), Matrix-Test um `TRIP_ABSENCE` erweitert,
+  `shared/overview-logic.spec.ts`, `auto-link-rules.spec.ts`, `travel.spec.ts` (Übersicht), `e2e/reisen.spec.ts`
+  (Übersicht, Abwesenheit im Haushalt).

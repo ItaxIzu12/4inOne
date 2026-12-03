@@ -1,4 +1,4 @@
-import { tripBudgetInEur, tripFinance } from './auto-link-rules';
+import { tripBudgetInEur, tripFinance, tripAbsence } from './auto-link-rules';
 
 describe('Reisebudget in Finanzen (E6: fremde Währung zum Richtkurs in Euro)', () => {
   it('Euro bleibt unverändert, fremde Währung wird auf ganze Euro umgerechnet, ohne Kurs nichts', () => {
@@ -15,5 +15,17 @@ describe('Reisebudget in Finanzen (E6: fremde Währung zum Richtkurs in Euro)', 
     const none = tripFinance('Davos', '2027-02-01', 'PLANNED', '500.00', 'CHF', true, null);
     expect(none.problem).toContain('kein aktueller Richtkurs');
     expect(tripFinance('Davos', '2027-02-01', 'PLANNED', '500.00', 'CHF', false, 1).problem).toContain('Nur wer die Reise angelegt hat');
+  });
+});
+
+describe('Abwesenheit im Haushalt (Reisen V2 Stufe 6)', () => {
+  it('nennt nur Zeitraum und Namen, nie das Ziel – und sagt, was fehlt', () => {
+    const ok = tripAbsence('2027-03-20', '2027-03-24', 'PLANNED');
+    expect(ok.problem).toBe('');
+    expect(ok.preview).toContain('20.03.2027');
+    expect(ok.preview).toContain('kein Reiseziel');
+    expect(tripAbsence('2027-03-20', '2027-03-24', 'CANCELLED').problem).toBe('Die Reise ist abgesagt.');
+    expect(tripAbsence(null, null, 'PLANNED').problem).toContain('Zeitraum');
+    expect(tripAbsence('2027-03-20', '2027-03-24', 'PLANNED', false).problem).toContain('keinem Haushalt');
   });
 });

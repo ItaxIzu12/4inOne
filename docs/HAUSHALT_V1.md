@@ -102,3 +102,10 @@ Haushalt V1 ist mit diesem Stand eingefroren. Änderungen nur noch als Fehlerbeh
 Haushalt nutzt das globale Design System (docs/DESIGN_SYSTEM.md). Untertitel „Alles rund um dein Zuhause.“ Einzelperson
 zuerst: Hinweise auf gemeinsames Arbeiten erscheinen nur bei mehr als einer Person im Haushalt. Reiter und
 Hauptaktionen unverändert (Heute · Aufgaben · Einkaufen · Zuhause; Zuhause mit Geräte/Verträge).
+
+## Heute › Unterwegs (02.12.2026, aus Reisen V2 Stufe 6)
+
+Schaltet jemand in einer eigenen Reise „Im Haushalt zeigen, dass ich unterwegs bin“ ein, erscheint in Heute die Karte
+„Unterwegs“ mit Name und Zeitraum (laufend oder Beginn in 30 Tagen) – nie Reiseziel, Titel oder Mitreisende.
+Ohne eingeschaltete Reise gibt es die Karte nicht. Regeln und Datenschutz: `docs/REISEN_V1.md` › „Reisen V2 Stufe 6“,
+`docs/DECISIONS.md` D34.

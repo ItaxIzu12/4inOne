@@ -278,6 +278,16 @@ class AutoCalendarView(_AutoView):
         return Response(auto_links.calendar_items(request.user, start, end))
 
 
+class AutoHouseholdAbsencesView(_AutoView):
+    """GET — Reisen V2 Stufe 6: wer aus meinem Haushalt bald oder gerade unterwegs ist (nur Name und Zeitraum, nur wer
+    es für die eigene Reise eingeschaltet hat). Für Haushalt › Heute."""
+
+    def get(self, request):
+        from connections import auto_links
+
+        return Response(auto_links.household_absences(request.user))
+
+
 class AutoHouseholdTasksView(_AutoView):
     """GET — offene Haushaltsaufgaben für Organisation (CON-03), nur wenn verbunden; erledigt wird über die
     Haushalt-API (derselbe Datensatz). Liefert außerdem die Haushalt-ID für den Schalter."""

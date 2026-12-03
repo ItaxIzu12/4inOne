@@ -120,6 +120,7 @@ class AutoKind(models.TextChoices):
     TRIP_FINANCE = 'TRIP_FINANCE', 'Reisebudget in Finanzen planen'                # R3 (22.11.2026)
     SAVINGS_REMINDER = 'SAVINGS_REMINDER', 'Sparziel-Erinnerung'                   # CON-10
     PAYMENT_CALENDAR = 'PAYMENT_CALENDAR', 'Zahlungstermine im Kalender'           # Finance V1 (29.11.2026)
+    TRIP_ABSENCE = 'TRIP_ABSENCE', 'Abwesenheit im Haushalt'                       # Reisen V2 Stufe 6 (02.12.2026)
 
 
 class AutoStatus(models.TextChoices):

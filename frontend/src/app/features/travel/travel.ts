@@ -1,5 +1,5 @@
 import { AutoLinks } from '../../shared/features/connections/auto-links';
-import { tripCalendar, tripFinance, tripItinerary } from '../../shared/features/connections/auto-link-rules';
+import { tripAbsence, tripCalendar, tripFinance, tripItinerary } from '../../shared/features/connections/auto-link-rules';
 import { SubmissionKey } from '../../shared/utils/idempotency';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { AmountInput } from '../../shared/ui/directives/amount-input';
@@ -58,6 +58,7 @@ import { DocumentEditor, DocumentEditorRequest } from './shared/document-editor/
 import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/booking-editor';
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripList } from './list/trip-list';
+import { TravelHome } from './home/travel-home';
 import { TripPacking } from './packing/trip-packing';
 import { TripBudget } from './budget/trip-budget';
 import { TripPlanning } from './planning/trip-planning';
@@ -131,6 +132,7 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     AutoLinks,
     ConnectionsSection,
     TripList,
+    TravelHome,
     TripOverview,
     TripItinerary,
     TripPlanning,
@@ -157,6 +159,8 @@ export class Reisen {
   private destroy = inject(DestroyRef);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
+  /** Reisen V2 Stufe 6: /reisen zeigt ohne ?trip= die Übersicht, /reisen/meine-reisen die Liste aller Reisen. */
+  protected readonly listView = this.route.snapshot.data['view'] === 'list';
   private router = inject(Router);
   protected readonly formatMoney = formatMoney;
   protected readonly range = dateRange;
@@ -283,6 +287,9 @@ export class Reisen {
     return {
       TRIP_CALENDAR: tripCalendar(v.title.trim(), v.start_date || null, v.end_date || null, v.status, v.free_cancellation_until || null),
       TRIP_ITINERARY: tripItinerary(v.status, this.editTripId() && this.editTripId() === this.selectedTripId() ? this.events().length : 0),
+      // Stufe 6: ob ich in einem Haushalt bin, weiß nur der Server – ohne Haushalt ersetzt seine Vorschau diese hier nicht,
+      // das Anlegen bleibt aber erlaubt (wie beim Backend) und zeigt danach den Hinweis.
+      TRIP_ABSENCE: tripAbsence(v.start_date || null, v.end_date || null, v.status),
       // R3: Budget und Währung stehen nicht im Reise-Dialog, sondern in Reise › Budget – Vorschau aus der gespeicherten Reise.
       TRIP_FINANCE: ((saved) =>
         saved
@@ -562,7 +569,8 @@ export class Reisen {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { trip: id, tab: tab === 'uebersicht' ? null : tab } });
   }
   backToList(): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { trip: null, tab: null } });
+    if (this.listView) void this.router.navigate([], { relativeTo: this.route, queryParams: { trip: null, tab: null } });
+    else void this.router.navigate([this.demoMode ? '/demo/reisen/meine-reisen' : '/reisen/meine-reisen']);
   }
   selectTab(target: TripTab | TripTabButton): void {
     // „Vorbereitung“ öffnet die Aufgaben, solange man nicht schon in Aufgaben oder Packliste ist.

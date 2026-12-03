@@ -2,9 +2,10 @@ import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
 
-/** Unterseiten von Reisen (Reisen V2 Stufe 3, Spezifikation § 3.1). Weitere Einträge kommen mit ihrer Stufe dazu. */
+/** Unterseiten von Reisen (Reisen V2 Stufe 3, Spezifikation § 3.1; Übersicht seit Stufe 6). */
 export const TRAVEL_SUBPAGES: { label: string; path: string; icon: IconName; exact: boolean }[] = [
-  { label: 'Meine Reisen', path: '', icon: 'travel', exact: true },
+  { label: 'Übersicht', path: '', icon: 'home', exact: true },
+  { label: 'Meine Reisen', path: 'meine-reisen', icon: 'travel', exact: false },
   { label: 'Entdecken', path: 'entdecken', icon: 'star', exact: false },
   { label: 'Flüge & Bordkarten', path: 'fluege', icon: 'ticket', exact: false },
   { label: 'Dokumente & Checklisten', path: 'dokumente', icon: 'folder', exact: false },

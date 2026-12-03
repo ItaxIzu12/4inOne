@@ -374,3 +374,12 @@ connections plus 1 per involved object type (`services._resolve_with_rights`). T
 sides' visibility and the delete right (edit right via an `EXISTS` subquery for kinds with their own write rule,
 e.g. trips) come from the same query — before: separate focus lookup and a second editable round (10 → 5 queries in
 the test case). Regression: `test_connection_listing_needs_one_query_per_object_type_regardless_of_count`.
+
+## Abwesenheit im Haushalt – TRIP_ABSENCE (02.12.2026, Reisen V2 Stufe 6)
+
+Quelle: Reise (`ObjectType.TRIP`). Ziel: Haushalt › Heute, Karte „Unterwegs“. Anders als die übrigen Arten erscheint
+das Abgeleitete nicht nur bei der Person selbst, sondern bei allen Mitgliedern ihres aktiven Haushalts – deshalb nur
+Name und Zeitraum (D34). Lesen: `auto_links.household_absences(user)` bzw. `GET /api/v1/connections/auto/household-absences/`
+(laufend oder Beginn in 30 Tagen, nicht abgesagt, Reise für die einschaltende Person sichtbar, gleicher aktiver
+Haushalt). Ohne Haushalt: Vorschau erklärt, warum nichts erscheint; Anlegen bleibt erlaubt. Löschen der Reise entfernt
+die Verbindung (`connections/signals.py`). Migration `connections/0008_trip_absence_auto_link` (nur Auswahlwerte).
