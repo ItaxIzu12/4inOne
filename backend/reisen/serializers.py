@@ -90,6 +90,9 @@ class TripSerializer(serializers.ModelSerializer):
     budget_spent = serializers.SerializerMethodField()
     participants = serializers.SerializerMethodField()
     my_role = serializers.SerializerMethodField()
+    # Seit E5 sind die Spalten für Entwürfe leer erlaubt – eine Reise braucht ihren Zeitraum aber weiterhin
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
 
     class Meta:
         model = Trip
@@ -153,6 +156,12 @@ class TripSerializer(serializers.ModelSerializer):
     def validate_timezone(self, value):
         if value and not timezones.is_valid(value):
             raise serializers.ValidationError('Unbekannte Zeitzone.')
+        return value
+
+    def validate_status(self, value):
+        # Entwürfe entstehen nur über reisen/drafts/ – eine Reise mit Zeitraum wird nie wieder zum Entwurf
+        if value == Trip.Status.DRAFT:
+            raise serializers.ValidationError('Eine Reise mit Zeitraum kann kein Entwurf sein.')
         return value
 
     def validate_budget_amount(self, value):
@@ -593,3 +602,57 @@ class TripSettlementSerializer(TripScopedSerializer):
             if trip is not None and user is not None and not _travels_with(trip, user):
                 raise serializers.ValidationError({field: 'Diese Person reist nicht mit.'})
         return attrs
+
+
+class TripDraftSerializer(serializers.ModelSerializer):
+    """Reise-Entwurf ohne Zeitraum (E5, docs/DECISIONS.md D36): nur Eckdaten, die schon ohne Termin Sinn ergeben.
+    Teilnehmer, Buchungen, Ausgaben, Programm und Listen kommen erst mit „Zeitraum festlegen“."""
+
+    idea_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Trip
+        fields = ['id', 'title', 'destination', 'departure', 'notes', 'travel_type', 'transport_type', 'budget_amount',
+                  'currency', 'idea_count', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'idea_count', 'created_at', 'updated_at']
+
+    def get_idea_count(self, obj) -> int:
+        value = getattr(obj, 'n_ideas', None)
+        return obj.ideas.count() if value is None else value
+
+    def validate_budget_amount(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Das Budget darf nicht negativ sein.')
+        return value
+
+    def validate(self, attrs):
+        if not attrs.get('title', getattr(self.instance, 'title', '')).strip():
+            raise serializers.ValidationError({'title': 'Bitte gib dem Entwurf einen Namen.'})
+        return attrs
+
+    def create(self, validated_data):
+        request = self.context.get('request')
+        if 'currency' not in validated_data and request is not None:
+            validated_data['currency'] = home_currency_for(request.user)
+        return super().create(validated_data)
+
+
+class TripDraftPlanSerializer(serializers.Serializer):
+    """„Zeitraum festlegen“: aus dem Entwurf wird eine Reise – dieselben Regeln wie beim Anlegen einer Reise."""
+
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    timezone = serializers.CharField(required=False, allow_blank=True, max_length=64)
+
+    def validate_timezone(self, value):
+        if value and not timezones.is_valid(value):
+            raise serializers.ValidationError('Unbekannte Zeitzone.')
+        return value
+
+    def validate(self, attrs):
+        if attrs['start_date'] < timezone.localdate():
+            raise serializers.ValidationError({'start_date': 'Der erste Reisetag darf nicht vor heute liegen.'})
+        if attrs['end_date'] < attrs['start_date']:
+            raise serializers.ValidationError({'end_date': 'Das Ende darf nicht vor dem Beginn liegen.'})
+        return attrs
+

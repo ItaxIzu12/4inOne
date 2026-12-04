@@ -43,6 +43,7 @@ urlpatterns = [
     path('api/v1/contacts/', include('core.contact_urls')),
     path('api/v1/invitations/', include(invitation_urlpatterns)),
     path('api/v1/notifications/', include(notification_urlpatterns)),
+    path('api/v1/push/', include('core.push_urls')),
     path('api/v1/organisation/', include('organisation.urls')),
     path('api/v1/reisen/', include('reisen.urls')),
     path('api/v1/connections/', include('connections.urls')),

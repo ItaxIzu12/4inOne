@@ -188,10 +188,11 @@ export function openChecklists(trips: Trip[], focus: Trip | null, today: string)
     .slice(0, 3);
 }
 
-/** Gemerkte Ideen, die noch in keiner Reise stecken – die neuesten zuerst, höchstens drei. */
+/** Eigene gemerkte Ideen, die noch in keiner Reise stecken – die neuesten zuerst, höchstens drei. Im Haushalt geteilte
+ * Ideen anderer (E9) zählen nicht: sie bleiben in „Entdecken“. */
 export function savedIdeas(ideas: TripIdea[]): TripIdea[] {
   return ideas
-    .filter((i) => i.trip === null)
+    .filter((i) => i.trip === null && i.mine !== false)
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '') || b.id - a.id)
     .slice(0, 3);
 }

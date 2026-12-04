@@ -58,6 +58,7 @@ import { DocumentEditor, DocumentEditorRequest } from './shared/document-editor/
 import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/booking-editor';
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripList } from './list/trip-list';
+import { TripDrafts } from './list/trip-drafts';
 import { TravelHome } from './home/travel-home';
 import { TripOfflineSync } from './shared/trip-offline-sync';
 import { TripPacking } from './packing/trip-packing';
@@ -133,6 +134,7 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     AutoLinks,
     ConnectionsSection,
     TripList,
+    TripDrafts,
     TravelHome,
     TripOverview,
     TripItinerary,
@@ -568,6 +570,13 @@ export class Reisen {
           this.detailError.set('Diese Reise konnte nicht geladen werden.');
         },
       });
+  }
+
+  /** Entwurf mit Zeitraum (E5): die neue Reise öffnen, Vorschläge für Packliste und Aufgaben wie bei einer neuen Reise */
+  draftPlanned(trip: Trip): void {
+    this.trips.update((list) => [...list.filter((t) => t.id !== trip.id), trip]);
+    this.openTrip(trip.id);
+    this.setup.open(trip);
   }
 
   openTrip(id: number, tab: TripTab = 'uebersicht'): void {

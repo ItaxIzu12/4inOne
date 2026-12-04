@@ -141,9 +141,11 @@
     }
   </section>
 
+  <app-trip-expense-finance [trip]="trip()" [expenses]="expenses()" />
+
   @if (shared()) {
     <app-trip-split [trip]="trip()" [expenses]="expenses()" [canEdit]="canEdit()" />
   }
 
-  <p class="note"><app-icon name="lock" aria-hidden="true" />Reiseausgaben bleiben bei dieser Reise. Sie erscheinen nicht automatisch in Finanzen – so zählt nichts doppelt.</p>
+  <p class="note"><app-icon name="lock" aria-hidden="true" />Reiseausgaben bleiben bei dieser Reise. In deine Finanzen kommt nur, was du dort selbst übernimmst – jede Ausgabe höchstens einmal.</p>
 }

@@ -1,0 +1,86 @@
+@if (loaded() && (mine().length || loadError())) {
+  <section class="card tef" aria-labelledby="tef-title">
+    <div class="card-head">
+      <h2 id="tef-title" class="card-title"><app-icon name="finance" aria-hidden="true" />In deine Finanzen</h2>
+    </div>
+    @if (loadError()) {
+      <p class="muted">Ob deine Ausgaben schon in Finanzen stehen, konnte nicht geladen werden. <button type="button" class="link" (click)="load()">Erneut versuchen</button></p>
+    } @else {
+      <p class="tef__intro muted">
+        Was du bezahlt hast, kannst du als Ausgabe in Euro übernehmen – oder mit einer Buchung verknüpfen, die schon in Finanzen steht.
+        {{ bookedCount() }} von {{ mine().length }} übernommen.
+      </p>
+      @if (undoError()) {
+        <p class="tef__error" role="alert">{{ undoError() }}</p>
+      }
+      <ul class="tef__list">
+        @for (e of shown(); track e.id) {
+          <li class="tef__row">
+            <span class="exp__title">
+              <b>{{ e.title }}</b>
+              @if (booking(e); as b) {
+                <small class="tef__done"><app-icon name="check" aria-hidden="true" />{{ euro(b.transaction.amount) }} am {{ shortDate(b.transaction.date) }}{{ b.created_here ? '' : ' · verknüpft' }}</small>
+              } @else {
+                <small>{{ original(e) }} · {{ shortDate(e.date) }}</small>
+              }
+            </span>
+            @if (booking(e)) {
+              <button type="button" class="link tef__undo" [disabled]="undoing() === e.id" [attr.aria-label]="'Übernahme von ' + e.title + ' rückgängig machen'" (click)="undo(e)">
+                {{ undoing() === e.id ? 'Wird gelöst …' : 'Rückgängig' }}
+              </button>
+            } @else {
+              <button type="button" class="soft tef__book" [attr.aria-label]="e.title + ' in Finanzen übernehmen'" (click)="start(e)">Übernehmen</button>
+            }
+          </li>
+        }
+      </ul>
+      @if (mine().length > 5) {
+        <button type="button" class="link more" (click)="showAll.set(!showAll())">{{ showAll() ? 'Weniger anzeigen' : 'Alle ' + mine().length + ' anzeigen' }}</button>
+      }
+    }
+  </section>
+}
+
+<app-modal-form
+  icon="finance"
+  [formGroup]="form"
+  title="In Finanzen übernehmen"
+  submitLabel="Als Ausgabe buchen"
+  [open]="!!open()"
+  [saving]="saving()"
+  [error]="error()"
+  (submitted)="confirm()"
+  (closed)="close()"
+>
+  @if (open(); as e) {
+    <p class="tef__lead">„{{ e.title }}“ · {{ original(e) }} · {{ shortDate(e.date) }}</p>
+    @if (detail(); as d) {
+      @if (d.suggestions.length) {
+        <div class="tef__match">
+          <p class="tef__match-title" id="tef-match">Steht das schon in Finanzen?</p>
+          <ul class="tef__suggestions" aria-labelledby="tef-match">
+            @for (tx of d.suggestions; track tx.id) {
+              <li>
+                <span><b>{{ euro(tx.amount) }}</b> · {{ shortDate(tx.date) }}<small>{{ tx.description || tx.category || 'Ohne Beschreibung' }}</small></span>
+                <button type="button" class="soft" [disabled]="saving()" [attr.aria-label]="'Mit Buchung ' + euro(tx.amount) + ' vom ' + shortDate(tx.date) + ' verknüpfen'" (click)="link(e, tx)">Das ist sie</button>
+              </li>
+            }
+          </ul>
+          <p class="muted small">Sonst unten neu buchen.</p>
+        </div>
+      }
+    } @else if (!error()) {
+      <p class="muted" role="status">Wird geladen …</p>
+    }
+    <app-field label="Betrag in Euro" [error]="amountError()" [hint]="sourceNote()">
+      <input id="tef-amount" formControlName="amount" inputmode="decimal" maxlength="10" placeholder="0,00" data-autofocus />
+    </app-field>
+    <app-field label="Datum">
+      <app-date-picker mode="date" formControlName="date" />
+    </app-field>
+    <app-field label="Beschreibung" [optional]="true">
+      <input id="tef-description" formControlName="description" maxlength="255" />
+    </app-field>
+    <p class="muted small">Kategorie „Reisen“, Herkunft „Aus einer Reise“. Nur du siehst die Buchung.</p>
+  }
+</app-modal-form>

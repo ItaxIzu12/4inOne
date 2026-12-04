@@ -4,10 +4,14 @@ Andere Bereiche importieren aus `finanzen` NUR dieses Modul. Alles andere (Model
 darf sich ändern, ohne dass Haushalt, Organisation oder Reisen brechen. Der Architekturtest
 (`core/test_architecture.py`) prüft das.
 
-Heutige Nutzer: Haushalt › Einkauf abschließen (Ausgabe buchen, Kategorie wählen), Haushalt › Lastanzeige (Monat).
+Heutige Nutzer: Haushalt › Einkauf abschließen (Ausgabe buchen, Kategorie wählen), Haushalt › Lastanzeige (Monat),
+Connections › Reiseausgabe in Finanzen übernehmen (E11).
 """
 
-from finanzen.models import Category
-from finanzen.services import PRIVATE_SHOPPING_CATEGORY, book_shopping_expense, month_bounds
+from finanzen.models import Category, Transaction
+from finanzen.services import (
+    PRIVATE_SHOPPING_CATEGORY, TRIP_EXPENSE_CATEGORY, BookingRejected, book_shopping_expense, book_trip_expense, month_bounds,
+)
 
-__all__ = ['Category', 'PRIVATE_SHOPPING_CATEGORY', 'book_shopping_expense', 'month_bounds']
+__all__ = ['BookingRejected', 'Category', 'PRIVATE_SHOPPING_CATEGORY', 'TRIP_EXPENSE_CATEGORY', 'Transaction',
+           'book_shopping_expense', 'book_trip_expense', 'month_bounds']

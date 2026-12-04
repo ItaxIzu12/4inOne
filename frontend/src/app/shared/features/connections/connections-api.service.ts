@@ -73,6 +73,30 @@ export interface ConnectionOption {
   relation_type: string;
 }
 
+/** Reisen V2 E11: eine Buchung in den EIGENEN Finanzen (backend connections/trip_finance.py). */
+export interface FinanceBookingTx {
+  id: number;
+  amount: string;
+  date: string;
+  description: string;
+  category: string;
+}
+export interface TripExpenseBookingState {
+  can_book: boolean;
+  booking: { transaction: FinanceBookingTx; created_here: boolean } | null;
+}
+/** Vorschlag in Euro: EUR = schon Euro, SNAPSHOT = Kurs beim Erfassen, CURRENT = heutiger Kurs, NONE = selbst eintragen */
+export type EuroSource = 'EUR' | 'SNAPSHOT' | 'CURRENT' | 'NONE';
+export interface TripExpenseFinance extends TripExpenseBookingState {
+  expense: number;
+  amount_eur: string | null;
+  amount_source: EuroSource;
+  date: string;
+  description: string;
+  /** Vorhandene eigene Ausgaben, die dieselbe Zahlung sein könnten (gleicher Betrag ±3 %, ±3 Tage) */
+  suggestions: FinanceBookingTx[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ConnectionsApi {
   private readonly http = inject(HttpClient);
@@ -81,6 +105,21 @@ export class ConnectionsApi {
   /** Reisen V2 Stufe 6: nur die EIGENEN, mit der Reise verknüpften Sparziele (backend connections/trip_overview.savings). */
   tripSavings(tripId: number): Observable<TripSavingsGoal[]> {
     return this.http.get<TripSavingsGoal[]>(`${this.base}/reisen/${tripId}/sparziel/`);
+  }
+
+  /** E11: je Ausgabe der Reise, ob ich sie übernehmen darf und ob sie schon in meinen Finanzen steht. */
+  tripFinanceStates(tripId: number): Observable<{ expenses: Record<string, TripExpenseBookingState> }> {
+    return this.http.get<{ expenses: Record<string, TripExpenseBookingState> }>(`${this.base}/reisen/${tripId}/finanzen/`);
+  }
+  tripExpenseFinance(expenseId: number): Observable<TripExpenseFinance> {
+    return this.http.get<TripExpenseFinance>(`${this.base}/reisen/ausgaben/${expenseId}/finanzen/`);
+  }
+  /** Neu buchen ({amount, date, description}) oder mit vorhandener Buchung verknüpfen ({transaction}). */
+  bookTripExpense(expenseId: number, body: { amount: string; date: string; description?: string } | { transaction: number }): Observable<TripExpenseBookingState> {
+    return this.http.post<TripExpenseBookingState>(`${this.base}/reisen/ausgaben/${expenseId}/finanzen/`, body);
+  }
+  unbookTripExpense(expenseId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/reisen/ausgaben/${expenseId}/finanzen/`);
   }
 
   list(type: ConnectionObjectType, id: number): Observable<ConnectionDto[]> {

@@ -31,11 +31,11 @@ from django.db.models import FileField, Q
 from django.utils import timezone
 from django_otp import devices_for_user
 
-from connections.models import AutoLink, AutoLinkEvent, Connection, SuggestionDismissal
+from connections.models import AutoLink, AutoLinkEvent, Connection, SuggestionDismissal, TripExpenseBooking
 from core.households import own_household
 from core.models import (
     BetaFeedback, Contact, ContactInvite, SocialAccount, Household, HouseholdMembership, Invitation, Notification, OnboardingProfile,
-    UserPreference, UserSession,
+    PushDelivery, PushSubscription, UserPreference, UserSession,
 )
 from finanzen.models import (
     Account, Budget, Category, FinanceAttachment, MonthlyBudget, PaymentRule, PeriodBudget, RecurringDeduction, RuleException,
@@ -187,6 +187,8 @@ class _Export:
             'kontakt_einladungen': self.rows(ContactInvite._base_manager.filter(inviter=user)),
             'einladungen': self.rows(Invitation._base_manager.filter(Q(inviter=user) | Q(invitee=user))),
             'benachrichtigungen': self.rows(Notification._base_manager.filter(user=user)),
+            'push_geraete': self.rows(PushSubscription._base_manager.filter(user=user)),
+            'push_verschickt': self.rows(PushDelivery._base_manager.filter(user=user)),
             'sitzungen': self.rows(UserSession._base_manager.filter(user=user)),
             'anmeldungen': self.rows(AccessLog._base_manager.filter(username=user.username)),
             'fehlgeschlagene_anmeldungen': self.rows(AccessFailureLog._base_manager.filter(username=user.username)),
@@ -275,6 +277,7 @@ class _Export:
             'verknuepfungen': self.rows(Connection._base_manager.filter(created_by=user)),
             'automatische_verbindungen': self.rows(AutoLink._base_manager.filter(owner=user)),
             'automatische_verbindungen_verlauf': self.rows(AutoLinkEvent._base_manager.filter(owner=user)),
+            'reiseausgaben_in_finanzen': self.rows(TripExpenseBooking._base_manager.filter(owner=user)),
             'ausgeblendete_vorschlaege': self.rows(SuggestionDismissal._base_manager.filter(user=user)),
         })
 

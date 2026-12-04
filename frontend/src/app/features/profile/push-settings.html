@@ -1,0 +1,60 @@
+<section class="data-export push" aria-labelledby="push-heading">
+  <h2 id="push-heading">Push-Mitteilungen</h2>
+  <p>Erinnerungen aus Reisen direkt aufs Gerät – auch wenn Lumiknot nicht offen ist. Pro Gerät einschalten; die Nachricht nennt nur, was ansteht und wann.</p>
+
+  @switch (availability()) {
+    @case ('checking') {
+      <p role="status">Wird geprüft …</p>
+    }
+    @case ('ios-home') {
+      <p class="push__hint"><app-icon name="info" aria-hidden="true" />Auf iPhone und iPad gehen Mitteilungen nur, wenn Lumiknot auf dem Home-Bildschirm liegt: im Teilen-Menü „Zum Home-Bildschirm“ wählen, dort öffnen und hier einschalten (ab iOS 16.4).</p>
+    }
+    @case ('unsupported') {
+      <p class="push__hint"><app-icon name="info" aria-hidden="true" />In diesem Browser bzw. dieser Ansicht nicht verfügbar. Öffne Lumiknot angemeldet in einem aktuellen Browser (Chrome, Edge, Firefox, Safari) über die normale Adresse.</p>
+    }
+    @case ('server-off') {
+      <p class="push__hint"><app-icon name="info" aria-hidden="true" />Auf diesem Server noch nicht eingerichtet.</p>
+    }
+    @default {
+      @if (error()) {
+        <p class="data-export__error" role="alert">{{ error() }}</p>
+      }
+      @if (note()) {
+        <p class="profile-saved" role="status">{{ note() }}</p>
+      }
+      @if (thisDevice()) {
+        <p class="push__state"><app-icon name="check" aria-hidden="true" />Auf diesem Gerät eingeschaltet.</p>
+        <div class="push__actions">
+          <button type="button" class="data-export__button" [disabled]="busy()" (click)="sendTest()">{{ busy() ? 'Bitte warten …' : 'Probe schicken' }}</button>
+          <button type="button" class="data-export__button" [disabled]="busy()" (click)="turnOff()">Hier ausschalten</button>
+        </div>
+      } @else {
+        <button type="button" class="data-export__button" [disabled]="busy() || !publicKey()" [attr.aria-busy]="busy()" (click)="turnOn()">
+          <app-icon name="bell" aria-hidden="true" />{{ busy() ? 'Wird eingeschaltet …' : 'Auf diesem Gerät einschalten' }}
+        </button>
+      }
+
+      <fieldset class="push__topics">
+        <legend>Worüber?</legend>
+        @for (t of topics; track t.key) {
+          <label class="check-row">
+            <input type="checkbox" [checked]="preferences()[t.key]" (change)="toggleTopic(t.key, $any($event.target).checked)" />
+            <span>{{ t.label }}<small>{{ t.hint }}</small></span>
+          </label>
+        }
+      </fieldset>
+
+      @if (devices().length) {
+        <h3 class="push__devices-title">Geräte mit Push</h3>
+        <ul class="push__devices">
+          @for (d of devices(); track d.id) {
+            <li>
+              <span><b>{{ d.label || 'Gerät' }}</b>@if (thisDevice()?.id === d.id) { <em> · dieses Gerät</em> }<small>seit {{ date(d.created_at) }}</small></span>
+              <button type="button" class="link" [attr.aria-label]="(d.label || 'Gerät') + ' entfernen'" (click)="remove(d)">Entfernen</button>
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</section>

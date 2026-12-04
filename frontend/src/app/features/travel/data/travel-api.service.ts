@@ -218,11 +218,36 @@ export interface TripIdea {
   note: string;
   season: string;
   has_image: boolean;
-  /** In diese Reise übernommen */
+  /** In diese Reise übernommen bzw. an diesem Entwurf gemerkt */
   trip: number | null;
   trip_title?: string;
+  /** `trip` ist ein Entwurf ohne Zeitraum (E5) */
+  trip_is_draft?: boolean;
   remove_image?: boolean;
+  /** E9: im aktiven Haushalt zeigen (nur lesen); das Foto nur zusätzlich mit `share_image` */
+  shared_household?: boolean;
+  share_image?: boolean;
+  /** false = von einem Haushaltsmitglied geteilt; dann ohne Reise und nur lesbar */
+  mine?: boolean;
+  owner_name?: string;
   created_at?: string;
+}
+
+/** Reise-Entwurf ohne Zeitraum (Reisen V2 E5, backend reisen/draft_views.py): nur Eckdaten, gehört nur mir. Mit
+ * „Zeitraum festlegen“ (`planDraft`) wird daraus eine Reise mit derselben ID. */
+export interface TripDraft {
+  id: number;
+  title: string;
+  destination: string;
+  departure: string;
+  notes: string;
+  travel_type: Trip['travel_type'];
+  transport_type: Trip['transport_type'];
+  budget_amount: string | null;
+  currency: CurrencyCode;
+  idea_count: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
 /** Flughafen aus der lokalen Liste (backend reisen/airports.py, airportsdata). */
@@ -301,6 +326,20 @@ export class ReisenApi {
   }
   removeTrip(id: number) {
     return this.http.delete<void>(`${this.base}/trips/${id}/`);
+  }
+  /** Entwürfe ohne Zeitraum (E5) – nur die eigenen */
+  drafts() {
+    return this.http.get<TripDraft[]>(`${this.base}/drafts/`);
+  }
+  saveDraft(data: Partial<Omit<TripDraft, 'id' | 'idea_count'>>, id?: number) {
+    return id ? this.http.patch<TripDraft>(`${this.base}/drafts/${id}/`, data) : this.http.post<TripDraft>(`${this.base}/drafts/`, data);
+  }
+  removeDraft(id: number) {
+    return this.http.delete<void>(`${this.base}/drafts/${id}/`);
+  }
+  /** „Zeitraum festlegen“: aus dem Entwurf wird eine Reise (gleiche ID) */
+  planDraft(id: number, data: { start_date: string; end_date: string; timezone?: string }) {
+    return this.http.post<Trip>(`${this.base}/drafts/${id}/plan/`, data);
   }
   /** Reisen desselben Nutzers, deren Zeitraum sich mit dem übergebenen überschneidet (siehe
    * reisen/views.py TripViewSet.overlaps) — rein informativ, blockiert das Speichern nicht. */
@@ -396,6 +435,10 @@ export class ReisenApi {
   }
   removeIdea(id: number) {
     return this.http.delete<void>(`${this.base}/ideas/${id}/`);
+  }
+  /** E9: geteilte Idee als eigene übernehmen (ohne Foto, ohne Reise) */
+  copyIdea(id: number) {
+    return this.http.post<TripIdea>(`${this.base}/ideas/${id}/copy/`, {});
   }
   ideaImage(id: number) {
     return this.http.get(`${this.base}/ideas/${id}/image/`, { responseType: 'blob' });

@@ -1824,3 +1824,28 @@ die das Sparbuch auf das entsprechende Ziel einstellt und fokussiert.
 - **Umbruch bei 320 px**: Bordkarten-Zeilen (`.bp__text small`) und Dokumentnamen/-zeilen dürfen überall umbrechen
   (`overflow-wrap: anywhere`).
 
+
+## Reisen V2 Erweiterungen E5, E8, E9, E11 (03.12.2026, D36)
+
+Keine neuen Tokens, keine neuen Bausteine – nur bestehende Karten, `app-modal-form`, `.check-row`, `.soft`/`.link`.
+
+- **Entwürfe ohne Termin** (`travel/list/trip-drafts`): Abschnitt unter „Meine Reisen“, Karten mit Glühbirnen-Symbol in
+  `--travel-soft`, Titel, Ziel · „Termin offen“ · Ideenzahl, Notiz (2 Zeilen). Knöpfe „Zeitraum festlegen“ (primär) und
+  Stift (44 px). Dialoge: Entwurf (Name Pflicht, Ziel, Budget, Notiz, Löschen) und Zeitraum (Ziel, Beginn/Ende mit
+  `app-date-picker`, Zeitzone).
+- **Entdecken (E5/E9)**: „Als Entwurf merken“ als ruhiger Zweitknopf `.dc-adopt--quiet`; Zeile „Im Entwurf „…““ mit
+  Glühbirne. Geteilte Ideen: Zeile `.dc-card__owner` (Personen-Symbol, `--text-primary`, fett) „Von Max“ bzw. „Im
+  Haushalt geteilt“; fremde Karten haben nur „Zu meinen Ideen“, keinen Stift. Zweiter Segment-Filter „Alle / Von mir /
+  Aus dem Haushalt“ erscheint nur, wenn jemand teilt. Im Dialog zwei `.check-row` („Im Haushalt teilen“, darunter nur
+  dann „Foto mitzeigen“), der Foto-Hinweis wechselt zu „Dein Haushalt sieht es mit.“
+- **Budget › „In deine Finanzen“** (`travel/budget/trip-expense-finance`): Karte nach „Ausgaben“, nur wenn ich etwas
+  bezahlt habe. Zeilen ≥ 56 px: Titel, darunter Betrag · Datum bzw. grün mit Haken „84,50 € am 12.11.2026“ (`--success`),
+  rechts „Übernehmen“ (`.soft`, 44 px) oder „Rückgängig“ (`.link`). Dialog: Hinweis-Zeile, Fläche „Steht das schon in
+  Finanzen?“ (Rand `--border-subtle`, Radius md) mit Vorschlägen und „Das ist sie“, darunter Betrag in Euro (Hinweis zur
+  Kursquelle), Datum, Beschreibung. Hinweis unter dem Budget: „In deine Finanzen kommt nur, was du dort selbst
+  übernimmst – jede Ausgabe höchstens einmal.“
+- **Profil › Push-Mitteilungen** (`profile/push-settings`): gleiche Karte wie „Daten herunterladen“. Zustände: prüfen,
+  nicht verfügbar / iPhone-Hinweis (Info-Symbol), Server ohne Schlüssel, bereit. Bereit: „Auf diesem Gerät
+  einschalten“ (Glocke) bzw. grüne Zeile „Auf diesem Gerät eingeschaltet“ mit „Probe schicken“ und „Hier ausschalten“;
+  `fieldset` „Worüber?“ mit drei `.check-row`; Geräteliste (≥ 44 px, Trennlinie, „Entfernen“ als Link). Meldungen mit
+  `role="status"` bzw. `role="alert"`.

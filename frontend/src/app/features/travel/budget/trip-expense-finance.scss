@@ -1,0 +1,93 @@
+// Reise › Budget › In deine Finanzen (Reisen V2 E11): ruhige Liste der eigenen Ausgaben mit Status.
+:host {
+  display: block;
+}
+.tef__intro {
+  margin: 0 0 6px;
+  font-size: var(--fs-meta);
+}
+.tef__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
+}
+.tef__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--success);
+  font-weight: 600;
+}
+.tef__done app-icon {
+  width: 14px;
+  height: 14px;
+}
+.exp__title small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.tef__book,
+.tef__undo {
+  flex: none;
+  min-height: 44px;
+}
+.tef__error {
+  margin: 0 0 8px;
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.tef__lead {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.tef__match {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle, var(--surface-card));
+}
+.tef__match-title {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+.tef__suggestions {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.tef__suggestions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tef__suggestions span {
+  display: grid;
+  min-width: 0;
+}
+.tef__suggestions small {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tef__suggestions button {
+  flex: none;
+  min-height: 44px;
+}
+.tef__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tef__list li + li {
+  border-top: 1px solid var(--line);
+}

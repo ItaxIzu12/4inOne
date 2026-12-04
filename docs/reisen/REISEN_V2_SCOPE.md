@@ -40,7 +40,7 @@ ohne KI. Was heute funktioniert, bleibt funktionsfähig und erreichbar.
 - KI aller Art (`extract_document`, `suggest_packing`, Smart Scan, Bordkarte Schritt 2), OCR außerhalb des vorhandenen
   Barcode-Lesens
 - Karten, Routen, Wetterdienst, Link-Vorschauen fremder Seiten
-- Web-Push (E8), Ideen teilen (E9), Transaktion aus Reiseausgabe anlegen (E11), Urlaubstage-Konto in Organisation
+- Urlaubstage-Konto in Organisation (Web-Push E8, Ideen teilen E9 und Transaktion aus Reiseausgabe E11 sind seit 03.12.2026 gebaut, D36)
 - Entfernungen, CO₂, Reise-Statistiken
 - Automatische Datenmigration alter Unterkunftsfelder (E4: nur „in Buchung umwandeln“ auf Wunsch)
 
@@ -121,4 +121,4 @@ automatisch übernommen, nur je Reise auf Wunsch „in Buchung umwandeln“; Flu
 (Version `20261103`, MIT, ohne Abhängigkeiten), sonst manuelle Auswahl mit Suche.
 E10 am 01.12.2026 freigegeben (D32): Ausweis-Scans verschlüsselt, 250 MB Speicher je Person – Stufe 4 kann beginnen.
 E6 am 02.12.2026 freigegeben (D33, umgesetzt): fremde Reisewährung zum Richtkurs in Euro (Finanzen V1 nur Euro).
-E5, E8, E9 und E11 am 03.12.2026 nach Empfehlung entschieden (D35): nicht in V2, Reisen immer mit Zeitraum.
+E5, E8, E9 und E11 am 03.12.2026 zuerst als „nicht in V2“ entschieden (D35), am selben Tag auf Wunsch des Nutzers doch gebaut (D36): Entwürfe ohne Datum, Web Push, Ideen im Haushalt teilen, Reiseausgabe in Finanzen übernehmen.

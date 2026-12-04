@@ -395,7 +395,7 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 3.1 und § 4.4, E7 (
   selbst keine hat). Die Bordkarte in Meine Reisen/auf der Startseite liest weiter nur das Reise-Feld (dort sind die
   Buchungen nicht geladen).
 - Buchungsdialog liegt jetzt in `shared/booking-editor/` (gemeinsam für Reise und Flugseite).
-- Nicht gebaut: Passagiere je Flug, Entfernungen/CO₂, Live-Status, Gate-Meldungen, Online-Check-in, Web-Push (E8).
+- Nicht gebaut: Passagiere je Flug, Entfernungen/CO₂, Live-Status, Gate-Meldungen, Online-Check-in. Web-Push (E8) seit 03.12.2026: Check-in offen, Abflug in 3 Stunden, Reisebeginn (D36, Profil › Push-Mitteilungen).
 - Tests: `backend/reisen/test_flights.py` (8), Rechte-Matrix (neue Listen automatisch), `e2e/reisen.spec.ts` (Flüge &
   Bordkarten), Full-Stack unverändert grün.
 
@@ -460,7 +460,7 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
   Meine Reisen · Entdecken · Flüge & Bordkarten · Dokumente & Checklisten.
 - Datenexport: `reisen.json` › `ideen` mit Fotos. Rechte-Matrix: `idea`.
 - Demo: Madeira, Porto, Reichstagskuppel (in Berlin übernommen), Beispiel-Link Lofoten – ohne Fotos.
-- Nicht gebaut: Ideen teilen (E9), Karte, automatische Vorschläge.
+- Ideen im Haushalt teilen (E9, seit 03.12.2026, D36): nur lesen, „Zu meinen Ideen“ kopiert. Nicht gebaut: Karte, automatische Vorschläge.
 - Tests: `backend/reisen/test_ideas.py` (5), `shared/idea-logic.spec.ts`, `e2e/reisen.spec.ts` (Entdecken).
 
 ## Reisebudget in Finanzen bei fremder Währung (E6, 02.12.2026)
@@ -532,3 +532,19 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
   `e2e/reisen-a11y.spec.ts` (5), `e2e-fullstack/reise-offline.spec.ts` (echtes Backend: keine Buchungsnummer auf dem
   Gerät, Löschen beim Abmelden).
 
+
+## Reisen V2 Erweiterungen E5, E8, E9, E11 (03.12.2026, D36, Migrationen `reisen/0020_trip_draft`, `reisen/0021_idea_household_sharing`, `connections/0009_trip_expense_booking`, `core/0024_web_push`)
+
+- **Entwürfe ohne Datum (E5):** unter „Meine Reisen“ › „Entwürfe ohne Termin“ (`list/trip-drafts.*`), aus Entdecken mit
+  „Als Entwurf merken“. Backend `reisen/draft_views.py` (`reisen/drafts/`, `…/plan/`). `Trip.objects` blendet Entwürfe
+  aus, `Trip.with_drafts` sieht sie; Datenbank-Regel `trip_dates_unless_draft`. „Zeitraum festlegen“ = gleiche ID,
+  gemerkte Ideen bleiben verbunden.
+- **Ideen im Haushalt teilen (E9):** Schalter „Im Haushalt teilen“ und „Foto mitzeigen“ im Ideen-Dialog; Filter „Von
+  mir / Aus dem Haushalt“; fremde Ideen nur lesen mit „Zu meinen Ideen“ (`ideas/<id>/copy/`). Reise und Entwurf der
+  anderen bleiben verborgen. Die Übersicht „Gemerkte Ideen“ zeigt nur eigene.
+- **Reiseausgabe in Finanzen übernehmen (E11):** Karte „In deine Finanzen“ unter Budget (`budget/trip-expense-finance.*`),
+  Backend `connections/trip_finance.py` (`connections/reisen/<id>/finanzen/`, `connections/reisen/ausgaben/<id>/finanzen/`).
+  Nur wer bezahlt hat; Vorschläge vorhandener Buchungen; nie doppelt; Rückgängig.
+- **Push-Mitteilungen (E8):** Profil › Push-Mitteilungen (`features/profile/push-settings.*`), Backend `core/webpush.py`,
+  `core/push_views.py` (`push/…`), `reisen/push_reminders.py`, Befehl `send_push_notifications` (Timer `4inone-push`,
+  alle 5 Minuten), `generate_vapid_keys` (einmalig). Braucht Produktionsbuild mit Service Worker und `VAPID_*`.

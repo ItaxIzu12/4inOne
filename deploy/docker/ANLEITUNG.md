@@ -94,7 +94,7 @@ chmod 600 /srv/4inone-data/backup.env
 sudo cp deploy/docker/systemd/4inone-docker@.service deploy/docker/systemd/4inone-docker-*.timer /etc/systemd/system/
 sudo systemd-analyze verify /etc/systemd/system/4inone-docker@.service /etc/systemd/system/4inone-docker-*.timer
 sudo systemctl daemon-reload
-sudo systemctl enable --now 4inone-docker-{backup,cleanup,prune,reminders,calendars}.timer
+sudo systemctl enable --now 4inone-docker-{backup,cleanup,prune,reminders,calendars,push}.timer
 systemctl list-timers | grep 4inone-docker
 sudo systemctl start 4inone-docker@backup.service && journalctl -u 4inone-docker@backup -n 20 --no-pager
 ```

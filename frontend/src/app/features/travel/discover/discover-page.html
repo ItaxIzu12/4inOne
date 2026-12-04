@@ -18,7 +18,13 @@
         <button type="button" class="primary" (click)="load()">Erneut versuchen</button>
       </div>
     } @else {
+      @if (hasShared()) {
+        <app-segmented class="dc-filter" label="Ideen nach Herkunft filtern" [options]="originOptions" [value]="origin()" (valueChange)="origin.set($event)" />
+      }
       <app-segmented class="dc-filter" label="Ideen filtern" [options]="filterOptions" [value]="filter()" (valueChange)="filter.set($event)" />
+      @if (draftError()) {
+        <p class="dc-error" role="alert">{{ draftError() }}</p>
+      }
       @if (adoptNote()) {
         <p class="dc-note" role="status"><app-icon name="check" aria-hidden="true" />{{ adoptNote() }}</p>
       }
@@ -39,6 +45,11 @@
               <div class="dc-card__body">
                 <p class="dc-card__kicker">{{ kindMeta[idea.kind].label }} · {{ categoryLabel(idea) }}</p>
                 <h2 class="dc-card__title">{{ idea.title }}</h2>
+                @if (idea.mine === false) {
+                  <p class="dc-card__owner"><app-icon name="people" aria-hidden="true" />Von {{ idea.owner_name || 'jemandem aus dem Haushalt' }}</p>
+                } @else if (idea.shared_household) {
+                  <p class="dc-card__owner"><app-icon name="people" aria-hidden="true" />Im Haushalt geteilt</p>
+                }
                 @if (idea.place || idea.country) {
                   <p class="dc-card__meta"><app-icon name="map-pin" aria-hidden="true" />{{ where(idea) }}</p>
                 }
@@ -52,13 +63,20 @@
                   <a class="dc-card__link" [href]="idea.url" target="_blank" rel="noopener noreferrer nofollow"><app-icon name="external" aria-hidden="true" />{{ host(idea.url) }}</a>
                 }
                 @if (idea.trip_title) {
-                  <p class="dc-card__trip"><app-icon name="travel" aria-hidden="true" />In Reise „{{ idea.trip_title }}“</p>
+                  <p class="dc-card__trip"><app-icon [name]="idea.trip_is_draft ? 'bulb' : 'travel'" aria-hidden="true" />{{ idea.trip_is_draft ? 'Im Entwurf' : 'In Reise' }} „{{ idea.trip_title }}“</p>
                 }
                 <div class="dc-card__actions">
+                  @if (idea.mine === false) {
+                    <button type="button" class="dc-adopt" [disabled]="copying() === idea.id" (click)="copyIdea(idea)">{{ copying() === idea.id ? 'Wird übernommen …' : 'Zu meinen Ideen' }}</button>
+                  } @else {
                   @if (idea.kind === 'DESTINATION' || editableTrips().length) {
                     <button type="button" class="dc-adopt" (click)="adopt(idea)">{{ idea.kind === 'DESTINATION' ? 'Reise daraus planen' : 'In Reise übernehmen' }}</button>
                   }
+                  @if (idea.kind === 'DESTINATION' && !idea.trip) {
+                    <button type="button" class="dc-adopt dc-adopt--quiet" [disabled]="drafting() === idea.id" (click)="keepAsDraft(idea)">{{ drafting() === idea.id ? 'Wird gemerkt …' : 'Als Entwurf merken' }}</button>
+                  }
                   <button type="button" class="dc-edit" [attr.aria-label]="idea.title + ' bearbeiten'" (click)="openEditor(idea)"><app-icon name="edit" /></button>
+                  }
                 </div>
               </div>
             </li>
@@ -140,8 +158,18 @@
       <input type="file" accept="image/jpeg,image/png,image/webp" (change)="pickPhoto($event)" />
       <app-icon name="image" aria-hidden="true" />Foto wählen
     </label>
-    <p class="muted small">Nur du siehst es. Standort und Kameradaten werden entfernt.</p>
+    <p class="muted small">{{ form.controls.shared_household.value && form.controls.share_image.value ? 'Dein Haushalt sieht es mit.' : 'Nur du siehst es.' }} Standort und Kameradaten werden entfernt.</p>
   </div>
+  <label class="check-row">
+    <input type="checkbox" formControlName="shared_household" />
+    <span>Im Haushalt teilen<small>Alle in deinem aktuellen Haushalt sehen die Idee und können sie zu ihren übernehmen, aber nicht ändern. In welche Reise sie gehört, bleibt deins.</small></span>
+  </label>
+  @if (form.controls.shared_household.value) {
+    <label class="check-row">
+      <input type="checkbox" formControlName="share_image" />
+      <span>Foto mitzeigen<small>Ohne Haken bleibt dein Foto privat.</small></span>
+    </label>
+  }
 </app-modal-form>
 
 <app-modal-form

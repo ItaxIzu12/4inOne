@@ -17,6 +17,8 @@ from connections.views import (
     SuggestionAcceptView,
     SuggestionDismissView,
     SuggestionListView,
+    TripExpenseFinanceView,
+    TripFinanceStatesView,
     TripRemindersView,
     TripSavingsView,
 )
@@ -36,6 +38,8 @@ urlpatterns = [
     path('suggestions/dismiss/', SuggestionDismissView.as_view(), name='connection-suggestions-dismiss'),
     path('reisen/<int:trip_id>/erinnerungen/', TripRemindersView.as_view(), name='trip-reminders'),
     path('reisen/<int:trip_id>/sparziel/', TripSavingsView.as_view(), name='trip-savings'),
+    path('reisen/<int:trip_id>/finanzen/', TripFinanceStatesView.as_view(), name='trip-finance-states'),
+    path('reisen/ausgaben/<int:expense_id>/finanzen/', TripExpenseFinanceView.as_view(), name='trip-expense-finance'),
     # Connection Engine V2: abgeleitete Verbindungen (connections/auto_links.py)
     path('auto/', AutoLinkListCreateView.as_view(), name='auto-links'),
     path('auto/calendar/', AutoCalendarView.as_view(), name='auto-links-calendar'),

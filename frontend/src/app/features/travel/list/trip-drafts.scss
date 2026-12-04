@@ -1,0 +1,132 @@
+// Meine Reisen › Entwürfe ohne Termin (Reisen V2 E5): ruhige Zeilenkarten, Glühbirne als Zeichen „noch Idee“.
+.td {
+  margin-top: 28px;
+}
+.td__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.td__head .group__title {
+  margin: 0;
+}
+.td__note {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.td__note app-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--success, currentColor);
+}
+.td__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.td__card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+.td__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--travel-soft);
+  color: var(--text-link-hover);
+}
+.td__icon app-icon {
+  width: 20px;
+  height: 20px;
+}
+.td__main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.td__name {
+  margin: 0;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+.td__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.td__notes {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+.td__actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.td__edit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.td__edit:hover {
+  background: var(--surface-hover);
+}
+.td__edit app-icon {
+  width: 18px;
+  height: 18px;
+}
+.td__empty {
+  margin: 0;
+}
+.td__intro {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .td__card {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .td__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .td__actions .primary {
+    flex: 1;
+  }
+}
+@media (max-width: 420px) {
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+}

@@ -289,6 +289,29 @@ def create_connection(
     return present(connection, {(source_type, source_id): source, (target_type, target_id): target}, True)
 
 
+def ensure_automated_connection(user, type_a: str, id_a: int, type_b: str, id_b: int, relation_type: str) -> None:
+    """Verbindung, die ein Ablauf selbst anlegt (Reisen V2 E11: Reiseausgabe → Buchung). Gleiche Paar- und
+    Sichtbarkeitsregeln wie create_connection, aber idempotent und ohne das Limit für Verknüpfungen von Hand – eine
+    lange Reise kann mehr als 50 übernommene Ausgaben haben. Schreibrecht auf beide Seiten wird nicht verlangt: der
+    aufrufende Ablauf hat seine eigene, engere Regel (nur wer bezahlt hat) und bucht nur in die eigenen Finanzen."""
+    pair = canonical_pair(type_a, type_b)
+    if pair is None or relation_type not in ALLOWED_PAIRS[pair]:
+        raise ConnectionRuleError('Diese beiden Arten lassen sich nicht verknüpfen.')
+    (source_type, source_id), (target_type, target_id) = (
+        ((type_a, id_a), (type_b, id_b)) if pair == (type_a, type_b) else ((type_b, id_b), (type_a, id_a))
+    )
+    if get_visible_object(user, source_type, source_id) is None or get_visible_object(user, target_type, target_id) is None:
+        raise NotFound(OBJECT_NOT_FOUND)
+    try:
+        with transaction.atomic():
+            Connection.objects.get_or_create(
+                source_type=source_type, source_id=source_id, target_type=target_type, target_id=target_id,
+                defaults={'relation_type': relation_type, 'origin': Origin.AUTOMATED, 'created_by': user},
+            )
+    except IntegrityError:  # gleichzeitig angelegt – dann besteht sie schon
+        pass
+
+
 def delete_connection(user, connection_id: int) -> None:
     """Löst nur den Zusammenhang — beide Objekte bleiben unverändert."""
     connection, _ = _visible_connection(user, connection_id)  # 404, wenn nicht beide Seiten sichtbar

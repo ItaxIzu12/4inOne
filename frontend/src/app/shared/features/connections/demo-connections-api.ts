@@ -5,7 +5,8 @@ import { HAUSHALT_DATA_PROVIDER } from '../../../features/household/data/househo
 import { OrganisationApi } from '../../../features/organization/data/organization-api.service';
 import { ReisenApi } from '../../../features/travel/data/travel-api.service';
 import { RelevanceFacts, URGENT_EVERY_DAYS, commonWord, dueDuring, fits } from './connection-relevance';
-import { ConnectedObject, ConnectionDto, ConnectionObjectType, ConnectionOption, LinkSuggestionDto, TripSavingsGoal } from './connections-api.service';
+import { ConnectedObject, ConnectionDto, ConnectionObjectType, ConnectionOption, LinkSuggestionDto, TripExpenseBookingState, TripExpenseFinance, TripSavingsGoal } from './connections-api.service';
+import type { TripExpense } from '../../../features/travel/data/travel-api.service';
 
 /** Erlaubte Paare (Quelle, Ziel, Standardrelation, Bezeichnung) — Spiegel von backend/connections/registry.py
  *  ALLOWED_PAIRS und models.RelationType (geprüft in backend/connections/tests/test_demo_mirror.py). */
@@ -194,6 +195,50 @@ export class DemoConnectionsApi {
   }
 
   /** Reisen V2 Stufe 6: mit der Reise verknüpfte Sparziele, Beträge live aus der Finanzen-Demo. */
+  // ---------- Reisen V2 E11: Reiseausgabe in Finanzen übernehmen – in der Demo nur im Speicher (Sophie = Nutzer 1) ----------
+  private bookings = new Map<number, NonNullable<TripExpenseBookingState['booking']>>();
+  private nextTx = 9000;
+  private demoExpenses(tripId: number): TripExpense[] {
+    return this.sync(this.injector.get(ReisenApi).expenses(tripId), [] as TripExpense[]);
+  }
+  private findExpense(expenseId: number): TripExpense | undefined {
+    const trips = this.sync(this.injector.get(ReisenApi).trips(), []);
+    for (const t of trips) {
+      const e = this.demoExpenses(t.id).find((x) => x.id === expenseId);
+      if (e) return e;
+    }
+    return undefined;
+  }
+  private state(e: TripExpense): TripExpenseBookingState {
+    return { can_book: e.paid_by === 1, booking: this.bookings.get(e.id) ?? null };
+  }
+  tripFinanceStates(tripId: number): Observable<{ expenses: Record<string, TripExpenseBookingState> }> {
+    return of({ expenses: Object.fromEntries(this.demoExpenses(tripId).map((e) => [String(e.id), this.state(e)])) });
+  }
+  tripExpenseFinance(expenseId: number): Observable<TripExpenseFinance> {
+    const e = this.findExpense(expenseId);
+    if (!e) return throwError(() => ({ status: 404 }));
+    const euro = e.currency === 'EUR' ? e.amount : e.home_currency === 'EUR' ? e.amount_home : null;
+    return of({ ...this.state(e), expense: e.id, amount_eur: euro ?? null, amount_source: e.currency === 'EUR' ? 'EUR' : euro ? 'SNAPSHOT' : 'NONE',
+      date: e.date, description: e.title, suggestions: [] });
+  }
+  bookTripExpense(expenseId: number, body: { amount: string; date: string; description?: string } | { transaction: number }): Observable<TripExpenseBookingState> {
+    const e = this.findExpense(expenseId);
+    if (!e) return throwError(() => ({ status: 404 }));
+    if (e.paid_by !== 1) return throwError(() => ({ status: 403, error: { detail: 'Nur wer die Ausgabe bezahlt hat, kann sie in die eigenen Finanzen übernehmen.' } }));
+    if (this.bookings.has(e.id)) return throwError(() => ({ status: 409, error: { detail: 'Diese Ausgabe steht schon in deinen Finanzen.' } }));
+    if (!('amount' in body)) return throwError(() => ({ status: 404 }));
+    const amount = Number(body.amount);
+    if (!(amount > 0) || amount > 999999.99) return throwError(() => ({ status: 400, error: { detail: 'Bitte gib einen Betrag größer als 0 an.' } }));
+    const booking = { transaction: { id: this.nextTx++, amount: amount.toFixed(2), date: body.date, description: body.description || e.title, category: 'Reisen' }, created_here: true };
+    this.bookings.set(e.id, booking);
+    return of({ can_book: true, booking });
+  }
+  unbookTripExpense(expenseId: number): Observable<void> {
+    if (!this.bookings.delete(expenseId)) return throwError(() => ({ status: 404 }));
+    return of(undefined);
+  }
+
   tripSavings(tripId: number): Observable<TripSavingsGoal[]> {
     const ids = this.links
       .filter((l) => (same(l.a, 'TRIP', tripId) && l.b.type === 'SAVINGS_GOAL') || (same(l.b, 'TRIP', tripId) && l.a.type === 'SAVINGS_GOAL'))

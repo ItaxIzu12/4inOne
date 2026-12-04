@@ -807,7 +807,7 @@ test('Entdecken: Ideen filtern, anlegen, als Programmpunkt übernehmen und Reise
   await openDemo(page, '/demo/reisen/entdecken');
   await expect(page.getByRole('heading', { name: 'Entdecken', level: 1 })).toBeVisible();
   const cards = page.locator('.dc-card');
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(5); // vier eigene + „Gardasee“, von Max im Haushalt geteilt (E9)
   await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Natur' }).click();
   await expect(cards).toHaveCount(2);
   await expect(page.locator('.dc-card', { hasText: 'Wanderführer Lofoten' }).getByRole('link')).toHaveAttribute('rel', /noopener/);

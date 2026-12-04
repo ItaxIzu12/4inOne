@@ -467,6 +467,11 @@ BETA_FEEDBACK_RETENTION_DAYS = env.int('BETA_FEEDBACK_RETENTION_DAYS', default=1
 # Standardziel automatisierter Scanner). Pfad kommt aus der Umgebung,
 # siehe config/urls.py.
 ADMIN_URL_PATH = env('ADMIN_URL_PATH', default='django-admin/')
+
+# Web Push (Reisen V2 E8, core/webpush.py): ohne Schlüssel ist Push aus. Schlüssel erzeugen mit
+# `manage.py generate_vapid_keys`; VAPID_SUBJECT ist eine Kontaktadresse für die Push-Dienste (mailto: oder https:).
+VAPID_PRIVATE_KEY = env('VAPID_PRIVATE_KEY', default='')
+VAPID_SUBJECT = env('VAPID_SUBJECT', default='')
 # Django-Admin meldet nur mit Passwort an (kein zweiter Faktor) – deshalb in Produktion standardmäßig AUS
 # (docs/audits/SECURITY_FOUNDATION_AUDIT.md, M1). Für Betrieb und Fehlersuche gibt es das eigene Admin-Panel mit
 # Zwei-Faktor-Pflicht. Nur bei Bedarf kurz ADMIN_ENABLED=True setzen und danach wieder entfernen.

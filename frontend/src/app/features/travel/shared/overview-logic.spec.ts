@@ -93,6 +93,8 @@ describe('Reisen-Übersicht (overview-logic)', () => {
       has_image: false, trip, created_at,
     });
     expect(savedIdeas([idea(1, null, '2027-01-01'), idea(2, 5, '2027-03-01'), idea(3, null, '2027-02-01')]).map((i) => i.id)).toEqual([3, 1]);
+    // E9: von anderen im Haushalt geteilt → nicht in der eigenen Übersicht
+    expect(savedIdeas([{ ...idea(4, null, '2027-04-01'), mine: false }, idea(1, null, '2027-01-01')]).map((i) => i.id)).toEqual([1]);
   });
 
   it('Sparfortschritt getrennt vom Budget, auf 100 % begrenzt', () => {

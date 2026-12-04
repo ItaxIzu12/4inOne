@@ -197,6 +197,52 @@ class TripSavingsView(ConnectionsView):
         return Response(trip_overview.savings(request.user, trip_id))
 
 
+class _TripFinanceView(ConnectionsView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if kwargs.get('expense_id', 0) > MAX_ID:
+            raise services.NotFound()
+
+    def handle_exception(self, exc):
+        from connections.trip_finance import TripFinanceError
+
+        if isinstance(exc, TripFinanceError):
+            return Response({'detail': exc.message}, status=exc.status)
+        return super().handle_exception(exc)
+
+
+class TripFinanceStatesView(_TripFinanceView):
+    """GET /api/v1/connections/reisen/<id>/finanzen/ — je Reiseausgabe: darf ich sie übernehmen, ist sie gebucht (E11)."""
+
+    def get(self, request, trip_id):
+        from connections import trip_finance
+
+        return Response(trip_finance.trip_states(request.user, trip_id))
+
+
+class TripExpenseFinanceView(_TripFinanceView):
+    """/api/v1/connections/reisen/ausgaben/<id>/finanzen/ (E11): GET Vorschlag in Euro und passende vorhandene
+    Buchungen · POST {amount, date[, description]} anlegen oder {transaction} verknüpfen · DELETE rückgängig."""
+
+    def get(self, request, expense_id):
+        from connections import trip_finance
+
+        return Response(trip_finance.expense_state(request.user, expense_id))
+
+    def post(self, request, expense_id):
+        from connections import trip_finance
+
+        body = request.data if isinstance(request.data, dict) else {}
+        state, created = trip_finance.book(request.user, expense_id, body)
+        return Response(state, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    def delete(self, request, expense_id):
+        from connections import trip_finance
+
+        trip_finance.unbook(request.user, expense_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 # --------------------------------------------------------------------------- Connection Engine V2 (abgeleitet)
 
 
