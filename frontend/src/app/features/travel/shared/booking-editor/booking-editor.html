@@ -1,15 +1,32 @@
 <app-modal-form
   [icon]="icon()"
   [formGroup]="form"
-  [title]="title()"
+  [title]="duplicates().length ? 'Buchung schon vorhanden?' : title()"
   [open]="!!request()"
   [saving]="saving()"
-  [error]="error()"
-  [deleteLabel]="editing() ? 'Buchung löschen' : ''"
+  [error]="duplicates().length ? '' : error()"
+  [deleteLabel]="editing() && !duplicates().length ? 'Buchung löschen' : ''"
+  [cancelLabel]="duplicates().length ? 'Daten prüfen' : 'Abbrechen'"
+  [submitLabel]="duplicates().length ? 'Trotzdem speichern' : 'Speichern'"
   (submitted)="save()"
   (closed)="close()"
   (deleted)="remove()"
 >
+  @if (duplicates().length) {
+    <div class="overlap-warning" role="alert">
+      @if (duplicates().length === 1) {
+        <p>In dieser Reise gibt es schon {{ duplicateText(duplicates()[0]) }}.</p>
+      } @else {
+        <p>In dieser Reise gibt es schon:</p>
+        <ul>
+          @for (d of duplicates(); track d.id) {
+            <li>{{ duplicateText(d) }}</li>
+          }
+        </ul>
+      }
+      <p class="small">Das kann gewollt sein – etwa zwei Zimmer oder Hin- und Rückflug am selben Tag.</p>
+    </div>
+  } @else {
   @if (!editing()) {
     <div class="transport-field">
       <span class="baggage-field__label" id="booking-kind-label">Art</span>
@@ -157,4 +174,5 @@
   <app-field label="Notiz" [optional]="true" hint="z. B. Gleis, Sitzplatz, Treffpunkt">
     <input id="booking-note" formControlName="note" maxlength="500" />
   </app-field>
+  }
 </app-modal-form>

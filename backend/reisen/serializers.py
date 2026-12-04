@@ -30,8 +30,8 @@ class TripParticipantSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = TripParticipant
-        fields = ['id', 'trip', 'user', 'display_name', 'is_self', 'role', 'added_at', 'contact_id']
-        read_only_fields = ['id', 'user', 'added_at']
+        fields = ['id', 'trip', 'user', 'display_name', 'is_self', 'role', 'added_at', 'updated_at', 'contact_id']
+        read_only_fields = ['id', 'user', 'added_at', 'updated_at']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -231,8 +231,8 @@ class TripScopedSerializer(serializers.ModelSerializer):
 class PackingItemSerializer(TripScopedSerializer):
     class Meta:
         model = PackingItem
-        fields = ['id', 'trip', 'title', 'is_packed', 'quantity', 'category', 'note', 'packed_at', 'created_at']
-        read_only_fields = ['id', 'packed_at', 'created_at']
+        fields = ['id', 'trip', 'title', 'is_packed', 'quantity', 'category', 'note', 'packed_at', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'packed_at', 'created_at', 'updated_at']
 
     def _stamp(self, validated_data, before: bool):
         # „Erledigt am“ folgt allein dem Häkchen: abhaken setzt den Zeitpunkt, zurücknehmen löscht ihn.
@@ -253,8 +253,8 @@ class TripTaskSerializer(TripScopedSerializer):
 
     class Meta:
         model = TripTask
-        fields = ['id', 'trip', 'title', 'due_date', 'due_time', 'status', 'note', 'assignee', 'assignee_name', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'trip', 'title', 'due_date', 'due_time', 'status', 'note', 'assignee', 'assignee_name', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
         # Zuständig sein kann nur, wer die Reise sieht — die Prüfung gegen genau diese Reise folgt in validate().
         # Unbekannte ID und fremde Person bekommen dieselbe Meldung, damit sich keine Konten erraten lassen.
         extra_kwargs = {'assignee': {'error_messages': {'does_not_exist': 'Diese Person reist nicht mit.'}}}
@@ -291,8 +291,8 @@ class TripEventSerializer(TripScopedSerializer):
     class Meta:
         model = TripEvent
         fields = ['id', 'trip', 'title', 'kind', 'starts_at', 'ends_at', 'location', 'note', 'timezone', 'starts_local',
-                  'ends_local', 'local', 'created_at']
-        read_only_fields = ['id', 'created_at']
+                  'ends_local', 'local', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
         extra_kwargs = {'starts_at': {'required': False}}
 
     def get_local(self, obj) -> dict | None:
@@ -364,10 +364,10 @@ class TripBookingSerializer(TripScopedSerializer):
             'id', 'trip', 'kind', 'title', 'status', 'provider', 'start_date', 'start_time', 'start_tz', 'end_date',
             'end_time', 'end_tz', 'starts_at', 'ends_at', 'from_place', 'to_place', 'address', 'reference',
             'reference_hint', 'has_reference', 'free_cancellation_until', 'cost_amount', 'cost_currency', 'note',
-            'visibility', 'mine', 'created_at', 'airline', 'flight_number', 'terminal', 'gate', 'cabin', 'seat',
+            'visibility', 'mine', 'created_at', 'updated_at', 'airline', 'flight_number', 'terminal', 'gate', 'cabin', 'seat',
             'checkin_opens_at', 'checkin_closes_at', 'checkin_opens_local', 'checkin_closes_local', 'trip_title',
         ]
-        read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'checkin_opens_at', 'checkin_closes_at']
+        read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'updated_at', 'checkin_opens_at', 'checkin_closes_at']
 
     def to_representation(self, obj):
         data = super().to_representation(obj)
@@ -479,7 +479,7 @@ class TripExpenseSerializer(TripScopedSerializer):
         fields = [
             'id', 'trip', 'title', 'amount', 'currency', 'date', 'category', 'note',
             'amount_trip', 'rate_to_trip', 'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
-            'paid_by', 'paid_by_name', 'shared_with', 'created_at',
+            'paid_by', 'paid_by_name', 'shared_with', 'created_at', 'updated_at',
         ]
         extra_kwargs = {
             'paid_by': {'error_messages': {'does_not_exist': 'Diese Person reist nicht mit.'}},
@@ -501,7 +501,7 @@ class TripExpenseSerializer(TripScopedSerializer):
             raise serializers.ValidationError({'shared_with': 'Diese Person reist nicht mit.'})
         return attrs
         read_only_fields = [
-            'id', 'created_at', 'amount_trip', 'rate_to_trip', 'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
+            'id', 'created_at', 'updated_at', 'amount_trip', 'rate_to_trip', 'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
         ]
 
     def validate_amount(self, value):
@@ -556,8 +556,8 @@ class TripExpenseSerializer(TripScopedSerializer):
 class TripBudgetCategorySerializer(TripScopedSerializer):
     class Meta:
         model = TripBudgetCategory
-        fields = ['id', 'trip', 'category', 'planned_amount', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'trip', 'category', 'planned_amount', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
     def validate_planned_amount(self, value):
         if value < 0:
@@ -573,8 +573,8 @@ class TripSettlementSerializer(TripScopedSerializer):
 
     class Meta:
         model = TripSettlement
-        fields = ['id', 'trip', 'from_user', 'from_name', 'to_user', 'to_name', 'amount', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'trip', 'from_user', 'from_name', 'to_user', 'to_name', 'amount', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
         extra_kwargs = {
             'from_user': {'error_messages': {'does_not_exist': 'Diese Person reist nicht mit.'}},
             'to_user': {'error_messages': {'does_not_exist': 'Diese Person reist nicht mit.'}},

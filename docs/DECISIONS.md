@@ -275,3 +275,14 @@ Umgesetzt wurden nur verhaltensgleiche, risikoarme Schritte, ohne Migration und 
   `core/push_delivery.py` statt in `core/push_views.py`.
 - **Kein `reisen/public.py` auf Vorrat:** erst, wenn ein zweiter Bereich außer `connections` Reisen braucht.
 - **Nicht geändert (freigabepflichtig):** Aufteilen von `features/travel/travel.ts` und `reisen/serializers.py`.
+
+## D38 — Reisen: Datenmodell und API-Verträge (04.12.2026)
+
+Die 15 fachlichen Einheiten (Trip bis TravelNote) bilden auf die bestehenden Modelle ab; keine neue Tabelle
+(`docs/travel/TRAVEL_DATA_MODEL.md`). Migration `reisen/0022` ist rein hinzufügend: `updated_at` und
+Datenbank-Regeln nur für das, was die API schon immer garantiert; eine Vorprüfung bricht bei alten Verstößen ab,
+statt Daten umzuschreiben (`docs/travel/TRAVEL_MIGRATION_LOG.md`). Pagination ist optional (`limit`), damit
+bestehende Aufrufer unverändert eine Liste erhalten; Sortierung und Filter sind auf Whitelists begrenzt und
+antworten bei Unbekanntem mit 400 (`docs/travel/TRAVEL_API_REFERENCE.md`). Dubletten bei Buchungen werden nur
+gemeldet, nie blockiert – wie Überschneidungen von Reisen.
+

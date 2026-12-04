@@ -751,30 +751,29 @@ export class Reisen {
   private commitTrip(v: ReturnType<typeof this.tripForm.getRawValue>): void {
     const wasCreate = !this.editTripId();
     this.tripSaving.set(true);
+    const payload: Partial<Trip> = {
+      title: v.title.trim(),
+      destination: v.destination.trim(),
+      departure: v.departure.trim(),
+      start_date: v.start_date,
+      end_date: v.end_date,
+      status: v.status as Trip['status'],
+      travel_type: v.travel_type as Trip['travel_type'],
+      transport_type: v.transport_type as Trip['transport_type'],
+      baggage: v.baggage,
+      climate: v.climate as Trip['climate'],
+      accommodation: v.accommodation.trim(),
+      accommodation_area: v.accommodation_area.trim(),
+      transport_note: v.transport_note.trim(),
+      free_cancellation_until: v.free_cancellation_until || null,
+      timezone: v.timezone,
+      notes: v.notes,
+      // Neue Reise: die Landeswährung, wenn das Ziel eindeutig ein Land nennt („Tokio, Japan“ → JPY).
+      ...(wasCreate ? { currency: currencyForDestination(v.destination)?.code ?? this.homeCurrency() as Trip['currency'] } : {}),
+    };
     this.api
-      .saveTrip(
-        {
-          title: v.title.trim(),
-          destination: v.destination.trim(),
-          departure: v.departure.trim(),
-          start_date: v.start_date,
-          end_date: v.end_date,
-          status: v.status as Trip['status'],
-          travel_type: v.travel_type as Trip['travel_type'],
-          transport_type: v.transport_type as Trip['transport_type'],
-          baggage: v.baggage,
-          climate: v.climate as Trip['climate'],
-          accommodation: v.accommodation.trim(),
-          accommodation_area: v.accommodation_area.trim(),
-          transport_note: v.transport_note.trim(),
-          free_cancellation_until: v.free_cancellation_until || null,
-          timezone: v.timezone,
-          notes: v.notes,
-          // Neue Reise: die Landeswährung, wenn das Ziel eindeutig ein Land nennt („Tokio, Japan“ → JPY).
-          ...(wasCreate ? { currency: currencyForDestination(v.destination)?.code ?? this.homeCurrency() as Trip['currency'] } : {}),
-        },
-        this.editTripId(),
-      )
+      // Neue Reise mit Idempotenz-Schlüssel: ein Doppelklick oder eine Wiederholung nach Verbindungsfehler legt sie nicht doppelt an
+      .saveTrip(payload, this.editTripId(), wasCreate ? this.tripSubmission.for(payload) : undefined)
       .pipe(
         // Verbindungen erst nach der Reise (eine neue Reise braucht zuerst ihre ID)
         switchMap((saved) => {
@@ -796,6 +795,7 @@ export class Reisen {
       .subscribe({
         next: (saved) => {
           this.tripSaving.set(false);
+          this.tripSubmission.reset();
           this.tripEditor.set(false);
           this.tripOverlaps.set([]);
           if (wasCreate) {
@@ -1382,6 +1382,7 @@ export class Reisen {
   }
   /** Dieselbe Absendung (z. B. nach Verbindungsfehler erneut) legt serverseitig keine zweite Ausgabe an. */
   private readonly expenseSubmission = new SubmissionKey();
+  private readonly tripSubmission = new SubmissionKey();
 
   saveExpenseForm(): void {
     if (this.expenseSaving()) return;

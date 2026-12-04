@@ -1,0 +1,124 @@
+# Lumiknot Travel — Datenmodell
+
+Stand 04.12.2026 (Migration `reisen/0022`) · verbindlich. Django-App `reisen`, PostgreSQL in Produktion (SQLite nur
+für lokale Full-Stack-Tests). API dazu: `docs/travel/TRAVEL_API_REFERENCE.md`; Migrationen: `TRAVEL_MIGRATION_LOG.md`;
+Modulgrenzen: `TRAVEL_MODULE_BOUNDARIES.md`.
+
+---
+
+## 1. Logische Entitäten → vorhandene Modelle
+
+Die Architekturnamen sind fachliche Rollen. Es gibt **keine neue Tabelle**: jede Rolle hat ein passendes Modell.
+
+| Logische Entität | Modell (Tabelle) | Begründung |
+|---|---|---|
+| Trip | `Trip` (`reisen_trip`) | Reise mit Zeitraum oder Entwurf (`status=DRAFT`, ohne Daten) |
+| Destination | Felder `Trip.destination`, `Trip.departure`, `Trip.timezone` | ein Ziel je Reise; eigene Tabelle erst bei Rundreisen mit mehreren Etappen (nicht beauftragt) |
+| FlightSegment | `TripBooking` mit `kind=FLIGHT` (Flugfelder `airline`, `flight_number`, `terminal`, `gate`, `cabin`, `seat`, `checkin_*`) | Entscheidung A2: eine Buchungstabelle für alle Arten; ein Segment = eine Buchung |
+| BoardingPass | `BoardingPass` | Code verschlüsselt, gehört genau einer Person |
+| Accommodation | `TripBooking` mit `kind=STAY`; Kurzangabe `Trip.accommodation` | Freitext bleibt lesbar, Umwandlung in Buchung auf Wunsch (E4) |
+| TransportSegment | `TripBooking` mit `kind=TRAIN/CAR_RENTAL/TRANSFER`; Kurzangabe `Trip.transport_type` | wie Flug |
+| Activity | `TripEvent` (Programmpunkt) und `TripBooking` mit `kind=ACTIVITY` (gebuchte Aktivität) | ungebuchte Punkte im Ablauf vs. Buchung mit Anbieter/Nummer |
+| Booking | `TripBooking` | Ortszeit + IANA-Zone, `starts_at`/`ends_at` berechnet (UTC) |
+| TravelDocument | `TravelDocument` | Ausweis/Visum verschlüsselt, Kontingent je Person |
+| Checklist | implizit je Reise: Packliste (`PackingItem`) und Vorbereitung (`TripTask`) | genau eine Liste jeder Art je Reise – eine eigene Listentabelle hätte nur `trip` und `kind` |
+| ChecklistItem | `PackingItem`, `TripTask` | Packstück mit Menge/Kategorie; Aufgabe mit Frist/Zuständigkeit |
+| ChecklistTemplate | `ChecklistTemplate` (Einträge als JSON-Liste, höchstens 300) | Vorlage wird kopiert, nie verknüpft |
+| DiscoveryItem | `TripIdea` | privat oder im aktuellen Haushalt geteilt (E9) |
+| TravelBudget | `Trip.budget_amount` + `Trip.currency`, `TripBudgetCategory`, `TripExpense`, `TripSettlement` | Gesamtbudget, Plan je Kategorie, Ausgaben mit Kurs-Schnappschuss, Ausgleich |
+| TravelNote | `Trip.notes` (für alle Mitreisenden) | „Meine Notiz“ (privat, `TripPersonalNote`) ist spezifiziert, aber nicht gebaut – eigene Funktion mit Oberfläche, Freigabe nötig (§ 9) |
+
+## 2. Gemeinsame Regeln
+
+| Thema | Regel | Wo gesichert |
+|---|---|---|
+| Stabile IDs | `BigAutoField`, nie wiederverwendet; ein Entwurf wird mit derselben ID zur Reise | Django, `draft_views.plan` |
+| Beziehungen | jeder Inhalt hängt an genau einer Reise (`TripScopedModel.trip`, `CASCADE`); Personen-Bezüge `SET_NULL`, damit Inhalte bleiben, wenn jemand geht | `models.py` |
+| Datenisolation | Lesen: Ersteller + Teilnehmer; Schreiben: Ersteller + OWNER/EDITOR; „Nur ich“-Buchungen, Bordkarten, private Dokumente nur für die eigene Person | `reisen/access.py`, `permissions.py`, Views; Tests `core/test_permission_matrix.py`, `reisen/test_api_contract.py` |
+| Zeitstempel | `created_at` (Anlage) und `updated_at` (letzte Änderung) auf allen änderbaren Modellen; `TripParticipant` hat `added_at` + `updated_at` | seit `0022` vollständig |
+| Datum | `DateField` ohne Zeitzone (Reisetage, Fristen, Ausgabedatum) | – |
+| Zeitpunkt | `DateTimeField` in UTC; dazu die Ortszeitzone als IANA-Name (`Europe/Berlin`) | Serializer prüfen gegen `zoneinfo.available_timezones()` (`reisen/timezones.py`) |
+| Geld | `DecimalField(14, 2)`, Kurse `DecimalField(20, 10)`; Übertragung als String | Constraints ≥ 0, Kurse > 0 |
+| Währung | ISO 4217, drei Großbuchstaben; erlaubte Codes aus `core/currencies.py` | API: Auswahlliste; DB: Regex-Constraint (seit `0022`) |
+| Pflicht/optional | Pflichtfelder ohne `blank`; optionale Texte `blank=True, default=''` (nie `NULL` für Text), optionale Zahlen/Daten `null=True` | `models.py` |
+| Dubletten | Unique-Constraints, wo fachlich eindeutig; sonst Hinweis vor dem Speichern (Reise-Überschneidung, Buchungs-Dublette) und Idempotenz-Schlüssel gegen Doppelabsendung | § 6 |
+
+## 3. Trip
+
+| Feld | Typ | Pflicht | Regel |
+|---|---|---|---|
+| `owner` | FK User, `CASCADE` | ja | Ersteller; Konto löschen löscht seine Reisen |
+| `title` | Text 120 | ja | – |
+| `destination`, `departure` | Text 160/120 | Ziel ja (neue Reisen), Abfahrt nein | ältere Reisen ohne Ziel bleiben bearbeitbar |
+| `start_date`, `end_date` | Datum | ja, außer Entwurf | DB: `trip_dates_unless_draft` (Entwurf ⇔ beide leer, sonst beide gesetzt und Ende ≥ Beginn); API: neuer Beginn nicht vor heute |
+| `status` | `PLANNED`, `CONFIRMED`, `DONE`, `CANCELLED`, `DRAFT` | ja | „Unterwegs“ wird aus dem Zeitraum berechnet, nicht gespeichert; `DRAFT` nur über `drafts/` |
+| `timezone` | IANA-Name oder leer | nein | Standard für neue Buchungen/Programmpunkte |
+| `budget_amount`, `currency` | Decimal / ISO | nein / ja | DB: `trip_budget_not_negative`, `trip_currency_iso` |
+| `free_cancellation_until` | Datum | nein | API: nicht nach dem ersten Reisetag, neu nicht vor heute |
+| `travel_type`, `transport_type`, `climate`, `baggage` | Auswahl / Liste | nein | `baggage` höchstens 3 Werte, geordnet |
+| `accommodation`, `accommodation_area`, `transport_note`, `notes` | Text | nein | `notes` bis 5000 Zeichen |
+
+Manager: `Trip.objects` ohne Entwürfe, `Trip.with_drafts` mit. Index `(owner, start_date)`.
+
+## 4. Inhalte einer Reise (`TripScopedModel`: `trip`, `created_at`, `updated_at`)
+
+| Modell | Pflichtfelder | Wichtige Regeln |
+|---|---|---|
+| `PackingItem` | `title`, `category` | `quantity` ≥ 0 (positiv-klein), `packed_at` setzt das Backend; Index `(trip, is_packed)` |
+| `TripTask` | `title`, `status` | `due_time` nur mit `due_date` (API); `assignee` muss mitreisen (API), `SET_NULL` beim Verlassen |
+| `TripEvent` | `title`, `kind`, `starts_at` | DB: `trip_event_end_after_start`; mit Ortszeit braucht es eine Zone (API) |
+| `TripBooking` | `kind`, `start_date`, `starts_at` (berechnet) | DB: `trip_booking_end_after_start`, `trip_booking_cost_not_negative`, `trip_booking_currency_iso`, `trip_booking_cost_has_currency`, `trip_booking_checkin_order`; Pflichtangaben je Art (`BOOKING_REQUIRED`); Buchungsnummer verschlüsselt (`crypto.BOARDING`), sichtbar nur gekürzt |
+| `TripExpense` | `title`, `amount` > 0 (API), `currency`, `date`, `category` | DB: `trip_expense_not_negative`, `trip_expense_currency_iso`, `trip_expense_home_currency_iso`, `trip_expense_rates_positive`, `trip_expense_converted_not_negative`; Originalbetrag/-währung werden nie überschrieben |
+| `TripSettlement` | `from_user`, `to_user`, `amount` | DB: `trip_settlement_positive`, `trip_settlement_two_people`; nur anlegen/löschen |
+| `TripBudgetCategory` | `category`, `planned_amount` | DB: eindeutig je Reise und Kategorie, ≥ 0 |
+
+## 5. Eigene Daten einer Person (`owner`)
+
+| Modell | Regeln |
+|---|---|
+| `TripParticipant` | eindeutig `(trip, user)`; entsteht nur über eine angenommene Einladung; `updated_at` seit `0022` |
+| `BoardingPass` | Code verschlüsselt; unveränderlich (nur importieren/löschen, daher kein `updated_at`); `cleanup_expired` löscht kurz nach der Reise |
+| `TravelDocument` | Kategorie, Titel; Datei optional (PDF/Bild), Ausweis/Visum verschlüsselt und immer privat; `trip` optional (`SET_NULL`); 250 MB und 2000 Dokumente je Person |
+| `ChecklistTemplate` | `kind` (Packliste/Vorbereitung), `title`, `items` (1–300 Einträge); höchstens 100 Vorlagen |
+| `TripIdea` | `kind`, `title`, `category`; Foto optional; `trip` optional (`SET_NULL`); Teilen im Haushalt ausdrücklich je Idee; höchstens 1000 Ideen |
+
+## 6. Dubletten und Idempotenz
+
+| Fall | Sicherung |
+|---|---|
+| doppelte Teilnahme, doppelte Budgetkategorie | Unique-Constraints |
+| Doppelklick/Wiederholung beim Anlegen | `Idempotency-Key` (core/idempotency.py) für Reise, Packstück, Aufgabe, Programmpunkt, Buchung, Ausgabe; die Oberfläche sendet ihn für Reise, Buchung, Ausgabe |
+| Reise im selben Zeitraum | `GET trips/overlaps/` → Hinweis „Trotzdem speichern“ |
+| dieselbe Buchung noch einmal | `GET bookings/duplicates/` → Hinweis „Buchung schon vorhanden?“ (seit 04.12.2026) |
+| Vorschläge/Vorlagen mit vorhandenen Einträgen | Frontend lässt Vorhandenes weg (`trip-suggestions.ts`, `smart-setup.ts`) |
+| Reiseausgabe in Finanzen | `connections.TripExpenseBooking` eindeutig je Person/Ausgabe und je Buchung |
+
+Bewusst **kein** Unique-Constraint auf Titel von Packstücken oder Buchungen: zwei gleiche Einträge können gewollt sein
+(zwei Zimmer, zwei Ladekabel), und vorhandene Daten enthalten solche Fälle.
+
+## 7. Archivieren und Löschen
+
+Die verbindliche Tabelle steht in `docs/travel/TRAVEL_QUALITY_STANDARDS.md` § 3. Kurz: Reisen werden abgesagt
+(`CANCELLED`) oder nach Bestätigung gelöscht (Inhalte mit, `CASCADE`); vergangene Reisen sind das Archiv
+(`?scope=past`, `?year=`); Ideen, Dokumente und Ideen-Kopien hängen mit `SET_NULL` an Reisen und bleiben; Bordkarten
+und Push-Protokolle räumt `cleanup_expired` auf; Konto löschen entfernt alle eigenen Reisedaten.
+
+## 8. Referenzielle Integrität
+
+| Beziehung | `on_delete` | Wirkung |
+|---|---|---|
+| Inhalt → Reise | `CASCADE` | Reise löschen löscht ihre Inhalte |
+| Bordkarte → Reise | `CASCADE` | – |
+| Dokument, Idee → Reise | `SET_NULL` | Dokument/Idee bleibt der Person |
+| Aufgabe → zuständige Person, Ausgabe → Zahler, Buchung → Ersteller | `SET_NULL` | Inhalt bleibt, Bezug fällt weg |
+| Teilnahme, Ausgleich → Person | `CASCADE` | Konto löschen beendet Teilnahmen |
+| `TripExpenseBooking` (connections) → Ausgabe/Buchung | siehe `connections/models.py` | Zuordnung fällt weg, Buchung in Finanzen bleibt |
+
+## 9. Bewusst nicht umgesetzt
+
+| Punkt | Grund |
+|---|---|
+| `TripPersonalNote` („Meine Notiz“) | neue Funktion mit Oberfläche; spezifiziert (`REISEN_PRODUCT_SPECIFICATION.md` § 4.8), braucht Freigabe |
+| eigene Tabellen `Destination`, `FlightSegment`, `Checklist` | kein fachlicher Bedarf (§ 1); würden Daten doppeln |
+| `PackingItem.quantity` ≥ 1 als DB-Regel | die API nimmt bisher 0 an; vorhandene Daten unbekannt – Verhaltensänderung |
+| Zeitzonen-Prüfung in der Datenbank | nicht als Constraint ausdrückbar; die API prüft jede Zone |

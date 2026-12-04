@@ -98,7 +98,7 @@ Freigabestufen nach `AGENTS.md` § 1 und `docs/BRAND_GOVERNANCE.md` § 5.
 
 ## 7. Migrationsbedarf
 
-Heute **keiner** (`makemigrations --check`: No changes detected) [G]. Stufe A kommt ohne Migration aus [A]. Stufe C
+Offen nur `reisen/0022` (04.12.2026, hinzufügend, Vorprüfung – `docs/travel/TRAVEL_MIGRATION_LOG.md` § 2); sonst keiner (`makemigrations --check`: No changes detected) [G]. Stufe A kommt ohne Migration aus [A]. Stufe C
 bräuchte nur zusätzliche Modelle oder Felder. Eine Übernahme der bisherigen Unterkunftsfelder in ein neues Modell wäre
 eine Datenmigration und braucht deine Freigabe (`AGENTS.md` § 2.7).
 
@@ -118,12 +118,13 @@ eine Datenmigration und braucht deine Freigabe (`AGENTS.md` § 2.7).
 | 04.12.2026 | **Qualitäts- und Architekturstandards** | festgelegt, ohne Funktionsänderung: `docs/travel/TRAVEL_ARCHITECTURE_PRINCIPLES.md` (elf Prinzipien, fünf Unterbereiche, Vermeidungen, Freigabepflichten), `docs/travel/TRAVEL_QUALITY_STANDARDS.md` (Marke, Eigenständigkeit, Bildquellen-Register – derzeit keine fremden Bilder –, Datenintegrität mit Lösch-/Archivregeln, sechs UI-Zustände, WCAG 2.2 AA und ältere Nutzer), `docs/travel/TRAVEL_DEFINITION_OF_DONE.md` (Checklisten, Testumfang, Abschlussbericht). |
 | 04.12.2026 | **CI-Korrekturen PR #2** | Push-Limits im `throttle`-Cache statt Redis (CI ohne Redis: 500er), `requests`/`idna` in `requirements.txt` (Full-Stack-Server startete nicht), Wetter-E2E-Test datumsunabhängig (Demo-Reise „Davos“ am 6. Februar). Der Browser-Job war schon auf `main` mit 32 Fehlern rot (vor allem Finanzen, seit PR #1) – nicht Teil von Reisen. |
 | 04.12.2026 | **Domänenarchitektur** | `docs/travel/TRAVEL_DOMAIN_ARCHITECTURE.md` (14 Verantwortlichkeiten → Module, Schichten, Entscheidungen A1–A8, bekannte Schwächen), `docs/travel/TRAVEL_MODULE_BOUNDARIES.md` (Ebenen, erlaubte Importe, interne Schnittstellen, Grenzen nach außen). Umgesetzt, verhaltensgleich: `reisen/access.py` (Sichtbarkeit an einer Stelle statt siebenmal), `reisen/crypto.py` (ein Schlüsselring-Muster statt zwei Kopien; alte Werte lesbar), `reisen/view_mixins.py` (keine View importiert mehr eine andere View-Datei), `core/push_delivery.py` (Zustellung nicht mehr im View-Modul), Frontend-Typ `TripTab` in die Logik-Schicht. Keine Migration. Tests: Backend 1617 ✅ (ohne Redis, +10 neu in `reisen/test_access_crypto.py`), `manage.py check` ✅, `makemigrations --check` ✅, `check:architecture/brand/docs` ✅, Frontend Unit 660 ✅, `ng build` ✅, Reisen-E2E 45/45 ✅, Full-Stack `bordkarte`/`buchungen`/`reise-offline` 3/3 ✅. |
+| 04.12.2026 | **Datenmodell und API-Verträge** | PR #3 (Domänenarchitektur) gemergt. Neu: `docs/travel/TRAVEL_DATA_MODEL.md` (15 fachliche Einheiten → bestehende Modelle, keine neue Tabelle), `docs/travel/TRAVEL_API_REFERENCE.md`, `docs/travel/TRAVEL_MIGRATION_LOG.md`. Migration `reisen/0022` (nur hinzufügend): `updated_at` für alle Reiseinhalte und Teilnahmen, acht Datenbank-Regeln (ISO-Währung, Betrag nur mit Währung, Check-in-Reihenfolge, Kurse > 0) mit Vorprüfung, die ohne Datenänderung abbricht. API: optionale Pagination (`limit`/`offset`), Sortierung mit Whitelist, Filter je Liste mit klaren 400ern, unmögliche Daten nie mehr 500, Idempotenz auch beim Anlegen von Reisen, Packstücken, Aufgaben und Programmpunkten, Dublettenprüfung `bookings/duplicates/` mit Hinweis im Buchungsdialog („Trotzdem speichern“). Ohne neue Parameter unverändert. Tests: Backend 1641 ✅ (+24 in `reisen/test_api_contract.py`, `reisen/test_migration_0022.py`), `manage.py check` ✅, `makemigrations --check` ✅, `check:architecture/brand` ✅, Frontend Unit 660 ✅, `ng build` ✅, Reisen-E2E 52/52 ✅, Full-Stack 17/17 ✅. |
 
 ## 9. Offene Punkte nach Stand 04.12.2026
 
 | # | Punkt | Art |
 |---|---|---|
-| O1 | PR #2 gemergt (04.12.2026); auf dem Server noch `migrate`, optional VAPID-Schlüssel und Timer `4inone-push` | Nutzer |
+| O1 | PR #2 und #3 gemergt (04.12.2026); auf dem Server noch `migrate` (ab dieser Änderung inkl. `reisen/0022`), optional VAPID-Schlüssel und Timer `4inone-push` | Nutzer |
 | O2 | Push auf echten Geräten prüfen (Produktionsbuild, HTTPS; iPhone nur als Home-Bildschirm-App) | Test nach Deploy |
 | O3 | TS6: `travel.ts` weiter aufteilen (Formular-Dialoge in eigene Komponenten, Reise-Zustand in einen Store) – Weg in `docs/travel/TRAVEL_DOMAIN_ARCHITECTURE.md` § 5 | Schuld, Architekturschritt mit Freigabe |
 | O4 | ~~TS10~~ erledigt 04.12.2026: Sichtbarkeit zentral in `reisen/access.py`; `reisen/public.py` bewusst erst, wenn ein zweiter Bereich Reisen braucht (Entscheidung A7) | erledigt |

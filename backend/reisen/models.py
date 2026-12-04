@@ -133,6 +133,8 @@ class Trip(models.Model):
                 condition=models.Q(budget_amount__isnull=True) | models.Q(budget_amount__gte=0),
                 name='trip_budget_not_negative',
             ),
+            # ISO-4217-Code (drei Großbuchstaben); welche Codes erlaubt sind, prüft die API über CURRENCY_CHOICES
+            models.CheckConstraint(condition=models.Q(currency__regex=r'^[A-Z]{3}$'), name='trip_currency_iso'),
         ]
 
     def __str__(self) -> str:
@@ -146,6 +148,8 @@ class TripScopedModel(models.Model):
 
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='%(class)ss')
     created_at = models.DateTimeField(auto_now_add=True)
+    # Seit 04.12.2026 (Migration 0022): jede Änderung nachvollziehbar; ältere Zeilen übernehmen created_at
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         abstract = True
@@ -310,6 +314,16 @@ class TripBooking(TripScopedModel):
             models.CheckConstraint(
                 condition=models.Q(cost_amount__isnull=True) | models.Q(cost_amount__gte=0), name='trip_booking_cost_not_negative'
             ),
+            models.CheckConstraint(condition=models.Q(cost_currency__regex=r'^([A-Z]{3})?$'), name='trip_booking_currency_iso'),
+            # Ein Betrag ohne Währung ist nicht auswertbar (die API verlangt sie seit Stufe 2)
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | ~models.Q(cost_currency=''), name='trip_booking_cost_has_currency'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(checkin_opens_at__isnull=True) | models.Q(checkin_closes_at__isnull=True)
+                | models.Q(checkin_closes_at__gte=models.F('checkin_opens_at')),
+                name='trip_booking_checkin_order',
+            ),
         ]
 
 
@@ -365,7 +379,22 @@ class TripExpense(TripScopedModel):
     class Meta:
         ordering = ['date', 'id']
         indexes = [models.Index(fields=['trip', 'date'])]
-        constraints = [models.CheckConstraint(condition=models.Q(amount__gte=0), name='trip_expense_not_negative')]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gte=0), name='trip_expense_not_negative'),
+            models.CheckConstraint(condition=models.Q(currency__regex=r'^[A-Z]{3}$'), name='trip_expense_currency_iso'),
+            models.CheckConstraint(condition=models.Q(home_currency__regex=r'^([A-Z]{3})?$'), name='trip_expense_home_currency_iso'),
+            # Umrechnungs-Schnappschuss: Kurse positiv, umgerechnete Beträge nie negativ (reisen/expense_fx.py)
+            models.CheckConstraint(
+                condition=(models.Q(rate_to_trip__isnull=True) | models.Q(rate_to_trip__gt=0))
+                & (models.Q(rate_to_home__isnull=True) | models.Q(rate_to_home__gt=0)),
+                name='trip_expense_rates_positive',
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(amount_trip__isnull=True) | models.Q(amount_trip__gte=0))
+                & (models.Q(amount_home__isnull=True) | models.Q(amount_home__gte=0)),
+                name='trip_expense_converted_not_negative',
+            ),
+        ]
 
 
 class TripSettlement(TripScopedModel):
@@ -428,6 +457,7 @@ class TripParticipant(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_participations')
     role = models.CharField(max_length=6, choices=Role.choices, default=Role.VIEWER)
     added_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)  # Rollenwechsel nachvollziehbar (seit 04.12.2026)
 
     class Meta:
         ordering = ['added_at', 'id']
