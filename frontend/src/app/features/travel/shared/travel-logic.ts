@@ -4,6 +4,7 @@ import { formatAmount } from '../../../shared/ui/currency/currencies';
 import { BookingMoment, bookingMoments } from './booking-logic';
 import { dayDiff, deviceZone, zonedClock } from './trip-time';
 import { parseMoneyInput } from '../../../shared/ui/currency/money-input';
+import { TripLifecycle, tripLifecycle } from './trip-lifecycle';
 
 // ---------- Status ----------
 export const STATUS_ORDER: TripStatus[] = ['PLANNED', 'CONFIRMED', 'DONE', 'CANCELLED'];
@@ -83,10 +84,10 @@ function rangeWith(trip: Pick<Trip, 'start_date' | 'end_date'>, months: string[]
 export type TripTab = 'uebersicht' | 'ablauf' | 'buchungen' | 'planung' | 'packliste' | 'budget' | 'dokumente';
 
 export type TripPhase = 'upcoming' | 'ongoing' | 'past' | 'cancelled';
-export function tripPhase(trip: Pick<Trip, 'start_date' | 'end_date' | 'status'>, today: string): TripPhase {
-  if (trip.status === 'CANCELLED') return 'cancelled';
-  if (trip.end_date < today) return 'past';
-  return trip.start_date <= today ? 'ongoing' : 'upcoming';
+const PHASE: Record<TripLifecycle, TripPhase> = { draft: 'upcoming', planned: 'upcoming', ongoing: 'ongoing', completed: 'past', cancelled: 'cancelled' };
+/** Kurzform des Lebenszyklus (shared/trip-lifecycle.ts) für Listen und Bordkarte: vorzeitig abgeschlossen = vorbei. */
+export function tripPhase(trip: Pick<Trip, 'start_date' | 'end_date' | 'status'> & { timezone?: string }, today: string): TripPhase {
+  return PHASE[tripLifecycle(trip, today)];
 }
 /** „In 37 Tagen“, „Morgen“, „Heute geht's los“, „Unterwegs · Tag 2 von 4“, „Vorbei“, „Abgesagt“. */
 export function whenText(trip: Pick<Trip, 'start_date' | 'end_date' | 'status'>, today: string): string {

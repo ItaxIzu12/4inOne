@@ -3,6 +3,7 @@ import { TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.
 import { bookingTitle } from './booking-logic';
 import { documentLabel, validity } from './document-logic';
 import { CANCELLATION_SOON_DAYS, cancellationInfo, daysUntil, tripPhase } from './travel-logic';
+import { isOpenTrip } from './trip-lifecycle';
 import type { TripTab } from './travel-logic';
 
 export type { TripTab };
@@ -15,7 +16,7 @@ export type { TripTab };
 /** Die Reise, um die sich die Übersicht dreht: die laufende (früheste Rückkehr zuerst), sonst die nächste. Abgesagte und
  * abgeschlossene Reisen nie. */
 export function focusTrip(trips: Trip[], today: string): Trip | null {
-  const active = trips.filter((t) => t.status !== 'CANCELLED' && t.status !== 'DONE');
+  const active = trips.filter((t) => isOpenTrip(t, today));
   const ongoing = active
     .filter((t) => tripPhase(t, today) === 'ongoing')
     .sort((a, b) => a.end_date.localeCompare(b.end_date) || a.id - b.id);
@@ -28,7 +29,7 @@ export function focusTrip(trips: Trip[], today: string): Trip | null {
 /** Kommende und laufende Reisen (ohne Abgesagte), früheste zuerst. */
 export function upcomingTrips(trips: Trip[], today: string): Trip[] {
   return trips
-    .filter((t) => t.status !== 'CANCELLED' && t.status !== 'DONE' && t.end_date >= today)
+    .filter((t) => isOpenTrip(t, today))
     .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.id - b.id);
 }
 

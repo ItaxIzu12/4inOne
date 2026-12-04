@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
-import { computeBalances } from '../shared/travel-logic';
+import { computeBalances, localDay } from '../shared/travel-logic';
+import { TRANSITION_MESSAGES, transitionError, tripDays } from '../shared/trip-lifecycle';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
 import { DEMO_RATES } from '../../../core/fx/fx.service';
 import { HomeCurrency } from '../../../core/fx/home-currency';
@@ -295,6 +296,10 @@ export class DemoReisenApi {
       if (index === -1) return throwError(() => ({ status: 404 }));
       const updated = { ...this.tripList[index], ...data, updated_at: new Date().toISOString() };
       if (!updated.start_date || !updated.end_date) return throwError(() => ({ status: 400 }));
+      // Wie reisen/lifecycle.py: Statuswechsel und Zeitraum gemeinsam prüfen
+      const today = localDay(new Date());
+      const blocked = transitionError(this.tripList[index].status, updated.status, updated.start_date, updated.end_date, tripDays(updated.timezone, today));
+      if (blocked) return throwError(() => ({ status: 400, error: { status: [TRANSITION_MESSAGES[blocked]] } }));
       const currencyChanged = updated.currency !== this.tripList[index].currency;
       this.tripList[index] = updated;
       // Wie reisen/expense_fx.py: neue Reisewährung → Werte in Reisewährung neu, Originale/Heimatwerte bleiben.

@@ -2,8 +2,9 @@ import { BoardingPass } from '../shared/boarding-logic';
 import { Component, computed, input, output } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { ConnectionsSection } from '../../../shared/features/connections/connections-section';
-import { Trip, TripBooking, TripTask } from '../data/travel-api.service';
-import { TRANSPORT_LABELS, cancellationInfo, dueLabel, filterTasks, formatMoney, initials, localDay, nights, peopleLabel, percent, transportIcon, tripDays, tripPhase, urgentTasks } from '../shared/travel-logic';
+import { Trip, TripBooking, TripEvent, TripStatus, TripTask } from '../data/travel-api.service';
+import { TRANSPORT_LABELS, cancellationInfo, dueLabel, filterTasks, formatMoney, initials, localDay, nights, peopleLabel, percent, transportIcon, itinerary, tripDays, tripPhase, urgentTasks } from '../shared/travel-logic';
+import { lifecycleAction, tripLifecycle } from '../shared/trip-lifecycle';
 import { TripPass } from '../shared/trip-pass';
 import { BoardingPasses } from '../shared/boarding/boarding-passes';
 
@@ -47,6 +48,33 @@ export class TripOverview {
   readonly transportLabels = TRANSPORT_LABELS;
   protected readonly initials = initials;
   readonly phase = computed(() => tripPhase(this.trip(), this.today));
+  /** Lebenszyklus (shared/trip-lifecycle.ts) bestimmt, was vorn steht: vor der Reise Vorbereitung, Budget und
+   * Buchungen; unterwegs Heute, Unterkunft und Bordkarten; danach Rückblick mit tatsächlichen Ausgaben. */
+  readonly lifecycle = computed(() => tripLifecycle(this.trip(), this.today));
+  readonly isPlanned = computed(() => this.lifecycle() === 'planned');
+  readonly isOngoing = computed(() => this.lifecycle() === 'ongoing');
+  readonly isFinished = computed(() => this.lifecycle() === 'completed' || this.lifecycle() === 'cancelled');
+  /** Beenden, Abschluss zurücknehmen oder wieder aufnehmen – nur wer die Reise verwaltet. */
+  readonly action = computed(() => (this.canEdit() && this.trip().my_role === 'OWNER' ? lifecycleAction(this.trip(), this.today) : null));
+  readonly changeStatus = output<TripStatus>();
+  readonly events = input<TripEvent[]>([]);
+  /** Unterwegs: was heute ansteht (Programm und Buchungen, in Ortszeit). */
+  readonly todayEntries = computed(() =>
+    itinerary(this.trip(), this.events(), this.today, this.bookings()).find((d) => d.today)?.entries ?? [],
+  );
+  /** Unterwegs: die Unterkunft von heute Nacht – gebucht oder als Freitext an der Reise. */
+  readonly tonightStay = computed(() => {
+    const stay = this.bookings().find(
+      (b) => b.kind === 'STAY' && b.status !== 'CANCELLED' && b.start_date <= this.today && (b.end_date ?? b.start_date) > this.today,
+    );
+    if (stay) return [stay.title, stay.address].filter((v) => v?.trim()).join(' · ');
+    const t = this.trip();
+    return t.accommodation ? [t.accommodation, t.accommodation_area].filter(Boolean).join(' · ') : '';
+  });
+  readonly daysText = computed(() => {
+    const days = tripDays(this.trip());
+    return days === 1 ? '1 Tag' : `${days} Tage`;
+  });
   readonly length = computed(() => {
     const days = tripDays(this.trip());
     const n = nights(this.trip());

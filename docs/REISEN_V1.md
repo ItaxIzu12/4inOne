@@ -557,3 +557,11 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
   (gleiche Flugnummer, sonst gleicher Titel oder Anbieter). „Daten prüfen“ führt zurück, „Trotzdem speichern“ legt an.
 - Neu für die API: `updated_at`, optionale Pagination, Sortierung und Filter mit klaren Fehlern, Idempotenz beim
   Anlegen von Reisen. Bestehende Aufrufe antworten unverändert.
+
+## Lebenszyklus (04.12.2026, D39, keine Migration)
+
+- Verbindlich: `docs/travel/TRAVEL_LIFECYCLE_SYSTEM.md`, `docs/travel/TRAVEL_STATUS_TRANSITIONS.md`.
+- Für Nutzer: Unterwegs zeigt die Übersicht „Heute unterwegs“ (Programm, Buchungen, Unterkunft) und die Bordkarten
+  oben, dazu „Reise beenden“. Danach steht ein Rückblick mit tatsächlichen Ausgaben und der Notiz da. Abgesagte
+  Reisen lassen sich wieder aufnehmen, solange sie nicht vorbei sind. Der Status-Dialog bietet nur Mögliches an.
+- Erinnerungen und „Heute“ melden nichts mehr zu abgeschlossenen oder abgesagten Reisen.

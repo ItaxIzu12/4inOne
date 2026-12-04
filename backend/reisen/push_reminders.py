@@ -24,6 +24,7 @@ from core import webpush
 from core.models import PushDelivery, PushSubscription, UserPreference
 from core.push_delivery import deliver
 
+from . import lifecycle
 from .booking_moments import route
 from .models import Trip, TripBooking, TripParticipant
 
@@ -63,7 +64,7 @@ def _trip_url(trip_id: int, tab: str = '') -> str:
 def _bookings():
     return (
         TripBooking.objects.exclude(status=TripBooking.Status.CANCELLED)
-        .exclude(trip__status__in=[Trip.Status.CANCELLED, Trip.Status.DRAFT])
+        .filter(trip__status__in=lifecycle.REMINDER_STATUSES)
         .select_related('trip')
     )
 
@@ -93,7 +94,7 @@ def due_reminders(now: datetime) -> list[Reminder]:
     home = _zone('')
     local_now, local_since = now.astimezone(home), since.astimezone(home)
     days = {local_since.date() + timedelta(days=1), local_now.date() + timedelta(days=1)}
-    trips = Trip.objects.filter(start_date__in=days).exclude(status__in=[Trip.Status.CANCELLED, Trip.Status.DRAFT])
+    trips = Trip.objects.filter(start_date__in=days, status__in=lifecycle.REMINDER_STATUSES)
     for trip in trips:
         due = datetime.combine(trip.start_date - timedelta(days=1), TRIP_START_HOUR, tzinfo=home)
         if since < due <= now:

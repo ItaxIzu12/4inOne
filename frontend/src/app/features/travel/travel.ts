@@ -44,6 +44,7 @@ import {
   TripEventKind,
   TripExpense,
   TripParticipant,
+  TripStatus,
   TripTask,
 } from './data/travel-api.service';
 import { guessClimate } from './shared/trip-suggestions';
@@ -51,6 +52,7 @@ import { SmartSetup, SuggestionScope } from './shared/smart-setup';
 import { ParticipantsEditor } from './shared/participants-editor';
 import { TravelEditorialTheme } from './shared/travel-editorial-theme';
 import { timezoneOptions } from './shared/trip-time';
+import { allowedStatuses } from './shared/trip-lifecycle';
 import { TripBookings } from './bookings/trip-bookings';
 import { TravelSubnav } from './shared/travel-subnav';
 import { TripDocuments } from './documents/trip-documents';
@@ -198,7 +200,12 @@ export class Reisen {
   });
   readonly isOwner = computed(() => this.selectedTrip()?.my_role === 'OWNER');
 
-  readonly statusOptions: SelectOption[] = STATUS_ORDER.map((value) => ({ value, label: STATUS_LABELS[value] }));
+  /** Nur Status, die jetzt fachlich möglich sind (shared/trip-lifecycle.ts) – der aktuelle steht vorn. */
+  readonly statusOptions = computed<SelectOption[]>(() => {
+    const trip = this.trips().find((t) => t.id === this.editTripId()) ?? null;
+    const allowed = allowedStatuses(trip, this.tripToday());
+    return STATUS_ORDER.filter((s) => allowed.includes(s)).map((value) => ({ value, label: STATUS_LABELS[value] }));
+  });
   // Optional und nur Grundlage für die Vorschläge (trip-suggestions.ts) — Listen in shared/trip-options.ts.
   readonly travelTypeOptions = TRAVEL_TYPE_OPTIONS;
   readonly transportTypeOptions = TRANSPORT_TYPE_OPTIONS;
@@ -815,6 +822,21 @@ export class Reisen {
           this.tripSaving.set(false);
           this.tripOverlaps.set([]);
           this.tripFormError.set('Die Reise konnte nicht gespeichert werden. Bitte prüfe deine Angaben und versuche es erneut.');
+        },
+      });
+  }
+  /** Lebenszyklus-Aktion aus der Übersicht (Reise beenden, Abschluss zurücknehmen, wieder aufnehmen). Das Backend
+   * prüft den Übergang (reisen/lifecycle.py); seine Meldung erscheint unverändert. */
+  changeTripStatus(trip: Trip, status: TripStatus): void {
+    this.actionError.set('');
+    this.api
+      .saveTrip({ status }, trip.id)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (saved) => this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t))),
+        error: (err: { error?: { status?: string[] | string } }) => {
+          const msg = err?.error?.status;
+          this.actionError.set((Array.isArray(msg) ? msg[0] : msg) || 'Der Status konnte nicht geändert werden. Bitte versuche es erneut.');
         },
       });
   }

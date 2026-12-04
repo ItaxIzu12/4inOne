@@ -27,6 +27,7 @@ from finanzen.services import month_bounds
 from haushalt import services as haushalt_services
 from haushalt.models import ShoppingItem, Task as HouseholdTask
 from organisation.views import today_data
+from reisen.lifecycle import reminder_trips
 from reisen.models import Trip, TripEvent, TripTask
 
 DEADLINE_DAYS = 14
@@ -82,7 +83,9 @@ def _haushalt(user, today):
 
 
 def _reisen(user, today, tz):
-    trips = KINDS[ObjectType.TRIP].visible(user).exclude(status__in=(Trip.Status.CANCELLED, Trip.Status.DONE))
+    # Nur Reisen, die noch nicht storniert oder abgeschlossen sind – auch nicht per Kalender (reisen/lifecycle.py): eine
+    # vergangene Reise meldet keine überfälligen Vorbereitungsaufgaben mehr
+    trips = reminder_trips(KINDS[ObjectType.TRIP].visible(user), today)
     current = trips.filter(start_date__lte=today, end_date__gte=today).order_by('start_date', 'id').first()
     upcoming = (
         trips.filter(start_date__gt=today, start_date__lte=today + timedelta(days=TRIP_LEAD_DAYS))

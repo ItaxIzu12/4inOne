@@ -45,6 +45,11 @@ export interface Trip {
   timezone?: string;
   created_at: string;
   updated_at: string;
+  /** Lebenszyklus vom Backend (reisen/lifecycle.py), nur lesbar; das Frontend rechnet sonst selbst
+   * (shared/trip-lifecycle.ts). */
+  lifecycle?: 'draft' | 'planned' | 'ongoing' | 'completed' | 'cancelled';
+  lifecycle_manual?: boolean;
+  allowed_statuses?: TripStatus[];
   packing_total: number;
   packing_packed: number;
   tasks_open: number;

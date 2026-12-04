@@ -124,6 +124,8 @@
               (openTab)="selectTab($event)"
               (editTrip)="openTripEditor(trip)"
               (suggestFlight)="bookingRequest.set({ kind: 'FLIGHT', prefill: $event })"
+              [events]="events()"
+              (changeStatus)="changeTripStatus(trip, $event)"
             />
           }
           @case ('ablauf') {
@@ -277,7 +279,7 @@
     </div>
     @if (editTripId()) {
       <app-field label="Status">
-        <app-select formControlName="status" [options]="statusOptions" />
+        <app-select formControlName="status" [options]="statusOptions()" />
       </app-field>
     }
 

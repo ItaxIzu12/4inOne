@@ -661,7 +661,7 @@ def household_absences(user, today: date | None = None) -> list[dict]:
     Reisetitel, kein Ziel, keine Mitreisenden. Bei jedem Lesen neu geprüft: Mitgliedschaft, Zugriff auf die Reise,
     nicht abgesagt; wer den Haushalt verlässt, verschwindet sofort."""
     from core.models import HouseholdMembership
-    from reisen.models import Trip
+    from reisen.lifecycle import OPEN_STATUSES
 
     household = _household_of(user)
     if household is None:
@@ -677,7 +677,7 @@ def household_absences(user, today: date | None = None) -> list[dict]:
         if _household_of(link.owner) != household:
             continue
         trip = (KINDS[ObjectType.TRIP].visible(link.owner).filter(pk=link.source_id, end_date__gte=today, start_date__lte=until)
-                .exclude(status=Trip.Status.CANCELLED).first())
+                .filter(status__in=OPEN_STATUSES).first())  # storniert oder vorzeitig abgeschlossen: nicht mehr unterwegs
         if trip is None:
             continue
         rows.append({

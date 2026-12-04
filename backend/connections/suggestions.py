@@ -42,6 +42,7 @@ from connections.registry import KINDS, _date, _euro
 from finanzen.models import MonthlyBudget, SavingsGoal
 from haushalt import services as haushalt_services
 from haushalt.models import Task as HouseholdTask
+from reisen.lifecycle import OPEN_STATUSES
 from reisen.models import Trip, TripParticipant
 from reisen.permissions import WRITABLE_ROLES
 
@@ -51,7 +52,7 @@ MAX_MONTH_SPAN = 240  # Schutz gegen Endlosschleifen bei monatlichen Aufgaben
 
 # Abgesagte und abgeschlossene Reisen lösen keine Vorschläge aus; geplant oder schon gebucht schon.
 # („Unterwegs“ ist seit Reisen V1 kein eigener Status mehr, sondern ergibt sich aus dem Zeitraum.)
-PLANNING_TRIP_STATUSES = (Trip.Status.PLANNED, Trip.Status.CONFIRMED)
+PLANNING_TRIP_STATUSES = OPEN_STATUSES  # zentrale Regel: reisen/lifecycle.py
 ACTIVE_TRIP_STATUSES = PLANNING_TRIP_STATUSES
 
 
@@ -407,7 +408,7 @@ def for_user(user, limit: int | None = None) -> list[dict]:
     trips = (
         KINDS[ObjectType.TRIP]
         .visible(user)
-        .filter(status__in=ACTIVE_TRIP_STATUSES, end_date__gte=today)
+        .filter(status__in=ACTIVE_TRIP_STATUSES, end_date__gte=today)  # = reisen.lifecycle.reminder_trips
         .order_by('start_date', 'id')[:TODAY_TRIP_LIMIT]
     )
     found = []
