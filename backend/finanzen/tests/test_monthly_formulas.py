@@ -12,6 +12,7 @@ Ausgangslage (ein Haushalt, zwei Mitglieder):
   Puffer           300,00
 """
 
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -317,6 +318,25 @@ def test_month_bounds_roll_over_december():
 # Privates Einkommen -------------------------------------------------------------
 
 
+_ISO_TIME = re.compile(r'^\d{4}-\d{2}-\d{2}[T ]')
+
+
+def _mentions_amount(data, amount: str) -> bool:
+    """Kommt der Betrag als Wert vor? IDs und Zeitstempel zählen nicht – „13:18:46.122000“ enthält zufällig „2200“."""
+    if isinstance(data, dict):
+        return any(not (key == 'id' or key.endswith('_id') or key.endswith('_at') or key.endswith('_by')
+                        or key in ('account', 'category', 'household', 'user', 'owner'))
+                   and _mentions_amount(value, amount) for key, value in data.items())
+    if isinstance(data, list):
+        return any(_mentions_amount(item, amount) for item in data)
+    if isinstance(data, bool) or data is None:
+        return False
+    text = str(data)
+    if _ISO_TIME.match(text):
+        return False
+    return re.search(rf'(?<![\d.]){amount}(?:\.\d+)?(?!\d)', text) is not None
+
+
 def test_individual_income_never_appears_in_any_other_members_responses(setup):
     for path in (
         '/api/v1/finanzen/analysen/',
@@ -328,8 +348,8 @@ def test_individual_income_never_appears_in_any_other_members_responses(setup):
         response_me = setup['me'].get(path)
         response_other = setup['other'].get(path)
 
-        assert '2200' not in response_me.content.decode(), path  # Einkommen der anderen Person
-        assert '3000' not in response_other.content.decode(), path  # mein Einkommen, aus Sicht der anderen Person
+        assert not _mentions_amount(response_me.json(), '2200'), path  # Einkommen der anderen Person
+        assert not _mentions_amount(response_other.json(), '3000'), path  # mein Einkommen, aus Sicht der anderen Person
 
     # Positiv-Gegenprobe: jede Person sieht das EIGENE Einkommen und die Summe.
     assert setup['me'].get('/api/v1/finanzen/analysen/').data['monthly_income'] == '3000.00'
