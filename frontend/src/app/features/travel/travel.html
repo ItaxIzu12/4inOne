@@ -86,6 +86,10 @@
           <app-travel-home [trips]="trips()" (open)="openTrip($event.id, $event.tab)" (create)="openTripEditor()" />
         }
       }
+      <!-- Entwürfe ohne Termin (E5): in Meine Reisen – und solange es noch keine Reise gibt -->
+      @if (listView || !trips().length) {
+        <app-trip-drafts (planned)="draftPlanned($event)" />
+      }
     } @else {
       @if (actionError()) {
         <p class="field-error" [appErrorNotice]="actionError()">{{ actionError() }}</p>

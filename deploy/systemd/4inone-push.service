@@ -1,0 +1,19 @@
+# Push-Erinnerungen aus Reisen (send_push_notifications, Reisen V2 E8): Check-in offen, Abflug/Abfahrt in 3 Stunden,
+# „Morgen geht's los“ – nur auf Geräten, auf denen jemand Push im Profil eingeschaltet hat. Ohne VAPID_PRIVATE_KEY und
+# VAPID_SUBJECT in der .env passiert nichts. Mehrfaches Ausführen schickt nichts doppelt.
+# Ausgelöst von 4inone-push.timer. Probelauf: manage.py send_push_notifications --dry-run
+[Unit]
+Description=Lumiknot: Push-Erinnerungen senden
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/srv/4inone/backend
+ExecStart=/srv/4inone/backend/.venv/bin/python manage.py send_push_notifications
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/4inone-data

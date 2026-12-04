@@ -19,6 +19,7 @@ MANUAL = {
     'beta_feedback_report': 'Bericht für die Beta-Auswertung',
     'beta_usage_report': 'Bericht für die Beta-Auswertung',
     'monitoring_admin': 'legt den Monitoring-Zugang einmalig an',
+    'generate_vapid_keys': 'erzeugt einmalig die Schlüssel für Web Push (E8)',
 }
 
 
@@ -75,7 +76,7 @@ def test_docker_variant_runs_the_same_commands():
 
     timers = {path.name: path.read_text(encoding='utf-8') for path in (DOCKER / 'systemd').glob('4inone-docker-*.timer')}
     names = {name.removeprefix('4inone-docker-').removesuffix('.timer') for name in timers}
-    assert names == {'backup', 'cleanup', 'prune', 'reminders', 'calendars'}
+    assert names == {'backup', 'cleanup', 'prune', 'reminders', 'calendars', 'push'}
     for name, text in timers.items():
         task = name.removeprefix('4inone-docker-').removesuffix('.timer')
         assert f'Unit=4inone-docker@{task}.service' in text, name

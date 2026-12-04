@@ -1,0 +1,95 @@
+<!-- Meine Reisen › Entwürfe ohne Termin (Reisen V2 E5): nur eigene, ohne Datum; „Zeitraum festlegen“ macht eine Reise daraus -->
+@if (loaded()) {
+  <section class="group td" aria-labelledby="td-title">
+    <div class="td__head">
+      <h2 id="td-title" class="group__title">Entwürfe ohne Termin @if (drafts().length) {<span class="group__count">{{ drafts().length }}</span>}</h2>
+      <button type="button" class="secondary td__new" (click)="openEditor(null)"><app-icon name="plus" aria-hidden="true" />Entwurf anlegen</button>
+    </div>
+    @if (note()) {
+      <p class="td__note" role="status"><app-icon name="check" aria-hidden="true" />{{ note() }}</p>
+    }
+    @if (drafts().length) {
+      <ul class="td__list">
+        @for (d of drafts(); track d.id) {
+          <li class="card td__card">
+            <span class="td__icon" aria-hidden="true"><app-icon name="bulb" /></span>
+            <div class="td__main">
+              <h3 class="td__name">{{ d.title }}</h3>
+              <p class="td__meta">
+                <span>{{ d.destination || 'Ziel noch offen' }}</span>
+                <span>Termin offen</span>
+                @if (d.idea_count) { <span>{{ ideaText(d) }}</span> }
+              </p>
+              @if (d.notes) { <p class="td__notes">{{ d.notes }}</p> }
+            </div>
+            <div class="td__actions">
+              <button type="button" class="primary" (click)="openPlan(d)"><app-icon name="calendar" aria-hidden="true" />Zeitraum festlegen</button>
+              <button type="button" class="td__edit" [attr.aria-label]="d.title + ' bearbeiten'" (click)="openEditor(d)"><app-icon name="edit" /></button>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted td__empty">Noch kein Termin, aber schon eine Idee? Halte Ziel und Notizen als Entwurf fest – mit Datum wird eine Reise daraus.</p>
+    }
+  </section>
+}
+
+@let current = editing();
+<app-modal-form
+  icon="bulb"
+  [formGroup]="form"
+  [title]="current === 'new' ? 'Entwurf anlegen' : 'Entwurf bearbeiten'"
+  [open]="!!current"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="current && current !== 'new' ? 'Entwurf löschen' : ''"
+  [submitLabel]="current === 'new' ? 'Entwurf anlegen' : 'Speichern'"
+  (submitted)="save()"
+  (closed)="editing.set(null)"
+  (deleted)="remove()"
+>
+  <p class="td__intro">Ein Entwurf hat noch kein Datum. Er erscheint nicht im Kalender, in Heute oder im Haushalt und gehört nur dir.</p>
+  <app-field label="Name" [error]="titleError()">
+    <input id="draft-title" formControlName="title" maxlength="120" required placeholder="z. B. Japan zur Kirschblüte" />
+  </app-field>
+  <app-field label="Reiseziel" [optional]="true" hint="Brauchst du spätestens, wenn du den Zeitraum festlegst.">
+    <input id="draft-destination" formControlName="destination" maxlength="160" placeholder="z. B. Tokio, Japan" autocomplete="off" />
+  </app-field>
+  <app-field label="Ungefähres Budget" [optional]="true" hint="In deiner Heimatwährung; wird beim Planen zum Reisebudget.">
+    <input id="draft-budget" formControlName="budget_amount" inputmode="decimal" maxlength="13" placeholder="z. B. 2500" />
+  </app-field>
+  <app-field label="Notizen" [optional]="true">
+    <textarea id="draft-notes" formControlName="notes" rows="3" maxlength="5000" placeholder="Wann ungefähr, mit wem, was ihr sehen wollt …"></textarea>
+  </app-field>
+</app-modal-form>
+
+<app-modal-form
+  icon="calendar"
+  [formGroup]="planForm"
+  [title]="'Zeitraum festlegen'"
+  [open]="!!planning()"
+  [saving]="planSaving()"
+  [error]="planError()"
+  submitLabel="Reise daraus machen"
+  (submitted)="plan()"
+  (closed)="planning.set(null)"
+>
+  @if (planning(); as d) {
+    <p class="td__intro">Aus „{{ d.title }}“ wird eine Reise. Name, Notizen, Budget und gemerkte Ideen bleiben erhalten; danach kannst du Packliste, Ablauf und Buchungen anlegen.</p>
+  }
+  <app-field label="Reiseziel">
+    <input id="plan-destination" formControlName="destination" maxlength="160" required placeholder="z. B. Tokio, Japan" autocomplete="off" />
+  </app-field>
+  <div class="field-row">
+    <app-field label="Erster Tag">
+      <app-date-picker mode="date" formControlName="start_date" [min]="today" />
+    </app-field>
+    <app-field label="Letzter Tag">
+      <app-date-picker mode="date" formControlName="end_date" [min]="endMin()" />
+    </app-field>
+  </div>
+  <app-field label="Zeitzone am Ziel" [optional]="true" hint="Uhrzeiten im Ablauf und in Buchungen gelten dann als Ortszeit.">
+    <app-select [options]="timezoneOptions" formControlName="timezone" inputId="plan-timezone" />
+  </app-field>
+</app-modal-form>

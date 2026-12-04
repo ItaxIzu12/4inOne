@@ -172,3 +172,31 @@ class AutoLinkEvent(models.Model):
     class Meta:
         ordering = ['-at', '-id']
         indexes = [models.Index(fields=['owner', 'at'])]
+
+
+# --------------------------------------------------------------------------- Reisen V2 E11 (03.12.2026, D36)
+
+
+class TripExpenseBooking(models.Model):
+    """„Diese Reiseausgabe steht in meinen Finanzen als diese Buchung.“ Je Person und Ausgabe höchstens eine, je
+    Buchung höchstens eine Ausgabe – so kann nichts doppelt gebucht oder doppelt zugeordnet werden. Wie Connection
+    ohne Fremdschlüssel in die Domains (Aufräumen in signals.py); gibt nie Zugriff. `created_transaction`: die Buchung
+    ist hier entstanden (beim Rückgängigmachen wird sie weich gelöscht) statt nur mit einer vorhandenen verknüpft."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    trip_id = models.PositiveBigIntegerField()
+    expense_id = models.PositiveBigIntegerField()
+    transaction_id = models.PositiveBigIntegerField()
+    created_transaction = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        indexes = [models.Index(fields=['owner', 'trip_id'])]
+        constraints = [
+            models.UniqueConstraint(fields=['owner', 'expense_id'], name='unique_trip_expense_booking'),
+            models.UniqueConstraint(fields=['owner', 'transaction_id'], name='unique_trip_expense_transaction'),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.owner_id}: Ausgabe {self.expense_id} → Buchung {self.transaction_id}'

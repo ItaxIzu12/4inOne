@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Observable, forkJoin } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { AppShell } from '../../../layout/app-shell';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Field } from '../../../shared/ui/form/field';
@@ -18,6 +19,7 @@ import { TravelSubnav } from '../shared/travel-subnav';
 import { shortRange } from '../shared/travel-logic';
 
 type Filter = 'ALL' | IdeaCategory | 'IN_TRIP';
+type Origin = 'ALL' | 'MINE' | 'HOUSEHOLD';
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
@@ -54,9 +56,20 @@ export class DiscoverPage {
     ...IDEA_CATEGORY_ORDER.filter((c) => c !== 'OTHER').map((c) => ({ value: c as Filter, label: IDEA_CATEGORY_META[c].label })),
     { value: 'IN_TRIP', label: 'In Reisen' },
   ];
+  /** E9: Herkunft – nur sichtbar, wenn jemand aus dem Haushalt Ideen teilt */
+  readonly origin = signal<Origin>('ALL');
+  readonly originOptions: SegmentOption<Origin>[] = [
+    { value: 'ALL', label: 'Alle' },
+    { value: 'MINE', label: 'Von mir' },
+    { value: 'HOUSEHOLD', label: 'Aus dem Haushalt' },
+  ];
+  readonly hasShared = computed(() => this.ideas().some((i) => i.mine === false));
   readonly shown = computed(() => {
     const f = this.filter();
-    return this.ideas().filter((i) => (f === 'ALL' ? true : f === 'IN_TRIP' ? !!i.trip : i.category === f));
+    const o = this.hasShared() ? this.origin() : 'ALL';
+    return this.ideas()
+      .filter((i) => (o === 'ALL' ? true : o === 'MINE' ? i.mine !== false : i.mine === false))
+      .filter((i) => (f === 'ALL' ? true : f === 'IN_TRIP' ? !!i.trip : i.category === f));
   });
   /** Reisen, in die ich etwas übernehmen darf */
   readonly editableTrips = computed(() => this.trips().filter((t) => (t.my_role === 'OWNER' || t.my_role === 'EDITOR') && t.status !== 'CANCELLED'));
@@ -110,7 +123,8 @@ export class DiscoverPage {
   readonly saving = signal(false);
   readonly formError = signal('');
   readonly submitted = signal(false);
-  readonly form = this.fb.nonNullable.group({ title: [''], place: [''], country: [''], custom_category: [''], url: [''], note: [''], season: [''] });
+  readonly form = this.fb.nonNullable.group({ title: [''], place: [''], country: [''], custom_category: [''], url: [''], note: [''], season: [''],
+    shared_household: [false], share_image: [false] });
 
   openEditor(idea?: TripIdea): void {
     this.editing.set(idea ?? null);
@@ -121,7 +135,8 @@ export class DiscoverPage {
     this.formError.set('');
     this.submitted.set(false);
     this.form.reset({ title: idea?.title ?? '', place: idea?.place ?? '', country: idea?.country ?? '', custom_category: idea?.custom_category ?? '',
-      url: idea?.url ?? '', note: idea?.note ?? '', season: idea?.season ?? '' });
+      url: idea?.url ?? '', note: idea?.note ?? '', season: idea?.season ?? '',
+      shared_household: idea?.shared_household ?? false, share_image: idea?.share_image ?? false });
     this.editorOpen.set(true);
   }
   pickPhoto(event: Event): void {
@@ -149,6 +164,7 @@ export class DiscoverPage {
     const data: Partial<TripIdea> = {
       kind: this.kind(), category: this.category(), title: v.title.trim(), place: v.place.trim(), country: v.country.trim(),
       custom_category: v.custom_category.trim(), url, note: v.note.trim(), season: v.season.trim(),
+      shared_household: v.shared_household, share_image: v.shared_household && v.share_image,
       ...(this.removePhoto() ? { remove_image: true } : {}),
     };
     const id = this.editing()?.id;
@@ -237,5 +253,52 @@ export class DiscoverPage {
         this.adoptError.set('Das hat nicht geklappt. Bitte versuche es erneut.');
       },
     });
+  }
+
+  // ---------- Geteilte Idee übernehmen (E9): eigene Kopie ohne Foto und Reise ----------
+  readonly copying = signal<number | null>(null);
+  copyIdea(idea: TripIdea): void {
+    if (this.copying()) return;
+    this.copying.set(idea.id);
+    this.adoptNote.set('');
+    this.draftError.set('');
+    this.api.copyIdea(idea.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (copy) => {
+        this.copying.set(null);
+        this.ideas.update((list) => [copy, ...list]);
+        this.adoptNote.set(`„${copy.title}“ steht jetzt auch in deinen Ideen.`);
+      },
+      error: () => {
+        this.copying.set(null);
+        this.draftError.set('Die Idee konnte nicht übernommen werden.');
+      },
+    });
+  }
+
+  // ---------- Als Entwurf merken (E5): Reiseziel ohne Termin unter Meine Reisen festhalten ----------
+  readonly drafting = signal<number | null>(null);
+  readonly draftError = signal('');
+  keepAsDraft(idea: TripIdea): void {
+    if (this.drafting()) return;
+    this.drafting.set(idea.id);
+    this.adoptNote.set('');
+    this.draftError.set('');
+    this.api
+      .saveDraft({ title: idea.title, destination: this.where(idea), notes: [idea.note, idea.season ? `Reisezeit: ${idea.season}` : ''].filter((x) => x.trim()).join('\n').slice(0, 5000) })
+      .pipe(
+        switchMap((draft) => this.api.saveIdea({ trip: draft.id }, null, idea.id)),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe({
+        next: (saved) => {
+          this.drafting.set(null);
+          this.ideas.update((list) => list.map((i) => (i.id === saved.id ? saved : i)));
+          this.adoptNote.set(`„${idea.title}“ steht jetzt als Entwurf unter Meine Reisen – ohne Termin, bis du einen Zeitraum festlegst.`);
+        },
+        error: () => {
+          this.drafting.set(null);
+          this.draftError.set(`„${idea.title}“ ließ sich nicht als Entwurf merken. Bitte versuche es erneut.`);
+        },
+      });
   }
 }

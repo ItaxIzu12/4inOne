@@ -182,7 +182,7 @@ Bausteine (nur mit echten Daten; leere Bausteine fallen weg statt Platzhalter zu
 - **Titelbild:** nur von der Person hochgeladen (`core/files.py`, EXIF/Standort entfernt, privat gespeichert) oder aus
   einer eigenen Reiseidee übernommen. **Keine** Stock-, KI- oder Kataloggrafiken. Ohne Bild gibt es eine ruhige
   typografische Fläche (Ziel, Route) in Deep Ocean.
-- Entwurf: Ob Entwürfe ohne Datum möglich sind, ist Entscheidung E5 (§ 14). Bis dahin gilt [F]: Ideen ohne Datum
+- Entwurf: Entwürfe ohne Datum gibt es seit 03.12.2026 (E5, D36). Früher galt: Ob Entwürfe ohne Datum möglich sind, war Entscheidung E5 (§ 14). Bis dahin gilt [F]: Ideen ohne Datum
   liegen in Entdecken, ein Entwurf hat einen Zeitraum.
 
 ### 4.3 Buchungen in der Reise [F]
@@ -246,7 +246,7 @@ Check-in öffnet So., 10. Aug. 13:25          [Bordkarte]
 - **Original-Bordkartenverwaltung:** Liste aller eigenen Bordkarten je Reise, Vollbild mit echtem Code, Löschen.
   Lumiknot erzeugt **nie** einen Code.
 - **Erinnerungen:** Check-in öffnet, Abflug in 3 h (Bordkarte bereit?), über In-App-Benachrichtigung
-  (`core.Notification`), Kalender (abgeleitet) und das bestehende E-Mail-Digest. Web-Push ist Entscheidung E8.
+  (`core.Notification`), Kalender (abgeleitet) und das bestehende E-Mail-Digest. Web-Push seit 03.12.2026 (E8, D36).
 - **Persönliches Flugarchiv:** vergangene Flüge nach Jahr (Datum, Strecke, Airline, Flugnummer, Klasse). Bordkarten
   selbst werden weiter nach der Reise gelöscht (Buchungscode), die Flugdaten bleiben. Keine Entfernungs- oder
   CO₂-Werte in V2 (bräuchten Koordinatendaten).
@@ -267,7 +267,7 @@ Persönliche Ideensammlung, **kein Katalog**:
   - Unterkunft → als geplante Unterkunftsbuchung.
 
   Die Idee bleibt erhalten und zeigt „In Reise ‚Japan 2027‘“.
-- Privat. Ideen mit anderen teilen gibt es in V2 nicht (Entscheidung E9).
+- Privat, außer ausdrücklich im Haushalt geteilt (E9, D36: nur lesen, Foto nur auf Wunsch).
 
 ### 4.6 Dokumente & Checklisten [F]
 
@@ -365,7 +365,7 @@ bleibt immer der ursprüngliche Bereich.
 |---|---|---|---|
 | Budget → Finanzen „Geplant“ | Reisen → Finanzen | `TRIP_FINANCE`, künftig in Heimatwährung | vorhanden (nur EUR) |
 | Sparziel | Finanzen → Reisen | Relation `FUNDED_BY`. Fortschritt in der Reise-Übersicht gelesen, nicht kopiert. | Relation vorhanden, Anzeige neu |
-| Ausgaben | beide | Reiseausgabe ↔ vorhandene Transaktion **verknüpfen** (Relation vorhanden). Aus einer Reiseausgabe eine Transaktion anlegen nur nach Bestätigung (Entscheidung E11). Nie doppelt zählen. | Relation vorhanden |
+| Ausgaben | beide | Reiseausgabe ↔ vorhandene Transaktion **verknüpfen** (Relation vorhanden). Aus einer Reiseausgabe eine Transaktion anlegen nur nach Bestätigung (E11, gebaut 03.12.2026, D36). Nie doppelt zählen. | Relation vorhanden |
 | Urlaubstage | Reisen → Organisation | Reisezeitraum im Kalender (`TRIP_CALENDAR`, vorhanden). Ein Urlaubstage-Konto gibt es in Organisation nicht [G] → nicht in V2. | teilweise |
 | Aktivitäten | Reisen → Organisation | Programmpunkte im Kalender (`TRIP_ITINERARY`, vorhanden) | vorhanden |
 | Flüge, Check-in-Fristen | Reisen → Organisation | neue abgeleitete Kalendereinträge aus Buchungen (Abflug, Check-in öffnet), eine Quelle: die Buchung | neu |
@@ -496,11 +496,11 @@ Fotos als Titelbild und Ideenbild ein. Damit entfällt der Grund „keine echten
 | E2 | Bereichs-Ausnahme „Travel Editorial“ (Cloud, Text, Border, Deep Ocean, Schatten) analog Finance Evergreen | übernehmen, nur im Reise-Inhalt, Shell bleibt gemeinsam | **freigegeben 30.11.2026** |
 | E3 | Bildsprache: eigene Fotos als Titel-/Ideenbild, Scrims nur ohne Verlauf | übernehmen | **freigegeben 30.11.2026** |
 | E4 | Alte Unterkunfts-/Transportfelder in Buchungen überführen (Datenmigration) | erst anzeigen, dann auf Wunsch je Reise „in Buchung umwandeln“, keine automatische Migration | **freigegeben 30.11.2026** |
-| E5 | Entwürfe ohne Datum erlauben (Spalten nullable) oder Ideen ohne Datum nur in Entdecken | Entwurf mit Zeitraum, Ideen in Entdecken | **entschieden 03.12.2026** (`docs/DECISIONS.md` D35): Reise immer mit Zeitraum, Pläne ohne Termin als Idee in Entdecken |
+| E5 | Entwürfe ohne Datum erlauben (Spalten nullable) oder Ideen ohne Datum nur in Entdecken | Entwurf mit Zeitraum, Ideen in Entdecken | **gebaut 03.12.2026** (`docs/DECISIONS.md` D36, ersetzt D35): Entwürfe ohne Datum unter „Meine Reisen“ |
 | E6 | `TRIP_FINANCE` in Heimatwährung | ja, mit Finanzen abstimmen | **freigegeben 02.12.2026** (`docs/DECISIONS.md` D33): Finanzen V1 rechnet nur in Euro – Umrechnung zum Richtkurs in Euro |
 | E7 | Flughafen-Zeitzonen: Paket `airportsdata` (MIT, IATA → Zeitzone) oder eigene kuratierte Liste oder nur manuelle Auswahl | Paket nach Lizenzprüfung, sonst manuelle Auswahl mit Suche | **freigegeben 30.11.2026**: `airportsdata==20261103` (MIT, ohne Abhängigkeiten, Python ≥ 3.12; geprüft auf PyPI am 30.11.2026), Rückfall manuelle Auswahl |
-| E8 | Web-Push für Check-in-Erinnerungen | nicht in V2 (neue Infrastruktur, VAPID). In-App, Kalender, E-Mail-Digest genügen. | **entschieden 03.12.2026** (D35): nicht in V2 |
-| E9 | Ideen teilen | nicht in V2 | **entschieden 03.12.2026** (D35): nicht in V2, Ideen bleiben privat |
+| E8 | Web-Push für Check-in-Erinnerungen | nicht in V2 (neue Infrastruktur, VAPID). In-App, Kalender, E-Mail-Digest genügen. | **gebaut 03.12.2026** (D36): Web Push für Check-in, Abflug, Reisebeginn |
+| E9 | Ideen teilen | nicht in V2 | **gebaut 03.12.2026** (D36): im Haushalt teilen, nur lesen |
 | E10 | Verschlüsselung von Dokumentdateien und Speicherkontingent | Ausweis-Scans verschlüsselt; Kontingent 250 MB je Person [A] | **freigegeben 01.12.2026** (`docs/DECISIONS.md` D32) |
-| E11 | Aus Reiseausgabe Transaktion in Finanzen anlegen | nicht in V2, nur verknüpfen | **entschieden 03.12.2026** (D35): nicht in V2, nur verknüpfen |
+| E11 | Aus Reiseausgabe Transaktion in Finanzen anlegen | nicht in V2, nur verknüpfen | **gebaut 03.12.2026** (D36): übernehmen oder verknüpfen, nie doppelt |
 | E12 | Freeze aus `docs/REISEN_V1.md` aufheben (Reisen ist der nächste Ausbaubereich) | ja, mit dieser Spezifikation | **freigegeben 30.11.2026** (`docs/DECISIONS.md` D29) |

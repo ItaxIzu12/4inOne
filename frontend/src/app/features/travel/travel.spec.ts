@@ -61,6 +61,11 @@ describe('Reisen V1 (Demo)', () => {
     input.value = value;
     input.dispatchEvent(new Event('input'));
   }
+  /** Der gerade offene Dialog (geschlossene, z. B. der Entwurfs-Dialog unter „Meine Reisen“, haben kein Formular) */
+  function openModal(fixture: Fixture): HTMLElement {
+    const all = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-modal-form')) as HTMLElement[];
+    return all.find((m) => m.querySelector('form')) ?? all[0];
+  }
   async function submitModal(fixture: Fixture) {
     ((fixture.nativeElement as HTMLElement).querySelector('app-modal-form form') as HTMLFormElement).requestSubmit();
     await settle(fixture);
@@ -243,7 +248,7 @@ describe('Reisen V1 (Demo)', () => {
     button(root, 'Reise erstellen', '.domain-heading button').click();
     fillTrip(fixture, { title: 'x', destination: 'y', start_date: '2027-11-15', end_date: '2027-11-12' });
     await submitModal(fixture);
-    expect(text(fixture.nativeElement.querySelector('app-modal-form'))).toContain('Das Ende darf nicht vor dem Beginn liegen.');
+    expect(text(openModal(fixture))).toContain('Das Ende darf nicht vor dem Beginn liegen.');
     expect(fixture.componentInstance.trips().length).toBe(before);
   });
 
@@ -271,11 +276,11 @@ describe('Reisen V1 (Demo)', () => {
     button(root, 'Reise erstellen', '.domain-heading button').click();
     fillTrip(fixture, { title: 'Potsdam', destination: 'Potsdam', start_date: isoDateOffset(13), end_date: isoDateOffset(15) });
     await submitModal(fixture);
-    let modal = fixture.nativeElement.querySelector('app-modal-form') as HTMLElement;
+    let modal = openModal(fixture);
     expect(text(modal.querySelector('.overlap-warning'))).toContain('Diese Reise überschneidet sich mit „Berlin Wochenende“');
     button(modal, 'Daten prüfen').click();
     await settle(fixture);
-    modal = fixture.nativeElement.querySelector('app-modal-form') as HTMLElement;
+    modal = openModal(fixture);
     expect(modal.querySelector('#trip-title')).not.toBeNull();
     await submitModal(fixture);
     await submitModal(fixture); // Trotzdem speichern
@@ -409,7 +414,7 @@ describe('Reisen V1 (Demo)', () => {
     const stay = Array.from(root.querySelectorAll('app-trip-budget .cat')).find((c) => text(c).includes('Unterkunft'))!;
     expect(text(stay)).toContain('240 € von 300 €');
     expect(text(stay)).toContain('60 € übrig');
-    expect(text(root.querySelector('app-trip-budget .note'))).toContain('nicht automatisch in Finanzen');
+    expect(text(root.querySelector('app-trip-budget .note'))).toContain('In deine Finanzen kommt nur, was du dort selbst übernimmst');
   });
 
   it('Budget: an expense must be above 0, may be dated before the trip, and updates the totals', async () => {

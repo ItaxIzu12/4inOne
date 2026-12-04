@@ -57,3 +57,23 @@ def _connect_auto_link_cleanup():
 
 
 _connect_auto_link_cleanup()
+
+
+# Reisen V2 E11: die Zuordnung Reiseausgabe → Buchung hängt an beiden Seiten. Ausgabe gelöscht → Zuordnung weg, die
+# Buchung bleibt (das Geld ist trotzdem ausgegeben). Buchung hart gelöscht (nur mit dem Konto) → Zuordnung weg.
+def _connect_trip_expense_booking_cleanup():
+    from connections.models import TripExpenseBooking
+    from finanzen.models import Transaction
+    from reisen.models import TripExpense
+
+    def expense_gone(sender, instance, **kwargs):
+        TripExpenseBooking.objects.filter(expense_id=instance.pk).delete()
+
+    def transaction_gone(sender, instance, **kwargs):
+        TripExpenseBooking.objects.filter(transaction_id=instance.pk).delete()
+
+    post_delete.connect(expense_gone, sender=TripExpense, weak=False, dispatch_uid='trip-expense-booking-expense')
+    post_delete.connect(transaction_gone, sender=Transaction, weak=False, dispatch_uid='trip-expense-booking-transaction')
+
+
+_connect_trip_expense_booking_cleanup()

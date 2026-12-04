@@ -4,6 +4,14 @@ from django.db import models
 from core.currencies import CURRENCY_CHOICES
 
 
+class DatedTripManager(models.Manager):
+    """Nur Reisen mit Zeitraum – Entwürfe (E5) fallen heraus, damit Kalender, Heute, Haushalt, Finanzen, Flüge und
+    Offline nie mit einem fehlenden Datum rechnen. Entwürfe: Trip.with_drafts."""
+
+    def get_queryset(self):
+        return super().get_queryset().exclude(status='DRAFT')
+
+
 class Trip(models.Model):
     """Eine regulär angelegte, konkrete Reise.
 
@@ -16,10 +24,11 @@ class Trip(models.Model):
     schlankes Modell nur für Reisen, das den bereits existierenden Contact (core/models.py) zur Auswahl nutzt,
     statt eine zweite Einladungs-Infrastruktur per E-Mail nachzubauen.
 
-    start_date/end_date sind Pflichtfelder: eine Reise ohne konkreten Zeitraum wird in V1 nicht als
-    Trip gespeichert. "Reiseideen" (Inspiration ohne festen Termin) sind ein eigenständiges, noch
-    nicht gebautes Konzept und dürfen nicht mit Trip vermischt werden — eine spätere Draft/Idea-
-    Funktion mit optionalen Datumsfeldern ist ausdrücklich nicht Teil von Reisen V1.
+    Zeitraum: Pflicht für jede Reise außer dem Entwurf (Status DRAFT, Reisen V2 E5, docs/DECISIONS.md D36). Ein
+    Entwurf hat nie ein Datum, gehört nur seinem Ersteller und hat keine Teilnehmer, Buchungen oder Ausgaben; mit
+    „Zeitraum festlegen“ wird er zur Reise (PLANNED). Damit kein Teil der App versehentlich mit einem fehlenden Datum
+    rechnet, liefert `Trip.objects` nur Reisen mit Zeitraum; Entwürfe gibt es ausschließlich über
+    `Trip.with_drafts` (Entwurfs-Endpunkte, Datenexport, Admin). "Reiseideen" ohne Bezug bleiben TripIdea.
     """
 
     class Status(models.TextChoices):
@@ -27,6 +36,8 @@ class Trip(models.Model):
         # dem Zeitraum (siehe Frontend travel-logic.ts). Frühere Werte IDEA/ACTIVE migriert 0009 (IDEA → PLANNED,
         # ACTIVE → CONFIRMED), damit keine Reise verloren geht.
         PLANNED = 'PLANNED', 'In Planung'
+        # E5 (03.12.2026): Entwurf ohne Zeitraum – nur über Trip.with_drafts sichtbar, siehe Docstring
+        DRAFT = 'DRAFT', 'Entwurf'
         CONFIRMED = 'CONFIRMED', 'Bestätigt'
         DONE = 'DONE', 'Abgeschlossen'
         CANCELLED = 'CANCELLED', 'Abgesagt'
@@ -71,8 +82,9 @@ class Trip(models.Model):
     destination = models.CharField(max_length=160, blank=True)
     # Optionaler Abreiseort („Düsseldorf“ oder „DUS“) — reine Reiseinformation, keine Flughafen-/Flug-API.
     departure = models.CharField(max_length=120, blank=True, default='')
-    start_date = models.DateField()
-    end_date = models.DateField()
+    # Leer nur beim Entwurf (Constraint trip_dates_unless_draft)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True, max_length=5000)
     status = models.CharField(max_length=9, choices=Status.choices, default=Status.PLANNED)
     # Alle drei optional und ohne Default-Wahl (blank statt einer erzwungenen Erstoption): sie dienen nur dazu, die
@@ -102,11 +114,21 @@ class Trip(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    objects = DatedTripManager()
+    with_drafts = models.Manager()
+
     class Meta:
         ordering = ['start_date', 'id']
+        # Verknüpfte Objekte (z. B. idea.trip) laden auch Entwürfe; nur Abfragen über Trip.objects blenden sie aus
+        base_manager_name = 'with_drafts'
         indexes = [models.Index(fields=['owner', 'start_date'])]
         constraints = [
-            models.CheckConstraint(condition=models.Q(end_date__gte=models.F('start_date')), name='trip_end_after_start'),
+            models.CheckConstraint(
+                condition=(models.Q(status='DRAFT', start_date__isnull=True, end_date__isnull=True)
+                           | (~models.Q(status='DRAFT') & models.Q(start_date__isnull=False, end_date__isnull=False,
+                                                                   end_date__gte=models.F('start_date')))),
+                name='trip_dates_unless_draft',
+            ),
             models.CheckConstraint(
                 condition=models.Q(budget_amount__isnull=True) | models.Q(budget_amount__gte=0),
                 name='trip_budget_not_negative',
@@ -575,12 +597,16 @@ class TripIdea(models.Model):
     image_type = models.CharField(max_length=40, blank=True, default='')
     image_size = models.PositiveIntegerField(default=0)
     trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='ideas')
+    # E9 (03.12.2026, D36): im eigenen (aktiven) Haushalt zeigen – nur lesen, ändern bleibt beim Ersteller. Aus, bis man
+    # es je Idee einschaltet; das Foto teilt nur `share_image` mit. Die Zuordnung zu Reise/Entwurf bleibt privat.
+    shared_household = models.BooleanField(default=False)
+    share_image = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-created_at', '-id']
-        indexes = [models.Index(fields=['owner', 'category'])]
+        indexes = [models.Index(fields=['owner', 'category']), models.Index(fields=['owner', 'shared_household'])]
 
     def __str__(self) -> str:
         return self.title

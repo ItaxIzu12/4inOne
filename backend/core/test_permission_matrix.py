@@ -121,6 +121,12 @@ def world(tmp_path, monkeypatch):
     objs['document'] = TravelDocument.objects.create(owner=sophie, trip=berlin, category='BOOKING', title=f'{TRIP}-Hotelbestätigung', visibility='TRIP')
     objs['document_private'] = TravelDocument.objects.create(owner=sophie, trip=berlin, category='ID', title=f'{PRIVATE}-Reisepass')
     objs['idea'] = TripIdea.objects.create(owner=sophie, title=f'{PRIVATE}-Madeira', note=f'{PRIVATE}-Levadas')
+    # Im Haushalt geteilte Idee (E9): Alex (Haushalt) liest sie, Ben und Eve nie
+    objs['idea_shared'] = TripIdea.objects.create(owner=sophie, title=f'{HOUSEHOLD}-Lofoten', note=f'{HOUSEHOLD}-Polarlicht',
+                                                  shared_household=True)
+    # Reise-Entwurf ohne Zeitraum (E5): gehört nur Sophie, auch Haushalt und Mitreisende sehen ihn nie
+    objs['draft'] = Trip.with_drafts.create(owner=sophie, title=f'{PRIVATE}-Entwurf Japan', destination=f'{PRIVATE}-Tokio',
+                                            status=Trip.Status.DRAFT, notes=f'{PRIVATE}-Kirschblüte')
     objs['template'] = ChecklistTemplate.objects.create(owner=sophie, kind='PACKING', title=f'{PRIVATE}-Vorlage', items=[{'title': f'{PRIVATE}-Pass'}])
     # „Nur ich“-Buchung in der geteilten Reise: Ben reist mit, sieht sie aber nie (Marker GEHEIM)
     objs['booking_private'] = TripBooking.objects.create(
@@ -166,6 +172,8 @@ DETAIL = {
     'document_private': ('/api/v1/reisen/documents/{}/', PRIVATE),
     'template': ('/api/v1/reisen/checklist-templates/{}/', PRIVATE),
     'idea': ('/api/v1/reisen/ideas/{}/', PRIVATE),
+    'idea_shared': ('/api/v1/reisen/ideas/{}/', HOUSEHOLD),
+    'draft': ('/api/v1/reisen/drafts/{}/', PRIVATE),
     'expense': ('/api/v1/reisen/expenses/{}/', TRIP),
     'expense_secret': ('/api/v1/reisen/expenses/{}/', PRIVATE),
     'budget_category': ('/api/v1/reisen/budget-categories/{}/', TRIP),
@@ -515,6 +523,7 @@ DETAIL_VIEW_COVERAGE = {
     'TravelDocumentViewSet': 'DETAIL document_private + reisen/test_documents.py (geteilt: lesen ja, ändern nein)',
     'ChecklistTemplateViewSet': 'DETAIL template + reisen/test_documents.py',
     'TripIdeaViewSet': 'DETAIL idea + reisen/test_ideas.py',
+    'TripDraftViewSet': 'DETAIL draft + reisen/test_drafts.py',
     'TripBudgetCategoryViewSet': 'DETAIL budget_category', 'TripParticipantViewSet': 'DETAIL participant + role test',
     'TripSettlementViewSet': 'DETAIL settlement + settlement_secret + reisen/test_split.py',
     'ConnectionDetailView': 'DETAIL connection + test_connections_never_reveal_a_private_target',
@@ -533,6 +542,9 @@ DETAIL_VIEW_COVERAGE = {
     'SubscriptionDetailView': 'organisation/test_subscriptions.py (foreign ids → 404, only own subscriptions)',
     'SubscriptionRefreshView': 'organisation/test_subscriptions.py (foreign ids → 404)',
     'BoardingPassDetailView': 'reisen/test_boarding.py (only the owner deletes, also on shared trips)',
+    'TripFinanceStatesView': 'connections/tests/test_trip_finance.py (only own bookings, foreign trip → 404)',
+    'PushSubscriptionDetailView': 'core/test_webpush.py::test_devices_belong_to_their_owner (foreign device → 404)',
+    'TripExpenseFinanceView': 'connections/tests/test_trip_finance.py (only the payer, foreign expense → 404)',
 }
 
 

@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from .document_views import ChecklistTemplateViewSet, TravelDocumentViewSet
+from .draft_views import TripDraftViewSet
 from .idea_views import TripIdeaViewSet
 
 from .views import (
@@ -25,6 +26,7 @@ router.register('bookings', TripBookingViewSet, basename='reisen-booking')
 router.register('documents', TravelDocumentViewSet, basename='reisen-document')
 router.register('checklist-templates', ChecklistTemplateViewSet, basename='reisen-checklist-template')
 router.register('ideas', TripIdeaViewSet, basename='reisen-idea')
+router.register('drafts', TripDraftViewSet, basename='reisen-draft')
 router.register('expenses', TripExpenseViewSet, basename='reisen-expense')
 router.register('budget-categories', TripBudgetCategoryViewSet, basename='reisen-budget-category')
 router.register('participants', TripParticipantViewSet, basename='reisen-participant')

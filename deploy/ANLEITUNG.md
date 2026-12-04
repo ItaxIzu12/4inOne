@@ -156,6 +156,12 @@ EMAIL_HOST_USER=
 EMAIL_HOST_PASSWORD=
 EMAIL_USE_TLS=True
 DEFAULT_FROM_EMAIL=Lumiknot <hallo@4inone.de>
+
+# Optional: Push-Mitteilungen (Reisen › Check-in, Abflug, Reisebeginn). Werte erzeugen mit
+#   .venv/bin/python manage.py generate_vapid_keys
+# Leer = Push aus. Den privaten Schlüssel nie weitergeben; ein neuer Schlüssel heißt: alle Geräte neu einschalten.
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:hallo@4inone.de
 ```
 
 Der Anzeigename im Absender ist seit dem Rebranding „Lumiknot“; die Adresse bleibt bei der bestehenden Domain, bis es
@@ -278,17 +284,18 @@ Dann alle Zeitpläne einschalten:
 | `4inone-prune` | täglich 03:30 | alte Besucherzähler und Anmelde-Ereignisse |
 | `4inone-reminders` | täglich 07:00 | Erinnerungen per E-Mail (nur wer sie eingeschaltet hat; braucht den Mailserver aus Schritt 5) |
 | `4inone-calendars` | stündlich | abonnierte Kalender neu abrufen (braucht ausgehendes HTTPS) |
+| `4inone-push` | alle 5 Minuten | Push-Erinnerungen aus Reisen (nur mit `VAPID_*` in der `.env` und nur auf Geräten, auf denen jemand Push eingeschaltet hat; braucht ausgehendes HTTPS zu den Push-Diensten) |
 
 ```bash
-sudo cp /srv/4inone/deploy/systemd/4inone-{backup,cleanup,prune,reminders,calendars}.{service,timer} /etc/systemd/system/
+sudo cp /srv/4inone/deploy/systemd/4inone-{backup,cleanup,prune,reminders,calendars,push}.{service,timer} /etc/systemd/system/
 sudo systemd-analyze verify /etc/systemd/system/4inone-*.service /etc/systemd/system/4inone-*.timer
 sudo systemctl daemon-reload
-sudo systemctl enable --now 4inone-{backup,cleanup,prune,reminders,calendars}.timer
+sudo systemctl enable --now 4inone-{backup,cleanup,prune,reminders,calendars,push}.timer
 systemctl list-timers | grep 4inone
 ```
 
 Einmal von Hand auslösen und das Ergebnis ansehen (Probeläufe ohne Wirkung: `--dry-run` bei `cleanup_expired`,
-`prune_connections`, `send_reminder_emails`):
+`prune_connections`, `send_reminder_emails`, `send_push_notifications`):
 
 ```bash
 sudo systemctl start 4inone-cleanup.service && journalctl -u 4inone-cleanup -n 20 --no-pager

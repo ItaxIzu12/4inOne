@@ -306,6 +306,7 @@ Datensatz verschwindet. Bestehende Mechanismen, keine neuen Tabellen:
 | Bereich | Was | Mechanismus | Quelle des Datensatzes |
 |---|---|---|---|
 | Reisen | Reisekosten, zugeordnete Erstattungen | manuelles Paar `TRIP`–`TRANSACTION` („Finanziert durch“) | Transaktion in Finanzen |
+| Reisen | Reiseausgabe übernehmen (E11, 03.12.2026, D36) | `connections/trip_finance.py`: nur wer bezahlt hat, neue Ausgabe in Euro (Kategorie „Reisen“, `source='TRIP'`) oder Verknüpfung mit vorhandener Buchung; je Ausgabe/Buchung höchstens einmal (`TripExpenseBooking`); legt die Verbindung `TRIP`–`TRANSACTION` automatisch an (`services.ensure_automated_connection`, ohne Limit) | Transaktion in Finanzen |
 | Reisen | Reisebudget | `TRIP_FINANCE` (R3): geplant ist nur noch **Budget − verknüpfte Ausgaben + verknüpfte Erstattungen**, nie unter 0 | Reise |
 | Reisen | reisebezogenes Sparziel | bestehend `TRIP`–`SAVINGS_GOAL` | Sparziel in Finanzen |
 | Haushalt | Anschaffung (Kauf eines Geräts) | manuelles Paar `DEVICE`–`TRANSACTION` („Finanziert durch“) | Transaktion; Gerät im Haushaltsordner |

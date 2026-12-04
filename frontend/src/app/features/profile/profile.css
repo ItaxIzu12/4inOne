@@ -223,3 +223,78 @@
   opacity: 0.6;
   cursor: default;
 }
+
+/* Push-Mitteilungen (Reisen V2 E8): gleiche ruhige Karte wie „Daten herunterladen“ */
+.push__hint,
+.push__state {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.push__hint app-icon,
+.push__state app-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+.push__state {
+  color: var(--success) !important;
+  font-weight: 600;
+}
+.push__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.push__topics {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+.push__topics legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+.push__devices-title {
+  margin: 8px 0 0;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.push__devices {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.push__devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  border-top: 1px solid var(--border-subtle);
+}
+.push__devices span {
+  display: grid;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.push__devices em {
+  display: inline;
+  color: var(--text-secondary);
+  font-style: normal;
+}
+.push__devices small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.push__devices .link {
+  min-height: 44px;
+}

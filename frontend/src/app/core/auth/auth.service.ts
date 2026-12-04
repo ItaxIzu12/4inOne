@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { DOCUMENT, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { Observable, map, tap, switchMap, shareReplay } from 'rxjs';
+import { Observable, from, map, tap, switchMap, shareReplay } from 'rxjs';
 import { API_BASE_URL } from '../api.config';
 import { clearOfflineData } from '../offline/offline-keys';
 
@@ -162,7 +162,31 @@ export class AuthService {
   }
 
   logout(): Observable<void> {
-    return this.cookiePost<void>('logout', {}).pipe(tap(() => this.forceLogout()));
+    // Push (E8): dieses Gerät vorher austragen, solange das Zugangs-Token noch gilt – sonst bekäme ein geteiltes Gerät
+    // weiter Mitteilungen für das abgemeldete Konto. Nie blockierend: höchstens 3 Sekunden, Fehler ohne Folgen.
+    return from(this.leavePush()).pipe(
+      switchMap(() => this.cookiePost<void>('logout', {})),
+      tap(() => this.forceLogout()),
+    );
+  }
+
+  private async leavePush(): Promise<void> {
+    const sub = await this.currentPushSubscription();
+    if (!sub) return;
+    const request = new Promise<void>((resolve) =>
+      this.http.post<void>(`${API_BASE_URL}/push/unsubscribe/`, { endpoint: sub.endpoint }).subscribe({ complete: resolve, error: () => resolve() }),
+    );
+    await Promise.race([request, new Promise<void>((resolve) => setTimeout(resolve, 3000))]);
+  }
+
+  private async currentPushSubscription(): Promise<PushSubscription | null> {
+    if (!this.browser || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return (await registration?.pushManager?.getSubscription()) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** Räumt nur den lokalen Zustand auf, ohne das Backend zu benachrichtigen —
@@ -178,6 +202,8 @@ export class AuthService {
     this._offline.set(false);
     // Offline-Einkaufsliste gehört zur Sitzung – beim Abmelden (oder abgelaufener Sitzung) vom Gerät löschen
     clearOfflineData();
+    // Push im Browser beenden; der Server erfährt es beim nächsten Versand (410) und löscht das Abo
+    void this.currentPushSubscription().then((sub) => sub?.unsubscribe()).catch(() => undefined);
   }
 
   /** Beim Start ohne Netz (22.11.2026): die Sitzung ist nicht ungültig, nur nicht prüfbar. Dann nicht abmelden, sondern

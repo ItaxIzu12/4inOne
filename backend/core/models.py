@@ -313,6 +313,10 @@ class UserPreference(models.Model):
     reminder_email = models.CharField(max_length=6, choices=ReminderEmail.choices, default=ReminderEmail.OFF)
     # Tag des letzten Versands – verhindert doppelte E-Mails, wenn der Befehl öfter läuft.
     reminder_last_sent = models.DateField(null=True, blank=True)
+    # E8 (03.12.2026, D36): welche Push-Mitteilungen – wirken nur auf Geräten, auf denen Push eingeschaltet ist.
+    push_checkin = models.BooleanField(default=True)
+    push_departure = models.BooleanField(default=True)
+    push_trip_start = models.BooleanField(default=True)
 
 
 def reminder_email_for(user) -> str:
@@ -423,3 +427,43 @@ class SocialAccount(models.Model):
 
     def __str__(self) -> str:
         return f'{self.get_provider_display()} · {self.user_id}'
+
+
+# --------------------------------------------------------------------------- Web Push (Reisen V2 E8, D36)
+
+
+class PushSubscription(models.Model):
+    """Ein Gerät/Browser, auf dem die Person Push-Mitteilungen eingeschaltet hat. Die Adresse gehört immer einem
+    bekannten Push-Dienst (core/webpush.ALLOWED_PUSH_HOSTS). Meldet der Dienst „gibt es nicht mehr“ (404/410), wird das
+    Abo gelöscht; nach wiederholten Fehlern ebenfalls (send_push_notifications)."""
+
+    MAX_PER_USER = 10
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='push_subscriptions')
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=100)
+    auth = models.CharField(max_length=40)
+    label = models.CharField(max_length=80, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['user'])]
+
+    def __str__(self) -> str:
+        return f'{self.user_id}: {self.label or "Gerät"}'
+
+
+class PushDelivery(models.Model):
+    """„Diese Mitteilung ist raus.“ Je Person und Schlüssel (z. B. checkin:<Buchung>:<Zeitpunkt>) genau einmal – auch
+    wenn der Befehl doppelt oder gleichzeitig läuft. Ohne Inhalte; wird nach 60 Tagen aufgeräumt."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    key = models.CharField(max_length=120)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'key'], name='unique_push_delivery')]
+        indexes = [models.Index(fields=['sent_at'])]

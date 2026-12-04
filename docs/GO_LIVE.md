@@ -31,8 +31,12 @@ Die Einrichtung des Servers Schritt für Schritt (von null): [`deploy/ANLEITUNG.
    nur hinter genau einem vertrauenswürdigen Proxy.
 4. **Zeitpläne (systemd-Timer, `deploy/ANLEITUNG.md` › 8):** `4inone-backup` (02:45), `4inone-cleanup` (03:15:
    `cleanup_expired` + `prune_connections` – Löschzusagen wie Bordkarten nach der Reise), `4inone-prune` (03:30:
-   `prune_website`, `prune_auth_events`), `4inone-reminders` (07:00), `4inone-calendars` (stündlich). Alle aktiv:
-   `systemctl list-timers | grep 4inone` zeigt fünf Einträge.
+   `prune_website`, `prune_auth_events`), `4inone-reminders` (07:00), `4inone-calendars` (stündlich), `4inone-push`
+   (alle 5 Minuten, Reisen V2 E8). Alle aktiv: `systemctl list-timers | grep 4inone` zeigt sechs Einträge.
+4d. **Push-Mitteilungen (optional, seit 03.12.2026):** `python manage.py generate_vapid_keys` einmal ausführen,
+   `VAPID_PRIVATE_KEY` und `VAPID_SUBJECT` in die `.env`, Dienst neu starten. Ohne diese Werte bleibt Push aus (die
+   Profilseite sagt das). Push braucht HTTPS und den Service Worker (Produktionsbuild); auf iPhone/iPad nur, wenn
+   Lumiknot zum Home-Bildschirm hinzugefügt wurde (iOS 16.4+).
 4c. **Erinnerungen und Kalender-Abos (seit 22.11.2026, Timer `4inone-reminders` und `4inone-calendars`):** täglich um 7 Uhr `python manage.py send_reminder_emails`
    (O1, nur an Personen, die „Erinnerung per E-Mail“ im Profil eingeschaltet haben; mehrfaches Ausführen am selben Tag
    schickt nichts doppelt; Probelauf mit `--dry-run`) und stündlich `python manage.py refresh_calendar_subscriptions`

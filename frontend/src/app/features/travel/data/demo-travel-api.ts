@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask } from './travel-api.service';
+import { Airport, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances } from '../shared/travel-logic';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
@@ -29,7 +29,7 @@ function dateOnly(daysOffset: number): string {
 }
 function demoIdea(data: Partial<TripIdea> & Pick<TripIdea, 'id'>): TripIdea {
   return { kind: 'DESTINATION', title: '', place: '', country: '', category: 'OTHER', custom_category: '', url: '', note: '', season: '',
-    has_image: false, trip: null, ...data };
+    has_image: false, trip: null, shared_household: false, share_image: false, mine: true, owner_name: '', ...data };
 }
 function demoDocument(data: Partial<TravelDocument> & Pick<TravelDocument, 'id'>): TravelDocument {
   return { trip: null, category: 'OTHER', custom_category: '', title: '', valid_until: null, issuing_country: '', note: '', visibility: 'PRIVATE',
@@ -319,6 +319,52 @@ export class DemoReisenApi {
     this.participantList.push({ id: this.nextId++, trip: created.id, user: 1, display_name: 'Sophie', is_self: true, role: 'OWNER', added_at: created.created_at });
     return of(this.withSummary(created));
   }
+  // ---------- Entwürfe ohne Zeitraum (E5) – wie reisen/draft_views.py ----------
+  private draftList: TripDraft[] = [
+    { id: 50, title: 'Japan zur Kirschblüte', destination: 'Tokio, Japan', departure: '', notes: 'Irgendwann im Frühling – Termin noch offen.',
+      travel_type: 'CITY_TRIP', transport_type: 'FLIGHT', budget_amount: null, currency: 'EUR', idea_count: 0, created_at: at(-3, '20:15'), updated_at: at(-3, '20:15') },
+  ];
+  private withIdeaCount(d: TripDraft): TripDraft {
+    return { ...d, idea_count: this.ideaList.filter((i) => i.trip === d.id).length };
+  }
+  drafts(): Observable<TripDraft[]> {
+    return of(this.draftList.map((d) => this.withIdeaCount(d)));
+  }
+  saveDraft(data: Partial<Omit<TripDraft, 'id' | 'idea_count'>>, id?: number): Observable<TripDraft> {
+    if (id) {
+      const index = this.draftList.findIndex((d) => d.id === id);
+      if (index === -1) return throwError(() => ({ status: 404 }));
+      const updated = { ...this.draftList[index], ...data, updated_at: new Date().toISOString() };
+      if (!updated.title.trim()) return throwError(() => ({ status: 400, error: { title: ['Bitte gib dem Entwurf einen Namen.'] } }));
+      this.draftList[index] = updated;
+      return of(this.withIdeaCount(updated));
+    }
+    if (!(data.title ?? '').trim()) return throwError(() => ({ status: 400, error: { title: ['Bitte gib dem Entwurf einen Namen.'] } }));
+    const now = new Date().toISOString();
+    const created: TripDraft = { id: this.nextId++, title: '', destination: '', departure: '', notes: '', travel_type: '', transport_type: '',
+      budget_amount: null, currency: this.home() as TripDraft['currency'], idea_count: 0, created_at: now, updated_at: now, ...data };
+    this.draftList.unshift(created);
+    return of(created);
+  }
+  removeDraft(id: number): Observable<void> {
+    this.draftList = this.draftList.filter((d) => d.id !== id);
+    this.ideaList.forEach((i) => { if (i.trip === id) i.trip = null; });
+    return of(undefined);
+  }
+  planDraft(id: number, data: { start_date: string; end_date: string; timezone?: string }): Observable<Trip> {
+    const draft = this.draftList.find((d) => d.id === id);
+    if (!draft) return throwError(() => ({ status: 404 }));
+    if (!draft.destination.trim()) return throwError(() => ({ status: 400, error: { destination: ['Bitte gib zuerst ein Reiseziel an – eine Reise braucht ein Ziel.'] } }));
+    if (data.end_date < data.start_date) return throwError(() => ({ status: 400, error: { end_date: ['Das Ende darf nicht vor dem Beginn liegen.'] } }));
+    const now = new Date().toISOString();
+    const trip: TripBase = { ...BLANK, id, title: draft.title, destination: draft.destination, departure: draft.departure, notes: draft.notes,
+      travel_type: draft.travel_type, transport_type: draft.transport_type, budget_amount: draft.budget_amount, currency: draft.currency,
+      start_date: data.start_date, end_date: data.end_date, timezone: data.timezone ?? '', created_at: draft.created_at ?? now, updated_at: now };
+    this.draftList = this.draftList.filter((d) => d.id !== id);
+    this.tripList.push(trip);
+    this.participantList.push({ id: this.nextId++, trip: id, user: 1, display_name: 'Sophie', is_self: true, role: 'OWNER', added_at: now });
+    return of(this.withSummary(trip));
+  }
   removeTrip(id: number): Observable<void> {
     const index = this.tripList.findIndex((t) => t.id === id);
     if (index === -1) return throwError(() => ({ status: 404 }));
@@ -480,9 +526,16 @@ export class DemoReisenApi {
     demoIdea({ id: 2, kind: 'DESTINATION', title: 'Porto', country: 'Portugal', category: 'CITY', season: 'Frühling oder Herbst' }),
     demoIdea({ id: 3, kind: 'SIGHT', title: 'Reichstagskuppel', place: 'Berlin', country: 'Deutschland', category: 'CULTURE', note: 'Vorher online anmelden', trip: 1 }),
     demoIdea({ id: 4, kind: 'LINK', title: 'Wanderführer Lofoten', category: 'NATURE', url: 'https://example.org/lofoten', note: 'Beispiel-Link' }),
+    // E9: von Max im Haushalt geteilt – nur lesen, „Zu meinen Ideen“ legt eine eigene Kopie an
+    demoIdea({ id: 5, kind: 'DESTINATION', title: 'Gardasee', country: 'Italien', category: 'RELAX', season: 'September', note: 'Mit dem Rad um den See?',
+      shared_household: true, mine: false, owner_name: 'Max' }),
   ];
+  private ideaTrip(i: TripIdea): Pick<TripIdea, 'trip_title' | 'trip_is_draft'> {
+    const draft = this.draftList.find((d) => d.id === i.trip);
+    return { trip_title: draft?.title ?? this.tripList.find((t) => t.id === i.trip)?.title ?? '', trip_is_draft: !!draft };
+  }
   ideas(): Observable<TripIdea[]> {
-    return of(this.ideaList.map((i) => ({ ...i, trip_title: this.tripList.find((t) => t.id === i.trip)?.title ?? '' })));
+    return of(this.ideaList.map((i) => ({ ...i, ...this.ideaTrip(i) })));
   }
   idea(id: number): Observable<TripIdea> {
     const found = this.ideaList.find((i) => i.id === id);
@@ -493,10 +546,11 @@ export class DemoReisenApi {
     if (input.url && !/^https?:\/\//i.test(input.url)) return throwError(() => ({ status: 400, error: { url: ['Bitte eine Adresse mit http:// oder https:// angeben.'] } }));
     const { remove_image, ...data } = input;
     void remove_image;
-    const withTitle = (i: TripIdea) => ({ ...i, trip_title: this.tripList.find((t) => t.id === i.trip)?.title ?? '' });
+    const withTitle = (i: TripIdea) => ({ ...i, ...this.ideaTrip(i) });
     if (id) {
       const index = this.ideaList.findIndex((i) => i.id === id);
       if (index === -1) return throwError(() => ({ status: 404 }));
+      if (this.ideaList[index].mine === false) return throwError(() => ({ status: 403 }));
       this.ideaList[index] = { ...this.ideaList[index], ...data };
       return of(withTitle(this.ideaList[index]));
     }
@@ -505,8 +559,19 @@ export class DemoReisenApi {
     return of(withTitle(created));
   }
   removeIdea(id: number): Observable<void> {
+    if (this.ideaList.find((i) => i.id === id)?.mine === false) return throwError(() => ({ status: 403 }));
     this.ideaList = this.ideaList.filter((i) => i.id !== id);
     return of(undefined);
+  }
+  copyIdea(id: number): Observable<TripIdea> {
+    const found = this.ideaList.find((i) => i.id === id);
+    if (!found) return throwError(() => ({ status: 404 }));
+    if (found.mine !== false) return throwError(() => ({ status: 400, error: { detail: 'Das ist schon deine Idee.' } }));
+    const { id: _id, owner_name: _owner, ...rest } = found;
+    void _id; void _owner;
+    const copy = demoIdea({ ...rest, id: this.nextId++, trip: null, has_image: false, shared_household: false, share_image: false, mine: true, owner_name: '' });
+    this.ideaList.unshift(copy);
+    return of({ ...copy, ...this.ideaTrip(copy) });
   }
   ideaImage(_id: number): Observable<Blob> {
     return throwError(() => ({ status: 404 }));

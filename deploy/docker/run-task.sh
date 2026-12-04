@@ -3,7 +3,7 @@
 # Gleiche Aufgaben und Zeiten wie im systemd-Weg (deploy/systemd/); der Test backend/core/test_deploy_schedule.py
 # prüft, dass hier jeder Wartungsbefehl vorkommt.
 #
-#   run-task.sh backup | cleanup | prune | reminders | calendars
+#   run-task.sh backup | cleanup | prune | reminders | calendars | push
 #
 # Einstellungen aus /srv/4inone-data/docker.env (siehe deploy/docker/env.example), für das Backup zusätzlich
 # AGE_RECIPIENT (und optional BACKUP_REMOTE, KEEP_DAYS) aus /srv/4inone-data/backup.env.
@@ -56,5 +56,6 @@ case "${1:-}" in
   prune)     manage prune_website; manage prune_auth_events ;;
   reminders) manage send_reminder_emails ;;
   calendars) manage refresh_calendar_subscriptions ;;
-  *) echo "Aufruf: $0 backup|cleanup|prune|reminders|calendars" >&2; exit 2 ;;
+  push)      manage send_push_notifications ;;
+  *) echo "Aufruf: $0 backup|cleanup|prune|reminders|calendars|push" >&2; exit 2 ;;
 esac

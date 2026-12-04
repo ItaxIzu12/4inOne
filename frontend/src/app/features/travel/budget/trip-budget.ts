@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { TripSplit } from './trip-split';
+import { TripExpenseFinanceCard } from './trip-expense-finance';
 import { BudgetCategory, Trip, TripBudgetCategory, TripExpense } from '../data/travel-api.service';
 import { BUDGET_COLOR, BUDGET_META, budgetRows, formatMoney, percent, totalBudget, tripValue } from '../shared/travel-logic';
 import { FxService } from '../../../core/fx/fx.service';
@@ -9,12 +10,12 @@ import { HomeCurrency } from '../../../core/fx/home-currency';
 const RECENT = 6;
 
 /** Reise › Budget (seit 31.10.2026: „Noch übrig“ als größte Zahl, darunter ein gestapelter Balken nach Kategorie
- * mit Beschriftung, Ausgaben nach Tag gruppiert): eigenständig, ohne Finanzen. Gesamtbudget, ausgegeben, verbleibend — in der Reisewährung, darunter
+ * mit Beschriftung, Ausgaben nach Tag gruppiert): eigenständig; in Finanzen nur, was jemand ausdrücklich übernimmt (E11). Gesamtbudget, ausgegeben, verbleibend — in der Reisewährung, darunter
  * ungefähr in der Heimatwährung (Richtkurs); geplant gegen ausgegeben je Kategorie; die Ausgaben in Originalwährung.
  * Ohne Gesamtbudget nie „0 € Budget / 100 % verbraucht“, sondern nur „Bisher ausgegeben“. */
 @Component({
   selector: 'app-trip-budget',
-  imports: [AppIcon, TripSplit],
+  imports: [AppIcon, TripSplit, TripExpenseFinanceCard],
   templateUrl: './trip-budget.html',
   styleUrls: ['../shared/trip-common.scss', './trip-budget.scss'],
 })

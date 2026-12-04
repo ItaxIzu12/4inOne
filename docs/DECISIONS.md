@@ -211,7 +211,7 @@ Zeitraum – kein Titel, kein Ziel, keine Mitreisenden, keine Buchungen. Alles w
 aus der Reise entfernt werden, Pausieren, Aufheben oder Löschen der Reise beenden die Anzeige sofort. Sichtbar sind
 Reisen, die laufen oder in den nächsten 30 Tagen beginnen.
 
-## D35 — Reisen V2: bewusst nicht enthalten (03.12.2026, Nutzerentscheidung E5, E8, E9, E11)
+## D35 — Reisen V2: bewusst nicht enthalten (03.12.2026, Nutzerentscheidung E5, E8, E9, E11) — ersetzt durch D36
 
 Die vier offenen Fragen aus `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 14 sind nach Empfehlung entschieden. Für V2
 wird nichts davon gebaut; eine spätere Version kann jede Frage neu stellen, dann mit eigener Freigabe.
@@ -227,4 +227,35 @@ wird nichts davon gebaut; eine spätere Version kann jede Frage neu stellen, dan
 - **E11 – Transaktion in Finanzen aus einer Reiseausgabe:** nicht in V2. Reise und Finanzen bleiben nur verknüpft
   (Reisebudget, Sparziel, `TRIP_FINANCE`); Ausgaben bleiben in der Reise. Bei geteilten Ausgaben wäre offen, wessen
   Konto mit welchem Anteil belastet wird, und doppelte Buchungen wären leicht möglich.
+
+## D36 — Reisen V2: E5, E8, E9 und E11 doch gebaut (03.12.2026, Nutzerentscheidung, ersetzt D35)
+
+Der Nutzer hat am selben Tag entschieden, alle vier Erweiterungen vollständig und für den Dauerbetrieb zu bauen. Jede
+bleibt freiwillig und ändert an bestehenden Reisen, Ideen, Ausgaben und Finanzen nichts.
+
+- **E5 – Entwürfe ohne Datum:** Status `DRAFT` mit leeren Start-/Enddaten. Schutz für alle bestehenden Stellen: der
+  Standard-Manager `Trip.objects` blendet Entwürfe aus (Kalender, Heute, Haushalt, Finanzen, Überschneidung, Übersicht
+  rechnen weiter nur mit festen Daten); nur `Trip.with_drafts` und die eigenen Endpunkte `reisen/drafts/` sehen sie.
+  Datenbank-Regel `trip_dates_unless_draft`: Entwurf ⇔ beide Daten leer, sonst beide gesetzt und Ende ≥ Beginn.
+  Entwürfe gehören nur der Person (keine Mitreisenden, keine Inhalte außer gemerkten Ideen); „Zeitraum festlegen“
+  macht daraus eine Reise mit derselben ID (`PLANNED`). Höchstens 100 Entwürfe je Person.
+- **E8 – Web Push:** eigene Umsetzung nach RFC 8291 (aes128gcm) und RFC 8292 (VAPID) mit cryptography, PyJWT und
+  requests – kein neues Paket; geprüft gegen den Testvektor aus RFC 8291 Anhang A. Ohne `VAPID_PRIVATE_KEY`/
+  `VAPID_SUBJECT` ist Push aus. Gesendet wird nur an bekannte Push-Dienste (Google, Mozilla, Apple, Microsoft), nie an
+  beliebige Adressen. Themen: Online-Check-in offen, Abflug/Abfahrt in 3 Stunden, „Morgen geht’s los“ (18 Uhr am
+  Vortag). Befehl `send_push_notifications` alle 5 Minuten, jede Mitteilung je Person genau einmal (`PushDelivery`),
+  höchstens 10 Geräte je Person, abgelaufene Abos werden gelöscht, Abmelden trägt das Gerät aus. Inhalt nur „was und
+  wann“. Unter iOS nur als Home-Bildschirm-App (iOS 16.4+).
+- **E9 – Ideen im Haushalt teilen:** je Idee ausdrücklich („Im Haushalt teilen“), nur im aktuellen Haushalt, nur
+  lesen. Mitglieder sehen die Idee ohne Reise/Entwurf; das Foto nur mit „Foto mitzeigen“. „Zu meinen Ideen“ legt eine
+  eigene Kopie ohne Foto und Reise an. Wer den Haushalt verlässt, sieht und teilt dort nichts mehr.
+- **E11 – Reiseausgabe in Finanzen übernehmen:** nur wer bezahlt hat (ältere Ausgaben ohne Zahler: wem die Reise
+  gehört), nur in die eigenen privaten Finanzen, nie automatisch. Betrag in Euro (Euro-Ausgabe, sonst Kurs vom Tag der
+  Ausgabe, sonst heutiger Richtkurs, sonst selbst eintragen – immer änderbar), Kategorie „Reisen“, Herkunft „Aus einer
+  Reise“. Vor dem Anlegen schlägt der Dialog passende vorhandene Buchungen vor (±3 %, ±3 Tage) – verknüpfen statt
+  doppelt buchen. Je Person und Ausgabe höchstens eine Buchung, je Buchung höchstens eine Ausgabe
+  (`connections.TripExpenseBooking`, Datenbank-Regeln). Eine Verbindung Reise → Buchung („Finanziert durch“) lässt die
+  Buchung im Reisebudget in Finanzen zählen. Rückgängig löscht nur eine dort angelegte Buchung (weich), eine verknüpfte
+  bleibt. Mitreisende erfahren nicht, ob jemand gebucht hat.
+
 
