@@ -1,3 +1,4 @@
+import { of } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -111,6 +112,22 @@ describe('Login (Neubau 19.11.2026)', () => {
     http.expectOne((r) => r.url.endsWith('/auth/refresh/')).flush({ access: 'a', user: { name: 'Lena', email: 'l@example.com' } });
     expect(navigate).toHaveBeenCalledWith('/onboarding', { replaceUrl: true });
   });
+
+  for (const [weiter, target] of [
+    ['/reisen?trip=5&tab=budget', '/reisen?trip=5&tab=budget'],
+    ['//evil.example', '/'],
+    ['https://evil.example', '/'],
+  ]) {
+    it(`nach der Anmeldung zum Deep Link: ${weiter} → ${target}`, () => {
+      const { http, c } = setup('login', { weiter });
+      providers(http, { google: false, apple: false });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      c['auth'].login = vi.fn(() => of({ access: 'a', user: { name: 'Lena', email: 'l@example.com' } }));
+      c['loginForm'].setValue({ email: 'l@example.com', password: 'geheim-genug-123', remember: false });
+      c['submitLogin']();
+      expect(navigate).toHaveBeenCalledWith(target, { replaceUrl: true });
+    });
+  }
 
   it('bestehendes Konto: verlangt das Passwort und zeigt die Adresse maskiert', () => {
     const { el, fixture, http, c } = setup('login', { social: 'verknuepfen' });

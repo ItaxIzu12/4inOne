@@ -1,15 +1,38 @@
-import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { afterNextRender, Component, computed, ElementRef, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
 
-/** Unterseiten von Reisen (Reisen V2 Stufe 3, Spezifikation § 3.1; Übersicht seit Stufe 6). */
-export const TRAVEL_SUBPAGES: { label: string; path: string; icon: IconName; exact: boolean }[] = [
-  { label: 'Übersicht', path: '', icon: 'home', exact: true },
-  { label: 'Meine Reisen', path: 'meine-reisen', icon: 'travel', exact: false },
-  { label: 'Entdecken', path: 'entdecken', icon: 'star', exact: false },
-  { label: 'Flüge & Bordkarten', path: 'fluege', icon: 'ticket', exact: false },
-  { label: 'Dokumente & Checklisten', path: 'dokumente', icon: 'folder', exact: false },
+/** Pfad einer Reisen-Unterseite unter /reisen bzw. /demo/reisen ('' = Übersicht). */
+export type TravelSection = '' | 'meine-reisen' | 'entdecken' | 'fluege' | 'dokumente';
+
+/**
+ * Die fünf globalen Unterseiten von Reisen – verbindlich, keine weiteren (docs/travel/TRAVEL_NAVIGATION_MAP.md).
+ * Unterkünfte, Aktivitäten, Transport, Notizen und Budget gehören in eine einzelne Reise (Reiter), nicht hierher.
+ */
+export const TRAVEL_SUBPAGES: { label: string; path: TravelSection; icon: IconName }[] = [
+  { label: 'Übersicht', path: '', icon: 'home' },
+  { label: 'Meine Reisen', path: 'meine-reisen', icon: 'travel' },
+  { label: 'Entdecken', path: 'entdecken', icon: 'star' },
+  { label: 'Flüge & Bordkarten', path: 'fluege', icon: 'ticket' },
+  { label: 'Dokumente & Checklisten', path: 'dokumente', icon: 'folder' },
 ];
+
+/**
+ * Welche Unterseite ist aktiv? Eine geöffnete Reise (`?trip=`) gehört immer zu „Meine Reisen“ – auch wenn sie aus der
+ * Übersicht (`/reisen?trip=5`) geöffnet wurde. `null` außerhalb von Reisen oder bei unbekannten Pfaden.
+ */
+export function travelSectionFor(url: string): TravelSection | null {
+  const [pathPart, query = ''] = url.split('#')[0].split('?');
+  const path = pathPart.replace(/^\/demo(?=\/)/, '').replace(/\/+$/, '');
+  if (path !== '/reisen' && !path.startsWith('/reisen/')) return null;
+  const rest = path.slice('/reisen'.length).replace(/^\//, '');
+  const page = TRAVEL_SUBPAGES.find((p) => p.path === rest);
+  if (!page) return null;
+  if (page.path === '' && new URLSearchParams(query).has('trip')) return 'meine-reisen';
+  return page.path;
+}
 
 /**
  * Untermenü des Bereichs Reisen als Reiterleiste unter dem Seitentitel (Handy und Tablet; am Desktop steht es
@@ -17,15 +40,14 @@ export const TRAVEL_SUBPAGES: { label: string; path: string; icon: IconName; exa
  */
 @Component({
   selector: 'app-travel-subnav',
-  imports: [RouterLink, RouterLinkActive, AppIcon],
+  imports: [RouterLink, AppIcon],
   template: `
     <nav class="subnav" aria-label="Reisen">
       @for (page of pages; track page.path) {
         <a
           [routerLink]="base() + (page.path ? '/' + page.path : '')"
-          routerLinkActive="is-active"
-          [routerLinkActiveOptions]="{ exact: page.exact }"
-          ariaCurrentWhenActive="page"
+          [class.is-active]="active() === page.path"
+          [attr.aria-current]="active() === page.path ? 'page' : null"
           ><app-icon [name]="page.icon" aria-hidden="true" />{{ page.label }}</a
         >
       }
@@ -53,7 +75,7 @@ export const TRAVEL_SUBPAGES: { label: string; path: string; icon: IconName; exa
       flex: none;
       align-items: center;
       gap: 6px;
-      min-height: 40px;
+      min-height: 44px; /* Touch-Ziel ≥ 44 px (WCAG 2.5.5) */
       padding: 0 14px;
       border-radius: 10px;
       color: var(--text-secondary);
@@ -83,6 +105,26 @@ export const TRAVEL_SUBPAGES: { label: string; path: string; icon: IconName; exa
 export class TravelSubnav {
   private readonly router = inject(Router);
   protected readonly pages = TRAVEL_SUBPAGES;
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  protected readonly active = computed(() => travelSectionFor(this.url()));
   /** Demo und echte App: gleiche Seiten unter /demo/reisen bzw. /reisen */
-  protected readonly base = computed(() => (this.router.url.startsWith('/demo') ? '/demo/reisen' : '/reisen'));
+  protected readonly base = computed(() => (this.url().startsWith('/demo') ? '/demo/reisen' : '/reisen'));
+
+  constructor() {
+    // Am Handy ist die Leiste wischbar: die aktive Seite (z. B. „Dokumente & Checklisten“ ganz rechts) ins Bild holen.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    afterNextRender(() => {
+      const nav = host.nativeElement.querySelector<HTMLElement>('.subnav');
+      const current = nav?.querySelector<HTMLElement>('a.is-active');
+      if (nav && current && nav.scrollWidth > nav.clientWidth) {
+        nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+      }
+    });
+  }
 }

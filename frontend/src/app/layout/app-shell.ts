@@ -2,7 +2,7 @@ import { GlobalSearch } from '../shared/features/global-search/global-search';
 import { ErrorNoticeDirective } from '../shared/ui/error-notice/error-notice';
 import { Component, DestroyRef, input, output, ElementRef, HostListener, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { TRAVEL_SUBPAGES } from '../features/travel/shared/travel-subnav';
+import { TRAVEL_SUBPAGES, travelSectionFor } from '../features/travel/shared/travel-subnav';
 import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { BRAND, BRAND_SECTIONS, BrandContext, brandAreaForUrl } from '../core/brand/brand.config';
 import { filter } from 'rxjs';
@@ -99,7 +99,8 @@ export class AppShell {
   readonly travelSubpages = computed(() => {
     if (this.brandContext() !== 'travel') return [];
     const base = this.isDemoRoute() ? '/demo/reisen' : '/reisen';
-    return TRAVEL_SUBPAGES.map((page) => ({ ...page, path: page.path ? `${base}/${page.path}` : base }));
+    const active = travelSectionFor(this.currentUrl()?.urlAfterRedirects ?? this.router.url);
+    return TRAVEL_SUBPAGES.map((page) => ({ ...page, path: page.path ? `${base}/${page.path}` : base, active: page.path === active }));
   });
   readonly links = computed(() => {
     const live = !this.isDemoRoute();

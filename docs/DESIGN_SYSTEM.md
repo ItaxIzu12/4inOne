@@ -1901,3 +1901,20 @@ Keine neuen Primitive, keine Änderung an Logo, Schrift oder Akzent. Grundlage: 
   versteckter `.bar`); Wert in Worten über `valueText`.
 - Offen (bewusst): Fortschrittsringe und Zeilenbalken der Vorbereitung, Leerzustände mit zwei Aktionen
   (`TRAVEL_COMPONENT_LIBRARY.md` § 3).
+
+## Reisen: Navigation und App Shell (04.12.2026)
+
+Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGATION_MAP.md`, `TRAVEL_ROUTING.md`.
+
+- **`app-travel-page-header`** (`travel/shared/travel-page-header.ts`): Kopf aller fünf Reisen-Unterseiten – Symbol
+  60 px (Handy 44) auf `--travel-soft` in `--travel-accent`, `h1` `--fs-page` (Handy 24 px), Untertitel
+  `--text-secondary` (Handy aus), Schnellaktion über `[headerAction]` (Handy aus, dort `app-mobile-action`), darunter
+  `app-travel-subnav`. Ersetzt die drei eigenen `.page-heading`-Köpfe von Entdecken, Flüge, Dokumente.
+- **Untermenü:** Ziele 44 px (vorher 40); aktive Seite aus `travelSectionFor()` statt `routerLinkActive` – eine
+  geöffnete Reise markiert „Meine Reisen“; am Handy wird die aktive Seite in die wischbare Leiste geholt.
+- **Pfad** `.crumbs` im Kopf einer Reise: `nav` „Pfad“, Liste mit „›“-Trennern (`--text-secondary`), Links
+  `--text-link-hover` 600, aktuelle Reise `aria-current` gedämpft und gekürzt; Handy nur „← Meine Reisen“ (44 px).
+- **`app-modal-form`, Rückfrage „Änderungen verwerfen?“** (global, nur aktiv mit `CONFIRM_DISCARD`, bisher nur Reisen):
+  ersetzt die Fußknöpfe durch den Satz und **Verwerfen** (weich, Papierkorb) · **Weiter bearbeiten** (Hauptknopf,
+  Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
+

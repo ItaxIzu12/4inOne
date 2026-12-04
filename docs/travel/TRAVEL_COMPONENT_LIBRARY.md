@@ -13,6 +13,7 @@ Kennzeichnung: ✅ vorhanden und genutzt · 🆕 am 04.12.2026 neu oder erweiter
 
 | Baustein | Umsetzung | Ort | Stand |
 |---|---|---|---|
+| **Seitenkopf** (Navigation) | `app-travel-page-header` – Symbol, Titel, Untertitel, Schnellaktion, Untermenü; einer für alle fünf Unterseiten (`TRAVEL_APP_SHELL.md` § 3) | `shared/travel-page-header.ts` | 🆕 04.12.2026 |
 | **TravelHero** | `app-trip-pass` – die Bordkarte der nächsten Reise auf Deep Ocean (Abreiseort → Ziel, Zeitraum, Tage bis zur Abreise), in der Übersicht als Kopf (`.th-hero`), in der Reise im Modus `detail` | `features/travel/shared/trip-pass.*` | ✅ |
 | **TripCard** | `app-trip-pass mode="list"` (bevorstehend, ganze Karte ist ein Knopf) und die kompakte Zeile für vergangene/abgesagte Reisen | `trip-pass.*`, `list/trip-list.html` | ✅ |
 | **DestinationCard** | Ideenkarte in Entdecken: `app-travel-media` (eigenes Foto oder Platzhalter) + Text daneben/darunter | `discover/discover-page.html`, `shared/travel-media/` | 🆕 Bildfläche als Baustein; die Karte selbst hat einen Nutzer und bleibt in der Seite |

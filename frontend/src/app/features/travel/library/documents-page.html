@@ -1,14 +1,9 @@
 <app-travel-editorial-theme />
 <app-shell
   ><main id="main-content" class="reisen-page domain-page library" tabindex="-1">
-    <header class="page-heading">
-      <div>
-        <h1>Dokumente &amp; Checklisten</h1>
-        <p class="subtitle muted">Deine Reiseunterlagen mit Ablaufdaten und deine eigenen Vorlagen für Packliste und Vorbereitung.</p>
-      </div>
-      <button type="button" class="primary" (click)="request.set({})"><app-icon name="plus" aria-hidden="true" />Dokument</button>
-    </header>
-    <app-travel-subnav />
+    <app-travel-page-header title="Dokumente & Checklisten" icon="folder" subtitle="Deine Reiseunterlagen mit Ablaufdaten und deine eigenen Vorlagen für Packliste und Vorbereitung.">
+      <button headerAction type="button" class="primary" (click)="request.set({})"><app-icon name="plus" aria-hidden="true" />Dokument</button>
+    </app-travel-page-header>
 
     @if (loading()) {
       <p class="muted" role="status">Wird geladen …</p>
@@ -78,6 +73,7 @@
         }
       </section>
     }
+    <app-mobile-action label="Dokument hinzufügen" (pressed)="request.set({})" />
   </main></app-shell
 >
 

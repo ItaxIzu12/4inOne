@@ -71,7 +71,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien lang');
     await expect(page.locator('.trip-heading .status')).toHaveText('Abgesagt');
 
-    await page.getByRole('button', { name: 'Meine Reisen' }).click();
+    await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Meine Reisen' }).click();
     await page.getByRole('button', { name: /Abgesagt/ }).click();
     await expect(page.locator('app-trip-list :is(.trip, .row)', { hasText: 'Städtetrip Wien lang' })).toBeVisible();
     await noOverflow(page, `Meine Reisen @ ${width}`);
@@ -412,6 +412,7 @@ test('Heimatwährung CHF: 120 € werden in Franken umgerechnet, das Budget eben
   await choose(page, 'Währung', 'CHF – Schweizer Franken');
   await expect(hint.locator('.fx')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await dialog.getByRole('button', { name: 'Verwerfen' }).click();
   await expect(dialog).toHaveCount(0);
 });
 
@@ -699,6 +700,8 @@ test('Buchungen: Mietwagen und Flug im Ablauf, Ortszeit mit +1, fehlende Angaben
   await submit(page);
   await expect(dialog.getByText('Bitte gib die Uhrzeit an.').first()).toBeVisible();
   await page.keyboard.press('Escape');
+  // Eingaben verwerfen: Reisen fragt vorher nach
+  await dialog.getByRole('button', { name: 'Verwerfen' }).click();
 
   await tab(page, 'Ablauf');
   const flight = page.locator('.event', { hasText: 'DUS → VRN' });
@@ -756,6 +759,8 @@ test('Flüge & Bordkarten: Untermenü, Flugkarte mit Bordkarte, Check-in-Hinweis
   await expect(dialog.locator('#booking-flight-number')).toBeVisible();
   await expect(dialog).toContainText('Lumiknot errechnet keine Frist');
   await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(dialog).toHaveCount(0);
   await noOverflow(page, 'Flüge');
   await axe(page);
 });
@@ -874,7 +879,7 @@ test('Reisen-Übersicht (Stufe 6): nächste Reise, Hinweise, Vorbereitung, Budge
   await home.locator('.th-attention .th-row').first().click();
   await expect(page).toHaveURL(/trip=1/);
   await expect(page).toHaveURL(/tab=buchungen/);
-  await page.getByRole('button', { name: 'Meine Reisen' }).click();
+  await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Meine Reisen' }).click();
   await expect(page).toHaveURL(/\/demo\/reisen\/meine-reisen$/);
   await expect(page.locator('main h1')).toHaveText('Meine Reisen');
   await expect(page.locator('app-trip-list')).toBeVisible();

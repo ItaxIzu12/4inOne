@@ -1,14 +1,9 @@
 <app-travel-editorial-theme />
 <app-shell
   ><main id="main-content" class="reisen-page domain-page discover" tabindex="-1">
-    <header class="page-heading">
-      <div>
-        <h1>Entdecken</h1>
-        <p class="subtitle muted">Deine Wunschliste: Ziele, Orte, Unterkünfte und Links, die du dir merken willst – bis daraus eine Reise wird.</p>
-      </div>
-      <button type="button" class="primary" (click)="openEditor()"><app-icon name="plus" aria-hidden="true" />Idee</button>
-    </header>
-    <app-travel-subnav />
+    <app-travel-page-header title="Entdecken" icon="star" subtitle="Deine Wunschliste: Ziele, Orte, Unterkünfte und Links, die du dir merken willst – bis daraus eine Reise wird.">
+      <button headerAction type="button" class="primary" (click)="openEditor()"><app-icon name="plus" aria-hidden="true" />Idee</button>
+    </app-travel-page-header>
 
     @if (loading()) {
       <p class="muted" role="status">Wird geladen …</p>
@@ -80,6 +75,7 @@
         </div>
       }
     }
+    <app-mobile-action label="Idee hinzufügen" (pressed)="openEditor()" />
   </main></app-shell
 >
 

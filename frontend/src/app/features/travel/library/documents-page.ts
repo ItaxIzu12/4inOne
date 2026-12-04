@@ -8,7 +8,8 @@ import { DocumentEditor, DocumentEditorRequest } from '../shared/document-editor
 import { DocumentList } from '../shared/document-list/document-list';
 import { fileSize, validity } from '../shared/document-logic';
 import { TravelEditorialTheme } from '../shared/travel-editorial-theme';
-import { TravelSubnav } from '../shared/travel-subnav';
+import { TravelPageHeader } from '../shared/travel-page-header';
+import { MobileAction } from '../../../shared/ui/mobile-action/mobile-action';
 import { localDay } from '../shared/travel-logic';
 
 /**
@@ -18,7 +19,7 @@ import { localDay } from '../shared/travel-logic';
  */
 @Component({
   selector: 'app-documents-page',
-  imports: [AppShell, AppIcon, DocumentEditor, DocumentList, TravelEditorialTheme, TravelSubnav],
+  imports: [AppShell, AppIcon, DocumentEditor, DocumentList, TravelEditorialTheme, TravelPageHeader, MobileAction],
   templateUrl: './documents-page.html',
   styleUrls: ['../shared/trip-common.scss', './documents-page.scss'],
 })

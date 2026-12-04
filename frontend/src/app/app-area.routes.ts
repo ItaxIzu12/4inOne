@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { TRAVEL_ROUTE_OPTIONS } from './features/travel/shared/travel-route-options';
 import { brandTitle } from './core/brand/brand.config';
 import { onboardingGuard } from './core/onboarding/onboarding.guard';
 import { HAUSHALT_DATA_PROVIDER } from './features/household/data/household-data-provider';
@@ -51,6 +52,7 @@ export const APP_AREA_ROUTES: Routes = [
       {
         // Reisen V2 Stufe 5: Entdecken
         path: 'reisen/entdecken',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Entdecken'),
         loadComponent: () => import('./features/travel/discover/discover-page').then((m) => m.DiscoverPage),
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
@@ -58,6 +60,7 @@ export const APP_AREA_ROUTES: Routes = [
       {
         // Reisen V2 Stufe 4: Dokumente & Checklisten
         path: 'reisen/dokumente',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Dokumente & Checklisten'),
         loadComponent: () => import('./features/travel/library/documents-page').then((m) => m.DocumentsPage),
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
@@ -65,6 +68,7 @@ export const APP_AREA_ROUTES: Routes = [
       {
         // Reisen V2 Stufe 3: erste Unterseite des Bereichs (Spezifikation § 3.1); vor 'reisen', damit sie nicht davon verdeckt wird
         path: 'reisen/fluege',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Flüge & Bordkarten'),
         loadComponent: () => import('./features/travel/flights/flights-page').then((m) => m.FlightsPage),
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
@@ -72,12 +76,14 @@ export const APP_AREA_ROUTES: Routes = [
       {
         // Reisen V2 Stufe 6: Liste aller Reisen; /reisen ist jetzt die Übersicht (dieselbe Komponente, ?trip= gilt auf beiden)
         path: 'reisen/meine-reisen',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Meine Reisen'),
         loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true, view: 'list' },
       },
       {
         path: 'reisen',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Reisen'),
         loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true },

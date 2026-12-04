@@ -8,17 +8,6 @@
   margin: auto;
   padding: 34px var(--content-padding-x) var(--space-8);
 }
-.page-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-.page-heading h1 {
-  margin: 0;
-  font-size: var(--fs-page);
-}
 .subtitle {
   margin: 4px 0 16px;
 }
