@@ -178,7 +178,7 @@ im Produktions-Build), Prüfung `e2e/design-catalog.spec.ts` (axe hell/dunkel, 3
 | `app-metric` | `shared/ui/data/metric.ts` | Kennzahl: Beschriftung, Zahl (Manrope 700, tabellarisch), ruhige Zeile. `size` `hero` (eine je Ansicht, 36–44 px) · `default` (24 px) · `compact` (18 px); `tone` `area`/`negative` färbt nur die Zahl, Bedeutung steht im Text. |
 | `app-card` | `shared/ui/data/card.ts` | Karte nach DESIGN.md (Radius 16, Rand, kein Schatten, 22/20 px, Handy 16); Kopf h2 18 px oder h3 16 px, Unterzeile, Aktion über `[cardAction]`; mit Überschrift `role="region"` + `aria-labelledby`. Keine Karten in Karten. |
 | `app-progress-meter` | `shared/ui/data/progress-meter.ts` | Fortschritt gegen ein Limit: Bereichsfarbe, `planned` als hellerer Abschnitt (`color-mix` der Bereichsfüllung, 38 %), über dem Limit Fehlerfarbe; `role="progressbar"` mit `aria-valuetext`. Prozent **abgerundet** (`floorPercent`, FCS § 6.3), über 100 % angezeigt. |
-| `app-status-label` | `shared/ui/data/status-label.ts` | Status in Worten + Symbol auf Statustönung (`success` · `warning` · `error` · `info` · `neutral` · `area`), 24 px, 13 px/600. Nur für echten Zustand. |
+| `app-status-label` | `shared/ui/data/status-label.ts` | Status in Worten + Symbol auf Statustönung (`success` · `warning` · `error` · `info` · `neutral` · `area`), 24 px, 13 px/600. Nur für echten Zustand. Farben je Ton über die Hooks `--status-<ton>-fg/-bg` überschreibbar (04.12.2026, nur Reisen nutzt sie). |
 | `app-share-bar` | `shared/ui/data/share-bar.ts` | Anteile eines Ganzen („Wofür geht dein Geld?“): gestapelter 100-%-Balken (`aria-hidden`) + Legende als Liste mit Name, Betrag, Prozent; ab `maxSegments` (Standard 6) „Weitere“. Bewusst kein Donut (über fünf Kategorien ungenau, Farbe allein). Farben = Daten- bzw. Kategoriefarben. |
 | `app-segmented` | `shared/ui/data/segmented.ts` | Segment-Umschalter (Sage-Spur `--surface-pressed`, gewählt `--state-selected-bg` + `--elevation-1` + 600): Filter, Zeitraum, Art einer Transaktion. `radiogroup`, Pfeile/Pos1/Ende, `fullWidth`; wischbar, wenn zu schmal. |
 | `app-search-field` | `shared/ui/data/search-field.ts` | Suchfeld 44 px mit Lupe, Beschriftung für Bildschirmleser, Löschen-Knopf (44 px, „Suche leeren“), Escape leert; 15 px Rechner, 16 px Handy. |
@@ -1880,3 +1880,24 @@ Keine neuen Tokens, keine neuen Bausteine – bestehende `.card`, `.card-head`, 
   „Ausgaben ansehen“, „Ablauf ansehen“, „Notiz ergänzen/bearbeiten“.
 - Je Zustand ausgeblendet: Packliste-Kachel außer vor der Reise; Bordkarten nach der Reise; unterwegs stehen die
   Bordkarten immer oben in der Seitenspalte. Die Budget-Kachel heißt nach der Reise „Ausgaben“.
+
+## Reisen: Designsystem und Bildregeln (04.12.2026)
+
+Keine neuen Primitive, keine Änderung an Logo, Schrift oder Akzent. Grundlage: `docs/travel/TRAVEL_DESIGN_SYSTEM.md`,
+`TRAVEL_COMPONENT_LIBRARY.md`, `TRAVEL_IMAGE_GUIDELINES.md`, `TRAVEL_IMAGE_SOURCES.md`.
+
+- **Semantische Travel-Tokens** in `travel/shared/travel-editorial-theme.css` (Hintergrund, Oberflächen, Text,
+  Aktionen, Rahmen, Schatten, Zustände, Status) über den Primitiven; die globalen Namen zeigen im Reise-Inhalt darauf.
+  Optik unverändert. `npm run check:brand` rechnet 21 Travel-Kontrastpaare aus `tokens.css` nach und bricht ab, wenn
+  Accent (`--travel-graphic`) im Reise-Code als Textfarbe steht.
+- **Status:** die vier Reise-Kopien der Status-Pille (`.status--*` in Reisekopf, Meine Reisen, Buchungen, Flugkarte)
+  sind entfernt; alle nutzen `app-status-label` mit Ton aus `STATUS_LABEL_TONE` (`travel-logic.ts`). Farben über die
+  neuen Hooks → `--travel-status-*` (geplant Primary/Soft Sky, bestätigt Erfolg, abgeschlossen Slate/Cloud, abgesagt
+  Fehler, Achtung Warnung).
+- **`app-travel-media`** (`travel/shared/travel-media/`): Bildfläche 16:10 für eigene Fotos (`loading="lazy"`,
+  `object-fit: cover`, kein Text darauf) oder typografischer Platzhalter (Deep Ocean, Symbol, Ort in Manrope,
+  `--media-label-size`). Ersetzt die eigene Bildfläche der Ideenkarten in „Entdecken“.
+- **Übersicht › Budget & Sparen:** Balken jetzt global `app-progress-meter` (vorher eigener, für Screenreader
+  versteckter `.bar`); Wert in Worten über `valueText`.
+- Offen (bewusst): Fortschrittsringe und Zeilenbalken der Vorbereitung, Leerzustände mit zwei Aktionen
+  (`TRAVEL_COMPONENT_LIBRARY.md` § 3).

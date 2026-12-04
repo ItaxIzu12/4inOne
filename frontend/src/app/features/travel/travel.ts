@@ -1,3 +1,4 @@
+import { StatusLabel } from '../../shared/ui/data/status-label';
 import { AutoLinks } from '../../shared/features/connections/auto-links';
 import { tripAbsence, tripCalendar, tripFinance, tripItinerary } from '../../shared/features/connections/auto-link-rules';
 import { SubmissionKey } from '../../shared/utils/idempotency';
@@ -83,7 +84,7 @@ import {
   PACKING_ORDER,
   STATUS_LABELS,
   STATUS_ORDER,
-  STATUS_TONE,
+  STATUS_TONE, STATUS_LABEL_TONE,
   dateRange,
   parseBudgetAmount,
   formatMoney,
@@ -120,7 +121,7 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
 @Component({
   selector: 'app-reisen',
   standalone: true,
-  imports: [StartGuide, 
+  imports: [StatusLabel, StartGuide, 
     FxHint,
     ErrorNoticeDirective,
     AmountInput,
@@ -181,6 +182,7 @@ export class Reisen {
   ];
   readonly statusLabels = STATUS_LABELS;
   readonly statusTone = STATUS_TONE;
+  readonly labelTone = STATUS_LABEL_TONE;
 
   // ---------- Navigation: Meine Reisen ↔ eine Reise ----------
   /** Aus ?trip= — null zeigt „Meine Reisen“. */

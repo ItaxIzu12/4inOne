@@ -45,14 +45,8 @@ Erlaubt sind nur:
 Verboten: Stock- oder KI-generierte Bilder in Alltagsansichten, Vorschaubilder fremder Webseiten (Links werden nie
 abgerufen), Screenshots als Hintergrund, Bilder ohne bekannte Herkunft.
 
-**Bildquellen-Register (Reisen)**
-
-| Datei / Verwendung | Quelle | Lizenz | Eingetragen |
-|---|---|---|---|
-| – | Reisen verwendet derzeit **keine** fremden Bilder: Nutzerfotos, typografische Flächen, `app-icon` (geprüft 04.12.2026) | – | 04.12.2026 |
-
-Neue Einträge: Pfad, Urheber/Quelle mit Link, Lizenz (Name und Version), Bedingungen (Namensnennung?), Datum, wer
-geprüft hat. Bilder in der Demo folgen denselben Regeln.
+**Bildquellen-Register:** seit 04.12.2026 in `TRAVEL_IMAGE_SOURCES.md` (Stand: keine fremden Bilder in Reisen);
+Darstellung und Platzhalter in `TRAVEL_IMAGE_GUIDELINES.md`. Bilder in der Demo folgen denselben Regeln.
 
 ## 3. Datenintegrität
 

@@ -68,7 +68,7 @@
         <h3>Reisebudget</h3>
         @if (budget(); as b) {
           <p class="th-money__line"><b>{{ money(b.spent, b.currency) }}</b> <span class="muted">von {{ money(b.total, b.currency) }} ausgegeben</span></p>
-          <span class="bar" [class.bar--over]="b.over" aria-hidden="true"><span [style.width.%]="b.over ? 100 : b.pct"></span></span>
+          <app-progress-meter label="Reisebudget" [value]="b.spent" [max]="b.total" [showPercent]="false" [valueText]="money(b.spent, b.currency) + ' von ' + money(b.total, b.currency) + ' ausgegeben'" />
           @if (b.over) {
             <small class="th-money__warn">{{ money(b.spent - b.total, b.currency) }} über dem Budget</small>
           }
@@ -80,7 +80,7 @@
         <h3>Gespart</h3>
         @if (saving(); as s) {
           <p class="th-money__line"><b>{{ money(s.current, 'EUR') }}</b> <span class="muted">von {{ money(s.target, 'EUR') }} · {{ s.pct }} %</span></p>
-          <span class="bar bar--green" aria-hidden="true"><span [style.width.%]="s.pct"></span></span>
+          <app-progress-meter label="Gespart" [value]="s.current" [max]="s.target" [showPercent]="false" [valueText]="s.pct + ' % von ' + money(s.target, 'EUR') + ' gespart'" />
           <small class="muted">Aus {{ savings().length === 1 ? 'deinem Sparziel „' + savings()[0].title + '“' : 'deinen ' + savings().length + ' verknüpften Sparzielen' }} in Finanzen</small>
         } @else {
           <p class="muted">Kein Sparziel verknüpft. In der Reise unter „Gehört zu dieser Reise“ kannst du eines aus Finanzen verbinden.</p>

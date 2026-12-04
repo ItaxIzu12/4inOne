@@ -1,66 +1,166 @@
-/* Travel Editorial: Reise-Inhalt auf Cloud mit weißen Karten, Text in Reise-Tinte, Haarlinien, dezente mehrschichtige
-   Schatten; Kopf- und Bordkartenfläche Deep Ocean. Werte aus shared/styles/tokens.css, Kontraste in
-   docs/DESIGN_TOKENS.md. Feldränder und Fokus bleiben global (≥ 3:1). */
+/* Travel Editorial (E1–E2, freigegeben 30.11.2026; semantische Ebene 04.12.2026, docs/travel/TRAVEL_DESIGN_SYSTEM.md).
+   Drei Ebenen wie im globalen System (docs/DESIGN_TOKENS.md):
+   1. Primitive  – --lk-travel-*, --lk-ocean-* in shared/styles/tokens.css (Markenwerte, nie direkt in Komponenten)
+   2. Semantik   – --travel-bg/-surface/-text/-action/-border/-shadow/-state/-status-* (hier, nur im Reise-Inhalt)
+   3. Global     – die globalen Namen (--surface-app, --text-primary …) zeigen im Reise-Inhalt auf die Semantik, damit
+                   gemeinsame Bausteine (Knöpfe, Felder, app-card, app-status-label) ohne Sonderfall passen.
+   Kontraste je Paar: docs/travel/TRAVEL_DESIGN_SYSTEM.md § 3, geprüft von scripts/check-brand.mjs. Feldränder und Fokus
+   bleiben global (≥ 3:1); Accent (--travel-graphic) nie für Text. */
 :is(.reisen-page, app-reisen app-modal-form, app-reisen app-modal) {
-  --surface-app: var(--lk-travel-cloud);
-  --surface-background: var(--lk-travel-cloud);
-  --surface-card: var(--lk-white);
-  --text-primary: var(--lk-travel-text);
-  --border-subtle: var(--lk-travel-line);
-  /* kühle statt warme Neutraltöne für Spuren, Hover und eingelassene Flächen (Sekundärtext darauf ≥ 5,6:1) */
-  --surface-hover: var(--lk-travel-cloud);
-  --surface-pressed: var(--lk-travel-line);
-  --surface-sunken: var(--lk-travel-cloud);
-  --travel-hero-bg: var(--lk-travel-deep);
-  --travel-hero-deep: color-mix(in srgb, var(--lk-travel-deep) 72%, var(--lk-midnight));
-  --travel-card-shadow:
+  /* ---------- Hintergründe und Oberflächen ---------- */
+  --travel-bg: var(--lk-travel-cloud);
+  --travel-surface: var(--lk-white);
+  --travel-surface-raised: var(--lk-white);
+  --travel-surface-sunken: var(--lk-travel-cloud);
+  --travel-surface-inverse: var(--lk-travel-deep); /* Kopf-/Bordkartenfläche; Primary nie darauf */
+  --travel-surface-inverse-deep: color-mix(in srgb, var(--lk-travel-deep) 72%, var(--lk-midnight));
+  /* ---------- Text ---------- */
+  --travel-text: var(--lk-travel-text); /* 13,4:1 auf Cloud */
+  --travel-text-secondary: var(--lk-slate-600); /* 6,6:1 auf Cloud, 6,4:1 auf Soft Sky */
+  --travel-text-inverse: var(--lk-white); /* 12,2:1 auf Deep Ocean */
+  --travel-text-inverse-secondary: var(--lk-travel-tint); /* 11:1 auf Deep Ocean */
+  --travel-link: var(--lk-travel-ink); /* 5,2:1 auf Cloud */
+  /* ---------- Aktionen ---------- */
+  --travel-action-primary: var(--travel-fill); /* Weiß darauf 5,6:1 */
+  --travel-action-primary-hover: var(--travel-fill-hover);
+  --travel-action-primary-pressed: var(--travel-fill-deep);
+  --travel-on-action-primary: var(--travel-on);
+  --travel-action-secondary: var(--lk-white);
+  --travel-action-secondary-text: var(--lk-travel-ink);
+  --travel-action-secondary-border: var(--border-control); /* ≥ 3:1 */
+  --travel-action-secondary-hover: var(--lk-travel-tint);
+  /* ---------- Rahmen ---------- */
+  --travel-border: var(--lk-travel-line); /* Haarlinie, nur dekorativ (1,25:1) */
+  --travel-border-strong: var(--border-control); /* Felder, Kartenränder mit Bedeutung: 3,7:1 auf Cloud */
+  /* ---------- Schatten (mehrschichtig, dezent) ---------- */
+  --travel-shadow-sm: 0 1px 2px color-mix(in srgb, var(--lk-travel-deep) 6%, transparent);
+  --travel-shadow-md:
     0 1px 2px color-mix(in srgb, var(--lk-travel-deep) 6%, transparent),
     0 10px 28px -14px color-mix(in srgb, var(--lk-travel-deep) 22%, transparent);
+  --travel-shadow-lg:
+    0 2px 4px color-mix(in srgb, var(--lk-travel-deep) 6%, transparent),
+    0 18px 40px -18px color-mix(in srgb, var(--lk-travel-deep) 30%, transparent);
+  /* ---------- Interaktionszustände ---------- */
+  --travel-state-hover: var(--lk-travel-cloud);
+  --travel-state-pressed: var(--lk-travel-line);
+  --travel-state-selected: var(--lk-travel-tint);
+  --travel-state-selected-text: var(--lk-travel-ink); /* 5,0:1 auf Soft Sky */
+  --travel-state-disabled: color-mix(in srgb, var(--lk-travel-text) 45%, var(--lk-white));
+  /* ---------- Status (immer mit Wort, nie Farbe allein) ---------- */
+  --travel-status-planned: var(--lk-travel-ink);
+  --travel-status-planned-bg: var(--lk-travel-tint); /* 5,0:1 */
+  --travel-status-ongoing: var(--success);
+  --travel-status-ongoing-bg: var(--success-soft); /* 4,8:1 */
+  --travel-status-completed: var(--lk-slate-600);
+  --travel-status-completed-bg: var(--lk-travel-cloud); /* 6,6:1 */
+  --travel-status-cancelled: var(--error);
+  --travel-status-cancelled-bg: var(--error-soft); /* 5,7:1 */
+  --travel-status-attention: var(--warning);
+  --travel-status-attention-bg: var(--warning-soft); /* 5,4:1 */
+
+  /* app-status-label (global) liest diese Hooks: Status im Reise-Inhalt in den Travel-Statusfarben */
+  --status-area-fg: var(--travel-status-planned);
+  --status-area-bg: var(--travel-status-planned-bg);
+  --status-success-fg: var(--travel-status-ongoing);
+  --status-success-bg: var(--travel-status-ongoing-bg);
+  --status-neutral-fg: var(--travel-status-completed);
+  --status-neutral-bg: var(--travel-status-completed-bg);
+  --status-error-fg: var(--travel-status-cancelled);
+  --status-error-bg: var(--travel-status-cancelled-bg);
+  --status-warning-fg: var(--travel-status-attention);
+  --status-warning-bg: var(--travel-status-attention-bg);
+
+  /* ---------- Globale Namen → Travel-Semantik ---------- */
+  --surface-app: var(--travel-bg);
+  --surface-background: var(--travel-bg);
+  --surface-card: var(--travel-surface);
+  --text-primary: var(--travel-text);
+  --border-subtle: var(--travel-border);
+  /* kühle statt warme Neutraltöne für Spuren, Hover und eingelassene Flächen (Sekundärtext darauf ≥ 5,6:1) */
+  --surface-hover: var(--travel-state-hover);
+  --surface-pressed: var(--travel-state-pressed);
+  --surface-sunken: var(--travel-surface-sunken);
+  --travel-hero-bg: var(--travel-surface-inverse);
+  --travel-hero-deep: var(--travel-surface-inverse-deep);
+  --travel-card-shadow: var(--travel-shadow-md);
   --card-shadow: var(--travel-card-shadow);
 }
 
+/* Dunkelmodus: Ozean-Flächen, Text hell; Werte doppelt (System-Einstellung und Schalter), wie theme-dark.css. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) :is(.reisen-page, app-reisen app-modal-form, app-reisen app-modal) {
-    --surface-app: var(--lk-ocean-900);
-    --surface-background: var(--lk-ocean-900);
-    --surface-card: var(--lk-ocean-850);
-    --surface-elevated: var(--lk-ocean-800);
-    --surface-hover: var(--lk-ocean-800);
-    --surface-pressed: var(--lk-ocean-800);
-    --surface-sunken: var(--lk-ocean-950);
-    --text-primary: var(--lk-ocean-text);
-    --text-secondary: var(--lk-ocean-text-2);
-    --text-muted: var(--lk-ocean-text-2);
-    --border-subtle: color-mix(in srgb, var(--lk-ocean-text) 12%, transparent);
+    --travel-bg: var(--lk-ocean-900);
+    --travel-surface: var(--lk-ocean-850);
+    --travel-surface-raised: var(--lk-ocean-800);
+    --travel-surface-sunken: var(--lk-ocean-950);
+    --travel-surface-inverse: var(--lk-travel-deep);
+    --travel-surface-inverse-deep: var(--lk-ocean-950);
+    --travel-text: var(--lk-ocean-text); /* 14:1 auf Ozean 850 */
+    --travel-text-secondary: var(--lk-ocean-text-2); /* 8,3:1 auf Ozean 850 */
+    --travel-text-inverse: var(--lk-ocean-text);
+    --travel-text-inverse-secondary: var(--lk-ocean-text-2);
+    --travel-link: var(--lk-travel-ink-dark); /* 8,0:1 auf Ozean 850 */
+    --travel-action-secondary: var(--lk-ocean-850);
+    --travel-action-secondary-text: var(--lk-travel-ink-dark);
+    --travel-action-secondary-hover: var(--lk-ocean-800);
+    --travel-border: color-mix(in srgb, var(--lk-ocean-text) 12%, transparent);
+    --travel-shadow-sm: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 5%, transparent);
+    --travel-shadow-md: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 5%, transparent), 0 8px 24px color-mix(in srgb, var(--lk-midnight) 70%, transparent);
+    --travel-shadow-lg: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 6%, transparent), 0 16px 36px color-mix(in srgb, var(--lk-midnight) 75%, transparent);
+    --travel-state-hover: var(--lk-ocean-800);
+    --travel-state-pressed: var(--lk-ocean-800);
+    --travel-state-selected: var(--lk-travel-tint-dark);
+    --travel-state-selected-text: var(--lk-travel-ink-dark); /* 6,8:1 auf Ozean 800 */
+    --travel-state-disabled: color-mix(in srgb, var(--lk-ocean-text) 45%, var(--lk-ocean-850));
+    --travel-status-planned: var(--lk-travel-ink-dark);
+    --travel-status-planned-bg: var(--lk-ocean-800);
+    --travel-status-completed: var(--lk-ocean-text-2);
+    --travel-status-completed-bg: var(--lk-ocean-950);
+
+    --surface-elevated: var(--travel-surface-raised);
+    --text-secondary: var(--travel-text-secondary);
+    --text-muted: var(--travel-text-secondary);
     --border-default: color-mix(in srgb, var(--lk-ocean-text) 20%, transparent);
     --travel-soft: var(--lk-ocean-800);
     --chart-track: var(--lk-ocean-800);
-    --travel-hero-bg: var(--lk-travel-deep);
-    --travel-hero-deep: var(--lk-ocean-950);
-    --travel-card-shadow: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 5%, transparent), 0 8px 24px color-mix(in srgb, var(--lk-midnight) 70%, transparent);
-    --card-shadow: var(--travel-card-shadow);
   }
 }
 
 :root[data-theme='dark'] :is(.reisen-page, app-reisen app-modal-form, app-reisen app-modal) {
-  --surface-app: var(--lk-ocean-900);
-  --surface-background: var(--lk-ocean-900);
-  --surface-card: var(--lk-ocean-850);
-  --surface-elevated: var(--lk-ocean-800);
-  --surface-hover: var(--lk-ocean-800);
-  --surface-pressed: var(--lk-ocean-800);
-  --surface-sunken: var(--lk-ocean-950);
-  --text-primary: var(--lk-ocean-text);
-  --text-secondary: var(--lk-ocean-text-2);
-  --text-muted: var(--lk-ocean-text-2);
-  --border-subtle: color-mix(in srgb, var(--lk-ocean-text) 12%, transparent);
+  --travel-bg: var(--lk-ocean-900);
+  --travel-surface: var(--lk-ocean-850);
+  --travel-surface-raised: var(--lk-ocean-800);
+  --travel-surface-sunken: var(--lk-ocean-950);
+  --travel-surface-inverse: var(--lk-travel-deep);
+  --travel-surface-inverse-deep: var(--lk-ocean-950);
+  --travel-text: var(--lk-ocean-text);
+  --travel-text-secondary: var(--lk-ocean-text-2);
+  --travel-text-inverse: var(--lk-ocean-text);
+  --travel-text-inverse-secondary: var(--lk-ocean-text-2);
+  --travel-link: var(--lk-travel-ink-dark);
+  --travel-action-secondary: var(--lk-ocean-850);
+  --travel-action-secondary-text: var(--lk-travel-ink-dark);
+  --travel-action-secondary-hover: var(--lk-ocean-800);
+  --travel-border: color-mix(in srgb, var(--lk-ocean-text) 12%, transparent);
+  --travel-shadow-sm: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 5%, transparent);
+  --travel-shadow-md: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 5%, transparent), 0 8px 24px color-mix(in srgb, var(--lk-midnight) 70%, transparent);
+  --travel-shadow-lg: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 6%, transparent), 0 16px 36px color-mix(in srgb, var(--lk-midnight) 75%, transparent);
+  --travel-state-hover: var(--lk-ocean-800);
+  --travel-state-pressed: var(--lk-ocean-800);
+  --travel-state-selected: var(--lk-travel-tint-dark);
+  --travel-state-selected-text: var(--lk-travel-ink-dark);
+  --travel-state-disabled: color-mix(in srgb, var(--lk-ocean-text) 45%, var(--lk-ocean-850));
+  --travel-status-planned: var(--lk-travel-ink-dark);
+  --travel-status-planned-bg: var(--lk-ocean-800);
+  --travel-status-completed: var(--lk-ocean-text-2);
+  --travel-status-completed-bg: var(--lk-ocean-950);
+
+  --surface-elevated: var(--travel-surface-raised);
+  --text-secondary: var(--travel-text-secondary);
+  --text-muted: var(--travel-text-secondary);
   --border-default: color-mix(in srgb, var(--lk-ocean-text) 20%, transparent);
   --travel-soft: var(--lk-ocean-800);
   --chart-track: var(--lk-ocean-800);
-  --travel-hero-bg: var(--lk-travel-deep);
-  --travel-hero-deep: var(--lk-ocean-950);
-  --travel-card-shadow: inset 0 1px 0 color-mix(in srgb, var(--lk-white) 5%, transparent), 0 8px 24px color-mix(in srgb, var(--lk-midnight) 70%, transparent);
-  --card-shadow: var(--travel-card-shadow);
 }
 
 .reisen-page {

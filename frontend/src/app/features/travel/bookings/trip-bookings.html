@@ -34,7 +34,7 @@
           <div class="bk__main">
             <div class="bk__head">
               <b class="bk__title">{{ title(b) }}</b>
-              <span [class]="'status status--' + status[b.status].tone">{{ status[b.status].label }}</span>
+              <app-status-label [text]="status[b.status].label" [tone]="labelTone[status[b.status].tone]" />
               @if (b.visibility === 'PRIVATE') {
                 <span class="bk__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
               }

@@ -1,3 +1,5 @@
+import { StatusLabel } from '../../../shared/ui/data/status-label';
+import { STATUS_LABEL_TONE } from '../shared/travel-logic';
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
@@ -13,7 +15,7 @@ import { formatMoney } from '../shared/travel-logic';
  */
 @Component({
   selector: 'app-trip-bookings',
-  imports: [AppIcon],
+  imports: [AppIcon, StatusLabel],
   templateUrl: './trip-bookings.html',
   styleUrls: ['../shared/trip-common.scss', './trip-bookings.scss'],
 })
@@ -32,6 +34,7 @@ export class TripBookings {
 
   protected readonly meta = BOOKING_META;
   protected readonly status = BOOKING_STATUS;
+  protected readonly labelTone = STATUS_LABEL_TONE;
   protected readonly title = bookingTitle;
   protected readonly span = bookingSpan;
   protected readonly gaps = bookingGaps;

@@ -1,3 +1,4 @@
+import { TravelMedia } from '../shared/travel-media/travel-media';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -29,7 +30,7 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
  */
 @Component({
   selector: 'app-discover-page',
-  imports: [AppShell, AppIcon, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, Segmented, ReactiveFormsModule, TravelEditorialTheme, TravelSubnav],
+  imports: [AppShell, AppIcon, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, Segmented, ReactiveFormsModule, TravelEditorialTheme, TravelSubnav, TravelMedia],
   templateUrl: './discover-page.html',
   styleUrls: ['../shared/trip-common.scss', '../trip-dialogs.scss', './discover-page.scss'],
 })

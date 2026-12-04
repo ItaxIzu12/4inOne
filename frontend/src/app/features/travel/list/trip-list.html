@@ -107,7 +107,7 @@
     <span class="row__dates">{{ range(t) }}</span>
     <span class="row__state">
       @if (t.status === 'CANCELLED') {
-        <span [class]="statusClass(t)">{{ statusLabel(t) }}</span>
+        <app-status-label [text]="statusLabel(t)" [tone]="statusTone(t)" />
       } @else {
         <span class="when" [class.when--live]="isOngoing(t)" [class.when--past]="isPast(t)">{{ when(t) }}</span>
       }

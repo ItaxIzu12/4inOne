@@ -93,8 +93,58 @@ const backend = readFileSync(join(ROOT, '../backend/config/brand.py'), 'utf8');
 same('backend/config/brand.py PRODUCT_NAME', BRAND.name, /^PRODUCT_NAME = '([^']*)'/m.exec(backend)?.[1]);
 same('backend/config/brand.py PRODUCT_SLUG', BRAND.slug, /^PRODUCT_SLUG = '([^']*)'/m.exec(backend)?.[1]);
 
+// Travel Editorial (docs/travel/TRAVEL_DESIGN_SYSTEM.md § 3): Kontraste der semantischen Reise-Tokens aus den echten
+// Primitiven in tokens.css nachrechnen (WCAG 2.x). Text ≥ 4,5:1, Grafik, Feldränder und Fokus ≥ 3:1.
+const hex = (name) => new RegExp(`--lk-${name}:\\s*(#[0-9a-fA-F]{6})`).exec(tokens)?.[1];
+const luminance = (h) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const TRAVEL_PAIRS = [
+  // [Vordergrund, Hintergrund, Minimum, Rolle]
+  ['travel-text', 'travel-cloud', 4.5, 'Text auf Cloud'],
+  ['slate-600', 'travel-cloud', 4.5, 'Sekundärtext auf Cloud'],
+  ['slate-600', 'travel-tint', 4.5, 'Sekundärtext auf Soft Sky'],
+  ['travel-ink', 'white', 4.5, 'Primary (Link, Text) auf Weiß'],
+  ['travel-ink', 'travel-cloud', 4.5, 'Primary auf Cloud'],
+  ['travel-ink', 'travel-tint', 4.5, 'Primary auf Soft Sky (ausgewählt, Status geplant)'],
+  ['white', 'travel-ink', 4.5, 'Weiß auf Primärknopf'],
+  ['white', 'travel-deep', 4.5, 'Weiß auf Deep Ocean'],
+  ['travel-tint', 'travel-deep', 4.5, 'Soft Sky auf Deep Ocean'],
+  ['travel-accent', 'white', 3, 'Accent als Grafik auf Weiß'],
+  ['paper-600', 'travel-cloud', 3, 'Feldrand auf Cloud'],
+  ['green-700', 'green-50', 4.5, 'Status unterwegs'],
+  ['red-700', 'red-50', 4.5, 'Status abgesagt'],
+  ['amber-700', 'amber-50', 4.5, 'Status Achtung'],
+  ['ocean-text', 'ocean-850', 4.5, 'Text dunkel'],
+  ['ocean-text-2', 'ocean-850', 4.5, 'Sekundärtext dunkel'],
+  ['ocean-text-2', 'ocean-950', 4.5, 'Status abgeschlossen dunkel'],
+  ['travel-ink-dark', 'ocean-850', 4.5, 'Link dunkel'],
+  ['travel-ink-dark', 'ocean-800', 4.5, 'Ausgewählt/geplant dunkel'],
+  ['night-400', 'ocean-850', 3, 'Feldrand dunkel'],
+  ['travel-accent', 'ocean-850', 3, 'Accent als Grafik dunkel'],
+];
+for (const [fg, bg, min, role] of TRAVEL_PAIRS) {
+  const a = hex(fg);
+  const b = hex(bg);
+  if (!a || !b) problems.push(`Travel-Kontrast ${role}: --lk-${!a ? fg : bg} fehlt in tokens.css`);
+  else if (contrast(a, b) < min) problems.push(`Travel-Kontrast ${role}: ${contrast(a, b).toFixed(2)}:1 < ${min}:1 (--lk-${fg} auf --lk-${bg})`);
+}
+// Accent nie als Textfarbe: im Reise-Code nur über --travel-graphic, und das nie als `color:`.
+for (const path of files(join(ROOT, 'src/app/features/travel'))) {
+  readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
+    if (/(^|[\s;{])color:\s*var\(--(travel-graphic|lk-travel-accent)\)/.test(line)) {
+      problems.push(`${relative(ROOT, path)}:${i + 1}: Accent als Textfarbe (nur Flächen, Balken, Grafik)`);
+    }
+  });
+}
+
 if (problems.length) {
   console.error('Markenprüfung fehlgeschlagen (docs/BRAND_CONFIGURATION.md):\n  ' + problems.join('\n  '));
   process.exit(1);
 }
-console.log('Marke: kein alter Produktname; Registry, styles.css, Manifest, index.html und Backend stimmen mit brand.config.ts überein.');
+console.log('Marke: kein alter Produktname; Registry, styles.css, Manifest, index.html und Backend stimmen mit brand.config.ts überein; Travel-Kontraste ≥ AA.');
