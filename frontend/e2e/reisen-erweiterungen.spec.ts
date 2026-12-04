@@ -121,3 +121,36 @@ test('Dublettenprüfung: gleiche Buchung am selben Tag – Hinweis, „Daten pr�
   await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen', 'mietwagen']);
   await noOverflow(page);
 });
+
+test('Lebenszyklus: unterwegs „Heute“ und „Reise beenden“, danach Rückblick; zurücknehmen und vergangene Reise', async ({ page }) => {
+  // Reise, die heute beginnt: aus einem Entwurf mit Zeitraum ab heute
+  await page.goto('/demo/reisen/meine-reisen');
+  const card = page.locator('app-trip-drafts li', { hasText: 'Japan zur Kirschblüte' });
+  await card.getByRole('button', { name: 'Zeitraum festlegen' }).click();
+  await pickDate(page, page.getByLabel('Erster Tag', { exact: true }), iso(0));
+  await pickDate(page, page.getByLabel('Letzter Tag', { exact: true }), iso(3));
+  await submit(page);
+  await expect(page.locator('h1')).toHaveText('Japan zur Kirschblüte');
+  await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
+
+  const overview = page.locator('app-trip-overview');
+  await expect(overview.getByRole('heading', { name: 'Heute unterwegs' })).toBeVisible();
+  await expect(overview.getByRole('button', { name: /^Packliste/ })).toHaveCount(0);
+  await axe(page);
+  await overview.getByRole('button', { name: 'Reise beenden' }).click();
+  await expect(overview.getByRole('heading', { name: 'Rückblick' })).toBeVisible();
+  await expect(overview.getByRole('heading', { name: 'Heute unterwegs' })).toHaveCount(0);
+  await expect(overview.getByText('Tatsächlich ausgegeben')).toBeVisible();
+  await overview.getByRole('button', { name: 'Abschluss zurücknehmen' }).click();
+  await expect(overview.getByRole('heading', { name: 'Heute unterwegs' })).toBeVisible();
+
+  // Vergangene, abgeschlossene Reise: Rückblick statt Vorbereitung; der Status-Dialog bietet nur Mögliches
+  await page.goto('/demo/reisen?trip=4');
+  await expect(overview.getByRole('heading', { name: 'Rückblick' })).toBeVisible();
+  await expect(overview.getByRole('heading', { name: 'Bis zur Abreise' })).toHaveCount(0);
+  await expect(overview.getByRole('button', { name: /^Packliste/ })).toHaveCount(0);
+  await expect(overview.getByRole('button', { name: 'Abschluss zurücknehmen' })).toHaveCount(0);
+  await axe(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(page);
+});

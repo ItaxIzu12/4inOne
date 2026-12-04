@@ -1,4 +1,5 @@
 import { TravelDocument, Trip, TripBooking, TripEvent } from '../data/travel-api.service';
+import { isManual, isOpenTrip } from './trip-lifecycle';
 
 /**
  * Offline-Kopie (Reisen V2 Stufe 7, Spezifikation § 7) – die reinen Regeln, ohne Browser-Speicher (der steht in
@@ -36,13 +37,14 @@ function dayAfter(iso: string): string {
 }
 
 /** Eine Reise kann offline gehen, solange sie nicht vorbei oder abgesagt ist. */
-export function canKeepOffline(trip: Pick<Trip, 'end_date' | 'status'>, today: string): boolean {
-  return trip.status !== 'CANCELLED' && trip.status !== 'DONE' && trip.end_date >= today;
+export function canKeepOffline(trip: Pick<Trip, 'start_date' | 'end_date' | 'status'> & { timezone?: string }, today: string): boolean {
+  return isOpenTrip(trip, today);
 }
 
 /** Abgelaufen: ab dem zweiten Tag nach Reiseende (der Rückreisetag und der Tag danach bleiben). */
 export function tripCopyExpired(copy: Pick<OfflineTrip, 'trip'>, today: string): boolean {
-  return copy.trip.status === 'CANCELLED' || dayAfter(copy.trip.end_date) < today;
+  // Storniert oder vorzeitig beendet: sofort; sonst ab dem zweiten Tag nach dem Ende
+  return isManual(copy.trip.status) || dayAfter(copy.trip.end_date) < today;
 }
 export function docCopyExpired(copy: Pick<OfflineDocument, 'tripEnd'>, today: string): boolean {
   return !!copy.tripEnd && dayAfter(copy.tripEnd) < today;

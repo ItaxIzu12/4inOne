@@ -9,7 +9,7 @@ from core.fx import convert
 from core.models import Contact, home_currency_for
 
 from .expense_fx import _Rates, resnapshot_trip_currency, snapshot_expense
-from . import airports, boarding, crypto, timezones
+from . import airports, boarding, crypto, lifecycle, timezones
 from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
 
@@ -90,6 +90,11 @@ class TripSerializer(serializers.ModelSerializer):
     budget_spent = serializers.SerializerMethodField()
     participants = serializers.SerializerMethodField()
     my_role = serializers.SerializerMethodField()
+    # Lebenszyklus (reisen/lifecycle.py): abgeleiteter Zustand, ob er auf einer Entscheidung beruht, und welche
+    # Status die Person jetzt wählen kann
+    lifecycle = serializers.SerializerMethodField()
+    lifecycle_manual = serializers.SerializerMethodField()
+    allowed_statuses = serializers.SerializerMethodField()
     # Seit E5 sind die Spalten für Entwürfe leer erlaubt – eine Reise braucht ihren Zeitraum aber weiterhin
     start_date = serializers.DateField()
     end_date = serializers.DateField()
@@ -102,9 +107,18 @@ class TripSerializer(serializers.ModelSerializer):
             'accommodation', 'accommodation_area', 'transport_note', 'free_cancellation_until', 'timezone',
             'created_at', 'updated_at',
             'packing_total', 'packing_packed', 'tasks_open', 'tasks_total', 'events_count', 'budget_spent',
-            'participants', 'my_role',
+            'participants', 'my_role', 'lifecycle', 'lifecycle_manual', 'allowed_statuses',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def get_lifecycle(self, obj):
+        return str(lifecycle.lifecycle_of(obj))
+
+    def get_lifecycle_manual(self, obj):
+        return lifecycle.is_manual(obj.status)
+
+    def get_allowed_statuses(self, obj):
+        return lifecycle.allowed_statuses(obj)
 
     def validate(self, attrs):
         start = attrs.get('start_date', getattr(self.instance, 'start_date', None))
@@ -113,6 +127,15 @@ class TripSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'start_date': 'Der erste Reisetag darf nicht vor heute liegen.'})
         if start and end and end < start:
             raise serializers.ValidationError({'end_date': 'Das Ende darf nicht vor dem Beginn liegen.'})
+        # Statuswechsel und Zeitraum gemeinsam prüfen (reisen/lifecycle.py) – auch ein neuer Zeitraum darf keinen
+        # Widerspruch erzeugen (z. B. abgeschlossene Reise in die Zukunft verschoben)
+        old_status = getattr(self.instance, 'status', None)
+        new_status = attrs.get('status', old_status or Trip.Status.PLANNED)
+        if start and end:
+            zone = attrs.get('timezone', getattr(self.instance, 'timezone', ''))
+            error = lifecycle.transition_error(old_status, new_status, start, end, lifecycle.trip_days(zone))
+            if error:
+                raise serializers.ValidationError({'status': error})
         # Kostenlos stornieren geht nur bis zur Anreise – eine spätere Frist wäre ein Tippfehler
         cancel = attrs.get('free_cancellation_until', getattr(self.instance, 'free_cancellation_until', None))
         # Eine neue Frist vor heute hilft niemandem (keine Erinnerung mehr) – eine gespeicherte, inzwischen abgelaufene
@@ -156,12 +179,6 @@ class TripSerializer(serializers.ModelSerializer):
     def validate_timezone(self, value):
         if value and not timezones.is_valid(value):
             raise serializers.ValidationError('Unbekannte Zeitzone.')
-        return value
-
-    def validate_status(self, value):
-        # Entwürfe entstehen nur über reisen/drafts/ – eine Reise mit Zeitraum wird nie wieder zum Entwurf
-        if value == Trip.Status.DRAFT:
-            raise serializers.ValidationError('Eine Reise mit Zeitraum kann kein Entwurf sein.')
         return value
 
     def validate_budget_amount(self, value):

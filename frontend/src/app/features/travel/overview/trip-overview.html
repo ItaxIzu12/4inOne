@@ -12,7 +12,68 @@
   (openTab)="openTab.emit($event)"
 />
 
+<!-- Lebenszyklus: eine passende Aktion (Reise beenden, Abschluss zurücknehmen, wieder aufnehmen) -->
+@if (action(); as a) {
+  <div class="card lifecycle-bar">
+    <p class="muted">{{ a.hint }}</p>
+    <button type="button" class="soft" (click)="changeStatus.emit(a.status)">{{ a.label }}</button>
+  </div>
+}
+
 <div class="ov-grid">
+  <div class="main">
+  @if (isOngoing()) {
+    <!-- Unterwegs: was heute ansteht und wo man schläft -->
+    <section class="card today" aria-labelledby="ov-today">
+      <div class="card-head">
+        <h2 id="ov-today" class="card-title"><app-icon name="calendar" aria-hidden="true" />Heute unterwegs</h2>
+        <button type="button" class="link" (click)="openTab.emit('ablauf')">Ablauf öffnen<app-icon name="arrow" aria-hidden="true" /></button>
+      </div>
+      @if (todayEntries().length) {
+        <ul class="today-list">
+          @for (e of todayEntries(); track e.key) {
+            <li><span class="today-list__time num">{{ e.time || 'Ganztägig' }}</span><span><b>{{ e.title }}</b>@if (e.meta) {<small>{{ e.meta }}</small>}</span></li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Für heute steht nichts im Ablauf.</p>
+      }
+      @if (tonightStay(); as stay) {
+        <p class="today-stay"><app-icon name="bed" aria-hidden="true" /><span><small>Heute Nacht</small><b>{{ stay }}</b></span></p>
+      }
+    </section>
+  }
+  @if (isFinished()) {
+    <!-- Nach der Reise: Rückblick mit tatsächlichen Ausgaben und eigenen Notizen -->
+    <section class="card review" aria-labelledby="ov-review">
+      <div class="card-head">
+        <h2 id="ov-review" class="card-title"><app-icon name="map-pin" aria-hidden="true" />{{ lifecycle() === 'cancelled' ? 'Abgesagte Reise' : 'Rückblick' }}</h2>
+      </div>
+      <dl class="facts">
+        <div><dt>Zeitraum</dt><dd>{{ daysText() }}{{ t.destination ? ' · ' + t.destination : '' }}</dd></div>
+        @if (lifecycle() === 'completed') {
+          <div>
+            <dt>Tatsächlich ausgegeben</dt>
+            <dd class="num">{{ money(budgetSpent()) }}@if (budgetTotal()) { <span class="muted"> von {{ money(budgetTotal()) }} geplant</span>}</dd>
+          </div>
+        }
+        <div class="facts__note">
+          <dt>Erinnerungen</dt>
+          <dd>{{ t.notes || 'Noch keine Notiz zu dieser Reise.' }}</dd>
+        </div>
+      </dl>
+      <div class="review__links">
+        @if (lifecycle() === 'completed') {
+          <button type="button" class="link" (click)="openTab.emit('budget')">Ausgaben ansehen<app-icon name="arrow" aria-hidden="true" /></button>
+          <button type="button" class="link" (click)="openTab.emit('ablauf')">Ablauf ansehen<app-icon name="arrow" aria-hidden="true" /></button>
+        }
+        @if (canEdit() && t.my_role === 'OWNER') {
+          <button type="button" class="link" (click)="editTrip.emit()">{{ t.notes ? 'Notiz bearbeiten' : 'Notiz ergänzen' }}<app-icon name="arrow" aria-hidden="true" /></button>
+        }
+      </div>
+    </section>
+  }
+  @if (!isFinished()) {
   <!-- Bis zur Abreise: die nächsten offenen Aufgaben auf einer Linie, die Abreise als Marke -->
   <section class="card next" aria-labelledby="ov-next">
     <div class="card-head">
@@ -49,11 +110,15 @@
       <p class="muted">{{ tasksTotal() ? 'Alle Aufgaben erledigt.' : 'Keine Aufgaben für diese Reise.' }}</p>
     }
   </section>
+  }
+  </div>
 
   <div class="side">
-    @if (t.transport_type === 'FLIGHT') {
+    <!-- Bordkarten: bei Flugreisen oben, unterwegs immer oben; nach der Reise nicht mehr -->
+    @if (!isFinished() && (isOngoing() || t.transport_type === 'FLIGHT')) {
       <app-boarding-passes [trip]="t" [canEdit]="canEdit()" (suggestFlight)="suggestFlight.emit($event)" />
     }
+    @if (isPlanned()) {
     <button type="button" class="card tile-card" (click)="openTab.emit('packliste')">
       <span class="ring" [style.--p]="packPct() + '%'" aria-hidden="true"><i></i><b class="num">{{ packingTotal() ? packPct() + '%' : '–' }}</b></span>
       <span class="tile-card__text">
@@ -62,10 +127,11 @@
         <span class="tile-card__go">Packliste öffnen<app-icon name="arrow" aria-hidden="true" /></span>
       </span>
     </button>
+    }
     <button type="button" class="card tile-card" (click)="openTab.emit('budget')">
       <span class="ring ring--budget" [class.is-over]="budgetLeft() < 0" [style.--p]="(budgetPct() > 100 ? 100 : budgetPct()) + '%'" aria-hidden="true"><i></i><app-icon name="coins" /></span>
       <span class="tile-card__text">
-        <span class="tile-card__label">Budget</span>
+        <span class="tile-card__label">{{ isFinished() ? 'Ausgaben' : 'Budget' }}</span>
         @if (budgetTotal()) {
           <b class="tile-card__value num" [class.is-over]="budgetLeft() < 0">{{ budgetLeft() < 0 ? money(-budgetLeft()) + ' über Budget' : money(budgetLeft()) + ' übrig' }}</b>
           <small class="num">{{ money(budgetSpent()) }} von {{ money(budgetTotal()) }} ausgegeben</small>
@@ -92,7 +158,7 @@
         <span class="tile-card__go">In der Planung verwalten<app-icon name="arrow" aria-hidden="true" /></span>
       </span>
     </button>
-    @if (t.transport_type !== 'FLIGHT') {
+    @if (isPlanned() && t.transport_type !== 'FLIGHT') {
       <app-boarding-passes [trip]="t" [canEdit]="canEdit()" (suggestFlight)="suggestFlight.emit($event)" />
     }
   </div>
@@ -128,7 +194,7 @@
           }
         </dd>
       </div>
-    } @else if (t.accommodation && !t.free_cancellation_until && canEdit() && t.my_role === 'OWNER' && t.status !== 'CANCELLED' && t.status !== 'DONE') {
+    } @else if (t.accommodation && !t.free_cancellation_until && canEdit() && t.my_role === 'OWNER' && isPlanned()) {
       <!-- Unterkunft ohne Frist: sagen, wo man sie einträgt – sonst findet man das Feld nicht -->
       <div>
         <dt><app-icon name="calendar" aria-hidden="true" />Stornierung</dt>

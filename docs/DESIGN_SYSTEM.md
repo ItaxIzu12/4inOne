@@ -1857,3 +1857,20 @@ Keine neuen Tokens, keine neuen Bausteine. Wenn es am selben Tag schon eine glei
 (`role="alert"`, wie „Reise im selben Zeitraum“). Titel „Buchung schon vorhanden?“, Knöpfe „Daten prüfen“ (zurück
 zum Formular) und „Trotzdem speichern“. Die Stile von `.overlap-warning` liegen jetzt in `travel/trip-dialogs.scss`,
 das Reise-Dialog und Buchungsdialog gemeinsam nutzen (vorher `travel-late.scss`).
+
+## Reisen: Übersicht nach Lebenszyklus (04.12.2026, D39)
+
+Keine neuen Tokens, keine neuen Bausteine – bestehende `.card`, `.card-head`, `.facts`, `.soft`, `.link`.
+
+- **Aktionsleiste** `.lifecycle-bar` (Karte unter der Bordkarte): Hinweis in `--text-secondary` links, ein `.soft`-Knopf
+  rechts („Reise beenden“, „Abschluss zurücknehmen“, „Wieder aufnehmen“); am Handy bricht der Knopf unter den Text.
+  Nur für `OWNER`.
+- **Heute unterwegs** (nur laufend): Liste `.today-list` mit Zeile ≥ 44 px, links Uhrzeit (76 px, `--fs-secondary`,
+  `--text-secondary`, „Ganztägig“ ohne Zeit), rechts Titel fett und Ort/Notiz in `--fs-meta`; Trennlinien
+  `--border-subtle`. Darunter `.today-stay` mit Bett-Symbol in `--travel-accent`: „Heute Nacht“ + Unterkunft. Leer:
+  „Für heute steht nichts im Ablauf.“
+- **Rückblick** (abgeschlossen) bzw. **Abgesagte Reise**: `.facts` mit Zeitraum, „Tatsächlich ausgegeben“ (Zahl, dahinter
+  gedämpft „von … geplant“) und „Erinnerungen“ (die Notiz, sonst „Noch keine Notiz zu dieser Reise.“); Links
+  „Ausgaben ansehen“, „Ablauf ansehen“, „Notiz ergänzen/bearbeiten“.
+- Je Zustand ausgeblendet: Packliste-Kachel außer vor der Reise; Bordkarten nach der Reise; unterwegs stehen die
+  Bordkarten immer oben in der Seitenspalte. Die Budget-Kachel heißt nach der Reise „Ausgaben“.

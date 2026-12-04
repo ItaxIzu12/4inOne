@@ -51,7 +51,7 @@ Die Architekturnamen sind fachliche Rollen. Es gibt **keine neue Tabelle**: jede
 | `title` | Text 120 | ja | – |
 | `destination`, `departure` | Text 160/120 | Ziel ja (neue Reisen), Abfahrt nein | ältere Reisen ohne Ziel bleiben bearbeitbar |
 | `start_date`, `end_date` | Datum | ja, außer Entwurf | DB: `trip_dates_unless_draft` (Entwurf ⇔ beide leer, sonst beide gesetzt und Ende ≥ Beginn); API: neuer Beginn nicht vor heute |
-| `status` | `PLANNED`, `CONFIRMED`, `DONE`, `CANCELLED`, `DRAFT` | ja | „Unterwegs“ wird aus dem Zeitraum berechnet, nicht gespeichert; `DRAFT` nur über `drafts/` |
+| `status` | `PLANNED`, `CONFIRMED`, `DONE`, `CANCELLED`, `DRAFT` | ja | nur die Entscheidung; „unterwegs“ und „vorbei“ leitet `reisen/lifecycle.py` ab (`TRAVEL_LIFECYCLE_SYSTEM.md`); `DRAFT` nur über `drafts/` |
 | `timezone` | IANA-Name oder leer | nein | Standard für neue Buchungen/Programmpunkte |
 | `budget_amount`, `currency` | Decimal / ISO | nein / ja | DB: `trip_budget_not_negative`, `trip_currency_iso` |
 | `free_cancellation_until` | Datum | nein | API: nicht nach dem ersten Reisetag, neu nicht vor heute |

@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .expense_fx import backfill_pending
-from . import crypto
+from . import crypto, lifecycle
 from .models import BudgetCategory, PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
@@ -100,10 +100,11 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
         # Meine Reisen: ?scope=upcoming (läuft noch oder kommt), past (vorbei) oder cancelled (abgesagt).
         scope = self.request.query_params.get('scope')
         today = timezone.localdate()
+        # Zuordnung nach Lebenszyklus (reisen/lifecycle.py): eine vorzeitig abgeschlossene Reise ist vergangen
         if scope == 'upcoming':
-            queryset = queryset.filter(end_date__gte=today).exclude(status=Trip.Status.CANCELLED)
+            queryset = lifecycle.reminder_trips(queryset, today)
         elif scope == 'past':
-            queryset = queryset.filter(end_date__lt=today).exclude(status=Trip.Status.CANCELLED)
+            queryset = queryset.filter(lifecycle.completed_q(today))
         elif scope == 'cancelled':
             queryset = queryset.filter(status=Trip.Status.CANCELLED)
         if self.action == 'list':

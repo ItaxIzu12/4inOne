@@ -66,6 +66,7 @@ Listen, nie auf das Lesen eines einzelnen Eintrags.
 |---|---|---|
 | `GET`, `POST` | `trips/` | Reisen mit Zeitraum (sichtbar: eigene + mitreisend); anlegen macht die Person zur Teilnehmerin `OWNER`; höchstens 1000 je Konto |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `trips/<id>/` | Lesen alle Beteiligten; ändern/löschen Ersteller oder `OWNER` |
+| – | Felder `lifecycle`, `lifecycle_manual`, `allowed_statuses` | nur lesbar; Statuswechsel nach `docs/travel/TRAVEL_STATUS_TRANSITIONS.md`, Fehler `400 {"status": [...]}` (seit 04.12.2026, D39) |
 | `GET` | `trips/<id>/summary/` | Zahlen der Übersicht (Aufgaben, Packliste, Budget) |
 | `GET` | `trips/<id>/balances/` | wer schuldet wem |
 | `POST` | `trips/<id>/unterkunft-umwandeln/` | Freitext-Unterkunft → Buchung (atomar) |

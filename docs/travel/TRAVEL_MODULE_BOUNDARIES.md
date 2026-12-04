@@ -15,7 +15,7 @@ importiert eine View; keine View importiert eine andere View-Datei. Zyklen sind 
 ```
 Ebene 4  API        urls.py · views.py · draft_views.py · idea_views.py · document_views.py · boarding_views.py
                     serializers.py (Validierung) · permissions.py (eine Reise) · view_mixins.py · throttling.py
-Ebene 3  Fachlogik  access.py · booking_moments.py · boarding.py · boarding_match.py · documents.py
+Ebene 3  Fachlogik  access.py · lifecycle.py · booking_moments.py · boarding.py · boarding_match.py · documents.py
                     expense_fx.py · split.py · push_reminders.py · airports.py · timezones.py
 Ebene 2  Sicherheit crypto.py
 Ebene 1  Daten      models.py (Modelle, Manager, Constraints) · migrations/
@@ -35,6 +35,7 @@ Verhalten) – so gibt es die Rollenregel nur einmal.
 | `models.py` | Schema, Manager `DatedTripManager` (Entwürfe aus), DB-Regeln | `core.currencies` | allen |
 | `crypto.py` | Schlüsselringe `BOARDING`, `DOCUMENTS` | – (Django-Settings) | `boarding`, `documents`, Buchungen (`views`, `serializers`) |
 | `access.py` | Sichtbarkeit und Bearbeitbarkeit als Abfragen | `models`, `permissions.WRITABLE_ROLES` | allen Views, `core_hooks`, `connections` |
+| `lifecycle.py` | Lebenszyklus: Zustand ableiten, Statusübergänge, Erinnerungs-Abfrage (einzige Stelle für Statusregeln) | `models` | `serializers`, `views`, `push_reminders`, `connections.today/suggestions/auto_links` |
 | `booking_moments.py` | Momente aus Buchungen (Kalender, Heute, Push) | `models` | `push_reminders`, `connections.auto_links`, `connections.today` |
 | `boarding.py` | Bordkarten lesen (BCBP, .pkpass, Bild/PDF), Code verschlüsseln | `crypto` | `boarding_views`, `serializers` (`masked_pnr`) |
 | `boarding_match.py` | Bordkarte ↔ Flugbuchung zuordnen | – | `boarding_views` |
@@ -72,7 +73,7 @@ Nutzer und Tests im selben Schritt.
 | Reisen → core | Infrastruktur (FX, Dateien, Push, Limits, Haushalt, Registry) | core-Views als Bibliothek (seit 04.12.2026 behoben: `deliver` → `core/push_delivery.py`) |
 | core → Reisen | nur über Hooks aus `core_hooks.py` (`core/registry.py`) | direkte Importe |
 | Reisen → Finanzen/Haushalt/Organisation | nichts | jeder Import (`core/test_architecture.py`) |
-| connections → Reisen | Modelle, `access`, `booking_moments`, `permissions.WRITABLE_ROLES` | Views, Serializer, private Hilfsfunktionen (`_…`) |
+| connections → Reisen | Modelle, `access`, `lifecycle`, `booking_moments`, `permissions.WRITABLE_ROLES` | Views, Serializer, private Hilfsfunktionen (`_…`) |
 | Finanzen ↔ Reisen | nur über `connections/trip_finance.py` (E11) mit `finanzen.public` | direkte Kopplung |
 | neue Verknüpfung | nur über `connections/services.py` (Engine) | `Connection.objects.create` anderswo (`core/test_permission_matrix.py`) |
 
@@ -85,7 +86,7 @@ Seiten      home/ · list/ · discover/ · flights/ · library/          (fünf 
 Reise       travel.ts (Reise-Detail: Laden, Reiter, Dialoge) → overview/ itinerary/ bookings/ planning/ packing/
             budget/ documents/
 Bausteine   shared/<baustein>/ (booking-editor, boarding, document-editor, document-list, flight-card, offline)
-Logik       shared/*-logic.ts, trip-time.ts, trip-options.ts (reine Funktionen und Typen, z. B. TripTab, ohne Angular)
+Logik       shared/*-logic.ts, trip-lifecycle.ts, trip-time.ts, trip-options.ts (reine Funktionen und Typen, z. B. TripTab, ohne Angular)
             smart-setup.ts (Zustand des Einrichtungs-Assistenten mit Signals, ohne Template)
 Daten       data/travel-api.service.ts (HTTP) · data/demo-travel-api.ts (Demo, gleiche Schnittstelle)
 Global      shared/ui (Formulare, Icons, Modal) · core/ (FX, Offline, Einladungen) · shared/features/connections

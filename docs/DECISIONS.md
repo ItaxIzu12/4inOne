@@ -286,3 +286,12 @@ bestehende Aufrufer unverändert eine Liste erhalten; Sortierung und Filter sind
 antworten bei Unbekanntem mit 400 (`docs/travel/TRAVEL_API_REFERENCE.md`). Dubletten bei Buchungen werden nur
 gemeldet, nie blockiert – wie Überschneidungen von Reisen.
 
+## D39 — Reisen: Lebenszyklus aus Entscheidung und Kalender (04.12.2026)
+
+Gespeichert wird nur die Entscheidung einer Person (`Trip.status`: Entwurf, geplant, bestätigt, abgeschlossen,
+storniert). Die fachlichen Zustände draft · planned · ongoing · completed · cancelled leitet `reisen/lifecycle.py` bei
+jedem Lesen aus Entscheidung und Zeitraum ab (Frontend-Spiegel `shared/trip-lifecycle.ts`); Abschluss und Storno
+gewinnen immer gegen den Kalender. Kein Hintergrundprozess schreibt einen Status, deshalb kann keiner eine manuelle
+Entscheidung überschreiben. Übergänge, Grenzfälle und Zeitzonen: `docs/travel/TRAVEL_LIFECYCLE_SYSTEM.md`,
+`docs/travel/TRAVEL_STATUS_TRANSITIONS.md`. Bestätigt bleibt eine Spielart von geplant; vorzeitiges Beenden lässt
+den Zeitraum stehen. Keine Migration.
