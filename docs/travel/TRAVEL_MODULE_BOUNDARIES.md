@@ -93,7 +93,7 @@ Global      shared/ui (Formulare, Icons, Modal) · core/ (FX, Offline, Einladung
 
 ### 2.2 Regeln
 
-- Komponenten sprechen nur `TravelApiService` (in der Demo per `DEMO_PROVIDERS` ersetzt); nie `HttpClient` direkt.
+- Komponenten sprechen nur `ReisenApi` (`data/travel-api.service.ts`) (in der Demo per `DEMO_PROVIDERS` ersetzt); nie `HttpClient` direkt.
 - Logik-Dateien importieren keine Komponenten und keinen Service (nur Typen aus `data/`); sie sind mit Unit-Tests
   abgedeckt. Typen, die Logik und Komponenten teilen, liegen in der Logik (seit 04.12.2026 `TripTab` in
   `travel-logic.ts`; vorher importierte die Logik ihn aus einer Komponente).

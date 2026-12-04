@@ -1,0 +1,132 @@
+# Lumiknot Travel — API-Referenz
+
+Stand 04.12.2026 · REST unter `/api/v1/reisen/` (plus Brücken in `/api/v1/connections/reisen/…`). Datenmodell:
+`docs/travel/TRAVEL_DATA_MODEL.md`. Angular-Typen und Aufrufe: `frontend/src/app/features/travel/data/travel-api.service.ts`
+(`ReisenApi`, Demo: `DemoReisenApi`).
+
+---
+
+## 1. Grundregeln
+
+| Thema | Vertrag |
+|---|---|
+| Anmeldung | JWT/Session wie die übrige App; ohne Anmeldung `401` |
+| Rechte | fremde oder unsichtbare Objekte `404` (nie `403`, damit nichts verraten wird); sichtbar, aber nur lesbar `403` |
+| Caching | jede Antwort `Cache-Control: no-store` |
+| Formate | JSON; Datum `JJJJ-MM-TT`; Zeitpunkt ISO 8601 mit Zone (UTC); Ortszeit als `…_local` `JJJJ-MM-TTTHH:MM` + IANA-Zone; Geld als String mit zwei Nachkommastellen; Währung ISO 4217 |
+| Nur lesbar | `id`, `created_at`, `updated_at`, berechnete Felder (z. B. `starts_at`, `amount_trip`, `reference_hint`) – mitgeschickte Werte werden ignoriert |
+| Schreib-Limit | `reisen_write` je Person (`429` mit `Retry-After`); Lesen ist nie begrenzt |
+| Idempotenz | Header `Idempotency-Key` beim Anlegen (Reise, Packstück, Aufgabe, Programmpunkt, Buchung, Ausgabe): Wiederholung liefert dieselbe Antwort mit `Idempotent-Replay: true`; derselbe Schlüssel mit anderem Inhalt `422`; gleichzeitig `409` |
+| Kompatibilität | Felder kommen nur hinzu; ohne die Parameter aus § 2 antwortet jeder Endpunkt wie vor dem 04.12.2026 |
+
+### 1.1 Fehlerantworten
+
+| Status | Form | Beispiel |
+|---|---|---|
+| `400` Validierung | `{"<feld>": ["Meldung"]}` oder `{"<feld>": "Meldung"}`; feldübergreifend `{"detail": "…"}` | `{"end_date": ["Das Ende darf nicht vor dem Beginn liegen."]}` |
+| `400` Abfrage | `{"limit"|"offset"|"ordering"|"<filter>": "Meldung mit erlaubten Werten"}` | `{"ordering": "Unbekannte Sortierung. Erlaubt: start_date, …"}` |
+| `401` / `403` / `404` | `{"detail": "…"}` | – |
+| `409` / `422` | `{"detail": "…"}` | Idempotenz (§ 1) |
+| `429` | `{"detail": "…"}` + `Retry-After` | – |
+| `500` | `{"detail": "Ein interner Fehler ist aufgetreten."}` – nie Stacktraces (`core/exception_handlers.py`) | – |
+
+Meldungen sind deutsch und für Menschen geschrieben; die Oberfläche zeigt sie am Feld.
+
+## 2. Listen: Pagination, Sortierung, Filter (seit 04.12.2026)
+
+**Pagination (optional):** `?limit=<1–200>&offset=<ab 0>`. Mit `limit` lautet die Antwort
+`{"count": n, "next": url|null, "previous": url|null, "results": [...]}`, ohne `limit` wie bisher eine einfache Liste.
+Ungültige Werte ergeben `400`. Gilt für Reisen, alle Reiseinhalte, Dokumente, Vorlagen und Ideen.
+
+**Sortierung:** `?ordering=feld,-feld` (Minus = absteigend), nur erlaubte Felder, sonst `400`. Die ID kommt als
+letzter Schlüssel dazu (stabile Seiten). Ohne Parameter gilt die gewohnte Reihenfolge des Modells.
+
+| Liste | Sortierfelder | Filter (alle optional, ungültig → `400`) |
+|---|---|---|
+| `trips/` | `start_date`, `end_date`, `title`, `created_at`, `updated_at`, `id` | `scope=upcoming|past|cancelled` (bestehend, Unbekanntes wird ignoriert), `status=PLANNED|CONFIRMED|DONE|CANCELLED`, `year=JJJJ` (Reise berührt das Jahr) |
+| `packing-items/` | `title`, `category`, `is_packed`, `created_at`, `updated_at`, `id` | `trip`, `is_packed=true|false`, `category` |
+| `tasks/` | `due_date`, `title`, `status`, `created_at`, `updated_at`, `id` | `trip`, `status=OPEN|DONE` |
+| `events/` | `starts_at`, `title`, `created_at`, `updated_at`, `id` | `trip`, `kind` |
+| `bookings/` | `starts_at`, `kind`, `status`, `created_at`, `updated_at`, `id` | `trip`, `kind`, `status` |
+| `expenses/` | `date`, `amount`, `category`, `created_at`, `updated_at`, `id` | `trip`, `category`, `date_from`, `date_to` (Ende ≥ Beginn) |
+| `budget-categories/` | `category`, `planned_amount`, `created_at`, `updated_at`, `id` | `trip` |
+| `settlements/` | `created_at`, `amount`, `id` | `trip` |
+| `documents/` | `valid_until`, `title`, `category`, `created_at`, `updated_at`, `id` | `trip` (eigene + für Mitreisende geteilte), `category` |
+| `checklist-templates/` | `kind`, `title`, `created_at`, `updated_at`, `id` | `kind` (bestehend, Unbekanntes wird ignoriert) |
+| `ideas/` | `title`, `category`, `created_at`, `updated_at`, `id` | `category`, `kind`, `from=me|household` (bestehend, Unbekanntes wird ignoriert) |
+
+`?trip=<id>` mit unbekannter, fremder oder ungültiger ID ergibt eine leere Liste (nie `500`). Filter wirken nur auf
+Listen, nie auf das Lesen eines einzelnen Eintrags.
+
+## 3. Endpunkte
+
+### 3.1 Reisen
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| `GET`, `POST` | `trips/` | Reisen mit Zeitraum (sichtbar: eigene + mitreisend); anlegen macht die Person zur Teilnehmerin `OWNER`; höchstens 1000 je Konto |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `trips/<id>/` | Lesen alle Beteiligten; ändern/löschen Ersteller oder `OWNER` |
+| `GET` | `trips/<id>/summary/` | Zahlen der Übersicht (Aufgaben, Packliste, Budget) |
+| `GET` | `trips/<id>/balances/` | wer schuldet wem |
+| `POST` | `trips/<id>/unterkunft-umwandeln/` | Freitext-Unterkunft → Buchung (atomar) |
+| `GET` | `trips/overlaps/?start_date&end_date&exclude` | Reisen im selben Zeitraum (Hinweis, blockiert nichts) |
+| `GET`, `POST` | `drafts/` | eigene Entwürfe ohne Datum (höchstens 100) |
+| `GET`, `PATCH`, `DELETE` | `drafts/<id>/` | – |
+| `POST` | `drafts/<id>/plan/` | Zeitraum festlegen → Reise mit derselben ID |
+| `GET`, `PATCH`, `DELETE` | `participants/<id>/`, `GET participants/?trip=` | Teilnahmen; anlegen nur über Einladungen (`core`) |
+
+### 3.2 Inhalte einer Reise
+
+Alle mit `?trip=`, Schreiben für Ersteller und `OWNER`/`EDITOR`; Obergrenzen je Reise (`MAX_ITEMS_PER_TRIP`).
+
+| Pfad | Methoden | Besonderheiten |
+|---|---|---|
+| `packing-items/` | CRUD | `POST packing-items/zuruecksetzen/?trip=` nimmt alle Häkchen zurück |
+| `tasks/` | CRUD | `assignee` muss mitreisen |
+| `events/` | CRUD | Ortszeit `starts_local`/`ends_local` + `timezone` |
+| `bookings/` | CRUD | „Nur ich“ (`visibility=PRIVATE`) sieht nur, wer sie eingetragen hat; `GET bookings/<id>/reference/` ganze Buchungsnummer nur für diese Person; `GET bookings/duplicates/` (§ 3.4) |
+| `expenses/` | CRUD | Betrag > 0; Kurs-Schnappschuss rechnet das Backend |
+| `budget-categories/` | CRUD | eine je Kategorie und Reise |
+| `settlements/` | `GET`, `POST`, `DELETE` | Ausgleich vermerken/zurücknehmen |
+
+### 3.3 Eigene Daten
+
+| Pfad | Methoden | Besonderheiten |
+|---|---|---|
+| `documents/` | `GET`, `POST` (multipart), `GET/PATCH/DELETE <id>/` | `GET <id>/file/` Download (geprüft), `GET usage/` Kontingent |
+| `checklist-templates/` | `GET`, `POST`, `GET/PATCH/DELETE <id>/` | aus Liste speichern über `from_trip` |
+| `ideas/` | `GET`, `POST` (JSON oder multipart), `GET/PATCH/DELETE <id>/` | `POST <id>/copy/` geteilte Idee übernehmen, `GET <id>/image/` Foto |
+| `boarding-passes/` | `GET`, `POST`, `DELETE <id>/` | Code nur für die eigene Person |
+| `flights/` | `GET` (`?archive=1`) | Flugbuchungen über alle sichtbaren Reisen |
+| `airports/` | `GET ?q=` | Flughafen → Name und Zeitzone (lokal) |
+
+### 3.4 Dublettenprüfung für Buchungen
+
+`GET bookings/duplicates/?trip=<id>&kind=<KIND>&start_date=JJJJ-MM-TT[&flight_number=…][&title=…][&exclude=<id>]`
+
+- Pflicht: `trip`, `kind`, `start_date` – sonst `400` mit genau diesen Feldern.
+- Treffer: gleiche Reise, Art und erster Tag, nicht storniert; bei `FLIGHT` mit Flugnummer dieselbe Nummer
+  (Leerzeichen und Groß-/Kleinschreibung egal), sonst mit `title` derselbe Titel oder Anbieter; ohne beides alle
+  Buchungen dieser Art am Tag.
+- Nur Buchungen, die die Person sehen darf (keine „Nur ich“-Buchungen anderer, keine fremden Reisen); höchstens 10.
+- Antwort: Liste im Format von `bookings/`. Rein informativ – das Speichern entscheidet die Person.
+
+### 3.5 Brücken zu anderen Bereichen (`/api/v1/connections/reisen/…`)
+
+| Pfad | Zweck |
+|---|---|
+| `<trip_id>/erinnerungen/` | Erinnerungen aus Haushalt/Organisation im Reisezeitraum |
+| `<trip_id>/sparziel/` | verknüpfte Sparbücher |
+| `<trip_id>/finanzen/` | Status „in Finanzen übernommen“ je Ausgabe (E11) |
+| `ausgaben/<expense_id>/finanzen/` | Ausgabe in Finanzen übernehmen / verknüpfen / rückgängig (E11) |
+
+Push-Einstellungen (Reiseerinnerungen) liegen in `core` unter `/api/v1/push/` (D36).
+
+## 4. Prüfung
+
+| Vertrag | Tests |
+|---|---|
+| Rechte und Isolation aller Detail-Routen | `core/test_permission_matrix.py` |
+| Pagination, Sortierung, Filter, Dubletten, Idempotenz, Zeitstempel, DB-Regeln | `reisen/test_api_contract.py` |
+| Fachregeln je Bereich | `reisen/test_*.py`, `connections/tests/test_trip_*.py` |
+| Oberfläche gegen echtes Backend | `frontend/e2e-fullstack/*.spec.ts` |

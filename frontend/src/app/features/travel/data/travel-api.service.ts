@@ -66,6 +66,8 @@ export interface TripParticipant {
   is_self: boolean;
   role: 'OWNER' | 'EDITOR' | 'VIEWER';
   added_at: string;
+  /** Letzte Änderung (z. B. Rollenwechsel) — seit 04.12.2026 */
+  updated_at?: string;
 }
 export interface ContactOption {
   id: number;
@@ -84,6 +86,8 @@ export interface PackingItem {
   note: string;
   /** Wann abgehakt („Erledigt am 10. März“) — setzt das Backend, null solange offen. */
   packed_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 export interface TripTask {
   id: number;
@@ -97,6 +101,8 @@ export interface TripTask {
   /** Wer sich kümmert — nur der Ersteller oder ein Teilnehmer dieser Reise (Backend prüft). */
   assignee?: number | null;
   assignee_name?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 /** Art eines Programmpunkts – bestimmt Symbol und Farbe im Tagesablauf. */
 export type TripEventKind = 'TRANSPORT' | 'STAY' | 'ACTIVITY' | 'FOOD' | 'OTHER';
@@ -119,6 +125,18 @@ export interface TripEvent {
   /** Schreiben als Ortszeit „YYYY-MM-DDTHH:MM“ (mit `timezone`) – das Backend rechnet den Zeitpunkt. */
   starts_local?: string;
   ends_local?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+/** Suche nach möglichen Dubletten einer Buchung (`ReisenApi.bookingDuplicates`). */
+export interface BookingDuplicateQuery {
+  trip: number;
+  kind: BookingKind;
+  start_date: string;
+  flight_number?: string;
+  title?: string;
+  exclude?: number;
 }
 
 export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
@@ -155,6 +173,7 @@ export interface TripBooking {
   /** Ich habe sie eingetragen (nur ich sehe die ganze Nummer, nur ich ändere Nummer und Sichtbarkeit). */
   mine: boolean;
   created_at?: string;
+  updated_at?: string;
   // Flugangaben (Reisen V2 Stufe 3), nur bei Art Flug genutzt
   airline?: string;
   flight_number?: string;
@@ -281,6 +300,8 @@ export interface TripExpense {
   paid_by_name?: string;
   /** Für wen: Nutzer-IDs; leer = alle Mitreisenden. */
   shared_with?: number[];
+  created_at?: string;
+  updated_at?: string;
 }
 /** Ausgleichszahlung „als beglichen markiert“ – nur ein Vermerk, Lumiknot bewegt nie Geld. */
 export interface TripSettlement {
@@ -292,6 +313,7 @@ export interface TripSettlement {
   to_name: string;
   amount: string;
   created_at: string;
+  updated_at?: string;
 }
 /** Wer schuldet wem – Antwort von GET /reisen/trips/<id>/balances/ (backend reisen/split.py). */
 export interface TripBalances {
@@ -309,6 +331,8 @@ export interface TripBudgetCategory {
   trip: number;
   category: BudgetCategory;
   planned_amount: string;
+  created_at?: string;
+  updated_at?: string;
 }
 @Injectable({ providedIn: 'root' })
 export class ReisenApi {
@@ -319,10 +343,11 @@ export class ReisenApi {
   trips(scope?: 'upcoming' | 'past' | 'cancelled') {
     return this.http.get<Trip[]>(`${this.base}/trips/`, scope ? { params: { scope } } : {});
   }
-  saveTrip(data: Partial<Omit<Trip, 'id'>>, id?: number) {
+  /** `idempotencyKey` beim Anlegen: dieselbe Absendung zweimal ergibt nur eine Reise (shared/utils/idempotency.ts). */
+  saveTrip(data: Partial<Omit<Trip, 'id'>>, id?: number, idempotencyKey?: string) {
     return id
       ? this.http.patch<Trip>(`${this.base}/trips/${id}/`, data)
-      : this.http.post<Trip>(`${this.base}/trips/`, data);
+      : this.http.post<Trip>(`${this.base}/trips/`, data, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
   }
   removeTrip(id: number) {
     return this.http.delete<void>(`${this.base}/trips/${id}/`);
@@ -398,6 +423,15 @@ export class ReisenApi {
     return id
       ? this.http.patch<TripBooking>(`${this.base}/bookings/${id}/`, data)
       : this.http.post<TripBooking>(`${this.base}/bookings/`, data, idempotencyKey ? { headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : {});
+  }
+  /** Mögliche Dubletten vor dem Speichern (backend TripBookingViewSet.duplicates) — rein informativ, wie
+   * `checkTripOverlaps`: gleiche Reise, Art und erster Tag; bei Flügen dieselbe Flugnummer, sonst derselbe Titel. */
+  bookingDuplicates(query: BookingDuplicateQuery) {
+    let params = new HttpParams().set('trip', query.trip).set('kind', query.kind).set('start_date', query.start_date);
+    if (query.flight_number) params = params.set('flight_number', query.flight_number);
+    if (query.title) params = params.set('title', query.title);
+    if (query.exclude) params = params.set('exclude', query.exclude);
+    return this.http.get<TripBooking[]>(`${this.base}/bookings/duplicates/`, { params });
   }
   removeBooking(id: number) {
     return this.http.delete<void>(`${this.base}/bookings/${id}/`);

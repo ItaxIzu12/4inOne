@@ -1849,3 +1849,11 @@ Keine neuen Tokens, keine neuen Bausteine – nur bestehende Karten, `app-modal-
   einschalten“ (Glocke) bzw. grüne Zeile „Auf diesem Gerät eingeschaltet“ mit „Probe schicken“ und „Hier ausschalten“;
   `fieldset` „Worüber?“ mit drei `.check-row`; Geräteliste (≥ 44 px, Trennlinie, „Entfernen“ als Link). Meldungen mit
   `role="status"` bzw. `role="alert"`.
+
+## Reisen: Dubletten-Hinweis bei Buchungen (04.12.2026, D38)
+
+Keine neuen Tokens, keine neuen Bausteine. Wenn es am selben Tag schon eine gleiche Buchung gibt, zeigt
+`app-modal-form` im Buchungsdialog statt des Formulars den bekannten Überschneidungs-Hinweis `.overlap-warning`
+(`role="alert"`, wie „Reise im selben Zeitraum“). Titel „Buchung schon vorhanden?“, Knöpfe „Daten prüfen“ (zurück
+zum Formular) und „Trotzdem speichern“. Die Stile von `.overlap-warning` liegen jetzt in `travel/trip-dialogs.scss`,
+das Reise-Dialog und Buchungsdialog gemeinsam nutzen (vorher `travel-late.scss`).

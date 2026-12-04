@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft } from './travel-api.service';
+import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances } from '../shared/travel-logic';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
@@ -481,6 +481,20 @@ export class DemoReisenApi {
     if (reference?.trim()) this.references.set(created.id, reference.trim());
     this.bookingList.push(created);
     return of({ ...created });
+  }
+  /** Wie das Backend (TripBookingViewSet.duplicates): gleiche Reise, Art und erster Tag, nicht storniert; bei Flügen
+   * dieselbe Flugnummer, sonst derselbe Titel oder Anbieter. */
+  bookingDuplicates(query: BookingDuplicateQuery): Observable<TripBooking[]> {
+    const norm = (value: string | undefined) => (value ?? '').replace(/\s+/g, '').toUpperCase();
+    const title = (query.title ?? '').trim().toLowerCase();
+    const found = this.bookingList.filter((b) => {
+      if (b.trip !== query.trip || b.kind !== query.kind || b.start_date !== query.start_date) return false;
+      if (b.status === 'CANCELLED' || b.id === query.exclude) return false;
+      if (query.kind === 'FLIGHT' && query.flight_number) return norm(b.flight_number) === norm(query.flight_number);
+      if (title) return b.title.toLowerCase() === title || (b.provider ?? '').toLowerCase() === title;
+      return true;
+    });
+    return of(found.slice(0, 10).map((b) => ({ ...b })));
   }
   removeBooking(id: number): Observable<void> {
     const index = this.bookingList.findIndex((b) => b.id === id);

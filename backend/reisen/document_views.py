@@ -24,6 +24,7 @@ from core import files as file_rules
 from . import documents
 from .models import ChecklistTemplate, PackingItem, TravelDocument, TripTask
 from .access import trip_id_param, trips_visible_to
+from .api_query import OptionalPagination, StrictOrderingFilter, choice_param
 from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 
 MAX_TEMPLATE_ITEMS = 300
@@ -72,13 +73,17 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
     serializer_class = TravelDocumentSerializer
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
-    pagination_class = None
+    pagination_class = OptionalPagination
+    filter_backends = [StrictOrderingFilter]
+    ordering_fields = ['valid_until', 'title', 'category', 'created_at', 'updated_at', 'id']
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
 
     def get_queryset(self):
         user = self.request.user
         shared = Q(visibility=TravelDocument.Visibility.TRIP, trip__in=trips_visible_to(user))
         queryset = TravelDocument.objects.filter(Q(owner=user) | shared).select_related('trip').distinct()
+        if self.action == 'list' and (category := choice_param(self.request.query_params, 'category', TravelDocument.Category.values)):
+            queryset = queryset.filter(category=category)
         if 'trip' in self.request.query_params:
             return queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
         if self.action == 'list':
@@ -205,7 +210,9 @@ class ChecklistTemplateSerializer(serializers.ModelSerializer):
 class ChecklistTemplateViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
     serializer_class = ChecklistTemplateSerializer
     permission_classes = [IsAuthenticated]
-    pagination_class = None
+    pagination_class = OptionalPagination
+    filter_backends = [StrictOrderingFilter]
+    ordering_fields = ['kind', 'title', 'created_at', 'updated_at', 'id']
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
 
     def get_queryset(self):

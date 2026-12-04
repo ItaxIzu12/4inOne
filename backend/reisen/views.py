@@ -4,7 +4,6 @@ from django.db import transaction
 from django.db.models import Count, DecimalField, IntegerField, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -14,10 +13,11 @@ from rest_framework.views import APIView
 
 from .expense_fx import backfill_pending
 from . import crypto
-from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from .models import BudgetCategory, PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
 from .access import member_q, trip_id_param, trips_visible_to  # noqa: F401 – trips_visible_to bleibt hier importierbar
+from .api_query import OptionalPagination, StrictOrderingFilter, bool_param, choice_param, date_range, safe_date, year_param
 from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 from .serializers import (
     PackingItemSerializer,
@@ -77,9 +77,15 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
 
     serializer_class = TripSerializer
     permission_classes = [IsAuthenticated, TripAccessPermission]
-    pagination_class = None
+    pagination_class = OptionalPagination
+    filter_backends = [StrictOrderingFilter]
+    ordering_fields = ['start_date', 'end_date', 'title', 'created_at', 'updated_at', 'id']
     http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
     queryset = Trip.objects.all()
+
+    @idempotent('reisen.trip.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
         # Vor dem Zählen: Ausgaben aus einem Kursausfall nachrechnen, damit „Ausgegeben“ sie wieder enthält — nur für
@@ -100,6 +106,13 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
             queryset = queryset.filter(end_date__lt=today).exclude(status=Trip.Status.CANCELLED)
         elif scope == 'cancelled':
             queryset = queryset.filter(status=Trip.Status.CANCELLED)
+        if self.action == 'list':
+            params = self.request.query_params
+            if status := choice_param(params, 'status', [s for s in Trip.Status.values if s != Trip.Status.DRAFT]):
+                queryset = queryset.filter(status=status)
+            if (year := year_param(params)) is not None:
+                # Reisen, die das Jahr berühren (auch über Silvester)
+                queryset = queryset.filter(start_date__year__lte=year, end_date__year__gte=year)
         return queryset
 
     @action(detail=True, methods=['get'])
@@ -164,8 +177,8 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
         zeigt damit nur eine Warnung mit der Wahl "Daten ändern" oder "Trotzdem erstellen" — serverseitig, weil
         eine rein clientseitige Prüfung sich umgehen ließe und nicht verlässlich wäre.
         """
-        start = parse_date(request.query_params.get('start_date') or '')
-        end = parse_date(request.query_params.get('end_date') or '')
+        start = safe_date(request.query_params.get('start_date'))
+        end = safe_date(request.query_params.get('end_date'))
         if not start or not end:
             return Response([])
         queryset = annotate_trip_counts(trips_visible_to(request.user)).filter(
@@ -185,13 +198,21 @@ class TripScopedViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.Model
     aktiven Haushalt gibt)."""
 
     permission_classes = [IsAuthenticated, TripContentAccessPermission]
-    pagination_class = None
+    pagination_class = OptionalPagination
+    filter_backends = [StrictOrderingFilter]
+    ordering_fields = ['created_at', 'updated_at', 'id']
     http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
 
     def get_queryset(self):
         queryset = self.queryset.filter(member_q(self.request.user, 'trip__')).distinct()
         if 'trip' in self.request.query_params:
             queryset = queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
+        if self.action == 'list':
+            queryset = self.filter_list(queryset, self.request.query_params)
+        return queryset
+
+    def filter_list(self, queryset, params):
+        """Zusätzliche Listen-Filter der Unterklassen (nur `list`, nie beim Lesen eines einzelnen Eintrags)."""
         return queryset
 
     def perform_create(self, serializer):
@@ -208,6 +229,18 @@ class TripScopedViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.Model
 class PackingItemViewSet(TripScopedViewSet):
     queryset = PackingItem.objects.all()
     serializer_class = PackingItemSerializer
+    ordering_fields = ['title', 'category', 'is_packed', 'created_at', 'updated_at', 'id']
+
+    @idempotent('reisen.packing.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    def filter_list(self, queryset, params):
+        if (packed := bool_param(params, 'is_packed')) is not None:
+            queryset = queryset.filter(is_packed=packed)
+        if category := choice_param(params, 'category', PackingItem.Category.values):
+            queryset = queryset.filter(category=category)
+        return queryset
 
 
     @action(detail=False, methods=['post'], url_path='zuruecksetzen')
@@ -227,11 +260,31 @@ class PackingItemViewSet(TripScopedViewSet):
 class TripTaskViewSet(TripScopedViewSet):
     queryset = TripTask.objects.all()
     serializer_class = TripTaskSerializer
+    ordering_fields = ['due_date', 'title', 'status', 'created_at', 'updated_at', 'id']
+
+    @idempotent('reisen.task.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    def filter_list(self, queryset, params):
+        if status := choice_param(params, 'status', TripTask.Status.values):
+            queryset = queryset.filter(status=status)
+        return queryset
 
 
 class TripEventViewSet(TripScopedViewSet):
     queryset = TripEvent.objects.all()
     serializer_class = TripEventSerializer
+    ordering_fields = ['starts_at', 'title', 'created_at', 'updated_at', 'id']
+
+    @idempotent('reisen.event.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    def filter_list(self, queryset, params):
+        if kind := choice_param(params, 'kind', TripEvent.Kind.values):
+            queryset = queryset.filter(kind=kind)
+        return queryset
 
 
 class TripSettlementViewSet(TripScopedViewSet):
@@ -240,6 +293,7 @@ class TripSettlementViewSet(TripScopedViewSet):
 
     queryset = TripSettlement.objects.select_related('from_user', 'to_user')
     serializer_class = TripSettlementSerializer
+    ordering_fields = ['created_at', 'amount', 'id']
     http_method_names = ['get', 'post', 'delete', 'head', 'options']
 
     def save_new(self, serializer):
@@ -250,6 +304,17 @@ class TripExpenseViewSet(TripScopedViewSet):
     # Zahler und „für wen“ gleich mitladen – sonst je Ausgabe eigene Abfragen
     queryset = TripExpense.objects.select_related('paid_by').prefetch_related('shared_with')
     serializer_class = TripExpenseSerializer
+    ordering_fields = ['date', 'amount', 'category', 'created_at', 'updated_at', 'id']
+
+    def filter_list(self, queryset, params):
+        if category := choice_param(params, 'category', BudgetCategory.values):
+            queryset = queryset.filter(category=category)
+        first, last = date_range(params)
+        if first:
+            queryset = queryset.filter(date__gte=first)
+        if last:
+            queryset = queryset.filter(date__lte=last)
+        return queryset
 
     @idempotent('reisen.expense.create')
     def create(self, request, *args, **kwargs):
@@ -272,6 +337,14 @@ class TripBookingViewSet(TripScopedViewSet):
 
     queryset = TripBooking.objects.select_related('trip')
     serializer_class = TripBookingSerializer
+    ordering_fields = ['starts_at', 'kind', 'status', 'created_at', 'updated_at', 'id']
+
+    def filter_list(self, queryset, params):
+        if kind := choice_param(params, 'kind', TripBooking.Kind.values):
+            queryset = queryset.filter(kind=kind)
+        if status := choice_param(params, 'status', TripBooking.Status.values):
+            queryset = queryset.filter(status=status)
+        return queryset
 
     def get_queryset(self):
         return super().get_queryset().filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=self.request.user))
@@ -282,6 +355,38 @@ class TripBookingViewSet(TripScopedViewSet):
 
     def save_new(self, serializer):
         serializer.save(created_by=self.request.user)
+
+    @action(detail=False, methods=['get'])
+    def duplicates(self, request):
+        """Mögliche Dubletten vor dem Speichern (wie `trips/overlaps/` rein informativ, blockiert nichts): gleiche Reise,
+        Art und erster Tag, nicht storniert; bei Flügen dieselbe Flugnummer, sonst derselbe Titel oder Anbieter
+        (ohne Groß-/Kleinschreibung). Nur Buchungen, die die Person sehen darf; `?exclude=<id>` beim Bearbeiten."""
+        params = request.query_params
+        errors = {}
+        trip_id = trip_id_param(params.get('trip'))
+        if trip_id is None:
+            errors['trip'] = 'Bitte die Reise angeben.'
+        kind = params.get('kind')
+        if kind not in TripBooking.Kind.values:
+            errors['kind'] = f'Erlaubt: {", ".join(TripBooking.Kind.values)}.'
+        start = safe_date(params.get('start_date'))
+        if start is None:
+            errors['start_date'] = 'Bitte ein Datum im Format JJJJ-MM-TT.'
+        if errors:
+            raise ValidationError(errors)
+        candidates = (
+            self.get_queryset().filter(trip_id=trip_id, kind=kind, start_date=start)
+            .exclude(status=TripBooking.Status.CANCELLED)
+        )
+        if (exclude := trip_id_param(params.get('exclude'))) is not None:
+            candidates = candidates.exclude(pk=exclude)
+        flight_number = ''.join((params.get('flight_number') or '').split()).upper()[:12]
+        title = (params.get('title') or '').strip()[:120]
+        if kind == TripBooking.Kind.FLIGHT and flight_number:
+            candidates = [b for b in candidates if ''.join(b.flight_number.split()).upper() == flight_number]
+        elif title:
+            candidates = candidates.filter(Q(title__iexact=title) | Q(provider__iexact=title))
+        return Response(TripBookingSerializer(list(candidates)[:10], many=True, context={'request': request}).data)
 
     @action(detail=True, methods=['get'])
     def reference(self, request, pk=None):
@@ -296,6 +401,7 @@ class TripBookingViewSet(TripScopedViewSet):
 class TripBudgetCategoryViewSet(TripScopedViewSet):
     queryset = TripBudgetCategory.objects.all()
     serializer_class = TripBudgetCategorySerializer
+    ordering_fields = ['category', 'planned_amount', 'created_at', 'updated_at', 'id']
 
 
 class TripParticipantViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):

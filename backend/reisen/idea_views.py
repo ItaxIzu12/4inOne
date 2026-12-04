@@ -27,6 +27,7 @@ from core.models import HouseholdMembership
 from . import documents
 from .models import Trip, TripIdea
 from .access import trips_visible_to
+from .api_query import OptionalPagination, StrictOrderingFilter
 from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 
 MAX_IDEAS = 1000
@@ -119,7 +120,9 @@ class TripIdeaViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelVi
     serializer_class = TripIdeaSerializer
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
-    pagination_class = None
+    pagination_class = OptionalPagination
+    filter_backends = [StrictOrderingFilter]
+    ordering_fields = ['title', 'category', 'created_at', 'updated_at', 'id']
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
 
     def get_queryset(self):

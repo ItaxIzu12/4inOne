@@ -104,8 +104,8 @@ View-Modul `core/push_views.py`. Reisen (`push_reminders.py`) entscheidet *wann 
 direkt lesen. Eine öffentliche Schnittstelle entsteht, sobald ein zweiter Bereich Reisen braucht (dann nach dem
 Muster `finanzen/public.py`, geprüft durch `core/test_architecture.py`).
 
-**A8 — Frontend: eine Datenquelle, zwei Implementierungen.** Komponenten sprechen nur `TravelApiService`; die Demo
-ersetzt ihn über `DEMO_PROVIDERS` durch `DemoTravelApi` mit gleicher Schnittstelle. Fachlogik liegt in reinen
+**A8 — Frontend: eine Datenquelle, zwei Implementierungen.** Komponenten sprechen nur `ReisenApi` (`data/travel-api.service.ts`); die Demo
+ersetzt ihn über `DEMO_PROVIDERS` durch `DemoReisenApi` mit gleicher Schnittstelle. Fachlogik liegt in reinen
 `*-logic.ts`-Funktionen mit Unit-Tests, nicht in Komponenten.
 
 ## 5. Bekannte Schwächen (bewusst noch nicht geändert)

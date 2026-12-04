@@ -548,3 +548,12 @@ Grundlage: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 4.5.
 - **Push-Mitteilungen (E8):** Profil › Push-Mitteilungen (`features/profile/push-settings.*`), Backend `core/webpush.py`,
   `core/push_views.py` (`push/…`), `reisen/push_reminders.py`, Befehl `send_push_notifications` (Timer `4inone-push`,
   alle 5 Minuten), `generate_vapid_keys` (einmalig). Braucht Produktionsbuild mit Service Worker und `VAPID_*`.
+
+## Datenmodell und API-Verträge (04.12.2026, D38, Migration `reisen/0022_data_model_hardening`)
+
+- Verbindlich beschrieben in `docs/travel/TRAVEL_DATA_MODEL.md`, `docs/travel/TRAVEL_API_REFERENCE.md` und
+  `docs/travel/TRAVEL_MIGRATION_LOG.md`.
+- Neu für Nutzer: Beim Anlegen einer Buchung warnt Reisen, wenn es am selben Tag schon eine gleiche Buchung gibt
+  (gleiche Flugnummer, sonst gleicher Titel oder Anbieter). „Daten prüfen“ führt zurück, „Trotzdem speichern“ legt an.
+- Neu für die API: `updated_at`, optionale Pagination, Sortierung und Filter mit klaren Fehlern, Idempotenz beim
+  Anlegen von Reisen. Bestehende Aufrufe antworten unverändert.

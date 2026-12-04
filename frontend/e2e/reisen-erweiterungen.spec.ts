@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { pickDate } from './helpers';
+import { pickDate, pickTime } from './helpers';
 
 /**
  * Reisen V2 Erweiterungen (docs/DECISIONS.md D36) in der Demo: Entwurf ohne Termin anlegen und zur Reise machen (E5),
@@ -92,3 +92,32 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('Dublettenprüfung: gleiche Buchung am selben Tag – Hinweis, „Daten prüfen“ führt zurück, „Trotzdem speichern“ legt an', async ({ page }) => {
+  await page.goto('/demo/reisen?trip=2&tab=buchungen');
+  const list = page.locator('app-trip-bookings');
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen']);
+  await list.getByRole('button', { name: 'Buchung', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Mietwagen' }).click();
+  await dialog.locator('#booking-from').fill('Flughafen Verona');
+  await dialog.locator('#booking-title').fill('mietwagen');
+  await pickTime(page, dialog.getByLabel('Uhrzeit').first(), '09:30');
+  await pickTime(page, dialog.getByLabel('Uhrzeit').nth(1), '18:00');
+  await submit(page);
+
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toContainText('In dieser Reise gibt es schon „Mietwagen“');
+  await expect(dialog.getByRole('button', { name: 'Trotzdem speichern' })).toBeVisible();
+  await axe(page);
+  await dialog.getByRole('button', { name: 'Daten prüfen' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(dialog.locator('#booking-title')).toHaveValue('mietwagen');
+
+  await submit(page);
+  await expect(alert).toBeVisible();
+  await dialog.getByRole('button', { name: 'Trotzdem speichern' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen', 'mietwagen']);
+  await noOverflow(page);
+});

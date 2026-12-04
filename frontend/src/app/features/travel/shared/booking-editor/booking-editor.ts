@@ -61,6 +61,8 @@ export class BookingEditor {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly submitted = signal(false);
+  /** Mögliche Dubletten (nur beim Anlegen): steht die Liste, entscheidet die Person „Trotzdem speichern“ oder „Daten prüfen“. */
+  readonly duplicates = signal<TripBooking[]>([]);
 
   readonly form = this.fb.nonNullable.group({
     title: [''],
@@ -118,6 +120,7 @@ export class BookingEditor {
     const kind = req.booking?.kind ?? req.kind ?? 'STAY';
     this.airportFrom.set(null);
     this.airportTo.set(null);
+    this.duplicates.set([]);
     this.kind.set(kind);
     this.error.set('');
     this.submitted.set(false);
@@ -225,6 +228,7 @@ export class BookingEditor {
   save(): void {
     this.submitted.set(true);
     if (Object.keys(this.problems()).length || this.saving()) return;
+    const confirmed = this.duplicates().length > 0;
     const v = this.form.getRawValue();
     const kind = this.kind();
     const f = this.fields();
@@ -267,14 +271,47 @@ export class BookingEditor {
       if (v.reference.trim() || !this.editing()) data.reference = v.reference.trim();
     }
     const id = this.editing()?.id;
-    this.saving.set(true);
     this.error.set('');
+    if (id || confirmed) {
+      this.commit(data, id);
+      return;
+    }
+    // Neue Buchung: erst nachsehen, ob es sie schon gibt (nur ein Hinweis – schlägt die Prüfung fehl, wird gespeichert)
+    this.saving.set(true);
+    this.api
+      .bookingDuplicates({
+        trip: data.trip!, kind, start_date: data.start_date!, flight_number: data.flight_number || undefined, title: data.title || undefined,
+      })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (found) => {
+          this.saving.set(false);
+          if (found.length) this.duplicates.set(found);
+          else this.commit(data, id);
+        },
+        error: () => {
+          this.saving.set(false);
+          this.commit(data, id);
+        },
+      });
+  }
+
+  /** Kurzbeschreibung einer möglichen Dublette für den Hinweis */
+  duplicateText(booking: TripBooking): string {
+    const label = booking.title || booking.flight_number || BOOKING_META[booking.kind].label;
+    const time = booking.start_time ? `, ${booking.start_time.slice(0, 5)} Uhr` : '';
+    return `„${label}“ am ${new Date(`${booking.start_date}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}${time}`;
+  }
+
+  private commit(data: Partial<TripBooking>, id?: number): void {
+    this.saving.set(true);
     this.api
       .saveBooking(data, id, id ? undefined : this.key.for(data))
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (booking) => {
           this.saving.set(false);
+          this.duplicates.set([]);
           this.saved.emit(booking);
         },
         error: (err: { error?: Record<string, string[] | string> }) => {
@@ -305,6 +342,12 @@ export class BookingEditor {
   }
 
   close(): void {
-    if (!this.saving()) this.closed.emit();
+    if (this.saving()) return;
+    // „Daten prüfen“ während des Dubletten-Hinweises: zurück ins Formular, nicht schließen
+    if (this.duplicates().length) {
+      this.duplicates.set([]);
+      return;
+    }
+    this.closed.emit();
   }
 }

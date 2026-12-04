@@ -174,3 +174,26 @@
     overflow-wrap: break-word;
   }
 }
+
+/* Hinweis vor dem Speichern (Reise überschneidet sich, Buchung gibt es vielleicht schon) – rein informativ */
+.overlap-warning {
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
+  border-radius: var(--radius-lg);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.overlap-warning p {
+  margin: 0 0 8px;
+  color: inherit;
+}
+.overlap-warning ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+.overlap-warning li {
+  margin-bottom: 4px;
+}
+.overlap-warning .muted {
+  color: var(--warning);
+}
