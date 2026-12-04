@@ -58,6 +58,15 @@ Ringe, Grafik; 3,14:1 auf Weiß), `--lk-travel-cloud #F4F7FA`, `--lk-travel-deep
 Ozean 850; Weiß auf Fill dunkel 5,56:1; Accent 5,17:1 auf Ozean 850; Sekundärtext `#4F5965` 5,69:1 auf Border-Fläche.
 Die Flächen gelten nur im Reise-Inhalt (`features/travel/shared/travel-editorial-theme.css`, `docs/SECTION_IDENTITY.md`).
 
+**Travel-Semantik (04.12.2026):** im Reise-Inhalt eine eigene semantische Ebene über diesen Primitiven –
+`--travel-bg`, `--travel-surface(-raised/-sunken/-inverse/-inverse-deep)`, `--travel-text(-secondary/-inverse/
+-inverse-secondary)`, `--travel-link`, `--travel-action-primary(-hover/-pressed)`, `--travel-on-action-primary`,
+`--travel-action-secondary(-text/-border/-hover)`, `--travel-border(-strong)`, `--travel-shadow-sm/-md/-lg`,
+`--travel-state-hover/-pressed/-selected/-selected-text/-disabled`, `--travel-status-planned/-ongoing/-completed/
+-cancelled/-attention` (je mit `-bg`). Die globalen Namen (`--surface-app`, `--text-primary`, `--card-shadow` …) zeigen
+dort auf diese Tokens; Werte und Kontraste in `docs/travel/TRAVEL_DESIGN_SYSTEM.md` § 2–3, 21 Paare geprüft von
+`npm run check:brand`. Keine neuen Primitive.
+
 ### Semantik
 
 | Rolle | Token | Hell | Dunkel |
@@ -205,6 +214,11 @@ Bewegung erklärt Zustandswechsel, sie schmückt nicht. Keine Dauerbewegung. Bei
 **Daten-Bausteine (28.11.2026):** `shared/ui/data/*` nutzen nur die Tokens oben; **keine neuen Tokens oder Primitive**.
 Einzige Ableitung: der Abschnitt „geplant“ in `app-progress-meter` mischt die Bereichsfüllung zu 38 % mit
 `--surface-card` (`color-mix`), damit er hell und dunkel automatisch passt.
+
+**Status-Hooks (04.12.2026):** `app-status-label` liest je Ton optional `--status-<ton>-fg` und `--status-<ton>-bg`
+(`success`, `warning`, `error`, `area`, `neutral`; `info` ohne Hook). Ohne Hook gelten `--success`/`--success-soft`
+usw. Ein Bereich darf die Hooks nur in seinem Inhalt setzen und nur auf geprüfte Paare (≥ 4,5:1); bisher nur Reisen
+(→ `--travel-status-*`).
 
 ## 10. Bereichs-Themes
 

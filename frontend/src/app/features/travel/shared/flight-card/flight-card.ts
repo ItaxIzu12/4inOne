@@ -1,3 +1,5 @@
+import { StatusLabel } from '../../../../shared/ui/data/status-label';
+import { STATUS_LABEL_TONE } from '../travel-logic';
 import { Component, computed, input, output } from '@angular/core';
 import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { TripBooking } from '../../data/travel-api.service';
@@ -14,7 +16,7 @@ const CABIN: Record<string, string> = { ECONOMY: 'Economy', PREMIUM_ECONOMY: 'Pr
  */
 @Component({
   selector: 'app-flight-card',
-  imports: [AppIcon],
+  imports: [AppIcon, StatusLabel],
   templateUrl: './flight-card.html',
   styleUrl: './flight-card.scss',
 })
@@ -28,6 +30,7 @@ export class FlightCard {
   readonly edit = output<void>();
 
   protected readonly status = BOOKING_STATUS;
+  protected readonly labelTone = STATUS_LABEL_TONE;
   readonly day = computed(() => bookingWhen(this.flight().start_date, null, null, this.flight().start_tz));
   readonly span = computed(() => bookingSpan(this.flight()));
   readonly cabin = computed(() => CABIN[this.flight().cabin ?? ''] ?? '');

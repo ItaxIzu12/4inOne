@@ -184,40 +184,6 @@ textarea:focus-visible {
 .subtitle__sep {
   color: var(--text-secondary);
 }
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 1px 9px;
-  border-radius: 999px;
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-.status::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-}
-.status--green {
-  background: var(--success-soft);
-  color: var(--success);
-}
-.status--blue {
-  background: var(--travel-soft);
-  color: var(--text-link-hover);
-}
-.status--gray {
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
-}
-.status--red {
-  background: var(--error-soft);
-  color: var(--error);
-}
 .card-state {
   display: grid;
   justify-items: center;

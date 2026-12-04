@@ -16,7 +16,7 @@
                 @if (trip.destination) {
                   <span class="subtitle__sep" aria-hidden="true">·</span><span>{{ trip.destination }}</span>
                 }
-                <span [class]="'status status--' + statusTone[trip.status]">{{ statusLabels[trip.status] }}</span>
+                <app-status-label [text]="statusLabels[trip.status]" [tone]="labelTone[statusTone[trip.status]]" />
               </p>
             </div>
           </div>

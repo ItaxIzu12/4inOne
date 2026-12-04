@@ -1,3 +1,4 @@
+import type { StatusTone } from '../../../shared/ui/data/status-label';
 import { IconName } from '../../../shared/ui/icons/app-icon';
 import { BudgetCategory, PackingCategory, PackingItem, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripEventKind, TripExpense, TripSettlement, TripTask, TripStatus } from '../data/travel-api.service';
 import { formatAmount } from '../../../shared/ui/currency/currencies';
@@ -21,6 +22,10 @@ export const STATUS_TONE: Record<TripStatus, 'green' | 'blue' | 'gray' | 'red'> 
   DONE: 'gray',
   CANCELLED: 'red',
 };
+
+/** Reise-/Buchungsstatus → Ton des globalen `app-status-label` (Farben im Reise-Inhalt: --travel-status-*). */
+export type TravelTone = 'green' | 'blue' | 'gray' | 'red';
+export const STATUS_LABEL_TONE: Record<TravelTone, StatusTone> = { green: 'success', blue: 'area', gray: 'neutral', red: 'error' };
 
 // ---------- Datum ----------
 export function localDay(date: Date): string {

@@ -32,16 +32,7 @@
         <ul class="dc-grid">
           @for (idea of shown(); track idea.id) {
             <li class="dc-card">
-              <div class="dc-card__media" [class.has-photo]="!!photos()[idea.id]">
-                @if (photos()[idea.id]; as src) {
-                  <img [src]="src" alt="" />
-                } @else {
-                  <span class="dc-card__type" aria-hidden="true">
-                    <app-icon [name]="kindMeta[idea.kind].icon" />
-                    <b>{{ idea.place || idea.title }}</b>
-                  </span>
-                }
-              </div>
+              <app-travel-media class="dc-card__media" [src]="photos()[idea.id]" [icon]="kindMeta[idea.kind].icon" [label]="idea.place || idea.title" />
               <div class="dc-card__body">
                 <p class="dc-card__kicker">{{ kindMeta[idea.kind].label }} · {{ categoryLabel(idea) }}</p>
                 <h2 class="dc-card__title">{{ idea.title }}</h2>

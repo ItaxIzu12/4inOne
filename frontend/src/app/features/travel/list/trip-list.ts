@@ -1,8 +1,9 @@
+import { StatusLabel, StatusTone } from '../../../shared/ui/data/status-label';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Trip } from '../data/travel-api.service';
-import { STATUS_LABELS, STATUS_TONE, groupTrips, localDay, packingShare, placeParts, shortRange, tripPhase, whenText } from '../shared/travel-logic';
+import { STATUS_LABELS, STATUS_LABEL_TONE, STATUS_TONE, groupTrips, localDay, packingShare, placeParts, shortRange, tripPhase, whenText } from '../shared/travel-logic';
 import { TripPass } from '../shared/trip-pass';
 
 const MONTH_ABBR = ['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ'];
@@ -16,7 +17,7 @@ const PAST_PREVIEW = 3;
 
 @Component({
   selector: 'app-trip-list',
-  imports: [AppIcon, NgTemplateOutlet, TripPass],
+  imports: [AppIcon, NgTemplateOutlet, TripPass, StatusLabel],
   templateUrl: './trip-list.html',
   styleUrls: ['../shared/trip-common.scss', './trip-list.scss'],
 })
@@ -27,6 +28,7 @@ export class TripList {
 
   readonly labels = STATUS_LABELS;
   readonly tone = STATUS_TONE;
+  readonly labelTone = STATUS_LABEL_TONE;
   protected readonly range = shortRange;
   readonly today = localDay(new Date());
   readonly groups = computed(() => groupTrips(this.trips(), this.today));
@@ -54,8 +56,8 @@ export class TripList {
   packing(trip: Trip) {
     return packingShare(trip.packing_packed, trip.packing_total);
   }
-  statusClass(trip: Trip): string {
-    return `status status--${this.tone[trip.status]}`;
+  statusTone(trip: Trip): StatusTone {
+    return this.labelTone[this.tone[trip.status]];
   }
   statusLabel(trip: Trip): string {
     return this.labels[trip.status];

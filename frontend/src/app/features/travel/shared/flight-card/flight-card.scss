@@ -40,19 +40,6 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.flight__status {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-caption);
-  font-weight: 600;
-}
-.status--gray { background: var(--surface-sunken); color: var(--text-secondary); }
-.status--blue { background: var(--travel-soft); color: var(--text-link); }
-.status--green { background: var(--success-soft); color: var(--success); }
-.status--red { background: var(--error-soft); color: var(--error); }
 .flight__private {
   display: inline-flex;
   align-items: center;

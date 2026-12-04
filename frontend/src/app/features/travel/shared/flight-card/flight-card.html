@@ -4,7 +4,7 @@
   }
   <div class="flight__top">
     <span class="flight__label">{{ label() || 'Flug' }}</span>
-    <span [class]="'flight__status status--' + status[flight().status].tone">{{ status[flight().status].label }}</span>
+    <app-status-label [text]="status[flight().status].label" [tone]="labelTone[status[flight().status].tone]" />
     @if (flight().visibility === 'PRIVATE') {
       <span class="flight__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
     }

@@ -33,14 +33,15 @@ const ICON: Record<StatusTone, IconName | null> = {
       display: inline-flex; align-items: center; gap: 6px; min-height: 24px; max-width: 100%; padding: 2px 10px;
       border-radius: var(--radius-pill); font-size: var(--fs-meta); font-weight: var(--fw-semibold); line-height: 1.2;
       flex: none; white-space: nowrap; /* UX-Audit 29.11.: „Bald erreicht“ brach in zwei Zeilen um */
-      background: var(--surface-pressed); color: var(--text-secondary);
+      background: var(--status-neutral-bg, var(--surface-pressed)); color: var(--status-neutral-fg, var(--text-secondary));
     }
     :host app-icon { width: 14px; height: 14px; flex: none; }
-    :host([data-tone='success']) { background: var(--success-soft); color: var(--success); }
-    :host([data-tone='warning']) { background: var(--warning-soft); color: var(--warning); }
-    :host([data-tone='error']) { background: var(--error-soft); color: var(--error); }
+    /* Bereichs-Hooks (--status-<ton>-fg/-bg, z. B. Travel Editorial): ohne Hook gelten die globalen Statusfarben. */
+    :host([data-tone='success']) { background: var(--status-success-bg, var(--success-soft)); color: var(--status-success-fg, var(--success)); }
+    :host([data-tone='warning']) { background: var(--status-warning-bg, var(--warning-soft)); color: var(--status-warning-fg, var(--warning)); }
+    :host([data-tone='error']) { background: var(--status-error-bg, var(--error-soft)); color: var(--status-error-fg, var(--error)); }
     :host([data-tone='info']) { background: var(--info-soft); color: var(--info); }
-    :host([data-tone='area']) { background: var(--area-soft, var(--surface-pressed)); color: var(--area-accent, var(--text-primary)); }
+    :host([data-tone='area']) { background: var(--status-area-bg, var(--area-soft, var(--surface-pressed))); color: var(--status-area-fg, var(--area-accent, var(--text-primary))); }
   `,
 })
 export class StatusLabel {

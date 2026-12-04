@@ -1,3 +1,4 @@
+import { ProgressMeter } from '../../../shared/ui/data/progress-meter';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -20,7 +21,7 @@ import { TripPass } from '../shared/trip-pass';
  */
 @Component({
   selector: 'app-travel-home',
-  imports: [AppIcon, FlightCard, RouterLink, TripPass],
+  imports: [AppIcon, FlightCard, ProgressMeter, RouterLink, TripPass],
   templateUrl: './travel-home.html',
   styleUrls: ['../shared/trip-common.scss', './travel-home.scss'],
 })
