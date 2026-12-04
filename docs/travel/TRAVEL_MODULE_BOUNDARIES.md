@@ -46,7 +46,8 @@ Verhalten) – so gibt es die Rollenregel nur einmal.
 | `airports.py`, `timezones.py` | Flughafen → Zeitzone, Ortszeit → UTC | – | `serializers` |
 | `serializers.py` | Eingaben prüfen, Ausgaben formen | Ebene 1–3, `core.fx`, `core.models` | Views |
 | `permissions.py` | Rechte an *einer* Reise (Objekt-Ebene) | `models` | Views, `access` (Konstante) |
-| `view_mixins.py` | Schreib-Limit, `Cache-Control: no-store` | `throttling` | allen Views |
+| `view_mixins.py` | Schreib-Limit, `Cache-Control: no-store`, IDs nur als Ziffern | `throttling`, `core/converters` | allen Views |
+| `file_cleanup.py` | Datei löschen, wenn Dokument oder Idee gelöscht wird (nach dem Commit, auch bei Kontolöschung) | `models` | `apps.ready` |
 | `*_views.py`, `views.py` | HTTP: Rechte, Serializer, Limits, Antwort | Ebene 1–3, `view_mixins`, `serializers`, `permissions` | `urls` |
 | `core_hooks.py` | Einladungen, Kontakte, Ortsvorschläge, Startleitfaden, Aufräumen für core | `access`, `models`, `core.registry` | `apps.ready` |
 

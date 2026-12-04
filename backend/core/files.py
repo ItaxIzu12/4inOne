@@ -7,6 +7,7 @@ import io
 import re
 import unicodedata
 import zipfile
+import zlib
 
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
@@ -14,11 +15,29 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 
 
+class PrivateStorage(FileSystemStorage):
+    """Liest PRIVATE_MEDIA_ROOT bei jedem Zugriff statt einmal beim Import. Sonst landen Dateien aus Tests (die den
+    Pfad auf ein Temp-Verzeichnis setzen) im echten privaten Speicher – seit 04.12.2026 behoben."""
+
+    def __init__(self):
+        super().__init__(base_url=None)
+
+    @property
+    def base_location(self):
+        return str(settings.PRIVATE_MEDIA_ROOT)
+
+    @property
+    def location(self):
+        import os
+
+        return os.path.abspath(self.base_location)
+
+
 def private_storage():
     """Private Ablage AUSSERHALB von MEDIA_ROOT und ohne URL: Dateien sind nie direkt erreichbar, nur über Endpunkte
     mit Rechteprüfung (docs/SECURITY.md). Als Funktion, damit Migrationen keinen rechnerspezifischen Pfad festschreiben.
     Seit 24.11.2026 hier statt in organisation/models.py (gemeinsam für Organisation und Haushalt)."""
-    return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT, base_url=None)
+    return PrivateStorage()
 
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB je Datei
@@ -72,6 +91,74 @@ def clean_image(upload, content_type: str) -> bytes | None:
     return out.getvalue()
 
 
+# Archive (Word/Excel sind ZIP): nie entpackt gespeichert, aber beim Prüfen geöffnet. Grenzen gegen Zip-Bomben und
+# manipulierte Archive (docs/travel/TRAVEL_DOCUMENT_SECURITY.md § 3).
+MAX_ARCHIVE_ENTRIES = 2000
+MAX_ARCHIVE_UNPACKED = 100 * 1024 * 1024  # 100 MB entpackt
+MAX_ARCHIVE_RATIO = 200  # entpackt/gepackt je Eintrag
+
+
+def archive_is_safe(archive: zipfile.ZipFile) -> bool:
+    """Keine Zip-Bombe, keine verschlüsselten Einträge, keine Pfade außerhalb des Archivs."""
+    entries = archive.infolist()
+    if len(entries) > MAX_ARCHIVE_ENTRIES:
+        return False
+    total = 0
+    for info in entries:
+        name = info.filename.replace('\\', '/')
+        if name.startswith('/') or '..' in name.split('/') or ':' in name.split('/', 1)[0]:
+            return False
+        if info.flag_bits & 0x1:  # verschlüsselt
+            return False
+        total += info.file_size
+        if total > MAX_ARCHIVE_UNPACKED:
+            return False
+        if info.compress_size and info.file_size / info.compress_size > MAX_ARCHIVE_RATIO:
+            return False
+    return True
+
+
+# PDF: aktive Inhalte, die ein Betrachter ausführen oder nachladen könnte. Namen dürfen in PDF als #xx kodiert sein
+# (/J#61vaScript); Objekt-Streams (/ObjStm) werden begrenzt entpackt und mitgeprüft.
+PDF_ACTIVE = re.compile(rb'/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA|SubmitForm|ImportData)(?![A-Za-z0-9])')
+PDF_NAME_ESCAPE = re.compile(rb'#([0-9A-Fa-f]{2})')
+PDF_STREAM = re.compile(rb'<<(?:(?!>>).){0,400}?/ObjStm(?:(?!stream).)*?>>\s*stream\r?\n', re.DOTALL)
+MAX_PDF_STREAMS = 200
+MAX_PDF_UNPACKED = 20 * 1024 * 1024
+
+
+def _pdf_names(data: bytes) -> bytes:
+    return PDF_NAME_ESCAPE.sub(lambda m: bytes([int(m.group(1), 16)]), data)
+
+
+def pdf_has_active_content(data: bytes) -> bool:
+    """True, wenn das PDF Skripte, Startbefehle, eingebettete Dateien, Formular-Übermittlung oder XFA enthält – auch
+    in Objekt-Streams. Prüft die Struktur am Text; ein PDF, das sich nicht entpacken lässt, gilt als verdächtig."""
+    if PDF_ACTIVE.search(_pdf_names(data)):
+        return True
+    budget = MAX_PDF_UNPACKED
+    for count, match in enumerate(PDF_STREAM.finditer(data)):
+        if count >= MAX_PDF_STREAMS:
+            return True
+        end = data.find(b'endstream', match.end())
+        if end == -1:
+            return True
+        raw = data[match.end():end]
+        if b'/FlateDecode' not in match.group(0):
+            unpacked = raw  # ungepackt: so prüfen, wie es ist
+        else:
+            try:
+                unpacked = zlib.decompressobj().decompress(raw, budget + 1)
+            except zlib.error:
+                return True
+        if len(unpacked) > budget:
+            return True
+        budget -= len(unpacked)
+        if PDF_ACTIVE.search(_pdf_names(unpacked)):
+            return True
+    return False
+
+
 def sniff(head: bytes, upload) -> str | None:
     """Erkennt den Typ am Dateianfang; None = nicht erlaubt."""
     if head.startswith(b'%PDF-'):
@@ -89,6 +176,8 @@ def sniff(head: bytes, upload) -> str | None:
         try:
             upload.seek(0)
             with zipfile.ZipFile(upload) as archive:
+                if not archive_is_safe(archive):
+                    return None
                 names = set(archive.namelist())
         except zipfile.BadZipFile:
             return None
@@ -152,6 +241,14 @@ def prepare_upload(upload, allowed: set[str] | None = None) -> tuple[str, str, o
         raise UploadRejected('Dieser Dateityp wird nicht unterstützt. Erlaubt sind PDF, Bilder (PNG, JPG, WebP, GIF), Text, Word und Excel.')
     if allowed is not None and content_type not in allowed:
         raise UploadRejected('Hier lassen sich Fotos (JPG, PNG, WebP) und PDF anhängen.')
+    if content_type == 'application/pdf':
+        upload.seek(0)
+        risky = pdf_has_active_content(upload.read())
+        upload.seek(0)
+        if risky:
+            # Nicht gespeichert = nicht in Umlauf: abgelehnte Dateien landen nie im Speicher (keine Quarantäne-Ablage)
+            raise UploadRejected('Dieses PDF enthält aktive Inhalte (Skripte, eingebettete Dateien oder Formular-Aktionen) '
+                                 'und wird aus Sicherheitsgründen nicht gespeichert. Speichere es als einfaches PDF oder Foto.')
     if content_type in REENCODE:
         cleaned = clean_image(upload, content_type)
         if cleaned is None:

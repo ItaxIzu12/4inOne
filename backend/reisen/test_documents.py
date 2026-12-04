@@ -116,14 +116,15 @@ def test_upload_rules_and_quota(people):
     assert client.get(f'{BASE}documents/usage/').json()['used'] == len(PDF)
 
 
-def test_changing_category_reencrypts_and_delete_removes_the_file(people):
+def test_changing_category_reencrypts_and_delete_removes_the_file(people, django_capture_on_commit_callbacks):
     client = api(people['sophie'])
     doc_id = client.post(f'{BASE}documents/', {'category': 'OTHER', 'title': 'Scan', 'file': SimpleUploadedFile('s.pdf', PDF)}, format='multipart').json()['id']
     assert client.patch(f'{BASE}documents/{doc_id}/', {'category': 'VISA'}, format='json').status_code == 200
     doc = TravelDocument.objects.get(pk=doc_id)
     assert doc.encrypted and client.get(f'{BASE}documents/{doc_id}/file/').content == PDF
     path = doc.file.path
-    assert client.delete(f'{BASE}documents/{doc_id}/').status_code == 204
+    with django_capture_on_commit_callbacks(execute=True):  # Datei wird nach dem Commit gelöscht (file_cleanup)
+        assert client.delete(f'{BASE}documents/{doc_id}/').status_code == 204
     import os
     assert not os.path.exists(path)
 

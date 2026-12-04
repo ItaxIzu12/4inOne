@@ -144,9 +144,7 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
 
     def perform_destroy(self, instance):
         self._own(instance)
-        if instance.file:
-            instance.file.delete(save=False)
-        instance.delete()
+        instance.delete()  # Datei löscht reisen/file_cleanup.py nach dem Commit
 
     @action(detail=True, methods=['get'])
     def file(self, request, pk=None):

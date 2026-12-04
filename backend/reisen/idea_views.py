@@ -184,9 +184,7 @@ class TripIdeaViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelVi
                 idea.save()
 
     def perform_destroy(self, instance):
-        if instance.image:
-            instance.image.delete(save=False)
-        instance.delete()
+        instance.delete()  # Foto löscht reisen/file_cleanup.py nach dem Commit
 
     @action(detail=True, methods=['post'])
     def copy(self, request, pk=None):

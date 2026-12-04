@@ -1,4 +1,6 @@
 from django.urls import include, path
+
+import core.converters  # noqa: F401 – registriert <id:…>
 from rest_framework.routers import SimpleRouter
 
 from .document_views import ChecklistTemplateViewSet, TravelDocumentViewSet
@@ -37,7 +39,7 @@ from .views import AirportView, FlightListView
 urlpatterns = [
     # Bordkarten (Schritt 1, docs/BORDKARTE_KONZEPT.md) – nur die eigenen
     path('boarding-passes/', BoardingPassListView.as_view(), name='reisen-boarding-passes'),
-    path('boarding-passes/<int:pk>/', BoardingPassDetailView.as_view(), name='reisen-boarding-pass'),
+    path('boarding-passes/<id:pk>/', BoardingPassDetailView.as_view(), name='reisen-boarding-pass'),
     # Reisen V2 Stufe 3: Flughäfen (lokal) und meine Flüge über alle Reisen
     path('airports/', AirportView.as_view(), name='reisen-airports'),
     path('flights/', FlightListView.as_view(), name='reisen-flights'),
