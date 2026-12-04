@@ -21,7 +21,7 @@ from rest_framework.response import Response
 
 from .models import Trip, TripParticipant
 from .serializers import TripDraftPlanSerializer, TripDraftSerializer, TripSerializer
-from .views import PrivateResponseMixin, WriteThrottleMixin
+from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 
 MAX_DRAFTS = 100
 

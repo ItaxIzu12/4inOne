@@ -259,3 +259,19 @@ bleibt freiwillig und ändert an bestehenden Reisen, Ideen, Ausgaben und Finanze
   bleibt. Mitreisende erfahren nicht, ob jemand gebucht hat.
 
 
+
+## D37 — Reisen: Domänenarchitektur und Modulgrenzen (04.12.2026)
+
+Reisen bleibt eine App im modularen Monolithen, gegliedert nach Verantwortung statt nach Unter-Apps; Flug, Unterkunft
+und Transport bleiben Arten einer Buchung (`TripBooking.kind`). Verbindlich beschrieben in
+`docs/travel/TRAVEL_DOMAIN_ARCHITECTURE.md` (Entscheidungen A1–A8) und `docs/travel/TRAVEL_MODULE_BOUNDARIES.md`.
+Umgesetzt wurden nur verhaltensgleiche, risikoarme Schritte, ohne Migration und ohne API-Änderung:
+
+- **Sichtbarkeit an einer Stelle:** `reisen/access.py` (`trips_visible_to`, `trips_editable_by`, `member_q`,
+  `trip_id_param`) ersetzt sieben einzelne Kopien in Views, core-Hooks und Connections.
+- **Ein Schlüsselring-Muster:** `reisen/crypto.py` (`BOARDING`, `DOCUMENTS`) ersetzt zwei Kopien; Ableitungs-Kontexte
+  und Einstellungsnamen unverändert, gespeicherte Bordkarten, Buchungsnummern und Dokumente bleiben lesbar.
+- **Keine View als Bibliothek:** gemeinsame View-Mixins in `reisen/view_mixins.py`; Push-Zustellung in
+  `core/push_delivery.py` statt in `core/push_views.py`.
+- **Kein `reisen/public.py` auf Vorrat:** erst, wenn ein zweiter Bereich außer `connections` Reisen braucht.
+- **Nicht geändert (freigabepflichtig):** Aufteilen von `features/travel/travel.ts` und `reisen/serializers.py`.

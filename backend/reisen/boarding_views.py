@@ -17,9 +17,7 @@ from core.throttling import LocalCacheThrottle
 from reisen import boarding
 from reisen.models import BoardingPass
 from reisen.boarding_match import match_for
-from reisen.views import trips_visible_to
-
-MAX_ID = 2_147_483_647
+from reisen.access import MAX_ID, trips_visible_to
 
 
 def _visible_flights(user, trip_ids):

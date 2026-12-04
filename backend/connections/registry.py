@@ -27,22 +27,18 @@ from reisen.models import Trip
 
 
 def _visible_trips(user):
-    # Dieselbe Regel wie die Reisen-API — bewusst von dort importiert statt
+    # Dieselbe Regel wie die Reisen-API (reisen/access.py) — importiert statt
     # nachgebaut, damit beide nie auseinanderlaufen.
-    from reisen.views import trips_visible_to
+    from reisen.access import trips_visible_to
 
     return trips_visible_to(user)
 
 
 def _editable_trips(user):
     # Wie reisen.permissions.TripContentAccessPermission für Schreibzugriffe.
-    from django.db.models import Q
+    from reisen.access import trips_editable_by
 
-    from reisen.permissions import WRITABLE_ROLES
-
-    return Trip.objects.filter(
-        Q(owner=user) | Q(participants__user=user, participants__role__in=WRITABLE_ROLES)
-    ).distinct()
+    return trips_editable_by(user)
 
 
 def _date(value) -> str:

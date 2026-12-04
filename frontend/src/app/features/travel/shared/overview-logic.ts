@@ -3,7 +3,7 @@ import { TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.
 import { bookingTitle } from './booking-logic';
 import { documentLabel, validity } from './document-logic';
 import { CANCELLATION_SOON_DAYS, cancellationInfo, daysUntil, tripPhase } from './travel-logic';
-import type { TripTab } from '../overview/trip-overview';
+import type { TripTab } from './travel-logic';
 
 export type { TripTab };
 

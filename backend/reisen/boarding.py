@@ -9,15 +9,11 @@ importiert (Wallet-Datei .pkpass oder Screenshot, ausgelesen im Browser). Hier l
   nur für Browser ohne eigenen BarcodeDetector (Safari, Firefox) und für PDFs; Bild und PDF werden nur im Speicher
   gelesen und nie abgelegt,
 - die Verschlüsselung des Codes: Buchungscode + Name erlauben bei vielen Airlines das Umbuchen, deshalb liegt der Code
-  nur verschlüsselt in der Datenbank. Schlüssel: settings.BOARDING_PASS_KEYS (der erste verschlüsselt), sonst aus
-  SECRET_KEY abgeleitet; entschlüsselt wird auch mit allen älteren Schlüsseln und SECRET_KEY_FALLBACKS, damit ein
-  Schlüsselwechsel gespeicherte Karten nicht unlesbar macht.
+  nur verschlüsselt in der Datenbank (Schlüsselring crypto.BOARDING, settings.BOARDING_PASS_KEYS).
 """
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import io
 import json
 import re
@@ -25,9 +21,9 @@ import zipfile
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from cryptography.fernet import Fernet, InvalidToken, MultiFernet
-from django.conf import settings
 from django.utils import timezone
+
+from . import crypto
 
 MAX_MESSAGE = 2000
 MAX_PKPASS_BYTES = 5 * 1024 * 1024
@@ -50,27 +46,12 @@ class BoardingPassError(Exception):
 # --------------------------------------------------------------------------- Verschlüsselung
 
 
-def _key(secret: str) -> Fernet:
-    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(f'4inone-bordkarte:{secret}'.encode()).digest()))
-
-
-def _fernet() -> MultiFernet:
-    """Der erste Schlüssel verschlüsselt; entschlüsselt wird mit allen (eigene Bordkarten-Schlüssel, dann SECRET_KEY und
-    seine Fallbacks)."""
-    secrets = [*getattr(settings, 'BOARDING_PASS_KEYS', []), settings.SECRET_KEY, *getattr(settings, 'SECRET_KEY_FALLBACKS', [])]
-    unique = list(dict.fromkeys(s for s in secrets if s))
-    return MultiFernet([_key(s) for s in unique])
-
-
 def encrypt(message: str) -> str:
-    return _fernet().encrypt(message.encode('utf-8')).decode('ascii')
+    return crypto.BOARDING.encrypt_text(message)
 
 
 def decrypt(token: str) -> str | None:
-    try:
-        return _fernet().decrypt(token.encode('ascii')).decode('utf-8')
-    except (InvalidToken, ValueError):
-        return None
+    return crypto.BOARDING.decrypt_text(token)
 
 
 # --------------------------------------------------------------------------- BCBP (IATA Resolution 792)

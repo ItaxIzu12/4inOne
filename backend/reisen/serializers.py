@@ -9,7 +9,7 @@ from core.fx import convert
 from core.models import Contact, home_currency_for
 
 from .expense_fx import _Rates, resnapshot_trip_currency, snapshot_expense
-from . import airports, boarding, timezones
+from . import airports, boarding, crypto, timezones
 from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
 
@@ -456,7 +456,7 @@ class TripBookingSerializer(TripScopedSerializer):
             raise serializers.ValidationError({'reference': 'Buchungsnummer und Sichtbarkeit ändert nur, wer die Buchung eingetragen hat.'})
         if 'reference' in attrs:
             raw = attrs.pop('reference').strip()
-            attrs['reference_ciphertext'] = boarding.encrypt(raw) if raw else ''
+            attrs['reference_ciphertext'] = crypto.BOARDING.encrypt_text(raw) if raw else ''
             attrs['reference_hint'] = boarding.masked_pnr(raw) if raw else ''
         return attrs
 

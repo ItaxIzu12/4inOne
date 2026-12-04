@@ -8,16 +8,17 @@ from django.utils.dateparse import parse_date
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
-from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .expense_fx import backfill_pending
-from . import boarding
+from . import crypto
 from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
-from .throttling import ReisenWriteRateThrottle
+from .access import member_q, trip_id_param, trips_visible_to  # noqa: F401 – trips_visible_to bleibt hier importierbar
+from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 from .serializers import (
     PackingItemSerializer,
     TripBookingSerializer,
@@ -31,7 +32,6 @@ from .serializers import (
 )
 
 
-MAX_ID = 2_147_483_647
 # Obergrenzen gegen Frontend-Bugs und Missbrauch (Bestandsanalyse 30.11.2026, R5) — weit über normaler Nutzung.
 MAX_TRIPS_PER_OWNER = 1000
 MAX_ITEMS_PER_TRIP = {
@@ -42,30 +42,6 @@ MAX_ITEMS_PER_TRIP = {
     'TripSettlement': 1000,
     'TripBooking': 500,
 }
-
-
-def trip_id_param(raw) -> int | None:
-    """`?trip=` als gültige ID oder None. Ungültige Werte („abc“, „-1“, zu groß) führten früher zu HTTP 500
-    (Bestandsanalyse 30.11.2026, R3); jetzt verhalten sie sich wie eine unbekannte Reise."""
-    if raw is None or not str(raw).isdigit():
-        return None
-    value = int(raw)
-    return value if 1 <= value <= MAX_ID else None
-
-
-class WriteThrottleMixin:
-    """Schreibende Anfragen begrenzen (reisen_write), Lesen nie."""
-
-    def get_throttles(self):
-        if self.request.method in SAFE_METHODS:
-            return []
-        return [ReisenWriteRateThrottle()]
-
-
-def trips_visible_to(user):
-    """Reisen, die ein Nutzer sehen darf: eigene plus die, an denen er als Teilnehmer beteiligt ist (gleich
-    welcher Rolle) — siehe TripParticipant-Docstring für die Trennung von owner und participants."""
-    return Trip.objects.filter(Q(owner=user) | Q(participants__user=user)).distinct()
 
 
 def _subquery_count(model, **filters):
@@ -93,13 +69,6 @@ def annotate_trip_counts(queryset):
 
 def _money(value):
     return None if value is None else str(Decimal(value).quantize(Decimal('0.01')))
-
-
-class PrivateResponseMixin:
-    def finalize_response(self, request, response, *args, **kwargs):
-        response = super().finalize_response(request, response, *args, **kwargs)
-        response['Cache-Control'] = 'no-store'
-        return response
 
 
 class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
@@ -220,7 +189,7 @@ class TripScopedViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.Model
     http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
 
     def get_queryset(self):
-        queryset = self.queryset.filter(Q(trip__owner=self.request.user) | Q(trip__participants__user=self.request.user)).distinct()
+        queryset = self.queryset.filter(member_q(self.request.user, 'trip__')).distinct()
         if 'trip' in self.request.query_params:
             queryset = queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
         return queryset
@@ -321,7 +290,7 @@ class TripBookingViewSet(TripScopedViewSet):
         booking = self.get_object()
         if booking.created_by_id != request.user.id or not booking.reference_ciphertext:
             raise NotFound()
-        return Response({'reference': boarding.decrypt(booking.reference_ciphertext) or ''})
+        return Response({'reference': crypto.BOARDING.decrypt_text(booking.reference_ciphertext) or ''})
 
 
 class TripBudgetCategoryViewSet(TripScopedViewSet):
@@ -349,9 +318,7 @@ class TripParticipantViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.
             instance.delete()
 
     def get_queryset(self):
-        queryset = TripParticipant.objects.filter(
-            Q(trip__owner=self.request.user) | Q(trip__participants__user=self.request.user)
-        ).distinct()
+        queryset = TripParticipant.objects.filter(member_q(self.request.user, 'trip__')).distinct()
         if 'trip' in self.request.query_params:
             queryset = queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
         return queryset

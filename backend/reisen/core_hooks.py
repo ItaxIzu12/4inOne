@@ -44,12 +44,12 @@ def trip_scope() -> Scope:
 # ------------------------------------------------------------------ Personen & Gruppen (core/contact_views.py)
 def contact_sharing(ctx: registry.SharingContext) -> None:
     """Reisen, an denen beide beteiligt sind; einladen nur in kommende Reisen, die der Nutzer verwalten darf."""
-    from reisen.models import Trip, TripParticipant
+    from reisen.access import trips_visible_to
+    from reisen.models import TripParticipant
 
     user = ctx.user
     trips = (
-        Trip.objects.filter(Q(owner=user) | Q(participants__user=user))
-        .distinct()
+        trips_visible_to(user)
         .prefetch_related('participants')
         .order_by('start_date', 'id')
     )
@@ -66,9 +66,9 @@ def contact_sharing(ctx: registry.SharingContext) -> None:
 
 # ------------------------------------------------------------------ Ortsvorschläge (core/places.py)
 def place_candidates(user, kind: str) -> list[tuple[str, object]]:
-    from reisen.models import Trip
+    from reisen.access import trips_visible_to
 
-    trips = (Trip.objects.filter(owner=user) | Trip.objects.filter(participants__user=user)).distinct()
+    trips = trips_visible_to(user)
     if kind == 'lodging':
         return list(trips.exclude(accommodation='').values_list('accommodation', 'updated_at').order_by('-updated_at')[:100])
     candidates: list[tuple[str, object]] = []
@@ -81,9 +81,10 @@ def place_candidates(user, kind: str) -> list[tuple[str, object]]:
 
 # ------------------------------------------------------------------ Startleitfaden (core/onboarding_views.py)
 def guide_steps(user, household) -> dict:
-    from reisen.models import PackingItem, Trip, TripBudgetCategory
+    from reisen.access import trips_visible_to
+    from reisen.models import PackingItem, TripBudgetCategory
 
-    trips = Trip.objects.filter(Q(owner=user) | Q(participants__user=user)).distinct()
+    trips = trips_visible_to(user)
     latest_trip = trips.order_by('-start_date', '-id').values_list('id', flat=True).first()
     return {
         'reisen': {
@@ -108,7 +109,7 @@ def cleanup_rules(now) -> dict:
 
 def trip_sources(user, ids) -> list[dict]:
     """Öffentliche Schnittstelle für Finanzen › Budgets (D28): sichtbare Reisen (dieselbe Regel wie die Reisen-API)."""
-    from reisen.views import trips_visible_to
+    from reisen.access import trips_visible_to
 
     trips = trips_visible_to(user)
     if ids is not None:
