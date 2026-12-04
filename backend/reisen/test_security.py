@@ -34,8 +34,10 @@ def private_media(tmp_path, settings):
 
 @pytest.fixture(autouse=True)
 def no_throttle(settings):
+    """Frische Caches je Test, ohne Redis (die CI hat keins): Standard-Cache im Speicher, Limits zurückgesetzt."""
     from django.core.cache import caches
 
+    settings.CACHES = {**settings.CACHES, 'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
     for alias in settings.CACHES:
         caches[alias].clear()
 
