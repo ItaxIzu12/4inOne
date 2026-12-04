@@ -12,7 +12,6 @@ Nur eigene Datensätze; fremde IDs sind 404. Adressen nur bekannter Push-Dienste
 from __future__ import annotations
 
 from django.db import transaction
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -23,6 +22,7 @@ from config.brand import PRODUCT_NAME
 
 from . import webpush
 from .models import PushSubscription, UserPreference
+from .push_delivery import deliver
 from .throttling import LocalCacheThrottle
 
 TOPICS = {'checkin': 'push_checkin', 'departure': 'push_departure', 'trip_start': 'push_trip_start'}
@@ -138,20 +138,6 @@ class PushUnsubscribeView(_PushView):
         endpoint = str(body.get('endpoint') or '').strip()[:1000]
         PushSubscription.objects.filter(user=request.user, endpoint=endpoint).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-def deliver(sub: PushSubscription, payload: bytes, *, urgency: str = 'normal', topic: str = '') -> bool:
-    """Eine Nachricht an ein Gerät; pflegt Erfolg/Fehler am Abo (weg beim Dienst oder 5 Fehlschläge → löschen)."""
-    try:
-        webpush.send(sub.endpoint, sub.p256dh, sub.auth, payload, urgency=urgency, topic=topic)
-    except webpush.PushError as exc:
-        if exc.gone or sub.failures + 1 >= 5:
-            sub.delete()
-        else:
-            PushSubscription.objects.filter(pk=sub.pk).update(failures=sub.failures + 1)
-        return False
-    PushSubscription.objects.filter(pk=sub.pk).update(failures=0, last_success_at=timezone.now())
-    return True
 
 
 class PushTestView(_PushView):

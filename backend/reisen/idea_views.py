@@ -26,7 +26,8 @@ from core.models import HouseholdMembership
 
 from . import documents
 from .models import Trip, TripIdea
-from .views import PrivateResponseMixin, WriteThrottleMixin, trips_visible_to
+from .access import trips_visible_to
+from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 
 MAX_IDEAS = 1000
 IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/webp'}

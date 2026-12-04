@@ -79,6 +79,9 @@ function rangeWith(trip: Pick<Trip, 'start_date' | 'end_date'>, months: string[]
 
 // ---------- Phase einer Reise ----------
 /** Wo eine Reise zeitlich steht — „unterwegs“ ergibt sich aus dem Zeitraum, nicht aus einem Status. */
+/** Reiter der Reise-Detailseite (die Komponente `overview/trip-overview.ts` exportiert ihn weiter). */
+export type TripTab = 'uebersicht' | 'ablauf' | 'buchungen' | 'planung' | 'packliste' | 'budget' | 'dokumente';
+
 export type TripPhase = 'upcoming' | 'ongoing' | 'past' | 'cancelled';
 export function tripPhase(trip: Pick<Trip, 'start_date' | 'end_date' | 'status'>, today: string): TripPhase {
   if (trip.status === 'CANCELLED') return 'cancelled';

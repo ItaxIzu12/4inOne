@@ -22,7 +22,7 @@ from django.utils import timezone
 
 from core import webpush
 from core.models import PushDelivery, PushSubscription, UserPreference
-from core.push_views import deliver
+from core.push_delivery import deliver
 
 from .booking_moments import route
 from .models import Trip, TripBooking, TripParticipant

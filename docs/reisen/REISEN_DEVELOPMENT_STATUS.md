@@ -1,11 +1,12 @@
 # Lumiknot Reisen — Development Status
 
-Stand: 04.12.2026 · Phase: **Reisen V2 Stufen 0–7 abgeschlossen (in `main`), Erweiterungen E5/E8/E9/E11 gebaut (PR #2,
-noch nicht gemergt), Qualitätsstandards festgelegt.** Die nächste Phase beginnt erst nach Freigabe.
+Stand: 04.12.2026 · Phase: **Reisen V2 Stufen 0–7 abgeschlossen (in `main`), Erweiterungen E5/E8/E9/E11 in `main` (PR #2,
+gemergt 04.12.2026), Qualitätsstandards und Domänenarchitektur festgelegt.** Die nächste Phase beginnt erst nach Freigabe.
 
 Verbindlich für alle weiteren Phasen (seit 04.12.2026):
 `docs/travel/TRAVEL_ARCHITECTURE_PRINCIPLES.md`, `docs/travel/TRAVEL_QUALITY_STANDARDS.md`,
-`docs/travel/TRAVEL_DEFINITION_OF_DONE.md`. Dieses Dokument bleibt der eine Entwicklungsstand für Reisen (ein zweites
+`docs/travel/TRAVEL_DEFINITION_OF_DONE.md`, `docs/travel/TRAVEL_DOMAIN_ARCHITECTURE.md`,
+`docs/travel/TRAVEL_MODULE_BOUNDARIES.md`. Dieses Dokument bleibt der eine Entwicklungsstand für Reisen (ein zweites
 `TRAVEL_DEVELOPMENT_STATUS.md` wird bewusst nicht angelegt – Single Source of Truth).
 
 Grundlagen der Bestandsanalyse vom 30.11.2026: `docs/reisen/REISEN_CURRENT_STATE_AUDIT.md`,
@@ -115,13 +116,15 @@ eine Datenmigration und braucht deine Freigabe (`AGENTS.md` § 2.7).
 | 03.12.2026 | **Stufe 7 · Offline und Feinschliff** | erledigt: Reise und markierte Dokumente offline auf Wunsch je Gerät (IndexedDB, 50 MB Dokumente, Stand-Anzeige, keine Buchungsnummer, Löschen nach der Reise und beim Abmelden), `/offline` mit Reisen und Dokumenten, A11y-Gesamtprüfung aller Reise-Ansichten (axe hell/dunkel, 320 px – Desktop, Touch ≥ 44 px). Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 7“. |
 | 03.12.2026 | **Erweiterungen E5, E8, E9, E11** (D36, ersetzt D35) | gebaut, Branch `reisen/v2-erweiterungen`, PR #2 offen: Entwürfe ohne Datum, Web Push (Check-in, Abflug, Reisebeginn), Ideen im Haushalt teilen, Reiseausgabe in Finanzen übernehmen. Migrationen `reisen/0020`, `reisen/0021`, `connections/0009`, `core/0024` (nur hinzufügend). Tests: Backend 1607 ✅, Frontend Unit 660 ✅, `ng build` ✅, E2E `reisen-erweiterungen` 7/7 ✅, übrige Reisen-E2E ✅ (nach zwei erwarteten Anpassungen). Nicht gelaufen: Push im echten Browser, Full-Stack-E2E, `check-deploy.sh`. Details `docs/REISEN_V1.md` › „Reisen V2 Erweiterungen“. |
 | 04.12.2026 | **Qualitäts- und Architekturstandards** | festgelegt, ohne Funktionsänderung: `docs/travel/TRAVEL_ARCHITECTURE_PRINCIPLES.md` (elf Prinzipien, fünf Unterbereiche, Vermeidungen, Freigabepflichten), `docs/travel/TRAVEL_QUALITY_STANDARDS.md` (Marke, Eigenständigkeit, Bildquellen-Register – derzeit keine fremden Bilder –, Datenintegrität mit Lösch-/Archivregeln, sechs UI-Zustände, WCAG 2.2 AA und ältere Nutzer), `docs/travel/TRAVEL_DEFINITION_OF_DONE.md` (Checklisten, Testumfang, Abschlussbericht). |
+| 04.12.2026 | **CI-Korrekturen PR #2** | Push-Limits im `throttle`-Cache statt Redis (CI ohne Redis: 500er), `requests`/`idna` in `requirements.txt` (Full-Stack-Server startete nicht), Wetter-E2E-Test datumsunabhängig (Demo-Reise „Davos“ am 6. Februar). Der Browser-Job war schon auf `main` mit 32 Fehlern rot (vor allem Finanzen, seit PR #1) – nicht Teil von Reisen. |
+| 04.12.2026 | **Domänenarchitektur** | `docs/travel/TRAVEL_DOMAIN_ARCHITECTURE.md` (14 Verantwortlichkeiten → Module, Schichten, Entscheidungen A1–A8, bekannte Schwächen), `docs/travel/TRAVEL_MODULE_BOUNDARIES.md` (Ebenen, erlaubte Importe, interne Schnittstellen, Grenzen nach außen). Umgesetzt, verhaltensgleich: `reisen/access.py` (Sichtbarkeit an einer Stelle statt siebenmal), `reisen/crypto.py` (ein Schlüsselring-Muster statt zwei Kopien; alte Werte lesbar), `reisen/view_mixins.py` (keine View importiert mehr eine andere View-Datei), `core/push_delivery.py` (Zustellung nicht mehr im View-Modul), Frontend-Typ `TripTab` in die Logik-Schicht. Keine Migration. Tests: Backend 1617 ✅ (ohne Redis, +10 neu in `reisen/test_access_crypto.py`), `manage.py check` ✅, `makemigrations --check` ✅, `check:architecture/brand/docs` ✅, Frontend Unit 660 ✅, `ng build` ✅, Reisen-E2E 45/45 ✅, Full-Stack `bordkarte`/`buchungen`/`reise-offline` 3/3 ✅. |
 
 ## 9. Offene Punkte nach Stand 04.12.2026
 
 | # | Punkt | Art |
 |---|---|---|
-| O1 | PR #2 (E5/E8/E9/E11) reviewen und mergen; danach auf dem Server `migrate`, optional VAPID-Schlüssel und Timer `4inone-push` | Nutzer |
+| O1 | PR #2 gemergt (04.12.2026); auf dem Server noch `migrate`, optional VAPID-Schlüssel und Timer `4inone-push` | Nutzer |
 | O2 | Push auf echten Geräten prüfen (Produktionsbuild, HTTPS; iPhone nur als Home-Bildschirm-App) | Test nach Deploy |
-| O3 | TS6: `travel.ts` weiter aufteilen (Formular-Dialoge in eigene Komponenten) – beim nächsten Arbeiten darin | Schuld |
-| O4 | TS10: `reisen/public.py` statt direkter Nutzung von `reisen.views.trips_visible_to` in anderen Bereichen | Schuld, Architekturschritt mit Freigabe |
+| O3 | TS6: `travel.ts` weiter aufteilen (Formular-Dialoge in eigene Komponenten, Reise-Zustand in einen Store) – Weg in `docs/travel/TRAVEL_DOMAIN_ARCHITECTURE.md` § 5 | Schuld, Architekturschritt mit Freigabe |
+| O4 | ~~TS10~~ erledigt 04.12.2026: Sichtbarkeit zentral in `reisen/access.py`; `reisen/public.py` bewusst erst, wenn ein zweiter Bereich Reisen braucht (Entscheidung A7) | erledigt |
 | O5 | Titelbild einer Reise aus eigenem Foto (Spezifikation § 4.5/§ 11) – Bilder nur nach `TRAVEL_QUALITY_STANDARDS.md` § 2.1 | Funktion, Freigabe |

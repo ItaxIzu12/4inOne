@@ -23,7 +23,8 @@ from core import files as file_rules
 
 from . import documents
 from .models import ChecklistTemplate, PackingItem, TravelDocument, TripTask
-from .views import PrivateResponseMixin, WriteThrottleMixin, trip_id_param, trips_visible_to
+from .access import trip_id_param, trips_visible_to
+from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 
 MAX_TEMPLATE_ITEMS = 300
 MAX_TEMPLATES = 100
