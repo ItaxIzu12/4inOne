@@ -31,6 +31,11 @@ const SAMPLE_LODGING: PlaceHit[] = [
 
 @Injectable()
 export class DemoPlacesService {
+  /** Die Demo fragt nicht: sie sendet ohnehin nichts nach außen. */
+  setConsent(): Observable<unknown> {
+    return of(null);
+  }
+
   suggest(query: string, kind: PlaceKind = 'place', near = ''): Observable<PlaceSuggestions> {
     const needle = query.trim().toLocaleLowerCase('de');
     if (kind === 'lodging') {
@@ -40,12 +45,12 @@ export class DemoPlacesService {
         ? SAMPLE_LODGING.filter((p) => p.name.toLocaleLowerCase('de').includes(needle) || p.detail.toLocaleLowerCase('de').includes(needle))
             .sort((a, b) => Number(b.detail.toLocaleLowerCase('de').includes(place)) - Number(a.detail.toLocaleLowerCase('de').includes(place)))
         : [];
-      return of({ own, places, external_ok: true });
+      return of({ own, places, external_ok: true, external_places: true, external_available: true });
     }
     const own = OWN.filter((o) => !needle || o.toLocaleLowerCase('de').includes(needle)).slice(0, 6);
     const places = needle.length >= 3
       ? SAMPLE.filter((p) => `${p.name} ${p.detail}`.toLocaleLowerCase('de').includes(needle)).slice(0, 6)
       : [];
-    return of({ own, places, external_ok: true });
+    return of({ own, places, external_ok: true, external_places: true, external_available: true });
   }
 }

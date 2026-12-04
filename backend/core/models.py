@@ -317,11 +317,20 @@ class UserPreference(models.Model):
     push_checkin = models.BooleanField(default=True)
     push_departure = models.BooleanField(default=True)
     push_trip_start = models.BooleanField(default=True)
+    # D41 (04.12.2026): weltweite Ortssuche (Photon/OpenStreetMap) nur mit ausdrücklicher Zustimmung.
+    # None = noch nicht gefragt (das Ort-Feld fragt einmal), False = abgelehnt, True = zugestimmt.
+    external_places = models.BooleanField(null=True, blank=True, default=None)
 
 
 def reminder_email_for(user) -> str:
     preference = UserPreference.objects.filter(user=user).only('reminder_email').first()
     return preference.reminder_email if preference else UserPreference.ReminderEmail.OFF
+
+
+def external_places_for(user) -> bool | None:
+    """Zustimmung zur weltweiten Ortssuche (None = noch nicht gefragt). Ohne True geht kein Suchtext nach außen."""
+    preference = UserPreference.objects.filter(user=user).only('external_places').first()
+    return preference.external_places if preference else None
 
 
 def home_currency_for(user) -> str:

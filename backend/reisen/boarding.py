@@ -158,6 +158,11 @@ def parse_pkpass(data: bytes, today: date | None = None) -> tuple[str, str, Pass
         raise BoardingPassError('Die Datei ist zu groß (höchstens 5 MB).')
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
+        # Gleiche Archiv-Regeln wie bei allen Uploads (Zip-Bombe, Pfade, Verschlüsselung) – core/files.py
+        from core.files import archive_is_safe
+
+        if not archive_is_safe(archive):
+            raise BoardingPassError('Die Wallet-Datei ist beschädigt oder ungewöhnlich aufgebaut und wird nicht gelesen.')
         info = archive.getinfo('pass.json')
         if info.file_size > MAX_PASS_JSON_BYTES:
             raise BoardingPassError('Die Wallet-Datei ist ungewöhnlich groß und wird nicht gelesen.')

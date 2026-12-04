@@ -295,3 +295,24 @@ gewinnen immer gegen den Kalender. Kein Hintergrundprozess schreibt einen Status
 Entscheidung überschreiben. Übergänge, Grenzfälle und Zeitzonen: `docs/travel/TRAVEL_LIFECYCLE_SYSTEM.md`,
 `docs/travel/TRAVEL_STATUS_TRANSITIONS.md`. Bestätigt bleibt eine Spielart von geplant; vorzeitiges Beenden lässt
 den Zeitraum stehen. Keine Migration.
+
+## D40 — Reisen: Sicherheit und Datenschutz (04.12.2026)
+
+Verdächtige Dateien werden abgelehnt und nie gespeichert – das ist die Quarantäne; eine Ablage mit späterer Freigabe
+gibt es erst mit einem Virenscanner. PDFs mit aktiven Inhalten (Skripte, Launch, eingebettete Dateien, Formular-
+Aktionen) werden abgelehnt, Archive (Office, Wallet) haben Grenzen für Einträge, entpackte Größe und Verhältnis. Dateien
+verschwinden nach dem Commit mit ihrem Datensatz, auch bei Kontolöschung (`reisen/file_cleanup.py`). IDs in Adressen
+sind 1–18 Ziffern (`core/converters.py`). Nicht vollständig umgesetzte Maßnahmen sind in
+`docs/travel/TRAVEL_SECURITY_MODEL.md`, `TRAVEL_DOCUMENT_SECURITY.md`, `TRAVEL_PRIVACY_CONCEPT.md` und
+`TRAVEL_THREAT_MODEL.md` mit ⚠️/❌ gekennzeichnet; offen ist vor allem die Zustimmung zur externen Ortssuche. Keine
+Migration.
+
+## D41 — Weltweite Ortssuche nur mit ausdrücklicher Zustimmung (04.12.2026)
+
+Die Ortssuche über Photon (komoot, OpenStreetMap) sendet den Suchtext nur noch, wenn die Person zugestimmt hat
+(`UserPreference.external_places`: leer = noch nicht gefragt, nein, ja). Das Ort-Feld fragt einmal im Moment des
+Bedarfs, als zwei wählbare Einträge in der Vorschlagsliste („Orte weltweit vorschlagen“ / „Nur meine Orte“); Widerruf
+unter Einstellungen › Profil. Begründung: Für Reiseziele und Unterkünfte ist die weltweite Suche wertvoll – „nur eigene
+Orte“ hätte neue Ziele nie gefunden. Ein Zustimmungsdialog vorab oder ein Banner hätte ohne Anlass gefragt. Bestehende
+Konten verlieren die weltweite Suche, bis sie zustimmen. Die Demo fragt nicht (sendet ohnehin nichts). Migration
+`core/0025` (nur hinzufügend).

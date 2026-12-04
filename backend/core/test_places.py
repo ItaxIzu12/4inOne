@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from core import places
+from core.models import UserPreference
 from organisation.models import PersonalEvent
 from reisen.models import Trip
 
@@ -43,7 +44,10 @@ def local_cache(settings):
 
 @pytest.fixture
 def anna():
-    return get_user_model().objects.create_user(username='anna@example.com', email='anna@example.com', password='x-irrelevant-1A', first_name='Anna')
+    """Hat der weltweiten Ortssuche zugestimmt (D41) – die meisten Tests prüfen, was dann nach außen geht."""
+    user = get_user_model().objects.create_user(username='anna@example.com', email='anna@example.com', password='x-irrelevant-1A', first_name='Anna')
+    UserPreference.objects.create(user=user, external_places=True)
+    return user
 
 
 @pytest.fixture
@@ -117,11 +121,11 @@ def test_provider_failure_or_switch_off_keeps_own_places_working(anna, monkeypat
 
     monkeypatch.setattr(places.urllib.request, 'urlopen', broken)
     data = _client(anna).get(URL, {'q': 'Sporthalle'}).json()
-    assert data == {'own': ['Sporthalle Nord'], 'places': [], 'external_ok': False}
+    assert {k: data[k] for k in ('own', 'places', 'external_ok')} == {'own': ['Sporthalle Nord'], 'places': [], 'external_ok': False}
 
     settings.PLACES_PROVIDER_URL = ''
     data = _client(anna).get(URL, {'q': 'Sporthalle Süd'}).json()
-    assert data['places'] == [] and data['external_ok'] is True
+    assert data['places'] == [] and data['external_ok'] is True and data['external_available'] is False
 
 
 def test_anonymous_requests_are_rejected_and_input_is_cleaned(anna, calls):
@@ -168,3 +172,39 @@ def test_lodging_search_filters_to_accommodation_near_the_destination(anna, ben,
     assert 'q=Hotel+Berlin+Mitte&' in seen[1]
     _client(anna).get(URL, {'q': 'Alexanderplatz', 'kind': 'evil'})
     assert 'osm_tag' not in seen[2]
+
+
+# ---------- D41: Zustimmung zur weltweiten Ortssuche ----------
+
+def test_without_consent_nothing_leaves_the_server(ben, calls):
+    """Noch nicht gefragt: nur eigene Orte, kein Aufruf nach außen – und die Antwort sagt dem Feld, dass es fragen darf."""
+    PersonalEvent.objects.create(owner=ben, title='Sport', starts_at=timezone.now(), location='Café Nord')
+    data = _client(ben).get(URL, {'q': 'Café'}).json()
+    assert calls == []
+    assert data['own'] == ['Café Nord'] and data['places'] == []
+    assert data['external_places'] is None and data['external_available'] is True
+
+
+def test_declined_consent_keeps_search_local(ben, calls):
+    UserPreference.objects.create(user=ben, external_places=False)
+    data = _client(ben).get(URL, {'q': 'Berlin', 'kind': 'lodging', 'near': 'Berlin'}).json()
+    assert calls == [] and data['places'] == [] and data['external_places'] is False
+
+
+def test_consent_is_given_and_withdrawn_in_the_profile(ben, calls):
+    client = _client(ben)
+    assert client.get('/api/v1/auth/me/').json()['external_places'] is None
+    assert client.patch('/api/v1/auth/me/', {'external_places': True}, format='json').json()['external_places'] is True
+    client.get(URL, {'q': 'Café Ro'})
+    assert len(calls) == 1
+    assert client.patch('/api/v1/auth/me/', {'external_places': False}, format='json').json()['external_places'] is False
+    client.get(URL, {'q': 'Café Rosa'})
+    assert len(calls) == 1  # widerrufen → nichts mehr nach außen
+    assert client.patch('/api/v1/auth/me/', {'external_places': 'vielleicht'}, format='json').status_code == 400
+
+
+def test_consent_is_personal(anna, ben, calls):
+    """Annas Zustimmung gilt nicht für Ben – auch nicht im selben Haushalt oder auf derselben Reise."""
+    _client(anna).get(URL, {'q': 'Café Ro'})
+    _client(ben).get(URL, {'q': 'Café Rosa'})
+    assert len(calls) == 1

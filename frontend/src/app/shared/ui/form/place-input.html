@@ -50,6 +50,18 @@
           }
         </div>
       }
+      @if (consentOptions().length) {
+        @let start = ownOptions().length + placeOptions().length;
+        <div role="group" class="place__group place__group--consent" [attr.aria-labelledby]="listId + '-consent'">
+          <div class="place__head" role="presentation" [id]="listId + '-consent'">Weltweit suchen?</div>
+          @for (o of consentOptions(); track o.kind; let i = $index) {
+            <div role="option" class="place__option place__option--consent" [id]="optionId(start + i)" [class.is-active]="start + i === active()" [attr.aria-selected]="start + i === active()" (click)="choose(o)" (mousemove)="active.set(start + i)">
+              <app-icon class="place__kind" [name]="o.kind === 'allow' ? 'map-pin' : 'lock'" aria-hidden="true" />
+              <span class="place__text"><b>{{ o.name }}</b><small>{{ o.detail }}</small></span>
+            </div>
+          }
+        </div>
+      }
     </div>
     @if (placeOptions().length && !demo) {
       <p class="place__credit">Kartendaten © OpenStreetMap-Mitwirkende</p>

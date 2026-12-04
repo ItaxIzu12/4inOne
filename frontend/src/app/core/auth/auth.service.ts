@@ -18,7 +18,12 @@ export interface AuthUser {
   has_password?: boolean;
   /** O1: Erinnerung per E-Mail – 'off' (Standard), 'daily' oder 'weekly' (montags). */
   reminder_email?: 'off' | 'daily' | 'weekly';
+  /** D41: weltweite Ortssuche (OpenStreetMap) – null = noch nicht gefragt, false = abgelehnt, true = zugestimmt. */
+  external_places?: boolean | null;
 }
+
+/** Änderbare Profilangaben (PATCH /auth/me/). */
+export type ProfileChanges = Partial<Pick<AuthUser, 'name' | 'home_currency' | 'reminder_email'>> & { external_places?: boolean };
 
 export type SocialProvider = 'google' | 'apple';
 export type SocialProviders = Record<SocialProvider, boolean>;
@@ -247,7 +252,7 @@ export class AuthService {
   }
 
   /** Eigenen Namen ändern; die Anzeige (Menü, Begrüßung) folgt sofort. */
-  updateProfile(changes: { name?: string; home_currency?: string; reminder_email?: AuthUser['reminder_email'] }): Observable<AuthUser> {
+  updateProfile(changes: ProfileChanges): Observable<AuthUser> {
     return this.http
       .patch<AuthUser>(`${API_BASE_URL}/auth/me/`, changes)
       .pipe(tap((user) => this._currentUser.set(user)));

@@ -148,6 +148,12 @@ Abstand — nie nur über Farbe.
   Unterkunft: `kind="lodging"` (Photon `osm_tag=tourism:hotel|hostel|guest_house|apartment|motel|chalet|camp_site|
   alpine_hut`, eigene = frühere Unterkünfte), `[near]` = Reiseziel (an den Suchtext gehängt), `(picked)` liefert den
   Treffer mit `area` (Stadtteil/Ort) → `travel.ts accommodationPicked` füllt „Lage“, wenn leer.
+  Zustimmung (D41, 04.12.2026): Photon nur nach Zustimmung (`external_places` in der Antwort). Solange nicht gefragt
+  (`null`) und ab 3 Zeichen hängt die Liste eine Gruppe „Weltweit suchen?“ an – zwei Optionen „Orte weltweit
+  vorschlagen“ (Ort-Symbol) / „Nur meine Orte“ (Schloss), Erklärung klein und umbrechend
+  (`.place__option--consent`), oben durch eine Linie abgesetzt; wählbar mit Pfeiltasten/Enter wie jeder Vorschlag,
+  Live-Region bestätigt. Speichern über `PlacesService.setConsent` → `PATCH /auth/me/`. Nicht in der Demo, nicht bei
+  `external_available: false`. Profil: Haken „Orte weltweit vorschlagen“ (`.check-row`).
 - Fokus: global `:focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 2px }` — verändert nie die
   Form des Elements; Komponenten passen ihn an, entfernen ihn nie ersatzlos.
 - Hover: leichte Flächen-/Linienänderung; Press: 1 px bzw. `--surface-pressed`; Bewegung 120–200 ms
