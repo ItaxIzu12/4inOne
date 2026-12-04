@@ -1,7 +1,16 @@
 # Lumiknot Reisen — Development Status
 
-Stand: 30.11.2026 · Phase: **Bestandsanalyse abgeschlossen**. Die nächste Phase beginnt erst nach Freigabe. Grundlagen:
-`docs/reisen/REISEN_CURRENT_STATE_AUDIT.md`, `docs/reisen/REISEN_FEATURE_INVENTORY.md`.
+Stand: 04.12.2026 · Phase: **Reisen V2 Stufen 0–7 abgeschlossen (in `main`), Erweiterungen E5/E8/E9/E11 gebaut (PR #2,
+noch nicht gemergt), Qualitätsstandards festgelegt.** Die nächste Phase beginnt erst nach Freigabe.
+
+Verbindlich für alle weiteren Phasen (seit 04.12.2026):
+`docs/travel/TRAVEL_ARCHITECTURE_PRINCIPLES.md`, `docs/travel/TRAVEL_QUALITY_STANDARDS.md`,
+`docs/travel/TRAVEL_DEFINITION_OF_DONE.md`. Dieses Dokument bleibt der eine Entwicklungsstand für Reisen (ein zweites
+`TRAVEL_DEVELOPMENT_STATUS.md` wird bewusst nicht angelegt – Single Source of Truth).
+
+Grundlagen der Bestandsanalyse vom 30.11.2026: `docs/reisen/REISEN_CURRENT_STATE_AUDIT.md`,
+`docs/reisen/REISEN_FEATURE_INVENTORY.md`. Abschnitte 1–7 geben den Stand vom 30.11.2026 wieder; der aktuelle
+Fortschritt steht in § 8.
 
 Kennzeichnung: **[G]** geprüft · **[D]** laut Doku · **[A]** Annahme.
 
@@ -104,3 +113,15 @@ eine Datenmigration und braucht deine Freigabe (`AGENTS.md` § 2.7).
 | 02.12.2026 | **Stufe 5 · Entdecken** | erledigt: Reiseideen (Ziel, Ort, Unterkunft, Link, Notiz) mit Kategorien und eigenem Foto, Links nie abgerufen, Übernahme in Reisen mit Bestätigung, Seite „Entdecken“. Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 5“. |
 | 02.12.2026 | **Stufe 6 · Übersicht und Verbindungen** | erledigt: Übersicht unter `/reisen` (Fokus-Reise, Hinweise nach festen Regeln, Vorbereitung, Budget und Sparen getrennt, Flüge, Ideen, Schnellzugriff), Meine Reisen unter `/reisen/meine-reisen`, Sparfortschritt, Abwesenheit im Haushalt (opt-in, D34), E6. Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 6“. |
 | 03.12.2026 | **Stufe 7 · Offline und Feinschliff** | erledigt: Reise und markierte Dokumente offline auf Wunsch je Gerät (IndexedDB, 50 MB Dokumente, Stand-Anzeige, keine Buchungsnummer, Löschen nach der Reise und beim Abmelden), `/offline` mit Reisen und Dokumenten, A11y-Gesamtprüfung aller Reise-Ansichten (axe hell/dunkel, 320 px – Desktop, Touch ≥ 44 px). Details `docs/REISEN_V1.md` › „Reisen V2 Stufe 7“. |
+| 03.12.2026 | **Erweiterungen E5, E8, E9, E11** (D36, ersetzt D35) | gebaut, Branch `reisen/v2-erweiterungen`, PR #2 offen: Entwürfe ohne Datum, Web Push (Check-in, Abflug, Reisebeginn), Ideen im Haushalt teilen, Reiseausgabe in Finanzen übernehmen. Migrationen `reisen/0020`, `reisen/0021`, `connections/0009`, `core/0024` (nur hinzufügend). Tests: Backend 1607 ✅, Frontend Unit 660 ✅, `ng build` ✅, E2E `reisen-erweiterungen` 7/7 ✅, übrige Reisen-E2E ✅ (nach zwei erwarteten Anpassungen). Nicht gelaufen: Push im echten Browser, Full-Stack-E2E, `check-deploy.sh`. Details `docs/REISEN_V1.md` › „Reisen V2 Erweiterungen“. |
+| 04.12.2026 | **Qualitäts- und Architekturstandards** | festgelegt, ohne Funktionsänderung: `docs/travel/TRAVEL_ARCHITECTURE_PRINCIPLES.md` (elf Prinzipien, fünf Unterbereiche, Vermeidungen, Freigabepflichten), `docs/travel/TRAVEL_QUALITY_STANDARDS.md` (Marke, Eigenständigkeit, Bildquellen-Register – derzeit keine fremden Bilder –, Datenintegrität mit Lösch-/Archivregeln, sechs UI-Zustände, WCAG 2.2 AA und ältere Nutzer), `docs/travel/TRAVEL_DEFINITION_OF_DONE.md` (Checklisten, Testumfang, Abschlussbericht). |
+
+## 9. Offene Punkte nach Stand 04.12.2026
+
+| # | Punkt | Art |
+|---|---|---|
+| O1 | PR #2 (E5/E8/E9/E11) reviewen und mergen; danach auf dem Server `migrate`, optional VAPID-Schlüssel und Timer `4inone-push` | Nutzer |
+| O2 | Push auf echten Geräten prüfen (Produktionsbuild, HTTPS; iPhone nur als Home-Bildschirm-App) | Test nach Deploy |
+| O3 | TS6: `travel.ts` weiter aufteilen (Formular-Dialoge in eigene Komponenten) – beim nächsten Arbeiten darin | Schuld |
+| O4 | TS10: `reisen/public.py` statt direkter Nutzung von `reisen.views.trips_visible_to` in anderen Bereichen | Schuld, Architekturschritt mit Freigabe |
+| O5 | Titelbild einer Reise aus eigenem Foto (Spezifikation § 4.5/§ 11) – Bilder nur nach `TRAVEL_QUALITY_STANDARDS.md` § 2.1 | Funktion, Freigabe |
