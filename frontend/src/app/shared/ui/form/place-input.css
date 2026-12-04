@@ -109,6 +109,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* D41: einmalige Frage nach der weltweiten Ortssuche – abgesetzt, Erklärung darf umbrechen */
+.place__group--consent {
+  padding-top: 6px;
+  border-top: 1px solid var(--border, #dfe4ed);
+}
+.place__option--consent .place__text small {
+  white-space: normal;
+}
 /* Pflichtangabe der OpenStreetMap-Lizenz (ODbL), sobald Treffer von dort stammen */
 .place__credit {
   margin: 6px 10px 2px;

@@ -52,6 +52,14 @@
         </p>
       </div>
 
+      <!-- D41: weltweite Ortssuche nur mit Zustimmung -->
+      <div class="profile-field">
+        <label class="check-row">
+          <input type="checkbox" name="external-places" [checked]="externalPlaces()" (change)="externalPlaces.set($any($event.target).checked); saved.set(false)" />
+          <span>Orte weltweit vorschlagen<small>Beim Tippen in Ort-Feldern (etwa beim Ort eines Termins) geht dein Suchtext über Lumiknot an die Ortssuche von OpenStreetMap (Photon, betrieben von komoot) – ohne dein Konto und deine IP-Adresse. Aus: Es werden nur Orte vorgeschlagen, die du schon eingetragen hast.</small></span>
+        </label>
+      </div>
+
       @if (error()) {
         <p id="profile-error" class="profile-error"  [appErrorNotice]="error()" [persistentError]="true">{{ error() }}</p>
       }

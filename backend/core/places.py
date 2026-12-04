@@ -7,6 +7,8 @@ Zwei Quellen:
    gesendet, über DIESEN Server: der Dienst sieht weder IP-Adresse noch Konto. Erst ab 3 Zeichen, Ergebnisse 24 h im
    Cache (gleiche Suche → keine zweite Anfrage), Anfragen je Person begrenzt (PlacesRateThrottle). Ein Ausfall des
    Dienstes blockiert nichts: dann gibt es nur eigene Orte. Mit PLACES_PROVIDER_URL='' ganz abschaltbar.
+   **Nur mit ausdrücklicher Zustimmung der Person** (D41, `UserPreference.external_places`): ohne Zustimmung geht
+   nichts nach außen; das Ort-Feld fragt einmal, ändern lässt es sich unter Einstellungen › Profil.
    Nominatim scheidet aus: dessen Nutzungsregeln verbieten Suche beim Tippen.
 
 Art `lodging` (Reisen › Unterkunft): nur Unterkünfte (OpenStreetMap tourism=hotel, hostel, …); eigene Orte sind dann
@@ -86,6 +88,11 @@ def _label(props: dict) -> tuple[str, str] | None:
         return None
     parts = [p for p in (street if street != name else '', city if city != name else '', props.get('country')) if p]
     return str(name)[:120], ', '.join(parts)[:160]
+
+
+def provider_enabled() -> bool:
+    """Betreiber hat die weltweite Ortssuche nicht abgeschaltet (PLACES_PROVIDER_URL='')."""
+    return bool(getattr(settings, 'PLACES_PROVIDER_URL', ''))
 
 
 def external_places(query: str, kind: str = 'place', near: str = '') -> tuple[list[dict], bool]:

@@ -28,7 +28,7 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 | **Kein Ausweis nötig.** Ein Reisedokument geht ohne Datei (Name, Gültigkeit, Notiz); Ausweisnummern werden nicht abgefragt | ✅ |
 | Bordkarten: nur der Code, nicht das Bild oder PDF | ✅ |
 | Fotos ohne Metadaten (Standort, Kamera, Zeit) | ✅ |
-| Ortssuche: nur der Suchtext geht an den Dienst, über den Server (ohne IP und Konto), ab 3 Zeichen, 24 h im Cache | ✅ |
+| Ortssuche: nur mit Zustimmung (D41); dann nur der Suchtext über den Server (ohne IP und Konto), ab 3 Zeichen, 24 h im Cache. Reiseziel, Abreiseort und Unterkunft sind derzeit einfache Textfelder ohne Ortssuche | ✅ |
 | Links in Ideen werden nie abgerufen | ✅ |
 | Flughäfen und Zeitzonen lokal (`airportsdata`), kein Flug- oder Wetterdienst | ✅ |
 | Personal AI Core, KI-Auswertung von Dokumenten | ❌ bewusst nicht (`AGENTS.md` § 2.5) |
@@ -37,7 +37,7 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 
 | Ziel | was | Zustimmung | Stand |
 |---|---|---|---|
-| Ortsvorschläge (Photon/komoot, OpenStreetMap) | Suchtext beim Tippen in Ziel-, Abreise- und Unterkunftsfeldern | **keine ausdrückliche Zustimmung** – nur in der Datenschutzerklärung; betreiberseitig mit `PLACES_PROVIDER_URL=''` abschaltbar | ⚠️ **offen**: Die Anforderung „keine externe Übertragung ohne ausdrückliche Zustimmung“ ist hier nicht erfüllt. Entscheidung nötig (Opt-in je Person oder nur eigene Orte), betrifft auch Organisation |
+| Ortsvorschläge (Photon/komoot, OpenStreetMap) | Suchtext beim Tippen in Ort-Feldern (derzeit Termine; in Reisen ausgeschaltet) | **ausdrücklich, je Person** (D41): Standard aus; das Ort-Feld fragt einmal („Orte weltweit vorschlagen“ / „Nur meine Orte“), Widerruf unter Einstellungen › Profil; betreiberseitig mit `PLACES_PROVIDER_URL=''` ganz abschaltbar | ✅ seit 04.12.2026, `core/test_places.py`, Full-Stack `ortssuche` |
 | Wechselkurse (EZB) | nichts Personenbezogenes | – | ✅ |
 | Web Push (Browser-Hersteller) | Titel und kurzer Text der Erinnerung, verschlüsselt (VAPID/RFC 8291) | ja, je Gerät eingeschaltet (E9) | ✅ |
 | Fehlerberichte (Sentry, wenn konfiguriert) | technische Daten ohne Request-Body, Cookies, Query, Header außer Allowlist | Betreiberentscheidung | ✅ `monitoring/sentry.py` |

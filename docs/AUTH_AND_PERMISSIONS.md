@@ -234,6 +234,8 @@ Code: `haushalt/models.py` `FolderAttachment`, `FolderEntryViewSet.add_attachmen
 
 Code: `core/places.py`, `core/place_views.py` (`GET /api/v1/places/?q=`), Tests `core/test_places.py`.
 - Nur angemeldet; „eigene Orte“ ausschließlich aus eigenen Terminen und Reisen, an denen man beteiligt ist.
+- Nach außen nur mit ausdrücklicher Zustimmung der Person (D41, `UserPreference.external_places`; das Ort-Feld fragt
+  einmal, Widerruf im Profil).
 - Nach außen (Photon, `PLACES_PROVIDER_URL`) geht nur der bereinigte Suchtext (max. 100 Zeichen) über den Server —
   keine IP, kein Cookie, kein Konto. Ab 3 Zeichen, 24 h Cache, `RATE_LIMIT_PLACES` je Person. Leer = abgeschaltet.
 - `kind=lodging` (nur Unterkünfte, eigene = Unterkünfte eigener/geteilter Reisen) und `near` (Reiseziel, ebenfalls nur

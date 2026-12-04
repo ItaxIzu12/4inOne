@@ -11,7 +11,8 @@ let nextId = 0;
 const MIN_EXTERNAL = 3;
 
 interface PlaceOption {
-  kind: 'own' | 'place';
+  /** `allow`/`deny`: einmalige Frage nach der weltweiten Ortssuche (D41). */
+  kind: 'own' | 'place' | 'allow' | 'deny';
   name: string;
   detail: string;
   value: string;
@@ -20,7 +21,9 @@ interface PlaceOption {
 
 /**
  * Ort-Feld mit Vorschlägen (01.11.2026): beim Tippen erst „Deine Orte“ (schon verwendet, sofort), ab 3 Zeichen dazu
- * Orte aus OpenStreetMap (über unseren Server, backend core/places.py). Freitext bleibt immer möglich („bei Oma“).
+ * Orte aus OpenStreetMap (über unseren Server, backend core/places.py) – nur mit Zustimmung (D41): solange die Person
+ * nicht gefragt wurde, bietet die Liste ab 3 Zeichen „Orte weltweit vorschlagen“ / „Nur meine Orte“ an (per Tastatur
+ * wählbar wie jeder Vorschlag). Freitext bleibt immer möglich („bei Oma“).
  * Bedienung wie eine Combobox (WAI-ARIA): Pfeiltasten, Enter übernimmt, Escape schließt nur die Liste.
  * `full`: Adresse mit übernehmen (Termine) — sonst nur der Name (Reiseziel, Abreiseort).
  */
@@ -62,6 +65,10 @@ export class PlaceInput implements ControlValueAccessor, AfterViewInit {
   private readonly ownAll = signal<string[] | null>(null);
   private readonly hits = signal<{ query: string; own: string[]; places: PlaceHit[] } | null>(null);
   protected readonly loading = signal(false);
+  /** D41: Zustimmung laut Server (undefined = noch keine Antwort) und ob die weltweite Suche überhaupt angeboten wird. */
+  private readonly consent = signal<boolean | null | undefined>(undefined);
+  private readonly available = signal(true);
+  private readonly consentNote = signal('');
 
   protected readonly ownOptions = computed<PlaceOption[]>(() => {
     const query = this.value().trim().toLocaleLowerCase('de');
@@ -81,11 +88,20 @@ export class PlaceInput implements ControlValueAccessor, AfterViewInit {
       .map((p) => ({ kind: 'place' as const, name: p.name, detail: p.detail, value: this.textFor(p), hit: p }))
       .filter((p) => !own.has(p.value.toLocaleLowerCase('de')));
   });
-  protected readonly options = computed(() => [...this.ownOptions(), ...this.placeOptions()]);
+  /** Einmalige Frage, sobald eine echte Suche getippt wird – nie in der Demo, nie wenn der Betreiber abgeschaltet hat. */
+  protected readonly consentOptions = computed<PlaceOption[]>(() => {
+    if (this.demo || this.consent() !== null || !this.available() || this.value().trim().length < MIN_EXTERNAL) return [];
+    return [
+      { kind: 'allow', name: 'Orte weltweit vorschlagen', detail: 'Dein Suchtext geht dafür über Lumiknot an die Ortssuche von OpenStreetMap (Photon) – ohne dein Konto und deine IP-Adresse.', value: '' },
+      { kind: 'deny', name: 'Nur meine Orte', detail: 'Nichts verlässt Lumiknot. Änderbar unter Einstellungen › Profil.', value: '' },
+    ];
+  });
+  protected readonly options = computed(() => [...this.ownOptions(), ...this.placeOptions(), ...this.consentOptions()]);
   /** Für Screenreader: wie viele Vorschläge gerade da sind. */
   protected readonly status = computed(() => {
+    if (this.consentNote()) return this.consentNote();
     if (!this.open()) return '';
-    const n = this.options().length;
+    const n = this.options().length - this.consentOptions().length;
     return n ? `${n} ${n === 1 ? 'Vorschlag' : 'Vorschläge'}` : '';
   });
 
@@ -108,6 +124,7 @@ export class PlaceInput implements ControlValueAccessor, AfterViewInit {
       .subscribe({
         next: (r) => {
           this.loading.set(false);
+          this.readConsent(r);
           // Antwort gehört zur Anfrage, die zuletzt gestellt wurde (switchMap verwirft ältere)
           this.hits.set({ query: this.value().trim().toLocaleLowerCase('de'), own: r.own ?? [], places: r.places ?? [] });
           this.syncOpen();
@@ -165,6 +182,7 @@ export class PlaceInput implements ControlValueAccessor, AfterViewInit {
       this.ownAll.set([]);
       this.places.suggest('', this.kind()).subscribe({
         next: (r) => {
+          this.readConsent(r);
           this.ownAll.set(r.own ?? []);
           this.syncOpen();
         },
@@ -180,6 +198,7 @@ export class PlaceInput implements ControlValueAccessor, AfterViewInit {
     this.onChange(text);
     this.active.set(-1);
     this.dismissed = false;
+    this.consentNote.set('');
     if (text.trim().length >= MIN_EXTERNAL) this.searches.next(text.trim());
     this.syncOpen();
   }
@@ -210,6 +229,10 @@ export class PlaceInput implements ControlValueAccessor, AfterViewInit {
   }
 
   protected choose(option: PlaceOption): void {
+    if (option.kind === 'allow' || option.kind === 'deny') {
+      this.answerConsent(option.kind === 'allow');
+      return;
+    }
     const text = option.value.slice(0, this.maxLength());
     this.value.set(text);
     this.onChange(text);
@@ -226,6 +249,23 @@ export class PlaceInput implements ControlValueAccessor, AfterViewInit {
 
   protected optionId(index: number): string {
     return `${this.listId}-${index}`;
+  }
+
+  private readConsent(r: { external_places?: boolean | null; external_available?: boolean }): void {
+    if (r.external_places !== undefined) this.consent.set(r.external_places);
+    if (r.external_available !== undefined) this.available.set(r.external_available);
+  }
+
+  /** Antwort auf die Frage: speichern, bei Zustimmung die aktuelle Suche gleich weltweit wiederholen. */
+  private answerConsent(allowed: boolean): void {
+    this.consent.set(allowed);
+    this.active.set(-1);
+    this.consentNote.set(allowed ? 'Weltweite Ortssuche eingeschaltet.' : 'Es werden nur deine Orte vorgeschlagen.');
+    this.places.setConsent(allowed).subscribe({ error: () => this.consent.set(null) });
+    const query = this.value().trim();
+    if (allowed && query.length >= MIN_EXTERNAL) this.searches.next(query);
+    this.field().nativeElement.focus();
+    this.syncOpen();
   }
 
   private syncOpen(): void {

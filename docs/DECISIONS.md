@@ -306,3 +306,13 @@ sind 1–18 Ziffern (`core/converters.py`). Nicht vollständig umgesetzte Maßna
 `docs/travel/TRAVEL_SECURITY_MODEL.md`, `TRAVEL_DOCUMENT_SECURITY.md`, `TRAVEL_PRIVACY_CONCEPT.md` und
 `TRAVEL_THREAT_MODEL.md` mit ⚠️/❌ gekennzeichnet; offen ist vor allem die Zustimmung zur externen Ortssuche. Keine
 Migration.
+
+## D41 — Weltweite Ortssuche nur mit ausdrücklicher Zustimmung (04.12.2026)
+
+Die Ortssuche über Photon (komoot, OpenStreetMap) sendet den Suchtext nur noch, wenn die Person zugestimmt hat
+(`UserPreference.external_places`: leer = noch nicht gefragt, nein, ja). Das Ort-Feld fragt einmal im Moment des
+Bedarfs, als zwei wählbare Einträge in der Vorschlagsliste („Orte weltweit vorschlagen“ / „Nur meine Orte“); Widerruf
+unter Einstellungen › Profil. Begründung: Für Reiseziele und Unterkünfte ist die weltweite Suche wertvoll – „nur eigene
+Orte“ hätte neue Ziele nie gefunden. Ein Zustimmungsdialog vorab oder ein Banner hätte ohne Anlass gefragt. Bestehende
+Konten verlieren die weltweite Suche, bis sie zustimmen. Die Demo fragt nicht (sendet ohnehin nichts). Migration
+`core/0025` (nur hinzufügend).

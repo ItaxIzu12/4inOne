@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
+import { AuthService } from '../../core/auth/auth.service';
 import { Profil } from './profile';
 
 describe('Profil', () => {
@@ -45,6 +46,25 @@ describe('Profil', () => {
       .flush(new Blob(['']), { status: 429, statusText: 'Too Many Requests' });
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('warte eine Minute');
+  });
+
+  it('D41: weltweite Ortssuche – „noch nicht gefragt“ zählt als aus, der Haken speichert die Zustimmung', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)._currentUser.set({ name: 'Sophie', email: 'sophie@example.com', external_places: null });
+    const fixture = render();
+    const el = fixture.nativeElement as HTMLElement;
+    const box = el.querySelector('input[name="external-places"]') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(box.closest('label')!.textContent).toContain('OpenStreetMap');
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (el.querySelector('.profile-save') as HTMLButtonElement).click();
+    const req = TestBed.inject(HttpTestingController).expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/auth/me/'));
+    expect(req.request.body).toEqual({ external_places: true });
+    req.flush({ name: 'Sophie', email: 'sophie@example.com', external_places: true });
+    fixture.detectChanges();
+    expect(box.checked).toBe(true);
   });
 
   it('shows a "Konto löschen" button in its own danger zone, closed by default', () => {

@@ -48,7 +48,7 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 | T11 | Information Disclosure | Volume- oder Dump-Leck | Ausweis/Visum, Buchungsnummer, Bordkarte verschlüsselt; Backup mit `age` | ⚠️ übrige Dateien und DB im Klartext |
 | T12 | Information Disclosure | Schlüssel aus `SECRET_KEY` abgeleitet – ein Leck öffnet Sitzungen **und** Dokumente | eigene Schlüssel möglich | ⚠️ nicht im Betriebsbeispiel gesetzt |
 | T13 | Information Disclosure | Gerät verloren: Offline-Daten, Bordkarten-Code | Offline nur auf Wunsch, Ausweis nur nach Bestätigung, Ablauf, Löschen beim Abmelden | ⚠️ Schutz nur durch die Gerätesperre |
-| T14 | Information Disclosure | Suchtext an externen Ortsdienst ohne Zustimmung | Proxy ohne IP/Konto, abschaltbar | ⚠️ **Zustimmung fehlt** |
+| T14 | Information Disclosure | Suchtext an externen Ortsdienst ohne Zustimmung | Opt-in je Person (D41), Proxy ohne IP/Konto, abschaltbar | ✅ seit 04.12.2026 |
 | T15 | Information Disclosure | Standort im Foto (EXIF) | Neukodierung ohne Metadaten | ✅ |
 | T16 | Information Disclosure | Antworten im Browser-/Proxy-Cache | `Cache-Control: no-store` | ✅ |
 | T17 | Information Disclosure | ehemalige Teilnehmende behalten Zugriff | Zugriff aus der Teilnahme, sofort weg | ✅ |
@@ -66,7 +66,6 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 
 | Punkt | Bewertung | nächster Schritt |
 |---|---|---|
-| Ortsdienst ohne ausdrückliche Zustimmung (T14) | Anforderung nicht erfüllt | **Entscheidung der Nutzerin/des Nutzers**: Opt-in je Person, oder Ortssuche nur aus eigenen Orten |
 | eigene Schlüssel im Betrieb (T12) | mittel | `TRAVEL_DOCUMENT_KEYS`, `BOARDING_PASS_KEYS` in `deploy/docker/env.example` aufnehmen (Freigabe für `deploy/`) |
 | Klartext-Dateien und Datenbank auf dem Server (T11) | mittel | Plattenverschlüsselung im Betrieb prüfen; Verschlüsselung aller Dokumente wäre eine Datenmigration (Freigabe) |
 | PDF-Prüfung heuristisch (T23) | niedrig bis mittel | echter PDF-Parser oder Virenscanner (neue Abhängigkeit/Infrastruktur, Freigabe) |
