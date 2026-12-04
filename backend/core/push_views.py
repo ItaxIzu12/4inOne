@@ -17,23 +17,30 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from config.brand import PRODUCT_NAME
 
 from . import webpush
 from .models import PushSubscription, UserPreference
+from .throttling import LocalCacheThrottle
 
 TOPICS = {'checkin': 'push_checkin', 'departure': 'push_departure', 'trip_start': 'push_trip_start'}
 
 
-class PushWriteThrottle(UserRateThrottle):
+class _PerUserThrottle(LocalCacheThrottle):
+    """Pro Person, im 'throttle'-Cache wie alle anderen Limits – nicht im Redis-Default-Cache (core/throttling.py)."""
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {'scope': self.scope, 'ident': request.user.pk}
+
+
+class PushWriteThrottle(_PerUserThrottle):
     scope = 'push_write'
     rate = '60/hour'
 
 
-class PushTestThrottle(UserRateThrottle):
+class PushTestThrottle(_PerUserThrottle):
     scope = 'push_test'
     rate = '6/hour'
 

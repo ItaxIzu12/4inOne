@@ -139,7 +139,12 @@ test('Wetter am Ziel: nach Reisemonat vorgeschlagen, Wintersport → Schnee, eig
   await expect(weather).toContainText('Mild');
 
   await submit(page);
-  await page.getByRole('button', { name: 'Vorschläge ansehen' }).click();
+  // Die Demo-Reise „Davos“ liegt immer am nächsten 6. Februar; je nach heutigem Datum berührt Tag 61–64 sie.
+  const suggestions = page.getByRole('button', { name: 'Vorschläge ansehen' });
+  const overlap = page.getByRole('button', { name: 'Trotzdem speichern' });
+  await expect(suggestions.or(overlap)).toBeVisible();
+  if (await overlap.isVisible()) await overlap.click();
+  await suggestions.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Passend zu Wintersport · Mild');
   await expect(dialog).toContainText('Skibrille');
