@@ -1919,6 +1919,27 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
 
+## Reisen: Dokumente & Checklisten (05.12.2026)
+
+Fachlich `docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md`, `TRAVEL_CHECKLIST_SYSTEM.md`, `TRAVEL_CHECKLIST_TEMPLATES.md`.
+
+- **Suche und Filter** (`library/documents-page.*`): `<search class="lib-filter">` als umbrechende Zeile. `.lib-filter__search`
+  (Lupe 16 px, Rahmen `--border-control`, 44 px, Fokus wie die Schnelleingabe: `--blue` + 3-px-Schein `--blue-soft`),
+  `.lib-filter__cat` (`app-select`, bis 220 px), Status-Chips `.chips` wie Packliste/Aufgaben (gedrückt `--blue-soft`,
+  `--text-link-hover`, 600). `.lib-filter__count` (Meta, „Filter zurücksetzen“ als Link), `.lib-empty` ohne Treffer.
+- **Dokumentliste:** zusätzlicher Symbolknopf „Herunterladen“ (`download`, gleiche Form wie Bearbeiten), eigene Notiz
+  `.dl__note--own` einzeilig mit Auslassung.
+- **Dokument-Editor:** „Erinnern“ (`app-select`) nur mit „Gültig bis“; `.doc-file__name` mit Link „Datei entfernen“,
+  danach `.doc-file__name--removed` („wird beim Speichern gelöscht“, Link „Behalten“). Neue Arten mit Symbolen `train`
+  (Transportbuchung) und `ticket` (Reservierung).
+- **Vorlagen:** `.tpl-head` (h3 + Link „Neue Vorlage“ mit `plus`), je Vorlage Links Bearbeiten · Duplizieren · Löschen
+  (`--error`). `shared/template-editor/` (`app-template-editor`): `app-modal-form` mit Icon `clipboard`, `.tpl-note`
+  (Info-Hinweis), `fieldset.tpl-rows` mit `ol` und `.tpl-row` als Raster (Name · Kategorie · Menge · Entfernen 44 px;
+  Vorbereitung: Name · „Tage vorher“ · Entfernen); unter 520 px Name über die ganze Breite.
+- **Planung:** `.task-progress` (Meta „n von m erledigt“, `.bar` 6 px, `role="progressbar"` mit Wert) über der Liste.
+- Keine neuen Tokens, keine neuen Symbole, keine Bilder. Geprüft: `e2e/reisen.spec.ts` (axe), Browser-Vorschau
+  390/1440 px hell/dunkel.
+
 ## Reisen: Original-Bordkarten importieren (05.12.2026)
 
 Fachlich `docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md`, Ablauf `TRAVEL_DOCUMENT_IMPORT_FLOW.md`.

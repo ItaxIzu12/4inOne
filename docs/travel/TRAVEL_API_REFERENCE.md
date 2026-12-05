@@ -99,8 +99,8 @@ Alle mit `?trip=`, Schreiben für Ersteller und `OWNER`/`EDITOR`; Obergrenzen je
 
 | Pfad | Methoden | Besonderheiten |
 |---|---|---|
-| `documents/` | `GET`, `POST` (multipart), `GET/PATCH/DELETE <id>/` | `GET <id>/file/` Download (geprüft), `GET usage/` Kontingent; Feld `booking` (seit 05.12.2026): Buchung derselben Reise, die die Person sieht, sonst `400 {"booking"}` |
-| `checklist-templates/` | `GET`, `POST`, `GET/PATCH/DELETE <id>/` | aus Liste speichern über `from_trip` |
+| `documents/` | `GET`, `POST` (multipart), `GET/PATCH/DELETE <id>/` | `GET <id>/file/` Download (geprüft), `GET usage/` Kontingent; Feld `booking` (seit 05.12.2026): Buchung derselben Reise, die die Person sieht, sonst `400 {"booking"}`; Arten `TRANSPORT`, `RESERVATION`, Feld `remind_days_before` (1–365, nur mit `valid_until`), `remove_file` löscht nur die Datei (`TRAVEL_DOCUMENT_MANAGEMENT.md`) |
+| `checklist-templates/` | `GET`, `POST`, `GET/PATCH/DELETE <id>/` | aus Liste speichern über `from_trip`; `POST <id>/duplicate/` Kopie (seit 05.12.2026); Einträge der Vorbereitung mit `days_before` 0–365, `kind` nicht änderbar (`TRAVEL_CHECKLIST_TEMPLATES.md`) |
 | `ideas/` | `GET`, `POST` (JSON oder multipart), `GET/PATCH/DELETE <id>/` | `POST <id>/copy/` geteilte Idee übernehmen, `GET <id>/image/` Foto; seit 05.12.2026 Felder `favorite`, `tags`, `adoptions` (nur lesen), Kategorien `FOOD`/`ADVENTURE`, strenge Link-Prüfung, `POST <id>/adopt/` `{target: event|stay|draft, trip, date, time, force}` → `201 {idea, created}` oder `409 {existing}` – `TRAVEL_DISCOVERY_SYSTEM.md` |
 | `boarding-passes/` | `GET`, `POST`, `DELETE <id>/` | Code nur für die eigene Person; `booking` nur bei genau einem passenden Flug, sonst `null` und beim Hinzufügen `ambiguous: true` ohne `suggestion` (seit 05.12.2026, `TRAVEL_FLIGHT_SYSTEM.md` § 5); bestätigte Zuordnung gilt vor der automatischen |
 | `boarding-passes/preview/`, `boarding-passes/import/` | `POST` multipart | Original-Import: Vorschau speichert nichts, Import speichert das Original unverändert und verschlüsselt (`TRAVEL_BOARDING_PASS_IMPORT.md` § 9) |

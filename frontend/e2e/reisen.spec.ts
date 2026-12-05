@@ -792,10 +792,37 @@ test('Dokumente: in der Reise ohne Datei anlegen, Ausweis bleibt privat, Seite m
   await expect(page.getByRole('heading', { name: 'Dokumente & Checklisten', level: 1 })).toBeVisible();
   await expect(page.locator('#lib-general').locator('..')).toContainText('Reisepass');
   await expect(page.locator('.lib-templates')).toContainText('Städtetrip Winter');
-  await page.getByRole('button', { name: 'Vorlage Städtetrip Winter umbenennen' }).click();
-  await page.locator('.tpl__rename input').fill('Winter in der Stadt');
-  await page.locator('.tpl__rename').getByRole('button', { name: 'Speichern' }).click();
+  // Suche und Filter
+  const all = await page.locator('.dl__item').count();
+  await page.getByRole('searchbox', { name: 'Suchen' }).fill('fährt');
+  await expect(page.locator('.dl__item')).toHaveCount(1);
+  await expect(page.locator('.dl__item')).toContainText('Fährticket');
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Ohne Datei' }).click();
+  await expect(page.locator('.dl__item')).toHaveCount(all); // Demo: keine Dateien
+  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Mit Datei' }).click();
+  await expect(page.getByText('Nichts gefunden.')).toBeVisible();
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+
+  // Vorlage bearbeiten (Name, Menge), duplizieren – getrennt von den Reisen
+  await page.getByRole('button', { name: 'Vorlage Städtetrip Winter bearbeiten' }).click();
+  const tpl = page.getByRole('dialog');
+  await expect(tpl).toContainText('Reisen, die sie schon nutzen, behalten ihre eigenen Einträge');
+  await tpl.getByLabel('Name').fill('Winter in der Stadt');
+  await tpl.getByLabel('Menge für Eintrag 2').fill('2');
+  await tpl.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.locator('.lib-templates')).toContainText('Winter in der Stadt');
+  await page.getByRole('button', { name: 'Vorlage Winter in der Stadt duplizieren' }).click();
+  await expect(page.locator('.lib-templates')).toContainText('Winter in der Stadt (Kopie)');
+  // Vorbereitung: Termine relativ zum Reisebeginn
+  await expect(page.locator('.lib-templates')).toContainText('Fernreise vorbereiten');
+  await expect(page.locator('.lib-templates')).toContainText('ab 60 Tage vorher');
+  await page.getByRole('button', { name: 'Neue Vorlage für Reisevorbereitung' }).click();
+  await tpl.getByLabel('Name').fill('Kurztrip');
+  await tpl.getByLabel('Eintrag 1', { exact: true }).fill('Tickets drucken');
+  await tpl.getByLabel('Tage vor Reisebeginn für Eintrag 1').fill('3');
+  await tpl.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.lib-templates')).toContainText('Kurztrip');
   await noOverflow(page, 'Dokumente & Checklisten');
   await axe(page);
 });

@@ -187,3 +187,9 @@
     justify-content: flex-end;
   }
 }
+// Eigene Notiz: eine Zeile, voller Text im Editor
+.dl__note--own {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

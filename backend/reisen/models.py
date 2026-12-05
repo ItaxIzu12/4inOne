@@ -179,7 +179,7 @@ class PackingItem(TripScopedModel):
         DOKUMENTE = 'DOKUMENTE', 'Wichtige Dokumente'
         KLEIDUNG = 'KLEIDUNG', 'Kleidung'
         TECHNIK = 'TECHNIK', 'Technik'
-        GESUNDHEIT = 'GESUNDHEIT', 'Gesundheit'
+        GESUNDHEIT = 'GESUNDHEIT', 'Reiseapotheke'  # Wert bleibt, Bezeichnung seit 05.12.2026
         HYGIENE = 'HYGIENE', 'Hygiene'
         UNTERWEGS = 'UNTERWEGS', 'Unterwegs'
         SONSTIGES = 'SONSTIGES', 'Sonstiges'
@@ -660,6 +660,9 @@ class TravelDocument(models.Model):
         BOOKING = 'BOOKING', 'Buchungsbestätigung'
         FLIGHT = 'FLIGHT', 'Flugunterlagen'
         HOTEL = 'HOTEL', 'Hotelunterlagen'
+        # seit 05.12.2026 (docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md): Bahn, Bus, Fähre, Mietwagen; Restaurant, Tickets
+        TRANSPORT = 'TRANSPORT', 'Transportbuchung'
+        RESERVATION = 'RESERVATION', 'Reservierung'
         INSURANCE = 'INSURANCE', 'Reiseversicherung'
         ID = 'ID', 'Ausweis / Reisepass'
         VISA = 'VISA', 'Visum / Einreise'
@@ -675,10 +678,12 @@ class TravelDocument(models.Model):
     trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
     # Zu welcher Buchung (Unterkunft, Zug, Fähre …) es gehört – optional; Buchung gelöscht: Dokument bleibt
     booking = models.ForeignKey('TripBooking', on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
-    category = models.CharField(max_length=10, choices=Category.choices, default=Category.OTHER)
+    category = models.CharField(max_length=12, choices=Category.choices, default=Category.OTHER)
     custom_category = models.CharField(max_length=60, blank=True, default='')
     title = models.CharField(max_length=120)
     valid_until = models.DateField(null=True, blank=True)
+    # Erinnerung vor dem Ablaufdatum (Tage vorher) – vorbereitet, noch ohne Versand (TRAVEL_DOCUMENT_MANAGEMENT.md § 6)
+    remind_days_before = models.PositiveSmallIntegerField(null=True, blank=True)
     issuing_country = models.CharField(max_length=60, blank=True, default='')
     note = models.CharField(max_length=500, blank=True, default='')
     visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.PRIVATE)
@@ -709,7 +714,10 @@ class ChecklistTemplate(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='checklist_templates')
     kind = models.CharField(max_length=7, choices=Kind.choices)
     title = models.CharField(max_length=80)
-    # [{"title": "Reisepass", "category": "DOKUMENTE", "quantity": 1}] – Kategorie nur bei Packlisten
+    # [{"title": "Reisepass", "category": "DOKUMENTE", "quantity": 1}] – Kategorie und Menge nur bei Packlisten,
+    # bei Reisevorbereitung optional {"days_before": 14} (fällig 14 Tage vor Reisebeginn). Eine Vorlage ist eine Kopiervorlage:
+    # Übernehmen legt eigenständige Einträge an, spätere Änderungen an der Vorlage ändern keine Reise
+    # (docs/travel/TRAVEL_CHECKLIST_TEMPLATES.md).
     items = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

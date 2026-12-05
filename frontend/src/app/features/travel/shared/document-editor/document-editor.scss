@@ -34,6 +34,12 @@
   align-items: center;
   color: var(--text-primary);
 }
+.doc-file__name {
+  flex-wrap: wrap;
+}
+.doc-file__name--removed {
+  color: var(--text-secondary);
+}
 .doc-file__hint app-icon,
 .doc-file__name app-icon {
   flex: none;

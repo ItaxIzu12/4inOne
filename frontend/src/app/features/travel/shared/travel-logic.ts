@@ -150,7 +150,7 @@ export const PACKING_META: Record<PackingCategory, { label: string; icon: IconNa
   KLEIDUNG: { label: 'Kleidung', icon: 'shirt' },
   TECHNIK: { label: 'Technik', icon: 'smartphone' },
   HYGIENE: { label: 'Hygiene', icon: 'bottle' },
-  GESUNDHEIT: { label: 'Gesundheit', icon: 'pill' },
+  GESUNDHEIT: { label: 'Reiseapotheke', icon: 'pill' },
   UNTERWEGS: { label: 'Unterwegs', icon: 'backpack' },
   SONSTIGES: { label: 'Sonstiges', icon: 'package' },
 };
