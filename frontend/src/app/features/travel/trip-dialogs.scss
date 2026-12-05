@@ -197,3 +197,126 @@
 .overlap-warning .muted {
   color: var(--warning);
 }
+
+// ---------- Meine Reisen: weitere Orte, Titelbild, Duplizieren (docs/travel/TRAVEL_MY_TRIPS.md) ----------
+.places-field,
+.cover-field {
+  display: grid;
+  gap: 8px;
+}
+.places-field__label {
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  font-weight: 700;
+}
+.places-field__label .muted {
+  font-weight: 400;
+}
+.places-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.places-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding-left: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--travel-soft);
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  overflow-wrap: anywhere;
+}
+.places-chip button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.places-chip button:hover {
+  color: var(--text-primary);
+}
+.places-chip button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -4px;
+}
+.places-chip app-icon {
+  width: 16px;
+  height: 16px;
+}
+.places-field__add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+// Knopf auf Höhe des Eingabefelds (unter der Beschriftung)
+.places-field__add > button {
+  margin-top: 26px;
+}
+@media (max-width: 480px) {
+  .places-field__add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .places-field__add > button {
+    margin-top: 0;
+  }
+}
+.cover-field__preview {
+  max-width: 22rem;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+.cover-field__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.cover-field__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.cover-field__pick:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.duplicate-options {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.duplicate-options legend {
+  margin-bottom: 6px;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  font-weight: 700;
+}
+.list-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: var(--space-4) 0 0;
+  color: var(--success-text, var(--success));
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+}
+.list-notice app-icon {
+  width: 18px;
+  height: 18px;
+}

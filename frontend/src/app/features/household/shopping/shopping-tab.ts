@@ -33,7 +33,7 @@ import {
   listIcon,
   splitQuantity,
 } from './shopping-logic';
-import { RowMenu, RowMenuItem } from '../shared/row-menu';
+import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { parseMoneyInput } from '../../../shared/ui/currency/money-input';
 import { AuthService } from '../../../core/auth/auth.service';
 import { DEMO_MODE } from '../../../core/demo-context';

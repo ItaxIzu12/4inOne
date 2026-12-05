@@ -251,7 +251,7 @@ class _Export:
         })
 
         reisen = self.section('Reisen', {
-            'reisen': self.rows(Trip._base_manager.filter(id__in=trips)),
+            'reisen': self.rows(Trip._base_manager.filter(id__in=trips), files_dir='reisen-titelbilder'),
             'teilnehmende': self.rows(TripParticipant._base_manager.filter(trip__in=trips)),
             'ablauf': self.rows(TripEvent._base_manager.filter(trip__in=trips)),
             # Buchungen: für Mitreisende sichtbare und die eigenen „Nur ich“-Buchungen; die Buchungsnummer nur als Kürzel

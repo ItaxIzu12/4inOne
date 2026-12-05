@@ -25,7 +25,7 @@ import {
   sortRoutines,
   streakLabel,
 } from './routines-logic';
-import { RowMenu, RowMenuItem } from '../shared/row-menu';
+import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { TaskForm, TaskFormChange } from './task-form';
 
 /**

@@ -1918,3 +1918,23 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   ersetzt die Fußknöpfe durch den Satz und **Verwerfen** (weich, Papierkorb) · **Weiter bearbeiten** (Hauptknopf,
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
+
+## Reisen: Meine Reisen (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_MY_TRIPS.md`.
+
+- **`app-row-menu`** jetzt global (`shared/ui/data/row-menu.ts`, vorher `features/household/shared/`): „…“-Knopf
+  44 px mit Aktionsmenü (Popover, Pfeiltasten, Escape). Genutzt von Haushalt (Routinen, Verträge, Einkauf) und Reisen
+  (Meine Reisen). Hover/offen jetzt `--surface-pressed` statt eines festen Hellgraus (war im Dunkelmodus zu hell).
+- **Werkzeugleiste Meine Reisen** aus globalen Bausteinen: `app-search-field`, `app-segmented` (Status mit Anzahl,
+  Ansicht Karten/Liste mit Symbolen `grid`/`list`), `app-select` (Sortierung, 13,5 rem). Abstand zur Liste
+  `--space-6`; am Handy bricht sie in Zeilen (Suche · Status wischbar · Sortierung + Ansicht).
+- **Karten mit Status** (Ergebnisliste): dieselbe `.later-card` mit `app-status-label` statt Countdown; abgesagt und
+  archiviert gedämpft (Kalenderblatt grau, Titel `--text-secondary`). Menü oben rechts als eigener Knopf neben dem
+  Öffnen-Knopf (nie verschachtelt). Optionales eigenes Titelbild oben randlos (`app-trip-cover-image` →
+  `app-travel-media`, 16 : 9); auf einem Foto steht der Menüknopf auf `--surface-card` mit `--elevation-1`.
+- **Leer nach Filter:** Karte mit Lupe, „Keine Reise passt zu deiner Auswahl.“ und „Filter zurücksetzen“ (sekundär).
+- **Editor:** „Weitere Orte“ als `app-field` + „Ort hinzufügen“, Orte als Chips auf `--travel-soft` mit 44-px-Knopf
+  „<Ort> entfernen“; „Titelbild“ mit „Foto wählen“ (sekundär), Vorschau max. 22 rem, „Titelbild entfernen“ (Link).
+- **Dialoge:** „Reise duplizieren“ (Optionen als globale `.check-row` mit Hinweis) und „Reise löschen?“ (Hauptknopf
+  „Endgültig löschen“ mit Papierkorb) – beide `app-modal-form`.

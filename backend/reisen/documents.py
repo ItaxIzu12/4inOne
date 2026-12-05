@@ -29,12 +29,14 @@ def decrypt(data: bytes) -> bytes | None:
 
 
 def used_bytes(user) -> int:
-    """Belegter Speicher in Reisen: Dokumente plus eigene Fotos der Reiseideen (ein Kontingent, D32)."""
-    from .models import TravelDocument, TripIdea
+    """Belegter Speicher in Reisen: Dokumente, eigene Fotos der Reiseideen und Titelbilder eigener Reisen (ein
+    Kontingent, D32)."""
+    from .models import TravelDocument, Trip, TripIdea
 
     docs = TravelDocument.objects.filter(owner=user).aggregate(total=Sum('size'))['total'] or 0
     photos = TripIdea.objects.filter(owner=user).aggregate(total=Sum('image_size'))['total'] or 0
-    return docs + photos
+    covers = Trip._base_manager.filter(owner=user).aggregate(total=Sum('cover_size'))['total'] or 0
+    return docs + photos + covers
 
 
 def read_plain(doc) -> bytes | None:

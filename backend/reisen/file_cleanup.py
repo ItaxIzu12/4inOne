@@ -35,7 +35,8 @@ def _cleanup(field: str):
 
 
 def register() -> None:
-    from .models import TravelDocument, TripIdea
+    from .models import TravelDocument, Trip, TripIdea
 
     post_delete.connect(_cleanup('file'), sender=TravelDocument, weak=False, dispatch_uid='reisen.document.file')
     post_delete.connect(_cleanup('image'), sender=TripIdea, weak=False, dispatch_uid='reisen.idea.image')
+    post_delete.connect(_cleanup('cover'), sender=Trip, weak=False, dispatch_uid='reisen.trip.cover')
