@@ -12,6 +12,18 @@ class DatedTripManager(models.Manager):
         return super().get_queryset().exclude(status='DRAFT')
 
 
+def _private_storage():
+    from core.files import private_storage
+
+    return private_storage()
+
+
+def trip_cover_path(instance, filename):
+    import uuid
+
+    return f'reisen/{instance.owner_id}/titelbilder/{uuid.uuid4().hex}'
+
+
 class Trip(models.Model):
     """Eine regulär angelegte, konkrete Reise.
 
@@ -111,6 +123,13 @@ class Trip(models.Model):
     # Zeitzone am Ziel (IANA, z. B. „Asia/Tokyo“), Reisen V2 Stufe 2: Standard für neue Programmpunkte und Buchungen;
     # leer = keine Angabe (dann gilt wie bisher die Zeit des Geräts). Validiert gegen zoneinfo.available_timezones().
     timezone = models.CharField(max_length=64, blank=True, default='')
+    # Meine Reisen (04.12.2026, docs/travel/TRAVEL_MY_TRIPS.md): weitere Reiseorte neben dem Hauptziel (Rundreise),
+    # Archiv für erledigte Reisen und ein optionales eigenes Titelbild (privat, wie die Fotos der Ideen).
+    places = models.JSONField(default=list, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    cover = models.FileField(storage=_private_storage, upload_to=trip_cover_path, max_length=200, blank=True)
+    cover_type = models.CharField(max_length=40, blank=True, default='')
+    cover_size = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -512,12 +531,6 @@ def travel_document_path(instance, filename):
     import uuid
 
     return f'reisen/{instance.owner_id}/{uuid.uuid4().hex}'
-
-
-def _private_storage():
-    from core.files import private_storage
-
-    return private_storage()
 
 
 class TravelDocument(models.Model):

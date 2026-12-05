@@ -66,6 +66,79 @@
   font-weight: var(--fw-medium);
 }
 
+// ---------- Werkzeugleiste: Suche, Status, Sortierung, Ansicht ----------
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+.toolbar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.toolbar__filter {
+  min-width: 0;
+  max-width: 100%;
+}
+.toolbar__end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.toolbar__sort {
+  width: 13.5rem;
+}
+.empty--filtered {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+}
+.empty--filtered p {
+  margin: 0;
+}
+.empty--filtered app-icon {
+  width: 28px;
+  height: 28px;
+  color: var(--text-secondary);
+}
+.empty--filtered button {
+  margin-top: var(--space-2);
+}
+
+// Menü neben Karte bzw. Zeile: eigener Knopf, nie im Öffnen-Knopf verschachtelt
+.card-item {
+  position: relative;
+}
+.card-item:has(.item-menu) .later-card__head {
+  padding-right: 40px;
+}
+.card-item .item-menu {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.card-item:has(.later-card__cover) .item-menu {
+  // Auf einem Foto: Knopf auf eigener Fläche, damit er auf jedem Bild lesbar bleibt
+  border-radius: 10px;
+  background: var(--surface-card);
+  box-shadow: var(--elevation-1);
+}
+.row-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.row-item .row {
+  flex: 1;
+  min-width: 0;
+}
+
 // ---------- Danach: Karten mit Kalenderblatt ----------
 .later {
   display: grid;
@@ -162,7 +235,32 @@
   border-radius: inherit;
   background: var(--travel-fill);
 }
-// „Neue Reise“: gestrichelt, ruhig — dieselbe Höhe wie die Karten
+// Suchergebnisse: Status statt Countdown; Abgesagtes und Archiviertes ruhiger
+.later-card__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.later-card__status small {
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+}
+.later-card--muted .leaf {
+  filter: grayscale(1);
+}
+.later-card--muted .later-card__title b {
+  color: var(--text-secondary);
+}
+// Eigenes Titelbild (optional): oben in der Karte, randlos bis an die Rundung
+.later-card__cover {
+  margin: -16px -16px 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.card-item:has(.later-card__cover) .later-card__head {
+  padding-right: 0;
+}
 // Kalenderblatt: Monat als Band, Tag groß
 .leaf {
   display: grid;
@@ -330,5 +428,17 @@
   }
   .later-card {
     min-height: 0;
+  }
+  .toolbar__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolbar__end {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .toolbar__sort {
+    width: auto;
+    min-width: 0;
   }
 }

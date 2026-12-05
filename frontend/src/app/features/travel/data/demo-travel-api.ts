@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft } from './travel-api.service';
+import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances, localDay } from '../shared/travel-logic';
-import { TRANSITION_MESSAGES, transitionError, tripDays } from '../shared/trip-lifecycle';
+import { TRANSITION_MESSAGES, transitionError, tripDays, tripLifecycle } from '../shared/trip-lifecycle';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
 import { DEMO_RATES } from '../../../core/fx/fx.service';
 import { HomeCurrency } from '../../../core/fx/home-currency';
@@ -381,6 +381,54 @@ export class DemoReisenApi {
     this.budgetCategoryList = this.budgetCategoryList.filter((b) => b.trip !== id);
     this.participantList = this.participantList.filter((p) => p.trip !== id);
     return of(undefined);
+  }
+  // ---------- Meine Reisen: Duplizieren, Archiv, Titelbild – wie reisen/views.py ----------
+  duplicateTrip(id: number, o: TripDuplicateOptions): Observable<Trip> {
+    const source = this.tripList.find((t) => t.id === id);
+    if (!source) return throwError(() => ({ status: 404 }));
+    if (!o.start_date) return throwError(() => ({ status: 400, error: { start_date: ['Bitte ein Startdatum wählen.'] } }));
+    if (o.start_date < localDay(new Date())) {
+      return throwError(() => ({ status: 400, error: { start_date: ['Das Startdatum darf nicht in der Vergangenheit liegen.'] } }));
+    }
+    const shiftDays = Math.round((Date.parse(o.start_date) - Date.parse(source.start_date)) / 86_400_000);
+    const shiftDay = (day: string) => new Date(Date.parse(day) + shiftDays * 86_400_000).toISOString().slice(0, 10);
+    const shiftAt = (at: string) => new Date(Date.parse(at) + shiftDays * 86_400_000).toISOString();
+    const now = new Date().toISOString();
+    const trip: TripBase = {
+      ...BLANK, id: this.nextId++, title: (o.title ?? '').trim() || `${source.title} (Kopie)`, destination: source.destination,
+      departure: source.departure, places: [...(source.places ?? [])], notes: source.notes, start_date: o.start_date,
+      end_date: shiftDay(source.end_date), travel_type: source.travel_type, transport_type: source.transport_type,
+      baggage: [...source.baggage], climate: source.climate, currency: source.currency, timezone: source.timezone ?? '',
+      budget_amount: o.budget ? source.budget_amount : null, created_at: now, updated_at: now,
+    };
+    this.tripList.push(trip);
+    this.participantList.push({ id: this.nextId++, trip: trip.id, user: 1, display_name: 'Sophie', is_self: true, role: 'OWNER', added_at: now });
+    if (o.packing) this.packingList.filter((p) => p.trip === id).forEach((p) => this.packingList.push({ ...p, id: this.nextId++, trip: trip.id, is_packed: false, packed_at: null }));
+    if (o.tasks) this.taskList.filter((t) => t.trip === id).forEach((t) => this.taskList.push({ ...t, id: this.nextId++, trip: trip.id, status: 'OPEN', assignee: null, assignee_name: '', due_date: t.due_date ? shiftDay(t.due_date) : null }));
+    if (o.events) this.eventList.filter((e) => e.trip === id).forEach((e) => this.eventList.push({ ...e, id: this.nextId++, trip: trip.id, local: null, starts_at: shiftAt(e.starts_at), ends_at: e.ends_at ? shiftAt(e.ends_at) : null }));
+    if (o.budget) this.budgetCategoryList.filter((b) => b.trip === id).forEach((b) => this.budgetCategoryList.push({ ...b, id: this.nextId++, trip: trip.id }));
+    return of(this.withSummary(trip));
+  }
+  archiveTrip(id: number, archived: boolean): Observable<Trip> {
+    const trip = this.tripList.find((t) => t.id === id);
+    if (!trip) return throwError(() => ({ status: 404 }));
+    const phase = tripLifecycle(trip, localDay(new Date()));
+    if (archived && phase !== 'completed' && phase !== 'cancelled') {
+      return throwError(() => ({ status: 400, error: { detail: 'Nur abgeschlossene oder abgesagte Reisen kommen ins Archiv.' } }));
+    }
+    Object.assign(trip, { archived, archived_at: archived ? new Date().toISOString() : null });
+    return of(this.withSummary(trip));
+  }
+  /** Die Demo speichert keine Dateien (wie bei den Ideen): ohne Titelbild, Hochladen wird abgelehnt. */
+  tripCover(_id: number): Observable<Blob> {
+    return throwError(() => ({ status: 404 }));
+  }
+  saveTripCover(_id: number, _image: File): Observable<Trip> {
+    return throwError(() => ({ status: 400, error: { image: ['In der Demo werden keine Fotos gespeichert.'] } }));
+  }
+  removeTripCover(id: number): Observable<Trip> {
+    const trip = this.tripList.find((t) => t.id === id);
+    return trip ? of(this.withSummary(trip)) : throwError(() => ({ status: 404 }));
   }
   checkTripOverlaps(startDate: string, endDate: string, excludeId?: number): Observable<Trip[]> {
     if (!startDate || !endDate) return of([]);

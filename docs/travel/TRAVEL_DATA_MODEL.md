@@ -57,6 +57,9 @@ Die Architekturnamen sind fachliche Rollen. Es gibt **keine neue Tabelle**: jede
 | `free_cancellation_until` | Datum | nein | API: nicht nach dem ersten Reisetag, neu nicht vor heute |
 | `travel_type`, `transport_type`, `climate`, `baggage` | Auswahl / Liste | nein | `baggage` höchstens 3 Werte, geordnet |
 | `accommodation`, `accommodation_area`, `transport_note`, `notes` | Text | nein | `notes` bis 5000 Zeichen |
+| `places` | Liste Text (JSON) | nein | weitere Orte, höchstens 12 × 160 Zeichen, ohne Doppelte (seit 05.12.2026, Migration `0023`) |
+| `archived_at` | Zeitpunkt | nein | Archiv; nur über `archive`/`unarchive`, nur für abgeschlossene/abgesagte Reisen |
+| `cover`, `cover_type`, `cover_size` | Datei (privat) | nein | eigenes Titelbild, zählt zum Reisen-Kontingent der Besitzerin; Aufräumen `file_cleanup` |
 
 Manager: `Trip.objects` ohne Entwürfe, `Trip.with_drafts` mit. Index `(owner, start_date)`.
 
@@ -100,7 +103,8 @@ Bewusst **kein** Unique-Constraint auf Titel von Packstücken oder Buchungen: zw
 
 Die verbindliche Tabelle steht in `docs/travel/TRAVEL_QUALITY_STANDARDS.md` § 3. Kurz: Reisen werden abgesagt
 (`CANCELLED`) oder nach Bestätigung gelöscht (Inhalte mit, `CASCADE`); vergangene Reisen sind das Archiv
-(`?scope=past`, `?year=`); Ideen, Dokumente und Ideen-Kopien hängen mit `SET_NULL` an Reisen und bleiben; Bordkarten
+(`?scope=past`, `?year=`), erledigte lassen sich zusätzlich ausdrücklich archivieren (`archived_at`, `?archived=`,
+`TRAVEL_MY_TRIPS.md`); Ideen, Dokumente und Ideen-Kopien hängen mit `SET_NULL` an Reisen und bleiben; Bordkarten
 und Push-Protokolle räumt `cleanup_expired` auf; Konto löschen entfernt alle eigenen Reisedaten.
 
 ## 8. Referenzielle Integrität

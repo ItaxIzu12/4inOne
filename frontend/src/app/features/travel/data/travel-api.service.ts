@@ -60,6 +60,22 @@ export interface Trip {
   /** Eigene Rolle für diese Reise: 'OWNER' als Ersteller oder als Teilnehmer mit Rolle OWNER, sonst die eigene
    * Teilnehmerrolle, oder null ganz ohne Zugriff (kommt serverseitig nie vor, siehe reisen/views.py). */
   my_role: 'OWNER' | 'EDITOR' | 'VIEWER' | null;
+  /** Meine Reisen (docs/travel/TRAVEL_MY_TRIPS.md): weitere Orte neben dem Ziel (Rundreise), höchstens 12. */
+  places?: string[];
+  /** Im Archiv (nur abgeschlossene oder abgesagte Reisen), seit `archived_at`. */
+  archived?: boolean;
+  archived_at?: string | null;
+  /** Eigenes Titelbild vorhanden (Datei über {@link ReisenApi.tripCover}). */
+  has_cover?: boolean;
+}
+/** Was beim Duplizieren übernommen wird; Buchungen, Ausgaben, Dokumente, Mitreisende und Titelbild nie. */
+export interface TripDuplicateOptions {
+  start_date: string;
+  title?: string;
+  packing: boolean;
+  tasks: boolean;
+  events: boolean;
+  budget: boolean;
 }
 export interface TripParticipant {
   id: number;
@@ -356,6 +372,25 @@ export class ReisenApi {
   }
   removeTrip(id: number) {
     return this.http.delete<void>(`${this.base}/trips/${id}/`);
+  }
+  /** Neue Reise nach Vorlage (reisen/views.py › duplicate): gleiche Dauer ab `start_date`, nur Planungsinhalte. */
+  duplicateTrip(id: number, options: TripDuplicateOptions) {
+    return this.http.post<Trip>(`${this.base}/trips/${id}/duplicate/`, options);
+  }
+  /** Ins Archiv bzw. zurück – nur abgeschlossene oder abgesagte Reisen. */
+  archiveTrip(id: number, archived: boolean) {
+    return this.http.post<Trip>(`${this.base}/trips/${id}/${archived ? 'archive' : 'unarchive'}/`, {});
+  }
+  tripCover(id: number) {
+    return this.http.get(`${this.base}/trips/${id}/cover/`, { responseType: 'blob' });
+  }
+  saveTripCover(id: number, image: File) {
+    const form = new FormData();
+    form.append('image', image);
+    return this.http.post<Trip>(`${this.base}/trips/${id}/cover/`, form);
+  }
+  removeTripCover(id: number) {
+    return this.http.delete<Trip>(`${this.base}/trips/${id}/cover/`);
   }
   /** Entwürfe ohne Zeitraum (E5) – nur die eigenen */
   drafts() {

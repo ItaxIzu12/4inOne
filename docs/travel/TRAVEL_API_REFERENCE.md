@@ -43,7 +43,7 @@ letzter Schlüssel dazu (stabile Seiten). Ohne Parameter gilt die gewohnte Reihe
 
 | Liste | Sortierfelder | Filter (alle optional, ungültig → `400`) |
 |---|---|---|
-| `trips/` | `start_date`, `end_date`, `title`, `created_at`, `updated_at`, `id` | `scope=upcoming|past|cancelled` (bestehend, Unbekanntes wird ignoriert), `status=PLANNED|CONFIRMED|DONE|CANCELLED`, `year=JJJJ` (Reise berührt das Jahr) |
+| `trips/` | `start_date`, `end_date`, `title`, `created_at`, `updated_at`, `id` | `scope=upcoming|past|cancelled` (bestehend, Unbekanntes wird ignoriert), `status=PLANNED|CONFIRMED|DONE|CANCELLED`, `year=JJJJ` (Reise berührt das Jahr), `archived=true|false` (seit 05.12.2026) |
 | `packing-items/` | `title`, `category`, `is_packed`, `created_at`, `updated_at`, `id` | `trip`, `is_packed=true|false`, `category` |
 | `tasks/` | `due_date`, `title`, `status`, `created_at`, `updated_at`, `id` | `trip`, `status=OPEN|DONE` |
 | `events/` | `starts_at`, `title`, `created_at`, `updated_at`, `id` | `trip`, `kind` |
@@ -67,6 +67,10 @@ Listen, nie auf das Lesen eines einzelnen Eintrags.
 | `GET`, `POST` | `trips/` | Reisen mit Zeitraum (sichtbar: eigene + mitreisend); anlegen macht die Person zur Teilnehmerin `OWNER`; höchstens 1000 je Konto |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `trips/<id>/` | Lesen alle Beteiligten; ändern/löschen Ersteller oder `OWNER` |
 | – | Felder `lifecycle`, `lifecycle_manual`, `allowed_statuses` | nur lesbar; Statuswechsel nach `docs/travel/TRAVEL_STATUS_TRANSITIONS.md`, Fehler `400 {"status": [...]}` (seit 04.12.2026, D39) |
+| – | Felder `places`, `archived`, `archived_at`, `has_cover` (seit 05.12.2026) | `places`: weitere Orte, höchstens 12 × 160 Zeichen, getrimmt, ohne Doppelte; `archived_at` nur lesbar; `has_cover` nur lesbar (`docs/travel/TRAVEL_MY_TRIPS.md`) |
+| `POST` | `trips/<id>/duplicate/` | neue Reise nach Vorlage: `{start_date, title?, packing, tasks, events, budget}` (Schalter Standard `true`); gleiche Dauer, Startdatum nicht vor heute; kopiert nur Planungsinhalte, nie Buchungen, Ausgaben, Ausgleiche, Dokumente, Bordkarten, Teilnehmende, Verbindungen, Titelbild. Recht wie Bearbeiten; die Kopie gehört der aufrufenden Person. `201` mit der neuen Reise |
+| `POST` | `trips/<id>/archive/`, `trips/<id>/unarchive/` | ins Archiv bzw. zurück; Archiv nur für Lebenszyklus `completed`/`cancelled` (sonst `400 {"detail"}`). Recht wie Bearbeiten |
+| `GET`, `POST`, `DELETE` | `trips/<id>/cover/` | eigenes Titelbild: `GET` liefert die Datei (alle Beteiligten, `nosniff`, `no-store`), `POST` multipart `image` (JPG/PNG/WebP, Kontingent 250 MB der Person, der die Reise gehört), `DELETE` entfernt. Schreiben wie Bearbeiten |
 | `GET` | `trips/<id>/summary/` | Zahlen der Übersicht (Aufgaben, Packliste, Budget) |
 | `GET` | `trips/<id>/balances/` | wer schuldet wem |
 | `POST` | `trips/<id>/unterkunft-umwandeln/` | Freitext-Unterkunft → Buchung (atomar) |

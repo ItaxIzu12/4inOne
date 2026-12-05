@@ -1,18 +1,23 @@
 from decimal import Decimal
 
+from datetime import timedelta
+
 from django.db import transaction
+from django.http import HttpResponse
 from django.db.models import Count, DecimalField, IntegerField, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core import files as file_rules
 from .expense_fx import backfill_pending
-from . import crypto, lifecycle
+from . import crypto, documents, lifecycle
 from .models import BudgetCategory, PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
@@ -31,6 +36,9 @@ from .serializers import (
     TripTaskSerializer,
 )
 
+
+# Titelbilder: dieselben Formate wie die Fotos der Reiseideen
+COVER_TYPES = {'image/png', 'image/jpeg', 'image/webp'}
 
 # Obergrenzen gegen Frontend-Bugs und Missbrauch (Bestandsanalyse 30.11.2026, R5) — weit über normaler Nutzung.
 MAX_TRIPS_PER_OWNER = 1000
@@ -67,6 +75,17 @@ def annotate_trip_counts(queryset):
     ).prefetch_related(Prefetch('participants', queryset=TripParticipant.objects.select_related('user')))
 
 
+def _flag(value, default=True) -> bool:
+    """Ja/Nein aus JSON (true/false) oder Formular ('true'/'false'); fehlt der Wert, gilt der Standard."""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if value in ('true', 'false'):
+        return value == 'true'
+    raise ValidationError({'detail': 'Bitte true oder false.'})
+
+
 def _money(value):
     return None if value is None else str(Decimal(value).quantize(Decimal('0.01')))
 
@@ -82,6 +101,7 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
     ordering_fields = ['start_date', 'end_date', 'title', 'created_at', 'updated_at', 'id']
     http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
     queryset = Trip.objects.all()
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     @idempotent('reisen.trip.create')
     def create(self, request, *args, **kwargs):
@@ -111,6 +131,8 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
             params = self.request.query_params
             if status := choice_param(params, 'status', [s for s in Trip.Status.values if s != Trip.Status.DRAFT]):
                 queryset = queryset.filter(status=status)
+            if (archived := bool_param(params, 'archived')) is not None:
+                queryset = queryset.filter(archived_at__isnull=not archived)
             if (year := year_param(params)) is not None:
                 # Reisen, die das Jahr berühren (auch über Silvester)
                 queryset = queryset.filter(start_date__year__lte=year, end_date__year__gte=year)
@@ -142,6 +164,121 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
         from .split import balances
 
         return Response(balances(self.get_object()))
+
+    # ── Meine Reisen (04.12.2026, docs/travel/TRAVEL_MY_TRIPS.md) ─────────────────────────────────────────────
+
+    @action(detail=True, methods=['post'])
+    def duplicate(self, request, pk=None):
+        """Reise als Vorlage für eine neue nutzen: gleiche Dauer ab einem neuen Startdatum. Übernommen werden nur
+        Planungsinhalte (Packliste ungepackt, Aufgaben offen und ohne Zuständige, Ablauf verschoben, Budget). Nie
+        kopiert: Buchungen, Ausgaben, Ausgleiche, Dokumente, Bordkarten, Teilnehmende, Verbindungen, Titelbild – sie
+        gehören zu genau einer Reise bzw. sind privat. Die Kopie gehört der Person, die dupliziert."""
+        source = self.get_object()  # Lesen reicht nicht: TripAccessPermission verlangt für POST das Bearbeitungsrecht
+        data = request.data
+        start = safe_date(raw) if isinstance(raw := data.get('start_date'), str) else None
+        if start is None:
+            raise ValidationError({'start_date': 'Bitte ein Startdatum wählen.'})
+        if start < lifecycle.trip_days(source.timezone).earliest:
+            raise ValidationError({'start_date': 'Das Startdatum darf nicht in der Vergangenheit liegen.'})
+        title = ' '.join(str(data.get('title') or '').split()) or f'{source.title} (Kopie)'
+        if len(title) > 120:
+            raise ValidationError({'title': 'Höchstens 120 Zeichen.'})
+        copy_flags = {key: _flag(data.get(key)) for key in ('packing', 'tasks', 'events', 'budget')}
+        if Trip.objects.filter(owner=request.user).count() >= MAX_TRIPS_PER_OWNER:
+            raise ValidationError({'detail': f'Höchstens {MAX_TRIPS_PER_OWNER} Reisen je Konto.'})
+        shift = timedelta(days=(start - source.start_date).days)
+        with transaction.atomic():
+            trip = Trip.objects.create(
+                owner=request.user, title=title, destination=source.destination, departure=source.departure,
+                places=list(source.places or []), notes=source.notes, start_date=start,
+                end_date=start + (source.end_date - source.start_date), status=Trip.Status.PLANNED,
+                travel_type=source.travel_type, transport_type=source.transport_type, baggage=list(source.baggage or []),
+                climate=source.climate, currency=source.currency, timezone=source.timezone,
+                budget_amount=source.budget_amount if copy_flags['budget'] else None,
+            )
+            TripParticipant.objects.create(trip=trip, user=request.user, role=TripParticipant.Role.OWNER)
+            if copy_flags['packing']:
+                PackingItem.objects.bulk_create(
+                    PackingItem(trip=trip, title=i.title, quantity=i.quantity, category=i.category, note=i.note)
+                    for i in source.packingitems.all()
+                )
+            if copy_flags['tasks']:
+                TripTask.objects.bulk_create(
+                    TripTask(trip=trip, title=t.title, note=t.note, due_time=t.due_time,
+                             due_date=t.due_date + shift if t.due_date else None)
+                    for t in source.triptasks.all()
+                )
+            if copy_flags['events']:
+                TripEvent.objects.bulk_create(
+                    TripEvent(trip=trip, title=e.title, kind=e.kind, note=e.note, location=e.location, timezone=e.timezone,
+                              starts_at=e.starts_at + shift, ends_at=e.ends_at + shift if e.ends_at else None)
+                    for e in source.tripevents.all()
+                )
+            if copy_flags['budget']:
+                TripBudgetCategory.objects.bulk_create(
+                    TripBudgetCategory(trip=trip, category=c.category, planned_amount=c.planned_amount)
+                    for c in source.tripbudgetcategorys.all()
+                )
+        trip = annotate_trip_counts(Trip.objects.filter(pk=trip.pk)).get()
+        return Response(self.get_serializer(trip).data, status=201)
+
+    def _set_archived(self, archived: bool):
+        trip = self.get_object()
+        if archived and lifecycle.lifecycle_of(trip) not in (lifecycle.Lifecycle.COMPLETED, lifecycle.Lifecycle.CANCELLED):
+            raise ValidationError({'detail': 'Nur abgeschlossene oder abgesagte Reisen kommen ins Archiv.'})
+        trip.archived_at = timezone.now() if archived else None
+        trip.save(update_fields=['archived_at', 'updated_at'])
+        return Response(self.get_serializer(trip).data)
+
+    @action(detail=True, methods=['post'])
+    def archive(self, request, pk=None):
+        """Erledigte Reise aus „Meine Reisen“ ins Archiv legen – nichts wird gelöscht, „Zurückholen“ hebt es auf."""
+        return self._set_archived(True)
+
+    @action(detail=True, methods=['post'])
+    def unarchive(self, request, pk=None):
+        return self._set_archived(False)
+
+    @action(detail=True, methods=['get', 'post', 'delete'])
+    def cover(self, request, pk=None):
+        """Eigenes Titelbild (privat, wie die Fotos der Ideen): lesen alle, die die Reise sehen; setzen und
+        entfernen nur mit Bearbeitungsrecht. Zählt zum Reisen-Speicher der Person, der die Reise gehört."""
+        trip = self.get_object()
+        if request.method == 'GET':
+            if not trip.cover:
+                raise NotFound()
+            try:
+                with trip.cover.open('rb') as handle:
+                    data = handle.read()
+            except (FileNotFoundError, OSError):
+                raise NotFound()
+            response = HttpResponse(data, content_type=trip.cover_type or 'application/octet-stream')
+            response['Content-Disposition'] = 'inline; filename="titelbild"'
+            response['X-Content-Type-Options'] = 'nosniff'
+            response['Cache-Control'] = 'private, no-store'
+            return response
+        old = trip.cover.name if trip.cover else ''
+        storage = trip.cover.storage
+        if request.method == 'DELETE':
+            trip.cover, trip.cover_type, trip.cover_size = '', '', 0
+        else:
+            upload = request.FILES.get('image')
+            if upload is None:
+                raise ValidationError({'image': 'Bitte ein Foto wählen.'})
+            try:
+                content_type, _, content = file_rules.prepare_upload(upload, COVER_TYPES)
+            except file_rules.UploadRejected as error:
+                raise ValidationError({'image': str(error).replace('Fotos (JPG, PNG, WebP) und PDF', 'Fotos (JPG, PNG, WebP)')})
+            if content_type not in COVER_TYPES:
+                raise ValidationError({'image': 'Bitte ein Foto (JPG, PNG, WebP) wählen.'})
+            if documents.used_bytes(trip.owner) - trip.cover_size + content.size > documents.QUOTA:
+                raise ValidationError({'image': 'Der Speicher in Reisen ist voll (250 MB). Lösche ältere Dateien oder Fotos.'})
+            trip.cover.save('titelbild', content, save=False)
+            trip.cover_type, trip.cover_size = content_type, content.size
+        trip.save(update_fields=['cover', 'cover_type', 'cover_size', 'updated_at'])
+        if old:
+            transaction.on_commit(lambda: storage.delete(old) if storage.exists(old) else None)
+        return Response(self.get_serializer(annotate_trip_counts(Trip.objects.filter(pk=trip.pk)).get()).data)
 
     def perform_create(self, serializer):
         if Trip.objects.filter(owner=self.request.user).count() >= MAX_TRIPS_PER_OWNER:

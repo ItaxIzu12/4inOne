@@ -12,6 +12,10 @@ from .expense_fx import _Rates, resnapshot_trip_currency, snapshot_expense
 from . import airports, boarding, crypto, lifecycle, timezones
 from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
+# Meine Reisen: weitere Reiseorte je Reise (Rundreise), je Ort so lang wie das Ziel
+MAX_PLACES = 12
+MAX_PLACE_LENGTH = 160
+
 
 def _display_name(user) -> str:
     # Dieselbe, bereits etablierte Regel wie core/contact_views.py — kein voller Name/E-Mail an andere
@@ -98,6 +102,13 @@ class TripSerializer(serializers.ModelSerializer):
     # Seit E5 sind die Spalten für Entwürfe leer erlaubt – eine Reise braucht ihren Zeitraum aber weiterhin
     start_date = serializers.DateField()
     end_date = serializers.DateField()
+    # Meine Reisen (04.12.2026): weitere Orte, Archiv, Titelbild (Datei nur über /trips/<id>/cover/)
+    places = serializers.ListField(
+        child=serializers.CharField(max_length=MAX_PLACE_LENGTH, allow_blank=True), required=False, allow_empty=True,
+        max_length=MAX_PLACES,
+    )
+    archived = serializers.SerializerMethodField()
+    has_cover = serializers.SerializerMethodField()
 
     class Meta:
         model = Trip
@@ -108,8 +119,25 @@ class TripSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at',
             'packing_total', 'packing_packed', 'tasks_open', 'tasks_total', 'events_count', 'budget_spent',
             'participants', 'my_role', 'lifecycle', 'lifecycle_manual', 'allowed_statuses',
+            'places', 'archived', 'archived_at', 'has_cover',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'archived_at']
+
+    def get_archived(self, obj) -> bool:
+        return obj.archived_at is not None
+
+    def get_has_cover(self, obj) -> bool:
+        return bool(obj.cover)
+
+    def validate_places(self, value):
+        """Weitere Reiseorte: getrimmt, ohne Leere und Doppelte (Groß/Klein egal), Reihenfolge wie eingegeben."""
+        seen, out = set(), []
+        for raw in value:
+            place = ' '.join(str(raw).split())
+            if place and place.casefold() not in seen:
+                seen.add(place.casefold())
+                out.append(place)
+        return out
 
     def get_lifecycle(self, obj):
         return str(lifecycle.lifecycle_of(obj))
