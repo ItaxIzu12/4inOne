@@ -251,7 +251,7 @@ export interface TripBooking {
   duration_minutes?: number | null;
 }
 
-export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
+export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'TRANSPORT' | 'RESERVATION' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
 /** Reisedokument (Reisen V2 Stufe 4, backend reisen.TravelDocument): gehört einer Person, optional zu einer Reise; Datei
  * optional (Ausweis/Visum verschlüsselt). „Für Mitreisende“ nur bei Reise-Dokumenten ohne Ausweisbezug. */
 export interface TravelDocument {
@@ -264,6 +264,8 @@ export interface TravelDocument {
   custom_category: string;
   title: string;
   valid_until: string | null;
+  /** Erinnerung so viele Tage vor `valid_until` (1–365, nur mit Datum; docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md) */
+  remind_days_before?: number | null;
   issuing_country: string;
   note: string;
   visibility: 'PRIVATE' | 'TRIP';
@@ -275,12 +277,21 @@ export interface TravelDocument {
   mine: boolean;
   created_at?: string;
 }
-/** Eigene Vorlage für Packliste oder Reisevorbereitung (Reisen V2 Stufe 4). */
+/** Eintrag einer Vorlage: Packliste mit Kategorie/Menge, Vorbereitung mit Fälligkeit relativ zum Reisebeginn. */
+export interface ChecklistTemplateItem {
+  title: string;
+  category?: PackingCategory;
+  quantity?: number;
+  /** nur Vorbereitung: fällig so viele Tage vor Reisebeginn (0 = am Starttag) */
+  days_before?: number;
+}
+/** Eigene Vorlage für Packliste oder Reisevorbereitung (Reisen V2 Stufe 4). Reisen bekommen beim Anwenden Kopien –
+ * spätere Änderungen an der Vorlage ändern keine Reise (docs/travel/TRAVEL_CHECKLIST_TEMPLATES.md). */
 export interface ChecklistTemplate {
   id: number;
   kind: 'PACKING' | 'TASKS';
   title: string;
-  items: { title: string; category?: PackingCategory; quantity?: number }[];
+  items: ChecklistTemplateItem[];
   created_at?: string;
 }
 
@@ -605,8 +616,9 @@ export class ReisenApi {
   documents(tripId?: number) {
     return this.http.get<TravelDocument[]>(`${this.base}/documents/`, tripId ? { params: { trip: tripId } } : {});
   }
-  saveDocument(data: Partial<TravelDocument>, file: File | null, id?: number) {
-    let body: FormData | Partial<TravelDocument> = data;
+  /** `remove_file`: vorhandene Datei löschen, Angaben behalten (nur ohne neue Datei). */
+  saveDocument(data: Partial<TravelDocument> & { remove_file?: boolean }, file: File | null, id?: number) {
+    let body: FormData | typeof data = data;
     if (file) {
       const form = new FormData();
       for (const [key, value] of Object.entries(data)) {
@@ -634,6 +646,10 @@ export class ReisenApi {
   }
   removeTemplate(id: number) {
     return this.http.delete<void>(`${this.base}/checklist-templates/${id}/`);
+  }
+  /** Unabhängige Kopie „… (Kopie)“ (backend ChecklistTemplateViewSet.duplicate). */
+  duplicateTemplate(id: number) {
+    return this.http.post<ChecklistTemplate>(`${this.base}/checklist-templates/${id}/duplicate/`, {});
   }
 
   /** E4: bisherige Unterkunft der Reise in eine Buchung umwandeln (alte Felder werden geleert). */

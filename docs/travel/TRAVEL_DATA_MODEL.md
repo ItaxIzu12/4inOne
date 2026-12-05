@@ -83,8 +83,8 @@ Manager: `Trip.objects` ohne Entwürfe, `Trip.with_drafts` mit. Index `(owner, s
 | `TripParticipant` | eindeutig `(trip, user)`; entsteht nur über eine angenommene Einladung; `updated_at` seit `0022` |
 | `BoardingPass` | Code verschlüsselt; Angaben unveränderlich (nur importieren/löschen, daher kein `updated_at`), nur die Flug-Zuordnung (`booking`, `confirmed_at`) ist änderbar; Segment (`leg/legs`), Version (`version`, `superseded_by`), `corrected_fields`, `code_hash`; `cleanup_expired` löscht kurz nach der Reise |
 | `BoardingPassFile` | Original-Bordkarte (PDF/Wallet) unverändert und verschlüsselt im privaten Speicher, `file_hash` (HMAC) für Dubletten und Unversehrtheit; verschwindet mit der letzten Bordkarte (`TRAVEL_BOARDING_PASS_IMPORT.md` § 8) |
-| `TravelDocument` | Kategorie, Titel; Datei optional (PDF/Bild), Ausweis/Visum verschlüsselt und immer privat; `trip` optional (`SET_NULL`); 250 MB und 2000 Dokumente je Person |
-| `ChecklistTemplate` | `kind` (Packliste/Vorbereitung), `title`, `items` (1–300 Einträge); höchstens 100 Vorlagen |
+| `TravelDocument` | Kategorie (inkl. Transportbuchung, Reservierung), Titel; Datei optional (PDF/Bild), Ausweis/Visum verschlüsselt und immer privat; `trip` optional (`SET_NULL`); `remind_days_before` optional (Migration `0029`); 250 MB und 2000 Dokumente je Person |
+| `ChecklistTemplate` | `kind` (Packliste/Vorbereitung, unveränderlich), `title`, `items` (1–300 Einträge: Packliste `title/category/quantity`, Vorbereitung `title/days_before`); höchstens 100 Vorlagen, auch beim Duplizieren |
 | `TripIdea` | `kind`, `title`, `category` (seit `0026` auch `FOOD`, `ADVENTURE`); Foto optional; `trip` optional (`SET_NULL`); Teilen im Haushalt ausdrücklich je Idee; höchstens 1000 Ideen; `favorite`, `tags` (höchstens 8 × 30 Zeichen, API) – `TRAVEL_DISCOVERY_SYSTEM.md`. Herkunft übernommener Einträge: `TripEvent.source_idea`, `TripBooking.source_idea` (`SET_NULL`, Migration `0026_discovery`) |
 
 ## 6. Dubletten und Idempotenz

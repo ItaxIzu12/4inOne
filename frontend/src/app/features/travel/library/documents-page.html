@@ -13,20 +13,47 @@
         <button type="button" class="primary" (click)="load()">Erneut versuchen</button>
       </div>
     } @else {
+      @if (documents().length) {
+        <search class="lib-filter" aria-label="Dokumente durchsuchen">
+          <label class="lib-filter__search" for="lib-query">
+            <app-icon name="search" aria-hidden="true" />
+            <span class="sr-only">Suchen</span>
+            <input id="lib-query" type="search" autocomplete="off" placeholder="Suchen: Name, Reise, Notiz …" [value]="query()" (input)="query.set($any($event.target).value)" />
+          </label>
+          <span class="sr-only" id="lib-cat-label">Art</span>
+          <app-select class="lib-filter__cat" [options]="categoryOptions" [value]="categoryFilter()" (valueChange)="setCategoryFilter($event)" inputId="lib-cat" ariaLabelledby="lib-cat-label" />
+          <div class="chips lib-filter__status" role="group" aria-label="Status">
+            @for (o of statusOptions; track o.value) {
+              <button type="button" [attr.aria-pressed]="statusFilter() === o.value" (click)="statusFilter.set(o.value)">{{ o.label }}</button>
+            }
+          </div>
+        </search>
+        @if (filtering()) {
+          <p class="lib-filter__count muted" role="status">
+            {{ visible().length }} von {{ documents().length }} {{ documents().length === 1 ? 'Dokument' : 'Dokumenten' }}
+            <button type="button" class="link" (click)="resetFilter()">Filter zurücksetzen</button>
+          </p>
+        }
+      }
       @if (attention().length) {
         <section class="lib-section" aria-labelledby="lib-attention">
           <h2 id="lib-attention"><app-icon name="info" aria-hidden="true" />Bitte prüfen</h2>
           <app-document-list [documents]="attention()" [trips]="trips()" [showTrip]="true" (edit)="request.set({ document: $event })" />
         </section>
       }
-      <section class="lib-section" aria-labelledby="lib-general">
-        <h2 id="lib-general">Reiseunabhängig</h2>
-        @if (general().length) {
-          <app-document-list [documents]="general()" [trips]="trips()" (edit)="request.set({ document: $event })" />
-        } @else {
-          <p class="muted">Reisepass, Personalausweis, Jahrespolice – für die Erinnerung genügen Name und Ablaufdatum, ein Scan ist nicht nötig.</p>
-        }
-      </section>
+      @if (!filtering() || general().length) {
+        <section class="lib-section" aria-labelledby="lib-general">
+          <h2 id="lib-general">Reiseunabhängig</h2>
+          @if (general().length) {
+            <app-document-list [documents]="general()" [trips]="trips()" (edit)="request.set({ document: $event })" />
+          } @else {
+            <p class="muted">Reisepass, Personalausweis, Jahrespolice – für die Erinnerung genügen Name und Ablaufdatum, ein Scan ist nicht nötig.</p>
+          }
+        </section>
+      }
+      @if (filtering() && !visible().length) {
+        <p class="muted lib-empty">Nichts gefunden. Probier einen anderen Suchbegriff oder setz die Filter zurück.</p>
+      }
       @for (group of byTrip(); track group.title) {
         <section class="lib-section" [attr.aria-label]="group.title">
           <h2>{{ group.title }}</h2>
@@ -42,25 +69,22 @@
 
       <section class="card lib-templates" aria-labelledby="lib-tpl">
         <h2 id="lib-tpl" class="card-title"><app-icon name="clipboard" aria-hidden="true" />Eigene Vorlagen</h2>
-        <p class="muted">Speichern kannst du eine Vorlage in jeder Reise unter Vorbereitung › „Eigene Vorlagen“. Beim Anwenden übernimmst du nur, was angehakt ist.</p>
-        @for (block of [{ label: 'Packliste', items: packingTemplates() }, { label: 'Reisevorbereitung', items: taskTemplates() }]; track block.label) {
-          <h3>{{ block.label }}</h3>
+        <p class="muted">Vorlagen sind getrennt von deinen Reisen: Beim Anwenden in einer Reise (Packliste oder Vorbereitung › „Eigene Vorlagen“) übernimmst du Kopien – nur, was angehakt ist. Spätere Änderungen hier ändern keine Reise.</p>
+        @for (block of [{ kind: 'PACKING', label: 'Packliste', items: packingTemplates() }, { kind: 'TASKS', label: 'Reisevorbereitung', items: taskTemplates() }]; track block.kind) {
+          <div class="tpl-head">
+            <h3>{{ block.label }}</h3>
+            <button type="button" class="link" (click)="templateRequest.set({ kind: $any(block.kind) })" [attr.aria-label]="'Neue Vorlage für ' + block.label"><app-icon name="plus" aria-hidden="true" />Neue Vorlage</button>
+          </div>
           @if (block.items.length) {
             <ul class="tpl">
               @for (t of block.items; track t.id) {
                 <li class="tpl__item">
-                  @if (renaming() === t.id) {
-                    <form class="tpl__rename" (submit)="$event.preventDefault(); rename(t, name.value)">
-                      <label class="sr-only" [for]="'tpl-name-' + t.id">Neuer Name</label>
-                      <input #name [id]="'tpl-name-' + t.id" [value]="t.title" maxlength="80" />
-                      <button type="submit" class="primary">Speichern</button>
-                      <button type="button" class="link" (click)="renaming.set(null)">Abbrechen</button>
-                    </form>
-                  } @else {
-                    <div class="tpl__text"><b>{{ t.title }}</b><small class="muted">{{ t.items.length }} {{ t.items.length === 1 ? 'Eintrag' : 'Einträge' }}</small></div>
-                    <button type="button" class="link" (click)="renaming.set(t.id)" [attr.aria-label]="'Vorlage ' + t.title + ' umbenennen'">Umbenennen</button>
+                  <div class="tpl__text"><b>{{ t.title }}</b><small class="muted">{{ templateInfo(t) }}</small></div>
+                  <div class="tpl__actions">
+                    <button type="button" class="link" (click)="templateRequest.set({ template: t })" [attr.aria-label]="'Vorlage ' + t.title + ' bearbeiten'">Bearbeiten</button>
+                    <button type="button" class="link" (click)="duplicate(t)" [attr.aria-label]="'Vorlage ' + t.title + ' duplizieren'">Duplizieren</button>
                     <button type="button" class="link tpl__delete" (click)="removeTemplate(t)" [attr.aria-label]="'Vorlage ' + t.title + ' löschen'">Löschen</button>
-                  }
+                  </div>
                 </li>
               }
             </ul>
@@ -78,3 +102,4 @@
 >
 
 <app-document-editor [request]="request()" [trips]="trips()" (saved)="saved($event)" (removed)="removed($event)" (closed)="request.set(null)" />
+<app-template-editor [request]="templateRequest()" (saved)="templateSaved($event)" (removed)="templateRemoved($event)" (closed)="templateRequest.set(null)" />

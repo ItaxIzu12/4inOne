@@ -54,6 +54,7 @@ import {
 import { durationText, moveUntimed } from './shared/planning-logic';
 import { guessClimate } from './shared/trip-suggestions';
 import { SmartSetup, SuggestionScope } from './shared/smart-setup';
+import { dueFromDaysBefore } from './shared/checklist-template-logic';
 import { ParticipantsEditor } from './shared/participants-editor';
 import { TravelEditorialTheme } from './shared/travel-editorial-theme';
 import { timezoneOptions } from './shared/trip-time';
@@ -1184,7 +1185,9 @@ export class Reisen {
       this.setup.openTemplate(trip, template.title, 'packing', packing, []);
     } else {
       const existing = new Set(this.tasks().map((t) => lower(t.title)));
-      const tasks = template.items.filter((i) => !existing.has(lower(i.title))).map((i) => ({ title: i.title, due_date: null }));
+      const tasks = template.items.filter((i) => !existing.has(lower(i.title)))
+        // Vorlage speichert „Tage vor Reisebeginn“ – hier wird daraus ein Datum dieser Reise (Kopie, keine Verknüpfung)
+        .map((i) => ({ title: i.title, due_date: dueFromDaysBefore(trip.start_date, i.days_before) }));
       this.setup.openTemplate(trip, template.title, 'tasks', [], tasks);
     }
   }

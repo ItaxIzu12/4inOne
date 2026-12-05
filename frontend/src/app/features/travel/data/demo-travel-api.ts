@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, IdeaAdoptRequest, IdeaAdoptResult, IdeaAdoption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions, TripPrivateNote } from './travel-api.service';
+import { Airport, BookingDuplicateQuery, ChecklistTemplate, ChecklistTemplateItem, ContactOption, IdeaAdoptRequest, IdeaAdoptResult, IdeaAdoption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions, TripPrivateNote } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances, localDay } from '../shared/travel-logic';
 import { TRANSITION_MESSAGES, transitionError, tripDays, tripLifecycle } from '../shared/trip-lifecycle';
@@ -45,6 +45,12 @@ function adoptionNote(idea: TripIdea): string {
 function demoDocument(data: Partial<TravelDocument> & Pick<TravelDocument, 'id'>): TravelDocument {
   return { trip: null, category: 'OTHER', custom_category: '', title: '', valid_until: null, issuing_country: '', note: '', visibility: 'PRIVATE',
     has_file: false, file_name: '', content_type: '', size: 0, encrypted: false, mine: true, ...data };
+}
+/** Wie backend `_task_row`: Fälligkeit vor/am Reisebeginn wird zu „Tage vorher“. */
+function taskTemplateItem(task: TripTask, trip?: Pick<Trip, 'start_date'>): ChecklistTemplateItem {
+  if (!task.due_date || !trip?.start_date || task.due_date > trip.start_date) return { title: task.title };
+  const days = Math.round((Date.parse(`${trip.start_date}T12:00:00Z`) - Date.parse(`${task.due_date}T12:00:00Z`)) / 86_400_000);
+  return days <= 365 ? { title: task.title, days_before: days } : { title: task.title };
 }
 function demoBooking(data: Partial<TripBooking> & Pick<TripBooking, 'id' | 'trip' | 'kind' | 'start_date'>): TripBooking {
   const b: TripBooking = {
@@ -776,21 +782,27 @@ export class DemoReisenApi {
   private templateList: ChecklistTemplate[] = [
     { id: 1, kind: 'PACKING', title: 'Städtetrip Winter', items: [{ title: 'Reisepass', category: 'DOKUMENTE' }, { title: 'Warme Jacke', category: 'KLEIDUNG' },
       { title: 'Powerbank', category: 'TECHNIK' }, { title: 'Regenschirm', category: 'UNTERWEGS' }] },
+    { id: 2, kind: 'TASKS', title: 'Fernreise vorbereiten', items: [{ title: 'Impfungen prüfen', days_before: 60 }, { title: 'Reisepass prüfen', days_before: 30 },
+      { title: 'Nachbarn Bescheid geben', days_before: 2 }] },
   ];
   documents(tripId?: number): Observable<TravelDocument[]> {
     const trips = this.tripList;
     return of(this.documentList.filter((d) => (tripId ? d.trip === tripId : d.mine))
       .map((d) => ({ ...d, trip_title: trips.find((t) => t.id === d.trip)?.title ?? '' })));
   }
-  saveDocument(data: Partial<TravelDocument>, file: File | null, id?: number): Observable<TravelDocument> {
+  saveDocument(input: Partial<TravelDocument> & { remove_file?: boolean }, file: File | null, id?: number): Observable<TravelDocument> {
+    const { remove_file, ...data } = input;
     if (file) return throwError(() => ({ status: 400, error: { file: ['Die Demo hat keinen Server: Dateien legst du erst in der echten App ab. Ohne Datei klappt es auch hier.'] } }));
     if (data.visibility === 'TRIP' && (data.category === 'ID' || data.category === 'VISA' || !data.trip)) {
       return throwError(() => ({ status: 400, error: { visibility: ['Ausweis- und Visum-Dokumente und Dokumente ohne Reise bleiben privat.'] } }));
     }
+    // wie das Backend: Erinnerung nur mit Ablaufdatum
+    if (data.remind_days_before && data.valid_until === null) data.remind_days_before = null;
     if (id) {
       const index = this.documentList.findIndex((d) => d.id === id);
       if (index === -1) return throwError(() => ({ status: 404 }));
-      this.documentList[index] = { ...this.documentList[index], ...data };
+      const cleared = remove_file ? { has_file: false, file_name: '', content_type: '', size: 0, encrypted: false } : {};
+      this.documentList[index] = { ...this.documentList[index], ...data, ...cleared };
       return of({ ...this.documentList[index] });
     }
     const created = demoDocument({ id: this.nextId++, title: '', category: 'OTHER', ...data });
@@ -817,7 +829,7 @@ export class DemoReisenApi {
     if (from_trip) {
       rest.items = rest.kind === 'PACKING'
         ? this.packingList.filter((p) => p.trip === from_trip).map((p) => ({ title: p.title, category: p.category, quantity: p.quantity }))
-        : this.taskList.filter((t) => t.trip === from_trip).map((t) => ({ title: t.title }));
+        : this.taskList.filter((t) => t.trip === from_trip).map((t) => taskTemplateItem(t, this.tripList.find((x) => x.id === from_trip)));
     }
     if (!rest.items?.length && !id) return throwError(() => ({ status: 400, error: { items: ['Die Vorlage braucht mindestens einen Eintrag.'] } }));
     if (id) {
@@ -833,6 +845,13 @@ export class DemoReisenApi {
   removeTemplate(id: number): Observable<void> {
     this.templateList = this.templateList.filter((t) => t.id !== id);
     return of(undefined);
+  }
+  duplicateTemplate(id: number): Observable<ChecklistTemplate> {
+    const source = this.templateList.find((t) => t.id === id);
+    if (!source) return throwError(() => ({ status: 404 }));
+    const copy: ChecklistTemplate = { ...source, id: this.nextId++, title: `${source.title.slice(0, 72)} (Kopie)`, items: source.items.map((i) => ({ ...i })) };
+    this.templateList.push(copy);
+    return of({ ...copy, items: copy.items.map((i) => ({ ...i })) });
   }
 
   convertAccommodation(tripId: number): Observable<TripBooking> {
