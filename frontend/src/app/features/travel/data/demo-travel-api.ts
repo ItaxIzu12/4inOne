@@ -5,6 +5,7 @@ import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances, localDay } from '../shared/travel-logic';
 import { TRANSITION_MESSAGES, transitionError, tripDays, tripLifecycle } from '../shared/trip-lifecycle';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
+import { ImportPreview } from '../shared/boarding-import-logic';
 import { urlError } from '../shared/idea-logic';
 import { DEMO_RATES } from '../../../core/fx/fx.service';
 import { HomeCurrency } from '../../../core/fx/home-currency';
@@ -624,7 +625,7 @@ export class DemoReisenApi {
       .filter((b) => b.kind === 'FLIGHT' && (archive ? (b.end_date ?? b.start_date) < today : (b.end_date ?? b.start_date) >= today))
       .sort((a, b) => (archive ? b.starts_at.localeCompare(a.starts_at) : a.starts_at.localeCompare(b.starts_at)))
       .map((b) => ({ ...b, trip_title: this.tripList.find((t) => t.id === b.trip)?.title ?? '',
-        boarding_passes: this.boardingList.filter((p) => demoMatch(p, this.bookingList)?.id === b.id).map((p) => p.id) }));
+        boarding_passes: this.boardingList.filter((p) => this.withMatch(p).booking === b.id).map((p) => p.id) }));
     return of(rows);
   }
   airport(code: string): Observable<Airport> {
@@ -640,7 +641,8 @@ export class DemoReisenApi {
     return of(this.boardingList.map((p) => this.withMatch(p)));
   }
   private withMatch(p: BoardingPass): BoardingPass {
-    const booking = demoMatch(p, this.bookingList);
+    // Bestätigt gilt die gespeicherte Wahl (wie backend boarding_match.assigned_booking)
+    const booking = p.confirmed ? (this.bookingList.find((b) => b.id === p.booking && b.status !== 'CANCELLED') ?? null) : demoMatch(p, this.bookingList);
     return { ...p, booking: booking?.id ?? null, trip_title: this.tripList.find((t) => t.id === p.trip)?.title ?? '' };
   }
 
@@ -1057,6 +1059,23 @@ export class DemoReisenApi {
         airline: pass.airline_name, flight_number: pass.flight_number, seat: pass.seat, status: 'BOOKED' };
     }
     return of(out);
+  }
+  /** Die Demo hat keinen Server: Originale (PDF, Wallet-Datei) prüft und speichert erst die echte App. */
+  previewBoardingPass(_tripId: number, _file: File): Observable<ImportPreview> {
+    return throwError(() => ({ status: 400, error: { detail: 'Die Demo hat keinen Server: Original-Bordkarten (PDF, Wallet-Datei) prüft und speichert erst die echte App. In Chrome lässt sich hier ein Screenshot lesen.' } }));
+  }
+  importBoardingPass(): Observable<BoardingPass[]> {
+    return throwError(() => ({ status: 400, error: { detail: 'Die Demo speichert keine Dateien.' } }));
+  }
+  assignBoardingPass(id: number, booking: number | null): Observable<BoardingPass> {
+    const pass = this.boardingList.find((b) => b.id === id);
+    if (!pass) return throwError(() => ({ status: 404 }));
+    pass.confirmed = true;
+    pass.booking = booking;
+    return of({ ...pass, trip_title: this.tripList.find((t) => t.id === pass.trip)?.title ?? '' });
+  }
+  boardingPassOriginal(): Observable<Blob> {
+    return throwError(() => ({ status: 404 }));
   }
   deleteBoardingPass(id: number): Observable<void> {
     const index = this.boardingList.findIndex((b) => b.id === id);

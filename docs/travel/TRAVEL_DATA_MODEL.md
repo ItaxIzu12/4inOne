@@ -81,7 +81,8 @@ Manager: `Trip.objects` ohne Entwürfe, `Trip.with_drafts` mit. Index `(owner, s
 |---|---|
 | `TripPrivateNote` | „Meine Notiz“: `trip`, `user`, `text` (≤ 5000); eindeutig `(trip, user)`; `CASCADE` an Reise und Konto; nur für die Person selbst lesbar, im Datenexport nur die eigenen (seit `0024`) |
 | `TripParticipant` | eindeutig `(trip, user)`; entsteht nur über eine angenommene Einladung; `updated_at` seit `0022` |
-| `BoardingPass` | Code verschlüsselt; unveränderlich (nur importieren/löschen, daher kein `updated_at`); `cleanup_expired` löscht kurz nach der Reise |
+| `BoardingPass` | Code verschlüsselt; Angaben unveränderlich (nur importieren/löschen, daher kein `updated_at`), nur die Flug-Zuordnung (`booking`, `confirmed_at`) ist änderbar; Segment (`leg/legs`), Version (`version`, `superseded_by`), `corrected_fields`, `code_hash`; `cleanup_expired` löscht kurz nach der Reise |
+| `BoardingPassFile` | Original-Bordkarte (PDF/Wallet) unverändert und verschlüsselt im privaten Speicher, `file_hash` (HMAC) für Dubletten und Unversehrtheit; verschwindet mit der letzten Bordkarte (`TRAVEL_BOARDING_PASS_IMPORT.md` § 8) |
 | `TravelDocument` | Kategorie, Titel; Datei optional (PDF/Bild), Ausweis/Visum verschlüsselt und immer privat; `trip` optional (`SET_NULL`); 250 MB und 2000 Dokumente je Person |
 | `ChecklistTemplate` | `kind` (Packliste/Vorbereitung), `title`, `items` (1–300 Einträge); höchstens 100 Vorlagen |
 | `TripIdea` | `kind`, `title`, `category` (seit `0026` auch `FOOD`, `ADVENTURE`); Foto optional; `trip` optional (`SET_NULL`); Teilen im Haushalt ausdrücklich je Idee; höchstens 1000 Ideen; `favorite`, `tags` (höchstens 8 × 30 Zeichen, API) – `TRAVEL_DISCOVERY_SYSTEM.md`. Herkunft übernommener Einträge: `TripEvent.source_idea`, `TripBooking.source_idea` (`SET_NULL`, Migration `0026_discovery`) |
@@ -114,6 +115,7 @@ und Push-Protokolle räumt `cleanup_expired` auf; Konto löschen entfernt alle e
 |---|---|---|
 | Inhalt → Reise | `CASCADE` | Reise löschen löscht ihre Inhalte |
 | Bordkarte → Reise | `CASCADE` | – |
+| Bordkarten-Original → Reise / Bordkarte → Original / Bordkarte → Flug | `CASCADE` / `SET_NULL` / `SET_NULL` | Original ohne Bordkarte wird gelöscht (`file_cleanup`) |
 | Dokument, Idee → Reise | `SET_NULL` | Dokument/Idee bleibt der Person |
 | Aufgabe → zuständige Person, Ausgabe → Zahler, Buchung → Ersteller | `SET_NULL` | Inhalt bleibt, Bezug fällt weg |
 | Teilnahme, Ausgleich → Person | `CASCADE` | Konto löschen beendet Teilnahmen |

@@ -4,7 +4,8 @@ import bwipjs from 'bwip-js/node';
 /**
  * Bordkarte gegen das echte Backend (Schritt 1, docs/BORDKARTE_KONZEPT.md): Ein Browser OHNE BarcodeDetector (wie
  * Safari am iPhone) schickt den Screenshot an den Server, der liest den Code (zxing-cpp), speichert nur ihn
- * verschlüsselt und zeigt die Karte. Danach eine PDF-Bordkarte. Offline-Kopie und Abmelden wie bei der Einkaufsliste.
+ * verschlüsselt und zeigt die Karte. Danach eine PDF-Bordkarte über den Original-Import (Vorschau, Korrektur,
+ * Bestätigung, Original Byte für Byte, Dublette). Offline-Kopie und Abmelden wie bei der Einkaufsliste.
  */
 const PASSWORT = 'Testlauf-2026!';
 const run = Date.now().toString(36);
@@ -70,9 +71,35 @@ test('Screenshot ohne BarcodeDetector und PDF: der Server liest den Code', async
     return { width: c.width, height: c.height, gray };
   }, aztec.toString('base64'));
   const pdfBytes = buildPdfWithImage(raster.width, raster.height, Buffer.from(raster.gray));
+  // Original-Import (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): Vorschau mit Herkunft, bestätigen, Original geschützt
   await card.getByLabel('Bordkarte hinzufügen').setInputFiles({ name: 'bordkarte.pdf', mimeType: 'application/pdf', buffer: pdfBytes });
-  await expect(page.getByRole('dialog').getByText('Max Muster')).toBeVisible();
-  await page.keyboard.press('Escape');
+  const check = page.getByRole('dialog', { name: 'Bordkarte prüfen' });
+  await expect(check.getByLabel('Name')).toHaveValue('Max Muster');
+  await expect(check.getByText('Jahr ergänzt – bitte prüfen')).toBeVisible(); // Tag liegt vor der Reise → Jahr unsicher
+  await expect(check.getByText('Ob die Bordkarte gilt, entscheidet die Airline', { exact: false })).toBeVisible();
+  await check.getByLabel('Gate').fill('C7'); // Korrektur von Hand
+  const imported = page.waitForResponse((r) => r.url().endsWith('/reisen/boarding-passes/import/'));
+  await check.getByRole('button', { name: 'Bestätigen und speichern' }).click();
+  expect((await imported).status()).toBe(201);
+  const pdfView = page.getByRole('dialog', { name: /DUS.*LIS/ });
+  await expect(pdfView.getByText('Max Muster')).toBeVisible();
+  await expect(pdfView.getByText('Von dir korrigiert: Gate')).toBeVisible();
+  const original = page.waitForResponse((r) => r.url().includes('/original/'));
+  const tab = context.waitForEvent('page');
+  await pdfView.getByRole('button', { name: 'Original öffnen' }).click();
+  const response = await original;
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toBe('application/pdf');
+  expect(Buffer.compare(await response.body(), pdfBytes)).toBe(0); // Byte für Byte unverändert
+  await (await tab).close();
+  await pdfView.getByRole('button', { name: 'Zurück' }).click();
+  await expect(card.getByRole('listitem')).toHaveCount(2);
+  await expect(card.getByText('Original-PDF · Keinem Flug zugeordnet')).toBeVisible();
+
+  // Dieselbe Datei noch einmal: erkannt, nicht doppelt gespeichert
+  await card.getByLabel('Bordkarte hinzufügen').setInputFiles({ name: 'nochmal.pdf', mimeType: 'application/pdf', buffer: pdfBytes });
+  await expect(page.getByRole('dialog').getByText('Diese Datei ist in dieser Reise schon gespeichert.', { exact: false })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).first().click();
   await expect(card.getByRole('listitem')).toHaveCount(2);
 
   // Offline-Kopie auf dem Gerät; Abmelden löscht sie

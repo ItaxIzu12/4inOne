@@ -4,6 +4,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { map } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api.config';
 import { BarcodeFormat, BoardingPass } from '../shared/boarding-logic';
+import { ImportPreview, ImportSegmentChoice } from '../shared/boarding-import-logic';
 import { CurrencyCode } from '../../../shared/ui/currency/currencies';
 
 /** Reisen V1: in Planung → bestätigt (gebucht) → abgeschlossen, oder abgesagt. Kein Entwurf; „Unterwegs“ ergibt
@@ -715,6 +716,29 @@ export class ReisenApi {
   }
   deleteBoardingPass(id: number) {
     return this.http.delete<void>(`${API_BASE_URL}/reisen/boarding-passes/${id}/`);
+  }
+  /** Original-Import Schritt 1–7: prüfen und lesen – der Server speichert dabei nichts. */
+  previewBoardingPass(tripId: number, file: File) {
+    const body = new FormData();
+    body.append('trip', String(tripId));
+    body.append('file', file);
+    return this.http.post<ImportPreview>(`${API_BASE_URL}/reisen/boarding-passes/preview/`, body);
+  }
+  /** Original-Import Schritt 8–10: bestätigt – die Datei kommt erneut mit und wird unverändert gespeichert. */
+  importBoardingPass(tripId: number, file: File, segments: ImportSegmentChoice[]) {
+    const body = new FormData();
+    body.append('trip', String(tripId));
+    body.append('file', file);
+    body.append('segments', JSON.stringify(segments));
+    return this.http.post<BoardingPass[]>(`${API_BASE_URL}/reisen/boarding-passes/import/`, body);
+  }
+  /** Flug bestätigen oder lösen (null). */
+  assignBoardingPass(id: number, booking: number | null) {
+    return this.http.patch<BoardingPass>(`${API_BASE_URL}/reisen/boarding-passes/${id}/`, { booking });
+  }
+  /** Original-Datei (nur die eigene Person) als Blob – nie im Cache. */
+  boardingPassOriginal(id: number) {
+    return this.http.get(`${API_BASE_URL}/reisen/boarding-passes/${id}/original/`, { responseType: 'blob' });
   }
   participants(tripId: number) {
     return this.http.get<TripParticipant[]>(`${this.base}/participants/`, {

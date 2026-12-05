@@ -109,7 +109,7 @@
 >
 
 @if (openPass(); as pass) {
-  <app-boarding-pass-view [pass]="pass" [tripTitle]="pass.trip_title || ''" (closed)="openPassId.set(null)" (remove)="removePass($event)" />
+  <app-boarding-pass-view [pass]="pass" [tripTitle]="pass.trip_title || ''" (closed)="openPassId.set(null)" (remove)="removePass($event)" (assign)="assignPass($event)" />
 }
 @if (selectedTrip(); as trip) {
   <app-booking-editor [trip]="trip" [request]="bookingRequest()" (saved)="saved()" (removed)="saved()" (closed)="bookingRequest.set(null)" />

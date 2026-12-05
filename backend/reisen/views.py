@@ -613,7 +613,7 @@ class FlightListView(PrivateResponseMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        from .boarding_match import match_for
+        from .boarding_match import assigned_booking
         from .models import BoardingPass
 
         archive = request.query_params.get('archive') in ('1', 'true')
@@ -636,7 +636,7 @@ class FlightListView(PrivateResponseMixin, APIView):
             TripBooking.objects.filter(trip_id__in=trip_ids, kind=TripBooking.Kind.FLIGHT)
             .filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=request.user))
         )
-        matched = {bp.pk: match_for(bp, [f for f in everything if f.trip_id == bp.trip_id]) for bp in passes}
+        matched = {bp.pk: assigned_booking(bp, [f for f in everything if f.trip_id == bp.trip_id]) for bp in passes}
         data = TripBookingSerializer(rows, many=True, context={'request': request}).data
         for row, booking in zip(data, rows):
             row['boarding_passes'] = [pk for pk, target in matched.items() if target == booking.pk]

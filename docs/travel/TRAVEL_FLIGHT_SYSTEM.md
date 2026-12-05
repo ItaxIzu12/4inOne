@@ -81,6 +81,10 @@ als eingecheckt markiert sind. „Eingecheckt“ gilt für die Buchung (alle, di
 
 `flights/` ordnet gegen alle sichtbaren Flüge der Reise zu, nicht nur gegen die angezeigte Liste.
 
+Seit dem Original-Import (`TRAVEL_BOARDING_PASS_IMPORT.md` § 5) bestätigt die Person die Zuordnung selbst: Für solche
+Bordkarten (`confirmed_at`) gilt nur der gespeicherte Flug (`booking`, auch „keiner“), nie die automatische Regel oben;
+ersetzte Versionen hängen an keinem Flug (`boarding_match.assigned_booking`).
+
 ## 6. Dubletten
 
 `GET bookings/duplicates/` (§ 3.4 der API-Referenz) vergleicht Flugnummern normalisiert (`flight_no`: Leerzeichen,

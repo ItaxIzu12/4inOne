@@ -206,3 +206,13 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+// Original-Import (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): ersetzt-Hinweis, Original öffnen, Zuordnung
+.bpv__replaced {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
+  border-radius: var(--radius-md, 12px);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
