@@ -16,7 +16,8 @@ import { Segmented, SegmentOption } from '../../../shared/ui/data/segmented';
 import { IdeaCategory, IdeaKind, ReisenApi, Trip, TripIdea } from '../data/travel-api.service';
 import { IDEA_CATEGORY_META, IDEA_CATEGORY_ORDER, IDEA_KIND_META, IDEA_KIND_ORDER, adoptTarget, ideaCategoryLabel, urlHost } from '../shared/idea-logic';
 import { TravelEditorialTheme } from '../shared/travel-editorial-theme';
-import { TravelSubnav } from '../shared/travel-subnav';
+import { TravelPageHeader } from '../shared/travel-page-header';
+import { MobileAction } from '../../../shared/ui/mobile-action/mobile-action';
 import { shortRange } from '../shared/travel-logic';
 
 type Filter = 'ALL' | IdeaCategory | 'IN_TRIP';
@@ -30,7 +31,7 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
  */
 @Component({
   selector: 'app-discover-page',
-  imports: [AppShell, AppIcon, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, Segmented, ReactiveFormsModule, TravelEditorialTheme, TravelSubnav, TravelMedia],
+  imports: [AppShell, AppIcon, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, Segmented, ReactiveFormsModule, TravelEditorialTheme, TravelPageHeader, MobileAction, TravelMedia],
   templateUrl: './discover-page.html',
   styleUrls: ['../shared/trip-common.scss', '../trip-dialogs.scss', './discover-page.scss'],
 })

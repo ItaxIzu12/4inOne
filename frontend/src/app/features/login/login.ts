@@ -1,4 +1,5 @@
 import { AppIcon } from '../../shared/ui/icons/app-icon';
+import { safeReturnUrl } from '../../core/auth/auth.guard';
 import { BRAND } from '../../core/brand/brand.config';
 import { Brand } from '../../shared/ui/brand/brand';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -173,6 +174,11 @@ export class Login {
     }
   }
 
+  /** Ziel nach der Anmeldung: die ursprünglich aufgerufene Seite (?weiter=, vom authGuard), sonst die Startseite. */
+  private returnUrl(): string {
+    return safeReturnUrl(this.route.snapshot.queryParamMap.get('weiter'));
+  }
+
   private cleanUrl(): void {
     this.router.navigate([], { queryParams: {}, replaceUrl: true });
   }
@@ -252,7 +258,7 @@ export class Login {
           this.setView('mfa');
           return;
         }
-        this.router.navigateByUrl('/');
+        this.router.navigateByUrl(this.returnUrl(), { replaceUrl: true });
       },
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);
@@ -339,7 +345,7 @@ export class Login {
           setTimeout(() => this.doc.getElementById('link-code')?.focus());
           return;
         }
-        this.router.navigateByUrl('/', { replaceUrl: true });
+        this.router.navigateByUrl(this.returnUrl(), { replaceUrl: true });
       },
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);

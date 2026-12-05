@@ -1,13 +1,7 @@
 <app-travel-editorial-theme />
 <app-shell
   ><main id="main-content" class="reisen-page domain-page flights-page" tabindex="-1">
-    <header class="page-heading">
-      <div>
-        <h1>Flüge &amp; Bordkarten</h1>
-        <p class="subtitle muted">Deine Flüge aus allen Reisen – mit Ortszeit, Check-in und der Bordkarte der Airline.</p>
-      </div>
-    </header>
-    <app-travel-subnav />
+    <app-travel-page-header title="Flüge & Bordkarten" icon="ticket" subtitle="Deine Flüge aus allen Reisen – mit Ortszeit, Check-in und der Bordkarte der Airline."></app-travel-page-header>
 
     @if (loading()) {
       <p class="muted" role="status">Flüge werden geladen …</p>

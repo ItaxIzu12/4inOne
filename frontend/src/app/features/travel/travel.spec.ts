@@ -198,7 +198,7 @@ describe('Reisen V1 (Demo)', () => {
     expect(root.querySelector('.prep-switch [aria-checked="true"]')?.textContent?.trim()).toBe('Aufgaben');
   });
 
-  it('tabs can be switched with the arrow keys, and "Meine Reisen" leads back', async () => {
+  it('tabs can be switched with the arrow keys, and the path leads back to Reisen › Meine Reisen', async () => {
     const { fixture, root } = await open('/?trip=1');
     root.querySelector('.tabs')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     let page = await settle(fixture);
@@ -206,9 +206,13 @@ describe('Reisen V1 (Demo)', () => {
     page.querySelector('.tabs')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     page = await settle(fixture);
     expect(page.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-uebersicht');
-    button(page, 'Meine Reisen').click();
-    page = await settle(fixture);
-    expect(page.querySelector('app-trip-list')).not.toBeNull();
+    // Pfad statt Zurück-Knopf: echte Links (Navigation selbst prüft e2e/reisen-navigation.spec.ts)
+    const crumbs = page.querySelector('nav.crumbs[aria-label="Pfad"]')!;
+    expect(Array.from(crumbs.querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
+      ['Reisen', '/reisen'],
+      ['Meine Reisen', '/reisen/meine-reisen'],
+    ]);
+    expect(crumbs.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(page.querySelector('h1')?.textContent?.trim());
   });
 
   it('an unknown or foreign trip id shows one neutral message without details', async () => {

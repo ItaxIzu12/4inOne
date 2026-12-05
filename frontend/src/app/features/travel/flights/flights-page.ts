@@ -10,7 +10,7 @@ import { BoardingPasses } from '../shared/boarding/boarding-passes';
 import { BoardingPassView } from '../shared/boarding/boarding-pass-view';
 import { FlightCard } from '../shared/flight-card/flight-card';
 import { TravelEditorialTheme } from '../shared/travel-editorial-theme';
-import { TravelSubnav } from '../shared/travel-subnav';
+import { TravelPageHeader } from '../shared/travel-page-header';
 import { BookingEditor, BookingEditorRequest } from '../shared/booking-editor/booking-editor';
 import { bookingSpan, bookingTitle } from '../shared/booking-logic';
 import { shortRange } from '../shared/travel-logic';
@@ -22,7 +22,7 @@ import { shortRange } from '../shared/travel-logic';
  */
 @Component({
   selector: 'app-flights-page',
-  imports: [AppShell, AppIcon, AppSelect, BoardingPasses, BoardingPassView, FlightCard, TravelEditorialTheme, TravelSubnav, BookingEditor],
+  imports: [AppShell, AppIcon, AppSelect, BoardingPasses, BoardingPassView, FlightCard, TravelEditorialTheme, TravelPageHeader, BookingEditor],
   templateUrl: './flights-page.html',
   styleUrls: ['../shared/trip-common.scss', './flights-page.scss'],
 })

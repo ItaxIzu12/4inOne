@@ -1,8 +1,9 @@
 import { Field } from './field';
 import { ErrorNoticeService } from '../error-notice/error-notice';
-import { afterNextRender, Injector, Component, DestroyRef, ElementRef, computed, contentChildren, effect, inject, input, output, signal } from '@angular/core';
+import { afterNextRender, Injector, Component, DestroyRef, ElementRef, computed, contentChildren, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { AppIcon, IconName } from '../icons/app-icon';
 import { Modal } from '../modal/modal';
+import { CONFIRM_DISCARD, DiscardPrompt, UnsavedChanges } from './unsaved-changes';
 
 let nextId = 0;
 
@@ -20,6 +21,9 @@ let nextId = 0;
  *
  * Löschen: `deleteLabel` setzen (z. B. „Eintrag löschen“); `deleted` kommt
  * erst nach der Rückfrage.
+ *
+ * Verwerfen (04.12.2026): Schaltet die Route `CONFIRM_DISCARD` ein (bisher nur Reisen), fragt der Dialog vor dem
+ * Schließen nach, sobald etwas eingegeben wurde, und meldet sich bei `UnsavedChanges` für Zurück-Taste und Neuladen.
  */
 @Component({
   selector: 'app-modal-form',
@@ -28,7 +32,7 @@ let nextId = 0;
   templateUrl: './modal-form.html',
   styleUrl: './modal-form.css',
 })
-export class ModalForm {
+export class ModalForm implements DiscardPrompt {
   readonly open = input.required<boolean>();
   readonly title = input.required<string>();
   readonly submitLabel = input('Speichern');
@@ -53,6 +57,8 @@ export class ModalForm {
   /** Text des Löschen-Buttons; leer = kein Löschen möglich. */
   readonly deleteLabel = input('');
   readonly closeLabel = input('Schließen');
+  /** false, solange „Abbrechen“ nicht schließt, sondern zurückführt (z. B. „Daten prüfen“ nach einem Hinweis). */
+  readonly discardGuard = input(true);
   /** Kleines Symbol in der Bereichsfarbe neben dem Titel. */
   readonly icon = input<IconName | null>(null);
 
@@ -62,6 +68,13 @@ export class ModalForm {
 
   protected readonly titleId = `modal-form-title-${nextId++}`;
   protected readonly confirmingDelete = signal(false);
+  /** Rückfrage „Änderungen verwerfen?“ statt der Fußknöpfe */
+  protected readonly confirmingDiscard = signal(false);
+  /** Seit dem Öffnen etwas eingegeben (input/change im Formular) */
+  private readonly dirty = signal(false);
+  private readonly guardDiscard = inject(CONFIRM_DISCARD);
+  private readonly unsaved = inject(UnsavedChanges);
+  private discardAnswer: ((discard: boolean) => void) | null = null;
 
   private readonly fields = contentChildren(Field, { descendants: true });
   private readonly notices = inject(ErrorNoticeService);
@@ -70,7 +83,11 @@ export class ModalForm {
 
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.notices.clear(this));
+    inject(DestroyRef).onDestroy(() => {
+      this.notices.clear(this);
+      this.unsaved.unregister(this);
+      this.answerDiscard(true);
+    });
     effect(() => {
       const message = this.error();
       if (this.open() && message) this.notices.show(message, this);
@@ -82,6 +99,19 @@ export class ModalForm {
         this.confirmingDelete.set(false);
         this.fields().forEach(field => field.resetValidation());
       }
+    });
+    // Jedes Öffnen und Schließen beginnt unverändert (nur open() lesen: neue Felder im Dialog setzen nichts zurück).
+    effect(() => {
+      const open = this.open();
+      untracked(() => {
+        this.dirty.set(false);
+        this.confirmingDiscard.set(false);
+        this.answerDiscard(!open);
+      });
+    });
+    effect(() => {
+      if (this.guardDiscard && this.open() && this.dirty()) this.unsaved.register(this);
+      else this.unsaved.unregister(this);
     });
   }
 
@@ -102,6 +132,55 @@ export class ModalForm {
         invalid?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
       }, { injector: this.injector });
     }
+  }
+
+  /** Eingabe im Formular: ab jetzt fragt Schließen nach (nur mit CONFIRM_DISCARD). */
+  protected markDirty(): void {
+    if (this.open() && !this.saving()) this.dirty.set(true);
+  }
+
+  /** Abbrechen, Schließen-Kreuz, Escape: mit Eingaben erst nachfragen. Escape während der Rückfrage = weiter bearbeiten. */
+  protected requestClose(): void {
+    if (this.confirmingDiscard()) return this.keepEditing();
+    if (this.guardDiscard && this.discardGuard() && this.dirty() && !this.saving()) {
+      this.showDiscardPrompt();
+      return;
+    }
+    this.closed.emit();
+  }
+
+  /** Für unsavedChangesGuard: Zurück-Taste oder Link, während der Dialog geänderte Eingaben hat. */
+  askDiscard(): Promise<boolean> {
+    this.answerDiscard(false);
+    this.showDiscardPrompt();
+    return new Promise((resolve) => (this.discardAnswer = resolve));
+  }
+
+  protected discard(): void {
+    this.confirmingDiscard.set(false);
+    this.dirty.set(false);
+    const fromNavigation = this.discardAnswer !== null;
+    this.answerDiscard(true);
+    // Bei der Zurück-Taste schließt der Seitenwechsel den Dialog; sonst schließt ihn das Verwerfen selbst.
+    if (!fromNavigation) this.closed.emit();
+  }
+
+  protected keepEditing(): void {
+    this.confirmingDiscard.set(false);
+    this.answerDiscard(false);
+    afterNextRender(() => this.element.nativeElement.querySelector<HTMLElement>('.modal-form__body input, .modal-form__body textarea, .modal-form__body select')?.focus(), { injector: this.injector });
+  }
+
+  private showDiscardPrompt(): void {
+    this.confirmingDelete.set(false);
+    this.confirmingDiscard.set(true);
+    afterNextRender(() => this.element.nativeElement.querySelector<HTMLElement>('.modal-form__discard .mf-btn--primary')?.focus(), { injector: this.injector });
+  }
+
+  private answerDiscard(discard: boolean): void {
+    const answer = this.discardAnswer;
+    this.discardAnswer = null;
+    answer?.(discard);
   }
 
   protected confirmDelete(): void {

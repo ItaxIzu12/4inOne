@@ -5,7 +5,14 @@
     <div class="domain-sticky">
       @if (trip) {
         <!-- Eine konkrete Reise: Name, Zeitraum, vier Reiter. -->
-        <button type="button" class="back" (click)="backToList()"><app-icon name="arrow-left" aria-hidden="true" />Meine Reisen</button>
+        <!-- Pfad (Desktop/Tablet): Reisen › Meine Reisen › Reise; am Handy nur „‹ Meine Reisen“ (docs/travel/TRAVEL_APP_SHELL.md § 4) -->
+        <nav class="crumbs" aria-label="Pfad">
+          <ol>
+            <li class="crumbs__root"><a [routerLink]="travelBase">Reisen</a></li>
+            <li class="crumbs__parent"><a [routerLink]="travelBase + '/meine-reisen'"><app-icon name="arrow-left" class="crumbs__back" aria-hidden="true" />Meine Reisen</a></li>
+            <li class="crumbs__current" aria-current="page">{{ trip.title }}</li>
+          </ol>
+        </nav>
         <header class="page-heading domain-heading trip-heading">
           <div class="heading-copy">
             <span class="heading-icon domain-icon" aria-hidden="true"><app-icon name="travel" /></span>
@@ -37,24 +44,14 @@
           }
         </div>
       } @else {
-        <header class="page-heading domain-heading">
-          <div class="heading-copy">
-            <span class="heading-icon domain-icon"><app-icon name="travel" /></span>
-            <div>
-              @if (listView) {
-                <h1>Meine Reisen</h1>
-                <p class="subtitle">Alle Reisen – bevorstehend, vergangen und abgesagt.</p>
-              } @else {
-                <h1>Reisen</h1>
-                <p class="subtitle">Wohin, wann und was noch fehlt – jede Reise auf einen Blick.</p>
-              }
-            </div>
-          </div>
+        <app-travel-page-header
+          [title]="listView ? 'Meine Reisen' : 'Reisen'"
+          [subtitle]="listView ? 'Alle Reisen – bevorstehend, vergangen und abgesagt.' : 'Wohin, wann und was noch fehlt – jede Reise auf einen Blick.'"
+        >
           @if (trips().length) {
-            <button class="primary" aria-label="Reise erstellen" (click)="openTripEditor()"><app-icon name="plus" /><span>Reise</span></button>
+            <button headerAction class="primary" aria-label="Reise erstellen" (click)="openTripEditor()"><app-icon name="plus" /><span>Reise</span></button>
           }
-        </header>
-        <app-travel-subnav />
+        </app-travel-page-header>
       }
     </div>
 
@@ -226,6 +223,7 @@
   [error]="tripOverlaps().length ? '' : tripFormError()"
   [deleteLabel]="!tripOverlaps().length && editTripId() ? 'Reise löschen' : ''"
   [cancelLabel]="tripOverlaps().length ? 'Daten prüfen' : 'Abbrechen'"
+  [discardGuard]="!tripOverlaps().length"
   [submitLabel]="tripOverlaps().length ? 'Trotzdem speichern' : editTripId() ? 'Speichern' : 'Reise erstellen'"
   (submitted)="saveTrip()"
   (closed)="closeTripEditor()"

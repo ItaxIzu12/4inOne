@@ -50,7 +50,9 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await openDemo(page);
 
-    await createTrip(page, 'Städtetrip Wien', 'Wien', iso(60), iso(63));
+    // Tag 20–23: die Demo-Reisen liegen bei Tag 12–14 bzw. immer ≥ 30 Tage entfernt (daysToNext) – keine Überschneidung,
+    // egal an welchem Tag der Test läuft (vorher 60–63: am 05.12. überschnitt sich das mit „Skifahren Schweiz“)
+    await createTrip(page, 'Städtetrip Wien', 'Wien', iso(20), iso(23));
     await page.locator('#trip-departure').fill('DUS');
     await page.locator('#trip-accommodation').fill('Hotel Sacher');
     await submit(page);
@@ -61,7 +63,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien');
     await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
     await expect(page.locator('app-trip-overview .facts')).toContainText('DUS');
-    await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('60 Tage bis zur Abreise');
+    await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('20 Tage bis zur Abreise');
     await expect(page.locator('app-trip-overview .pass__route')).toContainText('DUS');
 
     await page.getByRole('button', { name: 'Reise bearbeiten' }).click();
@@ -71,7 +73,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien lang');
     await expect(page.locator('.trip-heading .status')).toHaveText('Abgesagt');
 
-    await page.getByRole('button', { name: 'Meine Reisen' }).click();
+    await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Meine Reisen' }).click();
     await page.getByRole('button', { name: /Abgesagt/ }).click();
     await expect(page.locator('app-trip-list :is(.trip, .row)', { hasText: 'Städtetrip Wien lang' })).toBeVisible();
     await noOverflow(page, `Meine Reisen @ ${width}`);
@@ -412,6 +414,7 @@ test('Heimatwährung CHF: 120 € werden in Franken umgerechnet, das Budget eben
   await choose(page, 'Währung', 'CHF – Schweizer Franken');
   await expect(hint.locator('.fx')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await dialog.getByRole('button', { name: 'Verwerfen' }).click();
   await expect(dialog).toHaveCount(0);
 });
 
@@ -699,6 +702,8 @@ test('Buchungen: Mietwagen und Flug im Ablauf, Ortszeit mit +1, fehlende Angaben
   await submit(page);
   await expect(dialog.getByText('Bitte gib die Uhrzeit an.').first()).toBeVisible();
   await page.keyboard.press('Escape');
+  // Eingaben verwerfen: Reisen fragt vorher nach
+  await dialog.getByRole('button', { name: 'Verwerfen' }).click();
 
   await tab(page, 'Ablauf');
   const flight = page.locator('.event', { hasText: 'DUS → VRN' });
@@ -756,6 +761,8 @@ test('Flüge & Bordkarten: Untermenü, Flugkarte mit Bordkarte, Check-in-Hinweis
   await expect(dialog.locator('#booking-flight-number')).toBeVisible();
   await expect(dialog).toContainText('Lumiknot errechnet keine Frist');
   await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(dialog).toHaveCount(0);
   await noOverflow(page, 'Flüge');
   await axe(page);
 });
@@ -874,7 +881,7 @@ test('Reisen-Übersicht (Stufe 6): nächste Reise, Hinweise, Vorbereitung, Budge
   await home.locator('.th-attention .th-row').first().click();
   await expect(page).toHaveURL(/trip=1/);
   await expect(page).toHaveURL(/tab=buchungen/);
-  await page.getByRole('button', { name: 'Meine Reisen' }).click();
+  await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Meine Reisen' }).click();
   await expect(page).toHaveURL(/\/demo\/reisen\/meine-reisen$/);
   await expect(page.locator('main h1')).toHaveText('Meine Reisen');
   await expect(page.locator('app-trip-list')).toBeVisible();

@@ -6,9 +6,11 @@ import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice'
 import { AmountInput } from '../../shared/ui/directives/amount-input';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { Title } from '@angular/platform-browser';
+import { brandTitle } from '../../core/brand/brand.config';
+import { Observable, catchError, filter, forkJoin, map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AppShell } from '../../layout/app-shell';
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
 import { AppDatePicker } from '../../shared/ui/form/date-picker';
@@ -55,7 +57,7 @@ import { TravelEditorialTheme } from './shared/travel-editorial-theme';
 import { timezoneOptions } from './shared/trip-time';
 import { allowedStatuses } from './shared/trip-lifecycle';
 import { TripBookings } from './bookings/trip-bookings';
-import { TravelSubnav } from './shared/travel-subnav';
+import { TravelPageHeader } from './shared/travel-page-header';
 import { TripDocuments } from './documents/trip-documents';
 import { DocumentEditor, DocumentEditorRequest } from './shared/document-editor/document-editor';
 import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/booking-editor';
@@ -149,7 +151,8 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     Segmented,
     TripBookings,
     BookingEditor,
-    TravelSubnav,
+    TravelPageHeader,
+    RouterLink,
     TripDocuments,
     DocumentEditor,
   ],
@@ -169,6 +172,11 @@ export class Reisen {
   /** Reisen V2 Stufe 6: /reisen zeigt ohne ?trip= die Übersicht, /reisen/meine-reisen die Liste aller Reisen. */
   protected readonly listView = this.route.snapshot.data['view'] === 'list';
   private router = inject(Router);
+  /** Basis für Breadcrumb und Untermenü: /reisen bzw. /demo/reisen */
+  protected readonly travelBase = this.router.url.startsWith('/demo') ? '/demo/reisen' : '/reisen';
+  private readonly title = inject(Title);
+  /** Nach jedem Seitenwechsel setzt der Router den Routentitel; danach überschreibt eine geöffnete Reise ihn. */
+  private readonly navigated = toSignal(this.router.events.pipe(filter((event) => event instanceof NavigationEnd)));
   protected readonly formatMoney = formatMoney;
   protected readonly range = dateRange;
   protected readonly shortRange = shortRange;
@@ -454,6 +462,12 @@ export class Reisen {
   );
 
   constructor() {
+    // Browsertitel einer geöffneten Reise: „Berlin Wochenende · Reisen | Lumiknot“ (Verlauf, Lesezeichen, Tabs).
+    effect(() => {
+      this.navigated();
+      const trip = this.selectedTrip();
+      if (trip) this.title.setTitle(brandTitle(`${trip.title} · Reisen${this.demoMode ? ' – Demo' : ''}`));
+    });
     this.tripForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.tripValue.set(this.tripForm.getRawValue()));
     this.expenseForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.expenseValue.set(this.expenseForm.getRawValue());

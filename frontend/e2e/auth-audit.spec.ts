@@ -68,7 +68,17 @@ for (const path of ['/finanzen', '/haushalt', '/organisation', '/reisen', '/fami
     });
     await signedOut(page);
     await page.goto(path);
-    await expect(page).toHaveURL(/\/login$/);
+    // Ziel bleibt für nach der Anmeldung erhalten (Deep Link, docs/travel/TRAVEL_ROUTING.md § 5)
+    await expect(page).toHaveURL(new RegExp(`/login\\?weiter=${encodeURIComponent(path).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
     expect(dataCalls).toEqual([]);
   });
 }
+
+test('nach der Anmeldung zurück zum Deep Link (/reisen?trip=5&tab=budget)', async ({ page }) => {
+  await signedOut(page);
+  await page.goto('/reisen?trip=5&tab=budget');
+  await expect(page).toHaveURL(/\/login\?weiter=%2Freisen%3Ftrip%3D5%26tab%3Dbudget$/);
+  // Fremde Ziele werden ignoriert
+  await page.goto('/login?weiter=%2F%2Fevil.example');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});

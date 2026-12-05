@@ -3,7 +3,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { isPlatformBrowser } from '@angular/common';
 import { provideClientHydration, withNoIncrementalHydration } from '@angular/platform-browser';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
-import { provideRouter, TitleStrategy, withInMemoryScrolling, withNavigationErrorHandler } from '@angular/router';
+import { provideRouter, TitleStrategy, withInMemoryScrolling, withNavigationErrorHandler, withRouterConfig } from '@angular/router';
 import { catchError, firstValueFrom, of } from 'rxjs';
 
 import { routes } from './app.routes';
@@ -34,6 +34,9 @@ export const appConfig: ApplicationConfig = {
       routes,
       withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
       withNavigationErrorHandler((error) => inject(ChunkLoadRecovery).handle(error)),
+      // Zurück-Taste, die ein Wächter abbricht („Änderungen verwerfen?“ → Weiter bearbeiten, Reisen 04.12.2026):
+      // Browser-Verlauf an die alte Stelle zurück, statt den Eintrag zu ersetzen (docs/travel/TRAVEL_ROUTING.md § 4).
+      withRouterConfig({ canceledNavigationResolution: 'computed' }),
     ),
     // Seitentitel und Meta-Beschreibung je Route (data.description)
     { provide: TitleStrategy, useClass: SeoTitleStrategy },

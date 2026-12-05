@@ -245,7 +245,7 @@ test('6 · Reisen: Reise, Packliste, Aufgabe, Budget', async () => {
   await expect(p.getByRole('region', { name: 'Gehört zu dieser Reise' })).toContainText('Urlaub Lissabon');
 
   // zurück zur Liste: Reise + Packliste = eingerichtet, kein Leitfaden mehr
-  await p.getByRole('button', { name: 'Meine Reisen' }).click();
+  await p.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Meine Reisen' }).click();
   await expect(p.locator('app-start-guide')).toHaveCount(0);
   await expect(p.getByText('Lissabon im Frühling').first()).toBeVisible();
 });

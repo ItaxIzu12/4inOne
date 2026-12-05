@@ -1,5 +1,5 @@
-<app-modal [dismissOnBackdrop]="false" [open]="open()" [labelledBy]="titleId" [closeLabel]="closeLabel()" [flush]="true" (closed)="closed.emit()">
-  <form class="modal-form" novalidate (submit)="onSubmit($event)">
+<app-modal [dismissOnBackdrop]="false" [open]="open()" [labelledBy]="titleId" [closeLabel]="closeLabel()" [flush]="true" (closed)="requestClose()">
+  <form class="modal-form" novalidate (submit)="onSubmit($event)" (input)="markDirty()" (change)="markDirty()">
     <header class="modal-form__head">
       @if (icon(); as name) {
         <span class="modal-form__icon" aria-hidden="true"><app-icon [name]="name" /></span>
@@ -14,7 +14,15 @@
     </div>
 
     <footer class="modal-form__foot">
-      @if (confirmingDelete()) {
+      @if (confirmingDiscard()) {
+        <div class="modal-form__confirm modal-form__discard" role="group" [attr.aria-labelledby]="titleId + '-discard'">
+          <p [id]="titleId + '-discard'">Änderungen verwerfen? Deine Eingaben in diesem Dialog gehen verloren.</p>
+          <div class="modal-form__actions">
+            <button type="button" class="mf-btn mf-btn--soft" (click)="discard()"><app-icon name="trash" aria-hidden="true" />Verwerfen</button>
+            <button type="button" class="mf-btn mf-btn--primary" (click)="keepEditing()"><app-icon name="edit" aria-hidden="true" />Weiter bearbeiten</button>
+          </div>
+        </div>
+      } @else if (confirmingDelete()) {
         <div class="modal-form__confirm">
           <p>Wirklich löschen? Das lässt sich nicht rückgängig machen.</p>
           <div class="modal-form__actions">
@@ -34,7 +42,7 @@
           <span class="modal-form__spacer"></span>
           <!-- Leeres cancelLabel = kein Abbrechen (z. B. Dank nach dem Senden, dort schließt der Hauptknopf) -->
           @if (cancelLabel()) {
-            <button type="button" class="mf-btn mf-btn--soft" [disabled]="saving()" (click)="closed.emit()">
+            <button type="button" class="mf-btn mf-btn--soft" [disabled]="saving()" (click)="requestClose()">
               <app-icon [name]="cancelIconName()" aria-hidden="true" />{{ cancelLabel() }}
             </button>
           }

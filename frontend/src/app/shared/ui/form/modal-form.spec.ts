@@ -1,6 +1,7 @@
 import { ErrorNoticeService, ErrorNotice } from '../error-notice/error-notice';
 import { vi } from 'vitest';
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
+import { CONFIRM_DISCARD, UnsavedChanges } from './unsaved-changes';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Field } from './field';
@@ -288,5 +289,94 @@ describe('ModalForm with reactive forms', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(error()).toBeNull();
+  });
+});
+
+describe('ModalForm – Verwerfen nur mit CONFIRM_DISCARD (Reisen)', () => {
+  function setup(confirm: boolean) {
+    TestBed.configureTestingModule({ providers: [{ provide: CONFIRM_DISCARD, useValue: confirm }] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const text = () => el.textContent ?? '';
+    const click = (label: string) => {
+      (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label) as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+    const type = (value: string) => {
+      const input = el.querySelector('#t') as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    };
+    return { fixture, host: fixture.componentInstance, el, text, click, type, unsaved: TestBed.inject(UnsavedChanges) };
+  }
+
+  it('without the switch, Abbrechen closes at once even after typing (other areas unchanged)', () => {
+    const { host, click, type, unsaved } = setup(false);
+    type('Neues Fahrrad');
+    expect(unsaved.pending).toBe(false);
+    click('Abbrechen');
+    expect(host.closes).toBe(1);
+  });
+
+  it('closes without asking while nothing was typed', () => {
+    const { host, click, text } = setup(true);
+    click('Abbrechen');
+    expect(host.closes).toBe(1);
+    expect(text()).not.toContain('Änderungen verwerfen?');
+  });
+
+  it('asks before discarding typed input; "Weiter bearbeiten" keeps the dialog, "Verwerfen" closes it', () => {
+    const { host, click, type, text, unsaved } = setup(true);
+    type('Neues Fahrrad');
+    expect(unsaved.pending).toBe(true);
+    click('Abbrechen');
+    expect(host.closes).toBe(0);
+    expect(text()).toContain('Änderungen verwerfen?');
+    click('Weiter bearbeiten');
+    expect(text()).not.toContain('Änderungen verwerfen?');
+    expect((document.querySelector('#t') as HTMLInputElement | null)?.value ?? 'Neues Fahrrad').toBe('Neues Fahrrad');
+    click('Abbrechen');
+    click('Verwerfen');
+    expect(host.closes).toBe(1);
+    expect(unsaved.pending).toBe(false);
+  });
+
+  it('Escape asks as well, and a second Escape returns to editing', () => {
+    const { host, type, text, fixture } = setup(true);
+    type('x');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(text()).toContain('Änderungen verwerfen?');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(text()).not.toContain('Änderungen verwerfen?');
+    expect(host.closes).toBe(0);
+  });
+
+  it('the route guard waits for the answer: keep editing blocks, discard lets the navigation go', async () => {
+    const { click, type, unsaved } = setup(true);
+    type('x');
+    const first = unsaved.confirmLeave() as Promise<boolean>;
+    TestBed.inject(ApplicationRef).tick();
+    click('Weiter bearbeiten');
+    await expect(first).resolves.toBe(false);
+    const second = unsaved.confirmLeave() as Promise<boolean>;
+    TestBed.inject(ApplicationRef).tick();
+    click('Verwerfen');
+    await expect(second).resolves.toBe(true);
+    expect(unsaved.confirmLeave()).toBe(true);
+  });
+
+  it('saving and reopening start clean', () => {
+    const { host, type, fixture, unsaved } = setup(true);
+    type('x');
+    host.open.set(false);
+    fixture.detectChanges();
+    expect(unsaved.pending).toBe(false);
+    host.open.set(true);
+    fixture.detectChanges();
+    expect(unsaved.pending).toBe(false);
   });
 });

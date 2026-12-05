@@ -149,25 +149,61 @@ textarea:focus-visible {
   color: var(--text-link-hover);
   font-weight: 600;
 }
-.back {
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+  margin: -10px 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-secondary);
+}
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.crumbs li + li::before {
+  content: '›' / '';
+  padding: 0 8px;
+  color: var(--text-secondary);
+}
+.crumbs a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  margin: -8px 0 6px;
-  padding: 0 4px 0 0;
-  border: 0;
-  background: none;
   color: var(--text-link-hover);
-  font-size: var(--fs-secondary);
   font-weight: 600;
+  text-decoration: none;
 }
-.back app-icon {
+.crumbs a:hover {
+  text-decoration: underline;
+}
+.crumbs__current {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumbs__back {
+  display: none;
   width: 18px;
   height: 18px;
 }
-.back:hover {
-  text-decoration: underline;
+// Handy: nur der Schritt zurück, wie eine Zurück-Taste
+@media (max-width: 760px) {
+  .crumbs li.crumbs__root,
+  .crumbs li.crumbs__current {
+    display: none;
+  }
+  .crumbs li + li::before {
+    content: none;
+  }
+  .crumbs__back {
+    display: inline-block;
+  }
 }
 .trip-heading__text {
   min-width: 0;

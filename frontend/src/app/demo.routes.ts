@@ -1,4 +1,5 @@
 import { AutoLinksApi } from './shared/features/connections/auto-links-api.service';
+import { TRAVEL_ROUTE_OPTIONS } from './features/travel/shared/travel-route-options';
 import { DemoAutoLinksApi } from './shared/features/connections/demo-auto-links-api';
 import { PlacesService } from './core/places/places.service';
 import { DemoPlacesService } from './core/places/demo-places.service';
@@ -84,6 +85,7 @@ export const DEMO_ROUTES: Routes = [
       {
         // Reisen V2 Stufe 5: Entdecken
         path: 'reisen/entdecken',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Entdecken – Demo'),
         loadComponent: () => import('./features/travel/discover/discover-page').then((m) => m.DiscoverPage),
         data: { dashboardNav: true, sidebarNav: true },
@@ -91,6 +93,7 @@ export const DEMO_ROUTES: Routes = [
       {
         // Reisen V2 Stufe 4: Dokumente & Checklisten
         path: 'reisen/dokumente',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Dokumente & Checklisten – Demo'),
         loadComponent: () => import('./features/travel/library/documents-page').then((m) => m.DocumentsPage),
         data: { dashboardNav: true, sidebarNav: true },
@@ -98,6 +101,7 @@ export const DEMO_ROUTES: Routes = [
       {
         // Reisen V2 Stufe 3: erste Unterseite des Bereichs (Spezifikation § 3.1); vor 'reisen', damit sie nicht davon verdeckt wird
         path: 'reisen/fluege',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Flüge & Bordkarten – Demo'),
         loadComponent: () => import('./features/travel/flights/flights-page').then((m) => m.FlightsPage),
         data: { dashboardNav: true, sidebarNav: true },
@@ -105,12 +109,14 @@ export const DEMO_ROUTES: Routes = [
       {
         // Reisen V2 Stufe 6: Liste aller Reisen; /demo/reisen ist die Übersicht
         path: 'reisen/meine-reisen',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Meine Reisen – Demo'),
         loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),
         data: { dashboardNav: true, sidebarNav: true, view: 'list' },
       },
       {
         path: 'reisen',
+        ...TRAVEL_ROUTE_OPTIONS,
         title: brandTitle('Reisen – Demo'),
         loadComponent: () => import('./features/travel/travel').then((m) => m.Reisen),
         data: { dashboardNav: true, sidebarNav: true },
