@@ -639,7 +639,7 @@ def test_itinerary_event_keeps_kind_and_note_and_defaults_to_programm(client, us
         'trip': trip.pk, 'title': 'x', 'kind': 'SPACESHIP', 'starts_at': '2026-10-11T11:00:00+02:00',
     }, format='json').status_code == 400
     assert client.post(BASE + 'events/', {
-        'trip': trip.pk, 'title': 'x', 'note': 'n' * 241, 'starts_at': '2026-10-11T11:00:00+02:00',
+        'trip': trip.pk, 'title': 'x', 'note': 'n' * 501, 'starts_at': '2026-10-11T11:00:00+02:00',
     }, format='json').status_code == 400
     # In der Reihenfolge des Tages, über ?trip= nur diese Reise
     titles = [e['title'] for e in client.get(f'{BASE}events/?trip={trip.pk}').data]

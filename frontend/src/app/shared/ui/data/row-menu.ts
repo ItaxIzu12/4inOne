@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
-import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
-import { closeOnOutsideScroll, hidePanel, positionPanel, revealPanel, showPanel } from '../../../shared/ui/form/popover';
+import { AppIcon, IconName } from '../icons/app-icon';
+import { closeOnOutsideScroll, hidePanel, positionPanel, revealPanel, showPanel } from '../form/popover';
 
 export interface RowMenuItem {
   key: string;
@@ -11,8 +11,8 @@ export interface RowMenuItem {
 }
 
 /**
- * „…“-Knopf mit kleinem Aktionsmenü für Zeilen der Haushalt-Reiter (Routinen,
- * Verträge, Einkaufslisten). Das Panel liegt per Popover-API in der Top Layer
+ * „…“-Knopf mit kleinem Aktionsmenü für Zeilen und Karten (Haushalt-Reiter: Routinen,
+ * Verträge, Einkaufslisten; Reisen: Meine Reisen). Das Panel liegt per Popover-API in der Top Layer
  * (shared/ui/form/popover.ts) und wird weder von Tabellen noch von Karten
  * abgeschnitten. Pfeiltasten wandern durch die Einträge, Escape schließt und
  * gibt den Fokus an den Knopf zurück.
@@ -77,7 +77,7 @@ export interface RowMenuItem {
     }
     .trigger:hover,
     .trigger[aria-expanded='true'] {
-      background: var(--surface-muted, #f3f4f6);
+      background: var(--surface-pressed);
       color: var(--text);
     }
     .trigger app-icon {

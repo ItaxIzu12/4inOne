@@ -56,6 +56,11 @@
   <app-field [label]="fields().title" [error]="fieldError('title')" [optional]="fields().title.includes('optional')">
     <input id="booking-title" formControlName="title" maxlength="120" [attr.data-autofocus]="fields().from ? null : ''" />
   </app-field>
+  @if (kind() === 'STAY') {
+    <app-field label="Art der Unterkunft" [optional]="true">
+      <app-select [options]="stayTypeOptions" formControlName="stay_type" inputId="booking-stay-type" />
+    </app-field>
+  }
 
   <div class="field-row">
     <app-field [label]="fields().start" [error]="fieldError('start_date')">
@@ -138,6 +143,17 @@
     <app-field label="Kostenlos stornierbar bis" [optional]="true" hint="Steht in der Buchungsbestätigung.">
       <app-date-picker mode="date" formControlName="free_cancellation_until" [clearable]="true" />
     </app-field>
+  }
+
+  @if (showsContact()) {
+    <div class="field-row">
+      <app-field label="Telefon" [optional]="true">
+        <input id="booking-phone" formControlName="contact_phone" maxlength="40" type="tel" autocomplete="off" />
+      </app-field>
+      <app-field label="E-Mail" [optional]="true" [error]="fieldError('contact_email')">
+        <input id="booking-email" formControlName="contact_email" maxlength="254" type="email" autocomplete="off" />
+      </app-field>
+    </div>
   }
 
   <div class="field-row">

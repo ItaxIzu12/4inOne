@@ -12,6 +12,10 @@ from .expense_fx import _Rates, resnapshot_trip_currency, snapshot_expense
 from . import airports, boarding, crypto, lifecycle, timezones
 from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
+# Meine Reisen: weitere Reiseorte je Reise (Rundreise), je Ort so lang wie das Ziel
+MAX_PLACES = 12
+MAX_PLACE_LENGTH = 160
+
 
 def _display_name(user) -> str:
     # Dieselbe, bereits etablierte Regel wie core/contact_views.py — kein voller Name/E-Mail an andere
@@ -98,6 +102,13 @@ class TripSerializer(serializers.ModelSerializer):
     # Seit E5 sind die Spalten für Entwürfe leer erlaubt – eine Reise braucht ihren Zeitraum aber weiterhin
     start_date = serializers.DateField()
     end_date = serializers.DateField()
+    # Meine Reisen (04.12.2026): weitere Orte, Archiv, Titelbild (Datei nur über /trips/<id>/cover/)
+    places = serializers.ListField(
+        child=serializers.CharField(max_length=MAX_PLACE_LENGTH, allow_blank=True), required=False, allow_empty=True,
+        max_length=MAX_PLACES,
+    )
+    archived = serializers.SerializerMethodField()
+    has_cover = serializers.SerializerMethodField()
 
     class Meta:
         model = Trip
@@ -108,8 +119,25 @@ class TripSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at',
             'packing_total', 'packing_packed', 'tasks_open', 'tasks_total', 'events_count', 'budget_spent',
             'participants', 'my_role', 'lifecycle', 'lifecycle_manual', 'allowed_statuses',
+            'places', 'archived', 'archived_at', 'has_cover',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'archived_at']
+
+    def get_archived(self, obj) -> bool:
+        return obj.archived_at is not None
+
+    def get_has_cover(self, obj) -> bool:
+        return bool(obj.cover)
+
+    def validate_places(self, value):
+        """Weitere Reiseorte: getrimmt, ohne Leere und Doppelte (Groß/Klein egal), Reihenfolge wie eingegeben."""
+        seen, out = set(), []
+        for raw in value:
+            place = ' '.join(str(raw).split())
+            if place and place.casefold() not in seen:
+                seen.add(place.casefold())
+                out.append(place)
+        return out
 
     def get_lifecycle(self, obj):
         return str(lifecycle.lifecycle_of(obj))
@@ -308,7 +336,8 @@ class TripEventSerializer(TripScopedSerializer):
     class Meta:
         model = TripEvent
         fields = ['id', 'trip', 'title', 'kind', 'starts_at', 'ends_at', 'location', 'note', 'timezone', 'starts_local',
-                  'ends_local', 'local', 'created_at', 'updated_at']
+                  'ends_local', 'local', 'untimed', 'position', 'address', 'reservation', 'cost_amount', 'cost_currency',
+                  'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
         extra_kwargs = {'starts_at': {'required': False}}
 
@@ -317,8 +346,13 @@ class TripEventSerializer(TripScopedSerializer):
             return None
         start = timezones.local_parts(obj.starts_at, obj.timezone)
         end = timezones.local_parts(obj.ends_at, obj.timezone)
-        return {'start_date': start[0], 'start_time': start[1], 'end_date': end[0] if end else None,
+        return {'start_date': start[0], 'start_time': None if obj.untimed else start[1], 'end_date': end[0] if end else None,
                 'end_time': end[1] if end else None}
+
+    def validate_cost_amount(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Der Betrag darf nicht negativ sein.')
+        return value
 
     def validate_timezone(self, value):
         if value and not timezones.is_valid(value):
@@ -338,6 +372,17 @@ class TripEventSerializer(TripScopedSerializer):
                 attrs['ends_at'] = timezones.to_instant(ends_local.date(), ends_local.time(), name) if ends_local else None
         if self.instance is None and 'starts_at' not in attrs:
             raise serializers.ValidationError({'starts_at': 'Bitte gib den Beginn an.'})
+        current = lambda field: attrs.get(field, getattr(self.instance, field, None))  # noqa: E731
+        if current('cost_amount') is not None and not current('cost_currency'):
+            raise serializers.ValidationError({'cost_currency': 'Bitte gib die Währung an.'})
+        if current('untimed'):
+            # Ohne Uhrzeit zählt nur der Tag: 12:00 Ortszeit (oder UTC ohne Zone), nie ein Ende
+            name = current('timezone') or ''
+            day = timezones.local_parts(current('starts_at'), name)[0]
+            from datetime import date as _date, time as _time
+
+            attrs['starts_at'] = timezones.to_instant(_date.fromisoformat(day), _time(12, 0), name)
+            attrs['ends_at'] = None
         start = attrs.get('starts_at', getattr(self.instance, 'starts_at', None))
         end = attrs.get('ends_at', getattr(self.instance, 'ends_at', None))
         if end and start and end < start:
@@ -351,6 +396,8 @@ BOOKING_REQUIRED = {
     TripBooking.Kind.FLIGHT: ('from_place', 'to_place', 'start_time'),
     TripBooking.Kind.TRAIN: ('from_place', 'to_place', 'start_time'),
     TripBooking.Kind.CAR_RENTAL: ('from_place', 'start_time', 'end_date', 'end_time'),
+    TripBooking.Kind.BUS: ('from_place', 'to_place', 'start_time'),
+    TripBooking.Kind.FERRY: ('from_place', 'to_place', 'start_time'),
     TripBooking.Kind.TRANSFER: ('from_place', 'to_place', 'start_time'),
     TripBooking.Kind.ACTIVITY: ('title',),
     TripBooking.Kind.OTHER: ('title',),
@@ -383,6 +430,7 @@ class TripBookingSerializer(TripScopedSerializer):
             'reference_hint', 'has_reference', 'free_cancellation_until', 'cost_amount', 'cost_currency', 'note',
             'visibility', 'mine', 'created_at', 'updated_at', 'airline', 'flight_number', 'terminal', 'gate', 'cabin', 'seat',
             'checkin_opens_at', 'checkin_closes_at', 'checkin_opens_local', 'checkin_closes_local', 'trip_title',
+            'stay_type', 'contact_phone', 'contact_email',
         ]
         read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'updated_at', 'checkin_opens_at', 'checkin_closes_at']
 
@@ -440,6 +488,8 @@ class TripBookingSerializer(TripScopedSerializer):
             errors['cost_currency'] = 'Bitte gib die Währung an.'
         if errors:
             raise serializers.ValidationError(errors)
+        if kind != TripBooking.Kind.STAY:
+            attrs['stay_type'] = ''  # die Art gibt es nur bei Unterkünften
         trip = current('trip')
         if kind == TripBooking.Kind.FLIGHT:
             # Flughafen bekannt und keine Zone gewählt: Zone aus der Flughafenliste (Vorschlag; die Oberfläche zeigt sie)

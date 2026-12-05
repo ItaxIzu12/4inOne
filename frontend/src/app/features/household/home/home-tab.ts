@@ -34,7 +34,7 @@ import {
 } from './devices-logic';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
 import { addMonthsIso } from '../shared/household-logic';
-import { RowMenu, RowMenuItem } from '../shared/row-menu';
+import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { normalizeMoneyInput } from '../../../shared/ui/currency/money-input';
 import {
   BILLING_LABEL,

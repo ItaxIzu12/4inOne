@@ -29,9 +29,9 @@
         </div>
         @if (day.entries.length) {
           <ul class="events">
-            @for (entry of day.entries; track entry.key) {
-              <li class="event" [class]="'event--' + entry.kind.toLowerCase()" [class.event--booking]="!!entry.moment">
-                <span class="event__time">{{ entry.time }}</span>
+            @for (entry of day.entries; track entry.key; let i = $index) {
+              <li class="event" [class]="'event--' + entry.kind.toLowerCase()" [class.event--booking]="!!entry.moment" [class.event--untimed]="entry.untimed">
+                <span class="event__time" [class.event__time--loose]="entry.untimed">{{ entry.untimed ? 'Ohne Uhrzeit' : entry.time }}</span>
                 <span class="event__icon" aria-hidden="true"><app-icon [name]="icon(entry)" /></span>
                 <span class="event__text">
                   <b>{{ entry.title }}</b>
@@ -42,12 +42,26 @@
                     }
                     @if (entry.meta) { {{ entry.meta }} }
                   </small>
+                  @if (entry.overlaps?.length) {
+                    <!-- Überschneidung nur als Hinweis: parallele Pläne bleiben erlaubt -->
+                    <span class="event__clash"><app-icon name="info" aria-hidden="true" />Überschneidet sich mit {{ entry.overlaps!.join(', ') }}</span>
+                  }
                 </span>
-                @if (canEdit() && (entry.event || entry.moment?.booking?.mine || entry.moment?.booking?.visibility === 'TRIP')) {
-                  <button type="button" class="icon-btn" [attr.aria-label]="entry.title + ' bearbeiten'" (click)="open(entry)">
-                    <app-icon name="edit" />
-                  </button>
-                }
+                <span class="event__actions">
+                  @if (canEdit() && entry.untimed) {
+                    <button type="button" class="icon-btn" [disabled]="i === 0" [attr.aria-label]="entry.title + ' nach oben'" (click)="moveEntry(entry, -1)">
+                      <app-icon name="chevron-up" />
+                    </button>
+                    <button type="button" class="icon-btn" [disabled]="!day.entries[i + 1]?.untimed" [attr.aria-label]="entry.title + ' nach unten'" (click)="moveEntry(entry, 1)">
+                      <app-icon name="chevron-down" />
+                    </button>
+                  }
+                  @if (canEdit() && (entry.event || entry.moment?.booking?.mine || entry.moment?.booking?.visibility === 'TRIP')) {
+                    <button type="button" class="icon-btn" [attr.aria-label]="entry.title + ' bearbeiten'" (click)="open(entry)">
+                      <app-icon name="edit" />
+                    </button>
+                  }
+                </span>
               </li>
             }
           </ul>

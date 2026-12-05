@@ -43,7 +43,7 @@ letzter Schlüssel dazu (stabile Seiten). Ohne Parameter gilt die gewohnte Reihe
 
 | Liste | Sortierfelder | Filter (alle optional, ungültig → `400`) |
 |---|---|---|
-| `trips/` | `start_date`, `end_date`, `title`, `created_at`, `updated_at`, `id` | `scope=upcoming|past|cancelled` (bestehend, Unbekanntes wird ignoriert), `status=PLANNED|CONFIRMED|DONE|CANCELLED`, `year=JJJJ` (Reise berührt das Jahr) |
+| `trips/` | `start_date`, `end_date`, `title`, `created_at`, `updated_at`, `id` | `scope=upcoming|past|cancelled` (bestehend, Unbekanntes wird ignoriert), `status=PLANNED|CONFIRMED|DONE|CANCELLED`, `year=JJJJ` (Reise berührt das Jahr), `archived=true|false` (seit 05.12.2026) |
 | `packing-items/` | `title`, `category`, `is_packed`, `created_at`, `updated_at`, `id` | `trip`, `is_packed=true|false`, `category` |
 | `tasks/` | `due_date`, `title`, `status`, `created_at`, `updated_at`, `id` | `trip`, `status=OPEN|DONE` |
 | `events/` | `starts_at`, `title`, `created_at`, `updated_at`, `id` | `trip`, `kind` |
@@ -67,6 +67,11 @@ Listen, nie auf das Lesen eines einzelnen Eintrags.
 | `GET`, `POST` | `trips/` | Reisen mit Zeitraum (sichtbar: eigene + mitreisend); anlegen macht die Person zur Teilnehmerin `OWNER`; höchstens 1000 je Konto |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `trips/<id>/` | Lesen alle Beteiligten; ändern/löschen Ersteller oder `OWNER` |
 | – | Felder `lifecycle`, `lifecycle_manual`, `allowed_statuses` | nur lesbar; Statuswechsel nach `docs/travel/TRAVEL_STATUS_TRANSITIONS.md`, Fehler `400 {"status": [...]}` (seit 04.12.2026, D39) |
+| – | Felder `places`, `archived`, `archived_at`, `has_cover` (seit 05.12.2026) | `places`: weitere Orte, höchstens 12 × 160 Zeichen, getrimmt, ohne Doppelte; `archived_at` nur lesbar; `has_cover` nur lesbar (`docs/travel/TRAVEL_MY_TRIPS.md`) |
+| `POST` | `trips/<id>/duplicate/` | neue Reise nach Vorlage: `{start_date, title?, packing, tasks, events, budget}` (Schalter Standard `true`); gleiche Dauer, Startdatum nicht vor heute; kopiert nur Planungsinhalte, nie Buchungen, Ausgaben, Ausgleiche, Dokumente, Bordkarten, Teilnehmende, Verbindungen, Titelbild. Recht wie Bearbeiten; die Kopie gehört der aufrufenden Person. `201` mit der neuen Reise |
+| `POST` | `trips/<id>/archive/`, `trips/<id>/unarchive/` | ins Archiv bzw. zurück; Archiv nur für Lebenszyklus `completed`/`cancelled` (sonst `400 {"detail"}`). Recht wie Bearbeiten |
+| `GET`, `POST`, `DELETE` | `trips/<id>/cover/` | eigenes Titelbild: `GET` liefert die Datei (alle Beteiligten, `nosniff`, `no-store`), `POST` multipart `image` (JPG/PNG/WebP, Kontingent 250 MB der Person, der die Reise gehört), `DELETE` entfernt. Schreiben wie Bearbeiten |
+| `GET`, `PUT` | `trips/<id>/my-note/` | „Meine Notiz“ (seit 05.12.2026): nur die eigene, für jede beteiligte Rolle inkl. Ansehen. `GET` → `{text, updated_at}` (leer: `""`, `null`); `PUT {text}` (Text, getrimmt, ≤ 5000, sonst `400 {"text"}`), leer löscht. Fremde Reise `404`. Nie in der Reise-Antwort (`docs/travel/TRAVEL_TRIP_DETAIL.md` § 4) |
 | `GET` | `trips/<id>/summary/` | Zahlen der Übersicht (Aufgaben, Packliste, Budget) |
 | `GET` | `trips/<id>/balances/` | wer schuldet wem |
 | `POST` | `trips/<id>/unterkunft-umwandeln/` | Freitext-Unterkunft → Buchung (atomar) |
@@ -84,8 +89,8 @@ Alle mit `?trip=`, Schreiben für Ersteller und `OWNER`/`EDITOR`; Obergrenzen je
 |---|---|---|
 | `packing-items/` | CRUD | `POST packing-items/zuruecksetzen/?trip=` nimmt alle Häkchen zurück |
 | `tasks/` | CRUD | `assignee` muss mitreisen |
-| `events/` | CRUD | Ortszeit `starts_local`/`ends_local` + `timezone` |
-| `bookings/` | CRUD | „Nur ich“ (`visibility=PRIVATE`) sieht nur, wer sie eingetragen hat; `GET bookings/<id>/reference/` ganze Buchungsnummer nur für diese Person; `GET bookings/duplicates/` (§ 3.4) |
+| `events/` | CRUD | Ortszeit `starts_local`/`ends_local` + `timezone`; seit 05.12.2026 `untimed` (nur der Tag, 12:00 Ortszeit, kein Ende; `local.start_time` dann `null`), `position` (Reihenfolge ohne Uhrzeit, per `PATCH`), `address`, `reservation` (`NEEDED`/`RESERVED`/leer), `cost_amount` + `cost_currency` (≥ 0, Währung Pflicht), `note` bis 500 – `TRAVEL_PLANNING_SYSTEM.md` |
+| `bookings/` | CRUD | „Nur ich“ (`visibility=PRIVATE`) sieht nur, wer sie eingetragen hat; `GET bookings/<id>/reference/` ganze Buchungsnummer nur für diese Person; `GET bookings/duplicates/` (§ 3.4). Seit 05.12.2026: Arten `BUS`, `FERRY` (Pflicht wie Zug); `stay_type` (`HOTEL`/`APARTMENT`/`HOSTEL`/`RYOKAN`/`PRIVATE`/`OTHER`, nur bei `STAY`, sonst geleert), `contact_phone`, `contact_email` (geprüft) – `TRAVEL_ACCOMMODATION_SYSTEM.md`, `TRAVEL_TRANSPORT_SYSTEM.md` |
 | `expenses/` | CRUD | Betrag > 0; Kurs-Schnappschuss rechnet das Backend |
 | `budget-categories/` | CRUD | eine je Kategorie und Reise |
 | `settlements/` | `GET`, `POST`, `DELETE` | Ausgleich vermerken/zurücknehmen |
@@ -94,7 +99,7 @@ Alle mit `?trip=`, Schreiben für Ersteller und `OWNER`/`EDITOR`; Obergrenzen je
 
 | Pfad | Methoden | Besonderheiten |
 |---|---|---|
-| `documents/` | `GET`, `POST` (multipart), `GET/PATCH/DELETE <id>/` | `GET <id>/file/` Download (geprüft), `GET usage/` Kontingent |
+| `documents/` | `GET`, `POST` (multipart), `GET/PATCH/DELETE <id>/` | `GET <id>/file/` Download (geprüft), `GET usage/` Kontingent; Feld `booking` (seit 05.12.2026): Buchung derselben Reise, die die Person sieht, sonst `400 {"booking"}` |
 | `checklist-templates/` | `GET`, `POST`, `GET/PATCH/DELETE <id>/` | aus Liste speichern über `from_trip` |
 | `ideas/` | `GET`, `POST` (JSON oder multipart), `GET/PATCH/DELETE <id>/` | `POST <id>/copy/` geteilte Idee übernehmen, `GET <id>/image/` Foto |
 | `boarding-passes/` | `GET`, `POST`, `DELETE <id>/` | Code nur für die eigene Person |

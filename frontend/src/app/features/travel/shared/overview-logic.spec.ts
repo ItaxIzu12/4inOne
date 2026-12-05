@@ -1,5 +1,5 @@
 import { TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.service';
-import { attentionItems, focusTrip, openChecklists, preparation, savedIdeas, savingsProgress } from './overview-logic';
+import { attentionItems, focusTrip, openChecklists, preparation, savedIdeas, savingsProgress, tripOpenPoints } from './overview-logic';
 
 const TODAY = '2027-03-10';
 
@@ -101,5 +101,31 @@ describe('Reisen-Übersicht (overview-logic)', () => {
     expect(savingsProgress([])).toBeNull();
     expect(savingsProgress([{ id: 1, title: 'Japan', current_amount: '1800.00', target_amount: '3000.00' }])).toEqual({ current: 1800, target: 3000, pct: 60 });
     expect(savingsProgress([{ id: 1, title: 'A', current_amount: '500', target_amount: '400' }])?.pct).toBe(100);
+  });
+
+  it('Noch zu klären: nur geplante Reise bis 14 Tage vorher, eigene Buchungen und Dokumente, Ziel-Reiter', () => {
+    const now = new Date('2027-03-10T09:00:00.000Z');
+    const t = trip({ id: 1, title: 'Lissabon', start_date: '2027-03-20', end_date: '2027-03-24', free_cancellation_until: '2027-03-15', accommodation: 'Casa Azul' });
+    const bookings = [
+      booking({ id: 7, title: 'Mietwagen', kind: 'CAR_RENTAL', status: 'PLANNED' }),
+      booking({ id: 8, trip: 2, status: 'PLANNED' }), // andere Reise
+      booking({ id: 9, free_cancellation_until: '2027-03-12' }),
+    ];
+    const documents = [
+      doc({ id: 1, valid_until: '2027-03-22' }), // ohne Reise, läuft vor Reiseende ab
+      doc({ id: 3, title: 'Alt', valid_until: '2027-03-01', trip: 99 }), // gehört zu einer anderen Reise
+    ];
+    const points = tripOpenPoints(t, bookings, documents, TODAY, now);
+    expect(points.map((p) => p.key)).toEqual(['booking-cancel:9', 'trip-cancel:1', 'doc:1', 'planned:7']);
+    expect(points.find((p) => p.key === 'doc:1')?.tab).toBe('dokumente');
+    expect(points.find((p) => p.key === 'planned:7')).toMatchObject({ title: 'Mietwagen noch nicht gebucht', tab: 'buchungen', tone: 'amber' });
+    expect(points.every((p) => !p.detail.startsWith('Lissabon · '))).toBe(true);
+
+    // Mehr als 14 Tage vorher, unterwegs oder abgesagt: nichts
+    expect(tripOpenPoints(trip({ ...t, start_date: '2027-03-25', end_date: '2027-03-28' }), bookings, documents, TODAY, now)).toEqual([]);
+    expect(tripOpenPoints(trip({ ...t, start_date: '2027-03-08', end_date: '2027-03-12' }), bookings, documents, TODAY, now)).toEqual([]);
+    expect(tripOpenPoints(trip({ ...t, status: 'CANCELLED' }), bookings, documents, TODAY, now)).toEqual([]);
+    // Genau 14 Tage vorher zählt noch
+    expect(tripOpenPoints(trip({ ...t, start_date: '2027-03-24', end_date: '2027-03-26' }), bookings, [], TODAY, now).length).toBeGreaterThan(0);
   });
 });
