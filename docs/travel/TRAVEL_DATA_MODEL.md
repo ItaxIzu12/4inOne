@@ -14,7 +14,7 @@ Die Architekturnamen sind fachliche Rollen. Es gibt **keine neue Tabelle**: jede
 |---|---|---|
 | Trip | `Trip` (`reisen_trip`) | Reise mit Zeitraum oder Entwurf (`status=DRAFT`, ohne Daten) |
 | Destination | Felder `Trip.destination`, `Trip.departure`, `Trip.timezone` | ein Ziel je Reise; eigene Tabelle erst bei Rundreisen mit mehreren Etappen (nicht beauftragt) |
-| FlightSegment | `TripBooking` mit `kind=FLIGHT` (Flugfelder `airline`, `flight_number`, `terminal`, `gate`, `cabin`, `seat`, `checkin_*`) | Entscheidung A2: eine Buchungstabelle für alle Arten; ein Segment = eine Buchung |
+| FlightSegment | `TripBooking` mit `kind=FLIGHT` (Flugfelder `airline`, `flight_number`, `terminal`, `gate`, `cabin`, `seat`, `checkin_*`; seit 05.12.2026 `flight_leg`, `baggage`, `checkin_source`, `checked_in_at`, `start_fold`/`end_fold`, Migration `reisen/0027_flight_system`) | Entscheidung A2: eine Buchungstabelle für alle Arten; ein Segment = eine Buchung; Verbindungen/Umstiege abgeleitet, nicht gespeichert (`TRAVEL_FLIGHT_SYSTEM.md` § 3) |
 | BoardingPass | `BoardingPass` | Code verschlüsselt, gehört genau einer Person |
 | Accommodation | `TripBooking` mit `kind=STAY` (Art `stay_type`, Kontakt, Dokumente über `TravelDocument.booking` – `TRAVEL_ACCOMMODATION_SYSTEM.md`); Kurzangabe `Trip.accommodation` | Freitext bleibt lesbar, Umwandlung in Buchung auf Wunsch (E4) |
 | TransportSegment | `TripBooking` mit `kind=TRAIN/BUS/FERRY/CAR_RENTAL/TRANSFER` (Bus und Fähre seit 05.12.2026, `TRAVEL_TRANSPORT_SYSTEM.md`); Kurzangabe `Trip.transport_type` | wie Flug |

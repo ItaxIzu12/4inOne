@@ -7,7 +7,7 @@ Nur Standardbibliothek (zoneinfo). Keine stille Umrechnung älterer Einträge oh
 
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo, available_timezones
 
@@ -28,9 +28,29 @@ def zone(name: str | None) -> ZoneInfo:
     return ZoneInfo(name if name and is_valid(name) else settings.TIME_ZONE)
 
 
-def to_instant(day: date, clock: time | None, name: str | None) -> datetime:
-    """Ortszeit → Zeitpunkt. Ohne Uhrzeit gilt 00:00 Ortszeit (nur zum Sortieren)."""
-    return datetime.combine(day, clock or time(0, 0), tzinfo=zone(name))
+def to_instant(day: date, clock: time | None, name: str | None, fold: int = 0) -> datetime:
+    """Ortszeit → Zeitpunkt. Ohne Uhrzeit gilt 00:00 Ortszeit (nur zum Sortieren). `fold=1` wählt bei einer doppelten
+    Ortszeit (Ende der Sommerzeit) das zweite Vorkommen (docs/travel/TRAVEL_FLIGHT_TIMEZONE_RULES.md § 3)."""
+    return datetime.combine(day, clock or time(0, 0), tzinfo=zone(name)).replace(fold=1 if fold else 0)
+
+
+def classify(day: date, clock: time | None, name: str | None) -> str:
+    """„ok“, „gap“ (gibt es nicht – Uhr springt vor) oder „ambiguous“ (gibt es zweimal – Uhr springt zurück)."""
+    if clock is None:
+        return 'ok'
+    first, second = to_instant(day, clock, name, 0), to_instant(day, clock, name, 1)
+    if first.utcoffset() == second.utcoffset():
+        return 'ok'
+    naive = datetime.combine(day, clock)
+    back = first.astimezone(timezone.utc).astimezone(zone(name)).replace(tzinfo=None)
+    return 'ambiguous' if back == naive else 'gap'
+
+
+def offset_label(instant: datetime) -> str:
+    """„UTC+02:00“ – zum Unterscheiden der beiden Vorkommen einer doppelten Ortszeit."""
+    minutes = int(instant.utcoffset().total_seconds() // 60)
+    sign = '+' if minutes >= 0 else '−'
+    return f'UTC{sign}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d}'
 
 
 def local_parts(instant: datetime | None, name: str | None) -> tuple[str, str] | None:

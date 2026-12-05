@@ -77,7 +77,7 @@ def due_reminders(now: datetime) -> list[Reminder]:
     since = now - WINDOW
     out: list[Reminder] = []
 
-    for b in _bookings().filter(kind=TripBooking.Kind.FLIGHT, checkin_opens_at__gt=since, checkin_opens_at__lte=now):
+    for b in _bookings().filter(kind=TripBooking.Kind.FLIGHT, checked_in_at__isnull=True, checkin_opens_at__gt=since, checkin_opens_at__lte=now):
         label = ' '.join(x for x in (b.flight_number, route(b)) if x)
         out.append(Reminder('CHECKIN', f'checkin:{b.pk}:{int(b.checkin_opens_at.timestamp())}', 'Online-Check-in ist offen',
                             f'Flug {label} am {b.starts_at.astimezone(_zone(b.start_tz)).strftime("%d.%m.")} um {_clock(b.starts_at, b.start_tz)}.',

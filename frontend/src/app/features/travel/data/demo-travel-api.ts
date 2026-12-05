@@ -57,11 +57,13 @@ function demoBooking(data: Partial<TripBooking> & Pick<TripBooking, 'id' | 'trip
 function withInstants(b: TripBooking): TripBooking {
   const zone = b.start_tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const endZone = b.end_tz || zone;
-  return {
-    ...b,
-    starts_at: zonedToIso(b.start_date, b.start_time, zone),
-    ends_at: b.end_date ? zonedToIso(b.end_date, b.end_time, endZone) : null,
-  };
+  const starts_at = zonedToIso(b.start_date, b.start_time, zone, !!b.start_fold);
+  const ends_at = b.end_date ? zonedToIso(b.end_date, b.end_time, endZone, !!b.end_fold) : null;
+  const duration = b.start_time && b.end_time && ends_at ? Math.round((Date.parse(ends_at) - Date.parse(starts_at)) / 60_000) : null;
+  const local = (value: string | null | undefined) => (value ? zonedToIso(value.slice(0, 10), value.slice(11, 16), zone) : null);
+  const checkin = b.kind === 'FLIGHT' && b.checkin_opens_local !== undefined
+    ? { checkin_opens_at: local(b.checkin_opens_local), checkin_closes_at: local(b.checkin_closes_local) } : {};
+  return { ...b, starts_at, ends_at, duration_minutes: duration, ...checkin };
 }
 function at(daysOffset: number, hhmm: string): string {
   const d = new Date();
@@ -241,7 +243,16 @@ export class DemoReisenApi {
     demoBooking({ id: 1, trip: 2, kind: 'FLIGHT', title: 'Hinflug', status: 'BOOKED', provider: 'Beispiel-Airline', start_date: dateOnly(SUMMER),
       start_time: '07:10', start_tz: 'Europe/Berlin', end_date: dateOnly(SUMMER), end_time: '08:25', end_tz: 'Europe/Rome', from_place: 'DUS',
       to_place: 'VRN', reference_hint: 'X7••••', has_reference: true, visibility: 'PRIVATE', note: 'Beispieldaten',
-      airline: 'Beispiel-Airline', flight_number: 'XY 1234', terminal: '1', gate: '', cabin: 'ECONOMY', seat: '14C' }),
+      airline: 'Beispiel-Airline', flight_number: 'XY 1234', terminal: '1', gate: '', cabin: 'ECONOMY', seat: '14C',
+      flight_leg: 'OUTBOUND', baggage: '1 × 23 kg, Handgepäck 8 kg',
+      checkin_opens_local: `${dateOnly(SUMMER - 1)}T07:10`, checkin_closes_local: `${dateOnly(SUMMER)}T06:30`, checkin_source: 'AIRLINE' }),
+    // Flight Management (05.12.2026): Rückflug über München – zwei Segmente mit Umstieg, Angaben bewusst unvollständig
+    demoBooking({ id: 5, trip: 2, kind: 'FLIGHT', title: '', status: 'BOOKED', start_date: dateOnly(SUMMER + 7), start_time: '17:05',
+      start_tz: 'Europe/Rome', end_date: dateOnly(SUMMER + 7), end_time: '18:10', end_tz: 'Europe/Berlin', from_place: 'VRN',
+      to_place: 'MUC', airline: 'Beispiel-Airline', flight_number: 'XY 4410', visibility: 'PRIVATE', flight_leg: 'RETURN' }),
+    demoBooking({ id: 6, trip: 2, kind: 'FLIGHT', title: '', status: 'PLANNED', start_date: dateOnly(SUMMER + 7), start_time: '19:20',
+      start_tz: 'Europe/Berlin', end_date: dateOnly(SUMMER + 7), end_time: '20:25', end_tz: 'Europe/Berlin', from_place: 'MUC',
+      to_place: 'DUS', airline: 'Beispiel-Airline', flight_number: 'XY 2007', visibility: 'PRIVATE', flight_leg: 'RETURN' }),
     demoBooking({ id: 3, trip: 4, kind: 'FLIGHT', title: '', status: 'CONFIRMED', start_date: dateOnly(-60), start_time: '09:40',
       start_tz: 'Europe/Berlin', end_date: dateOnly(-60), end_time: '11:55', end_tz: 'Europe/Lisbon', from_place: 'DUS', to_place: 'LIS',
       airline: 'Beispiel-Airline', flight_number: 'XY 2210', cabin: 'ECONOMY', visibility: 'PRIVATE' }),
@@ -554,7 +565,18 @@ export class DemoReisenApi {
       .map((b) => ({ ...b, from_idea: this.bookingOrigin.has(b.id) })));
   }
   saveBooking(input: Partial<Omit<TripBooking, 'id'>>, id?: number): Observable<TripBooking> {
-    const { reference, ...data } = input;
+    const { reference, checked_in, ...data } = input;
+    const previous = id ? this.bookingList.find((b) => b.id === id) : undefined;
+    // Wie das Backend: „Eingecheckt“ setzt den Zeitpunkt, Quelle der Frist nie geraten, Flugfelder nur bei Flügen
+    if (checked_in !== undefined) data.checked_in_at = checked_in ? (previous?.checked_in_at ?? new Date().toISOString()) : null;
+    const kind = data.kind ?? previous?.kind;
+    if (kind === 'FLIGHT') {
+      const opens = 'checkin_opens_local' in data ? data.checkin_opens_local : previous?.checkin_opens_local;
+      const closes = 'checkin_closes_local' in data ? data.checkin_closes_local : previous?.checkin_closes_local;
+      data.checkin_source = opens || closes ? (data.checkin_source || previous?.checkin_source || 'OWN') : '';
+    } else if (kind) {
+      Object.assign(data, { flight_leg: '', baggage: '', checkin_source: '', checked_in_at: null });
+    }
     const ref = reference === undefined ? {} : { reference_hint: reference.trim() ? maskedPnr(reference.trim()) : '', has_reference: !!reference.trim() };
     if (id) {
       const index = this.bookingList.findIndex((b) => b.id === id);
@@ -578,7 +600,7 @@ export class DemoReisenApi {
     const found = this.bookingList.filter((b) => {
       if (b.trip !== query.trip || b.kind !== query.kind || b.start_date !== query.start_date) return false;
       if (b.status === 'CANCELLED' || b.id === query.exclude) return false;
-      if (query.kind === 'FLIGHT' && query.flight_number) return norm(b.flight_number) === norm(query.flight_number);
+      if (query.kind === 'FLIGHT' && query.flight_number) return normFlight(b.flight_number) === normFlight(query.flight_number);
       if (title) return b.title.toLowerCase() === title || (b.provider ?? '').toLowerCase() === title;
       return true;
     });
@@ -602,7 +624,7 @@ export class DemoReisenApi {
       .filter((b) => b.kind === 'FLIGHT' && (archive ? (b.end_date ?? b.start_date) < today : (b.end_date ?? b.start_date) >= today))
       .sort((a, b) => (archive ? b.starts_at.localeCompare(a.starts_at) : a.starts_at.localeCompare(b.starts_at)))
       .map((b) => ({ ...b, trip_title: this.tripList.find((t) => t.id === b.trip)?.title ?? '',
-        boarding_passes: this.boardingList.filter((p) => demoMatches(p, b)).map((p) => p.id) }));
+        boarding_passes: this.boardingList.filter((p) => demoMatch(p, this.bookingList)?.id === b.id).map((p) => p.id) }));
     return of(rows);
   }
   airport(code: string): Observable<Airport> {
@@ -618,7 +640,7 @@ export class DemoReisenApi {
     return of(this.boardingList.map((p) => this.withMatch(p)));
   }
   private withMatch(p: BoardingPass): BoardingPass {
-    const booking = this.bookingList.find((b) => demoMatches(p, b));
+    const booking = demoMatch(p, this.bookingList);
     return { ...p, booking: booking?.id ?? null, trip_title: this.tripList.find((t) => t.id === p.trip)?.title ?? '' };
   }
 
@@ -1029,7 +1051,8 @@ export class DemoReisenApi {
     };
     this.boardingList.push(pass);
     const out = this.withMatch(pass);
-    if (!out.booking && pass.from_code && pass.to_code && pass.flight_date) {
+    if (!out.booking && demoCandidates(pass, this.bookingList).length > 1) out.ambiguous = true;
+    if (!out.booking && !out.ambiguous && pass.from_code && pass.to_code && pass.flight_date) {
       out.suggestion = { kind: 'FLIGHT', from_place: pass.from_code, to_place: pass.to_code, start_date: pass.flight_date,
         airline: pass.airline_name, flight_number: pass.flight_number, seat: pass.seat, status: 'BOOKED' };
     }
@@ -1057,13 +1080,26 @@ function demoBoardingPass(trip: number, flightDate: string | null): BoardingPass
   };
 }
 
-/** Wie backend reisen/boarding_match.py: gleiche Reise, Flugtag und Strecke oder Flugnummer. */
+const normFlight = (v?: string) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z0-9]{2})0+/, '$1');
+
+/** Wie backend reisen/boarding_match.py: gleiche Reise und Flugtag, dann gleiche Flugnummer oder – nur wenn eine Seite
+ * keine hat – gleiche Strecke. Verschiedene Flugnummern passen nie. */
 function demoMatches(p: BoardingPass, b: TripBooking): boolean {
-  if (p.trip !== b.trip || b.kind !== 'FLIGHT') return false;
+  if (p.trip !== b.trip || b.kind !== 'FLIGHT' || b.status === 'CANCELLED') return false;
   if (p.flight_date && p.flight_date !== b.start_date) return false;
-  const norm = (v?: string) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z0-9]{2})0+/, '$1');
-  if (p.flight_number && b.flight_number && norm(p.flight_number) === norm(b.flight_number)) return true;
-  return !!p.from_code && !!p.to_code && norm(p.from_code) === norm(b.from_place) && norm(p.to_code) === norm(b.to_place);
+  if (p.flight_number && b.flight_number) return normFlight(p.flight_number) === normFlight(b.flight_number);
+  return !!p.from_code && !!p.to_code && normFlight(p.from_code) === normFlight(b.from_place) && normFlight(p.to_code) === normFlight(b.to_place);
+}
+/** Die passenden Flüge; Treffer über die Flugnummer gehen vor. */
+function demoCandidates(p: BoardingPass, bookings: TripBooking[]): TripBooking[] {
+  const found = bookings.filter((b) => demoMatches(p, b));
+  const byNumber = found.filter((b) => !!p.flight_number && !!b.flight_number);
+  return byNumber.length ? byNumber : found;
+}
+/** Genau ein Flug – sonst keiner. */
+function demoMatch(p: BoardingPass, bookings: TripBooking[]): TripBooking | null {
+  const found = demoCandidates(p, bookings);
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Kleine Flughafenliste nur für die Demo (die echte App nutzt die lokale Liste im Backend, airportsdata). */

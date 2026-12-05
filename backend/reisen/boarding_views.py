@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from core.throttling import LocalCacheThrottle
 from reisen import boarding
 from reisen.models import BoardingPass
-from reisen.boarding_match import match_for
+from reisen.boarding_match import candidates, match_for
 from reisen.access import MAX_ID, trips_visible_to
 
 
@@ -127,11 +127,14 @@ class BoardingPassListView(_View):
             boarding_time=data.boarding_time[:20], departure_time=data.departure_time[:20], gate=data.gate[:10],
             seat=data.seat[:6], group=data.group[:10], sequence=data.sequence[:6],
         )
-        booking = match_for(bp, _visible_flights(request.user, {trip.pk}))
+        flights = _visible_flights(request.user, {trip.pk})
+        booking = match_for(bp, flights)
         body = present(bp, booking)
+        if booking is None and len(candidates(bp, flights)) > 1:
+            body['ambiguous'] = True  # mehrere Flüge passen – nichts zuordnen, keinen weiteren Flug vorschlagen
         # Kein passender Flug: Vorschlag aus dem Code (deterministisch, keine KI) – gespeichert wird er erst, wenn die
         # Person ihn in der Oberfläche übernimmt (ganz normale Buchung über bookings/).
-        if booking is None and bp.from_code and bp.to_code and bp.flight_date:
+        if booking is None and not body.get('ambiguous') and bp.from_code and bp.to_code and bp.flight_date:
             body['suggestion'] = {
                 'kind': 'FLIGHT', 'from_place': bp.from_code, 'to_place': bp.to_code, 'start_date': bp.flight_date.isoformat(),
                 'airline': bp.airline_name, 'flight_number': bp.flight_number, 'seat': bp.seat, 'status': 'BOOKED',

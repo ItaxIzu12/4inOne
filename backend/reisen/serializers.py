@@ -427,6 +427,9 @@ class TripBookingSerializer(TripScopedSerializer):
     trip_title = serializers.CharField(source='trip.title', read_only=True)
     mine = serializers.SerializerMethodField()
     from_idea = serializers.SerializerMethodField()  # Herkunft aus Entdecken, siehe TripEventSerializer
+    # Flight Management (05.12.2026): „Eingecheckt“ als Schalter; den Zeitpunkt setzt das Backend
+    checked_in = serializers.BooleanField(write_only=True, required=False)
+    duration_minutes = serializers.SerializerMethodField()
 
     class Meta:
         model = TripBooking
@@ -437,8 +440,18 @@ class TripBookingSerializer(TripScopedSerializer):
             'visibility', 'mine', 'created_at', 'updated_at', 'airline', 'flight_number', 'terminal', 'gate', 'cabin', 'seat',
             'checkin_opens_at', 'checkin_closes_at', 'checkin_opens_local', 'checkin_closes_local', 'trip_title',
             'stay_type', 'contact_phone', 'contact_email', 'from_idea',
+            'flight_leg', 'baggage', 'checkin_source', 'checked_in', 'checked_in_at', 'start_fold', 'end_fold', 'duration_minutes',
         ]
-        read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'updated_at', 'checkin_opens_at', 'checkin_closes_at']
+        read_only_fields = [
+            'id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'updated_at', 'checkin_opens_at', 'checkin_closes_at',
+            'checked_in_at',
+        ]
+
+    def get_duration_minutes(self, obj) -> int | None:
+        # Dauer aus den beiden Zeitpunkten (Zonen und Sommerzeit stecken schon darin) – nur mit beiden Uhrzeiten
+        if not (obj.start_time and obj.end_time and obj.ends_at and obj.starts_at):
+            return None
+        return int((obj.ends_at - obj.starts_at).total_seconds() // 60)
 
     def get_from_idea(self, obj) -> bool:
         return obj.source_idea_id is not None
@@ -461,7 +474,31 @@ class TripBookingSerializer(TripScopedSerializer):
             local = _dt.strptime(value, '%Y-%m-%dT%H:%M')
         except ValueError:
             raise serializers.ValidationError({field: 'Bitte Datum und Uhrzeit angeben.'})
+        if timezones.classify(local.date(), local.time(), zone) == 'gap':
+            raise serializers.ValidationError({field: 'Diese Uhrzeit gibt es wegen der Zeitumstellung nicht. Bitte prüfe sie.'})
         return timezones.to_instant(local.date(), local.time(), zone)
+
+    def _fold(self, prefix: str, day, clock, zone: str) -> bool:
+        """Zeitumstellung (docs/travel/TRAVEL_FLIGHT_TIMEZONE_RULES.md § 3): eine Ortszeit, die es nicht gibt, wird
+        abgelehnt; eine doppelte braucht die ausdrückliche Wahl (`<prefix>_fold`) – nichts wird still geraten."""
+        kind = timezones.classify(day, clock, zone)
+        field = f'{prefix}_time'
+        when = f'am {day.strftime("%d.%m.%Y")} um {clock.strftime("%H:%M")} ({zone or "Zone der Reise"})' if clock else ''
+        if kind == 'gap':
+            raise serializers.ValidationError({field: f'Diese Ortszeit gibt es nicht: {when} wird die Uhr vorgestellt. Bitte prüfe die Uhrzeit.'})
+        if kind == 'ok':
+            return False
+        if f'{prefix}_fold' in getattr(self, 'initial_data', {}):
+            return bool(self.validated_fold.get(prefix))
+        inst = self.instance
+        if inst is not None and (getattr(inst, f'{prefix}_date'), getattr(inst, f'{prefix}_time'), getattr(inst, f'{prefix}_tz')) == (day, clock, zone):
+            return getattr(inst, f'{prefix}_fold')
+        first = timezones.offset_label(timezones.to_instant(day, clock, zone, 0))
+        second = timezones.offset_label(timezones.to_instant(day, clock, zone, 1))
+        raise serializers.ValidationError({
+            field: f'Diese Ortszeit gibt es zweimal: {when} wird die Uhr zurückgestellt. Bitte wähle, ob {first} oder {second} gemeint ist.',
+            f'{prefix}_fold': 'required',
+        })
 
     def get_has_reference(self, obj) -> bool:
         return bool(obj.reference_ciphertext)
@@ -512,20 +549,35 @@ class TripBookingSerializer(TripScopedSerializer):
         start_tz = current('start_tz') or (trip.timezone if trip else '')
         end_tz = current('end_tz') or start_tz
         attrs['start_tz'], attrs['end_tz'] = start_tz, end_tz if end_date else ''
-        attrs['starts_at'] = timezones.to_instant(start_date, current('start_time'), start_tz)
+        self.validated_fold = {'start': attrs.pop('start_fold', False), 'end': attrs.pop('end_fold', False)}
+        attrs['start_fold'] = self._fold('start', start_date, current('start_time'), start_tz)
+        attrs['starts_at'] = timezones.to_instant(start_date, current('start_time'), start_tz, attrs['start_fold'])
         if end_date:
-            starts, ends = attrs['starts_at'], timezones.to_instant(end_date, current('end_time'), end_tz)
+            attrs['end_fold'] = self._fold('end', end_date, current('end_time'), end_tz)
+            starts, ends = attrs['starts_at'], timezones.to_instant(end_date, current('end_time'), end_tz, attrs['end_fold'])
             if ends < starts and current('end_time') and current('start_time'):
-                raise serializers.ValidationError({'end_time': 'Das Ende liegt vor dem Beginn.'})
+                label = 'Die Ankunft liegt vor dem Abflug' if kind == TripBooking.Kind.FLIGHT else 'Das Ende liegt vor dem Beginn'
+                raise serializers.ValidationError({'end_time': f'{label} – bitte Datum, Uhrzeit und Zeitzone prüfen.'})
             attrs['ends_at'] = ends
         else:
-            attrs['ends_at'] = None
+            attrs['ends_at'], attrs['end_fold'] = None, False
         for field in ('checkin_opens', 'checkin_closes'):
             if f'{field}_local' in attrs:
                 attrs[f'{field}_at'] = self._local(attrs.pop(f'{field}_local'), start_tz, f'{field}_local')
         opens, closes = current('checkin_opens_at'), current('checkin_closes_at')
         if opens and closes and closes < opens:
             raise serializers.ValidationError({'checkin_closes_local': 'Der Check-in schließt nicht, bevor er öffnet.'})
+        if kind == TripBooking.Kind.FLIGHT:
+            if closes and closes > attrs['starts_at']:
+                raise serializers.ValidationError({'checkin_closes_local': 'Der Check-in schließt spätestens beim Abflug.'})
+            # Herkunft der Frist: ohne Frist leer, mit Frist ohne Angabe „eigene Erinnerung“ (nie „laut Airline“ geraten)
+            attrs['checkin_source'] = (current('checkin_source') or TripBooking.CheckinSource.OWN) if (opens or closes) else ''
+            if 'checked_in' in attrs:
+                done = attrs.pop('checked_in')
+                attrs['checked_in_at'] = (getattr(self.instance, 'checked_in_at', None) or timezone.now()) if done else None
+        else:
+            attrs.pop('checked_in', None)
+            attrs.update(flight_leg='', baggage='', checkin_source='', checked_in_at=None)
         request = self.context.get('request')
         others = self.instance is not None and request is not None and self.instance.created_by_id != request.user.id
         if others and ('reference' in attrs or ('visibility' in attrs and attrs['visibility'] != self.instance.visibility)):

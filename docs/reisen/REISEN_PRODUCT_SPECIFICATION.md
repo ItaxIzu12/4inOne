@@ -222,20 +222,27 @@ Ein gemeinsames Konzept **Buchung** mit Art und artspezifischen Angaben:
   gezeigt.
 - Terminal, Gate (meist „folgt“), Reiseklasse (Economy · Premium Economy · Business · First), Sitzplatz, Passagiere
   (Teilnehmende dieser Reise), Buchungsnummer (verschlüsselt), Buchungsstatus.
-- Check-in: „öffnet am“ und „schließt um“, von der Person eingetragen. Ohne Eintrag erscheint „Frist nicht hinterlegt“
-  mit dem Hinweis „Meist 24–48 Stunden vor Abflug – bitte bei der Airline prüfen“. Lumiknot errechnet daraus **keine**
-  Frist.
+- Check-in: „öffnet am“ und „schließt um“, von der Person eingetragen, mit Quelle („laut Airline“ / „eigene
+  Erinnerung“). Ohne Eintrag erscheint „Keine Check-in-Frist hinterlegt“ – ohne pauschale Stundenangabe (seit
+  05.12.2026; Fristen hängen von Airline und Tarif ab). Lumiknot errechnet **keine** Frist. „Als eingecheckt markieren“
+  setzt die Person selbst.
+- Seit 05.12.2026 (Flight Management, `docs/travel/TRAVEL_FLIGHT_SYSTEM.md`): Abschnitt (Hinflug/Rückflug), Gepäck,
+  Anschlussflüge als abgeleitete Verbindungen mit Umstiegszeit, Dauer aus den Zeitpunkten, Ortszeiten an Tagen der
+  Zeitumstellung mit Pflichtwahl (`TRAVEL_FLIGHT_TIMEZONE_RULES.md`), Bordkarte nur bei eindeutigem Flug.
 
 **Flugkarte (Darstellung, inspiriert von Flighty, eigene Gestaltung):**
 
 ```
-HINFLUG · LH 716 · Lufthansa                    Gebucht
-FRA  ───────✈───────  HND
-Frankfurt              Tokio Haneda
-Mo., 11. Aug. 13:25 (MESZ)  →  Di., 12. Aug. 08:10 (JST, +1)
-Terminal 1 · Gate folgt · Sitz 34K · Economy
-Check-in öffnet So., 10. Aug. 13:25          [Bordkarte]
+LH 716 · Lufthansa                    Hinflug  Gebucht  Nur ich
+FRA                 12 Std. 25 Min.                HND
+13:25 MESZ     ┄┄┄┄┄┄┄┄✈┄┄┄┄┄┄┄┄          08:50 JST
+Mo., 11. Aug.           +1 Tag            Di., 12. Aug.
+Terminal 1 · Sitz 34K · Economy · Gepäck 1 × 23 kg      (nur vorhandene Angaben)
+[Check-in öffnet So., 10. Aug. · 13:25 MESZ · laut Airline   Als eingecheckt markieren]
+Selbst eingetragen · kein Live-Status                    [Bordkarte]
 ```
+
+Gestaltung verbindlich in `docs/travel/TRAVEL_FLIGHT_UX.md`.
 
 **Bordkarten (vorhanden, erweitert):**
 
@@ -338,7 +345,8 @@ Persönliche Ideensammlung, **kein Katalog**:
 Situationen:
 
 - **Flughafen:** Bordkarte in höchstens zwei Tipps aus jeder Reiseansicht und aus der Übersicht. Vollbild, Helligkeit,
-  Bildschirm bleibt an, offline. Flugkarte mit Terminal, Gate („folgt“) und Sitz.
+  Bildschirm bleibt an, offline. Flugkarte mit Terminal, Gate und Sitz, soweit eingetragen (seit 05.12.2026 kein
+  „folgt“ mehr).
 - **Hotel:** Unterkunftskarte mit Adresse (kopieren, in Karten-App öffnen über einen normalen Link, nur auf Tippen),
   Check-out-Zeit und Buchungsnummer (auf Tippen).
 - **Unterwegs:** „Heute“ mit Zeitachse, nächster Transport, offline lesbar.

@@ -1,10 +1,12 @@
-// Flugkarte (Reisen V2 Stufe 3): typografisch, Strecke groß, ruhige Linie mit Flugzeug-Symbol (kein 3D, keine Illustration).
+// Flugkarte (Flight Management 05.12.2026, docs/travel/TRAVEL_FLIGHT_UX.md § 3): typografisch wie eine Anzeigetafel –
+// Codes groß, Zeiten tabellarisch, eine ruhige gestrichelte Linie mit Flugzeug-Symbol. Kein 3D, keine Illustration,
+// keine Verläufe. Nur globale Tokens.
 :host {
   display: block;
 }
 .flight {
   display: grid;
-  gap: 10px;
+  gap: 14px;
   padding: 18px 20px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
@@ -12,8 +14,10 @@
   box-shadow: var(--travel-card-shadow, none);
 }
 .flight.is-cancelled .flight__route {
+  opacity: 0.6;
+}
+.flight.is-cancelled .flight__code {
   text-decoration: line-through;
-  opacity: 0.7;
 }
 .flight__trip {
   display: flex;
@@ -23,7 +27,8 @@
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
-.flight__trip app-icon {
+.flight__trip app-icon,
+.flight__private app-icon {
   width: 14px;
   height: 14px;
 }
@@ -31,14 +36,32 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 10px;
 }
-.flight__label {
-  color: var(--text-secondary);
-  font-size: var(--fs-caption);
+.flight__carrier {
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.flight__carrier-sub {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.flight__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.flight__leg {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+  font-weight: 600;
 }
 .flight__private {
   display: inline-flex;
@@ -47,17 +70,23 @@
   color: var(--text-secondary);
   font-size: var(--fs-caption);
 }
-.flight__private app-icon {
-  width: 14px;
-  height: 14px;
-}
+
+// Strecke: Abflug | Dauer + Linie | Ankunft
 .flight__route {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, auto) minmax(64px, 1fr) minmax(0, auto);
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
-.flight__route b {
+.flight__end {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.flight__end--to {
+  text-align: right;
+}
+.flight__code {
   color: var(--text-primary);
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 6vw, 2.25rem);
@@ -65,10 +94,50 @@
   letter-spacing: 0.02em;
   line-height: 1;
 }
+.flight__time {
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.flight__time small {
+  margin-left: 4px;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+}
+.flight__time.is-open {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  font-style: italic;
+}
+.flight__day {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.flight__path {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.flight__duration,
+.flight__shift {
+  min-height: 1.2em;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
+.flight__shift {
+  color: var(--text-primary);
+  font-weight: 600;
+}
 .flight__line {
   position: relative;
   display: grid;
   place-items: center;
+  width: 100%;
   height: 24px;
   color: var(--text-link);
 }
@@ -86,17 +155,14 @@
   background: var(--surface-card);
   box-sizing: content-box;
 }
-.flight__when {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--fs-secondary);
-}
+
+// Angaben: nur vorhandene
 .flight__facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: 8px 22px;
   margin: 0;
-  padding: 10px 0 0;
+  padding: 12px 0 0;
   border-top: 1px solid var(--border-subtle);
 }
 .flight__facts div {
@@ -112,11 +178,67 @@
   color: var(--text-primary);
   font-weight: 600;
 }
-.flight__facts dd.is-missing {
-  color: var(--text-secondary);
-  font-weight: 400;
-  font-style: italic;
+
+// Check-in-Leiste
+.flight__checkin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-pressed);
 }
+.flight__checkin > app-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-secondary);
+}
+.flight__checkin p {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 2px;
+  margin: 0;
+  font-size: var(--fs-meta);
+}
+.flight__checkin b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.flight__checkin span {
+  color: var(--text-secondary);
+}
+.flight__checkin[data-state='open'] > app-icon,
+.flight__checkin[data-state='done'] > app-icon,
+.flight__checkin[data-state='done'] b {
+  color: var(--success);
+}
+.flight__checkin[data-state='none'] b {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.flight__checkin-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-button);
+  font-weight: 600;
+  cursor: pointer;
+}
+.flight__checkin-btn:hover {
+  background: var(--surface-hover);
+}
+.flight__checkin-btn.is-quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--text-secondary);
+}
+
 .flight__foot {
   display: flex;
   flex-wrap: wrap;
@@ -124,30 +246,14 @@
   justify-content: space-between;
   gap: 10px;
 }
-.flight__checkin {
-  display: flex;
-  flex: 1 1 220px;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--fs-meta);
-}
-.flight__checkin.is-open {
-  color: var(--success);
-  font-weight: 600;
-}
-.flight__checkin.is-missing {
+.flight__source {
   color: var(--text-secondary);
-}
-.flight__checkin app-icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
+  font-size: var(--fs-caption);
 }
 .flight__actions {
   display: flex;
   gap: 8px;
+  margin-left: auto;
 }
 .flight__pass {
   display: inline-flex;
@@ -167,7 +273,8 @@
 .flight__pass:hover {
   background: var(--travel-fill-hover);
 }
-.flight__pass app-icon {
+.flight__pass app-icon,
+.flight__edit app-icon {
   width: 18px;
   height: 18px;
 }
@@ -185,7 +292,19 @@
 .flight__edit:hover {
   background: var(--surface-hover);
 }
-.flight__edit app-icon {
-  width: 18px;
-  height: 18px;
+
+@media (max-width: 420px) {
+  .flight {
+    padding: 16px;
+  }
+  .flight__route {
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flight__checkin-btn,
+  .flight__edit,
+  .flight__pass {
+    transition: background-color 120ms ease;
+  }
 }
