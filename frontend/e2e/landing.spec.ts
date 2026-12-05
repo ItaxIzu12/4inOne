@@ -131,10 +131,11 @@ test('private links require login; legacy bookmarks retain query and fragment', 
   page,
 }) => {
   await session(page);
+  // Ohne Sitzung: Anmeldung, das Ziel bleibt als ?weiter= erhalten (docs/travel/TRAVEL_ROUTING.md § 5)
   await page.goto('/finanzen');
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL('/login?weiter=%2Ffinanzen');
   await page.goto('/app/finanzen');
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL('/login?weiter=%2Ffinanzen');
   await page.unrouteAll({ behavior: 'wait' });
   await session(page, true);
   await page.goto('/app/finanzen?month=2026-10#budget');

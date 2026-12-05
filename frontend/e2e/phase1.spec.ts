@@ -36,5 +36,5 @@ for (const path of ['/login', '/registrieren']) {
 }
 test('protected dashboard redirects without a session', async ({ page }) => {
   await page.goto('/finanzen');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?weiter=%2Ffinanzen$/);
 });
