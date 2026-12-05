@@ -13,71 +13,160 @@
         <button type="button" class="primary" (click)="load()">Erneut versuchen</button>
       </div>
     } @else {
-      @if (hasShared()) {
-        <app-segmented class="dc-filter" label="Ideen nach Herkunft filtern" [options]="originOptions" [value]="origin()" (valueChange)="origin.set($event)" />
-      }
-      <app-segmented class="dc-filter" label="Ideen filtern" [options]="filterOptions" [value]="filter()" (valueChange)="filter.set($event)" />
+      <!-- Werkzeugleiste wie in Meine Reisen: Suche, Ansicht, Art; darunter Kategorien und Tags (TRAVEL_DISCOVERY_UX.md § 3) -->
+      <div class="toolbar" role="search" aria-label="Ideen finden">
+        <app-search-field label="Ideen durchsuchen" placeholder="Name, Ort, Notiz oder Tag" [value]="query()" (valueChange)="query.set($event)" />
+        <div class="toolbar__row">
+          <app-segmented label="Ansicht" [options]="viewOptions" [value]="view()" (valueChange)="view.set($event)" />
+          <span id="dc-kind-label" class="sr-only">Art</span>
+          <app-select class="toolbar__kind" ariaLabelledby="dc-kind-label" [options]="kindOptions" [value]="kindFilter()" (valueChange)="setKindFilter($event)" />
+        </div>
+        @if (hasShared()) {
+          <app-segmented class="toolbar__origin" label="Ideen nach Herkunft filtern" [options]="originOptions" [value]="origin()" (valueChange)="origin.set($event)" />
+        }
+        <div class="dc-chips" role="group" aria-label="Kategorie">
+          @for (c of categories; track c.value) {
+            @if (c.value !== 'OTHER') {
+              <button type="button" class="dc-chip" [attr.aria-pressed]="category() === c.value" (click)="pickCategory(c.value)">
+                <app-icon [name]="c.icon" aria-hidden="true" />{{ c.label }}
+              </button>
+            }
+          }
+          @for (name of customs(); track name) {
+            <button type="button" class="dc-chip" [attr.aria-pressed]="category() === custom(name)" (click)="pickCategory(custom(name))">
+              <app-icon name="tag" aria-hidden="true" />{{ name }}
+            </button>
+          }
+        </div>
+        @if (tags().length) {
+          <div class="dc-chips dc-chips--tags" role="group" aria-label="Tags">
+            @for (t of tags(); track t) {
+              <button type="button" class="dc-chip dc-chip--tag" [attr.aria-pressed]="tag() === t" (click)="pickTag(t)">#{{ t }}</button>
+            }
+          </div>
+        }
+      </div>
       @if (draftError()) {
         <p class="dc-error" role="alert">{{ draftError() }}</p>
+      }
+      @if (favoriteError()) {
+        <p class="dc-error" role="alert">{{ favoriteError() }}</p>
       }
       @if (adoptNote()) {
         <p class="dc-note" role="status"><app-icon name="check" aria-hidden="true" />{{ adoptNote() }}</p>
       }
-      @if (shown().length) {
-        <ul class="dc-grid">
-          @for (idea of shown(); track idea.id) {
-            <li class="dc-card">
-              <app-travel-media class="dc-card__media" [src]="photos()[idea.id]" [icon]="kindMeta[idea.kind].icon" [label]="idea.place || idea.title" />
-              <div class="dc-card__body">
-                <p class="dc-card__kicker">{{ kindMeta[idea.kind].label }} · {{ categoryLabel(idea) }}</p>
-                <h2 class="dc-card__title">{{ idea.title }}</h2>
-                @if (idea.mine === false) {
-                  <p class="dc-card__owner"><app-icon name="people" aria-hidden="true" />Von {{ idea.owner_name || 'jemandem aus dem Haushalt' }}</p>
-                } @else if (idea.shared_household) {
-                  <p class="dc-card__owner"><app-icon name="people" aria-hidden="true" />Im Haushalt geteilt</p>
-                }
-                @if (idea.place || idea.country) {
-                  <p class="dc-card__meta"><app-icon name="map-pin" aria-hidden="true" />{{ where(idea) }}</p>
-                }
-                @if (idea.season) {
-                  <p class="dc-card__meta"><app-icon name="calendar" aria-hidden="true" />{{ idea.season }}</p>
-                }
-                @if (idea.note) {
-                  <p class="dc-card__note">{{ idea.note }}</p>
-                }
-                @if (idea.url && host(idea.url)) {
-                  <a class="dc-card__link" [href]="idea.url" target="_blank" rel="noopener noreferrer nofollow"><app-icon name="external" aria-hidden="true" />{{ host(idea.url) }}</a>
-                }
-                @if (idea.trip_title) {
-                  <p class="dc-card__trip"><app-icon [name]="idea.trip_is_draft ? 'bulb' : 'travel'" aria-hidden="true" />{{ idea.trip_is_draft ? 'Im Entwurf' : 'In Reise' }} „{{ idea.trip_title }}“</p>
-                }
-                <div class="dc-card__actions">
-                  @if (idea.mine === false) {
-                    <button type="button" class="dc-adopt" [disabled]="copying() === idea.id" (click)="copyIdea(idea)">{{ copying() === idea.id ? 'Wird übernommen …' : 'Zu meinen Ideen' }}</button>
-                  } @else {
-                  @if (idea.kind === 'DESTINATION' || editableTrips().length) {
-                    <button type="button" class="dc-adopt" (click)="adopt(idea)">{{ idea.kind === 'DESTINATION' ? 'Reise daraus planen' : 'In Reise übernehmen' }}</button>
-                  }
-                  @if (idea.kind === 'DESTINATION' && !idea.trip) {
-                    <button type="button" class="dc-adopt dc-adopt--quiet" [disabled]="drafting() === idea.id" (click)="keepAsDraft(idea)">{{ drafting() === idea.id ? 'Wird gemerkt …' : 'Als Entwurf merken' }}</button>
-                  }
-                  <button type="button" class="dc-edit" [attr.aria-label]="idea.title + ' bearbeiten'" (click)="openEditor(idea)"><app-icon name="edit" /></button>
-                  }
-                </div>
-              </div>
-            </li>
-          }
-        </ul>
-      } @else {
+      @if (!ideas().length) {
         <div class="card empty">
           <app-icon name="star" aria-hidden="true" />
-          <p>{{ filter() === 'ALL' ? 'Noch keine Ideen. Merke dir Ziele, Orte oder Links – ohne Datum, ganz für dich.' : 'Hier ist noch nichts.' }}</p>
+          <p>Noch keine Ideen. Merke dir Ziele, Orte oder Links – ohne Datum, ganz für dich.</p>
         </div>
+      } @else if (!shown().length) {
+        <div class="card empty empty--filtered">
+          <app-icon name="search" aria-hidden="true" />
+          <p><b>Keine Idee passt zu deiner Auswahl.</b></p>
+          <p class="muted">Ändere die Suche oder die Filter – oder zeige wieder alle Ideen.</p>
+          <button type="button" class="secondary" (click)="resetFilters()">Filter zurücksetzen</button>
+        </div>
+      } @else {
+        @if (favorites().length) {
+          <section class="dc-section" aria-labelledby="dc-fav-title">
+            <h2 id="dc-fav-title" class="dc-section__title"><app-icon name="heart" aria-hidden="true" />Favoriten</h2>
+            <ul class="dc-grid">
+              @for (idea of favorites(); track idea.id) {
+                <ng-container *ngTemplateOutlet="cardTpl; context: { $implicit: idea }" />
+              }
+            </ul>
+          </section>
+        }
+        <section class="dc-section" aria-labelledby="dc-all-title">
+          <h2 id="dc-all-title" class="dc-section__title" aria-live="polite">
+            @if (filtered()) {
+              {{ shown().length === 1 ? '1 Idee' : shown().length + ' Ideen' }}
+              <button type="button" class="link dc-reset" (click)="resetFilters()">Filter zurücksetzen</button>
+            } @else {
+              {{ favorites().length ? 'Weitere Ideen' : 'Alle Ideen' }}
+            }
+          </h2>
+          @if (others().length) {
+            <ul class="dc-grid">
+              @for (idea of others(); track idea.id) {
+                <ng-container *ngTemplateOutlet="cardTpl; context: { $implicit: idea }" />
+              }
+            </ul>
+          } @else {
+            <p class="muted">Alle Ideen sind Favoriten.</p>
+          }
+        </section>
       }
     }
     <app-mobile-action label="Idee hinzufügen" (pressed)="openEditor()" />
   </main></app-shell
 >
+
+<ng-template #cardTpl let-raw>
+  @let idea = asIdea(raw);
+  <li class="dc-card">
+    <div class="dc-card__top">
+      <app-travel-media class="dc-card__media" [src]="photos()[idea.id]" [icon]="kindMeta[idea.kind].icon" [label]="idea.place || idea.title" />
+      @if (idea.mine !== false) {
+        <button type="button" class="dc-fav" [attr.aria-pressed]="!!idea.favorite"
+          [attr.aria-label]="idea.title + (idea.favorite ? ' aus den Favoriten nehmen' : ' als Favorit merken')" (click)="toggleFavorite(idea)">
+          <app-icon name="heart" aria-hidden="true" />
+        </button>
+      }
+    </div>
+    <div class="dc-card__body">
+      <p class="dc-card__kicker">{{ kindMeta[idea.kind].label }} · {{ categoryLabel(idea) }}</p>
+      <h3 class="dc-card__title">{{ idea.title }}</h3>
+      @if (idea.mine === false) {
+        <p class="dc-card__owner"><app-icon name="people" aria-hidden="true" />Von {{ idea.owner_name || 'jemandem aus dem Haushalt' }}</p>
+      } @else if (idea.shared_household) {
+        <p class="dc-card__owner"><app-icon name="people" aria-hidden="true" />Im Haushalt geteilt</p>
+      }
+      @if (idea.place || idea.country) {
+        <p class="dc-card__meta"><app-icon name="map-pin" aria-hidden="true" />{{ where(idea) }}</p>
+      }
+      @if (idea.season) {
+        <p class="dc-card__meta"><app-icon name="calendar" aria-hidden="true" />{{ idea.season }}</p>
+      }
+      @if (idea.note) {
+        <p class="dc-card__note">{{ idea.note }}</p>
+      }
+      @if (href(idea.url); as link) {
+        <a class="dc-card__link" [href]="link" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">
+          <app-icon name="external" aria-hidden="true" />{{ host(idea.url) }}<span class="sr-only"> (öffnet eine fremde Seite)</span>
+        </a>
+      }
+      @if (idea.tags?.length) {
+        <ul class="dc-card__tags" aria-label="Tags">
+          @for (t of idea.tags; track t) {
+            <li>#{{ t }}</li>
+          }
+        </ul>
+      }
+      @for (o of origins(idea); track o.text) {
+        <a class="dc-card__trip" [routerLink]="o.link" [queryParams]="o.params">
+          <app-icon [name]="o.draft ? 'bulb' : 'travel'" aria-hidden="true" />{{ o.text }}
+        </a>
+      }
+      <div class="dc-card__actions">
+        @if (idea.mine === false) {
+          <button type="button" class="dc-adopt" [disabled]="copying() === idea.id" (click)="copyIdea(idea)">{{ copying() === idea.id ? 'Wird übernommen …' : 'Zu meinen Ideen' }}</button>
+        } @else {
+          @if (idea.kind === 'DESTINATION' && idea.trip && !idea.trip_is_draft) {
+            <a class="dc-adopt" [routerLink]="[base()]" [queryParams]="{ trip: idea.trip }">Reise öffnen</a>
+          } @else if (idea.kind === 'DESTINATION' || editableTrips().length) {
+            <button type="button" class="dc-adopt" (click)="adopt(idea)">{{ idea.kind === 'DESTINATION' ? 'Reise daraus planen' : 'In Reise übernehmen' }}</button>
+          }
+          @if (idea.kind === 'DESTINATION' && !idea.trip) {
+            <button type="button" class="dc-adopt dc-adopt--quiet" [disabled]="drafting() === idea.id" (click)="keepAsDraft(idea)">{{ drafting() === idea.id ? 'Wird gemerkt …' : 'Als Entwurf merken' }}</button>
+          }
+          <button type="button" class="dc-edit" [attr.aria-label]="idea.title + ' bearbeiten'" (click)="openEditor(idea)"><app-icon name="edit" /></button>
+        }
+      </div>
+    </div>
+  </li>
+</ng-template>
 
 <app-modal-form
   icon="star"
@@ -116,24 +205,31 @@
     <span class="baggage-field__label" id="idea-cat-label">Kategorie</span>
     <div class="category-chips" role="group" aria-labelledby="idea-cat-label">
       @for (c of categories; track c.value) {
-        <button type="button" class="category-chip" style="--c: var(--travel-accent)" [attr.aria-pressed]="category() === c.value" (click)="category.set(c.value)">
+        <button type="button" class="category-chip" style="--c: var(--travel-accent)" [attr.aria-pressed]="editCategory() === c.value" (click)="editCategory.set(c.value)">
           <app-icon [name]="c.icon" aria-hidden="true" />{{ c.label }}
         </button>
       }
     </div>
   </div>
-  <app-field label="Eigene Kategorie" [optional]="true" hint="z. B. Kulinarik – ersetzt die Kategorie in der Anzeige">
+  <app-field label="Eigene Kategorie" [optional]="true" hint="z. B. Wassersport – ersetzt die Kategorie in der Anzeige und wird ein eigener Filter">
     <input id="idea-custom" formControlName="custom_category" maxlength="40" />
   </app-field>
   <app-field label="Wann passt es?" [optional]="true" hint="z. B. April bis Juni, Winter">
     <input id="idea-season" formControlName="season" maxlength="60" />
   </app-field>
-  <app-field label="Link" [optional]="true" hint="Wird nur gespeichert – Lumiknot ruft die Seite nicht ab.">
+  <app-field label="Link" [optional]="true" hint="Nur http:// oder https:// – Lumiknot speichert die Adresse, ruft die Seite aber nie ab.">
     <input id="idea-url" formControlName="url" maxlength="500" inputmode="url" placeholder="https://" />
   </app-field>
   <app-field label="Notiz" [optional]="true">
     <textarea id="idea-note" formControlName="note" maxlength="2000" rows="3"></textarea>
   </app-field>
+  <app-field label="Tags" [optional]="true" hint="Mit Komma trennen, z. B. Wandern, Frühling – höchstens 8">
+    <input id="idea-tags" formControlName="tags" maxlength="300" autocomplete="off" />
+  </app-field>
+  <label class="check-row">
+    <input type="checkbox" formControlName="favorite" />
+    <span>Als Favorit merken<small>Favoriten stehen oben und haben eine eigene Ansicht. Nur du siehst sie.</small></span>
+  </label>
   <div class="dc-photo">
     <span class="baggage-field__label">Eigenes Foto <span class="muted">(optional)</span></span>
     @if (photoFile(); as f) {
@@ -166,14 +262,21 @@
   [open]="!!adopting()"
   [saving]="adoptSaving()"
   [error]="adoptError()"
-  submitLabel="Übernehmen"
+  [submitLabel]="adoptConflict() ? 'Trotzdem übernehmen' : 'Übernehmen'"
   (submitted)="confirmAdopt()"
   (closed)="adopting.set(null)"
 >
   @if (adopting(); as idea) {
     <p class="dc-adopt-intro">
-      „{{ idea.title }}“ wird {{ adoptKind() === 'stay' ? 'als geplante Unterkunft (noch nicht gebucht) unter Buchungen' : 'als Programmpunkt im Ablauf' }} eingetragen. Die Idee bleibt erhalten.
+      „{{ idea.title }}“ wird {{ adoptKind() === 'stay' ? 'als geplante Unterkunft (noch nicht gebucht) unter Buchungen' : 'als Programmpunkt im Ablauf' }} eingetragen. Die Idee bleibt erhalten,
+      der Eintrag zeigt „aus Entdecken“. Gebucht wird nichts.
     </p>
+  }
+  @if (conflictText()) {
+    <div class="dc-conflict" role="alert">
+      <app-icon name="info" aria-hidden="true" />
+      <p><b>{{ conflictText() }}</b> Willst du sie trotzdem noch einmal übernehmen?</p>
+    </div>
   }
   <app-field label="Reise">
     <app-select [options]="tripOptions()" [value]="adoptForm.controls.trip.value" (valueChange)="adoptTripChanged($event)" inputId="adopt-trip" />
@@ -183,7 +286,7 @@
       <app-field label="Tag">
         <app-date-picker mode="date" formControlName="date" />
       </app-field>
-      <app-field label="Uhrzeit">
+      <app-field label="Uhrzeit" [optional]="true" hint="Ohne Uhrzeit steht der Punkt oben im Tag">
         <app-time-picker formControlName="time" />
       </app-field>
     </div>

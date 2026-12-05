@@ -84,7 +84,7 @@ Manager: `Trip.objects` ohne Entwürfe, `Trip.with_drafts` mit. Index `(owner, s
 | `BoardingPass` | Code verschlüsselt; unveränderlich (nur importieren/löschen, daher kein `updated_at`); `cleanup_expired` löscht kurz nach der Reise |
 | `TravelDocument` | Kategorie, Titel; Datei optional (PDF/Bild), Ausweis/Visum verschlüsselt und immer privat; `trip` optional (`SET_NULL`); 250 MB und 2000 Dokumente je Person |
 | `ChecklistTemplate` | `kind` (Packliste/Vorbereitung), `title`, `items` (1–300 Einträge); höchstens 100 Vorlagen |
-| `TripIdea` | `kind`, `title`, `category`; Foto optional; `trip` optional (`SET_NULL`); Teilen im Haushalt ausdrücklich je Idee; höchstens 1000 Ideen |
+| `TripIdea` | `kind`, `title`, `category` (seit `0026` auch `FOOD`, `ADVENTURE`); Foto optional; `trip` optional (`SET_NULL`); Teilen im Haushalt ausdrücklich je Idee; höchstens 1000 Ideen; `favorite`, `tags` (höchstens 8 × 30 Zeichen, API) – `TRAVEL_DISCOVERY_SYSTEM.md`. Herkunft übernommener Einträge: `TripEvent.source_idea`, `TripBooking.source_idea` (`SET_NULL`, Migration `0026_discovery`) |
 
 ## 6. Dubletten und Idempotenz
 

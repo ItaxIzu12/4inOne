@@ -11,8 +11,106 @@
 .subtitle {
   margin: 4px 0 16px;
 }
-.dc-filter {
-  margin-bottom: 16px;
+// Werkzeugleiste wie in Meine Reisen (TRAVEL_DISCOVERY_UX.md § 3)
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+.toolbar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.toolbar__kind {
+  width: 13.5rem;
+}
+.toolbar__origin {
+  justify-self: start;
+  max-width: 100%;
+}
+// Kategorien und Tags: eine ruhige, waagerecht scrollbare Zeile statt umbrechender Chip-Wand
+.dc-chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dc-chips::-webkit-scrollbar {
+  display: none;
+}
+.dc-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.dc-chip app-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--travel-accent);
+}
+.dc-chip:hover {
+  border-color: var(--border-strong);
+}
+.dc-chip[aria-pressed='true'] {
+  border-color: var(--travel-accent);
+  background: var(--travel-soft);
+  color: var(--text-link-hover, var(--text-link));
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--travel-accent);
+}
+.dc-chip--tag {
+  padding: 0 12px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+// Sammlungen: Favoriten oben, darunter alle übrigen
+.dc-section + .dc-section {
+  margin-top: var(--space-8);
+}
+.dc-section__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-section-heading, 1.125rem);
+}
+.dc-section__title app-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--travel-accent);
+}
+.dc-reset {
+  margin-left: auto;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.empty--filtered {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+}
+.empty--filtered p {
+  margin: 0;
 }
 .dc-note {
   display: flex;
@@ -42,6 +140,38 @@
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   box-shadow: var(--travel-card-shadow, none);
+}
+.dc-card__top {
+  position: relative;
+}
+// Favorit: ruhiger Knopf auf dem Bild; gemerkt = Akzentfarbe mit weicher Fläche (Symbole bleiben Strichzeichnungen)
+.dc-fav {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 150ms ease-out, background-color 150ms ease-out;
+}
+.dc-fav app-icon {
+  width: 20px;
+  height: 20px;
+}
+.dc-fav:hover {
+  color: var(--text-primary);
+}
+.dc-fav[aria-pressed='true'] {
+  border-color: var(--travel-accent);
+  background: var(--travel-soft);
+  color: var(--text-link-hover, var(--text-link));
+  box-shadow: inset 0 0 0 1px var(--travel-accent);
 }
 .dc-card__body {
   display: grid;
@@ -76,7 +206,23 @@
   font-weight: 600;
 }
 .dc-card__trip {
+  min-height: 32px;
   color: var(--text-link);
+  font-weight: 600;
+  text-decoration: none;
+}
+.dc-card__trip:hover {
+  text-decoration: underline;
+}
+.dc-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 .dc-card__meta app-icon,
@@ -124,6 +270,11 @@
   font-weight: 600;
   cursor: pointer;
 }
+a.dc-adopt {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
 .dc-adopt--quiet {
   background: none;
   color: var(--text-primary);
@@ -151,6 +302,28 @@
   margin: 0 0 14px;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
+}
+// Dublette: Hinweis, keine Fehlerfarbe – entschieden wird im Dialog
+.dc-conflict {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-pressed);
+  font-size: var(--fs-meta);
+}
+.dc-conflict app-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--warning);
+}
+.dc-conflict p {
+  margin: 0;
 }
 .field-row {
   display: flex;
@@ -231,6 +404,13 @@ textarea {
   .discover {
     padding-top: 20px;
   }
+  .toolbar__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolbar__kind {
+    width: auto;
+  }
 }
 
 .dc-error {
@@ -238,8 +418,4 @@ textarea {
   color: var(--error);
   font-size: var(--fs-meta);
   font-weight: 600;
-}
-
-.dc-filter + .dc-filter {
-  margin-top: -6px;
 }

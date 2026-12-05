@@ -332,14 +332,19 @@ class TripEventSerializer(TripScopedSerializer):
     starts_local = serializers.DateTimeField(write_only=True, required=False, format=None, input_formats=['%Y-%m-%dT%H:%M'], default_timezone=None)
     ends_local = serializers.DateTimeField(write_only=True, required=False, allow_null=True, input_formats=['%Y-%m-%dT%H:%M'], default_timezone=None)
     local = serializers.SerializerMethodField()
+    # Herkunft aus Entdecken (05.12.2026): nur ja/nein – die Idee selbst bleibt privat
+    from_idea = serializers.SerializerMethodField()
 
     class Meta:
         model = TripEvent
         fields = ['id', 'trip', 'title', 'kind', 'starts_at', 'ends_at', 'location', 'note', 'timezone', 'starts_local',
                   'ends_local', 'local', 'untimed', 'position', 'address', 'reservation', 'cost_amount', 'cost_currency',
-                  'created_at', 'updated_at']
+                  'from_idea', 'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
         extra_kwargs = {'starts_at': {'required': False}}
+
+    def get_from_idea(self, obj) -> bool:
+        return obj.source_idea_id is not None
 
     def get_local(self, obj) -> dict | None:
         if not obj.timezone:
@@ -421,6 +426,7 @@ class TripBookingSerializer(TripScopedSerializer):
     checkin_closes_local = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=16)
     trip_title = serializers.CharField(source='trip.title', read_only=True)
     mine = serializers.SerializerMethodField()
+    from_idea = serializers.SerializerMethodField()  # Herkunft aus Entdecken, siehe TripEventSerializer
 
     class Meta:
         model = TripBooking
@@ -430,9 +436,12 @@ class TripBookingSerializer(TripScopedSerializer):
             'reference_hint', 'has_reference', 'free_cancellation_until', 'cost_amount', 'cost_currency', 'note',
             'visibility', 'mine', 'created_at', 'updated_at', 'airline', 'flight_number', 'terminal', 'gate', 'cabin', 'seat',
             'checkin_opens_at', 'checkin_closes_at', 'checkin_opens_local', 'checkin_closes_local', 'trip_title',
-            'stay_type', 'contact_phone', 'contact_email',
+            'stay_type', 'contact_phone', 'contact_email', 'from_idea',
         ]
         read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'updated_at', 'checkin_opens_at', 'checkin_closes_at']
+
+    def get_from_idea(self, obj) -> bool:
+        return obj.source_idea_id is not None
 
     def to_representation(self, obj):
         data = super().to_representation(obj)

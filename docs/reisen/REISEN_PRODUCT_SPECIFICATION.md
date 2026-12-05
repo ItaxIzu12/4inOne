@@ -257,7 +257,8 @@ Check-in öffnet So., 10. Aug. 13:25          [Bordkarte]
 Persönliche Ideensammlung, **kein Katalog**:
 
 - Eintragsarten: Reiseziel, Sehenswürdigkeit, Unterkunft, Webseite/Link, Notiz.
-- Felder: Titel, Ort/Land (Freitext), Kategorie (Natur · Städte · Kultur · Erholung, dazu eigene Kategorien), Link
+- Felder: Titel, Ort/Land (Freitext), Kategorie (Natur · Städte · Kultur · Erholung · Kulinarik · Abenteuer, dazu eigene
+  Kategorien), Tags, Favorit (seit 05.12.2026, `docs/travel/TRAVEL_DISCOVERY_SYSTEM.md`), Link
   (wird **nicht** automatisch abgerufen, keine Vorschaubilder von fremden Seiten), Notiz, eigenes Foto (optional),
   „Wann passt es?“ (Monat oder Jahreszeit, optional).
 - Ansichten: alle · nach Kategorie · gemerkt für eine Reise. Am Handy Karten in zwei Spalten, am Desktop drei bis vier.
