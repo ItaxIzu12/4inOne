@@ -65,7 +65,8 @@ test('Buchungen: Unterkunft mit Art, Nächten und Kontakt, Fähre mit Dauer, Dok
   await go(page, '/demo/reisen?trip=2&tab=buchungen');
   const bookings = page.locator('app-trip-bookings');
   const ferry = bookings.locator('.bk', { hasText: 'Malcesine → Limone' });
-  await expect(ferry).toContainText('10:15 – 10:45');
+  // Zonenkürzel („MESZ“) erscheint nur, wenn die Gerätezone abweicht (CI läuft in UTC)
+  await expect(ferry).toContainText(/10:15(?: \S+)? – 10:45/);
   await expect(ferry).toContainText('30 Min.');
   await expect(ferry.getByRole('link', { name: 'Anrufen: +39 000 000000' })).toHaveAttribute('href', 'tel:+39000000000');
   await expect(ferry.getByRole('button', { name: /Fährticket Malcesine – Limone/ })).toBeVisible();
