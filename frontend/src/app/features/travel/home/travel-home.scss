@@ -30,7 +30,22 @@
   gap: 16px;
   align-items: start;
 }
-// ---------- Zeilen (Hinweise, offene Listen, Ideen) ----------
+// Unterwegs: Budget & Sparen vor der Vorbereitung
+.th-grid--money-first > section:last-child {
+  order: -1;
+}
+.th-none__drafts {
+  margin: 4px 0 0;
+}
+// Kurze Zustände in einer Buchungszeile („jetzt“, „noch nicht gebucht“) – Text, Farbe nur zusätzlich
+.th-tag {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.th-tag--warn {
+  color: var(--warning);
+}
+// ---------- Zeilen (Hinweise, offene Listen, Ideen, Buchungen) ----------
 .th-rows,
 .th-prep {
   display: grid;

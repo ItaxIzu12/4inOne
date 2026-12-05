@@ -906,6 +906,9 @@ test('Reisen-Übersicht (Stufe 6): nächste Reise, Hinweise, Vorbereitung, Budge
   await expect(home.getByRole('heading', { name: 'Gespart' })).toBeVisible();
   await expect(home.getByRole('heading', { name: 'Nächste Flüge' })).toBeVisible();
   await expect(home.getByRole('heading', { name: 'Gemerkte Ideen' })).toBeVisible();
+  // Reise beginnt bald: Vorbereitung vor den Flügen (Reihenfolge nach Reisestatus, TRAVEL_OVERVIEW.md)
+  const headings = await home.locator('h2').allTextContents();
+  expect(headings.indexOf('Vorbereitung')).toBeLessThan(headings.indexOf('Nächste Flüge'));
   await axe(page);
 
   // Ein Hinweis führt in die Reise, „Meine Reisen“ in die Liste
@@ -921,6 +924,25 @@ test('Reisen-Übersicht (Stufe 6): nächste Reise, Hinweise, Vorbereitung, Budge
   await page.goto('/demo/reisen');
   await expect(page.locator('app-travel-home')).toBeVisible();
   await noOverflow(page, 'Übersicht 390px');
+});
+
+test('Übersicht: Aufgabe aus einer Vorlage mit Termin vor Reisebeginn erscheint als überfällig', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=1&tab=planung');
+  const menu = page.locator('app-trip-planning app-template-menu');
+  await menu.getByRole('button', { name: 'Eigene Vorlagen' }).click();
+  await menu.getByRole('button', { name: /^Fernreise vorbereiten/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Impfungen prüfen');
+  await dialog.getByRole('button', { name: /Aufgaben? übernehmen/ }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Innerhalb der App wechseln – Neuladen setzt die Demo zurück
+  await page.locator('a:visible', { hasText: 'Übersicht' }).first().click();
+  const attention = page.locator('app-travel-home .th-attention');
+  await expect(attention).toContainText('Aufgabe überfällig');
+  await attention.locator('.th-row', { hasText: 'Aufgabe überfällig' }).click();
+  await expect(page).toHaveURL(/trip=1/);
+  await expect(page).toHaveURL(/tab=planung/);
 });
 
 test('Abwesenheit im Haushalt (Stufe 6): erst nach Einschalten, nur Name und Zeitraum', async ({ page }) => {

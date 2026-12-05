@@ -90,6 +90,8 @@ class TripSerializer(serializers.ModelSerializer):
     packing_packed = serializers.SerializerMethodField()
     tasks_open = serializers.SerializerMethodField()
     tasks_total = serializers.SerializerMethodField()
+    # Übersicht (05.12.2026): früheste Fälligkeit offener Aufgaben, null ohne Termin
+    tasks_next_due = serializers.SerializerMethodField()
     events_count = serializers.SerializerMethodField()
     budget_spent = serializers.SerializerMethodField()
     participants = serializers.SerializerMethodField()
@@ -117,7 +119,7 @@ class TripSerializer(serializers.ModelSerializer):
             'travel_type', 'transport_type', 'baggage', 'climate', 'budget_amount', 'currency',
             'accommodation', 'accommodation_area', 'transport_note', 'free_cancellation_until', 'timezone',
             'created_at', 'updated_at',
-            'packing_total', 'packing_packed', 'tasks_open', 'tasks_total', 'events_count', 'budget_spent',
+            'packing_total', 'packing_packed', 'tasks_open', 'tasks_total', 'tasks_next_due', 'events_count', 'budget_spent',
             'participants', 'my_role', 'lifecycle', 'lifecycle_manual', 'allowed_statuses',
             'places', 'archived', 'archived_at', 'has_cover',
         ]
@@ -230,6 +232,14 @@ class TripSerializer(serializers.ModelSerializer):
 
     def get_tasks_total(self, obj):
         return self._count(obj, 'n_tasks', lambda: obj.triptasks.count())
+
+    def get_tasks_next_due(self, obj):
+        if hasattr(obj, 'next_task_due'):
+            value = obj.next_task_due
+        else:
+            row = obj.triptasks.filter(status=TripTask.Status.OPEN, due_date__isnull=False).order_by('due_date').values_list('due_date', flat=True).first()
+            value = row
+        return value.isoformat() if value else None
 
     def get_events_count(self, obj):
         return self._count(obj, 'n_events', lambda: obj.tripevents.count())

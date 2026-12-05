@@ -55,6 +55,8 @@ export interface Trip {
   packing_packed: number;
   tasks_open: number;
   tasks_total: number;
+  /** Früheste Fälligkeit offener Aufgaben (Übersicht, 05.12.2026), null ohne Termin */
+  tasks_next_due?: string | null;
   events_count: number;
   budget_spent: string;
   participants: TripParticipant[];
