@@ -141,6 +141,14 @@ export class FlightsPage {
       });
   }
 
+  /** Flug einer Bordkarte bestätigen oder lösen (Original-Import, docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md). */
+  assignPass(event: { pass: BoardingPass; booking: number | null }): void {
+    this.api
+      .assignBoardingPass(event.pass.id, event.booking)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({ next: () => this.refresh(), error: () => undefined });
+  }
+
   removePass(pass: BoardingPass): void {
     this.api
       .deleteBoardingPass(pass.id)

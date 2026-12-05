@@ -2,7 +2,11 @@
 beim Lesen zugeordnet – gleiche Reise und Flugtag, dann dieselbe Flugnummer oder (nur wenn eine Seite keine Flugnummer
 hat) dieselbe Strecke (IATA). Verschiedene Flugnummern passen nie, auch nicht über die Strecke; ein Treffer über die
 Flugnummer geht einem über die Strecke vor. Passen dann noch mehrere Flüge, wird nichts zugeordnet – lieber keine
-Bordkarte am Flug als die falsche. Keine gespeicherte Verknüpfung."""
+Bordkarte am Flug als die falsche.
+
+Seit dem Original-Import (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md) bestätigt die Person die Zuordnung selbst: Dann
+gilt nur der gespeicherte Flug (`booking`, auch „keiner“), nie eine automatische Zuordnung. Ersetzte Versionen hängen
+an keinem Flug."""
 
 from __future__ import annotations
 
@@ -41,3 +45,12 @@ def match_for(bp, bookings) -> int | None:
     """Der eine passende Flug – oder None, wenn keiner oder mehrere passen."""
     found = candidates(bp, bookings)
     return found[0] if len(found) == 1 else None
+
+
+def assigned_booking(bp, bookings) -> int | None:
+    """Flug, an dem die Bordkarte hängt: bestätigt (gespeichert) oder – für ältere Bordkarten – automatisch."""
+    if bp.superseded_by_id:
+        return None
+    if bp.confirmed_at:
+        return next((b.pk for b in bookings if b.pk == bp.booking_id and b.status != 'CANCELLED'), None)
+    return match_for(bp, bookings)

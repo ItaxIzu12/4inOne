@@ -50,7 +50,7 @@ from organisation.models import (
     SharedCalendar, CalendarSubscription, SubscribedEvent,
 )
 from reisen.models import (
-    BoardingPass, ChecklistTemplate, TravelDocument, TripIdea,
+    BoardingPass, BoardingPassFile, ChecklistTemplate, TravelDocument, TripIdea,
     PackingItem, Trip, TripBooking, TripBudgetCategory, TripPrivateNote, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
 )
 
@@ -267,7 +267,9 @@ class _Export:
             'ausgaben': self.rows(TripExpense._base_manager.filter(trip__in=trips)),
             'beglichen': self.rows(TripSettlement._base_manager.filter(trip__in=trips)),
             # Eigene Bordkarten: Angaben ja, der Code selbst nicht (Buchungscode, nur verschlüsselt gespeichert)
-            'bordkarten': self.rows(BoardingPass._base_manager.filter(owner=user), exclude=('barcode_ciphertext',)),
+            'bordkarten': self.rows(BoardingPass._base_manager.filter(owner=user), exclude=('barcode_ciphertext', 'code_hash')),
+            # Originale der Bordkarten: nur Angaben zur Datei – die Datei enthält denselben Buchungscode wie der Code
+            'bordkarten_originale': self.rows(BoardingPassFile._base_manager.filter(owner=user), exclude=('file', 'file_hash')),
             # Eigene Reisedokumente mit Datei (Ausweis/Visum entschlüsselt – es sind die eigenen Daten) und Vorlagen
             'dokumente': self._documents(user),
             'vorlagen': self.rows(ChecklistTemplate._base_manager.filter(owner=user)),

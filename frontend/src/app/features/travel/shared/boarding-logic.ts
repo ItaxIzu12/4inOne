@@ -7,10 +7,19 @@ export type BarcodeFormat = 'QR' | 'AZTEC' | 'PDF417' | 'CODE128';
 export interface BoardingPass {
   id: number;
   trip: number;
-  format: BarcodeFormat;
+  /** null nur bei einem Original ohne lesbaren Code (von Hand zugeordnet) */
+  format: BarcodeFormat | null;
   /** Inhalt des Airline-Codes (nur für die eigene Person; der Server speichert ihn verschlüsselt). */
   message: string | null;
-  source: 'pkpass' | 'image';
+  source: 'pkpass' | 'image' | 'pdf';
+  /** Original-Import (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): Zuordnung bestätigt, Segment, Version, Original */
+  confirmed?: boolean;
+  leg?: number;
+  legs?: number;
+  version?: number;
+  superseded_by?: number | null;
+  corrected_fields?: string[];
+  original?: { name: string; content_type: string; size: number } | null;
   passenger_name: string;
   pnr_hint: string;
   airline_name: string;

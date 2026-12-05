@@ -576,8 +576,9 @@ class BoardingPass(models.Model):
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='boarding_passes')
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='boarding_passes')
-    barcode_format = models.CharField(max_length=8, choices=Format.choices)
-    barcode_ciphertext = models.TextField()
+    # Leer nur bei Originalen ohne lesbaren Code (manuell zugeordnet, docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md § 6)
+    barcode_format = models.CharField(max_length=8, choices=Format.choices, blank=True)
+    barcode_ciphertext = models.TextField(blank=True, default='')
     source = models.CharField(max_length=8, default='image')  # pkpass | image
     passenger_name = models.CharField(max_length=60, blank=True, default='')
     pnr_hint = models.CharField(max_length=8, blank=True, default='')  # gekürzt, z. B. „K7••••“
@@ -595,10 +596,50 @@ class BoardingPass(models.Model):
     group = models.CharField(max_length=10, blank=True, default='')
     sequence = models.CharField(max_length=6, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
+    # Import mit Original (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): die unveränderte Datei der Airline, der von
+    # der Person bestätigte Flug, das Segment im Code, die Versionskette und welche Angaben sie korrigiert hat.
+    original = models.ForeignKey('BoardingPassFile', null=True, blank=True, on_delete=models.SET_NULL, related_name='passes')
+    booking = models.ForeignKey('TripBooking', null=True, blank=True, on_delete=models.SET_NULL, related_name='assigned_boarding_passes')
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    leg = models.PositiveSmallIntegerField(default=1)
+    legs = models.PositiveSmallIntegerField(default=1)
+    code_hash = models.CharField(max_length=64, blank=True, default='')  # HMAC von Code + Segment, für Dubletten
+    version = models.PositiveSmallIntegerField(default=1)
+    superseded_by = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    corrected_fields = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ['flight_date', 'id']
         indexes = [models.Index(fields=['owner', 'trip'])]
+
+
+def boarding_original_path(instance, filename):
+    import uuid
+
+    return f'reisen/{instance.owner_id}/bp-{uuid.uuid4().hex}'
+
+
+class BoardingPassFile(models.Model):
+    """Original-Bordkarte (PDF oder Wallet-Datei), unverändert und verschlüsselt im privaten Speicher (Schlüsselring
+    crypto.BOARDING). Gehört genau einer Person; eine Datei kann mehrere Flugsegmente (BoardingPass) tragen. Erreichbar
+    nur über boarding-passes/<id>/original/ mit Besitzerprüfung. Verschwindet mit der letzten Bordkarte, die sie
+    trägt (reisen/file_cleanup.py), also spätestens mit cleanup_expired."""
+
+    class Kind(models.TextChoices):
+        PDF = 'application/pdf', 'PDF'
+        PKPASS = 'application/vnd.apple.pkpass', 'Wallet-Datei'
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='boarding_pass_files')
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='boarding_pass_files')
+    file = models.FileField(storage=_private_storage, upload_to=boarding_original_path, max_length=200)
+    content_type = models.CharField(max_length=40, choices=Kind.choices)
+    name = models.CharField(max_length=160)
+    size = models.PositiveIntegerField(default=0)
+    file_hash = models.CharField(max_length=64)  # HMAC des Klartexts: Dubletten erkennen, Unversehrtheit prüfen
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['owner', 'trip', 'file_hash'])]
 
 
 def travel_document_path(instance, filename):

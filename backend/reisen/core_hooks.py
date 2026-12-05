@@ -100,11 +100,15 @@ def guide_steps(user, household) -> dict:
 
 # ------------------------------------------------------------------ Aufräumen (cleanup_expired)
 def cleanup_rules(now) -> dict:
-    from reisen.models import BoardingPass
+    from reisen.models import BoardingPass, BoardingPassFile
 
     cutoff = now.date() - timedelta(days=2)
-    # Bordkarten (Buchungscode!) nur bis 2 Tage nach Reiseende bzw. Flugtag aufbewahren
-    return {'Bordkarten nach der Reise': BoardingPass.objects.filter(Q(trip__end_date__lt=cutoff) | Q(flight_date__lt=cutoff))}
+    # Bordkarten (Buchungscode!) nur bis 2 Tage nach Reiseende bzw. Flugtag aufbewahren; ihre Originale gehen mit
+    # (reisen/file_cleanup.py). Originale ohne Bordkarte (sollte es nicht geben) und Originale abgelaufener Reisen auch.
+    return {
+        'Bordkarten nach der Reise': BoardingPass.objects.filter(Q(trip__end_date__lt=cutoff) | Q(flight_date__lt=cutoff)),
+        'Bordkarten-Originale ohne Bordkarte': BoardingPassFile.objects.filter(Q(passes__isnull=True) | Q(trip__end_date__lt=cutoff)),
+    }
 
 
 def trip_sources(user, ids) -> list[dict]:

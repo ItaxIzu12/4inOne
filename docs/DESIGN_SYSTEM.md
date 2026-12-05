@@ -1919,6 +1919,26 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
 
+## Reisen: Original-Bordkarten importieren (05.12.2026)
+
+Fachlich `docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md`, Ablauf `TRAVEL_DOCUMENT_IMPORT_FLOW.md`.
+
+- `features/travel/shared/boarding/boarding-import.*` (`app-boarding-import`): `app-modal-form` mit Icon `ticket`, Titel
+  „Bordkarte prüfen“ bzw. „Original von Hand zuordnen“. `.bpi__file` (Dateizeile mit `file-text`), `.bpi__note`
+  (Meta-Text), `.bpi__warn`/`.bpi__flag` (Warnfläche `--warning-soft`/`--warning`), je Segment `fieldset.bpi__seg`
+  (Legende „Flug 1 von 2 · DUS → MUC“, weggelassen `.is-off` auf `--surface-sunken`), `.bpi__check` (Checkbox 20 px,
+  Zeile 44 px), `.bpi__grid` (`repeat(auto-fill, minmax(150px, 1fr))`), `.bpi__field.is-uncertain` (3-px-Randstrich
+  `--warning`, dazu der Text unter dem Feld – nie nur Farbe), `.bpi__error` (`--danger`). Ohne `FormArray` (je Segment
+  ein `FormGroup`), damit kein zusätzlicher Forms-Code ins Start-Bundle wandert.
+- `boarding-passes.*`: `.bp__status` (Stand in Worten, offen = keinem Flug zugeordnet in `--warning`), `.bp__old`
+  (`<details>` „Frühere Versionen“, Zeilen `.bp__item--old` mit Symbol `archive`, 0,8 Deckkraft).
+- `boarding-pass-view.*`: `.bpv__replaced` (Warnfläche), Codefläche ohne Code mit Text statt Canvas.
+  `boarding-pass-more.*` (`app-boarding-pass-more`, nur mit Netz, auf `/offline` aus): `.bpv__original` (Kachel mit
+  Knopf `.bpv__ghost` „Original öffnen“ `external` / „In Wallet öffnen“ `download`), `.bpv__small`, `.bpv__assign`
+  (`<details>`, natives `select.bpv__select` 44 px wie bei den Kalender-Rollen).
+- Keine neuen Tokens, keine neuen Symbole. Geprüft: `e2e/boarding-pass.spec.ts`, `e2e-fullstack/bordkarte.spec.ts`,
+  Browser-Vorschau 390/1440 px hell/dunkel.
+
 ## Reisen: Flight Management – Flugkarte, Verbindungen, Check-in (05.12.2026)
 
 Verbindlich: `docs/travel/TRAVEL_FLIGHT_UX.md`. Ersetzt die Flugkarte aus Stufe 3 (Abschnitt weiter unten bleibt als

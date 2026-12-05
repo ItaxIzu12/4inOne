@@ -1,4 +1,5 @@
-"""Dateien verschwinden mit ihrem Datensatz (docs/travel/TRAVEL_DOCUMENT_SECURITY.md § 5).
+"""Dateien verschwinden mit ihrem Datensatz (docs/travel/TRAVEL_DOCUMENT_SECURITY.md § 5, Bordkarten-Originale:
+docs/travel/TRAVEL_BOARDING_PASS_SECURITY.md).
 
 Ein Reisedokument oder eine Reiseidee kann auf drei Wegen gelöscht werden: einzeln über die API, mit dem Konto
 (CASCADE an `owner`) oder über den Admin. Nur der erste Weg hat die Datei früher mitgelöscht – nach einer
@@ -34,9 +35,19 @@ def _cleanup(field: str):
     return handler
 
 
+def _orphan_original(sender, instance, **kwargs):
+    """Letzte Bordkarte einer Original-Datei gelöscht → das Original geht mit (dessen Datei dann nach dem Commit)."""
+    if instance.original_id:
+        from .models import BoardingPassFile
+
+        BoardingPassFile.objects.filter(pk=instance.original_id, passes__isnull=True).delete()
+
+
 def register() -> None:
-    from .models import TravelDocument, Trip, TripIdea
+    from .models import BoardingPass, BoardingPassFile, TravelDocument, Trip, TripIdea
 
     post_delete.connect(_cleanup('file'), sender=TravelDocument, weak=False, dispatch_uid='reisen.document.file')
     post_delete.connect(_cleanup('image'), sender=TripIdea, weak=False, dispatch_uid='reisen.idea.image')
     post_delete.connect(_cleanup('cover'), sender=Trip, weak=False, dispatch_uid='reisen.trip.cover')
+    post_delete.connect(_cleanup('file'), sender=BoardingPassFile, weak=False, dispatch_uid='reisen.boarding.original')
+    post_delete.connect(_orphan_original, sender=BoardingPass, weak=False, dispatch_uid='reisen.boarding.orphan')
