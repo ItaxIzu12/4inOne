@@ -50,7 +50,9 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await openDemo(page);
 
-    await createTrip(page, 'Städtetrip Wien', 'Wien', iso(60), iso(63));
+    // Tag 20–23: die Demo-Reisen liegen bei Tag 12–14 bzw. immer ≥ 30 Tage entfernt (daysToNext) – keine Überschneidung,
+    // egal an welchem Tag der Test läuft (vorher 60–63: am 05.12. überschnitt sich das mit „Skifahren Schweiz“)
+    await createTrip(page, 'Städtetrip Wien', 'Wien', iso(20), iso(23));
     await page.locator('#trip-departure').fill('DUS');
     await page.locator('#trip-accommodation').fill('Hotel Sacher');
     await submit(page);
@@ -61,7 +63,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien');
     await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
     await expect(page.locator('app-trip-overview .facts')).toContainText('DUS');
-    await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('60 Tage bis zur Abreise');
+    await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('20 Tage bis zur Abreise');
     await expect(page.locator('app-trip-overview .pass__route')).toContainText('DUS');
 
     await page.getByRole('button', { name: 'Reise bearbeiten' }).click();
