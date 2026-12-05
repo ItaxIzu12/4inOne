@@ -1918,3 +1918,53 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   ersetzt die Fußknöpfe durch den Satz und **Verwerfen** (weich, Papierkorb) · **Weiter bearbeiten** (Hauptknopf,
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
+
+## Reisen: Planung, Unterkünfte, Transport (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_PLANNING_SYSTEM.md`,
+`TRAVEL_ACCOMMODATION_SYSTEM.md`, `TRAVEL_TRANSPORT_SYSTEM.md`.
+
+- **Ablauf:** Einträge ohne Uhrzeit oben im Tag, Zeitspalte „Ohne Uhrzeit“ in `--text-secondary`/`--fs-meta`;
+  daneben 44-px-Knöpfe `chevron-up`/`chevron-down` (am Rand deaktiviert, 35 % Deckkraft). Überschneidung als Zeile
+  unter dem Eintrag: Info-Symbol in `--warning`, Text `--text-primary` 600 – Hinweis, keine Fehlerfarbe.
+- **Buchungsdetail:** Art der Unterkunft als ruhiger Zusatz neben dem Namen (`--text-secondary`, 600); Nächte mit
+  Mond-Symbol; Kontakt als Links (44 px hoch); zugeordnete Dokumente als Chips (Pill, `--border-subtle`, Hover
+  `--surface-pressed`) und Link „+ Dokument“; Fahrten zeigen Spanne · Dauer.
+- **Dialoge:** Programmpunkt mit `.check-row` „Ohne feste Uhrzeit“ (blendet Beginn/Ende aus), Dauer als Hinweis unter
+  „Ende“, Adresse, Reservierung (`app-select`), Kosten + Währung, Notiz als Textfeld. Buchung: „Art der Unterkunft“,
+  Telefon und E-Mail. Dokument: „Gehört zur Buchung“.
+- **Symbol:** `ship` (Fähre) im bestehenden `app-icon`, gleiche Strichsprache; keine zweite Bibliothek.
+
+## Reisen: Reise-Detail › Übersicht (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_TRIP_DETAIL.md`.
+
+- **Titelbild** (nur wenn vorhanden) randlos über der Bordkarte, `app-trip-cover-image` 21 : 8, `--radius-lg`.
+- **„Noch zu klären“**: Karte mit Liste ganzer Zeilen-Knöpfe (min. 56 px): Symbolfeld 40 px auf `--warning-soft` /
+  `--warning`, dringend `--error-soft` / `--error` (wie die Hinweise der Reisen-Übersicht), Titel 600, Detail
+  `--fs-meta`, Pfeil rechts; Hover `--surface-pressed`, Fokus `--focus-ring`.
+- **„Meine Notiz“** (`app-trip-private-note`): Karte mit Schloss-Symbol, Hinweis „Nur für dich sichtbar …“
+  (`--fs-meta`, `--text-secondary`), Text mit Zeilenumbrüchen; Bearbeiten als Textfeld (16 px, Feld-Tokens) mit
+  „Speichern“ (primär) und „Abbrechen“ (sekundär); Bestätigung „Gespeichert“ in `--success-text` mit Haken.
+- **Rückblick**: unter den Links eine Zeile mit Trennlinie – Hinweis + „Ins Archiv“ (`.soft`, Archiv-Symbol) bzw.
+  „Im Archiv seit …“ + „Aus dem Archiv holen“.
+
+## Reisen: Meine Reisen (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_MY_TRIPS.md`.
+
+- **`app-row-menu`** jetzt global (`shared/ui/data/row-menu.ts`, vorher `features/household/shared/`): „…“-Knopf
+  44 px mit Aktionsmenü (Popover, Pfeiltasten, Escape). Genutzt von Haushalt (Routinen, Verträge, Einkauf) und Reisen
+  (Meine Reisen). Hover/offen jetzt `--surface-pressed` statt eines festen Hellgraus (war im Dunkelmodus zu hell).
+- **Werkzeugleiste Meine Reisen** aus globalen Bausteinen: `app-search-field`, `app-segmented` (Status mit Anzahl,
+  Ansicht Karten/Liste mit Symbolen `grid`/`list`), `app-select` (Sortierung, 13,5 rem). Abstand zur Liste
+  `--space-6`; am Handy bricht sie in Zeilen (Suche · Status wischbar · Sortierung + Ansicht).
+- **Karten mit Status** (Ergebnisliste): dieselbe `.later-card` mit `app-status-label` statt Countdown; abgesagt und
+  archiviert gedämpft (Kalenderblatt grau, Titel `--text-secondary`). Menü oben rechts als eigener Knopf neben dem
+  Öffnen-Knopf (nie verschachtelt). Optionales eigenes Titelbild oben randlos (`app-trip-cover-image` →
+  `app-travel-media`, 16 : 9); auf einem Foto steht der Menüknopf auf `--surface-card` mit `--elevation-1`.
+- **Leer nach Filter:** Karte mit Lupe, „Keine Reise passt zu deiner Auswahl.“ und „Filter zurücksetzen“ (sekundär).
+- **Editor:** „Weitere Orte“ als `app-field` + „Ort hinzufügen“, Orte als Chips auf `--travel-soft` mit 44-px-Knopf
+  „<Ort> entfernen“; „Titelbild“ mit „Foto wählen“ (sekundär), Vorschau max. 22 rem, „Titelbild entfernen“ (Link).
+- **Dialoge:** „Reise duplizieren“ (Optionen als globale `.check-row` mit Hinweis) und „Reise löschen?“ (Hauptknopf
+  „Endgültig löschen“ mit Papierkorb) – beide `app-modal-form`.

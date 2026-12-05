@@ -3,7 +3,8 @@ import { STATUS_LABEL_TONE } from '../shared/travel-logic';
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { BookingKind, ReisenApi, Trip, TripBooking } from '../data/travel-api.service';
+import { BookingKind, ReisenApi, TravelDocument, Trip, TripBooking } from '../data/travel-api.service';
+import { STAY_TYPE_LABELS, stayNightsText, travelDuration } from '../shared/planning-logic';
 import { BOOKING_META, BOOKING_ORDER, BOOKING_STATUS, bookingGaps, bookingSpan, bookingTitle, bookingWhen } from '../shared/booking-logic';
 import { formatMoney } from '../shared/travel-logic';
 
@@ -31,6 +32,24 @@ export class TripBookings {
   readonly add = output<BookingKind>();
   readonly edit = output<TripBooking>();
   readonly convert = output<void>();
+  /** Dokumente der Reise (eigene und freigegebene) – je Buchung die zugeordneten (Planung 05.12.2026). */
+  readonly documents = input<TravelDocument[]>([]);
+  readonly addDocument = output<TripBooking>();
+  readonly openDocument = output<TravelDocument>();
+  protected readonly stayTypes = STAY_TYPE_LABELS;
+  protected readonly nights = stayNightsText;
+  protected readonly duration = travelDuration;
+  docsFor(b: TripBooking): TravelDocument[] {
+    return this.documents().filter((d) => d.booking === b.id);
+  }
+  /** Telefonnummer für `tel:` – nur Ziffern und führendes Plus. */
+  telHref(phone: string): string {
+    return `tel:${phone.replace(/[^\d+]/g, '')}`;
+  }
+  /** Fahrten (mit Ab- und Ankunftszeit) zeigen Spanne und Dauer statt „von – bis“. */
+  isRide(b: TripBooking): boolean {
+    return ['FLIGHT', 'TRAIN', 'BUS', 'FERRY', 'TRANSFER'].includes(b.kind);
+  }
 
   protected readonly meta = BOOKING_META;
   protected readonly status = BOOKING_STATUS;

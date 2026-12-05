@@ -681,7 +681,7 @@ test('Buchungen: Mietwagen und Flug im Ablauf, Ortszeit mit +1, fehlende Angaben
   await tab(page, 'Buchungen');
   await expect(page).toHaveURL(/tab=buchungen/);
   const list = page.locator('app-trip-bookings');
-  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen']);
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Malcesine → Limone', 'Mietwagen']);
   await expect(list.locator('.bk').first()).toContainText('Nur ich');
   await expect(list.locator('.bk__code').first()).toHaveText('X7••••');
   await list.getByRole('button', { name: /Buchungsnummer anzeigen/ }).click();

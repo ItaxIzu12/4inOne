@@ -29,7 +29,7 @@ import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 import { GuideStep, StartGuide } from '../../shared/features/start-guide/start-guide';
 import { InvitationsService } from '../../core/invitations/invitations.service';
-import { CURRENCY_OPTIONS, currencyForDestination } from '../../shared/ui/currency/currencies';
+import { CURRENCY_OPTIONS, CurrencyCode, currencyForDestination } from '../../shared/ui/currency/currencies';
 import { FxHint } from '../../shared/ui/currency/fx-hint';
 import {
   BaggageType,
@@ -49,7 +49,9 @@ import {
   TripParticipant,
   TripStatus,
   TripTask,
+  EventReservation,
 } from './data/travel-api.service';
+import { durationText, moveUntimed } from './shared/planning-logic';
 import { guessClimate } from './shared/trip-suggestions';
 import { SmartSetup, SuggestionScope } from './shared/smart-setup';
 import { ParticipantsEditor } from './shared/participants-editor';
@@ -62,7 +64,10 @@ import { TripDocuments } from './documents/trip-documents';
 import { DocumentEditor, DocumentEditorRequest } from './shared/document-editor/document-editor';
 import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/booking-editor';
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
-import { TripList } from './list/trip-list';
+import { TripActionEvent, TripList } from './list/trip-list';
+import { TripCoverImage } from './shared/trip-cover-image';
+import { TripFilter, canArchive } from './list/trip-list-logic';
+import { MAX_PLACES } from './shared/trip-options';
 import { TripDrafts } from './list/trip-drafts';
 import { TravelHome } from './home/travel-home';
 import { TripOfflineSync } from './shared/trip-offline-sync';
@@ -155,6 +160,7 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     RouterLink,
     TripDocuments,
     DocumentEditor,
+    TripCoverImage,
   ],
   templateUrl: './travel.html',
   styleUrls: ['./travel.scss', './travel-late.scss', './trip-dialogs.scss'],
@@ -272,6 +278,7 @@ export class Reisen {
     free_cancellation_until: [''],
     timezone: [''],
     notes: ['', Validators.maxLength(5000)],
+    places: [[] as string[]],
   });
   /** Zeitzone am Ziel (Reisen V2 Stufe 2) – Standard für Programmpunkte und Buchungen dieser Reise. */
   readonly timezoneOptions = timezoneOptions();
@@ -400,8 +407,37 @@ export class Reisen {
     start: [''],
     end: [''],
     location: ['', Validators.maxLength(240)],
-    note: ['', Validators.maxLength(240)],
+    note: ['', Validators.maxLength(500)],
+    // Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): ohne feste Uhrzeit, Adresse, Reservierung, optionale Kosten
+    untimed: [false],
+    address: ['', Validators.maxLength(240)],
+    reservation: ['' as EventReservation | ''],
+    cost: [''],
+    currency: ['EUR' as CurrencyCode],
   });
+  readonly eventCostError = signal('');
+  readonly reservationOptions: SelectOption[] = [
+    { value: '', label: 'Keine Angabe' },
+    { value: 'NEEDED', label: 'Reservierung nötig' },
+    { value: 'RESERVED', label: 'Reserviert' },
+  ];
+  /** Ohne feste Uhrzeit: Zeitfelder ausblenden (Signal für die Vorlage). */
+  readonly eventUntimed = signal(false);
+  /** Hinweis im Dialog: Dauer aus Beginn und Ende (über Mitternacht korrekt). */
+  readonly eventDurationHint = signal('');
+  updateEventHints(): void {
+    const v = this.eventForm.getRawValue();
+    this.eventUntimed.set(v.untimed);
+    if (v.untimed || !v.start || !v.end) {
+      this.eventDurationHint.set('');
+      return;
+    }
+    const [sh, sm] = v.start.split(':').map(Number);
+    const [eh, em] = v.end.split(':').map(Number);
+    let minutes = eh * 60 + em - (sh * 60 + sm);
+    if (minutes < 0) minutes += 1440;
+    this.eventDurationHint.set(minutes ? `Dauer ${durationText(minutes * 60_000)}` : '');
+  }
   readonly eventKinds = EVENT_KIND_ORDER.map((value) => ({ value, ...EVENT_KIND_META[value] }));
   readonly eventKind = signal<TripEventKind>('ACTIVITY');
   eventKindIcon(kind: TripEventKind): IconName {
@@ -462,6 +498,8 @@ export class Reisen {
   );
 
   constructor() {
+    // Programmpunkt-Dialog: „ohne Uhrzeit“ blendet Zeitfelder aus, Dauer als Hinweis
+    this.eventForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateEventHints());
     // Browsertitel einer geöffneten Reise: „Berlin Wochenende · Reisen | Lumiknot“ (Verlauf, Lesezeichen, Tabs).
     effect(() => {
       this.navigated();
@@ -715,7 +753,9 @@ export class Reisen {
       free_cancellation_until: trip?.free_cancellation_until ?? '',
       timezone: trip?.timezone ?? '',
       notes: trip?.notes ?? '',
+      places: [...(trip?.places ?? [])],
     });
+    this.coverError.set('');
     this.settingTripForm = false;
     this.climateGuessed.set(false);
     this.tripTouched.set(false);
@@ -791,6 +831,7 @@ export class Reisen {
       free_cancellation_until: v.free_cancellation_until || null,
       timezone: v.timezone,
       notes: v.notes,
+      places: v.places,
       // Neue Reise: die Landeswährung, wenn das Ziel eindeutig ein Land nennt („Tokio, Japan“ → JPY).
       ...(wasCreate ? { currency: currencyForDestination(v.destination)?.code ?? this.homeCurrency() as Trip['currency'] } : {}),
     };
@@ -856,6 +897,173 @@ export class Reisen {
         },
       });
   }
+  // ---------- Meine Reisen: Orte, Titelbild, Aktionen aus der Liste (docs/travel/TRAVEL_MY_TRIPS.md) ----------
+  readonly maxPlaces = MAX_PLACES;
+  readonly tripPlaces = computed(() => this.tripValue().places);
+  readonly editTripRecord = computed(() => this.trips().find((t) => t.id === this.editTripId()) ?? null);
+  addPlace(input: HTMLInputElement): void {
+    const place = input.value.replace(/\s+/g, ' ').trim();
+    if (!place) return;
+    const list = this.tripForm.controls.places.value;
+    if (list.length >= MAX_PLACES) return;
+    if (!list.some((p) => p.toLocaleLowerCase('de') === place.toLocaleLowerCase('de'))) {
+      this.tripForm.controls.places.setValue([...list, place]);
+    }
+    input.value = '';
+    input.focus();
+  }
+  removePlace(place: string): void {
+    this.tripForm.controls.places.setValue(this.tripForm.controls.places.value.filter((p) => p !== place));
+  }
+
+  readonly coverSaving = signal(false);
+  readonly coverError = signal('');
+  pickCover(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const id = this.editTripId();
+    if (!file || !id) return;
+    this.coverUpdate(this.api.saveTripCover(id, file));
+  }
+  removeCover(): void {
+    const id = this.editTripId();
+    if (id) this.coverUpdate(this.api.removeTripCover(id));
+  }
+  private coverUpdate(request: Observable<Trip>): void {
+    this.coverSaving.set(true);
+    this.coverError.set('');
+    request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (saved) => {
+        this.coverSaving.set(false);
+        this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t)));
+      },
+      error: (err: { error?: { image?: string[] | string } }) => {
+        this.coverSaving.set(false);
+        const msg = err?.error?.image;
+        this.coverError.set((Array.isArray(msg) ? msg[0] : msg) || 'Das Foto konnte nicht gespeichert werden. Bitte versuche es erneut.');
+      },
+    });
+  }
+
+  readonly listQuery = signal('');
+  readonly listFilter = signal<TripFilter>('all');
+  readonly draftCount = signal(0);
+  readonly listNotice = signal('');
+  readonly listError = signal('');
+  canArchiveTrip(trip: Trip): boolean {
+    return canArchive(trip, localDay(new Date()));
+  }
+  tripAction({ trip, action }: TripActionEvent): void {
+    this.listNotice.set('');
+    this.listError.set('');
+    if (action === 'edit') this.openTripEditor(trip);
+    else if (action === 'duplicate') this.openDuplicate(trip);
+    else if (action === 'delete') {
+      this.deleteError.set('');
+      this.deleteCandidate.set(trip);
+    } else this.setArchived(trip, action === 'archive');
+  }
+  private setArchived(trip: Trip, archived: boolean, fromDetail = false): void {
+    this.api.archiveTrip(trip.id, archived).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (saved) => {
+        this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t)));
+        if (!fromDetail)
+          this.listNotice.set(archived ? `„${trip.title}“ liegt jetzt im Archiv (Filter „Archiv“).` : `„${trip.title}“ ist wieder in Meine Reisen.`);
+      },
+      error: (err: { error?: { detail?: string } }) =>
+        (fromDetail ? this.actionError : this.listError).set(err?.error?.detail || 'Das Archiv konnte nicht geändert werden. Bitte versuche es erneut.'),
+    });
+  }
+  /** Rückblick in der Übersicht (docs/travel/TRAVEL_TRIP_DETAIL.md § 5): ins Archiv legen oder zurückholen. */
+  archiveFromOverview(trip: Trip, archived: boolean): void {
+    this.actionError.set('');
+    this.setArchived(trip, archived, true);
+  }
+
+  readonly deleteCandidate = signal<Trip | null>(null);
+  readonly deleteSaving = signal(false);
+  readonly deleteError = signal('');
+  archiveInstead(trip: Trip): void {
+    this.deleteCandidate.set(null);
+    this.setArchived(trip, true);
+  }
+  confirmDeleteTrip(): void {
+    const trip = this.deleteCandidate();
+    if (!trip || this.deleteSaving()) return;
+    this.deleteSaving.set(true);
+    this.api.removeTrip(trip.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: () => {
+        this.deleteSaving.set(false);
+        this.deleteCandidate.set(null);
+        this.trips.update((list) => list.filter((t) => t.id !== trip.id));
+        this.listNotice.set(`„${trip.title}“ wurde gelöscht.`);
+      },
+      error: () => {
+        this.deleteSaving.set(false);
+        this.deleteError.set('Die Reise konnte nicht gelöscht werden. Bitte versuche es erneut.');
+      },
+    });
+  }
+
+  readonly duplicateSource = signal<Trip | null>(null);
+  readonly duplicateSaving = signal(false);
+  readonly duplicateError = signal('');
+  readonly duplicateTouched = signal(false);
+  readonly duplicateForm = this.fb.nonNullable.group({
+    title: ['', Validators.maxLength(120)],
+    start_date: [''],
+    packing: [true],
+    tasks: [true],
+    events: [true],
+    budget: [true],
+  });
+  private readonly duplicateStart = signal('');
+  readonly duplicateDateError = computed(() => {
+    const start = this.duplicateStart();
+    if (!this.duplicateTouched()) return '';
+    if (!start) return 'Bitte wähle den ersten Tag der neuen Reise.';
+    return start < this.tripToday() ? 'Der erste Tag darf nicht vor heute liegen.' : '';
+  });
+  durationText(trip: Trip): string {
+    const days = Math.round((Date.parse(trip.end_date) - Date.parse(trip.start_date)) / 86_400_000) + 1;
+    return days === 1 ? '1 Tag' : `${days} Tage`;
+  }
+  openDuplicate(trip: Trip): void {
+    this.tripToday.set(todayIso());
+    this.duplicateForm.reset({ title: `${trip.title} (Kopie)`.slice(0, 120), start_date: '', packing: true, tasks: true, events: true, budget: true });
+    this.duplicateStart.set('');
+    this.duplicateTouched.set(false);
+    this.duplicateError.set('');
+    this.duplicateSource.set(trip);
+  }
+  saveDuplicate(): void {
+    const source = this.duplicateSource();
+    if (!source || this.duplicateSaving()) return;
+    const v = this.duplicateForm.getRawValue();
+    this.duplicateStart.set(v.start_date);
+    this.duplicateTouched.set(true);
+    if (this.duplicateDateError()) return;
+    this.duplicateSaving.set(true);
+    this.duplicateError.set('');
+    this.api
+      .duplicateTrip(source.id, { title: v.title.trim(), start_date: v.start_date, packing: v.packing, tasks: v.tasks, events: v.events, budget: v.budget })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (copy) => {
+          this.duplicateSaving.set(false);
+          this.duplicateSource.set(null);
+          this.trips.update((list) => [...list, copy]);
+          this.openTrip(copy.id);
+        },
+        error: (err: { error?: { start_date?: string[]; title?: string[]; detail?: string } }) => {
+          this.duplicateSaving.set(false);
+          const e = err?.error;
+          this.duplicateError.set(e?.start_date?.[0] || e?.title?.[0] || e?.detail || 'Die Kopie konnte nicht angelegt werden. Bitte versuche es erneut.');
+        },
+      });
+  }
+
   removeTrip(): void {
     const id = this.editTripId();
     if (!id || this.tripSaving()) return;
@@ -1255,11 +1463,18 @@ export class Reisen {
       title: item?.title ?? '',
       kind: item?.kind ?? 'ACTIVITY',
       date: local ? local.start_date : start ? localDay(start) : day || (during ? today : (trip?.start_date ?? today)),
-      start: local ? local.start_time : hhmm(start),
+      start: item?.untimed ? '' : local ? (local.start_time ?? '') : hhmm(start),
       end: local ? (local.end_time ?? '') : hhmm(end),
       location: item?.location ?? '',
       note: item?.note ?? '',
+      untimed: !!item?.untimed,
+      address: item?.address ?? '',
+      reservation: item?.reservation ?? '',
+      cost: item?.cost_amount ? item.cost_amount.replace('.', ',') : '',
+      currency: (item?.cost_currency || trip?.currency || 'EUR') as CurrencyCode,
     });
+    this.eventCostError.set('');
+    this.updateEventHints();
     this.eventKind.set(item?.kind ?? 'ACTIVITY');
     this.editEventId.set(item?.id);
     this.eventFormError.set('');
@@ -1313,6 +1528,31 @@ export class Reisen {
       });
   }
 
+  /** Nächste freie Position für einen Eintrag ohne Uhrzeit an diesem Tag. */
+  private nextUntimedPosition(day: string): number {
+    const sameDay = this.events().filter((e) => e.untimed && (e.local?.start_date ?? localDay(new Date(e.starts_at))) === day);
+    return sameDay.reduce((max, e) => Math.max(max, (e.position ?? 0) + 1), 0);
+  }
+  /** Ablauf: Eintrag ohne Uhrzeit nach oben/unten – nur geänderte Positionen speichern (je ein PATCH). */
+  moveEvent({ id, direction }: { id: number; direction: -1 | 1 }): void {
+    const target = this.events().find((e) => e.id === id);
+    if (!target) return;
+    const day = target.local?.start_date ?? localDay(new Date(target.starts_at));
+    const sameDay = this.events().filter((e) => (e.local?.start_date ?? localDay(new Date(e.starts_at))) === day);
+    const changes = moveUntimed(sameDay, id, direction);
+    if (!changes.length) return;
+    const before = this.events();
+    this.events.update((items) => items.map((e) => ({ ...e, position: changes.find((c) => c.id === e.id)?.position ?? e.position })));
+    this.actionError.set('');
+    forkJoin(changes.map((c) => this.api.saveEvent({ position: c.position }, c.id)))
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        error: () => {
+          this.events.set(before);
+          this.actionError.set('Die Reihenfolge konnte nicht gespeichert werden. Bitte versuche es erneut.');
+        },
+      });
+  }
   closeEventEditor(): void {
     if (!this.eventSaving()) this.eventEditor.set(false);
   }
@@ -1329,9 +1569,20 @@ export class Reisen {
       this.eventFormError.set('Bitte gib einen Titel ein (maximal 120 Zeichen).');
       return;
     }
-    if (!v.date || !v.start) {
-      this.eventFormError.set('Bitte wähle Tag und Uhrzeit.');
+    if (!v.date || (!v.start && !v.untimed)) {
+      this.eventFormError.set(v.date ? 'Bitte wähle eine Uhrzeit – oder „Ohne feste Uhrzeit“.' : 'Bitte wähle den Tag.');
       return;
+    }
+    const cost = v.cost.trim() ? parseBudgetAmount(v.cost) : null;
+    if (v.cost.trim() && (cost === null || cost < 0)) {
+      this.eventCostError.set('Bitte gib einen Betrag ab 0 ein, z. B. 12,50.');
+      return;
+    }
+    this.eventCostError.set('');
+    if (v.untimed) {
+      // Ohne Uhrzeit zählt nur der Tag (12:00 Ortszeit, nur zum Sortieren); neu ans Ende der Liste des Tages
+      v.start = '12:00';
+      v.end = '';
     }
     const startsAt = new Date(`${v.date}T${v.start}`);
     let endsAt: Date | null = null;
@@ -1357,6 +1608,12 @@ export class Reisen {
           ...when,
           location: v.location.trim(),
           note: v.note.trim(),
+          untimed: v.untimed,
+          ...(v.untimed && !id ? { position: this.nextUntimedPosition(v.date) } : {}),
+          address: v.address.trim(),
+          reservation: v.reservation,
+          cost_amount: cost === null ? null : cost.toFixed(2),
+          cost_currency: cost === null ? '' : v.currency,
         },
         id,
       )

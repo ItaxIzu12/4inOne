@@ -165,3 +165,68 @@
 .secondary:hover {
   border-color: var(--border-default);
 }
+
+// Planung (05.12.2026): Art der Unterkunft, Nächte, Kontakt, zugeordnete Dokumente
+.bk__type {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.bk__nights,
+.bk__contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.bk__nights app-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--travel-accent);
+}
+.bk__contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-link);
+  overflow-wrap: anywhere;
+}
+.bk__docs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 4px;
+}
+.bk__docs .link {
+  min-height: 44px;
+}
+.bk__doc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+.bk__doc:hover {
+  background: var(--surface-pressed);
+}
+.bk__doc:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.bk__doc app-icon,
+.bk__docs .link app-icon {
+  width: 14px;
+  height: 14px;
+}

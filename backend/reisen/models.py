@@ -12,6 +12,18 @@ class DatedTripManager(models.Manager):
         return super().get_queryset().exclude(status='DRAFT')
 
 
+def _private_storage():
+    from core.files import private_storage
+
+    return private_storage()
+
+
+def trip_cover_path(instance, filename):
+    import uuid
+
+    return f'reisen/{instance.owner_id}/titelbilder/{uuid.uuid4().hex}'
+
+
 class Trip(models.Model):
     """Eine regulär angelegte, konkrete Reise.
 
@@ -111,6 +123,13 @@ class Trip(models.Model):
     # Zeitzone am Ziel (IANA, z. B. „Asia/Tokyo“), Reisen V2 Stufe 2: Standard für neue Programmpunkte und Buchungen;
     # leer = keine Angabe (dann gilt wie bisher die Zeit des Geräts). Validiert gegen zoneinfo.available_timezones().
     timezone = models.CharField(max_length=64, blank=True, default='')
+    # Meine Reisen (04.12.2026, docs/travel/TRAVEL_MY_TRIPS.md): weitere Reiseorte neben dem Hauptziel (Rundreise),
+    # Archiv für erledigte Reisen und ein optionales eigenes Titelbild (privat, wie die Fotos der Ideen).
+    places = models.JSONField(default=list, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    cover = models.FileField(storage=_private_storage, upload_to=trip_cover_path, max_length=200, blank=True)
+    cover_type = models.CharField(max_length=40, blank=True, default='')
+    cover_size = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -213,10 +232,22 @@ class TripEvent(TripScopedModel):
         FOOD = 'FOOD', 'Essen'
         OTHER = 'OTHER', 'Sonstiges'
 
+    class Reservation(models.TextChoices):
+        NEEDED = 'NEEDED', 'Reservierung nötig'
+        RESERVED = 'RESERVED', 'Reserviert'
+
     title = models.CharField(max_length=120)
     kind = models.CharField(max_length=9, choices=Kind.choices, default=Kind.ACTIVITY)
-    # z. B. Buchungsnummer, Gleis, Sitzplatz, Treffpunkt
-    note = models.CharField(max_length=240, blank=True, default='')
+    # z. B. Gleis, Sitzplatz, Treffpunkt (Planung 05.12.2026: 500 statt 240 Zeichen)
+    note = models.CharField(max_length=500, blank=True, default='')
+    # Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): ohne feste Uhrzeit – dann gilt nur der Tag (starts_at = 12:00
+    # Ortszeit, nur zum Sortieren), kein Ende. `position` ordnet Einträge ohne Uhrzeit innerhalb eines Tages.
+    untimed = models.BooleanField(default=False)
+    position = models.PositiveSmallIntegerField(default=0)
+    address = models.CharField(max_length=240, blank=True, default='')
+    reservation = models.CharField(max_length=8, choices=Reservation.choices, blank=True, default='')
+    cost_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    cost_currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True, default='')
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
     location = models.CharField(max_length=240, blank=True)
@@ -232,6 +263,13 @@ class TripEvent(TripScopedModel):
                 condition=models.Q(ends_at__isnull=True) | models.Q(ends_at__gte=models.F('starts_at')),
                 name='trip_event_end_after_start',
             ),
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | models.Q(cost_amount__gte=0), name='trip_event_cost_not_negative'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | ~models.Q(cost_currency=''), name='trip_event_cost_has_currency'
+            ),
+            models.CheckConstraint(condition=models.Q(untimed=False) | models.Q(ends_at__isnull=True), name='trip_event_untimed_no_end'),
         ]
 
 
@@ -247,6 +285,8 @@ class TripBooking(TripScopedModel):
         FLIGHT = 'FLIGHT', 'Flug'
         TRAIN = 'TRAIN', 'Zugfahrt'
         CAR_RENTAL = 'CAR_RENTAL', 'Mietwagen'
+        BUS = 'BUS', 'Busfahrt'
+        FERRY = 'FERRY', 'Fähre'
         TRANSFER = 'TRANSFER', 'Transfer'
         ACTIVITY = 'ACTIVITY', 'Aktivität'
         OTHER = 'OTHER', 'Sonstiges'
@@ -261,7 +301,19 @@ class TripBooking(TripScopedModel):
         TRIP = 'TRIP', 'Für Mitreisende'
         PRIVATE = 'PRIVATE', 'Nur ich'
 
+    class StayType(models.TextChoices):
+        HOTEL = 'HOTEL', 'Hotel'
+        APARTMENT = 'APARTMENT', 'Ferienwohnung'
+        HOSTEL = 'HOSTEL', 'Hostel'
+        RYOKAN = 'RYOKAN', 'Ryokan'
+        PRIVATE = 'PRIVATE', 'Privat'
+        OTHER = 'OTHER', 'Sonstige'
+
     kind = models.CharField(max_length=10, choices=Kind.choices)
+    # Unterkunft (docs/travel/TRAVEL_ACCOMMODATION_SYSTEM.md): Art nur bei STAY; Kontakt bei jeder Buchung möglich
+    stay_type = models.CharField(max_length=9, choices=StayType.choices, blank=True, default='')
+    contact_phone = models.CharField(max_length=40, blank=True, default='')
+    contact_email = models.EmailField(max_length=254, blank=True, default='')
     title = models.CharField(max_length=120, blank=True, default='')
     status = models.CharField(max_length=9, choices=Status.choices, default=Status.PLANNED)
     provider = models.CharField(max_length=120, blank=True, default='')
@@ -467,6 +519,24 @@ class TripParticipant(models.Model):
         return f'{self.user} @ {self.trip} ({self.role})'
 
 
+class TripPrivateNote(models.Model):
+    """„Meine Notiz“ (Spezifikation § 4.8, docs/travel/TRAVEL_TRIP_DETAIL.md): je Person und Reise, nur für diese
+    Person sichtbar – auch Ersteller und Mitreisende mit Rolle OWNER sehen sie nie. Schreiben darf jede Person, die die
+    Reise sieht (auch mit Rolle VIEWER), aber nur die eigene Notiz. Leer gespeichert = Zeile gelöscht."""
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='private_notes')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_private_notes')
+    text = models.TextField(max_length=5000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['trip', 'user'], name='unique_trip_private_note')]
+
+    def __str__(self) -> str:
+        return f'Notiz {self.user_id} @ {self.trip_id}'
+
+
 class BoardingPass(models.Model):
     """Bordkarte (Schritt 1, docs/BORDKARTE_KONZEPT.md): der echte Code der Airline, importiert von der Person selbst.
 
@@ -514,12 +584,6 @@ def travel_document_path(instance, filename):
     return f'reisen/{instance.owner_id}/{uuid.uuid4().hex}'
 
 
-def _private_storage():
-    from core.files import private_storage
-
-    return private_storage()
-
-
 class TravelDocument(models.Model):
     """Reisedokument (Reisen V2 Stufe 4, docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 4.6, D32): Buchungsbestätigung,
     Versicherung, Ausweis-Hinweis … – gehört genau einer Person, optional zu einer Reise. Datei optional; ein Ausweis muss
@@ -544,6 +608,8 @@ class TravelDocument(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='travel_documents')
     # Reise gelöscht: das Dokument bleibt (z. B. Versicherungspolice), nur ohne Reise
     trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
+    # Zu welcher Buchung (Unterkunft, Zug, Fähre …) es gehört – optional; Buchung gelöscht: Dokument bleibt
+    booking = models.ForeignKey('TripBooking', on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
     category = models.CharField(max_length=10, choices=Category.choices, default=Category.OTHER)
     custom_category = models.CharField(max_length=60, blank=True, default='')
     title = models.CharField(max_length=120)

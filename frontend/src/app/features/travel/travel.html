@@ -75,17 +75,24 @@
           intro="Plane eine Reise mit Packliste, Aufgaben, Ablauf und Budget an einem Ort – allein oder mit Mitreisenden."
           demoPath="/demo/reisen" [steps]="guideSteps()" (pick)="guidePick($event)" (hide)="guide.hide('reisen')" />
       }
+      @if (listNotice()) {
+        <p class="list-notice" role="status"><app-icon name="check" aria-hidden="true" />{{ listNotice() }}</p>
+      }
+      @if (listError()) {
+        <p class="field-error" [appErrorNotice]="listError()">{{ listError() }}</p>
+      }
       <!-- ohne Reise trägt der Leitfaden den Einstieg; die leere Karte der Liste wäre doppelt -->
       @if (!(showGuide() && !trips().length)) {
         @if (listView || !trips().length) {
-          <app-trip-list [trips]="trips()" (open)="openTrip($event)" (create)="openTripEditor()" />
+          <app-trip-list [trips]="trips()" [draftCount]="draftCount()" [(query)]="listQuery" [(filter)]="listFilter"
+            (open)="openTrip($event)" (create)="openTripEditor()" (action)="tripAction($event)" />
         } @else {
           <app-travel-home [trips]="trips()" (open)="openTrip($event.id, $event.tab)" (create)="openTripEditor()" />
         }
       }
       <!-- Entwürfe ohne Termin (E5): in Meine Reisen – und solange es noch keine Reise gibt -->
-      @if (listView || !trips().length) {
-        <app-trip-drafts (planned)="draftPlanned($event)" />
+      @if ((listView || !trips().length) && (listFilter() === 'all' || listFilter() === 'draft')) {
+        <app-trip-drafts [query]="listQuery()" (count)="draftCount.set($event)" (planned)="draftPlanned($event)" />
       }
     } @else {
       @if (actionError()) {
@@ -118,6 +125,8 @@
               [budgetTotal]="budgetTotal()"
               [canEdit]="canEdit()"
               [bookings]="bookings()"
+              [documents]="documents()"
+              (archive)="archiveFromOverview(trip, $event)"
               (openTab)="selectTab($event)"
               (editTrip)="openTripEditor(trip)"
               (suggestFlight)="bookingRequest.set({ kind: 'FLIGHT', prefill: $event })"
@@ -134,6 +143,7 @@
               (add)="openEventEditor(undefined, $event)"
               (edit)="openEventEditor($event)"
               (editBooking)="openBookingEditor($event)"
+              (move)="moveEvent($event)"
             />
           }
           @case ('dokumente') {
@@ -148,10 +158,13 @@
             <app-trip-bookings
               [trip]="trip"
               [bookings]="bookings()"
+              [documents]="documents()"
               [canEdit]="canEdit()"
               [isOwner]="isOwner()"
               (add)="openBookingEditor($event)"
               (edit)="openBookingEditor($event)"
+              (addDocument)="documentRequest.set({ tripId: trip.id, bookingId: $event.id })"
+              (openDocument)="documentRequest.set({ document: $event })"
               (convert)="convertAccommodation()"
             />
           }
@@ -259,12 +272,59 @@
     <app-field label="Reiseziel" [error]="destinationError()">
       <input id="trip-destination" formControlName="destination" maxlength="160" required placeholder="z. B. Berlin" autocomplete="off" />
     </app-field>
+    <!-- Meine Reisen: weitere Orte einer Rundreise (docs/travel/TRAVEL_MY_TRIPS.md § 4) -->
+    <div class="places-field">
+      <div class="places-field__add">
+        <app-field label="Weitere Orte" [optional]="true" [hint]="tripPlaces().length < maxPlaces ? 'Bei einer Rundreise: jeden Ort einzeln hinzufügen.' : 'Mehr als ' + maxPlaces + ' Orte gehen nicht.'">
+          <input #placeInput id="trip-place-input" maxlength="160" placeholder="z. B. Porto" autocomplete="off" [disabled]="tripPlaces().length >= maxPlaces"
+            (keydown.enter)="$event.preventDefault(); addPlace(placeInput)" />
+        </app-field>
+        <button type="button" class="secondary" [disabled]="tripPlaces().length >= maxPlaces" (click)="addPlace(placeInput)"><app-icon name="plus" aria-hidden="true" />Ort hinzufügen</button>
+      </div>
+      @if (tripPlaces().length) {
+        <ul class="places-chips" aria-label="Weitere Orte">
+          @for (place of tripPlaces(); track place) {
+            <li class="places-chip">{{ place }}
+              <button type="button" [attr.aria-label]="place + ' entfernen'" (click)="removePlace(place)"><app-icon name="close" aria-hidden="true" /></button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
     <app-field label="Zeitzone am Ziel" [optional]="true" hint="Uhrzeiten im Ablauf und in Buchungen gelten dann als Ortszeit.">
       <app-select [options]="timezoneOptions" formControlName="timezone" inputId="trip-timezone" />
     </app-field>
     <app-field label="Name der Reise" [error]="titleError()">
       <input id="trip-title" formControlName="title" maxlength="120" required placeholder="z. B. Berlin Wochenende" />
     </app-field>
+    <!-- Eigenes Titelbild (optional, privat): erst für eine gespeicherte Reise; nie Stock- oder KI-Bilder. Wird sofort
+         gespeichert – deshalb zählt die Dateiwahl nicht als ungespeicherte Eingabe (keine Rückfrage beim Abbrechen). -->
+    @if (editTripId(); as coverTripId) {
+      @let editing = editTripRecord();
+      <div class="cover-field">
+        <span class="places-field__label" id="trip-cover-label">Titelbild <span class="muted">(optional, ein eigenes Foto)</span></span>
+        @if (editing?.has_cover) {
+          <app-trip-cover-image class="cover-field__preview" [tripId]="coverTripId" [hasCover]="true" [version]="editing?.updated_at ?? ''" />
+        }
+        <div class="cover-field__actions" role="group" aria-labelledby="trip-cover-label">
+          <label class="secondary cover-field__pick">
+            <app-icon name="image" aria-hidden="true" />{{ editing?.has_cover ? 'Anderes Foto wählen' : 'Foto wählen' }}
+            <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" [disabled]="coverSaving()"
+              (change)="pickCover($event); $event.stopPropagation()" (input)="$event.stopPropagation()" />
+          </label>
+          @if (editing?.has_cover) {
+            <button type="button" class="link" [disabled]="coverSaving()" (click)="removeCover()">Titelbild entfernen</button>
+          }
+        </div>
+        @if (coverSaving()) {
+          <p class="muted" role="status">Foto wird gespeichert …</p>
+        }
+        @if (coverError()) {
+          <p class="field-error" [appErrorNotice]="coverError()">{{ coverError() }}</p>
+        }
+        <p class="muted small">JPG, PNG oder WebP. Nur du und deine Mitreisenden sehen es; ohne Foto bleibt die Karte schlicht.</p>
+      </div>
+    }
 
     <h3 class="form-step"><span aria-hidden="true">2</span>Wann?</h3>
     <div class="field-row">
@@ -359,6 +419,61 @@
   }
 </app-modal-form>
 
+<!-- Meine Reisen: Duplizieren (docs/travel/TRAVEL_MY_TRIPS.md § 2) – neue Reise nach Vorlage, nie Buchungen,
+     Ausgaben, Dokumente, Mitreisende oder Titelbild -->
+<app-modal-form
+  icon="repeat"
+  [formGroup]="duplicateForm"
+  [title]="'Reise duplizieren'"
+  [open]="!!duplicateSource()"
+  [saving]="duplicateSaving()"
+  [error]="duplicateError()"
+  submitLabel="Kopie anlegen"
+  (submitted)="saveDuplicate()"
+  (closed)="duplicateSource.set(null)"
+>
+  @if (duplicateSource(); as src) {
+    <p class="muted">Neue Reise mit derselben Dauer wie „{{ src.title }}“ ({{ durationText(src) }}). Termine im Ablauf und
+      Fälligkeiten wandern mit dem neuen Startdatum mit.</p>
+    <app-field label="Name der neuen Reise">
+      <input id="duplicate-title" formControlName="title" maxlength="120" />
+    </app-field>
+    <app-field label="Erster Tag" [error]="duplicateDateError()">
+      <app-date-picker mode="date" formControlName="start_date" [min]="tripToday()" />
+    </app-field>
+    <fieldset class="duplicate-options">
+      <legend>Übernehmen</legend>
+      <label class="check-row"><input type="checkbox" formControlName="packing" /><span>Packliste<small>alles wieder ungepackt</small></span></label>
+      <label class="check-row"><input type="checkbox" formControlName="tasks" /><span>Aufgaben<small>wieder offen, ohne Zuständige</small></span></label>
+      <label class="check-row"><input type="checkbox" formControlName="events" /><span>Ablauf<small>Programmpunkte, mit dem Datum verschoben</small></span></label>
+      <label class="check-row"><input type="checkbox" formControlName="budget" /><span>Budget<small>Gesamtbudget und Kategorien</small></span></label>
+    </fieldset>
+    <p class="muted small">Nicht übernommen werden Buchungen, Ausgaben, Ausgleiche, Dokumente, Bordkarten, Mitreisende und das Titelbild – sie gehören zu genau dieser einen Reise.</p>
+  }
+</app-modal-form>
+
+<!-- Meine Reisen: Löschen aus der Liste – immer mit Rückfrage -->
+<app-modal-form
+  icon="trash"
+  [title]="'Reise löschen?'"
+  [open]="!!deleteCandidate()"
+  [saving]="deleteSaving()"
+  [error]="deleteError()"
+  [discardGuard]="false"
+  submitLabel="Endgültig löschen"
+  submitIcon="trash"
+  (submitted)="confirmDeleteTrip()"
+  (closed)="deleteCandidate.set(null)"
+>
+  @if (deleteCandidate(); as doomed) {
+    <p>„{{ doomed.title }}“ wird mit Packliste, Aufgaben, Ablauf, Buchungen, Bordkarten und Ausgaben gelöscht. Das lässt
+      sich nicht rückgängig machen. Deine Dokumente und Ideen bleiben erhalten, nur ohne diese Reise.</p>
+    @if (canArchiveTrip(doomed)) {
+      <p class="muted">Tipp: Statt zu löschen kannst du die Reise <button type="button" class="link" (click)="archiveInstead(doomed)">archivieren</button> – sie bleibt dann erhalten.</p>
+    }
+  }
+</app-modal-form>
+
 <app-modal-form
   icon="luggage"
   [formGroup]="packingForm"
@@ -448,19 +563,36 @@
   <app-field label="Tag" [hint]="eventZoneHint()">
     <app-date-picker mode="date" formControlName="date" />
   </app-field>
-  <div class="field-row">
-    <app-field label="Beginn">
-      <app-time-picker formControlName="start" />
-    </app-field>
-    <app-field label="Ende" [optional]="true" hint="Über Mitternacht? Dann am nächsten Tag.">
-      <app-time-picker formControlName="end" [clearable]="true" />
-    </app-field>
-  </div>
+  <label class="check-row"><input type="checkbox" formControlName="untimed" /><span>Ohne feste Uhrzeit<small>Steht oben im Tag, Reihenfolge frei wählbar</small></span></label>
+  @if (!eventUntimed()) {
+    <div class="field-row">
+      <app-field label="Beginn">
+        <app-time-picker formControlName="start" />
+      </app-field>
+      <app-field label="Ende" [optional]="true" [hint]="eventDurationHint() || 'Über Mitternacht? Dann am nächsten Tag.'">
+        <app-time-picker formControlName="end" [clearable]="true" />
+      </app-field>
+    </div>
+  }
   <app-field label="Ort" [optional]="true" hint="z. B. Düsseldorf Hbf, Museumsinsel">
     <input id="event-location" formControlName="location" maxlength="240" />
   </app-field>
-  <app-field label="Notiz" [optional]="true" hint="z. B. Buchungsnummer, Gleis, Sitzplatz">
-    <input id="event-note" formControlName="note" maxlength="240" />
+  <app-field label="Adresse" [optional]="true">
+    <input id="event-address" formControlName="address" maxlength="240" autocomplete="off" />
+  </app-field>
+  <app-field label="Reservierung" [optional]="true">
+    <app-select formControlName="reservation" [options]="reservationOptions" />
+  </app-field>
+  <div class="field-row field-row--amount">
+    <app-field label="Kosten" [optional]="true" [error]="eventCostError()">
+      <input id="event-cost" formControlName="cost" inputmode="decimal" placeholder="z. B. 12,50" />
+    </app-field>
+    <app-field label="Währung">
+      <app-select formControlName="currency" [options]="currencyOptions" />
+    </app-field>
+  </div>
+  <app-field label="Notiz" [optional]="true" hint="z. B. Gleis, Sitzplatz, Treffpunkt">
+    <textarea id="event-note" formControlName="note" maxlength="500" rows="2"></textarea>
   </app-field>
 </app-modal-form>
 
@@ -780,4 +912,4 @@
   />
 }
 
-<app-document-editor [request]="documentRequest()" (saved)="documentSaved($event)" (removed)="documentRemoved($event)" (closed)="documentRequest.set(null)" />
+<app-document-editor [request]="documentRequest()" [bookings]="bookings()" (saved)="documentSaved($event)" (removed)="documentRemoved($event)" (closed)="documentRequest.set(null)" />

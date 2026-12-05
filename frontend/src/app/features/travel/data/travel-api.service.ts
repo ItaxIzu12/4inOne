@@ -60,6 +60,27 @@ export interface Trip {
   /** Eigene Rolle für diese Reise: 'OWNER' als Ersteller oder als Teilnehmer mit Rolle OWNER, sonst die eigene
    * Teilnehmerrolle, oder null ganz ohne Zugriff (kommt serverseitig nie vor, siehe reisen/views.py). */
   my_role: 'OWNER' | 'EDITOR' | 'VIEWER' | null;
+  /** Meine Reisen (docs/travel/TRAVEL_MY_TRIPS.md): weitere Orte neben dem Ziel (Rundreise), höchstens 12. */
+  places?: string[];
+  /** Im Archiv (nur abgeschlossene oder abgesagte Reisen), seit `archived_at`. */
+  archived?: boolean;
+  archived_at?: string | null;
+  /** Eigenes Titelbild vorhanden (Datei über {@link ReisenApi.tripCover}). */
+  has_cover?: boolean;
+}
+/** „Meine Notiz“ einer Reise: nur für die angemeldete Person sichtbar. */
+export interface TripPrivateNote {
+  text: string;
+  updated_at: string | null;
+}
+/** Was beim Duplizieren übernommen wird; Buchungen, Ausgaben, Dokumente, Mitreisende und Titelbild nie. */
+export interface TripDuplicateOptions {
+  start_date: string;
+  title?: string;
+  packing: boolean;
+  tasks: boolean;
+  events: boolean;
+  budget: boolean;
 }
 export interface TripParticipant {
   id: number;
@@ -126,13 +147,22 @@ export interface TripEvent {
   /** Ortszeitzone (Reisen V2 Stufe 2); leer bei älteren Einträgen – die bleiben in Gerätezeit. */
   timezone?: string;
   /** Ortszeit in `timezone` (nur lesen); null ohne Zone. */
-  local?: { start_date: string; start_time: string; end_date: string | null; end_time: string | null } | null;
+  local?: { start_date: string; start_time: string | null; end_date: string | null; end_time: string | null } | null;
   /** Schreiben als Ortszeit „YYYY-MM-DDTHH:MM“ (mit `timezone`) – das Backend rechnet den Zeitpunkt. */
   starts_local?: string;
   ends_local?: string | null;
+  /** Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): nur der Tag zählt, kein Ende */
+  untimed?: boolean;
+  /** Reihenfolge der Einträge ohne Uhrzeit innerhalb eines Tages */
+  position?: number;
+  address?: string;
+  reservation?: EventReservation | '';
+  cost_amount?: string | null;
+  cost_currency?: CurrencyCode | '';
   created_at?: string;
   updated_at?: string;
 }
+export type EventReservation = 'NEEDED' | 'RESERVED';
 
 /** Suche nach möglichen Dubletten einer Buchung (`ReisenApi.bookingDuplicates`). */
 export interface BookingDuplicateQuery {
@@ -144,7 +174,9 @@ export interface BookingDuplicateQuery {
   exclude?: number;
 }
 
-export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
+export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'BUS' | 'FERRY' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
+/** Art einer Unterkunft (docs/travel/TRAVEL_ACCOMMODATION_SYSTEM.md); leer = nicht angegeben. */
+export type StayType = 'HOTEL' | 'APARTMENT' | 'HOSTEL' | 'RYOKAN' | 'PRIVATE' | 'OTHER';
 export type BookingStatus = 'PLANNED' | 'BOOKED' | 'CONFIRMED' | 'CANCELLED';
 /** Eine Buchung der Reise (Reisen V2 Stufe 2, backend reisen.TripBooking). Ortszeit + Zone; `starts_at`/`ends_at`
  * rechnet das Backend. Die Buchungsnummer kommt nur gekürzt (`reference_hint`), ganz über `bookingReference()`. */
@@ -194,6 +226,10 @@ export interface TripBooking {
   trip_title?: string;
   /** Nur in `flights()`: eigene Bordkarten, die zu diesem Flug passen */
   boarding_passes?: number[];
+  /** Unterkunft: Art (nur bei STAY); Kontakt bei jeder Buchung (Planung 05.12.2026) */
+  stay_type?: StayType | '';
+  contact_phone?: string;
+  contact_email?: string;
 }
 
 export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
@@ -202,6 +238,8 @@ export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'I
 export interface TravelDocument {
   id: number;
   trip: number | null;
+  /** Zugehörige Buchung (Planung 05.12.2026), optional */
+  booking?: number | null;
   trip_title?: string;
   category: DocumentCategory;
   custom_category: string;
@@ -356,6 +394,32 @@ export class ReisenApi {
   }
   removeTrip(id: number) {
     return this.http.delete<void>(`${this.base}/trips/${id}/`);
+  }
+  /** Neue Reise nach Vorlage (reisen/views.py › duplicate): gleiche Dauer ab `start_date`, nur Planungsinhalte. */
+  duplicateTrip(id: number, options: TripDuplicateOptions) {
+    return this.http.post<Trip>(`${this.base}/trips/${id}/duplicate/`, options);
+  }
+  /** Ins Archiv bzw. zurück – nur abgeschlossene oder abgesagte Reisen. */
+  archiveTrip(id: number, archived: boolean) {
+    return this.http.post<Trip>(`${this.base}/trips/${id}/${archived ? 'archive' : 'unarchive'}/`, {});
+  }
+  /** „Meine Notiz“ – nur die eigene, nur für mich (reisen/views.py › my_note). Leer speichern löscht sie. */
+  myNote(tripId: number) {
+    return this.http.get<TripPrivateNote>(`${this.base}/trips/${tripId}/my-note/`);
+  }
+  saveMyNote(tripId: number, text: string) {
+    return this.http.put<TripPrivateNote>(`${this.base}/trips/${tripId}/my-note/`, { text });
+  }
+  tripCover(id: number) {
+    return this.http.get(`${this.base}/trips/${id}/cover/`, { responseType: 'blob' });
+  }
+  saveTripCover(id: number, image: File) {
+    const form = new FormData();
+    form.append('image', image);
+    return this.http.post<Trip>(`${this.base}/trips/${id}/cover/`, form);
+  }
+  removeTripCover(id: number) {
+    return this.http.delete<Trip>(`${this.base}/trips/${id}/cover/`);
   }
   /** Entwürfe ohne Zeitraum (E5) – nur die eigenen */
   drafts() {

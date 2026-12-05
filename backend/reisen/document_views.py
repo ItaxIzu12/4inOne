@@ -22,7 +22,7 @@ from rest_framework.response import Response
 from core import files as file_rules
 
 from . import documents
-from .models import ChecklistTemplate, PackingItem, TravelDocument, TripTask
+from .models import ChecklistTemplate, PackingItem, TravelDocument, TripBooking, TripTask
 from .access import trip_id_param, trips_visible_to
 from .api_query import OptionalPagination, StrictOrderingFilter, choice_param
 from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
@@ -38,7 +38,7 @@ class TravelDocumentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = TravelDocument
-        fields = ['id', 'trip', 'trip_title', 'category', 'custom_category', 'title', 'valid_until', 'issuing_country', 'note',
+        fields = ['id', 'trip', 'trip_title', 'booking', 'category', 'custom_category', 'title', 'valid_until', 'issuing_country', 'note',
                   'visibility', 'has_file', 'file_name', 'content_type', 'size', 'encrypted', 'mine', 'created_at']
         read_only_fields = ['id', 'file_name', 'content_type', 'size', 'encrypted', 'created_at']
 
@@ -55,9 +55,22 @@ class TravelDocumentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Reise nicht gefunden.')
         return trip
 
+    def validate_booking(self, booking):
+        # Nur Buchungen, die die Person sieht (für Mitreisende oder eigene „Nur ich“)
+        request = self.context['request']
+        visible = TripBooking.objects.filter(trip__in=trips_visible_to(request.user)).filter(
+            Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=request.user)
+        )
+        if booking is not None and not visible.filter(pk=booking.pk).exists():
+            raise serializers.ValidationError('Buchung nicht gefunden.')
+        return booking
+
     def validate(self, attrs):
         category = attrs.get('category', getattr(self.instance, 'category', 'OTHER'))
         trip = attrs.get('trip', getattr(self.instance, 'trip', None))
+        booking = attrs.get('booking', getattr(self.instance, 'booking', None))
+        if booking is not None and (trip is None or booking.trip_id != trip.id):
+            raise serializers.ValidationError({'booking': 'Die Buchung gehört zu einer anderen Reise.'})
         visibility = attrs.get('visibility', getattr(self.instance, 'visibility', 'PRIVATE'))
         if visibility == TravelDocument.Visibility.TRIP and (category in documents.PRIVATE_CATEGORIES or trip is None):
             raise serializers.ValidationError({'visibility': 'Ausweis- und Visum-Dokumente und Dokumente ohne Reise bleiben privat.'})
