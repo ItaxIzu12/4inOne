@@ -68,6 +68,11 @@ export interface Trip {
   /** Eigenes Titelbild vorhanden (Datei über {@link ReisenApi.tripCover}). */
   has_cover?: boolean;
 }
+/** „Meine Notiz“ einer Reise: nur für die angemeldete Person sichtbar. */
+export interface TripPrivateNote {
+  text: string;
+  updated_at: string | null;
+}
 /** Was beim Duplizieren übernommen wird; Buchungen, Ausgaben, Dokumente, Mitreisende und Titelbild nie. */
 export interface TripDuplicateOptions {
   start_date: string;
@@ -380,6 +385,13 @@ export class ReisenApi {
   /** Ins Archiv bzw. zurück – nur abgeschlossene oder abgesagte Reisen. */
   archiveTrip(id: number, archived: boolean) {
     return this.http.post<Trip>(`${this.base}/trips/${id}/${archived ? 'archive' : 'unarchive'}/`, {});
+  }
+  /** „Meine Notiz“ – nur die eigene, nur für mich (reisen/views.py › my_note). Leer speichern löscht sie. */
+  myNote(tripId: number) {
+    return this.http.get<TripPrivateNote>(`${this.base}/trips/${tripId}/my-note/`);
+  }
+  saveMyNote(tripId: number, text: string) {
+    return this.http.put<TripPrivateNote>(`${this.base}/trips/${tripId}/my-note/`, { text });
   }
   tripCover(id: number) {
     return this.http.get(`${this.base}/trips/${id}/cover/`, { responseType: 'blob' });

@@ -486,6 +486,24 @@ class TripParticipant(models.Model):
         return f'{self.user} @ {self.trip} ({self.role})'
 
 
+class TripPrivateNote(models.Model):
+    """„Meine Notiz“ (Spezifikation § 4.8, docs/travel/TRAVEL_TRIP_DETAIL.md): je Person und Reise, nur für diese
+    Person sichtbar – auch Ersteller und Mitreisende mit Rolle OWNER sehen sie nie. Schreiben darf jede Person, die die
+    Reise sieht (auch mit Rolle VIEWER), aber nur die eigene Notiz. Leer gespeichert = Zeile gelöscht."""
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='private_notes')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_private_notes')
+    text = models.TextField(max_length=5000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['trip', 'user'], name='unique_trip_private_note')]
+
+    def __str__(self) -> str:
+        return f'Notiz {self.user_id} @ {self.trip_id}'
+
+
 class BoardingPass(models.Model):
     """Bordkarte (Schritt 1, docs/BORDKARTE_KONZEPT.md): der echte Code der Airline, importiert von der Person selbst.
 

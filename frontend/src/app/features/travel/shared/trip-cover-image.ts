@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { ReisenApi } from '../data/travel-api.service';
-import { TravelMedia } from '../shared/travel-media/travel-media';
+import { TravelMedia } from './travel-media/travel-media';
 
 /**
  * Eigenes Titelbild einer Reise (docs/travel/TRAVEL_MY_TRIPS.md § 5): lädt die Datei über den geschützten Endpunkt

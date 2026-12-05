@@ -215,3 +215,42 @@ def test_deleting_a_trip_removes_its_cover(world, django_capture_on_commit_callb
     with django_capture_on_commit_callbacks(execute=True):
         assert client.delete(f'{BASE}trips/{trip.pk}/').status_code == 204
     assert not storage.exists(name)
+
+
+# ── Reise-Detail: „Meine Notiz“ (05.12.2026, docs/travel/TRAVEL_TRIP_DETAIL.md) ──────────────────────────────────
+
+def test_private_note_is_per_person_and_never_visible_to_others(world):
+    from reisen.models import TripPrivateNote
+
+    url = f"{BASE}trips/{world['trip'].pk}/my-note/"
+    assert api(world['sophie']).get(url).json() == {'text': '', 'updated_at': None}
+    saved = api(world['sophie']).put(url, {'text': '  Geschenk für Max besorgen  '}, format='json')
+    assert saved.status_code == 200 and saved.json()['text'] == 'Geschenk für Max besorgen' and saved.json()['updated_at']
+    # Max (EDITOR) und Lena (OWNER-Rolle) sehen Sophies Notiz nicht, haben ihre eigene
+    assert api(world['max']).get(url).json()['text'] == ''
+    assert api(world['lena']).get(url).json()['text'] == ''
+    assert api(world['max']).put(url, {'text': 'Sonnencreme'}, format='json').json()['text'] == 'Sonnencreme'
+    assert api(world['sophie']).get(url).json()['text'] == 'Geschenk für Max besorgen'
+    # Nicht in der Reise selbst
+    assert 'Geschenk' not in api(world['max']).get(f"{BASE}trips/{world['trip'].pk}/").content.decode()
+    # Fremde: 404 wie beim Lesen
+    assert api(world['eve']).get(url).status_code == 404
+    assert api(world['eve']).put(url, {'text': 'x'}, format='json').status_code == 404
+    # Leer = gelöscht; Grenzen
+    assert api(world['sophie']).put(url, {'text': '   '}, format='json').json() == {'text': '', 'updated_at': None}
+    assert not TripPrivateNote.objects.filter(user=world['sophie']).exists()
+    assert api(world['sophie']).put(url, {'text': 'x' * 5001}, format='json').status_code == 400
+    assert api(world['sophie']).put(url, {'text': 5}, format='json').status_code == 400
+
+
+def test_private_note_for_viewer_and_cascade(world):
+    from reisen.models import TripPrivateNote
+
+    viewer = user('jonas')
+    TripParticipant.objects.create(trip=world['trip'], user=viewer, role=TripParticipant.Role.VIEWER)
+    url = f"{BASE}trips/{world['trip'].pk}/my-note/"
+    assert api(viewer).put(url, {'text': 'Nur für mich'}, format='json').status_code == 200
+    # Die Reise selbst darf die Ansehen-Rolle weiterhin nicht ändern
+    assert api(viewer).patch(f"{BASE}trips/{world['trip'].pk}/", {'title': 'X'}, format='json').status_code == 403
+    world['trip'].delete()
+    assert not TripPrivateNote.objects.exists()

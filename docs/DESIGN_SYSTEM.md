@@ -1919,6 +1919,20 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
 
+## Reisen: Reise-Detail › Übersicht (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_TRIP_DETAIL.md`.
+
+- **Titelbild** (nur wenn vorhanden) randlos über der Bordkarte, `app-trip-cover-image` 21 : 8, `--radius-lg`.
+- **„Noch zu klären“**: Karte mit Liste ganzer Zeilen-Knöpfe (min. 56 px): Symbolfeld 40 px auf `--warning-soft` /
+  `--warning`, dringend `--error-soft` / `--error` (wie die Hinweise der Reisen-Übersicht), Titel 600, Detail
+  `--fs-meta`, Pfeil rechts; Hover `--surface-pressed`, Fokus `--focus-ring`.
+- **„Meine Notiz“** (`app-trip-private-note`): Karte mit Schloss-Symbol, Hinweis „Nur für dich sichtbar …“
+  (`--fs-meta`, `--text-secondary`), Text mit Zeilenumbrüchen; Bearbeiten als Textfeld (16 px, Feld-Tokens) mit
+  „Speichern“ (primär) und „Abbrechen“ (sekundär); Bestätigung „Gespeichert“ in `--success-text` mit Haken.
+- **Rückblick**: unter den Links eine Zeile mit Trennlinie – Hinweis + „Ins Archiv“ (`.soft`, Archiv-Symbol) bzw.
+  „Im Archiv seit …“ + „Aus dem Archiv holen“.
+
 ## Reisen: Meine Reisen (05.12.2026)
 
 Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_MY_TRIPS.md`.

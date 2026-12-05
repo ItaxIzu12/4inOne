@@ -26,7 +26,7 @@ Die Architekturnamen sind fachliche Rollen. Es gibt **keine neue Tabelle**: jede
 | ChecklistTemplate | `ChecklistTemplate` (Einträge als JSON-Liste, höchstens 300) | Vorlage wird kopiert, nie verknüpft |
 | DiscoveryItem | `TripIdea` | privat oder im aktuellen Haushalt geteilt (E9) |
 | TravelBudget | `Trip.budget_amount` + `Trip.currency`, `TripBudgetCategory`, `TripExpense`, `TripSettlement` | Gesamtbudget, Plan je Kategorie, Ausgaben mit Kurs-Schnappschuss, Ausgleich |
-| TravelNote | `Trip.notes` (für alle Mitreisenden) | „Meine Notiz“ (privat, `TripPersonalNote`) ist spezifiziert, aber nicht gebaut – eigene Funktion mit Oberfläche, Freigabe nötig (§ 9) |
+| TravelNote | `Trip.notes` (für alle Mitreisenden), `TripPrivateNote` („Meine Notiz“, privat) | Reisenotiz für alle; private Notiz je Person und Reise seit 05.12.2026 (§ 5, `TRAVEL_TRIP_DETAIL.md` § 4) |
 
 ## 2. Gemeinsame Regeln
 
@@ -79,6 +79,7 @@ Manager: `Trip.objects` ohne Entwürfe, `Trip.with_drafts` mit. Index `(owner, s
 
 | Modell | Regeln |
 |---|---|
+| `TripPrivateNote` | „Meine Notiz“: `trip`, `user`, `text` (≤ 5000); eindeutig `(trip, user)`; `CASCADE` an Reise und Konto; nur für die Person selbst lesbar, im Datenexport nur die eigenen (seit `0024`) |
 | `TripParticipant` | eindeutig `(trip, user)`; entsteht nur über eine angenommene Einladung; `updated_at` seit `0022` |
 | `BoardingPass` | Code verschlüsselt; unveränderlich (nur importieren/löschen, daher kein `updated_at`); `cleanup_expired` löscht kurz nach der Reise |
 | `TravelDocument` | Kategorie, Titel; Datei optional (PDF/Bild), Ausweis/Visum verschlüsselt und immer privat; `trip` optional (`SET_NULL`); 250 MB und 2000 Dokumente je Person |
@@ -122,7 +123,6 @@ und Push-Protokolle räumt `cleanup_expired` auf; Konto löschen entfernt alle e
 
 | Punkt | Grund |
 |---|---|
-| `TripPersonalNote` („Meine Notiz“) | neue Funktion mit Oberfläche; spezifiziert (`REISEN_PRODUCT_SPECIFICATION.md` § 4.8), braucht Freigabe |
 | eigene Tabellen `Destination`, `FlightSegment`, `Checklist` | kein fachlicher Bedarf (§ 1); würden Daten doppeln |
 | `PackingItem.quantity` ≥ 1 als DB-Regel | die API nimmt bisher 0 an; vorhandene Daten unbekannt – Verhaltensänderung |
 | Zeitzonen-Prüfung in der Datenbank | nicht als Constraint ausdrückbar; die API prüft jede Zone |

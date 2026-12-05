@@ -1,4 +1,8 @@
 @let t = trip();
+@if (t.has_cover) {
+  <!-- Eigenes Titelbild (Meine Reisen § 5) – ohne Bild steht hier nichts -->
+  <app-trip-cover-image class="ov-cover" [tripId]="t.id" [hasCover]="true" [version]="t.updated_at" ratio="21 / 8" />
+}
 <app-trip-pass
   mode="detail"
   [trip]="t"
@@ -67,10 +71,45 @@
           <button type="button" class="link" (click)="openTab.emit('budget')">Ausgaben ansehen<app-icon name="arrow" aria-hidden="true" /></button>
           <button type="button" class="link" (click)="openTab.emit('ablauf')">Ablauf ansehen<app-icon name="arrow" aria-hidden="true" /></button>
         }
-        @if (canEdit() && t.my_role === 'OWNER') {
-          <button type="button" class="link" (click)="editTrip.emit()">{{ t.notes ? 'Notiz bearbeiten' : 'Notiz ergänzen' }}<app-icon name="arrow" aria-hidden="true" /></button>
+        @if (showSettle()) {
+          <button type="button" class="link" (click)="openTab.emit('budget')">Ausgleich prüfen<app-icon name="arrow" aria-hidden="true" /></button>
+        }
+        @if (isOwner()) {
+          <button type="button" class="link" (click)="editTrip.emit()">{{ t.notes ? 'Reisenotiz bearbeiten' : 'Reisenotiz ergänzen' }}<app-icon name="arrow" aria-hidden="true" /></button>
         }
       </div>
+      @if (t.archived) {
+        <div class="review__archive">
+          <p class="muted"><app-icon name="archive" aria-hidden="true" />Im Archiv{{ archivedSince() ? ' seit ' + archivedSince() : '' }} – in Meine Reisen unter „Archiv“.</p>
+          @if (isOwner()) {
+            <button type="button" class="soft" (click)="archive.emit(false)">Aus dem Archiv holen</button>
+          }
+        </div>
+      } @else if (canArchiveHere()) {
+        <div class="review__archive">
+          <p class="muted">Erledigt? Im Archiv bleibt die Reise erhalten, steht aber nicht mehr in deiner Übersicht.</p>
+          <button type="button" class="soft" (click)="archive.emit(true)"><app-icon name="archive" aria-hidden="true" />Ins Archiv</button>
+        </div>
+      }
+    </section>
+  }
+  @if (openPoints().length) {
+    <!-- Kurz vor der Abreise (≤ 14 Tage): was noch geklärt werden muss; jeder Punkt führt in seinen Reiter -->
+    <section class="card open-points" aria-labelledby="ov-open">
+      <div class="card-head">
+        <h2 id="ov-open" class="card-title"><app-icon name="flag" aria-hidden="true" />Noch zu klären</h2>
+      </div>
+      <ul class="open-points__list">
+        @for (p of openPoints(); track p.key) {
+          <li>
+            <button type="button" class="open-point" [class.is-red]="p.tone === 'red'" (click)="openTab.emit(p.tab)">
+              <span class="open-point__icon" aria-hidden="true"><app-icon [name]="p.icon" /></span>
+              <span class="open-point__text"><b>{{ p.title }}</b><small>{{ p.detail }}</small></span>
+              <app-icon class="open-point__go" name="arrow" aria-hidden="true" />
+            </button>
+          </li>
+        }
+      </ul>
     </section>
   }
   @if (!isFinished()) {
@@ -111,6 +150,7 @@
     }
   </section>
   }
+  <app-trip-private-note [tripId]="t.id" />
   </div>
 
   <div class="side">
@@ -174,6 +214,9 @@
   <h2 id="ov-details" class="card-title"><app-icon name="map-pin" aria-hidden="true" />Reisedetails</h2>
   <dl class="facts">
     <div><dt><app-icon name="map-pin" aria-hidden="true" />Ziel</dt><dd>{{ t.destination || '—' }}</dd></div>
+    @if (t.places?.length) {
+      <div><dt><app-icon name="map-pin" aria-hidden="true" />Weitere Orte</dt><dd>{{ t.places!.join(' · ') }}</dd></div>
+    }
     @if (t.departure) {
       <div><dt><app-icon name="arrow-left" aria-hidden="true" />Abreise</dt><dd>{{ t.departure }}</dd></div>
     }
@@ -205,7 +248,7 @@
       </div>
     }
     @if (t.notes) {
-      <div class="facts__note"><dt><app-icon name="file-text" aria-hidden="true" />Notiz</dt><dd>{{ t.notes }}</dd></div>
+      <div class="facts__note"><dt><app-icon name="file-text" aria-hidden="true" />Reisenotiz · für alle Mitreisenden</dt><dd>{{ t.notes }}</dd></div>
     }
   </dl>
   @if (!hasDetails() && canEdit() && t.my_role === 'OWNER') {

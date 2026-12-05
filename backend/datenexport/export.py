@@ -51,7 +51,7 @@ from organisation.models import (
 )
 from reisen.models import (
     BoardingPass, ChecklistTemplate, TravelDocument, TripIdea,
-    PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
+    PackingItem, Trip, TripBooking, TripBudgetCategory, TripPrivateNote, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
 )
 
 User = get_user_model()
@@ -253,6 +253,8 @@ class _Export:
         reisen = self.section('Reisen', {
             'reisen': self.rows(Trip._base_manager.filter(id__in=trips), files_dir='reisen-titelbilder'),
             'teilnehmende': self.rows(TripParticipant._base_manager.filter(trip__in=trips)),
+            # Nur die eigenen privaten Notizen – die der anderen sind auch im Export nie sichtbar
+            'meine_notizen': self.rows(TripPrivateNote._base_manager.filter(user=user)),
             'ablauf': self.rows(TripEvent._base_manager.filter(trip__in=trips)),
             # Buchungen: für Mitreisende sichtbare und die eigenen „Nur ich“-Buchungen; die Buchungsnummer nur als Kürzel
             'buchungen': self.rows(

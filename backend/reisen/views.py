@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 from core import files as file_rules
 from .expense_fx import backfill_pending
 from . import crypto, documents, lifecycle
-from .models import BudgetCategory, PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from .models import BudgetCategory, PackingItem, Trip, TripBooking, TripPrivateNote, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
 from .access import member_q, trip_id_param, trips_visible_to  # noqa: F401 – trips_visible_to bleibt hier importierbar
@@ -221,6 +221,27 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
                 )
         trip = annotate_trip_counts(Trip.objects.filter(pk=trip.pk)).get()
         return Response(self.get_serializer(trip).data, status=201)
+
+    @action(detail=True, methods=['get', 'put'], url_path='my-note', permission_classes=[IsAuthenticated])
+    def my_note(self, request, pk=None):
+        """„Meine Notiz“: nur die eigene, nur für mich. Jede Person, die die Reise sieht, darf ihre Notiz schreiben –
+        auch mit Rolle Ansehen (sie ändert nichts an der Reise). Fremde Reisen: 404 wie beim Lesen."""
+        trip = trips_visible_to(request.user).filter(pk=trip_id_param(pk) or 0).first()
+        if trip is None:
+            raise NotFound()
+        if request.method == 'PUT':
+            text = request.data.get('text', '')
+            if not isinstance(text, str):
+                raise ValidationError({'text': 'Bitte Text eingeben.'})
+            text = text.strip()
+            if len(text) > 5000:
+                raise ValidationError({'text': 'Höchstens 5000 Zeichen.'})
+            if text:
+                TripPrivateNote.objects.update_or_create(trip=trip, user=request.user, defaults={'text': text})
+            else:
+                TripPrivateNote.objects.filter(trip=trip, user=request.user).delete()
+        note = TripPrivateNote.objects.filter(trip=trip, user=request.user).first()
+        return Response({'text': note.text if note else '', 'updated_at': note.updated_at if note else None})
 
     def _set_archived(self, archived: bool):
         trip = self.get_object()

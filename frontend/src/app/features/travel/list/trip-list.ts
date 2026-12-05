@@ -8,7 +8,7 @@ import { Segmented, SegmentOption } from '../../../shared/ui/data/segmented';
 import { AppSelect } from '../../../shared/ui/form/select';
 import { Trip } from '../data/travel-api.service';
 import { TRIP_FILTERS, TRIP_SORTS, TripFilter, TripSort, TripView, canArchive, filterCounts, filterTrips } from './trip-list-logic';
-import { TripCoverImage } from './trip-cover-image';
+import { TripCoverImage } from '../shared/trip-cover-image';
 import { STATUS_LABELS, STATUS_LABEL_TONE, STATUS_TONE, groupTrips, localDay, packingShare, placeParts, shortRange, tripPhase, whenText } from '../shared/travel-logic';
 import { TripPass } from '../shared/trip-pass';
 

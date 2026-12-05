@@ -83,8 +83,5 @@ export function filterCounts(trips: Trip[], today: string): Record<TripFilter, n
   return counts;
 }
 
-/** Ins Archiv dürfen nur abgeschlossene oder abgesagte Reisen (wie reisen/views.py › archive). */
-export function canArchive(trip: Trip, today: string): boolean {
-  const phase = tripLifecycle(trip, today);
-  return !trip.archived && (phase === 'completed' || phase === 'cancelled');
-}
+/** Ins Archiv: Regel liegt in shared/trip-lifecycle.ts (auch die Reise-Übersicht nutzt sie). */
+export { canArchive } from '../shared/trip-lifecycle';

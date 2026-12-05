@@ -125,6 +125,8 @@
               [budgetTotal]="budgetTotal()"
               [canEdit]="canEdit()"
               [bookings]="bookings()"
+              [documents]="documents()"
+              (archive)="archiveFromOverview(trip, $event)"
               (openTab)="selectTab($event)"
               (editTrip)="openTripEditor(trip)"
               (suggestFlight)="bookingRequest.set({ kind: 'FLIGHT', prefill: $event })"

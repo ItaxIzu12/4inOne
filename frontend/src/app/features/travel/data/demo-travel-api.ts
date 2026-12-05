@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions } from './travel-api.service';
+import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions, TripPrivateNote } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances, localDay } from '../shared/travel-logic';
 import { TRANSITION_MESSAGES, transitionError, tripDays, tripLifecycle } from '../shared/trip-lifecycle';
@@ -418,6 +418,20 @@ export class DemoReisenApi {
     }
     Object.assign(trip, { archived, archived_at: archived ? new Date().toISOString() : null });
     return of(this.withSummary(trip));
+  }
+  // „Meine Notiz“ – in der Demo nur im Speicher, für Berlin mit einem Beispiel
+  private privateNotes = new Map<number, TripPrivateNote>([[1, { text: 'Max hat am Samstag Geburtstag – Geschenk vorher besorgen.', updated_at: at(-1, '21:10') }]]);
+  myNote(tripId: number): Observable<TripPrivateNote> {
+    if (!this.tripList.some((t) => t.id === tripId)) return throwError(() => ({ status: 404 }));
+    return of({ ...(this.privateNotes.get(tripId) ?? { text: '', updated_at: null }) });
+  }
+  saveMyNote(tripId: number, text: string): Observable<TripPrivateNote> {
+    if (!this.tripList.some((t) => t.id === tripId)) return throwError(() => ({ status: 404 }));
+    const clean = text.trim();
+    if (clean.length > 5000) return throwError(() => ({ status: 400, error: { text: ['Höchstens 5000 Zeichen.'] } }));
+    if (clean) this.privateNotes.set(tripId, { text: clean, updated_at: new Date().toISOString() });
+    else this.privateNotes.delete(tripId);
+    return of({ ...(this.privateNotes.get(tripId) ?? { text: '', updated_at: null }) });
   }
   /** Die Demo speichert keine Dateien (wie bei den Ideen): ohne Titelbild, Hochladen wird abgelehnt. */
   tripCover(_id: number): Observable<Blob> {

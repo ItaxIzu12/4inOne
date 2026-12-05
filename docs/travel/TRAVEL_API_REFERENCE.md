@@ -71,6 +71,7 @@ Listen, nie auf das Lesen eines einzelnen Eintrags.
 | `POST` | `trips/<id>/duplicate/` | neue Reise nach Vorlage: `{start_date, title?, packing, tasks, events, budget}` (Schalter Standard `true`); gleiche Dauer, Startdatum nicht vor heute; kopiert nur Planungsinhalte, nie Buchungen, Ausgaben, Ausgleiche, Dokumente, Bordkarten, Teilnehmende, Verbindungen, Titelbild. Recht wie Bearbeiten; die Kopie gehört der aufrufenden Person. `201` mit der neuen Reise |
 | `POST` | `trips/<id>/archive/`, `trips/<id>/unarchive/` | ins Archiv bzw. zurück; Archiv nur für Lebenszyklus `completed`/`cancelled` (sonst `400 {"detail"}`). Recht wie Bearbeiten |
 | `GET`, `POST`, `DELETE` | `trips/<id>/cover/` | eigenes Titelbild: `GET` liefert die Datei (alle Beteiligten, `nosniff`, `no-store`), `POST` multipart `image` (JPG/PNG/WebP, Kontingent 250 MB der Person, der die Reise gehört), `DELETE` entfernt. Schreiben wie Bearbeiten |
+| `GET`, `PUT` | `trips/<id>/my-note/` | „Meine Notiz“ (seit 05.12.2026): nur die eigene, für jede beteiligte Rolle inkl. Ansehen. `GET` → `{text, updated_at}` (leer: `""`, `null`); `PUT {text}` (Text, getrimmt, ≤ 5000, sonst `400 {"text"}`), leer löscht. Fremde Reise `404`. Nie in der Reise-Antwort (`docs/travel/TRAVEL_TRIP_DETAIL.md` § 4) |
 | `GET` | `trips/<id>/summary/` | Zahlen der Übersicht (Aufgaben, Packliste, Budget) |
 | `GET` | `trips/<id>/balances/` | wer schuldet wem |
 | `POST` | `trips/<id>/unterkunft-umwandeln/` | Freitext-Unterkunft → Buchung (atomar) |

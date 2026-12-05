@@ -3,7 +3,7 @@ import { TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.
 import { bookingTitle } from './booking-logic';
 import { documentLabel, validity } from './document-logic';
 import { CANCELLATION_SOON_DAYS, cancellationInfo, daysUntil, tripPhase } from './travel-logic';
-import { isOpenTrip } from './trip-lifecycle';
+import { isOpenTrip, tripLifecycle } from './trip-lifecycle';
 import type { TripTab } from './travel-logic';
 
 export type { TripTab };
@@ -210,4 +210,42 @@ export function savingsProgress(goals: SavingsGoalLink[]): { current: number; ta
   const current = goals.reduce((sum, g) => sum + Number(g.current_amount || 0), 0);
   const target = goals.reduce((sum, g) => sum + Number(g.target_amount || 0), 0);
   return { current, target, pct: target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0 };
+}
+
+/** Reise-Detail › „Noch zu klären“ erscheint so viele Tage vor der Abreise (Spezifikation § 4.1). */
+export const OPEN_POINTS_DAYS = 14;
+export interface OpenPoint {
+  key: string;
+  icon: IconName;
+  title: string;
+  detail: string;
+  tone: 'red' | 'amber';
+  tab: TripTab;
+}
+
+/**
+ * Reise-Detail › „Noch zu klären“ (docs/travel/TRAVEL_TRIP_DETAIL.md § 3): nur für eine geplante Reise in den letzten
+ * {@link OPEN_POINTS_DAYS} Tagen vor der Abreise. Dieselben Regeln wie „Braucht Aufmerksamkeit“ (Dokumente vor
+ * Reiseende abgelaufen, Stornofristen ≤ 14 Tage, Check-in), dazu Buchungen, die noch „geplant“ sind. Ohne Treffer leer
+ * (der Baustein fällt weg). Nur eingetragene Daten, nichts geschätzt.
+ */
+export function tripOpenPoints(trip: Trip, bookings: TripBooking[], documents: TravelDocument[], today: string, now: Date = new Date()): OpenPoint[] {
+  if (tripLifecycle(trip, today, now) !== 'planned') return [];
+  if (daysUntil(trip.start_date, today) > OPEN_POINTS_DAYS) return [];
+  const own = bookings.filter((b) => b.trip === trip.id);
+  const docs = documents.filter((d) => d.trip === trip.id || d.trip === null);
+  const flights = own.filter((b) => b.kind === 'FLIGHT');
+  const points: OpenPoint[] = attentionItems({ trips: [trip], documents: docs, bookings: own, flights }, today, now).map((a) => ({
+    key: a.key,
+    icon: a.icon,
+    title: a.title,
+    detail: a.detail.replace(`${trip.title} · `, ''),
+    tone: a.tone,
+    tab: a.target.kind === 'documents' ? 'dokumente' : a.target.tab,
+  }));
+  for (const b of own) {
+    if (b.status !== 'PLANNED') continue;
+    points.push({ key: `planned:${b.id}`, icon: 'ticket', title: `${bookingTitle(b)} noch nicht gebucht`, detail: 'Status „Geplant“', tone: 'amber', tab: 'buchungen' });
+  }
+  return points;
 }

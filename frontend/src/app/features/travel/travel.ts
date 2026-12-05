@@ -63,7 +63,7 @@ import { DocumentEditor, DocumentEditorRequest } from './shared/document-editor/
 import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/booking-editor';
 import { BAGGAGE_OPTIONS, CLIMATE_OPTIONS, TRANSPORT_TYPE_OPTIONS, TRAVEL_TYPE_OPTIONS } from './shared/trip-options';
 import { TripActionEvent, TripList } from './list/trip-list';
-import { TripCoverImage } from './list/trip-cover-image';
+import { TripCoverImage } from './shared/trip-cover-image';
 import { TripFilter, canArchive } from './list/trip-list-logic';
 import { MAX_PLACES } from './shared/trip-options';
 import { TripDrafts } from './list/trip-drafts';
@@ -931,15 +931,21 @@ export class Reisen {
       this.deleteCandidate.set(trip);
     } else this.setArchived(trip, action === 'archive');
   }
-  private setArchived(trip: Trip, archived: boolean): void {
+  private setArchived(trip: Trip, archived: boolean, fromDetail = false): void {
     this.api.archiveTrip(trip.id, archived).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (saved) => {
         this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t)));
-        this.listNotice.set(archived ? `„${trip.title}“ liegt jetzt im Archiv (Filter „Archiv“).` : `„${trip.title}“ ist wieder in Meine Reisen.`);
+        if (!fromDetail)
+          this.listNotice.set(archived ? `„${trip.title}“ liegt jetzt im Archiv (Filter „Archiv“).` : `„${trip.title}“ ist wieder in Meine Reisen.`);
       },
       error: (err: { error?: { detail?: string } }) =>
-        this.listError.set(err?.error?.detail || 'Das Archiv konnte nicht geändert werden. Bitte versuche es erneut.'),
+        (fromDetail ? this.actionError : this.listError).set(err?.error?.detail || 'Das Archiv konnte nicht geändert werden. Bitte versuche es erneut.'),
     });
+  }
+  /** Rückblick in der Übersicht (docs/travel/TRAVEL_TRIP_DETAIL.md § 5): ins Archiv legen oder zurückholen. */
+  archiveFromOverview(trip: Trip, archived: boolean): void {
+    this.actionError.set('');
+    this.setArchived(trip, archived, true);
   }
 
   readonly deleteCandidate = signal<Trip | null>(null);
