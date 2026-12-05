@@ -1,10 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions, TripPrivateNote } from './travel-api.service';
+import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, IdeaAdoptRequest, IdeaAdoptResult, IdeaAdoption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions, TripPrivateNote } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances, localDay } from '../shared/travel-logic';
 import { TRANSITION_MESSAGES, transitionError, tripDays, tripLifecycle } from '../shared/trip-lifecycle';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
+import { urlError } from '../shared/idea-logic';
 import { DEMO_RATES } from '../../../core/fx/fx.service';
 import { HomeCurrency } from '../../../core/fx/home-currency';
 
@@ -30,7 +31,15 @@ function dateOnly(daysOffset: number): string {
 }
 function demoIdea(data: Partial<TripIdea> & Pick<TripIdea, 'id'>): TripIdea {
   return { kind: 'DESTINATION', title: '', place: '', country: '', category: 'OTHER', custom_category: '', url: '', note: '', season: '',
-    has_image: false, trip: null, shared_household: false, share_image: false, mine: true, owner_name: '', ...data };
+    has_image: false, trip: null, shared_household: false, share_image: false, mine: true, owner_name: '', favorite: false, tags: [], ...data };
+}
+/** Notiz und Link einer Idee für den übernommenen Eintrag (höchstens 500 Zeichen, Link bleibt ganz) – wie das Backend. */
+function adoptionNote(idea: TripIdea): string {
+  const url = idea.url.length < 480 ? idea.url : '';
+  const room = 500 - (url ? url.length + 1 : 0);
+  let note = idea.note.trim();
+  if (note.length > room) note = `${note.slice(0, room - 1).trimEnd()}…`;
+  return [note, url].filter(Boolean).join('\n');
 }
 function demoDocument(data: Partial<TravelDocument> & Pick<TravelDocument, 'id'>): TravelDocument {
   return { trip: null, category: 'OTHER', custom_category: '', title: '', valid_until: null, issuing_country: '', note: '', visibility: 'PRIVATE',
@@ -514,7 +523,7 @@ export class DemoReisenApi {
   }
 
   events(tripId: number): Observable<TripEvent[]> {
-    return of(this.eventList.filter((e) => e.trip === tripId).map((e) => ({ ...e, local: eventLocal(e) })));
+    return of(this.eventList.filter((e) => e.trip === tripId).map((e) => ({ ...e, local: eventLocal(e), from_idea: this.eventOrigin.has(e.id) })));
   }
   saveEvent(input: Partial<Omit<TripEvent, 'id'>>, id?: number): Observable<TripEvent> {
     // Ortszeit + Zone → Zeitpunkt (wie backend TripEventSerializer)
@@ -541,7 +550,8 @@ export class DemoReisenApi {
   }
 
   bookings(tripId: number): Observable<TripBooking[]> {
-    return of(this.bookingList.filter((b) => b.trip === tripId).sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id).map((b) => ({ ...b })));
+    return of(this.bookingList.filter((b) => b.trip === tripId).sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id)
+      .map((b) => ({ ...b, from_idea: this.bookingOrigin.has(b.id) })));
   }
   saveBooking(input: Partial<Omit<TripBooking, 'id'>>, id?: number): Observable<TripBooking> {
     const { reference, ...data } = input;
@@ -612,19 +622,37 @@ export class DemoReisenApi {
     return { ...p, booking: booking?.id ?? null, trip_title: this.tripList.find((t) => t.id === p.trip)?.title ?? '' };
   }
 
-  // ---------- Entdecken (Stufe 5) – Beispielideen ohne Fotos (keine Stock-Bilder; Fotos legt erst die echte App ab) ----------
+  // ---------- Entdecken (Stufe 5, erweitert 05.12.2026) – Beispielideen ohne Fotos (keine Stock-Bilder; Fotos legt erst die
+  // echte App ab). Keine Preise, keine Bewertungen, keine Angebote – nur, was man sich selbst merkt.
   private ideaList: TripIdea[] = [
-    demoIdea({ id: 1, kind: 'DESTINATION', title: 'Madeira', country: 'Portugal', category: 'NATURE', season: 'April bis Juni', note: 'Levada-Wanderungen, Pico do Arieiro zum Sonnenaufgang' }),
-    demoIdea({ id: 2, kind: 'DESTINATION', title: 'Porto', country: 'Portugal', category: 'CITY', season: 'Frühling oder Herbst' }),
+    demoIdea({ id: 1, kind: 'DESTINATION', title: 'Madeira', country: 'Portugal', category: 'NATURE', season: 'April bis Juni', note: 'Levada-Wanderungen, Pico do Arieiro zum Sonnenaufgang',
+      favorite: true, tags: ['Wandern', 'Insel'] }),
+    demoIdea({ id: 2, kind: 'DESTINATION', title: 'Porto', country: 'Portugal', category: 'CITY', season: 'Frühling oder Herbst', tags: ['Wochenende'] }),
     demoIdea({ id: 3, kind: 'SIGHT', title: 'Reichstagskuppel', place: 'Berlin', country: 'Deutschland', category: 'CULTURE', note: 'Vorher online anmelden', trip: 1 }),
-    demoIdea({ id: 4, kind: 'LINK', title: 'Wanderführer Lofoten', category: 'NATURE', url: 'https://example.org/lofoten', note: 'Beispiel-Link' }),
+    demoIdea({ id: 4, kind: 'LINK', title: 'Wanderführer Lofoten', category: 'NATURE', url: 'https://example.org/lofoten', note: 'Beispiel-Link', tags: ['Wandern'] }),
     // E9: von Max im Haushalt geteilt – nur lesen, „Zu meinen Ideen“ legt eine eigene Kopie an
     demoIdea({ id: 5, kind: 'DESTINATION', title: 'Gardasee', country: 'Italien', category: 'RELAX', season: 'September', note: 'Mit dem Rad um den See?',
-      shared_household: true, mine: false, owner_name: 'Max' }),
+      shared_household: true, mine: false, owner_name: 'Max', tags: ['Rad'] }),
+    demoIdea({ id: 6, kind: 'SIGHT', title: 'Pastéis de Belém', place: 'Lissabon', country: 'Portugal', category: 'FOOD', note: 'Morgens hingehen, mittags ist es voll',
+      favorite: true, tags: ['Süßes'] }),
+    demoIdea({ id: 7, kind: 'SIGHT', title: 'Canyoning im Tessin', place: 'Valle Verzasca', country: 'Schweiz', category: 'ADVENTURE', season: 'Juli bis September',
+      note: 'Nur mit Guide – Anbieter vorher selbst prüfen' }),
+    demoIdea({ id: 8, kind: 'STAY', title: 'Agriturismo am Hang', place: 'Toskana', country: 'Italien', category: 'RELAX', custom_category: 'Landleben',
+      note: 'Empfehlung von Lena', tags: ['Rad'] }),
   ];
-  private ideaTrip(i: TripIdea): Pick<TripIdea, 'trip_title' | 'trip_is_draft'> {
+  /** Herkunft (wie TripEvent/TripBooking.source_idea): Programmpunkt bzw. Buchung → Idee */
+  private eventOrigin = new Map<number, number>([[4, 3]]);
+  private bookingOrigin = new Map<number, number>();
+  private ideaTrip(i: TripIdea): Pick<TripIdea, 'trip_title' | 'trip_is_draft' | 'adoptions'> {
     const draft = this.draftList.find((d) => d.id === i.trip);
-    return { trip_title: draft?.title ?? this.tripList.find((t) => t.id === i.trip)?.title ?? '', trip_is_draft: !!draft };
+    const title = (trip: number) => this.tripList.find((t) => t.id === trip)?.title ?? '';
+    const adoptions: IdeaAdoption[] = i.mine === false ? [] : [
+      ...[...this.eventOrigin].filter(([, idea]) => idea === i.id).map(([id]) => this.eventList.find((e) => e.id === id))
+        .filter((e): e is TripEvent => !!e).map((e) => ({ type: 'event' as const, id: e.id, trip: e.trip, trip_title: title(e.trip), title: e.title })),
+      ...[...this.bookingOrigin].filter(([, idea]) => idea === i.id).map(([id]) => this.bookingList.find((b) => b.id === id))
+        .filter((b): b is TripBooking => !!b).map((b) => ({ type: 'stay' as const, id: b.id, trip: b.trip, trip_title: title(b.trip), title: b.title })),
+    ];
+    return { trip_title: draft?.title ?? title(i.trip ?? 0), trip_is_draft: !!draft, adoptions };
   }
   ideas(): Observable<TripIdea[]> {
     return of(this.ideaList.map((i) => ({ ...i, ...this.ideaTrip(i) })));
@@ -635,7 +663,8 @@ export class DemoReisenApi {
   }
   saveIdea(input: Partial<TripIdea>, image: File | null, id?: number): Observable<TripIdea> {
     if (image) return throwError(() => ({ status: 400, error: { image: ['Die Demo hat keinen Server: eigene Fotos legst du erst in der echten App ab.'] } }));
-    if (input.url && !/^https?:\/\//i.test(input.url)) return throwError(() => ({ status: 400, error: { url: ['Bitte eine Adresse mit http:// oder https:// angeben.'] } }));
+    const badUrl = urlError(input.url ?? '');
+    if (badUrl) return throwError(() => ({ status: 400, error: { url: [badUrl] } }));
     const { remove_image, ...data } = input;
     void remove_image;
     const withTitle = (i: TripIdea) => ({ ...i, ...this.ideaTrip(i) });
@@ -653,6 +682,8 @@ export class DemoReisenApi {
   removeIdea(id: number): Observable<void> {
     if (this.ideaList.find((i) => i.id === id)?.mine === false) return throwError(() => ({ status: 403 }));
     this.ideaList = this.ideaList.filter((i) => i.id !== id);
+    // Übernommene Einträge bleiben, nur die Herkunft entfällt (SET_NULL)
+    for (const origin of [this.eventOrigin, this.bookingOrigin]) origin.forEach((idea, key) => { if (idea === id) origin.delete(key); });
     return of(undefined);
   }
   copyIdea(id: number): Observable<TripIdea> {
@@ -661,12 +692,53 @@ export class DemoReisenApi {
     if (found.mine !== false) return throwError(() => ({ status: 400, error: { detail: 'Das ist schon deine Idee.' } }));
     const { id: _id, owner_name: _owner, ...rest } = found;
     void _id; void _owner;
-    const copy = demoIdea({ ...rest, id: this.nextId++, trip: null, has_image: false, shared_household: false, share_image: false, mine: true, owner_name: '' });
+    const copy = demoIdea({ ...rest, id: this.nextId++, trip: null, has_image: false, shared_household: false, share_image: false, mine: true, owner_name: '',
+      favorite: false, adoptions: [] });
     this.ideaList.unshift(copy);
     return of({ ...copy, ...this.ideaTrip(copy) });
   }
   ideaImage(_id: number): Observable<Blob> {
     return throwError(() => ({ status: 404 }));
+  }
+  /** Wie backend TripIdeaViewSet.adopt: nur eigene Ideen, Reise mit Schreibrecht, Dublette → 409 mit `existing`. */
+  adoptIdea(id: number, body: IdeaAdoptRequest): Observable<IdeaAdoptResult> {
+    const idea = this.ideaList.find((i) => i.id === id);
+    if (!idea) return throwError(() => ({ status: 404 }));
+    if (idea.mine === false) return throwError(() => ({ status: 403 }));
+    const conflict = (existing: IdeaAdoption) => throwError(() => ({ status: 409, error: { detail: 'Steht schon in dieser Reise.', existing } }));
+    let created: IdeaAdoption | null = null;
+    if (body.target === 'draft') {
+      if (idea.trip && !body.force) {
+        const draft = this.draftList.find((d) => d.id === idea.trip);
+        return conflict({ type: draft ? 'draft' : 'trip', id: idea.trip, trip: idea.trip, trip_title: this.ideaTrip(idea).trip_title ?? '' });
+      }
+      const where = [idea.place, idea.country].filter((v) => v.trim()).join(', ');
+      const notes = [idea.note, idea.season ? `Reisezeit: ${idea.season}` : '', idea.url].filter((v) => v.trim()).join('\n');
+      this.saveDraft({ title: idea.title, destination: where, notes }).subscribe((d) => (created = { type: 'draft', id: d.id, trip: d.id, trip_title: d.title }));
+    } else {
+      const trip = this.tripList.find((t) => t.id === body.trip && t.status !== 'CANCELLED');
+      if (!trip) return throwError(() => ({ status: 400, error: { trip: ['Reise nicht gefunden oder ohne Recht zum Bearbeiten.'] } }));
+      const same = (title: string) => title.trim().toLowerCase() === idea.title.trim().toLowerCase();
+      if (body.target === 'event') {
+        if (!body.date) return throwError(() => ({ status: 400, error: { date: ['Bitte einen Tag wählen.'] } }));
+        const found = this.eventList.find((e) => e.trip === trip.id && (this.eventOrigin.get(e.id) === id || same(e.title)));
+        if (found && !body.force) return conflict({ type: 'event', id: found.id, trip: trip.id, trip_title: trip.title, title: found.title, from_idea: this.eventOrigin.get(found.id) === id });
+        const untimed = !body.time;
+        const position = untimed ? Math.max(0, ...this.eventList.filter((e) => e.trip === trip.id && e.untimed).map((e) => e.position ?? 0)) + 1 : 0;
+        this.saveEvent({ trip: trip.id, title: idea.title, kind: idea.category === 'FOOD' ? 'FOOD' : 'ACTIVITY', location: idea.place, note: adoptionNote(idea),
+          timezone: trip.timezone || 'Europe/Berlin', starts_local: `${body.date}T${body.time || '12:00'}`, untimed, position })
+          .subscribe((e) => { this.eventOrigin.set(e.id, id); created = { type: 'event', id: e.id, trip: trip.id, trip_title: trip.title }; });
+      } else {
+        const found = this.bookingList.find((b) => b.trip === trip.id && b.kind === 'STAY' && b.status !== 'CANCELLED' && (this.bookingOrigin.get(b.id) === id || same(b.title)));
+        if (found && !body.force) return conflict({ type: 'stay', id: found.id, trip: trip.id, trip_title: trip.title, title: found.title, from_idea: this.bookingOrigin.get(found.id) === id });
+        this.saveBooking({ trip: trip.id, kind: 'STAY', title: idea.title, status: 'PLANNED', visibility: 'TRIP', note: adoptionNote(idea),
+          address: [idea.place, idea.country].filter((v) => v.trim()).join(', '), start_date: trip.start_date ?? '', end_date: trip.end_date ?? '' })
+          .subscribe((b) => { this.bookingOrigin.set(b.id, id); created = { type: 'stay', id: b.id, trip: trip.id, trip_title: trip.title }; });
+      }
+    }
+    if (!created) return throwError(() => ({ status: 400 }));
+    idea.trip = (created as IdeaAdoption).trip;
+    return of({ idea: { ...idea, ...this.ideaTrip(idea) }, created });
   }
 
   // ---------- Dokumente und Vorlagen (Stufe 4) – Beispieldaten, Dateien erst in der echten App ----------

@@ -41,6 +41,9 @@
               @if (b.visibility === 'PRIVATE') {
                 <span class="bk__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
               }
+              @if (b.from_idea) {
+                <span class="bk__private bk__origin"><app-icon name="star" aria-hidden="true" />Aus Entdecken</span>
+              }
             </div>
             <p class="bk__when">
               @if (b.end_date && !isRide(b)) {

@@ -397,7 +397,8 @@ const RESERVATION_LABELS = { NEEDED: 'Reservierung nötig', RESERVED: 'Reservier
 /** „Ort · Adresse · 2 Std. · Reserviert · 12,50 € · Notiz“ – nur, was eingetragen ist. */
 export function eventMeta(e: TripEvent): string {
   const cost = e.cost_amount && e.cost_currency ? formatMoney(e.cost_amount, e.cost_currency) : '';
-  return [e.location, e.address, eventDuration(e), e.reservation ? RESERVATION_LABELS[e.reservation] : '', cost, e.note]
+  // Herkunft zuletzt: „aus Entdecken“ (die Idee selbst bleibt privat, docs/travel/TRAVEL_DISCOVERY_SYSTEM.md § 5)
+  return [e.location, e.address, eventDuration(e), e.reservation ? RESERVATION_LABELS[e.reservation] : '', cost, e.note, e.from_idea ? 'aus Entdecken' : '']
     .filter((v) => v?.trim()).join(' · ');
 }
 /** Tag eines Programmpunkts: mit Ortszeitzone deren Kalendertag, sonst (ältere Einträge) der Tag auf diesem Gerät. */

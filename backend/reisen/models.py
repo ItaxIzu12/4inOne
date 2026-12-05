@@ -254,6 +254,9 @@ class TripEvent(TripScopedModel):
     # Ortszeitzone (IANA), Reisen V2 Stufe 2: gesetzt, wenn die Uhrzeit als Ortszeit eingegeben wurde; starts_at bleibt
     # der Zeitpunkt (UTC). Leer bei älteren Einträgen – die werden nie still umgerechnet.
     timezone = models.CharField(max_length=64, blank=True, default='')
+    # Herkunft (Entdecken, 05.12.2026): aus welcher Reiseidee der Punkt übernommen wurde. Die Idee bleibt privat –
+    # Mitreisende sehen nur „aus Entdecken“ (serializers.TripEventSerializer.from_idea), nie die Idee selbst.
+    source_idea = models.ForeignKey('TripIdea', on_delete=models.SET_NULL, null=True, blank=True, related_name='adopted_events')
 
     class Meta:
         ordering = ['starts_at', 'id']
@@ -336,6 +339,8 @@ class TripBooking(TripScopedModel):
     note = models.CharField(max_length=500, blank=True, default='')
     visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.TRIP)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # Herkunft (Entdecken, 05.12.2026): siehe TripEvent.source_idea
+    source_idea = models.ForeignKey('TripIdea', on_delete=models.SET_NULL, null=True, blank=True, related_name='adopted_bookings')
 
     # Flugangaben (Reisen V2 Stufe 3): direkt an der Buchung statt eines eigenen 1:1-Modells – nur bei Art Flug genutzt.
     # Abflug-/Zielflughafen stehen in from_place/to_place (IATA). Gate meist leer („folgt“). Check-in-Fristen trägt die
@@ -677,6 +682,8 @@ class TripIdea(models.Model):
         CITY = 'CITY', 'Städte'
         CULTURE = 'CULTURE', 'Kultur'
         RELAX = 'RELAX', 'Erholung'
+        FOOD = 'FOOD', 'Kulinarik'  # seit 05.12.2026 (docs/travel/TRAVEL_DISCOVERY_SYSTEM.md)
+        ADVENTURE = 'ADVENTURE', 'Abenteuer'
         OTHER = 'OTHER', 'Sonstiges'
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_ideas')
@@ -684,7 +691,7 @@ class TripIdea(models.Model):
     title = models.CharField(max_length=120)
     place = models.CharField(max_length=160, blank=True, default='')
     country = models.CharField(max_length=60, blank=True, default='')
-    category = models.CharField(max_length=7, choices=Category.choices, default=Category.OTHER)
+    category = models.CharField(max_length=10, choices=Category.choices, default=Category.OTHER)
     custom_category = models.CharField(max_length=40, blank=True, default='')
     url = models.URLField(max_length=500, blank=True, default='')
     note = models.TextField(max_length=2000, blank=True, default='')
@@ -697,12 +704,16 @@ class TripIdea(models.Model):
     # es je Idee einschaltet; das Foto teilt nur `share_image` mit. Die Zuordnung zu Reise/Entwurf bleibt privat.
     shared_household = models.BooleanField(default=False)
     share_image = models.BooleanField(default=False)
+    # Persönliche Ordnung (05.12.2026): Favorit und freie Tags (höchstens 8, je bis 30 Zeichen – idea_views.clean_tags)
+    favorite = models.BooleanField(default=False)
+    tags = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-created_at', '-id']
-        indexes = [models.Index(fields=['owner', 'category']), models.Index(fields=['owner', 'shared_household'])]
+        indexes = [models.Index(fields=['owner', 'category']), models.Index(fields=['owner', 'shared_household']),
+                   models.Index(fields=['owner', 'favorite'])]
 
     def __str__(self) -> str:
         return self.title

@@ -1919,6 +1919,22 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
 
+## Reisen: Entdecken als persönliche Sammlung (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_DISCOVERY_UX.md`.
+
+- **Werkzeugleiste** wie Meine Reisen: `app-search-field`, `app-segmented` (Alle · Favoriten · In Reisen),
+  `app-select` (Art); darunter eine waagerecht scrollbare Chip-Zeile `.dc-chip` (Pill, `--border-subtle`, 44 px,
+  gewählt = `--travel-accent`-Rand + `--travel-soft`), Tags als leisere Variante `.dc-chip--tag`.
+- **Sammlungen:** Überschrift „Favoriten“ (Herz in `--travel-accent`), dann „Weitere Ideen“; mit Filter Anzahl +
+  „Filter zurücksetzen“ als Link.
+- **Karte:** Favoriten-Knopf `.dc-fav` (44 px, rund, auf der Bildfläche; gemerkt = Akzentrand und weiche Fläche, keine
+  Füllung – Symbole bleiben Strichzeichnungen), Tags `.dc-card__tags` (Caption, `--text-secondary`), Herkunft als Links
+  `.dc-card__trip`.
+- **Dubletten-Hinweis** `.dc-conflict`: `--surface-pressed`, Info-Symbol in `--warning`, Text `--text-primary` – Hinweis,
+  keine Fehlerfarbe.
+- In der Reise: „aus Entdecken“ in der Meta-Zeile des Programmpunkts, Buchungskopf `.bk__origin` im Stil von „Nur ich“.
+
 ## Reisen: Planung, Unterkünfte, Transport (05.12.2026)
 
 Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_PLANNING_SYSTEM.md`,

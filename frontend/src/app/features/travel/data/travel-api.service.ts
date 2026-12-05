@@ -159,6 +159,8 @@ export interface TripEvent {
   reservation?: EventReservation | '';
   cost_amount?: string | null;
   cost_currency?: CurrencyCode | '';
+  /** Aus einer Reiseidee übernommen (Entdecken) – nur ja/nein, die Idee bleibt privat */
+  from_idea?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -230,6 +232,8 @@ export interface TripBooking {
   stay_type?: StayType | '';
   contact_phone?: string;
   contact_email?: string;
+  /** Aus einer Reiseidee übernommen (Entdecken) */
+  from_idea?: boolean;
 }
 
 export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
@@ -266,7 +270,31 @@ export interface ChecklistTemplate {
 }
 
 export type IdeaKind = 'DESTINATION' | 'SIGHT' | 'STAY' | 'LINK' | 'NOTE';
-export type IdeaCategory = 'NATURE' | 'CITY' | 'CULTURE' | 'RELAX' | 'OTHER';
+export type IdeaCategory = 'NATURE' | 'CITY' | 'CULTURE' | 'RELAX' | 'FOOD' | 'ADVENTURE' | 'OTHER';
+/** Wohin eine Idee übernommen wurde (Herkunft, docs/travel/TRAVEL_DISCOVERY_SYSTEM.md) */
+export interface IdeaAdoption {
+  type: 'event' | 'stay' | 'draft' | 'trip';
+  id: number;
+  trip: number;
+  trip_title: string;
+  title?: string;
+  /** nur bei Dubletten: aus dieser Idee übernommen (sonst gleicher Name) */
+  from_idea?: boolean;
+}
+export interface IdeaAdoptRequest {
+  target: 'event' | 'stay' | 'draft';
+  trip?: number;
+  /** Tag „YYYY-MM-DD“ (Programmpunkt) */
+  date?: string;
+  /** „HH:MM“; leer = ohne feste Uhrzeit */
+  time?: string | null;
+  /** trotz Hinweis auf eine Dublette übernehmen */
+  force?: boolean;
+}
+export interface IdeaAdoptResult {
+  idea: TripIdea;
+  created: IdeaAdoption;
+}
 /** Reiseidee in „Entdecken“ (Reisen V2 Stufe 5): privat, ohne Datum; Foto immer ein eigenes, Link nie abgerufen. */
 export interface TripIdea {
   id: number;
@@ -292,6 +320,12 @@ export interface TripIdea {
   /** false = von einem Haushaltsmitglied geteilt; dann ohne Reise und nur lesbar */
   mine?: boolean;
   owner_name?: string;
+  /** Persönlich (nie geteilt): Favorit */
+  favorite?: boolean;
+  /** Freie Tags, höchstens 8 zu je 30 Zeichen */
+  tags?: string[];
+  /** Programmpunkte und Unterkünfte, die aus dieser Idee übernommen wurden (nur eigene Ideen, nur sichtbare Reisen) */
+  adoptions?: IdeaAdoption[];
   created_at?: string;
 }
 
@@ -545,6 +579,10 @@ export class ReisenApi {
   }
   ideaImage(id: number) {
     return this.http.get(`${this.base}/ideas/${id}/image/`, { responseType: 'blob' });
+  }
+  /** Kontrollierte Übernahme mit Herkunft; 409 + `existing`, wenn es dort schon steht (dann `force`) */
+  adoptIdea(id: number, body: IdeaAdoptRequest) {
+    return this.http.post<IdeaAdoptResult>(`${this.base}/ideas/${id}/adopt/`, body);
   }
 
   // ---------- Dokumente und Vorlagen (Stufe 4) ----------

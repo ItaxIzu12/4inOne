@@ -819,11 +819,13 @@ test('Entdecken: Ideen filtern, anlegen, als Programmpunkt übernehmen und Reise
   await openDemo(page, '/demo/reisen/entdecken');
   await expect(page.getByRole('heading', { name: 'Entdecken', level: 1 })).toBeVisible();
   const cards = page.locator('.dc-card');
-  await expect(cards).toHaveCount(5); // vier eigene + „Gardasee“, von Max im Haushalt geteilt (E9)
-  await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Natur' }).click();
+  await expect(cards).toHaveCount(8); // sieben eigene + „Gardasee“, von Max im Haushalt geteilt (E9)
+  const natur = page.getByRole('group', { name: 'Kategorie' }).getByRole('button', { name: 'Natur' });
+  await natur.click();
   await expect(cards).toHaveCount(2);
-  await expect(page.locator('.dc-card', { hasText: 'Wanderführer Lofoten' }).getByRole('link')).toHaveAttribute('rel', /noopener/);
-  await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Alle' }).click();
+  await expect(page.locator('.dc-card', { hasText: 'Wanderführer Lofoten' }).getByRole('link', { name: /example\.org/ })).toHaveAttribute('rel', /noopener/);
+  await natur.click();
+  await expect(cards).toHaveCount(8);
 
   // Neue Sehenswürdigkeit, Link ohne http wird abgelehnt
   await page.getByRole('button', { name: 'Idee', exact: true }).click();
@@ -840,13 +842,13 @@ test('Entdecken: Ideen filtern, anlegen, als Programmpunkt übernehmen und Reise
   const card = page.locator('.dc-card', { hasText: 'Museumsinsel' });
   await expect(card).toBeVisible();
 
-  // Übernehmen: erst Bestätigung mit Reise, Tag, Uhrzeit
+  // Übernehmen: erst Bestätigung mit Reise und Tag; ohne Uhrzeit steht der Punkt oben im Tag
   await card.getByRole('button', { name: 'In Reise übernehmen' }).click();
   const adopt = page.getByRole('dialog', { name: 'In Reise übernehmen' });
   await expect(adopt).toContainText('als Programmpunkt im Ablauf');
   await submit(page);
-  await expect(page.getByText('Bitte Tag und Uhrzeit wählen.').first()).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('status')).toContainText('„Museumsinsel“ steht jetzt in „Berlin Wochenende“ (Ablauf, ohne Uhrzeit).');
+  await expect(card.getByRole('link', { name: 'Im Ablauf von „Berlin Wochenende“' })).toBeVisible();
 
   // Reiseziel → Reise-Dialog vorbelegt
   await page.locator('.dc-card', { hasText: 'Madeira' }).getByRole('button', { name: 'Reise daraus planen' }).click();
