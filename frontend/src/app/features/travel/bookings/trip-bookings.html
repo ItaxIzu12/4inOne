@@ -34,22 +34,38 @@
           <div class="bk__main">
             <div class="bk__head">
               <b class="bk__title">{{ title(b) }}</b>
+              @if (b.stay_type) {
+                <span class="bk__type">{{ stayTypes[b.stay_type] }}</span>
+              }
               <app-status-label [text]="status[b.status].label" [tone]="labelTone[status[b.status].tone]" />
               @if (b.visibility === 'PRIVATE') {
                 <span class="bk__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
               }
             </div>
             <p class="bk__when">
-              @if (b.end_date && b.kind !== 'FLIGHT' && b.kind !== 'TRAIN' && b.kind !== 'TRANSFER') {
+              @if (b.end_date && !isRide(b)) {
                 {{ when(b) }} – {{ when(b, true) }}
               } @else {
                 @if (span(b) && b.end_time) {
-                  {{ day(b) }} <span class="bk__span">· {{ span(b) }}</span>
+                  {{ day(b) }} <span class="bk__span">· {{ span(b) }}</span>@if (duration(b); as d) {<span class="bk__span"> · {{ d }}</span>}
                 } @else {
                   {{ when(b) }}
                 }
               }
             </p>
+            @if (b.kind === 'STAY' && nights(b); as n) {
+              <p class="bk__nights"><app-icon name="moon" aria-hidden="true" />{{ n }}</p>
+            }
+            @if (b.contact_phone || b.contact_email) {
+              <p class="bk__contact">
+                @if (b.contact_phone) {
+                  <a [href]="telHref(b.contact_phone)" [attr.aria-label]="'Anrufen: ' + b.contact_phone">{{ b.contact_phone }}</a>
+                }
+                @if (b.contact_email) {
+                  <a [href]="'mailto:' + b.contact_email">{{ b.contact_email }}</a>
+                }
+              </p>
+            }
             @if (details(b); as d) {
               <p class="bk__meta">{{ d }}</p>
             }
@@ -63,6 +79,14 @@
                 }
               </p>
             }
+            <div class="bk__docs">
+              @for (d of docsFor(b); track d.id) {
+                <button type="button" class="bk__doc" (click)="openDocument.emit(d)"><app-icon name="file-text" aria-hidden="true" />{{ d.title }}</button>
+              }
+              <button type="button" class="link" (click)="addDocument.emit(b)" [attr.aria-label]="'Dokument zu ' + title(b) + ' hinzufügen'">
+                <app-icon name="plus" aria-hidden="true" />Dokument
+              </button>
+            </div>
             @if (gaps(b).length && b.status !== 'CANCELLED') {
               <p class="bk__gaps"><app-icon name="info" aria-hidden="true" />{{ gaps(b).join(' · ') }}</p>
             }

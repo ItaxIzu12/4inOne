@@ -232,10 +232,22 @@ class TripEvent(TripScopedModel):
         FOOD = 'FOOD', 'Essen'
         OTHER = 'OTHER', 'Sonstiges'
 
+    class Reservation(models.TextChoices):
+        NEEDED = 'NEEDED', 'Reservierung nötig'
+        RESERVED = 'RESERVED', 'Reserviert'
+
     title = models.CharField(max_length=120)
     kind = models.CharField(max_length=9, choices=Kind.choices, default=Kind.ACTIVITY)
-    # z. B. Buchungsnummer, Gleis, Sitzplatz, Treffpunkt
-    note = models.CharField(max_length=240, blank=True, default='')
+    # z. B. Gleis, Sitzplatz, Treffpunkt (Planung 05.12.2026: 500 statt 240 Zeichen)
+    note = models.CharField(max_length=500, blank=True, default='')
+    # Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): ohne feste Uhrzeit – dann gilt nur der Tag (starts_at = 12:00
+    # Ortszeit, nur zum Sortieren), kein Ende. `position` ordnet Einträge ohne Uhrzeit innerhalb eines Tages.
+    untimed = models.BooleanField(default=False)
+    position = models.PositiveSmallIntegerField(default=0)
+    address = models.CharField(max_length=240, blank=True, default='')
+    reservation = models.CharField(max_length=8, choices=Reservation.choices, blank=True, default='')
+    cost_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    cost_currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True, default='')
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
     location = models.CharField(max_length=240, blank=True)
@@ -251,6 +263,13 @@ class TripEvent(TripScopedModel):
                 condition=models.Q(ends_at__isnull=True) | models.Q(ends_at__gte=models.F('starts_at')),
                 name='trip_event_end_after_start',
             ),
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | models.Q(cost_amount__gte=0), name='trip_event_cost_not_negative'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | ~models.Q(cost_currency=''), name='trip_event_cost_has_currency'
+            ),
+            models.CheckConstraint(condition=models.Q(untimed=False) | models.Q(ends_at__isnull=True), name='trip_event_untimed_no_end'),
         ]
 
 
@@ -266,6 +285,8 @@ class TripBooking(TripScopedModel):
         FLIGHT = 'FLIGHT', 'Flug'
         TRAIN = 'TRAIN', 'Zugfahrt'
         CAR_RENTAL = 'CAR_RENTAL', 'Mietwagen'
+        BUS = 'BUS', 'Busfahrt'
+        FERRY = 'FERRY', 'Fähre'
         TRANSFER = 'TRANSFER', 'Transfer'
         ACTIVITY = 'ACTIVITY', 'Aktivität'
         OTHER = 'OTHER', 'Sonstiges'
@@ -280,7 +301,19 @@ class TripBooking(TripScopedModel):
         TRIP = 'TRIP', 'Für Mitreisende'
         PRIVATE = 'PRIVATE', 'Nur ich'
 
+    class StayType(models.TextChoices):
+        HOTEL = 'HOTEL', 'Hotel'
+        APARTMENT = 'APARTMENT', 'Ferienwohnung'
+        HOSTEL = 'HOSTEL', 'Hostel'
+        RYOKAN = 'RYOKAN', 'Ryokan'
+        PRIVATE = 'PRIVATE', 'Privat'
+        OTHER = 'OTHER', 'Sonstige'
+
     kind = models.CharField(max_length=10, choices=Kind.choices)
+    # Unterkunft (docs/travel/TRAVEL_ACCOMMODATION_SYSTEM.md): Art nur bei STAY; Kontakt bei jeder Buchung möglich
+    stay_type = models.CharField(max_length=9, choices=StayType.choices, blank=True, default='')
+    contact_phone = models.CharField(max_length=40, blank=True, default='')
+    contact_email = models.EmailField(max_length=254, blank=True, default='')
     title = models.CharField(max_length=120, blank=True, default='')
     status = models.CharField(max_length=9, choices=Status.choices, default=Status.PLANNED)
     provider = models.CharField(max_length=120, blank=True, default='')
@@ -575,6 +608,8 @@ class TravelDocument(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='travel_documents')
     # Reise gelöscht: das Dokument bleibt (z. B. Versicherungspolice), nur ohne Reise
     trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
+    # Zu welcher Buchung (Unterkunft, Zug, Fähre …) es gehört – optional; Buchung gelöscht: Dokument bleibt
+    booking = models.ForeignKey('TripBooking', on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
     category = models.CharField(max_length=10, choices=Category.choices, default=Category.OTHER)
     custom_category = models.CharField(max_length=60, blank=True, default='')
     title = models.CharField(max_length=120)

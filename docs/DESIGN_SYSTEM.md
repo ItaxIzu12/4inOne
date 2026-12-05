@@ -1919,6 +1919,22 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
 
+## Reisen: Planung, Unterkünfte, Transport (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_PLANNING_SYSTEM.md`,
+`TRAVEL_ACCOMMODATION_SYSTEM.md`, `TRAVEL_TRANSPORT_SYSTEM.md`.
+
+- **Ablauf:** Einträge ohne Uhrzeit oben im Tag, Zeitspalte „Ohne Uhrzeit“ in `--text-secondary`/`--fs-meta`;
+  daneben 44-px-Knöpfe `chevron-up`/`chevron-down` (am Rand deaktiviert, 35 % Deckkraft). Überschneidung als Zeile
+  unter dem Eintrag: Info-Symbol in `--warning`, Text `--text-primary` 600 – Hinweis, keine Fehlerfarbe.
+- **Buchungsdetail:** Art der Unterkunft als ruhiger Zusatz neben dem Namen (`--text-secondary`, 600); Nächte mit
+  Mond-Symbol; Kontakt als Links (44 px hoch); zugeordnete Dokumente als Chips (Pill, `--border-subtle`, Hover
+  `--surface-pressed`) und Link „+ Dokument“; Fahrten zeigen Spanne · Dauer.
+- **Dialoge:** Programmpunkt mit `.check-row` „Ohne feste Uhrzeit“ (blendet Beginn/Ende aus), Dauer als Hinweis unter
+  „Ende“, Adresse, Reservierung (`app-select`), Kosten + Währung, Notiz als Textfeld. Buchung: „Art der Unterkunft“,
+  Telefon und E-Mail. Dokument: „Gehört zur Buchung“.
+- **Symbol:** `ship` (Fähre) im bestehenden `app-icon`, gleiche Strichsprache; keine zweite Bibliothek.
+
 ## Reisen: Reise-Detail › Übersicht (05.12.2026)
 
 Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_TRIP_DETAIL.md`.

@@ -6,11 +6,12 @@ import { Field } from '../../../../shared/ui/form/field';
 import { ModalForm } from '../../../../shared/ui/form/modal-form';
 import { AppDatePicker } from '../../../../shared/ui/form/date-picker';
 import { AppSelect, SelectOption } from '../../../../shared/ui/form/select';
-import { DocumentCategory, ReisenApi, TravelDocument, Trip } from '../../data/travel-api.service';
+import { DocumentCategory, TripBooking, ReisenApi, TravelDocument, Trip } from '../../data/travel-api.service';
 import { DOCUMENT_META, DOCUMENT_ORDER, SENSITIVE, fileSize } from '../document-logic';
+import { BOOKING_META, bookingTitle } from '../booking-logic';
 
 /** Neues Dokument (optional mit vorgewählter Reise) oder ein bestehendes. */
-export type DocumentEditorRequest = { document?: TravelDocument; tripId?: number | null };
+export type DocumentEditorRequest = { document?: TravelDocument; tripId?: number | null; bookingId?: number | null };
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp';
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -34,6 +35,8 @@ export class DocumentEditor {
   readonly request = input<DocumentEditorRequest | null>(null);
   /** Reisen zur Auswahl (Seite „Dokumente & Checklisten“); in einer Reise leer = feste Reise aus der Anfrage. */
   readonly trips = input<Trip[]>([]);
+  /** Buchungen der Reise – Dokument optional einer Buchung zuordnen (Planung 05.12.2026). */
+  readonly bookings = input<TripBooking[]>([]);
   readonly saved = output<TravelDocument>();
   readonly removed = output<number>();
   readonly closed = output<void>();
@@ -64,6 +67,13 @@ export class DocumentEditor {
     issuing_country: [''],
     visibility: ['PRIVATE'],
     note: [''],
+    booking: [''],
+  });
+  /** Buchungen der gewählten Reise zur Auswahl (leer = keine Auswahl anzeigen). */
+  readonly bookingOptions = computed<SelectOption[]>(() => {
+    const tripId = Number(this.tripValue() || this.editing()?.trip || this.request()?.tripId || 0);
+    const own = this.bookings().filter((b) => b.trip === tripId);
+    return own.length ? [{ value: '', label: 'Keiner Buchung zugeordnet' }, ...own.map((b) => ({ value: String(b.id), label: `${BOOKING_META[b.kind].label} · ${bookingTitle(b)}` }))] : [];
   });
 
   constructor() {
@@ -88,6 +98,7 @@ export class DocumentEditor {
       issuing_country: d?.issuing_country ?? '',
       visibility: d?.visibility ?? 'PRIVATE',
       note: d?.note ?? '',
+      booking: d?.booking ? String(d.booking) : req.bookingId ? String(req.bookingId) : '',
     });
     this.tripValue.set(this.form.controls.trip.value);
   }
@@ -106,6 +117,7 @@ export class DocumentEditor {
   tripChanged(value: string): void {
     this.form.controls.trip.setValue(value);
     this.tripValue.set(value);
+    this.form.controls.booking.setValue(''); // eine Buchung gehört immer zu genau einer Reise
     if (!value) this.form.controls.visibility.setValue('PRIVATE');
   }
   pick(event: Event): void {
@@ -139,6 +151,7 @@ export class DocumentEditor {
       issuing_country: this.sensitive() ? v.issuing_country.trim() : '',
       visibility: trip && !this.sensitive() ? (v.visibility as TravelDocument['visibility']) : 'PRIVATE',
       note: v.note.trim(),
+      booking: trip && v.booking && this.bookingOptions().some((o) => o.value === v.booking) ? Number(v.booking) : null,
     };
     this.saving.set(true);
     this.error.set('');

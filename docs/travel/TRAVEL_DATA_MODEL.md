@@ -16,8 +16,8 @@ Die Architekturnamen sind fachliche Rollen. Es gibt **keine neue Tabelle**: jede
 | Destination | Felder `Trip.destination`, `Trip.departure`, `Trip.timezone` | ein Ziel je Reise; eigene Tabelle erst bei Rundreisen mit mehreren Etappen (nicht beauftragt) |
 | FlightSegment | `TripBooking` mit `kind=FLIGHT` (Flugfelder `airline`, `flight_number`, `terminal`, `gate`, `cabin`, `seat`, `checkin_*`) | Entscheidung A2: eine Buchungstabelle für alle Arten; ein Segment = eine Buchung |
 | BoardingPass | `BoardingPass` | Code verschlüsselt, gehört genau einer Person |
-| Accommodation | `TripBooking` mit `kind=STAY`; Kurzangabe `Trip.accommodation` | Freitext bleibt lesbar, Umwandlung in Buchung auf Wunsch (E4) |
-| TransportSegment | `TripBooking` mit `kind=TRAIN/CAR_RENTAL/TRANSFER`; Kurzangabe `Trip.transport_type` | wie Flug |
+| Accommodation | `TripBooking` mit `kind=STAY` (Art `stay_type`, Kontakt, Dokumente über `TravelDocument.booking` – `TRAVEL_ACCOMMODATION_SYSTEM.md`); Kurzangabe `Trip.accommodation` | Freitext bleibt lesbar, Umwandlung in Buchung auf Wunsch (E4) |
+| TransportSegment | `TripBooking` mit `kind=TRAIN/BUS/FERRY/CAR_RENTAL/TRANSFER` (Bus und Fähre seit 05.12.2026, `TRAVEL_TRANSPORT_SYSTEM.md`); Kurzangabe `Trip.transport_type` | wie Flug |
 | Activity | `TripEvent` (Programmpunkt) und `TripBooking` mit `kind=ACTIVITY` (gebuchte Aktivität) | ungebuchte Punkte im Ablauf vs. Buchung mit Anbieter/Nummer |
 | Booking | `TripBooking` | Ortszeit + IANA-Zone, `starts_at`/`ends_at` berechnet (UTC) |
 | TravelDocument | `TravelDocument` | Ausweis/Visum verschlüsselt, Kontingent je Person |
@@ -69,7 +69,7 @@ Manager: `Trip.objects` ohne Entwürfe, `Trip.with_drafts` mit. Index `(owner, s
 |---|---|---|
 | `PackingItem` | `title`, `category` | `quantity` ≥ 0 (positiv-klein), `packed_at` setzt das Backend; Index `(trip, is_packed)` |
 | `TripTask` | `title`, `status` | `due_time` nur mit `due_date` (API); `assignee` muss mitreisen (API), `SET_NULL` beim Verlassen |
-| `TripEvent` | `title`, `kind`, `starts_at` | DB: `trip_event_end_after_start`; mit Ortszeit braucht es eine Zone (API) |
+| `TripEvent` | `title`, `kind`, `starts_at` | DB: `trip_event_end_after_start`, seit `0025` `trip_event_cost_not_negative`, `trip_event_cost_has_currency`, `trip_event_untimed_no_end`; mit Ortszeit braucht es eine Zone (API); `untimed`, `position`, `address`, `reservation`, Kosten (`TRAVEL_PLANNING_SYSTEM.md`) |
 | `TripBooking` | `kind`, `start_date`, `starts_at` (berechnet) | DB: `trip_booking_end_after_start`, `trip_booking_cost_not_negative`, `trip_booking_currency_iso`, `trip_booking_cost_has_currency`, `trip_booking_checkin_order`; Pflichtangaben je Art (`BOOKING_REQUIRED`); Buchungsnummer verschlüsselt (`crypto.BOARDING`), sichtbar nur gekürzt |
 | `TripExpense` | `title`, `amount` > 0 (API), `currency`, `date`, `category` | DB: `trip_expense_not_negative`, `trip_expense_currency_iso`, `trip_expense_home_currency_iso`, `trip_expense_rates_positive`, `trip_expense_converted_not_negative`; Originalbetrag/-währung werden nie überschrieben |
 | `TripSettlement` | `from_user`, `to_user`, `amount` | DB: `trip_settlement_positive`, `trip_settlement_two_people`; nur anlegen/löschen |

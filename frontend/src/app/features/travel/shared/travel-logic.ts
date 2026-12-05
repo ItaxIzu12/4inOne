@@ -6,6 +6,7 @@ import { BookingMoment, bookingMoments } from './booking-logic';
 import { dayDiff, deviceZone, zonedClock } from './trip-time';
 import { parseMoneyInput } from '../../../shared/ui/currency/money-input';
 import { TripLifecycle, tripLifecycle } from './trip-lifecycle';
+import { Span, eventDuration, overlaps } from './planning-logic';
 
 // ---------- Status ----------
 export const STATUS_ORDER: TripStatus[] = ['PLANNED', 'CONFIRMED', 'DONE', 'CANCELLED'];
@@ -386,14 +387,26 @@ export interface ItineraryEntry {
   meta: string;
   event?: TripEvent;
   moment?: BookingMoment;
+  /** Programmpunkt ohne feste Uhrzeit (steht oben im Tag, eigene Reihenfolge) */
+  untimed?: boolean;
+  /** Titel der Einträge, mit denen sich dieser zeitlich überschneidet (nur Hinweis) */
+  overlaps?: string[];
 }
 
+const RESERVATION_LABELS = { NEEDED: 'Reservierung nötig', RESERVED: 'Reserviert' } as const;
+/** „Ort · Adresse · 2 Std. · Reserviert · 12,50 € · Notiz“ – nur, was eingetragen ist. */
+export function eventMeta(e: TripEvent): string {
+  const cost = e.cost_amount && e.cost_currency ? formatMoney(e.cost_amount, e.cost_currency) : '';
+  return [e.location, e.address, eventDuration(e), e.reservation ? RESERVATION_LABELS[e.reservation] : '', cost, e.note]
+    .filter((v) => v?.trim()).join(' · ');
+}
 /** Tag eines Programmpunkts: mit Ortszeitzone deren Kalendertag, sonst (ältere Einträge) der Tag auf diesem Gerät. */
 function eventDay(e: TripEvent): string {
   return e.local?.start_date ?? localDay(new Date(e.starts_at));
 }
 /** Zeit eines Programmpunkts: mit Ortszeitzone in Ortszeit (mit Kürzel, wenn sie von der Gerätezeit abweicht). */
 export function eventClock(e: TripEvent, device = deviceZone()): string {
+  if (e.untimed) return '';
   if (!e.timezone || !e.local) return eventTime(e);
   const start = zonedClock(e.starts_at, e.timezone, device);
   if (!e.ends_at || !e.local.end_time) return start;
@@ -416,11 +429,29 @@ export function itinerary(
   const dayOf = (e: TripEvent) => eventDay(e);
   const all: (ItineraryEntry & { day: string })[] = [
     ...sorted.map((e) => ({ key: `e${e.id}`, sort: e.starts_at, day: dayOf(e), title: e.title, time: eventClock(e, device), kind: e.kind,
-      meta: [e.location, e.note].filter((v) => v?.trim()).join(' · '), event: e })),
+      meta: eventMeta(e), event: e, untimed: !!e.untimed })),
     ...bookings.flatMap((b) => bookingMoments(b, device)).map((m) => ({ key: m.key, sort: m.sort, day: m.day, title: m.title, time: m.time,
       kind: m.kind, meta: m.meta, moment: m })),
   ].sort((a, b) => a.sort.localeCompare(b.sort) || a.key.localeCompare(b.key));
-  const entriesOn = (test: (day: string) => boolean) => all.filter((x) => test(x.day));
+  // Überschneidungen (Planung 05.12.2026): Programmpunkte mit Uhrzeit, Fahrten und Aktivitäts-Buchungen – nicht
+  // Check-in/-out und Mietwagen-Übergaben, die fallen legitim in andere Zeiträume. Über Tage hinweg (Nachtzug).
+  const spans: Span[] = [];
+  for (const x of all) {
+    if (x.event && !x.event.untimed) {
+      spans.push({ key: x.key, title: x.title, start: Date.parse(x.event.starts_at), end: Date.parse(x.event.ends_at ?? x.event.starts_at) });
+    } else if (x.moment && x.moment.booking.start_time && x.moment.booking.kind !== 'STAY' && x.moment.booking.kind !== 'CAR_RENTAL') {
+      const b = x.moment.booking;
+      spans.push({ key: x.key, title: x.title, start: Date.parse(b.starts_at), end: Date.parse(b.end_time && b.ends_at ? b.ends_at : b.starts_at) });
+    }
+  }
+  const clashes = overlaps(spans);
+  for (const x of all) if (clashes.has(x.key)) x.overlaps = clashes.get(x.key);
+  // Im Tag: zuerst die Einträge ohne Uhrzeit in ihrer Reihenfolge, dann nach Zeitpunkt
+  const entriesOn = (test: (day: string) => boolean) => {
+    const list = all.filter((x) => test(x.day));
+    const loose = list.filter((x) => x.untimed).sort((a, b) => (a.event!.position ?? 0) - (b.event!.position ?? 0) || a.event!.id - b.event!.id);
+    return [...loose, ...list.filter((x) => !x.untimed)];
+  };
   const days: ItineraryDay[] = [];
   const before = sorted.filter((e) => dayOf(e) < trip.start_date);
   const beforeEntries = entriesOn((d) => d < trip.start_date);

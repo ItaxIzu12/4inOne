@@ -31,6 +31,11 @@
       <app-select [options]="tripOptions()" [value]="form.controls.trip.value" (valueChange)="tripChanged($event)" inputId="doc-trip" />
     </app-field>
   }
+  @if (bookingOptions().length) {
+    <app-field label="Gehört zur Buchung" [optional]="true" hint="z. B. Hotelbestätigung zur Unterkunft, Fährticket zur Fähre">
+      <app-select [options]="bookingOptions()" formControlName="booking" inputId="doc-booking" />
+    </app-field>
+  }
   <div class="field-row">
     <app-field label="Gültig bis" [optional]="true" hint="Lumiknot erinnert, bevor es abläuft.">
       <app-date-picker mode="date" formControlName="valid_until" [clearable]="true" />

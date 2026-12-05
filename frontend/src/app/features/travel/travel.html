@@ -143,6 +143,7 @@
               (add)="openEventEditor(undefined, $event)"
               (edit)="openEventEditor($event)"
               (editBooking)="openBookingEditor($event)"
+              (move)="moveEvent($event)"
             />
           }
           @case ('dokumente') {
@@ -157,10 +158,13 @@
             <app-trip-bookings
               [trip]="trip"
               [bookings]="bookings()"
+              [documents]="documents()"
               [canEdit]="canEdit()"
               [isOwner]="isOwner()"
               (add)="openBookingEditor($event)"
               (edit)="openBookingEditor($event)"
+              (addDocument)="documentRequest.set({ tripId: trip.id, bookingId: $event.id })"
+              (openDocument)="documentRequest.set({ document: $event })"
               (convert)="convertAccommodation()"
             />
           }
@@ -559,19 +563,36 @@
   <app-field label="Tag" [hint]="eventZoneHint()">
     <app-date-picker mode="date" formControlName="date" />
   </app-field>
-  <div class="field-row">
-    <app-field label="Beginn">
-      <app-time-picker formControlName="start" />
-    </app-field>
-    <app-field label="Ende" [optional]="true" hint="Über Mitternacht? Dann am nächsten Tag.">
-      <app-time-picker formControlName="end" [clearable]="true" />
-    </app-field>
-  </div>
+  <label class="check-row"><input type="checkbox" formControlName="untimed" /><span>Ohne feste Uhrzeit<small>Steht oben im Tag, Reihenfolge frei wählbar</small></span></label>
+  @if (!eventUntimed()) {
+    <div class="field-row">
+      <app-field label="Beginn">
+        <app-time-picker formControlName="start" />
+      </app-field>
+      <app-field label="Ende" [optional]="true" [hint]="eventDurationHint() || 'Über Mitternacht? Dann am nächsten Tag.'">
+        <app-time-picker formControlName="end" [clearable]="true" />
+      </app-field>
+    </div>
+  }
   <app-field label="Ort" [optional]="true" hint="z. B. Düsseldorf Hbf, Museumsinsel">
     <input id="event-location" formControlName="location" maxlength="240" />
   </app-field>
-  <app-field label="Notiz" [optional]="true" hint="z. B. Buchungsnummer, Gleis, Sitzplatz">
-    <input id="event-note" formControlName="note" maxlength="240" />
+  <app-field label="Adresse" [optional]="true">
+    <input id="event-address" formControlName="address" maxlength="240" autocomplete="off" />
+  </app-field>
+  <app-field label="Reservierung" [optional]="true">
+    <app-select formControlName="reservation" [options]="reservationOptions" />
+  </app-field>
+  <div class="field-row field-row--amount">
+    <app-field label="Kosten" [optional]="true" [error]="eventCostError()">
+      <input id="event-cost" formControlName="cost" inputmode="decimal" placeholder="z. B. 12,50" />
+    </app-field>
+    <app-field label="Währung">
+      <app-select formControlName="currency" [options]="currencyOptions" />
+    </app-field>
+  </div>
+  <app-field label="Notiz" [optional]="true" hint="z. B. Gleis, Sitzplatz, Treffpunkt">
+    <textarea id="event-note" formControlName="note" maxlength="500" rows="2"></textarea>
   </app-field>
 </app-modal-form>
 
@@ -891,4 +912,4 @@
   />
 }
 
-<app-document-editor [request]="documentRequest()" (saved)="documentSaved($event)" (removed)="documentRemoved($event)" (closed)="documentRequest.set(null)" />
+<app-document-editor [request]="documentRequest()" [bookings]="bookings()" (saved)="documentSaved($event)" (removed)="documentRemoved($event)" (closed)="documentRequest.set(null)" />

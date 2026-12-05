@@ -147,13 +147,22 @@ export interface TripEvent {
   /** Ortszeitzone (Reisen V2 Stufe 2); leer bei älteren Einträgen – die bleiben in Gerätezeit. */
   timezone?: string;
   /** Ortszeit in `timezone` (nur lesen); null ohne Zone. */
-  local?: { start_date: string; start_time: string; end_date: string | null; end_time: string | null } | null;
+  local?: { start_date: string; start_time: string | null; end_date: string | null; end_time: string | null } | null;
   /** Schreiben als Ortszeit „YYYY-MM-DDTHH:MM“ (mit `timezone`) – das Backend rechnet den Zeitpunkt. */
   starts_local?: string;
   ends_local?: string | null;
+  /** Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): nur der Tag zählt, kein Ende */
+  untimed?: boolean;
+  /** Reihenfolge der Einträge ohne Uhrzeit innerhalb eines Tages */
+  position?: number;
+  address?: string;
+  reservation?: EventReservation | '';
+  cost_amount?: string | null;
+  cost_currency?: CurrencyCode | '';
   created_at?: string;
   updated_at?: string;
 }
+export type EventReservation = 'NEEDED' | 'RESERVED';
 
 /** Suche nach möglichen Dubletten einer Buchung (`ReisenApi.bookingDuplicates`). */
 export interface BookingDuplicateQuery {
@@ -165,7 +174,9 @@ export interface BookingDuplicateQuery {
   exclude?: number;
 }
 
-export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
+export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'BUS' | 'FERRY' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
+/** Art einer Unterkunft (docs/travel/TRAVEL_ACCOMMODATION_SYSTEM.md); leer = nicht angegeben. */
+export type StayType = 'HOTEL' | 'APARTMENT' | 'HOSTEL' | 'RYOKAN' | 'PRIVATE' | 'OTHER';
 export type BookingStatus = 'PLANNED' | 'BOOKED' | 'CONFIRMED' | 'CANCELLED';
 /** Eine Buchung der Reise (Reisen V2 Stufe 2, backend reisen.TripBooking). Ortszeit + Zone; `starts_at`/`ends_at`
  * rechnet das Backend. Die Buchungsnummer kommt nur gekürzt (`reference_hint`), ganz über `bookingReference()`. */
@@ -215,6 +226,10 @@ export interface TripBooking {
   trip_title?: string;
   /** Nur in `flights()`: eigene Bordkarten, die zu diesem Flug passen */
   boarding_passes?: number[];
+  /** Unterkunft: Art (nur bei STAY); Kontakt bei jeder Buchung (Planung 05.12.2026) */
+  stay_type?: StayType | '';
+  contact_phone?: string;
+  contact_email?: string;
 }
 
 export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
@@ -223,6 +238,8 @@ export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'I
 export interface TravelDocument {
   id: number;
   trip: number | null;
+  /** Zugehörige Buchung (Planung 05.12.2026), optional */
+  booking?: number | null;
   trip_title?: string;
   category: DocumentCategory;
   custom_category: string;

@@ -29,7 +29,7 @@ import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 import { GuideStep, StartGuide } from '../../shared/features/start-guide/start-guide';
 import { InvitationsService } from '../../core/invitations/invitations.service';
-import { CURRENCY_OPTIONS, currencyForDestination } from '../../shared/ui/currency/currencies';
+import { CURRENCY_OPTIONS, CurrencyCode, currencyForDestination } from '../../shared/ui/currency/currencies';
 import { FxHint } from '../../shared/ui/currency/fx-hint';
 import {
   BaggageType,
@@ -49,7 +49,9 @@ import {
   TripParticipant,
   TripStatus,
   TripTask,
+  EventReservation,
 } from './data/travel-api.service';
+import { durationText, moveUntimed } from './shared/planning-logic';
 import { guessClimate } from './shared/trip-suggestions';
 import { SmartSetup, SuggestionScope } from './shared/smart-setup';
 import { ParticipantsEditor } from './shared/participants-editor';
@@ -405,8 +407,37 @@ export class Reisen {
     start: [''],
     end: [''],
     location: ['', Validators.maxLength(240)],
-    note: ['', Validators.maxLength(240)],
+    note: ['', Validators.maxLength(500)],
+    // Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): ohne feste Uhrzeit, Adresse, Reservierung, optionale Kosten
+    untimed: [false],
+    address: ['', Validators.maxLength(240)],
+    reservation: ['' as EventReservation | ''],
+    cost: [''],
+    currency: ['EUR' as CurrencyCode],
   });
+  readonly eventCostError = signal('');
+  readonly reservationOptions: SelectOption[] = [
+    { value: '', label: 'Keine Angabe' },
+    { value: 'NEEDED', label: 'Reservierung nötig' },
+    { value: 'RESERVED', label: 'Reserviert' },
+  ];
+  /** Ohne feste Uhrzeit: Zeitfelder ausblenden (Signal für die Vorlage). */
+  readonly eventUntimed = signal(false);
+  /** Hinweis im Dialog: Dauer aus Beginn und Ende (über Mitternacht korrekt). */
+  readonly eventDurationHint = signal('');
+  updateEventHints(): void {
+    const v = this.eventForm.getRawValue();
+    this.eventUntimed.set(v.untimed);
+    if (v.untimed || !v.start || !v.end) {
+      this.eventDurationHint.set('');
+      return;
+    }
+    const [sh, sm] = v.start.split(':').map(Number);
+    const [eh, em] = v.end.split(':').map(Number);
+    let minutes = eh * 60 + em - (sh * 60 + sm);
+    if (minutes < 0) minutes += 1440;
+    this.eventDurationHint.set(minutes ? `Dauer ${durationText(minutes * 60_000)}` : '');
+  }
   readonly eventKinds = EVENT_KIND_ORDER.map((value) => ({ value, ...EVENT_KIND_META[value] }));
   readonly eventKind = signal<TripEventKind>('ACTIVITY');
   eventKindIcon(kind: TripEventKind): IconName {
@@ -467,6 +498,8 @@ export class Reisen {
   );
 
   constructor() {
+    // Programmpunkt-Dialog: „ohne Uhrzeit“ blendet Zeitfelder aus, Dauer als Hinweis
+    this.eventForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateEventHints());
     // Browsertitel einer geöffneten Reise: „Berlin Wochenende · Reisen | Lumiknot“ (Verlauf, Lesezeichen, Tabs).
     effect(() => {
       this.navigated();
@@ -1430,11 +1463,18 @@ export class Reisen {
       title: item?.title ?? '',
       kind: item?.kind ?? 'ACTIVITY',
       date: local ? local.start_date : start ? localDay(start) : day || (during ? today : (trip?.start_date ?? today)),
-      start: local ? local.start_time : hhmm(start),
+      start: item?.untimed ? '' : local ? (local.start_time ?? '') : hhmm(start),
       end: local ? (local.end_time ?? '') : hhmm(end),
       location: item?.location ?? '',
       note: item?.note ?? '',
+      untimed: !!item?.untimed,
+      address: item?.address ?? '',
+      reservation: item?.reservation ?? '',
+      cost: item?.cost_amount ? item.cost_amount.replace('.', ',') : '',
+      currency: (item?.cost_currency || trip?.currency || 'EUR') as CurrencyCode,
     });
+    this.eventCostError.set('');
+    this.updateEventHints();
     this.eventKind.set(item?.kind ?? 'ACTIVITY');
     this.editEventId.set(item?.id);
     this.eventFormError.set('');
@@ -1488,6 +1528,31 @@ export class Reisen {
       });
   }
 
+  /** Nächste freie Position für einen Eintrag ohne Uhrzeit an diesem Tag. */
+  private nextUntimedPosition(day: string): number {
+    const sameDay = this.events().filter((e) => e.untimed && (e.local?.start_date ?? localDay(new Date(e.starts_at))) === day);
+    return sameDay.reduce((max, e) => Math.max(max, (e.position ?? 0) + 1), 0);
+  }
+  /** Ablauf: Eintrag ohne Uhrzeit nach oben/unten – nur geänderte Positionen speichern (je ein PATCH). */
+  moveEvent({ id, direction }: { id: number; direction: -1 | 1 }): void {
+    const target = this.events().find((e) => e.id === id);
+    if (!target) return;
+    const day = target.local?.start_date ?? localDay(new Date(target.starts_at));
+    const sameDay = this.events().filter((e) => (e.local?.start_date ?? localDay(new Date(e.starts_at))) === day);
+    const changes = moveUntimed(sameDay, id, direction);
+    if (!changes.length) return;
+    const before = this.events();
+    this.events.update((items) => items.map((e) => ({ ...e, position: changes.find((c) => c.id === e.id)?.position ?? e.position })));
+    this.actionError.set('');
+    forkJoin(changes.map((c) => this.api.saveEvent({ position: c.position }, c.id)))
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        error: () => {
+          this.events.set(before);
+          this.actionError.set('Die Reihenfolge konnte nicht gespeichert werden. Bitte versuche es erneut.');
+        },
+      });
+  }
   closeEventEditor(): void {
     if (!this.eventSaving()) this.eventEditor.set(false);
   }
@@ -1504,9 +1569,20 @@ export class Reisen {
       this.eventFormError.set('Bitte gib einen Titel ein (maximal 120 Zeichen).');
       return;
     }
-    if (!v.date || !v.start) {
-      this.eventFormError.set('Bitte wähle Tag und Uhrzeit.');
+    if (!v.date || (!v.start && !v.untimed)) {
+      this.eventFormError.set(v.date ? 'Bitte wähle eine Uhrzeit – oder „Ohne feste Uhrzeit“.' : 'Bitte wähle den Tag.');
       return;
+    }
+    const cost = v.cost.trim() ? parseBudgetAmount(v.cost) : null;
+    if (v.cost.trim() && (cost === null || cost < 0)) {
+      this.eventCostError.set('Bitte gib einen Betrag ab 0 ein, z. B. 12,50.');
+      return;
+    }
+    this.eventCostError.set('');
+    if (v.untimed) {
+      // Ohne Uhrzeit zählt nur der Tag (12:00 Ortszeit, nur zum Sortieren); neu ans Ende der Liste des Tages
+      v.start = '12:00';
+      v.end = '';
     }
     const startsAt = new Date(`${v.date}T${v.start}`);
     let endsAt: Date | null = null;
@@ -1532,6 +1608,12 @@ export class Reisen {
           ...when,
           location: v.location.trim(),
           note: v.note.trim(),
+          untimed: v.untimed,
+          ...(v.untimed && !id ? { position: this.nextUntimedPosition(v.date) } : {}),
+          address: v.address.trim(),
+          reservation: v.reservation,
+          cost_amount: cost === null ? null : cost.toFixed(2),
+          cost_currency: cost === null ? '' : v.currency,
         },
         id,
       )

@@ -12,7 +12,7 @@ import { CURRENCY_OPTIONS } from '../../../../shared/ui/currency/currencies';
 import { parseMoneyInput } from '../../../../shared/ui/currency/money-input';
 import { SubmissionKey } from '../../../../shared/utils/idempotency';
 import { Airport, BookingKind, BookingStatus, ReisenApi, Trip, TripBooking } from '../../data/travel-api.service';
-import { BOOKING_FIELDS, BOOKING_META, BOOKING_ORDER, BOOKING_STATUS } from '../booking-logic';
+import { BOOKING_FIELDS, BOOKING_META, BOOKING_ORDER, BOOKING_STATUS, STAY_TYPES } from '../booking-logic';
 import { deviceZone, timezoneOptions } from '../trip-time';
 
 /** Was der Dialog öffnet: eine neue Buchung (Art vorgewählt) oder eine bestehende. */
@@ -94,7 +94,14 @@ export class BookingEditor {
     checkin_opens_time: [''],
     checkin_closes_date: [''],
     checkin_closes_time: [''],
+    // Unterkunft und Kontakt (Planung 05.12.2026)
+    stay_type: [''],
+    contact_phone: [''],
+    contact_email: [''],
   });
+  readonly stayTypeOptions: SelectOption[] = [{ value: '', label: 'Keine Angabe' }, ...STAY_TYPES];
+  /** Kontakt (Telefon, E-Mail) – nicht bei Flug und Zug, dort ist es die Bahn/Airline. */
+  readonly showsContact = computed(() => this.kind() !== 'FLIGHT' && this.kind() !== 'TRAIN');
   readonly cabinOptions: SelectOption[] = [
     { value: '', label: 'Keine Angabe' },
     { value: 'ECONOMY', label: 'Economy' },
@@ -154,6 +161,9 @@ export class BookingEditor {
       checkin_opens_time: b?.checkin_opens_local?.slice(11, 16) ?? '',
       checkin_closes_date: b?.checkin_closes_local?.slice(0, 10) ?? '',
       checkin_closes_time: b?.checkin_closes_local?.slice(11, 16) ?? '',
+      stay_type: b?.stay_type ?? '',
+      contact_phone: b?.contact_phone ?? '',
+      contact_email: b?.contact_email ?? '',
     });
     if (kind === 'FLIGHT') {
       // Vorhandene Codes nachschlagen (Namen zeigen); Zone nur übernehmen, wenn noch keine eigene gesetzt ist
@@ -220,6 +230,9 @@ export class BookingEditor {
     if (f.endNeedsTime && !v.end_time) out['end_time'] = 'Bitte gib die Uhrzeit an.';
     if (v.end_date && v.start_date && v.end_date < v.start_date) out['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.';
     if (v.cost_amount.trim() && parseMoneyInput(v.cost_amount) === null) out['cost_amount'] = 'Bitte gib einen gültigen Betrag ein.';
+    if (v.contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contact_email.trim())) out['contact_email'] = 'Bitte gib eine gültige E-Mail-Adresse ein.';
+    if (v.start_date && v.end_date === v.start_date && v.start_time && v.end_time && v.end_time < v.start_time && v.start_tz === (v.end_tz || v.start_tz) && kind === 'STAY')
+      out['end_time'] = 'Der Check-out liegt vor dem Check-in.';
     if (kind === 'FLIGHT' && !!v.checkin_opens_date !== !!v.checkin_opens_time) out['checkin_opens'] = 'Bitte Tag und Uhrzeit angeben.';
     if (kind === 'FLIGHT' && !!v.checkin_closes_date !== !!v.checkin_closes_time) out['checkin_closes'] = 'Bitte Tag und Uhrzeit angeben.';
     return out;
@@ -253,6 +266,9 @@ export class BookingEditor {
       cost_amount: amount === null ? null : amount.toFixed(2),
       cost_currency: amount === null ? '' : (v.cost_currency as TripBooking['cost_currency']),
       note: v.note.trim(),
+      stay_type: kind === 'STAY' ? (v.stay_type as TripBooking['stay_type']) : '',
+      contact_phone: this.showsContact() ? v.contact_phone.trim() : '',
+      contact_email: this.showsContact() ? v.contact_email.trim() : '',
     };
     if (kind === 'FLIGHT') {
       Object.assign(data, {
