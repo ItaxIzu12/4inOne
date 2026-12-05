@@ -1,6 +1,6 @@
 import { IconName } from '../../../shared/ui/icons/app-icon';
 import { TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.service';
-import { bookingTitle } from './booking-logic';
+import { BOOKING_META, bookingTitle, bookingWhen } from './booking-logic';
 import { documentLabel, validity } from './document-logic';
 import { CANCELLATION_SOON_DAYS, cancellationInfo, daysUntil, tripPhase } from './travel-logic';
 import { isOpenTrip, tripLifecycle } from './trip-lifecycle';
@@ -46,6 +46,8 @@ export interface Attention {
   target: { kind: 'trip'; trip: number; tab: TripTab } | { kind: 'documents' };
 }
 
+/** So weit vorher erscheint eine fällige Vorbereitungsaufgabe. */
+export const TASKS_SOON_DAYS = 3;
 /** So weit vorher erscheint das Öffnen des Online-Check-ins. */
 export const CHECKIN_SOON_DAYS = 2;
 /** Höchstens so viele Hinweise – der Rest steht in den jeweiligen Seiten. */
@@ -54,6 +56,9 @@ export const ATTENTION_LIMIT = 5;
 function dayOf(iso: string): string {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function shortDate(iso: string): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 function inDays(days: number): string {
   if (days < 0) return 'abgelaufen';
@@ -141,6 +146,22 @@ export function attentionItems(
       tone: open ? 'red' : 'amber',
       days,
       target: { kind: 'trip', trip: f.trip, tab: 'buchungen' },
+    });
+  }
+
+  // 4. Vorbereitungsaufgaben: früheste offene Fälligkeit je kommender Reise (überfällig oder in 3 Tagen)
+  for (const t of upcoming) {
+    if (!t.tasks_next_due) continue;
+    const days = daysUntil(t.tasks_next_due, today);
+    if (days > TASKS_SOON_DAYS) continue;
+    items.push({
+      key: `tasks:${t.id}`,
+      icon: 'check-circle',
+      title: days < 0 ? 'Aufgabe überfällig' : 'Aufgabe bald fällig',
+      detail: `${t.title} · ${days < 0 ? `seit ${shortDate(t.tasks_next_due)}` : days === 0 ? 'heute' : days === 1 ? 'morgen' : `in ${days} Tagen`}`,
+      tone: days <= 0 ? 'red' : 'amber',
+      days,
+      target: { kind: 'trip', trip: t.id, tab: 'planung' },
     });
   }
 
@@ -248,4 +269,75 @@ export function tripOpenPoints(trip: Trip, bookings: TripBooking[], documents: T
     points.push({ key: `planned:${b.id}`, icon: 'ticket', title: `${bookingTitle(b)} noch nicht gebucht`, detail: 'Status „Geplant“', tone: 'amber', tab: 'buchungen' });
   }
   return points;
+}
+
+// ---------- Anstehende Buchungen und Reihenfolge (docs/travel/TRAVEL_OVERVIEW.md) ----------
+
+/** Höchstens so viele anstehende Buchungen in der Übersicht. */
+export const UPCOMING_BOOKINGS_LIMIT = 3;
+
+export interface UpcomingBooking {
+  booking: TripBooking;
+  icon: IconName;
+  title: string;
+  /** „Unterkunft · Fr., 18. Dez. · 15:00 MEZ“ */
+  detail: string;
+  /** Status „Geplant“: noch nicht gebucht */
+  planned: boolean;
+  /** Läuft gerade (Unterkunft zwischen Check-in und Check-out) */
+  now: boolean;
+}
+
+/**
+ * Anstehende Buchungen der Fokus-Reise ohne Flüge (die haben eine eigene Karte): nicht storniert, noch nicht vorbei
+ * (Ende bzw. Beginn nach jetzt), nach Beginn sortiert. Laufende Unterkunft zuerst als „jetzt“ markiert.
+ */
+export function upcomingBookings(bookings: TripBooking[], now: Date = new Date(), limit = UPCOMING_BOOKINGS_LIMIT): UpcomingBooking[] {
+  return bookings
+    .filter((b) => b.kind !== 'FLIGHT' && b.status !== 'CANCELLED' && b.starts_at)
+    .filter((b) => new Date(b.ends_at ?? b.starts_at) > now)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id)
+    .slice(0, limit)
+    .map((b) => ({
+      booking: b,
+      icon: BOOKING_META[b.kind].icon,
+      title: bookingTitle(b),
+      detail: `${BOOKING_META[b.kind].label} · ${bookingWhen(b.start_date, b.start_time, b.starts_at, b.start_tz)}`,
+      planned: b.status === 'PLANNED',
+      now: new Date(b.starts_at) <= now,
+    }));
+}
+
+/** `plan` = Vorbereitung und Budget & Sparen nebeneinander (unterwegs mit Geld zuerst). */
+export type HomeSection = 'attention' | 'bookings' | 'flights' | 'plan' | 'lists' | 'ideas';
+/** Ab so vielen Tagen vor der Abreise gilt eine Reise als „bald“. */
+export const SOON_TRIP_DAYS = 14;
+export type HomeMode = 'ongoing' | 'soon' | 'later' | 'none';
+
+/** Wie nah ist die Fokus-Reise? Bestimmt die Reihenfolge der Übersicht. */
+export function homeMode(focus: Trip | null, today: string): HomeMode {
+  if (!focus) return 'none';
+  if (tripPhase(focus, today) === 'ongoing') return 'ongoing';
+  return daysUntil(focus.start_date, today) <= SOON_TRIP_DAYS ? 'soon' : 'later';
+}
+
+/**
+ * Reihenfolge der Bausteine nach Reisestatus – feste Regeln, keine Gewichtung:
+ * - unterwegs: was heute zählt (Hinweise, Buchungen, Flüge), dann Budget vor Vorbereitung;
+ * - bald (≤ 14 Tage): Hinweise und Vorbereitung zuerst, dann Flüge und Buchungen;
+ * - später: Vorbereitung und Sparen, Ideen vor den übrigen Listen;
+ * - keine Reise: Ideen und offene Listen.
+ * Leere Bausteine blendet die Seite aus.
+ */
+export function homeSections(mode: HomeMode): HomeSection[] {
+  switch (mode) {
+    case 'ongoing':
+      return ['attention', 'bookings', 'flights', 'plan', 'lists', 'ideas'];
+    case 'soon':
+      return ['attention', 'plan', 'flights', 'bookings', 'lists', 'ideas'];
+    case 'later':
+      return ['attention', 'plan', 'flights', 'bookings', 'ideas', 'lists'];
+    default:
+      return ['attention', 'ideas', 'lists'];
+  }
 }

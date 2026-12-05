@@ -5,17 +5,18 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { ConnectionsApi, TripSavingsGoal } from '../../../shared/features/connections/connections-api.service';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { ReisenApi, TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.service';
+import { ReisenApi, TravelDocument, Trip, TripBooking, TripDraft, TripIdea } from '../data/travel-api.service';
 import type { TripTab } from '../shared/overview-logic';
 import { FlightCard } from '../shared/flight-card/flight-card';
 import { IDEA_KIND_META, ideaCategoryLabel } from '../shared/idea-logic';
-import { Attention, attentionItems, focusTrip, openChecklists, preparation, savedIdeas, savingsProgress } from '../shared/overview-logic';
+import { Attention, attentionItems, focusTrip, homeMode, homeSections, openChecklists, preparation, savedIdeas, savingsProgress, upcomingBookings } from '../shared/overview-logic';
 import { formatMoney, localDay, percent, shortRange } from '../shared/travel-logic';
 import { TripPass } from '../shared/trip-pass';
 
 /**
- * Reisen › Übersicht (Reisen V2 Stufe 6, Spezifikation § 4.1): die laufende bzw. nächste Reise als Bordkarte, darunter
- * nur, was jetzt wichtig ist – nach festen Regeln (shared/overview-logic.ts), nie geschätzt. Lädt Flüge, eigene
+ * Reisen › Übersicht (Reisen V2 Stufe 6, docs/travel/TRAVEL_OVERVIEW.md): die laufende bzw. nächste Reise als Bordkarte,
+ * darunter nur, was jetzt wichtig ist – nach festen Regeln (shared/overview-logic.ts), nie geschätzt. Die Reihenfolge
+ * der Bausteine folgt dem Reisestatus (unterwegs, bald, später, keine Reise). Lädt Flüge, eigene
  * Dokumente, Ideen sowie Buchungen und verknüpfte Sparziele der Fokus-Reise; fehlt eine dieser Zusatzangaben, bleibt
  * der Rest nutzbar. Ändert nichts – jede Karte führt an die Stelle, an der man es erledigt.
  */
@@ -43,8 +44,12 @@ export class TravelHome {
   protected readonly bookings = signal<TripBooking[]>([]);
   protected readonly savings = signal<TripSavingsGoal[]>([]);
   protected readonly loaded = signal(false);
+  protected readonly draftCount = signal(0);
 
   readonly focus = computed(() => focusTrip(this.trips(), this.today));
+  readonly mode = computed(() => homeMode(this.focus(), this.today));
+  readonly sections = computed(() => homeSections(this.mode()));
+  readonly nextBookings = computed(() => upcomingBookings(this.bookings()));
   readonly attention = computed(() =>
     attentionItems({ trips: this.trips(), documents: this.documents(), bookings: this.bookings(), flights: this.flights() }, this.today),
   );
@@ -75,12 +80,14 @@ export class TravelHome {
       flights: this.api.flights().pipe(catchError(() => of([] as TripBooking[]))),
       documents: this.api.documents().pipe(catchError(() => of([] as TravelDocument[]))),
       ideas: this.api.ideas().pipe(catchError(() => of([] as TripIdea[]))),
+      drafts: this.api.drafts().pipe(catchError(() => of([] as TripDraft[]))),
     })
       .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe(({ flights, documents, ideas }) => {
+      .subscribe(({ flights, documents, ideas, drafts }) => {
         this.flights.set(flights);
         this.documents.set(documents);
         this.ideas.set(ideas);
+        this.draftCount.set(drafts.length);
         this.loaded.set(true);
       });
     effect(() => {

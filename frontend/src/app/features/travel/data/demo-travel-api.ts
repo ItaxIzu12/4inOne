@@ -82,7 +82,7 @@ function at(daysOffset: number, hhmm: string): string {
 
 type TripBase = Omit<
   Trip,
-  'packing_total' | 'packing_packed' | 'tasks_open' | 'tasks_total' | 'events_count' | 'budget_spent' | 'participants' | 'my_role'
+  'packing_total' | 'packing_packed' | 'tasks_open' | 'tasks_total' | 'tasks_next_due' | 'events_count' | 'budget_spent' | 'participants' | 'my_role'
 >;
 const BLANK: Omit<TripBase, 'id' | 'title' | 'start_date' | 'end_date'> = {
   destination: '',
@@ -313,6 +313,7 @@ export class DemoReisenApi {
       packing_packed: packing.filter((p) => p.is_packed).length,
       tasks_open: tasks.filter((t) => t.status === 'OPEN').length,
       tasks_total: tasks.length,
+      tasks_next_due: tasks.filter((t) => t.status === 'OPEN' && t.due_date).map((t) => t.due_date as string).sort()[0] ?? null,
       events_count: events.length,
       budget_spent: expenses.reduce((sum, e) => sum + Number(e.amount_trip ?? 0), 0).toFixed(2),
       participants: this.participantList.filter((p) => p.trip === trip.id),

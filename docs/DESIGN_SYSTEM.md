@@ -1919,6 +1919,18 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
 
+## Reisen: Übersicht nach Reisestatus (05.12.2026)
+
+Fachlich `docs/travel/TRAVEL_OVERVIEW.md`. `features/travel/home/travel-home.*`:
+
+- Bausteine als `@for` über `homeSections(mode)` mit `@switch`; Abstände unverändert (`:host` Raster, 16 px).
+- `.th-grid--money-first`: unterwegs steht „Budget & Sparen“ per `order: -1` vor „Vorbereitung“ (DOM-Reihenfolge
+  bleibt, Bildschirmleser lesen Vorbereitung zuerst. Das ist bewusst so, weil beide gleichrangig nebeneinander stehen).
+- „Anstehende Buchungen“: Karte mit `.th-rows`/`.th-row` wie Hinweise und Ideen, Symbol aus `BOOKING_META`, Zustände
+  `.th-tag` (600, `--text-primary`) und `.th-tag--warn` (`--warning`), immer als Text.
+- `.th-none__drafts`: Link unter dem Text der Karte „Gerade ist keine Reise geplant“.
+- Keine neuen Tokens, Symbole oder Bilder. Geprüft: `e2e/reisen.spec.ts` (axe), Browser 390/1440 px hell/dunkel.
+
 ## Reisen: Dokumente & Checklisten (05.12.2026)
 
 Fachlich `docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md`, `TRAVEL_CHECKLIST_SYSTEM.md`, `TRAVEL_CHECKLIST_TEMPLATES.md`.

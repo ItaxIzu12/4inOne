@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.http import HttpResponse
-from django.db.models import Count, DecimalField, IntegerField, OuterRef, Prefetch, Q, Subquery, Sum, Value
+from django.db.models import Count, DateField, DecimalField, IntegerField, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import viewsets
@@ -62,7 +62,10 @@ def annotate_trip_counts(queryset):
     """Alle Kennzahlen der Reisekarten in EINER Abfrage (Subqueries statt Joins, damit sich die Zählungen nicht
     gegenseitig vervielfachen) plus Teilnehmer vorab — kein N+1 bei vielen Reisen."""
     spent = TripExpense.objects.filter(trip=OuterRef('pk')).order_by().values('trip').annotate(s=Sum('amount_trip')).values('s')
+    # Früheste Fälligkeit offener Aufgaben – die Übersicht entscheidet mit dem eigenen „heute“ über überfällig/bald
+    next_due = TripTask.objects.filter(trip=OuterRef('pk'), status=TripTask.Status.OPEN, due_date__isnull=False).order_by('due_date').values('due_date')[:1]
     return queryset.annotate(
+        next_task_due=Subquery(next_due, output_field=DateField()),
         n_packing=_subquery_count(PackingItem),
         n_packed=_subquery_count(PackingItem, is_packed=True),
         n_tasks=_subquery_count(TripTask),

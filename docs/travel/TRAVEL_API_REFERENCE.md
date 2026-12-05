@@ -64,7 +64,7 @@ Listen, nie auf das Lesen eines einzelnen Eintrags.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| `GET`, `POST` | `trips/` | Reisen mit Zeitraum (sichtbar: eigene + mitreisend); anlegen macht die Person zur Teilnehmerin `OWNER`; höchstens 1000 je Konto |
+| `GET`, `POST` | `trips/` | Reisen mit Zeitraum (sichtbar: eigene + mitreisend); anlegen macht die Person zur Teilnehmerin `OWNER`; höchstens 1000 je Konto; Antwort seit 05.12.2026 mit `tasks_next_due` (früheste Fälligkeit offener Aufgaben, `TRAVEL_OVERVIEW.md` § 6) |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `trips/<id>/` | Lesen alle Beteiligten; ändern/löschen Ersteller oder `OWNER` |
 | – | Felder `lifecycle`, `lifecycle_manual`, `allowed_statuses` | nur lesbar; Statuswechsel nach `docs/travel/TRAVEL_STATUS_TRANSITIONS.md`, Fehler `400 {"status": [...]}` (seit 04.12.2026, D39) |
 | – | Felder `places`, `archived`, `archived_at`, `has_cover` (seit 05.12.2026) | `places`: weitere Orte, höchstens 12 × 160 Zeichen, getrimmt, ohne Doppelte; `archived_at` nur lesbar; `has_cover` nur lesbar (`docs/travel/TRAVEL_MY_TRIPS.md`) |

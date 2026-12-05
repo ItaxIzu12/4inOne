@@ -1,5 +1,5 @@
 import { TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.service';
-import { attentionItems, focusTrip, openChecklists, preparation, savedIdeas, savingsProgress, tripOpenPoints } from './overview-logic';
+import { attentionItems, focusTrip, homeMode, homeSections, openChecklists, preparation, savedIdeas, savingsProgress, tripOpenPoints, upcomingBookings } from './overview-logic';
 
 const TODAY = '2027-03-10';
 
@@ -127,5 +127,54 @@ describe('Reisen-Übersicht (overview-logic)', () => {
     expect(tripOpenPoints(trip({ ...t, status: 'CANCELLED' }), bookings, documents, TODAY, now)).toEqual([]);
     // Genau 14 Tage vorher zählt noch
     expect(tripOpenPoints(trip({ ...t, start_date: '2027-03-24', end_date: '2027-03-26' }), bookings, [], TODAY, now).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Reisen-Übersicht: Aufgaben, Buchungen, Reihenfolge (TRAVEL_OVERVIEW.md)', () => {
+  const now = new Date('2027-03-10T12:00:00Z');
+
+  it('meldet überfällige und bald fällige Aufgaben je kommender Reise, sonst nichts', () => {
+    const trips = [
+      trip({ id: 1, title: 'Lissabon', tasks_next_due: '2027-03-08' }),
+      trip({ id: 2, title: 'Rom', start_date: '2027-04-01', end_date: '2027-04-05', tasks_next_due: '2027-03-12' }),
+      trip({ id: 3, title: 'Wien', start_date: '2027-05-01', end_date: '2027-05-05', tasks_next_due: '2027-03-20' }), // zu weit weg
+      trip({ id: 4, title: 'Abgesagt', status: 'CANCELLED', tasks_next_due: '2027-03-01' }),
+      trip({ id: 5, title: 'Ohne Termin', tasks_next_due: null }),
+    ];
+    const items = attentionItems({ trips, documents: [], bookings: [], flights: [] }, TODAY, now);
+    expect(items.map((i) => [i.key, i.title, i.tone])).toEqual([
+      ['tasks:1', 'Aufgabe überfällig', 'red'],
+      ['tasks:2', 'Aufgabe bald fällig', 'amber'],
+    ]);
+    expect(items[0].detail).toBe('Lissabon · seit 8. März');
+    expect(items[1].detail).toBe('Rom · in 2 Tagen');
+    expect(items[0].target).toEqual({ kind: 'trip', trip: 1, tab: 'planung' });
+  });
+
+  it('anstehende Buchungen: ohne Flüge und Stornierte, Vergangenes weg, laufende Unterkunft als „jetzt“', () => {
+    const rows = upcomingBookings([
+      booking({ id: 1, kind: 'FLIGHT', starts_at: '2027-03-11T08:00:00Z' }),
+      booking({ id: 2, status: 'CANCELLED', starts_at: '2027-03-11T08:00:00Z' }),
+      booking({ id: 3, kind: 'TRAIN', title: '', from_place: 'Lissabon', to_place: 'Porto', start_date: '2027-03-01', starts_at: '2027-03-01T08:00:00Z' }),
+      booking({ id: 4, title: 'Hotel Baixa', start_date: '2027-03-09', starts_at: '2027-03-09T14:00:00Z', ends_at: '2027-03-12T10:00:00Z' }),
+      booking({ id: 5, kind: 'ACTIVITY', title: 'Fado-Abend', status: 'PLANNED', start_date: '2027-03-11', starts_at: '2027-03-11T19:00:00Z' }),
+      booking({ id: 6, kind: 'CAR_RENTAL', title: 'Mietwagen', start_date: '2027-03-12', starts_at: '2027-03-12T09:00:00Z' }),
+      booking({ id: 7, kind: 'OTHER', title: 'Zu viel', start_date: '2027-03-13', starts_at: '2027-03-13T09:00:00Z' }),
+    ], now);
+    expect(rows.map((r) => r.booking.id)).toEqual([4, 5, 6]);
+    expect(rows[0].now).toBe(true);
+    expect(rows[1]).toEqual(expect.objectContaining({ title: 'Fado-Abend', planned: true, now: false }));
+    expect(rows[0].detail).toMatch(/^Unterkunft · /);
+  });
+
+  it('Reihenfolge folgt dem Reisestatus', () => {
+    expect(homeMode(null, TODAY)).toBe('none');
+    expect(homeMode(trip({ start_date: '2027-03-08', end_date: '2027-03-12' }), TODAY)).toBe('ongoing');
+    expect(homeMode(trip({ start_date: '2027-03-24', end_date: '2027-03-26' }), TODAY)).toBe('soon');
+    expect(homeMode(trip({ start_date: '2027-03-25', end_date: '2027-03-26' }), TODAY)).toBe('later');
+    expect(homeSections('ongoing').slice(0, 3)).toEqual(['attention', 'bookings', 'flights']);
+    expect(homeSections('soon').slice(0, 2)).toEqual(['attention', 'plan']);
+    expect(homeSections('later').indexOf('ideas')).toBeLessThan(homeSections('later').indexOf('lists'));
+    expect(homeSections('none')).toEqual(['attention', 'ideas', 'lists']);
   });
 });
