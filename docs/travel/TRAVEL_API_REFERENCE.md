@@ -90,7 +90,7 @@ Alle mit `?trip=`, Schreiben für Ersteller und `OWNER`/`EDITOR`; Obergrenzen je
 | `packing-items/` | CRUD | `POST packing-items/zuruecksetzen/?trip=` nimmt alle Häkchen zurück |
 | `tasks/` | CRUD | `assignee` muss mitreisen |
 | `events/` | CRUD | Ortszeit `starts_local`/`ends_local` + `timezone`; seit 05.12.2026 `untimed` (nur der Tag, 12:00 Ortszeit, kein Ende; `local.start_time` dann `null`), `position` (Reihenfolge ohne Uhrzeit, per `PATCH`), `address`, `reservation` (`NEEDED`/`RESERVED`/leer), `cost_amount` + `cost_currency` (≥ 0, Währung Pflicht), `note` bis 500 – `TRAVEL_PLANNING_SYSTEM.md`; `from_idea` (nur lesen, aus Entdecken übernommen) |
-| `bookings/` | CRUD | „Nur ich“ (`visibility=PRIVATE`) sieht nur, wer sie eingetragen hat; `GET bookings/<id>/reference/` ganze Buchungsnummer nur für diese Person; `GET bookings/duplicates/` (§ 3.4). Seit 05.12.2026: Arten `BUS`, `FERRY` (Pflicht wie Zug); `stay_type` (`HOTEL`/`APARTMENT`/`HOSTEL`/`RYOKAN`/`PRIVATE`/`OTHER`, nur bei `STAY`, sonst geleert), `contact_phone`, `contact_email` (geprüft) – `TRAVEL_ACCOMMODATION_SYSTEM.md`, `TRAVEL_TRANSPORT_SYSTEM.md`; `from_idea` (nur lesen) |
+| `bookings/` | CRUD | „Nur ich“ (`visibility=PRIVATE`) sieht nur, wer sie eingetragen hat; `GET bookings/<id>/reference/` ganze Buchungsnummer nur für diese Person; `GET bookings/duplicates/` (§ 3.4). Seit 05.12.2026: Arten `BUS`, `FERRY` (Pflicht wie Zug); `stay_type` (`HOTEL`/`APARTMENT`/`HOSTEL`/`RYOKAN`/`PRIVATE`/`OTHER`, nur bei `STAY`, sonst geleert), `contact_phone`, `contact_email` (geprüft) – `TRAVEL_ACCOMMODATION_SYSTEM.md`, `TRAVEL_TRANSPORT_SYSTEM.md`; `from_idea` (nur lesen). Flight Management (05.12.2026, `TRAVEL_FLIGHT_SYSTEM.md`): `flight_leg` (`OUTBOUND`/`RETURN`/leer), `baggage` (≤ 80), `checkin_source` (`AIRLINE`/`OWN`, ohne Frist leer, mit Frist ohne Angabe `OWN`), `checked_in` (schreiben) → `checked_in_at` (Server), `start_fold`/`end_fold`, `duration_minutes` (nur lesen); Ortszeit in einer Zeitumstellungslücke → `400`, doppelte Ortszeit ohne `*_fold` → `400 {"start_time", "start_fold": ["required"]}` (`TRAVEL_FLIGHT_TIMEZONE_RULES.md`); Ankunft vor Abflug oder Check-in-Schluss nach Abflug → `400` |
 | `expenses/` | CRUD | Betrag > 0; Kurs-Schnappschuss rechnet das Backend |
 | `budget-categories/` | CRUD | eine je Kategorie und Reise |
 | `settlements/` | `GET`, `POST`, `DELETE` | Ausgleich vermerken/zurücknehmen |
@@ -102,8 +102,8 @@ Alle mit `?trip=`, Schreiben für Ersteller und `OWNER`/`EDITOR`; Obergrenzen je
 | `documents/` | `GET`, `POST` (multipart), `GET/PATCH/DELETE <id>/` | `GET <id>/file/` Download (geprüft), `GET usage/` Kontingent; Feld `booking` (seit 05.12.2026): Buchung derselben Reise, die die Person sieht, sonst `400 {"booking"}` |
 | `checklist-templates/` | `GET`, `POST`, `GET/PATCH/DELETE <id>/` | aus Liste speichern über `from_trip` |
 | `ideas/` | `GET`, `POST` (JSON oder multipart), `GET/PATCH/DELETE <id>/` | `POST <id>/copy/` geteilte Idee übernehmen, `GET <id>/image/` Foto; seit 05.12.2026 Felder `favorite`, `tags`, `adoptions` (nur lesen), Kategorien `FOOD`/`ADVENTURE`, strenge Link-Prüfung, `POST <id>/adopt/` `{target: event|stay|draft, trip, date, time, force}` → `201 {idea, created}` oder `409 {existing}` – `TRAVEL_DISCOVERY_SYSTEM.md` |
-| `boarding-passes/` | `GET`, `POST`, `DELETE <id>/` | Code nur für die eigene Person |
-| `flights/` | `GET` (`?archive=1`) | Flugbuchungen über alle sichtbaren Reisen |
+| `boarding-passes/` | `GET`, `POST`, `DELETE <id>/` | Code nur für die eigene Person; `booking` nur bei genau einem passenden Flug, sonst `null` und beim Hinzufügen `ambiguous: true` ohne `suggestion` (seit 05.12.2026, `TRAVEL_FLIGHT_SYSTEM.md` § 5) |
+| `flights/` | `GET` (`?archive=1`) | Flugbuchungen über alle sichtbaren Reisen; `boarding_passes` eindeutig zugeordnet gegen alle sichtbaren Flüge der Reise |
 | `airports/` | `GET ?q=` | Flughafen → Name und Zeitzone (lokal) |
 
 ### 3.4 Dublettenprüfung für Buchungen
@@ -112,7 +112,7 @@ Alle mit `?trip=`, Schreiben für Ersteller und `OWNER`/`EDITOR`; Obergrenzen je
 
 - Pflicht: `trip`, `kind`, `start_date` – sonst `400` mit genau diesen Feldern.
 - Treffer: gleiche Reise, Art und erster Tag, nicht storniert; bei `FLIGHT` mit Flugnummer dieselbe Nummer
-  (Leerzeichen und Groß-/Kleinschreibung egal), sonst mit `title` derselbe Titel oder Anbieter; ohne beides alle
+  (Leerzeichen, Groß-/Kleinschreibung und führende Nullen egal – „LH 0716“ = „LH716“, seit 05.12.2026), sonst mit `title` derselbe Titel oder Anbieter; ohne beides alle
   Buchungen dieser Art am Tag.
 - Nur Buchungen, die die Person sehen darf (keine „Nur ich“-Buchungen anderer, keine fremden Reisen); höchstens 10.
 - Antwort: Liste im Format von `bookings/`. Rein informativ – das Speichern entscheidet die Person.

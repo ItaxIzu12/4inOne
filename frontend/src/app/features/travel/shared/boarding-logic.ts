@@ -30,6 +30,8 @@ export interface BoardingPass {
   booking?: number | null;
   trip_title?: string;
   /** Nur nach dem Hinzufügen ohne passenden Flug: Vorschlag aus dem Code (deterministisch), gespeichert erst nach Okay */
+  /** Mehrere Flüge passen – nichts zugeordnet, kein Vorschlag (TRAVEL_FLIGHT_SYSTEM.md § 5) */
+  ambiguous?: boolean;
   suggestion?: { kind: 'FLIGHT'; from_place: string; to_place: string; start_date: string; airline: string; flight_number: string; seat: string; status: 'BOOKED' };
 }
 

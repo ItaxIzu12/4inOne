@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 from core import files as file_rules
 from .expense_fx import backfill_pending
 from . import crypto, documents, lifecycle
+from .boarding_match import flight_no
 from .models import BudgetCategory, PackingItem, Trip, TripBooking, TripPrivateNote, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
@@ -539,10 +540,10 @@ class TripBookingViewSet(TripScopedViewSet):
         )
         if (exclude := trip_id_param(params.get('exclude'))) is not None:
             candidates = candidates.exclude(pk=exclude)
-        flight_number = ''.join((params.get('flight_number') or '').split()).upper()[:12]
+        flight_number = flight_no((params.get('flight_number') or '')[:12])
         title = (params.get('title') or '').strip()[:120]
         if kind == TripBooking.Kind.FLIGHT and flight_number:
-            candidates = [b for b in candidates if ''.join(b.flight_number.split()).upper() == flight_number]
+            candidates = [b for b in candidates if flight_no(b.flight_number) == flight_number]  # „LH 0716“ = „LH716“
         elif title:
             candidates = candidates.filter(Q(title__iexact=title) | Q(provider__iexact=title))
         return Response(TripBookingSerializer(list(candidates)[:10], many=True, context={'request': request}).data)
@@ -627,8 +628,16 @@ class FlightListView(PrivateResponseMixin, APIView):
         bookings = (bookings.filter(last_day__lt=today).order_by('-starts_at', '-id') if archive
                     else bookings.filter(last_day__gte=today).order_by('starts_at', 'id'))
         rows = list(bookings[:200])
-        passes = list(BoardingPass.objects.filter(owner=request.user, trip_id__in={b.trip_id for b in rows}))
+        trip_ids = {b.trip_id for b in rows}
+        passes = list(BoardingPass.objects.filter(owner=request.user, trip_id__in=trip_ids))
+        # Zuordnung gegen alle sichtbaren Flüge der Reise (nicht nur diese Liste): passt eine Bordkarte zu mehreren
+        # Flügen, hängt sie an keinem (reisen/boarding_match.py)
+        everything = list(
+            TripBooking.objects.filter(trip_id__in=trip_ids, kind=TripBooking.Kind.FLIGHT)
+            .filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=request.user))
+        )
+        matched = {bp.pk: match_for(bp, [f for f in everything if f.trip_id == bp.trip_id]) for bp in passes}
         data = TripBookingSerializer(rows, many=True, context={'request': request}).data
         for row, booking in zip(data, rows):
-            row['boarding_passes'] = [bp.pk for bp in passes if match_for(bp, [booking]) == booking.pk]
+            row['boarding_passes'] = [pk for pk, target in matched.items() if target == booking.pk]
         return Response(data)

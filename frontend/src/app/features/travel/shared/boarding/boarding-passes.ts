@@ -134,7 +134,11 @@ export class BoardingPasses {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (pass) => {
         this.busy.set(false);
-        this.message.set('Bordkarte hinzugefügt.');
+        this.message.set(
+          pass.ambiguous
+            ? 'Bordkarte hinzugefügt. Sie passt zu mehreren Flügen dieser Reise – trag am richtigen Flug die Flugnummer ein, dann ordnet Lumiknot sie zu.'
+            : 'Bordkarte hinzugefügt.',
+        );
         this.suggestion.set(this.canEdit() && pass.suggestion ? pass.suggestion : null);
         this.load(this.trip().id);
         this.changed.emit();

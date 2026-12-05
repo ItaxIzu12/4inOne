@@ -234,6 +234,20 @@ export interface TripBooking {
   contact_email?: string;
   /** Aus einer Reiseidee übernommen (Entdecken) */
   from_idea?: boolean;
+  // Flight Management (05.12.2026, docs/travel/TRAVEL_FLIGHT_SYSTEM.md) – nur bei Art Flug
+  flight_leg?: 'OUTBOUND' | 'RETURN' | '';
+  /** Freitext, z. B. „1 × 23 kg, Handgepäck 8 kg“ */
+  baggage?: string;
+  /** Woher die Check-in-Frist stammt; leer ohne Frist */
+  checkin_source?: 'AIRLINE' | 'OWN' | '';
+  /** nur schreiben: eingecheckt ja/nein – den Zeitpunkt setzt das Backend */
+  checked_in?: boolean;
+  checked_in_at?: string | null;
+  /** Doppelte Ortszeit (Zeitumstellung): true = das zweite Vorkommen */
+  start_fold?: boolean;
+  end_fold?: boolean;
+  /** Dauer aus den Zeitpunkten (nur mit Abflug- und Ankunftszeit) */
+  duration_minutes?: number | null;
 }
 
 export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';

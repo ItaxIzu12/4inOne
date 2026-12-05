@@ -681,7 +681,7 @@ test('Buchungen: Mietwagen und Flug im Ablauf, Ortszeit mit +1, fehlende Angaben
   await tab(page, 'Buchungen');
   await expect(page).toHaveURL(/tab=buchungen/);
   const list = page.locator('app-trip-bookings');
-  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Malcesine → Limone', 'Mietwagen']);
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'VRN → MUC', 'MUC → DUS', 'Malcesine → Limone', 'Mietwagen']);
   await expect(list.locator('.bk').first()).toContainText('Nur ich');
   await expect(list.locator('.bk__code').first()).toHaveText('X7••••');
   await list.getByRole('button', { name: /Buchungsnummer anzeigen/ }).click();
@@ -742,9 +742,11 @@ test('Flüge & Bordkarten: Untermenü, Flugkarte mit Bordkarte, Check-in-Hinweis
   await expect(card.locator('.flight__route')).toContainText('DUS');
   await expect(card.locator('.flight__route')).toContainText('VRN');
   await expect(card).toContainText('Italien Sommerurlaub');
-  await expect(card).toContainText('Gate');
-  await expect(card).toContainText('folgt');
-  await expect(card).toContainText('Check-in-Frist nicht hinterlegt');
+  // Nur vorhandene Angaben (kein „Gate folgt“), Check-in aus der eingetragenen Frist samt Quelle
+  await expect(card.locator('.flight__facts')).toContainText('Terminal');
+  await expect(card.locator('.flight__facts')).not.toContainText('Gate');
+  await expect(card).toContainText('laut Airline');
+  await expect(card).not.toContainText('24–48');
   await card.getByRole('button', { name: 'Bordkarte' }).click();
   await expect(page.getByRole('dialog', { name: /DUS.*VRN/ })).toBeVisible();
   await page.keyboard.press('Escape');

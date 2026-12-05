@@ -360,6 +360,25 @@ class TripBooking(TripScopedModel):
     checkin_opens_at = models.DateTimeField(null=True, blank=True)
     checkin_closes_at = models.DateTimeField(null=True, blank=True)
 
+    # Flight Management (05.12.2026, docs/travel/TRAVEL_FLIGHT_SYSTEM.md): nur was die Person angibt – nichts ergänzt.
+    class FlightLeg(models.TextChoices):
+        OUTBOUND = 'OUTBOUND', 'Hinflug'
+        RETURN = 'RETURN', 'Rückflug'
+
+    class CheckinSource(models.TextChoices):
+        AIRLINE = 'AIRLINE', 'Laut Airline'
+        OWN = 'OWN', 'Eigene Erinnerung'
+
+    # Abschnitt der Reise; Anschlüsse werden aus den Segmenten abgeleitet, nicht gespeichert
+    flight_leg = models.CharField(max_length=8, choices=FlightLeg.choices, blank=True, default='')
+    baggage = models.CharField(max_length=80, blank=True, default='')
+    # Woher die Check-in-Frist stammt (nachvollziehbar); leer, solange keine Frist eingetragen ist
+    checkin_source = models.CharField(max_length=7, choices=CheckinSource.choices, blank=True, default='')
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+    # Doppelte Ortszeit (Ende der Sommerzeit): True = das zweite Vorkommen (TRAVEL_FLIGHT_TIMEZONE_RULES.md § 3)
+    start_fold = models.BooleanField(default=False)
+    end_fold = models.BooleanField(default=False)
+
     class Meta:
         ordering = ['starts_at', 'id']
         indexes = [models.Index(fields=['trip', 'starts_at'])]

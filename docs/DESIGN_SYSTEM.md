@@ -1919,6 +1919,24 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
 
+## Reisen: Flight Management – Flugkarte, Verbindungen, Check-in (05.12.2026)
+
+Verbindlich: `docs/travel/TRAVEL_FLIGHT_UX.md`. Ersetzt die Flugkarte aus Stufe 3 (Abschnitt weiter unten bleibt als
+Historie). Keine neuen Tokens, keine neue Bibliothek.
+
+- **Flugkarte:** Kopfzeile „XY 1234 · Beispiel-Airline“ (fett, `--fs-secondary`), rechts Abschnitt als Umriss-Pille
+  (`--border-strong`, `--radius-pill`, Caption), Status-Pille, „Nur ich“. Strecke dreispaltig: Code (Display 28–36 px),
+  Uhrzeit tabellarisch (`--fs-body`, 600) mit Zonenkürzel in Caption-Größe, Tag in Caption; Mitte Dauer (Caption,
+  sekundär), gestrichelte Linie mit Flugzeug-Symbol, „+1 Tag“ (Caption, primär, 600). Angaben nur wenn vorhanden
+  (kein „fehlt/folgt“ mehr). **Check-in-Leiste** auf `--surface-pressed` mit Radius `--radius-md`; geöffnet/eingecheckt
+  in `--success`; Umrissknopf „Als eingecheckt markieren“ (44 px) bzw. leiser „Zurücknehmen“. Fuß: „Selbst eingetragen
+  · kein Live-Status“ (Caption, sekundär). Stornierte Flüge: Codes durchgestrichen, Strecke 60 % Deckkraft.
+- **Verbindungen** auf der Seite „Flüge & Bordkarten“: Überschrift in Großbuchstaben (Caption, 700, Sperrung 0,04 em,
+  sekundär), zwischen Segmenten „Umstieg in **MUC** · 1 Std. 10 Min.“ an einer 2-px-Strichlinie (`--border-strong`).
+- **Flugarchiv-Kennzahlen:** `dl` mit Flüge · Flugzeit · Flughäfen (Werte in Display-Schrift, `--fs-subsection`).
+- **Formular:** Felder Abschnitt (`app-select`), Gepäck, „Woher stammt die Frist?“, Kontrollkästchen „Ich bin schon
+  eingecheckt“ (44 px Zeile, `accent-color: --travel-fill`), Wahl bei doppelter Ortszeit (`app-select`).
+
 ## Reisen: Entdecken als persönliche Sammlung (05.12.2026)
 
 Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_DISCOVERY_UX.md`.

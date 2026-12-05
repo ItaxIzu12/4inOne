@@ -24,15 +24,30 @@
             <app-select inputId="fl-trip-select" [options]="tripOptions()" [value]="tripId() ? '' + tripId() : ''" (valueChange)="tripId.set(+$event || null)" />
           </div>
         }
-        @for (f of flights(); track f.id) {
-          <app-flight-card
-            [flight]="f"
-            [showTrip]="true"
-            [hasPass]="!!passFor(f)"
-            [canEdit]="canEdit(f)"
-            (openPass)="openPassId.set(passFor(f)!.id)"
-            (edit)="edit(f)"
-          />
+        @if (checkinError()) {
+          <p class="field-error" role="alert">{{ checkinError() }}</p>
+        }
+        @for (j of journeys(); track j.key) {
+          <div class="fl-journey" [class.is-connection]="j.segments.length > 1">
+            @if (j.segments.length > 1 || j.leg) {
+              <h3 class="fl-journey__title">{{ journeyTitle(j) }}</h3>
+            }
+            @for (f of j.segments; track f.id; let i = $index) {
+              <app-flight-card
+                [flight]="f"
+                [showTrip]="i === 0"
+                [showLeg]="!j.leg"
+                [hasPass]="!!passFor(f)"
+                [canEdit]="canEdit(f)"
+                (openPass)="openPassId.set(passFor(f)!.id)"
+                (edit)="edit(f)"
+                (checkIn)="setCheckedIn(f, $event)"
+              />
+              @if (j.layovers[i]; as stop) {
+                <p class="fl-layover"><app-icon name="clock" aria-hidden="true" />Umstieg in <b>{{ stop.airport }}</b> · <span class="num">{{ duration(stop.minutes) || 'direkt' }}</span></p>
+              }
+            }
+          </div>
         } @empty {
           <div class="card empty">
             <app-icon name="travel" aria-hidden="true" />
@@ -61,6 +76,18 @@
         } @else if (archive() === null) {
           <p class="muted">Wird geladen …</p>
         } @else {
+          @if (stats().count) {
+            <dl class="fl-stats">
+              <div><dt>Flüge</dt><dd class="num">{{ stats().count }}</dd></div>
+              @if (stats().timed) {
+                <div><dt>Flugzeit</dt><dd class="num">{{ duration(stats().minutes) }}</dd></div>
+              }
+              <div><dt>Flughäfen</dt><dd class="num">{{ stats().airports }}</dd></div>
+            </dl>
+            @if (stats().timed < stats().count) {
+              <p class="muted small">Flugzeit nur aus Flügen mit Abflug- und Ankunftszeit ({{ stats().timed }} von {{ stats().count }}).</p>
+            }
+          }
           @for (group of archiveByYear(); track group.year) {
             <h3 class="fl-year">{{ group.year }}</h3>
             <ul class="fl-archive-list">
