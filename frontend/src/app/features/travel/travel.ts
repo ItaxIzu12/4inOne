@@ -55,6 +55,7 @@ import { durationText, moveUntimed } from './shared/planning-logic';
 import { guessClimate } from './shared/trip-suggestions';
 import { SmartSetup, SuggestionScope } from './shared/smart-setup';
 import { dueFromDaysBefore } from './shared/checklist-template-logic';
+import { OpenCost } from './shared/budget-logic';
 import { ParticipantsEditor } from './shared/participants-editor';
 import { TravelEditorialTheme } from './shared/travel-editorial-theme';
 import { timezoneOptions } from './shared/trip-time';
@@ -448,6 +449,8 @@ export class Reisen {
   // ---------- Ausgaben: Formular ----------
   readonly expenseEditor = signal(false);
   readonly editExpenseId = signal<number | undefined>(undefined);
+  /** Neue Ausgabe aus einer Buchung bzw. einem Programmpunkt (Reisebudget 05.12.2026) – wird beim Speichern verknüpft. */
+  readonly expenseSource = signal<OpenCost | null>(null);
   readonly expenseSaving = signal(false);
   readonly expenseFormError = signal('');
   readonly expenseForm = this.fb.nonNullable.group({
@@ -1656,7 +1659,20 @@ export class Reisen {
   }
 
   // ---------- Ausgaben ----------
+  /** „Als Ausgabe übernehmen“: Titel, Betrag, Währung, Kategorie aus der Quelle; Datum = heute (bezahlt wird meist
+   * beim Buchen, nicht am Reisetag) – alles änderbar. */
+  adoptCost(source: OpenCost): void {
+    this.openExpenseEditor();
+    this.expenseForm.patchValue({
+      title: source.title.slice(0, 120),
+      amount: source.amount.toFixed(2).replace('.', ','),
+      currency: source.currency,
+      category: source.category,
+    });
+    this.expenseSource.set(source);
+  }
   openExpenseEditor(item?: TripExpense): void {
+    this.expenseSource.set(null);
     this.expenseForm.reset({
       title: item?.title ?? '',
       amount: item ? item.amount.replace('.', ',') : '',
@@ -1705,6 +1721,7 @@ export class Reisen {
       category: v.category as BudgetCategory,
       note: v.note.trim(),
       ...(this.sharedTrip() ? this.splitFields(v.paid_by) : {}),
+      ...(!id && this.expenseSource() ? { [this.expenseSource()!.source]: this.expenseSource()!.id } : {}),
     };
     this.api
       .saveExpense(data, id, id ? undefined : this.expenseSubmission.for(data))
@@ -1717,9 +1734,11 @@ export class Reisen {
           this.expenses.update((items) => (id ? items.map((i) => (i.id === id ? saved : i)) : [...items, saved]));
           this.refreshTrips();
         },
-        error: () => {
+        error: (err: { error?: { booking?: string[]; event?: string[] } }) => {
           this.expenseSaving.set(false);
-          this.expenseFormError.set(id ? 'Die Ausgabe konnte nicht gespeichert werden.' : 'Die Ausgabe konnte nicht hinzugefügt werden.');
+          // Quelle schon erfasst, storniert oder nicht mehr sichtbar: Meldung des Servers in Worten
+          const sourceError = err?.error?.booking?.[0] ?? err?.error?.event?.[0];
+          this.expenseFormError.set(sourceError ?? (id ? 'Die Ausgabe konnte nicht gespeichert werden.' : 'Die Ausgabe konnte nicht hinzugefügt werden.'));
         },
       });
   }

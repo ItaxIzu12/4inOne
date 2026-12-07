@@ -442,6 +442,10 @@ class TripExpense(TripScopedModel):
     # Aufteilung (ältere Ausgaben). `shared_with` leer = alle, die mitreisen – auch wer später dazukommt.
     paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     shared_with = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='+')
+    # Herkunft (Reisebudget 05.12.2026, docs/travel/TRAVEL_BUDGET.md): aus den Kosten einer Buchung oder eines
+    # Programmpunkts übernommen – je Quelle höchstens eine Ausgabe. Wird die Quelle gelöscht, bleibt die Ausgabe.
+    booking = models.ForeignKey('TripBooking', on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses')
+    event = models.ForeignKey('TripEvent', on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses')
 
     def save(self, *args, **kwargs):
         # Ohne Angabe gilt die Reisewährung; in gleicher Währung ist der Wert in Reisewährung der Betrag selbst
@@ -457,6 +461,8 @@ class TripExpense(TripScopedModel):
         indexes = [models.Index(fields=['trip', 'date'])]
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gte=0), name='trip_expense_not_negative'),
+            models.UniqueConstraint(fields=['booking'], condition=models.Q(booking__isnull=False), name='trip_expense_one_per_booking'),
+            models.UniqueConstraint(fields=['event'], condition=models.Q(event__isnull=False), name='trip_expense_one_per_event'),
             models.CheckConstraint(condition=models.Q(currency__regex=r'^[A-Z]{3}$'), name='trip_expense_currency_iso'),
             models.CheckConstraint(condition=models.Q(home_currency__regex=r'^([A-Z]{3})?$'), name='trip_expense_home_currency_iso'),
             # Umrechnungs-Schnappschuss: Kurse positiv, umgerechnete Beträge nie negativ (reisen/expense_fx.py)

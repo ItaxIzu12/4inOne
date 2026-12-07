@@ -50,6 +50,16 @@
         </ul>
       }
       <p class="muted calc">{{ money(total()) }} − {{ money(spent()) }} ausgegeben = {{ left() < 0 ? '−' : '' }}{{ money(left() < 0 ? -left() : left()) }}</p>
+      @if (open().length) {
+        <!-- Prognose (Reisebudget 05.12.2026): Gebuchtes, das noch keine Ausgabe ist, zählt hier mit – nur hier -->
+        <p class="outlook" data-testid="budget-outlook">
+          <span>Mit Gebuchtem <b class="num">{{ money(outlook().total) }}</b></span>
+          <span [class.late]="outlookLeft() < 0">{{ outlookLeft() < 0 ? money(-outlookLeft()) + ' über Budget' : money(outlookLeft()) + ' frei' }}</span>
+        </p>
+      }
+      @if (budgetPerDay()) {
+        <p class="muted calc">{{ money(budgetPerDay()) }} pro Reisetag ({{ tripDayCount() }} {{ tripDayCount() === 1 ? 'Tag' : 'Tage' }})</p>
+      }
     } @else {
       <dl class="kpis kpis--single">
         <div>
@@ -58,6 +68,12 @@
           @if (approx(spent()); as a) { <dd class="approx num">{{ a }}</dd> }
         </div>
       </dl>
+      @if (open().length) {
+        <p class="outlook" data-testid="budget-outlook"><span>Mit Gebuchtem <b class="num">{{ money(outlook().total) }}</b></span></p>
+      }
+    }
+    @if (open().length && outlook().missing) {
+      <p class="muted calc">{{ outlook().missing === 1 ? '1 gebuchter Betrag ist' : outlook().missing + ' gebuchte Beträge sind' }} ohne Kurs nicht eingerechnet.</p>
     }
     @if (unconverted()) {
       <p class="muted calc">{{ unconverted() === 1 ? '1 Ausgabe in anderer Währung ist' : unconverted() + ' Ausgaben in anderer Währung sind' }} noch ohne Umrechnung – sie wird eingerechnet, sobald wieder ein Kurs verfügbar ist.</p>
@@ -66,6 +82,35 @@
       <p class="muted rate-note">{{ rateNote() }}</p>
     }
   </section>
+
+  @if (open().length) {
+    <section class="card" aria-labelledby="tb-open" data-testid="budget-open">
+      <h2 id="tb-open" class="card-title"><app-icon name="ticket" aria-hidden="true" />Gebucht, noch nicht erfasst</h2>
+      <p class="muted open-lead">Kosten aus Buchungen und Programm. Sie zählen erst zu „Ausgegeben“, wenn du sie übernimmst – so steht nichts doppelt.</p>
+      <ul class="open">
+        @for (item of openShown(); track item.source + item.id) {
+          @let m = meta[item.category];
+          <li>
+            <span class="exp__icon" [style.--c]="color[item.category]" aria-hidden="true"><app-icon [name]="m.icon" /></span>
+            <span class="exp__title">
+              <b>{{ item.title }}</b>
+              <small>{{ item.source === 'booking' ? 'Buchung' : 'Programm' }} · {{ shortDate(item.date) }}@if (item.planned) { · noch nicht gebucht }</small>
+            </span>
+            <span class="exp__amount num">
+              {{ openOriginal(item) }}
+              @if (openTrip(item); as t) { <small>{{ t }}</small> }
+            </span>
+            @if (canEdit()) {
+              <button type="button" class="soft open__adopt" [attr.aria-label]="'Als Ausgabe übernehmen: ' + item.title" (click)="adoptCost.emit(item)">Als Ausgabe übernehmen</button>
+            }
+          </li>
+        }
+      </ul>
+      @if (open().length > OPEN_LIMIT || showAllOpen()) {
+        <button type="button" class="link more" (click)="showAllOpen.set(!showAllOpen())">{{ showAllOpen() ? 'Weniger anzeigen' : 'Alle ' + open().length + ' anzeigen' }}</button>
+      }
+    </section>
+  }
 
   @if (rows().length) {
     <section class="card" aria-labelledby="tb-cats">
@@ -121,7 +166,7 @@
                 <span class="exp__icon" [style.--c]="color[e.category || 'SONSTIGES']" aria-hidden="true"><app-icon [name]="m.icon" /></span>
                 <span class="exp__title">
                   <b>{{ e.title }}</b>
-                  <small>{{ m.label }}@if (shared() && e.paid_by_name) { · {{ e.paid_by_name }} hat bezahlt }@if (e.note) { · {{ e.note }} }</small>
+                  <small>{{ m.label }}@if (source(e); as src) { · {{ src }} }@if (shared() && e.paid_by_name) { · {{ e.paid_by_name }} hat bezahlt }@if (e.note) { · {{ e.note }} }</small>
                 </span>
                 <span class="exp__amount num">
                   {{ original(e) }}

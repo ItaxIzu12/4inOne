@@ -617,11 +617,19 @@ class TripExpenseSerializer(TripScopedSerializer):
         fields = [
             'id', 'trip', 'title', 'amount', 'currency', 'date', 'category', 'note',
             'amount_trip', 'rate_to_trip', 'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
-            'paid_by', 'paid_by_name', 'shared_with', 'created_at', 'updated_at',
+            'paid_by', 'paid_by_name', 'shared_with', 'booking', 'event', 'created_at', 'updated_at',
+        ]
+        # Die Umrechnungen rechnet nur das Backend. Stand bis 05.12.2026 versehentlich hinter `return` in validate()
+        # und galt deshalb nicht – ein PATCH konnte amount_trip/amount_home setzen (Test test_conversion_is_read_only).
+        read_only_fields = [
+            'id', 'created_at', 'updated_at', 'amount_trip', 'rate_to_trip', 'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
         ]
         extra_kwargs = {
             'paid_by': {'error_messages': {'does_not_exist': 'Diese Person reist nicht mit.'}},
             'shared_with': {'required': False, 'error_messages': {'does_not_exist': 'Diese Person reist nicht mit.'}},
+            # Gleiche Meldung für „gibt es nicht“ und „sieht die Person nicht“ – verrät keine fremden IDs
+            'booking': {'required': False, 'error_messages': {'does_not_exist': 'Buchung nicht gefunden.'}},
+            'event': {'required': False, 'error_messages': {'does_not_exist': 'Programmpunkt nicht gefunden.'}},
         }
 
     def get_paid_by_name(self, obj) -> str:
@@ -637,10 +645,30 @@ class TripExpenseSerializer(TripScopedSerializer):
             raise serializers.ValidationError({'paid_by': 'Diese Person reist nicht mit.'})
         if any(not _travels_with(trip, user) for user in attrs.get('shared_with', [])):
             raise serializers.ValidationError({'shared_with': 'Diese Person reist nicht mit.'})
+        self._validate_source(attrs, trip)
         return attrs
-        read_only_fields = [
-            'id', 'created_at', 'updated_at', 'amount_trip', 'rate_to_trip', 'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
-        ]
+
+    def _validate_source(self, attrs, trip):
+        """Herkunft (docs/travel/TRAVEL_BUDGET.md § 3): Buchung oder Programmpunkt derselben Reise, die die Person
+        sieht, nicht storniert, je Quelle höchstens eine Ausgabe. Nie beides zugleich."""
+        booking = attrs.get('booking', getattr(self.instance, 'booking', None))
+        event = attrs.get('event', getattr(self.instance, 'event', None))
+        if booking is not None and event is not None:
+            raise serializers.ValidationError({'booking': 'Eine Ausgabe stammt aus einer Buchung oder einem Programmpunkt, nicht aus beidem.'})
+        others = TripExpense.objects.exclude(pk=getattr(self.instance, 'pk', None))
+        if 'booking' in attrs and booking is not None:
+            user = self.context['request'].user
+            if booking.trip_id != trip.id or (booking.visibility != TripBooking.Visibility.TRIP and booking.created_by_id != user.id):
+                raise serializers.ValidationError({'booking': 'Buchung nicht gefunden.'})
+            if booking.status == TripBooking.Status.CANCELLED:
+                raise serializers.ValidationError({'booking': 'Die Buchung ist storniert.'})
+            if others.filter(booking=booking).exists():
+                raise serializers.ValidationError({'booking': 'Diese Buchung ist schon als Ausgabe erfasst.'})
+        if 'event' in attrs and event is not None:
+            if event.trip_id != trip.id:
+                raise serializers.ValidationError({'event': 'Programmpunkt nicht gefunden.'})
+            if others.filter(event=event).exists():
+                raise serializers.ValidationError({'event': 'Dieser Programmpunkt ist schon als Ausgabe erfasst.'})
 
     def validate_amount(self, value):
         # Eine Ausgabe von 0 ist keine Ausgabe. Das Datum darf vor der Reise liegen (Flug Monate vorher gebucht).
@@ -657,6 +685,11 @@ class TripExpenseSerializer(TripScopedSerializer):
         hat. Mitreisende mit anderer Heimatwährung bekommen stattdessen ihren eigenen Vergleichswert (aktueller Kurs)
         — so verrät die Antwort nie die Heimatwährung einer anderen Person."""
         data = super().to_representation(instance)
+        # „Nur ich“-Buchung einer anderen Person: deren ID nicht verraten (die Ausgabe selbst sehen alle Mitreisenden)
+        request = self.context.get('request')
+        if instance.booking_id and request and instance.booking.visibility != TripBooking.Visibility.TRIP \
+                and instance.booking.created_by_id != request.user.id:
+            data['booking'] = None
         viewer_home = self._home()
         if data.get('home_currency') in (None, '', viewer_home):
             return data

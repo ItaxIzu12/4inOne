@@ -405,6 +405,10 @@ export interface TripExpense {
   paid_by_name?: string;
   /** Für wen: Nutzer-IDs; leer = alle Mitreisenden. */
   shared_with?: number[];
+  /** Reisebudget (05.12.2026): aus dieser Buchung bzw. diesem Programmpunkt übernommen – je Quelle höchstens eine
+   * Ausgabe. `booking` ist null, wenn es die „Nur ich“-Buchung einer anderen Person ist. */
+  booking?: number | null;
+  event?: number | null;
   created_at?: string;
   updated_at?: string;
 }

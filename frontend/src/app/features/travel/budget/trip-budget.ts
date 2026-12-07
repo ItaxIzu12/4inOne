@@ -2,12 +2,15 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { TripSplit } from './trip-split';
 import { TripExpenseFinanceCard } from './trip-expense-finance';
-import { BudgetCategory, Trip, TripBudgetCategory, TripExpense } from '../data/travel-api.service';
-import { BUDGET_COLOR, BUDGET_META, budgetRows, formatMoney, percent, totalBudget, tripValue } from '../shared/travel-logic';
+import { CurrencyCode } from '../../../shared/ui/currency/currencies';
+import { BudgetCategory, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense } from '../data/travel-api.service';
+import { BUDGET_COLOR, BUDGET_META, budgetRows, formatMoney, percent, totalBudget, tripDays, tripValue } from '../shared/travel-logic';
+import { OpenCost, expenseSource, forecast, openCosts, perDay } from '../shared/budget-logic';
 import { FxService } from '../../../core/fx/fx.service';
 import { HomeCurrency } from '../../../core/fx/home-currency';
 
 const RECENT = 6;
+const OPEN_SHOWN = 5;
 
 /** Reise › Budget (seit 31.10.2026: „Noch übrig“ als größte Zahl, darunter ein gestapelter Balken nach Kategorie
  * mit Beschriftung, Ausgaben nach Tag gruppiert): eigenständig; in Finanzen nur, was jemand ausdrücklich übernimmt (E11). Gesamtbudget, ausgegeben, verbleibend — in der Reisewährung, darunter
@@ -24,6 +27,9 @@ export class TripBudget {
   readonly planned = input.required<TripBudgetCategory[]>();
   readonly expenses = input.required<TripExpense[]>();
   readonly canEdit = input(true);
+  /** Reisebudget (05.12.2026): Buchungen und Programm der Reise – deren Kosten, die noch keine Ausgabe sind. */
+  readonly bookings = input<TripBooking[]>([]);
+  readonly events = input<TripEvent[]>([]);
   /** Heimatwährung des Betrachters (Einstellungen → Profil). */
   readonly home = inject(HomeCurrency).code;
   readonly addExpense = output<void>();
@@ -31,6 +37,8 @@ export class TripBudget {
   readonly editPlan = output<void>();
   /** Eine Kategorie-Zeile: geplanten Betrag ändern, neu planen oder die Planung entfernen. */
   readonly editCategory = output<BudgetCategory>();
+  /** „Als Ausgabe übernehmen“: öffnet den Ausgaben-Dialog, vorausgefüllt aus der Buchung bzw. dem Programmpunkt. */
+  readonly adoptCost = output<OpenCost>();
 
   /** Mehr als eine Person reist mit → „Wer schuldet wem“ und „… hat bezahlt“ (15.11.2026). */
   readonly shared = computed(() => this.trip().participants.length > 1);
@@ -48,7 +56,19 @@ export class TripBudget {
   readonly left = computed(() => this.total() - this.spent());
   readonly spentPct = computed(() => percent(this.spent(), this.total()));
   readonly rows = computed(() => budgetRows(this.planned(), this.expenses(), this.trip().currency));
-  readonly blank = computed(() => !this.total() && !this.expenses().length);
+  readonly blank = computed(() => !this.total() && !this.expenses().length && !this.open().length);
+  /** Gebucht, noch nicht erfasst (docs/travel/TRAVEL_BUDGET.md § 2). */
+  readonly open = computed(() => openCosts(this.bookings(), this.events(), this.expenses()));
+  readonly showAllOpen = signal(false);
+  readonly OPEN_LIMIT = OPEN_SHOWN;
+  readonly openShown = computed(() => (this.showAllOpen() ? this.open() : this.open().slice(0, OPEN_SHOWN)));
+  /** Prognose in Reisewährung: Ausgegeben + offene Kosten; fremde Währungen zum Richtkurs (ohne Kurs: nicht dabei). */
+  readonly outlook = computed(() => forecast(this.spent(), this.open(), (amount, currency) => this.toTrip(amount, currency)));
+  readonly outlookLeft = computed(() => this.total() - this.outlook().total);
+  /** Reisetage (ohne Termin: keine). Pro Tag nur mit Gesamtbudget. */
+  readonly tripDayCount = computed(() => (this.trip().start_date && this.trip().end_date ? tripDays(this.trip()) : 0));
+  readonly budgetPerDay = computed(() => (this.total() && this.tripDayCount() ? perDay(this.total(), this.tripDayCount()) : 0));
+  readonly source = expenseSource;
   readonly sorted = computed(() => [...this.expenses()].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id));
   readonly shown = computed(() => (this.showAll() ? this.sorted() : this.sorted().slice(0, RECENT)));
   /** Gestapelter Balken: Ausgaben je Kategorie als Anteil vom Budget (über Budget: vom Ausgegebenen). */
@@ -83,6 +103,20 @@ export class TripBudget {
     this.fx.ensureLoaded();
   }
 
+  /** Offener Betrag in Reisewährung; gleiche Währung genau, sonst Richtkurs, ohne Kurs null. */
+  private toTrip(amount: number, currency: CurrencyCode): number | null {
+    if (currency === this.trip().currency) return amount;
+    return this.fx.preview(amount, currency, this.trip().currency)?.value ?? null;
+  }
+  /** Offene Kosten: Originalbetrag, darunter ≈ in Reisewährung, wenn anders. */
+  openOriginal(item: OpenCost): string {
+    return formatMoney(item.amount, item.currency);
+  }
+  openTrip(item: OpenCost): string {
+    if (item.currency === this.trip().currency) return '';
+    const value = this.toTrip(item.amount, item.currency);
+    return value == null ? 'Umrechnung unbekannt' : '≈ ' + formatMoney(Math.round(value), this.trip().currency, true);
+  }
   money(value: number | string, compact = true): string {
     return formatMoney(value, this.trip().currency, compact);
   }

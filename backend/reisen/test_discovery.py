@@ -260,3 +260,14 @@ def test_export_contains_favorite_and_tags(people):
     handle.seek(0)
     row = json.loads(zipfile.ZipFile(handle).read('reisen.json'))['ideen'][0]
     assert row['favorite'] is True and row['tags'] == ['Bücher']
+
+
+def test_viewer_cannot_adopt_an_idea_into_a_shared_trip(people):
+    """Gesamtprüfung 07.12.2026: nur Bearbeitungsrecht (OWNER/EDITOR) darf eine Idee in eine Reise übernehmen."""
+    sophie, lena = people['sophie'], people['lena']
+    trip = trip_for(sophie, viewer=lena)
+    for target, extra in (('event', {'date': trip.start_date.isoformat()}), ('stay', {})):
+        sight = idea(api(lena), kind='SIGHT' if target == 'event' else 'STAY', title=f'Idee {target}')
+        response = api(lena).post(f"{BASE}ideas/{sight['id']}/adopt/", {'target': target, 'trip': trip.pk, **extra}, format='json')
+        assert response.status_code == 400 and 'trip' in response.json(), response.content
+    assert not TripEvent.objects.filter(trip=trip).exists() and not TripBooking.objects.filter(trip=trip).exists()
