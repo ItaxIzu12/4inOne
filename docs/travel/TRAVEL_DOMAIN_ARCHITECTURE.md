@@ -112,7 +112,7 @@ ersetzt ihn über `DEMO_PROVIDERS` durch `DemoReisenApi` mit gleicher Schnittste
 
 | Punkt | Warum noch nicht | Weg |
 |---|---|---|
-| `features/travel/travel.ts` (≈ 1 900 Zeilen, Stand 07.12.2026) hält Zustand, Reiter und Dialoge der Reise-Detailseite | großer Umbau mit UI-Risiko; freigabepflichtig (`TRAVEL_ARCHITECTURE_PRINCIPLES.md` § 5) | schrittweise: Dialog-Zustand je Reiter in die Reiter-Komponenten, Reise-Zustand in einen Trip-Store; je Schritt volle E2E |
+| `features/travel/travel.ts` (≈ 1 330 Zeilen, Stand 07.12.2026; vorher ≈ 1 900) hält Zustand, Reiter und die übrigen Dialoge der Reise-Detailseite. Ausgelagert (07.12.2026, Verhalten unverändert): Ausgabe, Reisebudget, Kategorie planen (`budget/`), Packstück (`packing/`), Aufgabe (`planning/`), Programmpunkt (`itinerary/`) – je `trip-…-editor` nach dem Muster von `shared/booking-editor/` | großer Umbau mit UI-Risiko; freigabepflichtig (`TRAVEL_ARCHITECTURE_PRINCIPLES.md` § 5) | nächste Schritte: Reise-Dialog (Bordkarte live, Schritte, Ortssuche), Duplizieren/Löschen, dann Reise-Zustand in einen Trip-Store; je Schritt volle E2E |
 | `reisen/serializers.py` (≈ 830 Zeilen, Stand 07.12.2026) bündelt alle Serializer | funktioniert, gut getestet; Aufteilen ist reine Kosmetik | bei der nächsten fachlichen Änderung je Verantwortung teilen (`serializers/booking.py` …) |
 | `datenexport/export.py` baut die Sichtbarkeitsregel selbst nach (mit Entwürfen, `_base_manager`) | anderer Bereich; Export braucht bewusst auch Entwürfe | bei Bedarf `access.trips_visible_to(user, drafts=True)` ergänzen |
 | Push-Termine rechnen in der Serverzeitzone | ausreichend für eine Person/einen Haushalt in einer Zeitzone | Zeitzone je Person, wenn gebraucht |

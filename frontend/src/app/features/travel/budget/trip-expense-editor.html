@@ -1,0 +1,63 @@
+<app-modal-form
+  icon="coins"
+  [formGroup]="form"
+  [title]="editId() ? 'Ausgabe bearbeiten' : 'Ausgabe hinzufügen'"
+  [open]="!!request()"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="editId() ? 'Ausgabe löschen' : ''"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  @if (source(); as src) {
+    <p class="muted small" data-testid="expense-source">Aus {{ src.source === 'booking' ? 'der Buchung' : 'dem Programm' }} „{{ src.title }}“ – wird damit verknüpft und steht nicht mehr unter „Gebucht, noch nicht erfasst“.</p>
+  }
+  <app-field label="Beschreibung">
+    <input id="expense-title" formControlName="title" maxlength="120" required placeholder="z. B. Restaurant" data-autofocus />
+  </app-field>
+  <div class="field-row field-row--amount">
+    <app-field label="Betrag" [error]="amountError()">
+      <input id="expense-amount" formControlName="amount" inputmode="decimal" placeholder="z. B. 24,90" />
+    </app-field>
+    <app-field label="Währung" hint="So, wie bezahlt wurde.">
+      <app-select formControlName="currency" [options]="currencyOptions" />
+    </app-field>
+  </div>
+  <app-fx-hint [amount]="amountValue()" [from]="value().currency" [to]="homeCurrency()" />
+  <div class="field-row">
+    <app-field label="Bezahlt am" hint="Darf vor der Reise liegen.">
+      <app-date-picker mode="date" formControlName="date" />
+    </app-field>
+  </div>
+  <!-- Kategorie als Chips mit Symbol und Farbe — ein Tipp statt einer Auswahlliste -->
+  <div class="transport-field">
+    <span class="baggage-field__label" id="expense-category-label">Kategorie</span>
+    <div class="category-chips" role="group" aria-labelledby="expense-category-label">
+      @for (c of categoryChips; track c.value) {
+        <button type="button" class="category-chip" [style.--c]="c.color" [attr.aria-pressed]="value().category === c.value" (click)="form.controls.category.setValue(c.value)">
+          <app-icon [name]="c.icon" aria-hidden="true" />{{ c.label }}
+        </button>
+      }
+    </div>
+  </div>
+  <!-- Wer schuldet wem (15.11.2026): nur bei Reisen mit mehreren Personen -->
+  @if (sharedTrip()) {
+    <app-field label="Bezahlt von">
+      <app-select formControlName="paid_by" [options]="payerOptions()" />
+    </app-field>
+    <div class="transport-field">
+      <span class="baggage-field__label" id="expense-shares-label">Für wen</span>
+      <div class="category-chips" role="group" aria-labelledby="expense-shares-label">
+        @for (p of trip().participants; track p.user) {
+          <button type="button" class="category-chip share-chip" [attr.aria-pressed]="shares().includes(p.user)" (click)="toggleShare(p.user)">
+            @if (shares().includes(p.user)) { <app-icon name="check" aria-hidden="true" /> }{{ p.is_self ? p.display_name + ' (Du)' : p.display_name }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+  <app-field label="Notiz" [optional]="true">
+    <input id="expense-note" formControlName="note" maxlength="240" />
+  </app-field>
+</app-modal-form>

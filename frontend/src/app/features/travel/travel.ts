@@ -3,7 +3,6 @@ import { AutoLinks } from '../../shared/features/connections/auto-links';
 import { tripAbsence, tripCalendar, tripFinance, tripItinerary } from '../../shared/features/connections/auto-link-rules';
 import { SubmissionKey } from '../../shared/utils/idempotency';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
-import { AmountInput } from '../../shared/ui/directives/amount-input';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -18,7 +17,6 @@ import { todayIso } from '../../shared/ui/form/date-utils';
 import { Field } from '../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../shared/ui/form/select';
 import { ModalForm } from '../../shared/ui/form/modal-form';
-import { AppTimePicker } from '../../shared/ui/form/time-picker';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
 import { Segmented, SegmentOption } from '../../shared/ui/data/segmented';
 import { Modal } from '../../shared/ui/modal/modal';
@@ -29,8 +27,7 @@ import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 import { GuideStep, StartGuide } from '../../shared/features/start-guide/start-guide';
 import { InvitationsService } from '../../core/invitations/invitations.service';
-import { CURRENCY_OPTIONS, CurrencyCode, currencyForDestination } from '../../shared/ui/currency/currencies';
-import { FxHint } from '../../shared/ui/currency/fx-hint';
+import { currencyForDestination } from '../../shared/ui/currency/currencies';
 import {
   BaggageType,
   BudgetCategory,
@@ -44,18 +41,22 @@ import {
   ChecklistTemplate,
   TripBudgetCategory,
   TripEvent,
-  TripEventKind,
   TripExpense,
   TripParticipant,
   TripStatus,
   TripTask,
-  EventReservation,
 } from './data/travel-api.service';
 import { durationText, moveUntimed } from './shared/planning-logic';
 import { guessClimate } from './shared/trip-suggestions';
 import { SmartSetup, SuggestionScope } from './shared/smart-setup';
 import { dueFromDaysBefore } from './shared/checklist-template-logic';
 import { OpenCost } from './shared/budget-logic';
+import { ExpenseEditorRequest, TripExpenseEditor } from './budget/trip-expense-editor';
+import { PackingEditorRequest, TripPackingEditor } from './packing/trip-packing-editor';
+import { TaskEditorRequest, TripTaskEditor } from './planning/trip-task-editor';
+import { EventEditorRequest, TripEventEditor } from './itinerary/trip-event-editor';
+import { TripBudgetPlanEditor } from './budget/trip-budget-plan-editor';
+import { TripCategoryPlanEditor } from './budget/trip-category-plan-editor';
 import { ParticipantsEditor } from './shared/participants-editor';
 import { TravelEditorialTheme } from './shared/travel-editorial-theme';
 import { timezoneOptions } from './shared/trip-time';
@@ -79,24 +80,13 @@ import { TripPlanning } from './planning/trip-planning';
 import { TripOverview, TripTab } from './overview/trip-overview';
 import { TripItinerary } from './itinerary/trip-itinerary';
 import {
-  BUDGET_COLOR,
-  addDays,
-  BUDGET_META,
-  BUDGET_ORDER,
-  EVENT_KIND_META,
-  EVENT_KIND_ORDER,
-  eventIcon,
   TRANSPORT_LABELS,
   placeParts,
   transportIcon,
-  PACKING_META,
-  PACKING_ORDER,
   STATUS_LABELS,
   STATUS_ORDER,
   STATUS_TONE, STATUS_LABEL_TONE,
   dateRange,
-  parseBudgetAmount,
-  formatMoney,
   localDay,
   longRange,
   shortRange,
@@ -131,9 +121,7 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
   selector: 'app-reisen',
   standalone: true,
   imports: [StatusLabel, StartGuide, 
-    FxHint,
     ErrorNoticeDirective,
-    AmountInput,
     AppShell,
     AppIcon,
     Field,
@@ -142,7 +130,6 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     ReactiveFormsModule,
     AppSelect,
     AppDatePicker,
-    AppTimePicker,
     AutoLinks,
     ConnectionsSection,
     TripList,
@@ -153,6 +140,12 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     TripPlanning,
     TripPacking,
     TripBudget,
+    TripExpenseEditor,
+    TripPackingEditor,
+    TripTaskEditor,
+    TripEventEditor,
+    TripBudgetPlanEditor,
+    TripCategoryPlanEditor,
     MobileAction,
     TravelEditorialTheme,
     Segmented,
@@ -185,7 +178,6 @@ export class Reisen {
   private readonly title = inject(Title);
   /** Nach jedem Seitenwechsel setzt der Router den Routentitel; danach überschreibt eine geöffnete Reise ihn. */
   private readonly navigated = toSignal(this.router.events.pipe(filter((event) => event instanceof NavigationEnd)));
-  protected readonly formatMoney = formatMoney;
   protected readonly range = dateRange;
   protected readonly shortRange = shortRange;
   protected readonly longRange = longRange;
@@ -230,14 +222,7 @@ export class Reisen {
   readonly climateOptions = CLIMATE_OPTIONS;
   /** Gepäck: kombinierbar als Chips — nichts gewählt = keine Angabe. */
   readonly baggageOptions = BAGGAGE_OPTIONS;
-  readonly packingCategoryOrder: PackingCategory[] = PACKING_ORDER;
-  readonly packingCategoryLabels = Object.fromEntries(PACKING_ORDER.map((c) => [c, PACKING_META[c].label])) as Record<PackingCategory, string>;
-  readonly packingCategoryOptions: SelectOption[] = PACKING_ORDER.map((value) => ({ value, label: PACKING_META[value].label }));
   /** Alle Währungen mit EZB-Referenzkurs, als „JPY – Japanischer Yen“. */
-  readonly currencyOptions = CURRENCY_OPTIONS;
-  readonly budgetCategoryOrder: BudgetCategory[] = BUDGET_ORDER;
-  readonly budgetMeta = BUDGET_META;
-  readonly budgetCategoryOptions: SelectOption[] = BUDGET_ORDER.map((value) => ({ value, label: BUDGET_META[value].label }));
   readonly participantRoleOptions: SelectOption[] = [
     { value: 'VIEWER', label: 'Betrachter' },
     { value: 'EDITOR', label: 'Bearbeiter' },
@@ -367,143 +352,29 @@ export class Reisen {
   readonly budgetTotal = computed(() => totalBudget(this.selectedTrip(), this.budgetCategories()));
   readonly budgetSpent = computed(() => this.expenses().reduce((sum, e) => sum + Number(e.amount), 0));
 
-  // ---------- Packliste: Formular ----------
-  readonly packingEditor = signal(false);
-  readonly editPackingId = signal<number | undefined>(undefined);
-  readonly packingSaving = signal(false);
-  readonly packingFormError = signal('');
-  readonly packingForm = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.maxLength(120)]],
-    category: ['SONSTIGES'],
-    quantity: ['1'],
-    note: ['', Validators.maxLength(240)],
-  });
+  // ---------- Packliste und Aufgaben: Dialoge in packing/trip-packing-editor.ts, planning/trip-task-editor.ts ----------
+  /** null = geschlossen */
+  readonly packingRequest = signal<PackingEditorRequest | null>(null);
+  readonly taskRequest = signal<TaskEditorRequest | null>(null);
 
-  // ---------- Aufgaben: Formular ----------
-  readonly taskEditor = signal(false);
-  readonly editTaskId = signal<number | undefined>(undefined);
-  readonly taskSaving = signal(false);
-  readonly taskFormError = signal('');
-  readonly taskForm = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.maxLength(120)]],
-    due_date: [''],
-    due_time: [''],
-    assignee: [''],
-    note: ['', Validators.maxLength(240)],
-  });
-  /** Zuständig sein kann jede Person, die mitreist (Backend prüft dasselbe). */
-  readonly assigneeOptions = computed<SelectOption[]>(() => [
-    { value: '', label: 'Niemand bestimmtes' },
-    ...(this.selectedTrip()?.participants ?? []).map((p) => ({ value: String(p.user), label: p.is_self ? `${p.display_name} (Du)` : p.display_name })),
-  ]);
+  // ---------- Tagesablauf: Dialog in itinerary/trip-event-editor.ts ----------
+  readonly eventRequest = signal<EventEditorRequest | null>(null);
 
-  // ---------- Tagesablauf: Formular (12.11.2026) ----------
-  readonly eventEditor = signal(false);
-  readonly editEventId = signal<number | undefined>(undefined);
-  readonly eventSaving = signal(false);
-  readonly eventFormError = signal('');
-  readonly eventForm = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.maxLength(120)]],
-    kind: ['ACTIVITY' as TripEventKind],
-    date: [''],
-    start: [''],
-    end: [''],
-    location: ['', Validators.maxLength(240)],
-    note: ['', Validators.maxLength(500)],
-    // Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): ohne feste Uhrzeit, Adresse, Reservierung, optionale Kosten
-    untimed: [false],
-    address: ['', Validators.maxLength(240)],
-    reservation: ['' as EventReservation | ''],
-    cost: [''],
-    currency: ['EUR' as CurrencyCode],
-  });
-  readonly eventCostError = signal('');
-  readonly reservationOptions: SelectOption[] = [
-    { value: '', label: 'Keine Angabe' },
-    { value: 'NEEDED', label: 'Reservierung nötig' },
-    { value: 'RESERVED', label: 'Reserviert' },
-  ];
-  /** Ohne feste Uhrzeit: Zeitfelder ausblenden (Signal für die Vorlage). */
-  readonly eventUntimed = signal(false);
-  /** Hinweis im Dialog: Dauer aus Beginn und Ende (über Mitternacht korrekt). */
-  readonly eventDurationHint = signal('');
-  updateEventHints(): void {
-    const v = this.eventForm.getRawValue();
-    this.eventUntimed.set(v.untimed);
-    if (v.untimed || !v.start || !v.end) {
-      this.eventDurationHint.set('');
-      return;
-    }
-    const [sh, sm] = v.start.split(':').map(Number);
-    const [eh, em] = v.end.split(':').map(Number);
-    let minutes = eh * 60 + em - (sh * 60 + sm);
-    if (minutes < 0) minutes += 1440;
-    this.eventDurationHint.set(minutes ? `Dauer ${durationText(minutes * 60_000)}` : '');
-  }
-  readonly eventKinds = EVENT_KIND_ORDER.map((value) => ({ value, ...EVENT_KIND_META[value] }));
-  readonly eventKind = signal<TripEventKind>('ACTIVITY');
-  eventKindIcon(kind: TripEventKind): IconName {
-    return eventIcon(kind, this.selectedTrip()?.transport_type ?? '');
-  }
+  /** Dieselbe Absendung (z. B. nach Verbindungsfehler erneut) legt serverseitig keine zweite Reise an. */
+  private readonly tripSubmission = new SubmissionKey();
 
-  // ---------- Ausgaben: Formular ----------
-  readonly expenseEditor = signal(false);
-  readonly editExpenseId = signal<number | undefined>(undefined);
-  /** Neue Ausgabe aus einer Buchung bzw. einem Programmpunkt (Reisebudget 05.12.2026) – wird beim Speichern verknüpft. */
-  readonly expenseSource = signal<OpenCost | null>(null);
-  readonly expenseSaving = signal(false);
-  readonly expenseFormError = signal('');
-  readonly expenseForm = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.maxLength(120)]],
-    amount: ['', Validators.required],
-    currency: [''],
-    date: [localDay(new Date()), Validators.required],
-    category: ['SONSTIGES'],
-    note: ['', Validators.maxLength(240)],
-    /** Wer schuldet wem (15.11.2026): Nutzer-ID als Text, leer = nicht angegeben */
-    paid_by: [''],
-  });
-  /** „Für wen“: ausgewählte Mitreisende; alle ausgewählt wird als „alle“ gespeichert (shared_with leer). */
-  readonly expenseShares = signal<number[]>([]);
-  readonly sharedTrip = computed(() => (this.selectedTrip()?.participants.length ?? 0) > 1);
-  readonly payerOptions = computed<SelectOption[]>(() => [
-    ...(this.selectedTrip()?.participants ?? []).map((p) => ({ value: String(p.user), label: p.is_self ? `${p.display_name} (Du)` : p.display_name })),
-    { value: '', label: 'Nicht angegeben' },
-  ]);
-  toggleShare(user: number): void {
-    const current = this.expenseShares();
-    if (current.includes(user)) {
-      if (current.length > 1) this.expenseShares.set(current.filter((u) => u !== user)); // mindestens eine Person
-    } else {
-      this.expenseShares.set([...current, user]);
-    }
-  }
-  /** Fehler am Feld — erst nach „Speichern“, danach live (siehe Field). */
-  readonly expenseAmountError = signal('');
-  readonly expenseValue = signal(this.expenseForm.getRawValue());
-  readonly expenseAmountValue = computed(() => parseBudgetAmount(this.expenseValue().amount) || null);
+  // ---------- Ausgaben: Dialog in budget/trip-expense-editor.ts ----------
+  /** null = geschlossen; neue Ausgabe (optional aus einer Buchung/einem Programmpunkt) oder eine bestehende. */
+  readonly expenseRequest = signal<ExpenseEditorRequest | null>(null);
 
 
-  // ---------- Budget festlegen ----------
-  readonly planEditor = signal(false);
-  readonly planSaving = signal(false);
-  readonly planError = signal('');
-  /** Fehler direkt am Feld „Gesamtbudget“ (leer oder ungültig) — dort, wo man ihn behebt. */
-  readonly planTotalError = signal('');
-  /** Land, für das die Währung vorgeschlagen wurde („Vorgeschlagen für Japan“); leer = kein Vorschlag. */
-  readonly planSuggestion = signal('');
-  readonly planTotalValue = computed(() => parseBudgetAmount(this.planTotal()) || null);
-  readonly planTitle = computed(() => (Number(this.selectedTrip()?.budget_amount || 0) > 0 ? 'Reisebudget bearbeiten' : 'Gesamtbudget festlegen'));
-  readonly planTotal = signal('');
-  readonly planCurrency = signal<string>('');
-  readonly planDraft = signal<Record<string, string>>({});
-  readonly planSum = computed(() =>
-    Object.values(this.planDraft()).reduce((sum, raw) => sum + (parseBudgetAmount(raw) ?? 0), 0),
-  );
+  // ---------- Budget festlegen / Kategorie planen: Dialoge in budget/trip-budget-plan-editor.ts und
+  // budget/trip-category-plan-editor.ts ----------
+  readonly planOpen = signal(false);
+  /** null = geschlossen */
+  readonly catRequest = signal<BudgetCategory | null>(null);
 
   constructor() {
-    // Programmpunkt-Dialog: „ohne Uhrzeit“ blendet Zeitfelder aus, Dauer als Hinweis
-    this.eventForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateEventHints());
     // Browsertitel einer geöffneten Reise: „Berlin Wochenende · Reisen | Lumiknot“ (Verlauf, Lesezeichen, Tabs).
     effect(() => {
       this.navigated();
@@ -511,10 +382,6 @@ export class Reisen {
       if (trip) this.title.setTitle(brandTitle(`${trip.title} · Reisen${this.demoMode ? ' – Demo' : ''}`));
     });
     this.tripForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.tripValue.set(this.tripForm.getRawValue()));
-    this.expenseForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      this.expenseValue.set(this.expenseForm.getRawValue());
-      this.expenseAmountError.set('');
-    });
     // Wetter am Ziel folgt Datum und Reiseart, solange es nur vorgeschlagen ist; eine eigene Wahl bleibt stehen.
     const { start_date, travel_type, climate } = this.tripForm.controls;
     start_date.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.suggestClimate());
@@ -709,7 +576,6 @@ export class Reisen {
     };
   });
   /** Ausgaben-Kategorien als Chips mit Symbol und Farbe (wie im Budget). */
-  readonly expenseCategoryChips = BUDGET_ORDER.map((value) => ({ value, label: BUDGET_META[value].label, icon: BUDGET_META[value].icon, color: BUDGET_COLOR[value] }));
   toggleBaggage(value: BaggageType): void {
     const control = this.tripForm.controls.baggage;
     const order = this.baggageOptions.map((o) => o.value);
@@ -1241,67 +1107,18 @@ export class Reisen {
       });
   }
   openPackingEditor(item?: PackingItem): void {
-    this.packingForm.reset({
-      title: item?.title ?? '',
-      category: item?.category ?? 'SONSTIGES',
-      quantity: String(item?.quantity ?? 1),
-      note: item?.note ?? '',
-    });
-    this.editPackingId.set(item?.id);
-    this.packingFormError.set('');
-    this.packingEditor.set(true);
+    this.packingRequest.set({ item });
   }
-  closePackingEditor(): void {
-    if (!this.packingSaving()) this.packingEditor.set(false);
+  packingSaved(saved: PackingItem): void {
+    const exists = this.packing().some((i) => i.id === saved.id);
+    this.packing.update((items) => (exists ? items.map((i) => (i.id === saved.id ? saved : i)) : [...items, saved]));
+    this.packingRequest.set(null);
+    this.refreshTrips();
   }
-  savePackingForm(): void {
-    if (this.packingSaving()) return;
-    this.packingForm.markAllAsTouched();
-    const v = this.packingForm.getRawValue();
-    const tripId = this.selectedTripId();
-    if (!v.title.trim() || !tripId) {
-      this.packingFormError.set('Bitte gib einen Namen ein (maximal 120 Zeichen).');
-      return;
-    }
-    const quantity = Math.min(99, Math.max(1, Number(v.quantity) || 1));
-    this.packingSaving.set(true);
-    this.packingFormError.set('');
-    const id = this.editPackingId();
-    this.api
-      .savePackingItem({ trip: tripId, title: v.title.trim(), category: v.category as PackingCategory, quantity, note: v.note.trim() }, id)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (saved) => {
-          this.packingSaving.set(false);
-          this.packingEditor.set(false);
-          this.packing.update((items) => (id ? items.map((i) => (i.id === id ? saved : i)) : [...items, saved]));
-          this.refreshTrips();
-        },
-        error: () => {
-          this.packingSaving.set(false);
-          this.packingFormError.set('Der Artikel konnte nicht gespeichert werden. Bitte versuche es erneut.');
-        },
-      });
-  }
-  removePackingFromEditor(): void {
-    const id = this.editPackingId();
-    if (!id || this.packingSaving()) return;
-    this.packingSaving.set(true);
-    this.api
-      .removePackingItem(id)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.packingSaving.set(false);
-          this.packingEditor.set(false);
-          this.packing.update((items) => items.filter((i) => i.id !== id));
-          this.refreshTrips();
-        },
-        error: () => {
-          this.packingSaving.set(false);
-          this.packingFormError.set('Der Artikel konnte nicht gelöscht werden. Bitte versuche es erneut.');
-        },
-      });
+  packingRemoved(id: number): void {
+    this.packing.update((items) => items.filter((i) => i.id !== id));
+    this.packingRequest.set(null);
+    this.refreshTrips();
   }
   togglePacking(item: PackingItem): void {
     const packed = !item.is_packed;
@@ -1360,81 +1177,18 @@ export class Reisen {
       });
   }
   openTaskEditor(item?: TripTask, title = ''): void {
-    this.taskForm.reset({
-      title: item?.title ?? title,
-      due_date: item?.due_date ?? '',
-      due_time: item?.due_time ? item.due_time.slice(0, 5) : '',
-      assignee: item?.assignee ? String(item.assignee) : '',
-      note: item?.note ?? '',
-    });
-    this.editTaskId.set(item?.id);
-    this.taskFormError.set('');
-    this.taskEditor.set(true);
+    this.taskRequest.set({ task: item, title });
   }
-  closeTaskEditor(): void {
-    if (!this.taskSaving()) this.taskEditor.set(false);
+  taskSaved(saved: TripTask): void {
+    const exists = this.tasks().some((i) => i.id === saved.id);
+    this.tasks.update((items) => (exists ? items.map((i) => (i.id === saved.id ? saved : i)) : [...items, saved]));
+    this.taskRequest.set(null);
+    this.refreshTrips();
   }
-  saveTaskForm(): void {
-    if (this.taskSaving()) return;
-    this.taskForm.markAllAsTouched();
-    const v = this.taskForm.getRawValue();
-    const tripId = this.selectedTripId();
-    if (!v.title.trim() || !tripId) {
-      this.taskFormError.set('Bitte gib einen Titel ein (maximal 120 Zeichen).');
-      return;
-    }
-    if (v.due_time && !v.due_date) {
-      this.taskFormError.set('Bitte wähle zur Uhrzeit auch ein Datum.');
-      return;
-    }
-    const id = this.editTaskId();
-    this.taskSaving.set(true);
-    this.taskFormError.set('');
-    this.api
-      .saveTask(
-        {
-          trip: tripId,
-          title: v.title.trim(),
-          due_date: v.due_date || null,
-          due_time: v.due_date && v.due_time ? v.due_time : null,
-          assignee: v.assignee ? Number(v.assignee) : null,
-          note: v.note.trim(),
-        },
-        id,
-      )
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (saved) => {
-          this.taskSaving.set(false);
-          this.taskEditor.set(false);
-          this.tasks.update((items) => (id ? items.map((i) => (i.id === id ? saved : i)) : [...items, saved]));
-          this.refreshTrips();
-        },
-        error: () => {
-          this.taskSaving.set(false);
-          this.taskFormError.set('Die Aufgabe konnte nicht gespeichert werden. Bitte versuche es erneut.');
-        },
-      });
-  }
-  removeTaskFromEditor(): void {
-    const id = this.editTaskId();
-    if (!id || this.taskSaving()) return;
-    this.taskSaving.set(true);
-    this.api
-      .removeTask(id)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.taskSaving.set(false);
-          this.taskEditor.set(false);
-          this.tasks.update((items) => items.filter((i) => i.id !== id));
-          this.refreshTrips();
-        },
-        error: () => {
-          this.taskSaving.set(false);
-          this.taskFormError.set('Die Aufgabe konnte nicht gelöscht werden. Bitte versuche es erneut.');
-        },
-      });
+  taskRemoved(id: number): void {
+    this.tasks.update((items) => items.filter((i) => i.id !== id));
+    this.taskRequest.set(null);
+    this.refreshTrips();
   }
   toggleTask(item: TripTask): void {
     const status = item.status === 'OPEN' ? 'DONE' : 'OPEN';
@@ -1452,43 +1206,21 @@ export class Reisen {
   }
 
   // ---------- Tagesablauf ----------
-  /** Neuer Programmpunkt am gewählten Tag (sonst heute, wenn man unterwegs ist, sonst am ersten Reisetag). */
+  /** Neuer Programmpunkt (optional an einem Tag) oder ein bestehender. */
   openEventEditor(item?: TripEvent, day = ''): void {
-    const trip = this.selectedTrip();
-    const today = localDay(new Date());
-    const during = !!trip && trip.start_date <= today && today <= trip.end_date;
-    // Ortszeit (Reisen V2 Stufe 2): neue Programmpunkte in der Zone der Reise, bestehende in ihrer eigenen Zone;
-    // ältere Einträge ohne Zone bleiben in der Zeit dieses Geräts (keine stille Umrechnung).
-    const zone = item ? (item.timezone ?? '') : (trip?.timezone ?? '');
-    this.eventZone.set(zone);
-    const start = item ? new Date(item.starts_at) : null;
-    const end = item?.ends_at ? new Date(item.ends_at) : null;
-    const hhmm = (d: Date | null) => (d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '');
-    const local = zone && item?.local ? item.local : null;
-    this.eventForm.reset({
-      title: item?.title ?? '',
-      kind: item?.kind ?? 'ACTIVITY',
-      date: local ? local.start_date : start ? localDay(start) : day || (during ? today : (trip?.start_date ?? today)),
-      start: item?.untimed ? '' : local ? (local.start_time ?? '') : hhmm(start),
-      end: local ? (local.end_time ?? '') : hhmm(end),
-      location: item?.location ?? '',
-      note: item?.note ?? '',
-      untimed: !!item?.untimed,
-      address: item?.address ?? '',
-      reservation: item?.reservation ?? '',
-      cost: item?.cost_amount ? item.cost_amount.replace('.', ',') : '',
-      currency: (item?.cost_currency || trip?.currency || 'EUR') as CurrencyCode,
-    });
-    this.eventCostError.set('');
-    this.updateEventHints();
-    this.eventKind.set(item?.kind ?? 'ACTIVITY');
-    this.editEventId.set(item?.id);
-    this.eventFormError.set('');
-    this.eventEditor.set(true);
+    this.eventRequest.set({ event: item, day });
   }
-  /** Zone, in der der Programmpunkt-Dialog Uhrzeiten versteht (leer = Zeit dieses Geräts). */
-  readonly eventZone = signal('');
-  readonly eventZoneHint = computed(() => (this.eventZone() ? `Ortszeit ${this.eventZone().replace(/_/g, ' ')}` : ''));
+  eventSaved(saved: TripEvent): void {
+    const exists = this.events().some((e) => e.id === saved.id);
+    this.events.update((items) => (exists ? items.map((i) => (i.id === saved.id ? saved : i)) : [...items, saved]));
+    this.eventRequest.set(null);
+    this.refreshTrips();
+  }
+  eventRemoved(id: number): void {
+    this.events.update((items) => items.filter((i) => i.id !== id));
+    this.eventRequest.set(null);
+    this.refreshTrips();
+  }
 
   // ---------- Buchungen (Reisen V2 Stufe 2) ----------
   openBookingEditor(target: BookingKind | TripBooking): void {
@@ -1534,11 +1266,6 @@ export class Reisen {
       });
   }
 
-  /** Nächste freie Position für einen Eintrag ohne Uhrzeit an diesem Tag. */
-  private nextUntimedPosition(day: string): number {
-    const sameDay = this.events().filter((e) => e.untimed && (e.local?.start_date ?? localDay(new Date(e.starts_at))) === day);
-    return sameDay.reduce((max, e) => Math.max(max, (e.position ?? 0) + 1), 0);
-  }
   /** Ablauf: Eintrag ohne Uhrzeit nach oben/unten – nur geänderte Positionen speichern (je ein PATCH). */
   moveEvent({ id, direction }: { id: number; direction: -1 | 1 }): void {
     const target = this.events().find((e) => e.id === id);
@@ -1559,360 +1286,45 @@ export class Reisen {
         },
       });
   }
-  closeEventEditor(): void {
-    if (!this.eventSaving()) this.eventEditor.set(false);
-  }
-  setEventKind(kind: TripEventKind): void {
-    this.eventKind.set(kind);
-    this.eventForm.controls.kind.setValue(kind);
-  }
-  saveEventForm(): void {
-    if (this.eventSaving()) return;
-    this.eventForm.markAllAsTouched();
-    const v = this.eventForm.getRawValue();
-    const tripId = this.selectedTripId();
-    if (!v.title.trim() || !tripId) {
-      this.eventFormError.set('Bitte gib einen Titel ein (maximal 120 Zeichen).');
-      return;
-    }
-    if (!v.date || (!v.start && !v.untimed)) {
-      this.eventFormError.set(v.date ? 'Bitte wähle eine Uhrzeit – oder „Ohne feste Uhrzeit“.' : 'Bitte wähle den Tag.');
-      return;
-    }
-    const cost = v.cost.trim() ? parseBudgetAmount(v.cost) : null;
-    if (v.cost.trim() && (cost === null || cost < 0)) {
-      this.eventCostError.set('Bitte gib einen Betrag ab 0 ein, z. B. 12,50.');
-      return;
-    }
-    this.eventCostError.set('');
-    if (v.untimed) {
-      // Ohne Uhrzeit zählt nur der Tag (12:00 Ortszeit, nur zum Sortieren); neu ans Ende der Liste des Tages
-      v.start = '12:00';
-      v.end = '';
-    }
-    const startsAt = new Date(`${v.date}T${v.start}`);
-    let endsAt: Date | null = null;
-    if (v.end) {
-      endsAt = new Date(`${v.date}T${v.end}`);
-      // Endet es früher als es beginnt, geht es über Mitternacht (Nachtzug, Flug) – dann am nächsten Tag
-      if (endsAt < startsAt) endsAt.setDate(endsAt.getDate() + 1);
-    }
-    const zone = this.eventZone();
-    // Mit Zone: Ortszeit senden, das Backend rechnet den Zeitpunkt; ohne Zone wie bisher (Zeit dieses Geräts)
-    const when = zone
-      ? { timezone: zone, starts_local: `${v.date}T${v.start}`, ends_local: v.end ? `${v.end < v.start ? addDays(v.date, 1) : v.date}T${v.end}` : null }
-      : { starts_at: startsAt.toISOString(), ends_at: endsAt ? endsAt.toISOString() : null };
-    const id = this.editEventId();
-    this.eventSaving.set(true);
-    this.eventFormError.set('');
-    this.api
-      .saveEvent(
-        {
-          trip: tripId,
-          title: v.title.trim(),
-          kind: v.kind,
-          ...when,
-          location: v.location.trim(),
-          note: v.note.trim(),
-          untimed: v.untimed,
-          ...(v.untimed && !id ? { position: this.nextUntimedPosition(v.date) } : {}),
-          address: v.address.trim(),
-          reservation: v.reservation,
-          cost_amount: cost === null ? null : cost.toFixed(2),
-          cost_currency: cost === null ? '' : v.currency,
-        },
-        id,
-      )
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (saved) => {
-          this.eventSaving.set(false);
-          this.eventEditor.set(false);
-          this.events.update((items) => (id ? items.map((i) => (i.id === id ? saved : i)) : [...items, saved]));
-          this.refreshTrips();
-        },
-        error: () => {
-          this.eventSaving.set(false);
-          this.eventFormError.set('Das Programm konnte nicht gespeichert werden. Bitte versuche es erneut.');
-        },
-      });
-  }
-  removeEventFromEditor(): void {
-    const id = this.editEventId();
-    if (!id || this.eventSaving()) return;
-    this.eventSaving.set(true);
-    this.api
-      .removeEvent(id)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.eventSaving.set(false);
-          this.eventEditor.set(false);
-          this.events.update((items) => items.filter((i) => i.id !== id));
-          this.refreshTrips();
-        },
-        error: () => {
-          this.eventSaving.set(false);
-          this.eventFormError.set('Das Programm konnte nicht gelöscht werden. Bitte versuche es erneut.');
-        },
-      });
-  }
-
   // ---------- Ausgaben ----------
-  /** „Als Ausgabe übernehmen“: Titel, Betrag, Währung, Kategorie aus der Quelle; Datum = heute (bezahlt wird meist
-   * beim Buchen, nicht am Reisetag) – alles änderbar. */
+  /** „Als Ausgabe übernehmen“ (Reisebudget): Dialog vorausgefüllt aus der Buchung bzw. dem Programmpunkt. */
   adoptCost(source: OpenCost): void {
-    this.openExpenseEditor();
-    this.expenseForm.patchValue({
-      title: source.title.slice(0, 120),
-      amount: source.amount.toFixed(2).replace('.', ','),
-      currency: source.currency,
-      category: source.category,
-    });
-    this.expenseSource.set(source);
+    this.expenseRequest.set({ source });
   }
   openExpenseEditor(item?: TripExpense): void {
-    this.expenseSource.set(null);
-    this.expenseForm.reset({
-      title: item?.title ?? '',
-      amount: item ? item.amount.replace('.', ',') : '',
-      // Neue Ausgabe: in der Reisewährung vorausgewählt — änderbar, wenn anders bezahlt wurde.
-      currency: item?.currency ?? this.selectedTrip()?.currency ?? this.homeCurrency(),
-      date: item?.date ?? localDay(new Date()),
-      category: item?.category ?? 'SONSTIGES',
-      note: item?.note ?? '',
-      // Neue Ausgabe: „Ich“ habe bezahlt; ältere Ausgaben ohne Angabe bleiben offen, bis jemand sie zuordnet.
-      paid_by: item ? (item.paid_by ? String(item.paid_by) : '') : String(this.selectedTrip()?.participants.find((p) => p.is_self)?.user ?? ''),
-    });
-    const everyone = (this.selectedTrip()?.participants ?? []).map((p) => p.user);
-    this.expenseShares.set(item?.shared_with?.length ? item.shared_with.filter((u) => everyone.includes(u)) : everyone);
-    this.editExpenseId.set(item?.id);
-    this.expenseFormError.set('');
-    this.expenseAmountError.set('');
-    this.expenseEditor.set(true);
+    this.expenseRequest.set(item ? { expense: item } : {});
   }
-  closeExpenseEditor(): void {
-    if (!this.expenseSaving()) this.expenseEditor.set(false);
+  expenseSaved(saved: TripExpense): void {
+    const exists = this.expenses().some((e) => e.id === saved.id);
+    this.expenses.update((items) => (exists ? items.map((e) => (e.id === saved.id ? saved : e)) : [...items, saved]));
+    this.expenseRequest.set(null);
+    this.refreshTrips();
   }
-  /** Dieselbe Absendung (z. B. nach Verbindungsfehler erneut) legt serverseitig keine zweite Ausgabe an. */
-  private readonly expenseSubmission = new SubmissionKey();
-  private readonly tripSubmission = new SubmissionKey();
-
-  saveExpenseForm(): void {
-    if (this.expenseSaving()) return;
-    this.expenseForm.markAllAsTouched();
-    const v = this.expenseForm.getRawValue();
-    const tripId = this.selectedTripId();
-    const amount = parseBudgetAmount(v.amount);
-    // Beschreibung und Datum prüft das Feld selbst (Pflichtfeld); der Betrag braucht die Zahlenprüfung.
-    if (amount === null || amount <= 0) {
-      this.expenseAmountError.set(v.amount.trim() ? 'Bitte gib einen Betrag größer als 0 ein, z. B. 45,50.' : 'Bitte gib einen Betrag ein.');
-    }
-    if (!v.title.trim() || !tripId || amount === null || amount <= 0 || !v.date || v.note.length > 240) return;
-    this.expenseSaving.set(true);
-    this.expenseFormError.set('');
-    const id = this.editExpenseId();
-    const data = {
-      trip: tripId,
-      title: v.title.trim(),
-      amount: amount.toFixed(2),
-      currency: v.currency as TripExpense['currency'],
-      date: v.date,
-      category: v.category as BudgetCategory,
-      note: v.note.trim(),
-      ...(this.sharedTrip() ? this.splitFields(v.paid_by) : {}),
-      ...(!id && this.expenseSource() ? { [this.expenseSource()!.source]: this.expenseSource()!.id } : {}),
-    };
-    this.api
-      .saveExpense(data, id, id ? undefined : this.expenseSubmission.for(data))
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (saved) => {
-          this.expenseSaving.set(false);
-          if (!id) this.expenseSubmission.reset();
-          this.expenseEditor.set(false);
-          this.expenses.update((items) => (id ? items.map((i) => (i.id === id ? saved : i)) : [...items, saved]));
-          this.refreshTrips();
-        },
-        error: (err: { error?: { booking?: string[]; event?: string[] } }) => {
-          this.expenseSaving.set(false);
-          // Quelle schon erfasst, storniert oder nicht mehr sichtbar: Meldung des Servers in Worten
-          const sourceError = err?.error?.booking?.[0] ?? err?.error?.event?.[0];
-          this.expenseFormError.set(sourceError ?? (id ? 'Die Ausgabe konnte nicht gespeichert werden.' : 'Die Ausgabe konnte nicht hinzugefügt werden.'));
-        },
-      });
+  expenseRemoved(id: number): void {
+    this.expenses.update((items) => items.filter((e) => e.id !== id));
+    this.expenseRequest.set(null);
+    this.refreshTrips();
   }
-  private splitFields(paidBy: string): Pick<TripExpense, 'paid_by' | 'shared_with'> {
-    const everyone = (this.selectedTrip()?.participants ?? []).map((p) => p.user);
-    const shares = this.expenseShares().filter((u) => everyone.includes(u));
-    return { paid_by: paidBy ? Number(paidBy) : null, shared_with: shares.length && shares.length < everyone.length ? shares : [] };
-  }
-  removeExpenseFromEditor(): void {
-    const id = this.editExpenseId();
-    if (!id || this.expenseSaving()) return;
-    this.expenseSaving.set(true);
-    this.api
-      .removeExpense(id)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.expenseSaving.set(false);
-          this.expenseEditor.set(false);
-          this.expenses.update((items) => items.filter((i) => i.id !== id));
-          this.refreshTrips();
-        },
-        error: () => {
-          this.expenseSaving.set(false);
-          this.expenseFormError.set('Die Ausgabe konnte nicht gelöscht werden. Bitte versuche es erneut.');
-        },
-      });
-  }
-
   // ---------- Budget festlegen (Gesamtbudget, Währung, je Kategorie) ----------
   openPlanEditor(): void {
-    const trip = this.selectedTrip();
-    if (!trip) return;
-    const draft: Record<string, string> = {};
-    for (const category of BUDGET_ORDER) {
-      const row = this.budgetCategories().find((r) => r.category === category);
-      draft[category] = row ? row.planned_amount.replace('.', ',') : '';
-    }
-    this.planDraft.set(draft);
-    this.planTotal.set(trip.budget_amount ? trip.budget_amount.replace('.', ',') : '');
-    // Noch nichts geplant oder ausgegeben: die Landeswährung des Ziels vorschlagen (sichtbar als Vorschlag).
-    const suggestion = currencyForDestination(trip.destination);
-    const untouched = !trip.budget_amount && !this.budgetCategories().length && !this.expenses().length;
-    this.planSuggestion.set(untouched && suggestion && suggestion.code !== trip.currency ? suggestion.country : '');
-    this.planCurrency.set(untouched && suggestion ? suggestion.code : trip.currency);
-    this.planError.set('');
-    this.planTotalError.set('');
-    this.planEditor.set(true);
+    if (this.selectedTrip()) this.planOpen.set(true);
   }
-  setPlanAmount(category: BudgetCategory, value: string): void {
-    this.planDraft.update((d) => ({ ...d, [category]: value }));
-  }
-  closePlanEditor(): void {
-    if (!this.planSaving()) this.planEditor.set(false);
+  planSaved(): void {
+    this.planOpen.set(false);
+    this.reloadBudget();
   }
   // ---------- Eine Kategorie planen (aus der Zeile „Nach Kategorien“) ----------
-  readonly catEditor = signal<BudgetCategory | null>(null);
-  readonly catAmount = signal('');
-  readonly catAmountError = signal('');
-  readonly catError = signal('');
-  readonly catSaving = signal(false);
-  readonly catExisting = computed(() => this.budgetCategories().find((r) => r.category === this.catEditor()) ?? null);
-  readonly catHint = computed(() => {
-    const category = this.catEditor();
-    const trip = this.selectedTrip();
-    if (!category || !trip) return '';
-    const spent = this.expenses().filter((e) => (e.category || 'SONSTIGES') === category).reduce((s, e) => s + Number(e.amount), 0);
-    const base = spent > 0 ? `Bisher ausgegeben: ${formatMoney(spent, trip.currency)}.` : 'Noch nichts ausgegeben.';
-    return this.catExisting() ? `${base} Entfernen löscht nur die Planung, keine Ausgaben.` : base;
-  });
   openCategoryEditor(category: BudgetCategory): void {
-    if (!this.canEdit()) return;
-    const existing = this.budgetCategories().find((r) => r.category === category);
-    this.catAmount.set(existing ? existing.planned_amount.replace('.', ',') : '');
-    this.catAmountError.set('');
-    this.catError.set('');
-    this.catEditor.set(category);
+    if (this.canEdit()) this.catRequest.set(category);
   }
-  closeCategoryEditor(): void {
-    if (!this.catSaving()) this.catEditor.set(null);
+  categorySaved(): void {
+    this.catRequest.set(null);
+    this.reloadBudget();
   }
-  saveCategoryPlan(): void {
-    const trip = this.selectedTrip();
-    const category = this.catEditor();
-    if (!trip || !category || this.catSaving()) return;
-    const value = parseBudgetAmount(this.catAmount());
-    const existing = this.catExisting();
-    if (value === null) {
-      this.catAmountError.set('Bitte gib einen gültigen Betrag ein, z. B. 300 oder 1.200,50.');
-      return;
-    }
-    if (value === 0) {
-      // Leer oder 0: bei bestehender Planung wie „Planung entfernen“, sonst sagen, was fehlt.
-      if (existing) this.removeCategoryPlan();
-      else this.catAmountError.set('Bitte gib einen Betrag ein, z. B. 300.');
-      return;
-    }
-    if (existing && Number(existing.planned_amount) === value) {
-      this.catEditor.set(null);
-      return;
-    }
-    this.runCategoryChange(this.api.saveBudgetCategory({ trip: trip.id, category, planned_amount: value.toFixed(2) }, existing?.id), trip.id);
-  }
-  removeCategoryPlan(): void {
-    const trip = this.selectedTrip();
-    const existing = this.catExisting();
-    if (!trip || !existing || this.catSaving()) return;
-    this.runCategoryChange(this.api.removeBudgetCategory(existing.id), trip.id);
-  }
-  private runCategoryChange(step: Observable<unknown>, tripId: number): void {
-    this.catSaving.set(true);
-    this.catError.set('');
-    step.pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: () => {
-        this.catSaving.set(false);
-        this.catEditor.set(null);
-        this.loadTripDetail(tripId, true);
-        this.refreshTrips();
-      },
-      error: () => {
-        this.catSaving.set(false);
-        this.catError.set('Die Planung konnte nicht gespeichert werden. Bitte versuche es erneut.');
-      },
-    });
-  }
-
-  /** Speichert nur Änderungen: leer oder 0 entfernt eine geplante Kategorie. */
-  savePlan(): void {
-    const trip = this.selectedTrip();
-    if (!trip || this.planSaving()) return;
-    const parse = parseBudgetAmount;
-    const total = parse(this.planTotal());
-    this.planTotalError.set('');
-    if (total === null || total <= 0) {
-      this.planTotalError.set(total === null ? 'Bitte gib ein gültiges Gesamtbudget ein, z. B. 700 oder 1.500,50.' : 'Bitte gib ein Gesamtbudget größer als 0 ein.');
-      return;
-    }
-    const steps: Observable<unknown>[] = [];
-    for (const category of BUDGET_ORDER) {
-      const value = parse(this.planDraft()[category] ?? '');
-      if (value === null) {
-        this.planError.set(`Bitte gib für „${BUDGET_META[category].label}“ einen gültigen Betrag ein.`);
-        return;
-      }
-      const existing = this.budgetCategories().find((r) => r.category === category);
-      if (value === 0 && existing) steps.push(this.api.removeBudgetCategory(existing.id));
-      else if (value > 0 && (!existing || Number(existing.planned_amount) !== value))
-        steps.push(this.api.saveBudgetCategory({ trip: trip.id, category, planned_amount: value.toFixed(2) }, existing?.id));
-    }
-    const tripChanges: Partial<Trip> = {};
-    if (total !== Number(trip.budget_amount || 0)) tripChanges.budget_amount = total > 0 ? total.toFixed(2) : null;
-    if (this.planCurrency() !== trip.currency) tripChanges.currency = this.planCurrency() as Trip['currency'];
-    if (Object.keys(tripChanges).length) steps.push(this.api.saveTrip(tripChanges, trip.id));
-    if (!steps.length) {
-      this.planEditor.set(false);
-      return;
-    }
-    this.planSaving.set(true);
-    this.planError.set('');
-    forkJoin(steps)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.planSaving.set(false);
-          this.planEditor.set(false);
-          this.loadTripDetail(trip.id, true);
-          this.refreshTrips();
-        },
-        error: () => {
-          this.planSaving.set(false);
-          this.planError.set('Das Budget konnte nicht vollständig gespeichert werden. Bitte prüfe die Beträge und versuche es erneut.');
-          this.loadTripDetail(trip.id, true);
-          this.refreshTrips();
-        },
-      });
+  /** Nach einer Budgetänderung: Reise neu laden (Kategorien, Summen) und die Liste auffrischen. */
+  reloadBudget(): void {
+    const tripId = this.selectedTripId();
+    if (tripId) this.loadTripDetail(tripId, true);
+    this.refreshTrips();
   }
 }
