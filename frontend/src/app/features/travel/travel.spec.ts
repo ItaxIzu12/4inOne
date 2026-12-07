@@ -7,6 +7,12 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
 import { DemoReisenApi } from './data/demo-travel-api';
 import { Reisen } from './travel';
+import { TripExpenseEditor } from './budget/trip-expense-editor';
+import { TripTaskEditor } from './planning/trip-task-editor';
+import { TripEventEditor } from './itinerary/trip-event-editor';
+import { TripBudgetPlanEditor } from './budget/trip-budget-plan-editor';
+import { By } from '@angular/platform-browser';
+import { AmountInput } from '../../shared/ui/directives/amount-input';
 import { ReisenApi } from './data/travel-api.service';
 
 type Fixture = ComponentFixture<Reisen>;
@@ -341,8 +347,9 @@ describe('Reisen V1 (Demo)', () => {
     page = await settle(fixture);
     button(page, 'Restaurant reservieren bearbeiten').click();
     page = await settle(fixture);
-    expect(fixture.componentInstance.taskForm.getRawValue().assignee).toBe('301');
-    expect(fixture.componentInstance.assigneeOptions().map((o) => o.label)).toEqual(['Niemand bestimmtes', 'Sophie (Du)', 'Max']);
+    const taskEditor = fixture.debugElement.query(By.directive(TripTaskEditor)).componentInstance as TripTaskEditor;
+    expect(taskEditor.form.getRawValue().assignee).toBe('301');
+    expect(taskEditor.assigneeOptions().map((o) => o.label)).toEqual(['Niemand bestimmtes', 'Sophie (Du)', 'Max']);
   });
 
   it('Planung: an empty trip shows "Noch nichts geplant", and a time without a date is rejected', async () => {
@@ -350,9 +357,10 @@ describe('Reisen V1 (Demo)', () => {
     expect(text(root.querySelector('app-trip-planning .empty h3'))).toBe('Noch nichts geplant');
     button(root, 'Aufgabe hinzufügen', 'app-trip-planning button').click();
     await settle(fixture);
-    fixture.componentInstance.taskForm.patchValue({ title: 'Check-in', due_time: '18:00' });
+    const taskEditor = fixture.debugElement.query(By.directive(TripTaskEditor)).componentInstance as TripTaskEditor;
+    taskEditor.form.patchValue({ title: 'Check-in', due_time: '18:00' });
     await submitModal(fixture);
-    expect(fixture.componentInstance.taskFormError()).toBe('Bitte wähle zur Uhrzeit auch ein Datum.');
+    expect(taskEditor.error()).toBe('Bitte wähle zur Uhrzeit auch ein Datum.');
   });
 
   it('Planung: participants are listed with roles and a privacy note; the owner invites people in a dialog', async () => {
@@ -425,24 +433,42 @@ describe('Reisen V1 (Demo)', () => {
     const { fixture, root } = await open('/?trip=1&tab=budget');
     button(root, 'Ausgabe hinzufügen', 'app-trip-budget button').click();
     await settle(fixture);
-    fixture.componentInstance.expenseForm.patchValue({ title: 'Ticket', amount: '0', date: isoDateOffset(-30) });
+    // Dialog liegt seit 07.12.2026 in budget/trip-expense-editor.ts (aus travel.ts gelöst, Verhalten unverändert)
+    const editor = fixture.debugElement.query(By.directive(TripExpenseEditor)).componentInstance as TripExpenseEditor;
+    editor.form.patchValue({ title: 'Ticket', amount: '0', date: isoDateOffset(-30) });
     await submitModal(fixture);
-    expect(fixture.componentInstance.expenseAmountError()).toBe('Bitte gib einen Betrag größer als 0 ein, z. B. 45,50.');
-    fixture.componentInstance.expenseForm.patchValue({ amount: '80,00' });
+    expect(editor.amountError()).toBe('Bitte gib einen Betrag größer als 0 ein, z. B. 45,50.');
+    editor.form.patchValue({ amount: '80,00' });
     await submitModal(fixture);
     const page = await settle(fixture);
-    expect(fixture.componentInstance.expenseEditor()).toBe(false);
+    expect(fixture.componentInstance.expenseRequest()).toBeNull();
     expect(Array.from(page.querySelectorAll('app-trip-budget .kpis dd')).map(text)).toEqual(['700 €', '500 €', '200 €']);
     expect(text(page.querySelector('app-trip-budget .exp-day'))).toContain('vor der Reise');
+  });
+
+  it('Betragsfelder der ausgelagerten Dialoge formatieren weiterhin (AmountInput hängt am Selektor, nicht am Namen)', async () => {
+    const { fixture } = await open('/?trip=1&tab=budget');
+    const reisen = fixture.componentInstance;
+    reisen.openExpenseEditor();
+    reisen.openPlanEditor();
+    reisen.openCategoryEditor('UNTERKUNFT');
+    reisen.openEventEditor();
+    await settle(fixture);
+    const fields = fixture.debugElement.queryAll(By.css('input[inputmode="decimal"]'));
+    const ids = fields.map((f) => f.nativeElement.id);
+    expect(ids).toEqual(expect.arrayContaining(['expense-amount', 'plan-total', 'plan-UNTERKUNFT', 'cat-plan-amount', 'event-cost']));
+    expect(fields.filter((f) => !f.injector.get(AmountInput, null)).map((f) => f.nativeElement.id)).toEqual([]);
   });
 
   it('Budget: setting a budget and a currency for a trip without one', async () => {
     const { fixture, root } = await open('/?trip=3&tab=budget');
     button(root, 'Gesamtbudget festlegen', 'app-trip-budget button').click();
     await settle(fixture);
-    fixture.componentInstance.planTotal.set('1200');
-    fixture.componentInstance.planCurrency.set('CHF');
-    fixture.componentInstance.savePlan();
+    // Dialog liegt seit 07.12.2026 in budget/trip-budget-plan-editor.ts (aus travel.ts gelöst, Verhalten unverändert)
+    const plan = fixture.debugElement.query(By.directive(TripBudgetPlanEditor)).componentInstance as TripBudgetPlanEditor;
+    plan.total.set('1200');
+    plan.currency.set('CHF');
+    plan.save();
     const page = await settle(fixture);
     expect(Array.from(page.querySelectorAll('app-trip-budget .kpis dd')).map(text)[0]).toBe('1.200 CHF');
   });
@@ -479,8 +505,10 @@ describe('Reisen V1 (Demo)', () => {
     const title = dialog.querySelector('#event-title') as HTMLInputElement;
     title.value = 'Currywurst am Kudamm';
     title.dispatchEvent(new Event('input'));
-    fixture.componentInstance.eventForm.patchValue({ start: '13:00', kind: 'FOOD' });
-    fixture.componentInstance.saveEventForm();
+    // Dialog liegt seit 07.12.2026 in itinerary/trip-event-editor.ts (aus travel.ts gelöst, Verhalten unverändert)
+    const eventEditor = fixture.debugElement.query(By.directive(TripEventEditor)).componentInstance as TripEventEditor;
+    eventEditor.form.patchValue({ start: '13:00', kind: 'FOOD' });
+    eventEditor.save();
     page = await settle(fixture);
     expect(Array.from(page.querySelectorAll('.day:not(.is-edge)')[0].querySelectorAll('.event b')).map(text)).toEqual([
       'ICE nach Berlin',

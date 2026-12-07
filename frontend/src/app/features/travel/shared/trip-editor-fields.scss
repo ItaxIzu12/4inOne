@@ -1,0 +1,27 @@
+// Gemeinsame Zeilen und Beschriftungen der aus travel.ts gelösten Dialoge (07.12.2026, Ausgabe, Packstück, Aufgabe,
+// …). Dieselben Werte wie bisher in travel.scss/travel-late.scss, damit nichts anders aussieht. Chips liegen in
+// ../trip-dialogs.scss.
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+.field-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.baggage-field__label {
+  color: var(--text, var(--text-primary));
+  font-size: var(--fs-secondary);
+  font-weight: 700;
+}
+// Hinweise im Dialog: wie Absätze und small in travel.scss (gedämpft)
+p,
+small {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .field-row {
+    flex-direction: column;
+  }
+}

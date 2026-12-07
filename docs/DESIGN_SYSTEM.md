@@ -2069,3 +2069,17 @@ Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_MY_TRI
   „<Ort> entfernen“; „Titelbild“ mit „Foto wählen“ (sekundär), Vorschau max. 22 rem, „Titelbild entfernen“ (Link).
 - **Dialoge:** „Reise duplizieren“ (Optionen als globale `.check-row` mit Hinweis) und „Reise löschen?“ (Hauptknopf
   „Endgültig löschen“ mit Papierkorb) – beide `app-modal-form`.
+
+## Reisen: Dialoge der Reise-Detailseite als eigene Komponenten (07.12.2026)
+
+Keine sichtbare Änderung, keine neuen Tokens. Sechs Formular-Dialoge liegen jetzt in eigenen Komponenten
+(`trip-expense-editor`, `trip-budget-plan-editor`, `trip-category-plan-editor`, `trip-packing-editor`,
+`trip-task-editor`, `trip-event-editor`), weiterhin `app-modal-form` mit denselben Feldern, Chips und Texten.
+Weil Komponenten-Styles gekapselt sind, liefert `features/travel/shared/trip-editor-fields.scss` die bisher in
+`travel.scss` liegenden Werte für diese Dialoge: `.field-row` (Flex, 12 px, ab 760 px untereinander),
+`.baggage-field__label`, gedämpfte `p`/`small`. Chips weiter aus `trip-dialogs.scss`, `.check-row` global.
+Neue Reisen-Dialoge binden diese Datei ein, statt Feldzeilen erneut zu definieren.
+Betragsfelder: `AmountInput` (Formatieren beim Verlassen, „250000“ → „250.000“) hängt sich über den Selektor
+`input[inputmode="decimal"]` an und wirkt nur, wenn die Komponente die Direktive importiert – jede neue Dialog-Komponente
+mit Betragsfeld nimmt sie in `imports` auf (Unit-Test in `travel.spec.ts` prüft das für die Reisen-Dialoge).
+
