@@ -211,6 +211,9 @@
               [planned]="budgetCategories()"
               [expenses]="expenses()"
               [canEdit]="canEdit()"
+              [bookings]="bookings()"
+              [events]="events()"
+              (adoptCost)="adoptCost($event)"
               (addExpense)="openExpenseEditor()"
               (editExpense)="openExpenseEditor($event)"
               (editPlan)="openPlanEditor()"
@@ -608,6 +611,9 @@
   (closed)="closeExpenseEditor()"
   (deleted)="removeExpenseFromEditor()"
 >
+  @if (expenseSource(); as src) {
+    <p class="muted small" data-testid="expense-source">Aus {{ src.source === 'booking' ? 'der Buchung' : 'dem Programm' }} „{{ src.title }}“ – wird damit verknüpft und steht nicht mehr unter „Gebucht, noch nicht erfasst“.</p>
+  }
   <app-field label="Beschreibung">
     <input id="expense-title" formControlName="title" maxlength="120" required placeholder="z. B. Restaurant" data-autofocus />
   </app-field>

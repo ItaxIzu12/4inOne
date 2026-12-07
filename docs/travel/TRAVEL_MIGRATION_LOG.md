@@ -30,6 +30,8 @@ gelöscht. Eine neue Datenbank-Regel prüft vorher die vorhandenen Zeilen und br
 | 0020 | 03.12.2026 | Entwürfe ohne Datum (E5) | – | Schema |
 | 0021 | 03.12.2026 | Ideen im Haushalt teilen (E8) | – | Schema |
 | **0022** | 04.12.2026 | Datenmodell-Härtung (§ 2) | `updated_at` = Anlagezeitpunkt; Vorprüfung | Schema rückwärts, Datenschritt `noop` |
+| 0023–0029 | 04.–05.12.2026 | Meine Reisen, private Notiz, Planung, Entdecken, Flüge, Bordkarten-Import, Dokumente & Checklisten (siehe die jeweiligen `TRAVEL_*`-Dokumente) | – | Schema |
+| 0030 | 05.12.2026 | Herkunft einer Ausgabe: `TripExpense.booking`/`event`, je Quelle eine Ausgabe (`TRAVEL_BUDGET.md`) | – (bestehende Ausgaben ohne Quelle) | Schema |
 
 Verwandt: `connections/0009_trip_expense_booking` (03.12.2026, Ausgabe ↔ Finanzen-Buchung, E11) und
 `core/0024_web_push` (Push-Abos, E9).

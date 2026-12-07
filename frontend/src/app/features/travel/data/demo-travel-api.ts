@@ -565,6 +565,8 @@ export class DemoReisenApi {
     const index = this.eventList.findIndex((e) => e.id === id);
     if (index === -1) return throwError(() => ({ status: 404 }));
     this.eventList.splice(index, 1);
+    // Wie das Backend (SET_NULL): die Ausgabe bleibt, nur die Herkunft fällt weg
+    this.expenseList = this.expenseList.map((e) => (e.event === id ? { ...e, event: null } : e));
     return of(undefined);
   }
 
@@ -618,6 +620,7 @@ export class DemoReisenApi {
     const index = this.bookingList.findIndex((b) => b.id === id);
     if (index === -1) return throwError(() => ({ status: 404 }));
     this.bookingList.splice(index, 1);
+    this.expenseList = this.expenseList.map((e) => (e.booking === id ? { ...e, booking: null } : e));
     return of(undefined);
   }
   private references = new Map<number, string>([[1, 'X7K2PQ']]);
@@ -879,8 +882,15 @@ export class DemoReisenApi {
       this.expenseList[index] = changed ? { ...next, ...this.snapshot(next) } : next;
       return of(this.expenseList[index]);
     }
+    // Wie das Backend (Reisebudget 05.12.2026): je Buchung bzw. Programmpunkt höchstens eine Ausgabe
+    if (data.booking != null && this.expenseList.some((e) => e.booking === data.booking)) {
+      return throwError(() => ({ status: 400, error: { booking: ['Diese Buchung ist schon als Ausgabe erfasst.'] } }));
+    }
+    if (data.event != null && this.expenseList.some((e) => e.event === data.event)) {
+      return throwError(() => ({ status: 400, error: { event: ['Dieser Programmpunkt ist schon als Ausgabe erfasst.'] } }));
+    }
     const trip = this.tripList.find((t) => t.id === data.trip);
-    const base: TripExpense = { id: this.nextId++, trip: 0, title: '', amount: '0.00', currency: trip?.currency ?? (this.home() as TripExpense['currency']), date: dateOnly(0), category: 'SONSTIGES', ...data };
+    const base: TripExpense = { id: this.nextId++, trip: 0, title: '', amount: '0.00', booking: null, event: null, currency: trip?.currency ?? (this.home() as TripExpense['currency']), date: dateOnly(0), category: 'SONSTIGES', ...data };
     const created = this.withPayerName({ ...base, ...this.snapshot(base) });
     this.expenseList.push(created);
     return of(created);

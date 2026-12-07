@@ -465,7 +465,7 @@ class TripSettlementViewSet(TripScopedViewSet):
 
 class TripExpenseViewSet(TripScopedViewSet):
     # Zahler und „für wen“ gleich mitladen – sonst je Ausgabe eigene Abfragen
-    queryset = TripExpense.objects.select_related('paid_by').prefetch_related('shared_with')
+    queryset = TripExpense.objects.select_related('paid_by', 'booking').prefetch_related('shared_with')
     serializer_class = TripExpenseSerializer
     ordering_fields = ['date', 'amount', 'category', 'created_at', 'updated_at', 'id']
 

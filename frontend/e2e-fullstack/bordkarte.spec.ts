@@ -10,7 +10,16 @@ import bwipjs from 'bwip-js/node';
 const PASSWORT = 'Testlauf-2026!';
 const run = Date.now().toString(36);
 const API = 'http://localhost:8010/api/v1';
-const CODE = 'M1MUSTER/LENA         EK7X2PQ DUSLISXY 1234 338Y014C00067100';
+// Flugtag im Code (Tag des Jahres, 3 Stellen) relativ zu heute statt fest: Die Offline-Kopie behält eine Bordkarte nur
+// bis zum Tag nach dem Flug, ein fester Tag ließ den Test danach scheitern. Screenshot: Tag in der Reise (+10 … +14).
+// PDF: Tag in 5 Tagen, also vor der Reise, aber nicht vorbei → „Jahr ergänzt – bitte prüfen“.
+function julian(offsetDays: number): string {
+  const day = new Date(Date.now() + offsetDays * 86_400_000);
+  const startOfYear = Date.UTC(day.getUTCFullYear(), 0, 1);
+  return String(Math.floor((day.getTime() - startOfYear) / 86_400_000) + 1).padStart(3, '0');
+}
+const boardingCode = (name: string, day: string) => `M1${`MUSTER/${name}`.padEnd(20)}EK7X2PQ DUSLISXY 1234 ${day}Y014C00067100`;
+const CODE = boardingCode('LENA', julian(11));
 
 test('Screenshot ohne BarcodeDetector und PDF: der Server liest den Code', async ({ browser }) => {
   const context = await browser.newContext();
@@ -54,7 +63,7 @@ test('Screenshot ohne BarcodeDetector und PDF: der Server liest den Code', async
   await page.keyboard.press('Escape');
 
   // PDF-Bordkarte (nur ein Bild des Codes im PDF): ebenfalls über den Server
-  const aztec = await bwipjs.toBuffer({ bcid: 'azteccode', text: CODE.replace('LENA   ', 'MAX    '), scale: 4, paddingwidth: 8, paddingheight: 8, backgroundcolor: 'FFFFFF' });
+  const aztec = await bwipjs.toBuffer({ bcid: 'azteccode', text: boardingCode('MAX', julian(5)), scale: 4, paddingwidth: 8, paddingheight: 8, backgroundcolor: 'FFFFFF' });
   // PNG im Browser in Graustufen-Pixel zerlegen (kein PNG-Paket nötig)
   const raster = await page.evaluate(async (b64) => {
     const img = new Image();

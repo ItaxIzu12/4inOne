@@ -1931,6 +1931,20 @@ Fachlich `docs/travel/TRAVEL_OVERVIEW.md`. `features/travel/home/travel-home.*`:
 - `.th-none__drafts`: Link unter dem Text der Karte „Gerade ist keine Reise geplant“.
 - Keine neuen Tokens, Symbole oder Bilder. Geprüft: `e2e/reisen.spec.ts` (axe), Browser 390/1440 px hell/dunkel.
 
+## Reisen: Reisebudget (05.12.2026)
+
+Fachlich `docs/travel/TRAVEL_BUDGET.md`. `features/travel/budget/trip-budget.*`:
+
+- **„Gebucht, noch nicht erfasst“** (`.card`, `data-testid="budget-open"`): `.open-lead` (Meta, muted), Liste `.open`
+  mit Zeilen wie `.exp` (56 px, Trennlinie `--line`), wiederverwendet `.exp__icon`/`.exp__title`/`.exp__amount`.
+  Rechts `.open__adopt` (`.soft`, Name für Screenreader „Als Ausgabe übernehmen: Titel“); unter 560 px bricht die Zeile
+  um und der Knopf nimmt die volle Breite. Höchstens 5 Zeilen, dann „Alle n anzeigen“ (`.link.more`).
+- **Prognose** `.outlook`: eine Zeile unter der Rechnung mit Trennlinie oben, Meta-Größe, Betrag 700 in
+  `--text-primary`, „über Budget“ in `.late` (Farbe nie allein: steht in Worten). Kein vierter KPI.
+- **Pro Reisetag:** `.calc` (Meta, muted). Ausgabenzeile: Herkunft „aus Buchung“/„aus dem Programm“ in der Unterzeile.
+- Ausgaben-Dialog: Hinweis zur Quelle als `p.muted.small` über dem ersten Feld.
+- Keine neuen Tokens, Symbole oder Bilder. Geprüft: `e2e/reisen-budget.spec.ts` (axe, 390/1440 px), Browser hell/dunkel.
+
 ## Reisen: Dokumente & Checklisten (05.12.2026)
 
 Fachlich `docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md`, `TRAVEL_CHECKLIST_SYSTEM.md`, `TRAVEL_CHECKLIST_TEMPLATES.md`.
