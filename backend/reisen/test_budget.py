@@ -131,3 +131,14 @@ def test_conversion_fields_are_read_only():
     stored = TripExpense.objects.get()
     assert stored.amount_trip == Decimal('50.00') and stored.rate_date != date(2000, 1, 1)
     assert stored.home_currency != 'USD' or created['home_currency'] == 'USD'
+
+
+def test_viewer_cannot_adopt_a_booking_as_expense():
+    """Gesamtprüfung 07.12.2026: Leserecht darf keine Ausgabe anlegen, auch nicht aus einer Buchung."""
+    sophie, lena = user('sophie'), user('lena')
+    trip = trip_for(sophie)
+    TripParticipant.objects.create(trip=trip, user=lena, role=TripParticipant.Role.VIEWER)
+    stay = booking(trip, sophie)
+    response = api(lena).post(f'{BASE}expenses/', expense(trip, lena, booking=stay.pk), format='json')
+    assert response.status_code in (400, 403, 404)
+    assert not TripExpense.objects.exists()
