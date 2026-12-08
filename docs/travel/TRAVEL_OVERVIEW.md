@@ -1,7 +1,9 @@
 # Reisen – Übersicht
 
 Stand 05.12.2026. Unterbereich 1 von 5 (`TRAVEL_ARCHITECTURE_PRINCIPLES.md` § 3), Route `/reisen`. Baut auf Reisen V2
-Stufe 6 auf (`docs/REISEN_V1.md` › „Reisen V2 Stufe 6“). Reise-Detail: `TRAVEL_TRIP_DETAIL.md`.
+Stufe 6 auf (`docs/REISEN_V1.md` › „Reisen V2 Stufe 6“). Reise-Detail: `TRAVEL_TRIP_DETAIL.md`. Seit 08.12.2026
+als Travel Hub erweitert (Auswahl bei mehreren Reisen, Entwurf, Rückblick, unterwegs „Heute“, Fehlerhinweis):
+`TRAVEL_DASHBOARD.md`, Regeln `TRAVEL_DASHBOARD_PRIORITY_RULES.md` (ersetzen § 3 unten).
 
 ## 1. Ziel
 
