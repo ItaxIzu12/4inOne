@@ -1,5 +1,5 @@
 import { IconName } from '../../../shared/ui/icons/app-icon';
-import { TravelDocument, Trip, TripBooking, TripIdea } from '../data/travel-api.service';
+import { TravelDocument, Trip, TripBooking, TripDraft, TripIdea } from '../data/travel-api.service';
 import { BOOKING_META, bookingTitle, bookingWhen } from './booking-logic';
 import { documentLabel, validity } from './document-logic';
 import { CANCELLATION_SOON_DAYS, cancellationInfo, daysUntil, tripPhase } from './travel-logic';
@@ -13,17 +13,46 @@ export type { TripTab };
  * Alles hier ist rein (ohne Angular) und bekommt „heute“ von außen – dadurch testbar und überall gleich.
  */
 
-/** Die Reise, um die sich die Übersicht dreht: die laufende (früheste Rückkehr zuerst), sonst die nächste. Abgesagte und
- * abgeschlossene Reisen nie. */
-export function focusTrip(trips: Trip[], today: string): Trip | null {
+/**
+ * Reisen, die als Fokus in Frage kommen (docs/travel/TRAVEL_DASHBOARD_PRIORITY_RULES.md § 1): erst die laufenden
+ * (früheste Rückkehr zuerst), dann die kommenden (früheste Abreise zuerst). Abgesagte und abgeschlossene nie.
+ */
+export function focusCandidates(trips: Trip[], today: string): Trip[] {
   const active = trips.filter((t) => isOpenTrip(t, today));
   const ongoing = active
     .filter((t) => tripPhase(t, today) === 'ongoing')
     .sort((a, b) => a.end_date.localeCompare(b.end_date) || a.id - b.id);
-  if (ongoing.length) return ongoing[0];
-  return (
-    active.filter((t) => tripPhase(t, today) === 'upcoming').sort((a, b) => a.start_date.localeCompare(b.start_date) || a.id - b.id)[0] ?? null
-  );
+  const upcoming = active
+    .filter((t) => tripPhase(t, today) === 'upcoming')
+    .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.id - b.id);
+  return [...ongoing, ...upcoming];
+}
+
+/** Die Reise, um die sich die Übersicht dreht: die laufende (früheste Rückkehr zuerst), sonst die nächste. Abgesagte und
+ * abgeschlossene Reisen nie. Eine ausgewählte Reise (`chosen`) gilt, solange sie in Frage kommt. */
+export function focusTrip(trips: Trip[], today: string, chosen: number | null = null): Trip | null {
+  const candidates = focusCandidates(trips, today);
+  return candidates.find((t) => t.id === chosen) ?? candidates[0] ?? null;
+}
+
+/** Höchstens so viele Reisen in der Auswahl über der Bordkarte; weitere stehen unter „Meine Reisen“. */
+export const FOCUS_CHOICES_LIMIT = 4;
+export interface FocusChoice {
+  trip: Trip;
+  /** „unterwegs“, „heute“, „morgen“, „in 12 Tagen“ */
+  when: string;
+  /** Die Reise, die ohne Auswahl im Fokus stünde */
+  auto: boolean;
+}
+/** Auswahl bei mehreren laufenden oder kommenden Reisen; mit nur einer Reise leer (nichts zu wählen). */
+export function focusChoices(trips: Trip[], today: string): FocusChoice[] {
+  const candidates = focusCandidates(trips, today);
+  if (candidates.length < 2) return [];
+  return candidates.slice(0, FOCUS_CHOICES_LIMIT).map((trip, i) => {
+    const days = daysUntil(trip.start_date, today);
+    const when = tripPhase(trip, today) === 'ongoing' ? 'unterwegs' : days === 0 ? 'heute' : days === 1 ? 'morgen' : `in ${days} Tagen`;
+    return { trip, when, auto: i === 0 };
+  });
 }
 
 /** Kommende und laufende Reisen (ohne Abgesagte), früheste zuerst. */
@@ -308,36 +337,99 @@ export function upcomingBookings(bookings: TripBooking[], now: Date = new Date()
     }));
 }
 
-/** `plan` = Vorbereitung und Budget & Sparen nebeneinander (unterwegs mit Geld zuerst). */
-export type HomeSection = 'attention' | 'bookings' | 'flights' | 'plan' | 'lists' | 'ideas';
+/** `plan` = Vorbereitung und Budget & Sparen nebeneinander (unterwegs mit Geld zuerst); `today` = unterwegs: Bordkarten,
+ * heutiger Ablauf, Unterkunft heute Nacht; `drafts` = Entwürfe planen; `review` = Rückblick und Reisehistorie. */
+export type HomeSection = 'attention' | 'today' | 'bookings' | 'flights' | 'plan' | 'drafts' | 'review' | 'lists' | 'ideas';
 /** Ab so vielen Tagen vor der Abreise gilt eine Reise als „bald“. */
 export const SOON_TRIP_DAYS = 14;
-export type HomeMode = 'ongoing' | 'soon' | 'later' | 'none';
+export type HomeMode = 'ongoing' | 'soon' | 'later' | 'draft' | 'completed' | 'none';
 
-/** Wie nah ist die Fokus-Reise? Bestimmt die Reihenfolge der Übersicht. */
-export function homeMode(focus: Trip | null, today: string): HomeMode {
-  if (!focus) return 'none';
+/**
+ * Wie nah ist die Fokus-Reise? Bestimmt die Reihenfolge der Übersicht. Ohne Fokus-Reise: Entwürfe vor Rückblick vor
+ * leer – wer schon plant, sieht zuerst die Planung (TRAVEL_DASHBOARD_PRIORITY_RULES.md § 2).
+ */
+export function homeMode(focus: Trip | null, today: string, rest: { drafts?: number; completed?: number } = {}): HomeMode {
+  if (!focus) {
+    if (rest.drafts) return 'draft';
+    if (rest.completed) return 'completed';
+    return 'none';
+  }
   if (tripPhase(focus, today) === 'ongoing') return 'ongoing';
   return daysUntil(focus.start_date, today) <= SOON_TRIP_DAYS ? 'soon' : 'later';
 }
 
 /**
  * Reihenfolge der Bausteine nach Reisestatus – feste Regeln, keine Gewichtung:
- * - unterwegs: was heute zählt (Hinweise, Buchungen, Flüge), dann Budget vor Vorbereitung;
+ * - unterwegs: was heute zählt (Hinweise, Bordkarten und heutiger Ablauf, Buchungen, Flüge), dann Budget vor Vorbereitung;
  * - bald (≤ 14 Tage): Hinweise und Vorbereitung zuerst, dann Flüge und Buchungen;
  * - später: Vorbereitung und Sparen, Ideen vor den übrigen Listen;
+ * - Entwurf: Planung der Entwürfe (offene Entscheidungen, Budget), Ideen, dann der Rückblick;
+ * - abgeschlossen: Rückblick mit tatsächlichen Kosten und Erinnerungen, dann Ideen;
  * - keine Reise: Ideen und offene Listen.
  * Leere Bausteine blendet die Seite aus.
  */
 export function homeSections(mode: HomeMode): HomeSection[] {
   switch (mode) {
     case 'ongoing':
-      return ['attention', 'bookings', 'flights', 'plan', 'lists', 'ideas'];
+      return ['attention', 'today', 'bookings', 'flights', 'plan', 'lists', 'ideas'];
     case 'soon':
       return ['attention', 'plan', 'flights', 'bookings', 'lists', 'ideas'];
     case 'later':
       return ['attention', 'plan', 'flights', 'bookings', 'ideas', 'lists'];
+    case 'draft':
+      return ['attention', 'drafts', 'ideas', 'review', 'lists'];
+    case 'completed':
+      return ['attention', 'review', 'ideas', 'lists'];
     default:
       return ['attention', 'ideas', 'lists'];
   }
+}
+
+// ---------- Entwürfe und Rückblick (docs/travel/TRAVEL_DASHBOARD.md) ----------
+
+/** Höchstens so viele Entwürfe bzw. vergangene Reisen in der Übersicht. */
+export const DRAFTS_LIMIT = 3;
+export const HISTORY_LIMIT = 3;
+
+export interface DraftRow {
+  draft: TripDraft;
+  /** Was vor dem Reisen noch zu entscheiden ist – in Worten, Reihenfolge fest: Zeitraum, Ziel, Budget */
+  open: string[];
+  /** „Budget 1.500 €“ oder leer */
+  budget: string;
+  /** „3 Ideen gesammelt“ oder leer */
+  ideas: string;
+}
+/** Entwürfe ohne Termin, zuletzt bearbeitete zuerst. Der Zeitraum ist bei einem Entwurf immer offen. */
+export function draftRows(drafts: TripDraft[], money: (amount: number, currency: string) => string, limit = DRAFTS_LIMIT): DraftRow[] {
+  return [...drafts]
+    .sort((a, b) => (b.updated_at ?? b.created_at ?? '').localeCompare(a.updated_at ?? a.created_at ?? '') || b.id - a.id)
+    .slice(0, limit)
+    .map((draft) => {
+      const amount = Number(draft.budget_amount || 0);
+      const open = ['Zeitraum'];
+      if (!draft.destination.trim()) open.push('Ziel');
+      if (amount <= 0) open.push('Budget');
+      return {
+        draft,
+        open,
+        budget: amount > 0 ? `Budget ${money(amount, draft.currency)}` : '',
+        ideas: draft.idea_count === 1 ? '1 Idee gesammelt' : draft.idea_count > 1 ? `${draft.idea_count} Ideen gesammelt` : '',
+      };
+    });
+}
+
+/** Abgeschlossene Reisen (nach Kalender oder von Hand), zuletzt beendete zuerst. Abgesagte zählen nicht. */
+export function completedTrips(trips: Trip[], today: string, limit = HISTORY_LIMIT): Trip[] {
+  return trips
+    .filter((t) => tripLifecycle(t, today) === 'completed')
+    .sort((a, b) => b.end_date.localeCompare(a.end_date) || b.id - a.id)
+    .slice(0, limit);
+}
+
+/** Tatsächliche Kosten einer Reise in Reisewährung (Ausgaben minus Erstattungen, TRAVEL_BUDGET_SYSTEM.md § 1). */
+export function actualCosts(trip: Trip): { spent: number; planned: number | null; over: boolean; currency: string } {
+  const spent = Number(trip.budget_spent || 0);
+  const planned = Number(trip.budget_amount || 0) > 0 ? Number(trip.budget_amount) : null;
+  return { spent, planned, over: planned !== null && spent > planned, currency: trip.currency };
 }

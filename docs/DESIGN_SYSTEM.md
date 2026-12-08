@@ -1945,6 +1945,54 @@ Fachlich `docs/travel/TRAVEL_BUDGET.md`. `features/travel/budget/trip-budget.*`:
 - Ausgaben-Dialog: Hinweis zur Quelle als `p.muted.small` über dem ersten Feld.
 - Keine neuen Tokens, Symbole oder Bilder. Geprüft: `e2e/reisen-budget.spec.ts` (axe, 390/1440 px), Browser hell/dunkel.
 
+## Reisen: Budget & Finanzen (08.12.2026)
+
+Fachlich `docs/travel/TRAVEL_BUDGET_SYSTEM.md`, `TRAVEL_FINANCE_INTEGRATION.md`, `TRAVEL_CURRENCY_RULES.md`. Erweitert
+„Reisebudget“ oben; vorhandene Bausteine, keine neuen Tokens, Symbole oder Bilder.
+
+- **Kategorien:** neue Chips „Flüge“ (Symbol `travel`, Farbe `--travel-graphic`) und „Versicherung“ (`umbrella`,
+  `--household-accent`) – vorhandene Tokens, Reihenfolge `BUDGET_ORDER`.
+- **Erstattung in der Ausgabenliste:** Zeile wie `.exp`, Betrag mit „+ “ davor und `.is-refund` (`--success`; Kontrast
+  5,3 : 1 hell, 8,9 : 1 dunkel), Unterzeile „Erstattung zu „…“ · … hat erhalten“. Die Original-Ausgabe zeigt
+  „davon … erstattet“. Farbe nie allein: „+“ und „Erstattung“ stehen in Worten.
+- **Kursquelle** unter dem Betrag fremder Währungen: „eigener Kurs vom …“ bzw. „EZB-Kurs vom …“ (Meta, muted).
+- **KPI-Zusatz** `data-testid="budget-refunds"`: „Ausgegeben nach Erstattungen: … zurückbekommen.“ als `.calc`-Zeile
+  (beide KPI-Varianten), nur wenn es Erstattungen gibt.
+- **Karte „Sparen für diese Reise“** (`data-testid="budget-savings"`, `.card`, Symbol `piggy`): je verbundenem Sparziel
+  `.savings__line` (Titel, „x von y“) mit `app-progress-meter`; leer ein `p.muted` mit Hinweis auf „Gehört zu dieser
+  Reise“.
+- **Ausgaben-Dialog:** `app-segmented` „Art“ (Ausgabe/Erstattung, volle Breite, Radiogruppe) nur bei neuen Einträgen
+  ohne Quelle; „Erstattung zu“ (`app-select`, optional); bei Bezug Währung gesperrt (über das Form-Control) und
+  „Kategorie wie die Ausgabe: …“ (`p.muted.small`) statt der Chips; Beschriftungen „Erhalten am/von“. Bei fremder
+  Währung Feld „Eigener Kurs in <Reisewährung>“ (`#expense-rate`, optional, Hinweis „1 JPY = … EUR. Leer =
+  EZB-Referenzkurs.“, ohne `inputmode="decimal"`).
+- **Buchungs-Dialog:** „Stornokosten (optional)“ (`#booking-fee`, `inputmode="decimal"`) erscheint nur bei Status
+  „Storniert“; „Gebucht, noch nicht erfasst“ zeigt dann „Stornokosten: <Titel>“.
+- Geprüft: `e2e/reisen-budget.spec.ts` (axe, 390/1440 px), Browser hell/dunkel, 390 px ohne horizontales Scrollen.
+
+## Reisen: Travel Hub (08.12.2026)
+
+Fachlich `docs/travel/TRAVEL_DASHBOARD.md`, Regeln `TRAVEL_DASHBOARD_PRIORITY_RULES.md`. `features/travel/home/travel-home.*`,
+nur vorhandene Tokens und Bausteine:
+
+- **Auswahl** `.th-choose` (`nav`, Name „Reise für die Übersicht wählen“): Chips `.th-choose__item` (44 px,
+  `--border-control`, Pille; gedrückt `aria-pressed` mit `--blue` + `--blue-soft`, Titel in `--text-link-hover`),
+  Titel 600 + Meta-Zeile („in 12 Tagen“), unsichtbares Komma (`.sr-only`) für Screenreader. Am Handy waagerecht
+  scrollbar (`min-width: 0`, Liste `position: relative`). Darunter die Regel in Worten (`.th-choose__rule`, Meta).
+- **Bordkarte** `app-trip-pass` bekommt `label`: „Ausgewählt“ statt „Als Nächstes“, wenn die Wahl von der Regel
+  abweicht. Eigenes Titelbild als flacher Streifen `.th-hero__cover` (21:6, `--radius-lg`) darüber, nur mit
+  `has_cover`. Kein Hero.
+- **Fehlerhinweis** `.th-failed`: eine Zeile, `--surface-sunken`, Rahmen `--border-subtle`, Symbol `info`, Text
+  „Nicht alles ließ sich laden (…)“ und Link „Erneut versuchen“ (`role="status"`).
+- **Heute unterwegs** `.th-today`: Liste wie „Heute unterwegs“ im Reise-Detail (Zeit-Spalte 76 px, Trennlinie
+  `--border-subtle`), „Heute Nacht“ mit `bed`. Daneben `app-boarding-passes` im `.th-grid` (unter 860 px untereinander).
+- **Entwürfe planen:** `.th-row` mit `edit`, zweite Meta-Zeile `.th-row__open` („Noch zu entscheiden: …“).
+- **Rückblick** `.th-review`: Reise als Link `.th-review__trip` (Titel in `--font-display`, `--fs-section`), Fakten
+  `.th-review__facts` (`dl`, Meta-Beschriftung), „über dem Budget“ wie `.th-money__warn`, Historie „Davor“ als
+  `.th-row` mit `map-pin`.
+- Leerzustand: Text je Zustand, Aktionen „Reise erstellen“ (primär) und „Idee merken“ (sekundär).
+- Geprüft: `e2e/reisen-dashboard.spec.ts` (axe hell/dunkel, 390/1440 px), Browser hell/dunkel, 390 px.
+
 ## Reisen: Dokumente & Checklisten (05.12.2026)
 
 Fachlich `docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md`, `TRAVEL_CHECKLIST_SYSTEM.md`, `TRAVEL_CHECKLIST_TEMPLATES.md`.

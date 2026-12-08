@@ -32,6 +32,7 @@ gelöscht. Eine neue Datenbank-Regel prüft vorher die vorhandenen Zeilen und br
 | **0022** | 04.12.2026 | Datenmodell-Härtung (§ 2) | `updated_at` = Anlagezeitpunkt; Vorprüfung | Schema rückwärts, Datenschritt `noop` |
 | 0023–0029 | 04.–05.12.2026 | Meine Reisen, private Notiz, Planung, Entdecken, Flüge, Bordkarten-Import, Dokumente & Checklisten (siehe die jeweiligen `TRAVEL_*`-Dokumente) | – | Schema |
 | 0030 | 05.12.2026 | Herkunft einer Ausgabe: `TripExpense.booking`/`event`, je Quelle eine Ausgabe (`TRAVEL_BUDGET.md`) | – (bestehende Ausgaben ohne Quelle) | Schema |
+| 0031 | 08.12.2026 | Budget & Finanzen: Kategorien `FLUEGE`/`VERSICHERUNG`, `TripBooking.cancellation_fee`, `TripExpense.kind`/`refund_of`/`trip_rate_source`/`trip_rate_date` (`TRAVEL_BUDGET_SYSTEM.md`) | `trip_rate_source` gefüllt: gleiche Währung → `SAME`, fremd mit Wert → `ECB` + Kursdatum (`TRAVEL_CURRENCY_RULES.md` § 6); Rückweg `noop` | Schema + Daten |
 
 Verwandt: `connections/0009_trip_expense_booking` (03.12.2026, Ausgabe ↔ Finanzen-Buchung, E11) und
 `core/0024_web_push` (Push-Abos, E9).

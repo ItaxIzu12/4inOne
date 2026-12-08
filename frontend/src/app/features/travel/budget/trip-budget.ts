@@ -1,11 +1,16 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { TripSplit } from './trip-split';
 import { TripExpenseFinanceCard } from './trip-expense-finance';
 import { CurrencyCode } from '../../../shared/ui/currency/currencies';
 import { BudgetCategory, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense } from '../data/travel-api.service';
-import { BUDGET_COLOR, BUDGET_META, budgetRows, formatMoney, percent, totalBudget, tripDays, tripValue } from '../shared/travel-logic';
-import { OpenCost, expenseSource, forecast, openCosts, perDay } from '../shared/budget-logic';
+import { BUDGET_COLOR, BUDGET_META, budgetRows, expenseValue, formatMoney, percent, totalBudget, tripDays } from '../shared/travel-logic';
+import { OpenCost, expenseSource, forecast, openCosts, perDay, rateLabel, refundTotal, refundedOf } from '../shared/budget-logic';
+import { savingsProgress } from '../shared/overview-logic';
+import { ConnectionsApi, TripSavingsGoal } from '../../../shared/features/connections/connections-api.service';
+import { ProgressMeter } from '../../../shared/ui/data/progress-meter';
 import { FxService } from '../../../core/fx/fx.service';
 import { HomeCurrency } from '../../../core/fx/home-currency';
 
@@ -18,7 +23,7 @@ const OPEN_SHOWN = 5;
  * Ohne Gesamtbudget nie „0 € Budget / 100 % verbraucht“, sondern nur „Bisher ausgegeben“. */
 @Component({
   selector: 'app-trip-budget',
-  imports: [AppIcon, TripSplit, TripExpenseFinanceCard],
+  imports: [AppIcon, TripSplit, TripExpenseFinanceCard, ProgressMeter],
   templateUrl: './trip-budget.html',
   styleUrls: ['../shared/trip-common.scss', './trip-budget.scss'],
 })
@@ -49,7 +54,17 @@ export class TripBudget {
   readonly total = computed(() => totalBudget(this.trip(), this.planned()));
   private readonly fx = inject(FxService);
   /** In Reisewährung — jede Ausgabe mit ihrem gespeicherten Wert in Reisewährung, nie roh addiert. */
-  readonly spent = computed(() => this.expenses().reduce((s, e) => s + tripValue(e, this.trip().currency), 0));
+  // Erstattungen zählen negativ (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md § 3)
+  readonly spent = computed(() => this.expenses().reduce((s, e) => s + expenseValue(e, this.trip().currency), 0));
+  readonly refunds = computed(() => refundTotal(this.expenses(), this.trip().currency));
+  /** Titel der Ausgaben, damit eine Erstattung sagen kann, wozu sie gehört. */
+  private readonly titles = computed(() => new Map(this.expenses().map((e) => [e.id, e.title])));
+  /** Sparfortschritt (07.12.2026): nur die EIGENEN, mit der Reise verknüpften Sparziele aus Finanzen – gelesen, nie
+   * mit dem Reisebudget verrechnet (Finanzen bleibt die Quelle; TRAVEL_FINANCE_INTEGRATION.md § 4). */
+  private readonly connections = inject(ConnectionsApi);
+  private readonly destroy = inject(DestroyRef);
+  readonly savings = signal<TripSavingsGoal[]>([]);
+  readonly saving = computed(() => savingsProgress(this.savings()));
   /** Ausgaben in anderer Währung, für die beim Speichern kein Kurs verfügbar war — nicht in „Ausgegeben“ enthalten. */
   readonly unconverted = computed(() => this.expenses().filter((e) => e.amount_trip == null && e.currency && e.currency !== this.trip().currency).length);
   readonly showHome = computed(() => this.trip().currency !== this.home());
@@ -101,6 +116,31 @@ export class TripBudget {
 
   constructor() {
     this.fx.ensureLoaded();
+    effect(() => {
+      const id = this.trip().id;
+      untracked(() =>
+        this.connections
+          .tripSavings(id)
+          .pipe(catchError(() => of([] as TripSavingsGoal[])), takeUntilDestroyed(this.destroy))
+          .subscribe((rows) => this.savings.set(rows)),
+      );
+    });
+  }
+
+  /** Zeile einer Ausgabe: Erstattung mit Minus, Kursquelle bei fremder Währung, erstatteter Anteil. */
+  isRefund(e: TripExpense): boolean {
+    return e.kind === 'REFUND';
+  }
+  refundNote(e: TripExpense): string {
+    if (this.isRefund(e)) {
+      const of = e.refund_of != null ? this.titles().get(e.refund_of) : undefined;
+      return of ? `Erstattung zu „${of}“` : 'Erstattung';
+    }
+    const refunded = refundedOf(e.id, this.expenses());
+    return refunded > 0 ? `davon ${formatMoney(refunded, e.currency || this.trip().currency)} erstattet` : '';
+  }
+  rate(e: TripExpense): string {
+    return rateLabel(e, (iso) => this.shortDate(iso));
   }
 
   /** Offener Betrag in Reisewährung; gleiche Währung genau, sonst Richtkurs, ohne Kurs null. */
@@ -117,6 +157,10 @@ export class TripBudget {
     const value = this.toTrip(item.amount, item.currency);
     return value == null ? 'Umrechnung unbekannt' : '≈ ' + formatMoney(Math.round(value), this.trip().currency, true);
   }
+  /** Sparziele führt Finanzen in Euro (wie die Übersicht). */
+  formatEur(value: number): string {
+    return formatMoney(value, 'EUR', true);
+  }
   money(value: number | string, compact = true): string {
     return formatMoney(value, this.trip().currency, compact);
   }
@@ -129,7 +173,8 @@ export class TripBudget {
   }
   /** Ausgabe: Originalbetrag in Originalwährung. */
   original(e: TripExpense): string {
-    return formatMoney(e.amount, e.currency || this.trip().currency);
+    const value = formatMoney(e.amount, e.currency || this.trip().currency);
+    return this.isRefund(e) ? `+ ${value}` : value; // wie Finanzen: Erstattung = Geld zurück
   }
   /** Ausgabe: der beim Speichern festgehaltene Vergleichswert — historisch, springt nicht mit späteren Kursen. */
   homeValue(e: TripExpense): string {

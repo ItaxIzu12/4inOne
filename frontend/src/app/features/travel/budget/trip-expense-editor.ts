@@ -11,9 +11,20 @@ import { CURRENCY_OPTIONS } from '../../../shared/ui/currency/currencies';
 import { FxHint } from '../../../shared/ui/currency/fx-hint';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
 import { HomeCurrency } from '../../../core/fx/home-currency';
-import { BudgetCategory, ReisenApi, Trip, TripExpense } from '../data/travel-api.service';
-import { BUDGET_COLOR, BUDGET_META, BUDGET_ORDER, localDay, parseBudgetAmount } from '../shared/travel-logic';
-import { OpenCost } from '../shared/budget-logic';
+import { BudgetCategory, ExpenseKind, ReisenApi, Trip, TripExpense } from '../data/travel-api.service';
+import { BUDGET_COLOR, BUDGET_META, BUDGET_ORDER, formatMoney, localDay, parseBudgetAmount } from '../shared/travel-logic';
+import { OpenCost, refundable } from '../shared/budget-logic';
+import { Segmented, SegmentOption } from '../../../shared/ui/data/segmented';
+
+/** Eigener Kurs aus dem Feld: „0,0062“ oder „0.0062“, bis zu zehn Nachkommastellen, keine Tausenderpunkte.
+ * Leer → undefined (EZB), ungültig oder ≤ 0 → null. */
+export function parseRate(raw: string): number | undefined | null {
+  const text = raw.trim().replace(',', '.');
+  if (!text) return undefined;
+  if (!/^\d+(\.\d{1,10})?$/.test(text)) return null;
+  const value = Number(text);
+  return value > 0 ? value : null;
+}
 
 /** Was der Dialog öffnet: neue Ausgabe (optional aus einer Buchung/einem Programmpunkt) oder eine bestehende. */
 export type ExpenseEditorRequest = { expense: TripExpense; source?: undefined } | { expense?: undefined; source?: OpenCost };
@@ -26,7 +37,7 @@ export type ExpenseEditorRequest = { expense: TripExpense; source?: undefined } 
  */
 @Component({
   selector: 'app-trip-expense-editor',
-  imports: [ReactiveFormsModule, ModalForm, Field, AppIcon, AppDatePicker, AppSelect, FxHint, AmountInput],
+  imports: [ReactiveFormsModule, ModalForm, Field, AppIcon, AppDatePicker, AppSelect, FxHint, AmountInput, Segmented],
   templateUrl: './trip-expense-editor.html',
   styleUrls: ['../trip-dialogs.scss', '../shared/trip-editor-fields.scss'],
 })
@@ -38,6 +49,8 @@ export class TripExpenseEditor {
   private readonly submission = new SubmissionKey();
 
   readonly trip = input.required<Trip>();
+  /** Ausgaben der Reise – für „Erstattung zu …“ (07.12.2026). */
+  readonly expenses = input<TripExpense[]>([]);
   /** null = geschlossen */
   readonly request = input<ExpenseEditorRequest | null>(null);
   readonly saved = output<TripExpense>();
@@ -63,7 +76,37 @@ export class TripExpenseEditor {
     note: ['', Validators.maxLength(240)],
     /** Wer schuldet wem (15.11.2026): Nutzer-ID als Text, leer = nicht angegeben */
     paid_by: [''],
+    // Budget & Finanzen (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md): Art, Bezug einer Erstattung, eigener Kurs
+    kind: ['EXPENSE' as ExpenseKind],
+    refund_of: [''],
+    manual_rate: [''],
   });
+  readonly kindOptions: SegmentOption<ExpenseKind>[] = [
+    { value: 'EXPENSE', label: 'Ausgabe' },
+    { value: 'REFUND', label: 'Erstattung' },
+  ];
+  readonly rateError = signal('');
+  readonly isRefund = computed(() => this.value().kind === 'REFUND');
+  /** Art wählbar nur bei neuen Einträgen ohne Quelle – eine Ausgabe mit Erstattungen bleibt Ausgabe (Backend prüft). */
+  readonly kindChoosable = computed(() => !this.editId() && !this.source());
+  /** Die Ausgabe, auf die sich die Erstattung bezieht (dann gelten deren Währung und Kategorie). */
+  readonly refundTarget = computed(() => {
+    const id = Number(this.value().refund_of);
+    return this.isRefund() && id ? (this.expenses().find((e) => e.id === id) ?? null) : null;
+  });
+  readonly refundOptions = computed<SelectOption[]>(() => {
+    const current = this.request()?.expense?.refund_of ?? null;
+    const own = this.editId();
+    return [
+      { value: '', label: 'Ohne Bezug (z. B. Kaution zurück)' },
+      ...this.expenses()
+        .filter((e) => e.kind !== 'REFUND' && e.id !== own && (refundable(e, this.expenses()) > 0 || e.id === current))
+        .map((e) => ({ value: String(e.id), label: `${e.title} · ${formatMoney(e.amount, e.currency)}` })),
+    ];
+  });
+  /** Eigener Kurs nur bei fremder Währung (docs/travel/TRAVEL_CURRENCY_RULES.md § 4). */
+  readonly foreign = computed(() => !!this.value().currency && this.value().currency !== this.trip().currency);
+  readonly rateHint = computed(() => `1 ${this.value().currency} = … ${this.trip().currency}. Leer = EZB-Referenzkurs.`);
   readonly value = signal(this.form.getRawValue());
   readonly amountValue = computed(() => parseBudgetAmount(this.value().amount) || null);
   /** „Für wen“: ausgewählte Mitreisende; alle ausgewählt wird als „alle“ gespeichert (shared_with leer). */
@@ -78,6 +121,18 @@ export class TripExpenseEditor {
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
       this.value.set(this.form.getRawValue());
       this.amountError.set('');
+      this.rateError.set('');
+      // Erstattung zu einer Ausgabe: deren Währung und Kategorie (das Backend setzt sie ohnehin so)
+      const target = this.refundTarget();
+      if (target && (this.form.controls.currency.value !== target.currency || this.form.controls.category.value !== target.category)) {
+        this.form.patchValue({ currency: target.currency, category: target.category });
+      }
+      // Währung dann gesperrt – über das Control statt [disabled] im Template (Reactive-Forms-Regel)
+      const currency = this.form.controls.currency;
+      if (!!target === currency.enabled) {
+        if (target) currency.disable({ emitEvent: false });
+        else currency.enable({ emitEvent: false });
+      }
     });
     effect(() => {
       const req = this.request();
@@ -98,7 +153,11 @@ export class TripExpenseEditor {
       note: item?.note ?? '',
       // Neue Ausgabe: „Ich“ habe bezahlt; ältere Ausgaben ohne Angabe bleiben offen, bis jemand sie zuordnet.
       paid_by: item ? (item.paid_by ? String(item.paid_by) : '') : String(trip.participants.find((p) => p.is_self)?.user ?? ''),
+      kind: item?.kind ?? 'EXPENSE',
+      refund_of: item?.refund_of ? String(item.refund_of) : '',
+      manual_rate: item?.trip_rate_source === 'MANUAL' && item.rate_to_trip ? String(Number(item.rate_to_trip)).replace('.', ',') : '',
     });
+    this.rateError.set('');
     // „Als Ausgabe übernehmen“: Titel, Betrag, Währung, Kategorie aus der Quelle; Datum = heute (bezahlt wird meist
     // beim Buchen, nicht am Reisetag) – alles änderbar.
     if (req.source) {
@@ -137,7 +196,9 @@ export class TripExpenseEditor {
     if (amount === null || amount <= 0) {
       this.amountError.set(v.amount.trim() ? 'Bitte gib einen Betrag größer als 0 ein, z. B. 45,50.' : 'Bitte gib einen Betrag ein.');
     }
-    if (!v.title.trim() || amount === null || amount <= 0 || !v.date || v.note.length > 240) return;
+    const rate = this.foreign() ? parseRate(v.manual_rate) : undefined;
+    if (rate === null) this.rateError.set('Bitte gib einen Kurs größer als 0 ein, z. B. 0,0062.');
+    if (!v.title.trim() || amount === null || amount <= 0 || !v.date || v.note.length > 240 || rate === null) return;
     this.saving.set(true);
     this.error.set('');
     const id = this.editId();
@@ -150,8 +211,12 @@ export class TripExpenseEditor {
       date: v.date,
       category: v.category as BudgetCategory,
       note: v.note.trim(),
-      ...(this.sharedTrip() ? this.splitFields(v.paid_by) : {}),
+      // Neue Erstattung zu einer Ausgabe: Zahler und Personen übernimmt das Backend von der Ausgabe
+      ...(this.sharedTrip() && !(this.refundTarget() && !id) ? this.splitFields(v.paid_by) : {}),
       ...(!id && source ? { [source.source]: source.id } : {}),
+      kind: v.kind,
+      refund_of: v.kind === 'REFUND' && v.refund_of ? Number(v.refund_of) : null,
+      ...this.rateField(rate),
     };
     this.api
       .saveExpense(data, id, id ? undefined : this.submission.for(data))
@@ -162,13 +227,28 @@ export class TripExpenseEditor {
           if (!id) this.submission.reset();
           this.saved.emit(saved);
         },
-        error: (err: { error?: { booking?: string[]; event?: string[] } }) => {
+        error: (err: { error?: Record<string, string[] | undefined> }) => {
           this.saving.set(false);
-          // Quelle schon erfasst, storniert oder nicht mehr sichtbar: Meldung des Servers in Worten
-          const sourceError = err?.error?.booking?.[0] ?? err?.error?.event?.[0];
-          this.error.set(sourceError ?? (id ? 'Die Ausgabe konnte nicht gespeichert werden.' : 'Die Ausgabe konnte nicht hinzugefügt werden.'));
+          // Meldungen des Servers in Worten: Quelle schon erfasst/storniert, Erstattung über dem Bezahlten, Kurs …
+          const e = err?.error ?? {};
+          if (e['amount']?.[0]) this.amountError.set(e['amount'][0]);
+          if (e['manual_rate']?.[0]) this.rateError.set(e['manual_rate'][0]);
+          const message = e['booking']?.[0] ?? e['event']?.[0] ?? e['refund_of']?.[0] ?? e['currency']?.[0] ?? e['kind']?.[0];
+          if (!e['amount'] && !e['manual_rate']) {
+            this.error.set(message ?? (id ? 'Die Ausgabe konnte nicht gespeichert werden.' : 'Die Ausgabe konnte nicht hinzugefügt werden.'));
+          }
         },
       });
+  }
+
+  categoryLabel(category: BudgetCategory): string {
+    return BUDGET_META[category].label;
+  }
+
+  /** Eigener Kurs: gesetzt senden; geleert bei einem bisher eigenen Kurs → null (wieder EZB); sonst nichts senden. */
+  private rateField(rate: number | null | undefined): Pick<TripExpense, 'manual_rate'> | object {
+    if (rate) return { manual_rate: String(rate) };
+    return this.request()?.expense?.trip_rate_source === 'MANUAL' ? { manual_rate: null } : {};
   }
 
   private splitFields(paidBy: string): Pick<TripExpense, 'paid_by' | 'shared_with'> {

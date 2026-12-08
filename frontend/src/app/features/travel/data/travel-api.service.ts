@@ -210,6 +210,8 @@ export interface TripBooking {
   free_cancellation_until: string | null;
   cost_amount: string | null;
   cost_currency: CurrencyCode | '';
+  /** Stornokosten (07.12.2026): zählen bei Status „Storniert“ als offene Kosten, Währung wie die Kosten. */
+  cancellation_fee?: string | null;
   note: string;
   visibility: 'TRIP' | 'PRIVATE';
   /** Ich habe sie eingetragen (nur ich sehe die ganze Nummer, nur ich ändere Nummer und Sichtbarkeit). */
@@ -409,9 +411,22 @@ export interface TripExpense {
    * Ausgabe. `booking` ist null, wenn es die „Nur ich“-Buchung einer anderen Person ist. */
   booking?: number | null;
   event?: number | null;
+  /** Budget & Finanzen (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md): Ausgabe oder Erstattung (zählt negativ). */
+  kind?: ExpenseKind;
+  /** Erstattung zu dieser Ausgabe (dann deren Währung und Kategorie). */
+  refund_of?: number | null;
+  /** Summe der Erstattungen zu dieser Ausgabe in ihrer Währung; null bei Erstattungen. */
+  refunded?: string | null;
+  /** Kursquelle des Werts in Reisewährung (docs/travel/TRAVEL_CURRENCY_RULES.md) und Kursdatum. */
+  trip_rate_source?: RateSource;
+  trip_rate_date?: string | null;
+  /** Nur schreiben: eigener Kurs „1 Ausgabenwährung = x Reisewährung“; null nimmt ihn zurück. */
+  manual_rate?: string | null;
   created_at?: string;
   updated_at?: string;
 }
+export type ExpenseKind = 'EXPENSE' | 'REFUND';
+export type RateSource = '' | 'SAME' | 'ECB' | 'MANUAL';
 /** Ausgleichszahlung „als beglichen markiert“ – nur ein Vermerk, Lumiknot bewegt nie Geld. */
 export interface TripSettlement {
   id: number;
@@ -433,7 +448,7 @@ export interface TripBalances {
   /** Ausgaben ohne Zahler oder ohne Kurs in die Reisewährung – zählen nicht mit */
   unassigned: number;
 }
-export type BudgetCategory = 'TRANSPORT' | 'UNTERKUNFT' | 'ESSEN' | 'AKTIVITAETEN' | 'SHOPPING' | 'SONSTIGES' | 'RESERVE';
+export type BudgetCategory = 'FLUEGE' | 'TRANSPORT' | 'UNTERKUNFT' | 'ESSEN' | 'AKTIVITAETEN' | 'VERSICHERUNG' | 'SHOPPING' | 'SONSTIGES' | 'RESERVE';
 /** Geplanter Betrag je Kategorie; die Ausgaben tragen dieselbe Kategorie (geplant vs. ausgegeben). */
 export interface TripBudgetCategory {
   id: number;

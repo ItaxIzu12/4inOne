@@ -61,7 +61,7 @@ def _subquery_count(model, **filters):
 def annotate_trip_counts(queryset):
     """Alle Kennzahlen der Reisekarten in EINER Abfrage (Subqueries statt Joins, damit sich die Zählungen nicht
     gegenseitig vervielfachen) plus Teilnehmer vorab — kein N+1 bei vielen Reisen."""
-    spent = TripExpense.objects.filter(trip=OuterRef('pk')).order_by().values('trip').annotate(s=Sum('amount_trip')).values('s')
+    spent = TripExpense.objects.filter(trip=OuterRef('pk')).order_by().values('trip').annotate(s=Sum(TripExpense.signed_trip_amount())).values('s')
     # Früheste Fälligkeit offener Aufgaben – die Übersicht entscheidet mit dem eigenen „heute“ über überfällig/bald
     next_due = TripTask.objects.filter(trip=OuterRef('pk'), status=TripTask.Status.OPEN, due_date__isnull=False).order_by('due_date').values('due_date')[:1]
     return queryset.annotate(
@@ -465,7 +465,7 @@ class TripSettlementViewSet(TripScopedViewSet):
 
 class TripExpenseViewSet(TripScopedViewSet):
     # Zahler und „für wen“ gleich mitladen – sonst je Ausgabe eigene Abfragen
-    queryset = TripExpense.objects.select_related('paid_by', 'booking').prefetch_related('shared_with')
+    queryset = TripExpense.objects.select_related('paid_by', 'booking').prefetch_related('shared_with', 'refunds')
     serializer_class = TripExpenseSerializer
     ordering_fields = ['date', 'amount', 'category', 'created_at', 'updated_at', 'id']
 

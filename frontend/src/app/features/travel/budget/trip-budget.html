@@ -50,6 +50,9 @@
         </ul>
       }
       <p class="muted calc">{{ money(total()) }} − {{ money(spent()) }} ausgegeben = {{ left() < 0 ? '−' : '' }}{{ money(left() < 0 ? -left() : left()) }}</p>
+      @if (refunds()) {
+        <p class="muted calc" data-testid="budget-refunds">Ausgegeben nach Erstattungen: {{ money(refunds()) }} zurückbekommen.</p>
+      }
       @if (open().length) {
         <!-- Prognose (Reisebudget 05.12.2026): Gebuchtes, das noch keine Ausgabe ist, zählt hier mit – nur hier -->
         <p class="outlook" data-testid="budget-outlook">
@@ -68,6 +71,9 @@
           @if (approx(spent()); as a) { <dd class="approx num">{{ a }}</dd> }
         </div>
       </dl>
+      @if (refunds()) {
+        <p class="muted calc" data-testid="budget-refunds">Ausgegeben nach Erstattungen: {{ money(refunds()) }} zurückbekommen.</p>
+      }
       @if (open().length) {
         <p class="outlook" data-testid="budget-outlook"><span>Mit Gebuchtem <b class="num">{{ money(outlook().total) }}</b></span></p>
       }
@@ -166,13 +172,14 @@
                 <span class="exp__icon" [style.--c]="color[e.category || 'SONSTIGES']" aria-hidden="true"><app-icon [name]="m.icon" /></span>
                 <span class="exp__title">
                   <b>{{ e.title }}</b>
-                  <small>{{ m.label }}@if (source(e); as src) { · {{ src }} }@if (shared() && e.paid_by_name) { · {{ e.paid_by_name }} hat bezahlt }@if (e.note) { · {{ e.note }} }</small>
+                  <small>{{ m.label }}@if (refundNote(e); as r) { · {{ r }} }@if (source(e); as src) { · {{ src }} }@if (shared() && e.paid_by_name) { · {{ e.paid_by_name }} {{ isRefund(e) ? 'hat erhalten' : 'hat bezahlt' }} }@if (e.note) { · {{ e.note }} }</small>
                 </span>
-                <span class="exp__amount num">
+                <span class="exp__amount num" [class.is-refund]="isRefund(e)">
                   {{ original(e) }}
                   @if (homeValue(e); as h) { <small>{{ h }}</small> }
+                  @if (rate(e); as r) { <small class="exp__rate">{{ r }}</small> }
                 </span>
-                <span class="sr-only">, bezahlt am {{ shortDate(e.date) }}@if (canEdit()) { – bearbeiten}</span>
+                <span class="sr-only">, {{ isRefund(e) ? 'erhalten' : 'bezahlt' }} am {{ shortDate(e.date) }}@if (canEdit()) { – bearbeiten}</span>
               </button>
             </li>
           }
@@ -183,6 +190,18 @@
       }
     } @else {
       <p class="muted">Noch keine Ausgaben erfasst.</p>
+    }
+  </section>
+
+  <!-- Sparfortschritt (07.12.2026): eigene, mit der Reise verknüpfte Sparziele aus Finanzen – nur gelesen, getrennt vom Budget -->
+  <section class="card" aria-labelledby="tb-savings" data-testid="budget-savings">
+    <h2 id="tb-savings" class="card-title"><app-icon name="piggy" aria-hidden="true" />Sparen für diese Reise</h2>
+    @if (saving(); as sv) {
+      <p class="savings__line"><b class="num">{{ formatEur(sv.current) }}</b> <span class="muted">von {{ formatEur(sv.target) }} · {{ sv.pct }} %</span></p>
+      <app-progress-meter label="Gespart" [value]="sv.current" [max]="sv.target" [showPercent]="false" [valueText]="sv.pct + ' % von ' + formatEur(sv.target) + ' gespart'" />
+      <p class="muted calc">Aus {{ savings().length === 1 ? 'deinem Sparziel „' + savings()[0].title + '“' : 'deinen ' + savings().length + ' verknüpften Sparzielen' }} in Finanzen. Gespartes ist noch nicht ausgegeben und zählt nicht zum Reisebudget.</p>
+    } @else {
+      <p class="muted">Kein Sparziel verknüpft. Unter „Gehört zu dieser Reise“ kannst du eines aus Finanzen verbinden – nur du siehst es.</p>
     }
   </section>
 
