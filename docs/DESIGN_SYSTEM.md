@@ -97,7 +97,7 @@ Abstand — nie nur über Farbe.
   schnitt das Panel ab und nichts ließ sich scrollen), das Schließen-Kreuz bleibt stehen; `flush`-Dialoge (Formulare,
   „Kalender teilen“) bringen eigenen Innenabstand und eigenen Scrollbereich mit.
 - Anhänge (31.10.2026): gemeinsamer Baustein `shared/features/attachments/attachment-field.*` (`app-attachment-field`, Eingaben
-  `attachments`, `load`, `privacy`; `commit(upload, remove)`, `reset()`; Farbe über `--att-accent/--att-soft/--att-on`,
+  `attachments`, `load`, `privacy`; `commit(upload, remove)`, `reset()`; Farbe über `--att-accent/--att-soft/--att-fill/--att-on` (gefüllte Flächen wie das Badge „neu“ auf `--att-fill`, seit 08.12.2026 — der Accent ist im Dunkelmodus hell und nur Schriftfarbe),
   Standard Organisation, Haushalt `.att-household`), `shared/features/attachments/file-thumb.ts` (lädt private Bilder als Blob, Objekt-URL; CSP `img-src blob:` in
   `deploy/nginx/snippets/4inone-security-headers.conf`). Backend: `PersonalFile.note`, Upload `files/` mit `note=<id>`,
   nur JPG/PNG/WebP/PDF, max. 10 je Notiz; Fotos werden mit Pillow ohne EXIF neu gespeichert (`files.clean_image`).

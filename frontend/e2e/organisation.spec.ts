@@ -371,7 +371,10 @@ test('week view: an empty day opens "Termin hinzufügen" directly, the free colu
   // Die Demo-Termine hängen am heutigen Datum; ist jeder Tag dieser Woche belegt, in den nächsten Wochen suchen.
   for (let week = 0; week < 4 && empty < 0; week++) {
     if (week) {
+      // Erst zählen, wenn die neue Woche dasteht: 7 Spalten gibt es auch schon in der alten Woche
+      const before = await page.locator('#cal-title').textContent();
       await page.getByRole('button', { name: 'Nächste Woche' }).click();
+      await expect(page.locator('#cal-title')).not.toHaveText(before ?? '');
       await expect(cols).toHaveCount(7);
     }
     for (let i = 0; i < 7; i++) if (!(await cols.nth(i).locator('.week__ev').count())) { empty = i; break; }

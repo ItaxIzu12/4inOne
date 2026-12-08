@@ -1,9 +1,11 @@
 // Fotos & PDF in Dialogen (Notiz, Gerät, Vertrag; 31.10.2026): Kacheln 96 px, Auswahl als gestrichelte Schaltfläche,
-// Hinweis mit Schloss. Bereichsfarbe über --att-accent/--att-soft/--att-on (Standard Organisation; der Haushalt setzt
+// Hinweis mit Schloss. Bereichsfarbe über --att-accent/--att-soft/--att-fill/--att-on (Standard Organisation; der Haushalt setzt
 // seine eigene Farbe, siehe haushalt/home-tab.scss).
 :host {
   --att-accent: var(--organization-accent);
   --att-soft: var(--organization-soft);
+  // Gefüllte Flächen (Badge „neu“) auf --*-fill: der Accent ist im Dunkelmodus hell und taugt nur als Schriftfarbe
+  --att-fill: var(--organization-fill);
   --att-on: var(--organization-on);
 }
 .na {
@@ -136,7 +138,7 @@
   left: 6px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--att-accent);
+  background: var(--att-fill);
   color: var(--att-on);
   font-size: var(--fs-meta);
   font-weight: 700;
