@@ -1,0 +1,32 @@
+<!-- Meine Reisen: Duplizieren (docs/travel/TRAVEL_MY_TRIPS.md § 2) – neue Reise nach Vorlage, nie Buchungen,
+     Ausgaben, Dokumente, Mitreisende oder Titelbild -->
+<app-modal-form
+  icon="repeat"
+  [formGroup]="form"
+  [title]="'Reise duplizieren'"
+  [open]="!!source()"
+  [saving]="saving()"
+  [error]="error()"
+  submitLabel="Kopie anlegen"
+  (submitted)="save()"
+  (closed)="closed.emit()"
+>
+  @if (source(); as src) {
+    <p class="muted">Neue Reise mit derselben Dauer wie „{{ src.title }}“ ({{ durationText(src) }}). Termine im Ablauf und
+      Fälligkeiten wandern mit dem neuen Startdatum mit.</p>
+    <app-field label="Name der neuen Reise">
+      <input id="duplicate-title" formControlName="title" maxlength="120" />
+    </app-field>
+    <app-field label="Erster Tag" [error]="dateError()">
+      <app-date-picker mode="date" formControlName="start_date" [min]="today()" />
+    </app-field>
+    <fieldset class="duplicate-options">
+      <legend>Übernehmen</legend>
+      <label class="check-row"><input type="checkbox" formControlName="packing" /><span>Packliste<small>alles wieder ungepackt</small></span></label>
+      <label class="check-row"><input type="checkbox" formControlName="tasks" /><span>Aufgaben<small>wieder offen, ohne Zuständige</small></span></label>
+      <label class="check-row"><input type="checkbox" formControlName="events" /><span>Ablauf<small>Programmpunkte, mit dem Datum verschoben</small></span></label>
+      <label class="check-row"><input type="checkbox" formControlName="budget" /><span>Budget<small>Gesamtbudget und Kategorien</small></span></label>
+    </fieldset>
+    <p class="muted small">Nicht übernommen werden Buchungen, Ausgaben, Ausgleiche, Dokumente, Bordkarten, Mitreisende und das Titelbild – sie gehören zu genau dieser einen Reise.</p>
+  }
+</app-modal-form>

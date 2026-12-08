@@ -84,7 +84,7 @@ Nutzer und Tests im selben Schritt.
 
 ```
 Seiten      home/ · list/ · discover/ · flights/ · library/          (fünf Unterbereiche, Routen in TRAVEL_SUBPAGES)
-Reise       travel.ts (Reise-Detail: Laden, Reiter, Dialoge) → overview/ itinerary/ bookings/ planning/ packing/
+Reise       travel.ts (Reise-Detail: Laden, Reiter; Dialoge in shared/trip-editor/, list/, je Reiter) → overview/ itinerary/ bookings/ planning/ packing/
             budget/ documents/
 Bausteine   shared/<baustein>/ (booking-editor, boarding, document-editor, document-list, flight-card, offline)
 Logik       shared/*-logic.ts, trip-lifecycle.ts, trip-time.ts, trip-options.ts (reine Funktionen und Typen, z. B. TripTab, ohne Angular)

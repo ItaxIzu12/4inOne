@@ -1,0 +1,43 @@
+// Grundregeln der Seite (dieselben Werte wie travel.scss) für die aus travel.html gelösten Dialoge Reise, Duplizieren und
+// Löschen (O3 Teil 2, 08.12.2026): Komponenten-Stile erreichen den Inhalt nicht mehr, deshalb hier wiederholt.
+h3 {
+  font-size: var(--fs-subsection);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  background: var(--travel-soft);
+  color: var(--text-link-hover);
+}
+.secondary app-icon {
+  width: 20px;
+  height: 20px;
+}
