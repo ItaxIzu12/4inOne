@@ -2131,3 +2131,14 @@ Betragsfelder: `AmountInput` (Formatieren beim Verlassen, „250000“ → „25
 `input[inputmode="decimal"]` an und wirkt nur, wenn die Komponente die Direktive importiert – jede neue Dialog-Komponente
 mit Betragsfeld nimmt sie in `imports` auf (Unit-Test in `travel.spec.ts` prüft das für die Reisen-Dialoge).
 
+**Teil 2 (08.12.2026), ebenfalls ohne sichtbare Änderung:** Reise anlegen/bearbeiten `shared/trip-editor/`
+(`app-trip-editor`: Live-Bordkarte, vier Schritte, weitere Orte, Titelbild, Überschneidung, Verbindungen),
+Duplizieren `list/trip-duplicate-editor` und Löschen `list/trip-delete-dialog`. Die Regeln, die nur der Reise-Dialog
+brauchte, sind aus `travel.scss`/`travel-late.scss` nach `shared/trip-editor/trip-editor.scss` umgezogen (`.more-toggle`,
+`.more`, `.overlap-warning .small`, Gepäck-Chips `.baggage-*`, `.field-error`). Grundregeln der Seite, die alle drei
+Dialoge brauchen (`h3`, Schrift erben, `button:disabled`, Fokusring 3 px `--accent`, Knopf `.secondary`), stehen mit
+denselben Werten in `shared/trip-dialog-base.scss`. Textknöpfe `class="link"` („archivieren“ in der Lösch-Rückfrage,
+„Titelbild entfernen“) hatten keine Regel und zeigten die graue Standardfläche des Browsers; seit 08.12.2026 wie im
+Dokument-Dialog: ohne Fläche und Rahmen, `--text-link`, 600, unterstrichen, `padding: 0` (im Satz bündig);
+„Titelbild entfernen“ neben „Foto wählen“ mit 44 px Zielfläche.
+

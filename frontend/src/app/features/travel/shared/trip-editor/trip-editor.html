@@ -1,0 +1,192 @@
+<!-- Reise anlegen/bearbeiten (aus travel.html gelöst, O3 Teil 2, 08.12.2026 – unverändert im Aussehen) -->
+<app-modal-form
+  icon="travel"
+  [formGroup]="form"
+  [title]="overlaps().length ? 'Zeitraum überschneidet sich' : editTripId() ? 'Reise bearbeiten' : 'Reise erstellen'"
+  [open]="!!request()"
+  [saving]="saving()"
+  [error]="overlaps().length ? '' : formError()"
+  [deleteLabel]="!overlaps().length && editTripId() ? 'Reise löschen' : ''"
+  [cancelLabel]="overlaps().length ? 'Daten prüfen' : 'Abbrechen'"
+  [discardGuard]="!overlaps().length"
+  [submitLabel]="overlaps().length ? 'Trotzdem speichern' : editTripId() ? 'Speichern' : 'Reise erstellen'"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  @if (overlaps().length) {
+    <div class="overlap-warning" role="alert">
+      @if (overlaps().length === 1) {
+        <p>Diese Reise überschneidet sich mit {{ overlapText(overlaps()[0]) }}.</p>
+      } @else {
+        <p>Diese Reise überschneidet sich mit:</p>
+        <ul>
+          @for (o of overlaps(); track o.id) {
+            <li>{{ overlapText(o) }}</li>
+          }
+        </ul>
+      }
+      <p class="small">Das kann gewollt sein – etwa bei einer Weiterreise oder einem Ausflug während einer längeren Reise.</p>
+    </div>
+  } @else {
+    <!-- Live-Bordkarte: zeigt beim Tippen, was entsteht (nur Vorschau, für Screenreader stehen dieselben Angaben in den Feldern) -->
+    @let pv = preview();
+    <div class="ticket-preview" aria-hidden="true">
+      <span class="ticket-preview__route">
+        <b [class.is-empty]="!pv.from">{{ pv.from || 'Von' }}</b>
+        <span class="ticket-preview__path"><i></i><app-icon [name]="pv.icon" /><i></i></span>
+        <b [class.is-empty]="!pv.to">{{ pv.to || 'Wohin?' }}</b>
+      </span>
+      <small>{{ pv.facts }}</small>
+    </div>
+
+    <h3 class="form-step"><span aria-hidden="true">1</span>Wohin?</h3>
+    <app-field label="Reiseziel" [error]="destinationError()">
+      <input id="trip-destination" formControlName="destination" maxlength="160" required placeholder="z. B. Berlin" autocomplete="off" />
+    </app-field>
+    <!-- Meine Reisen: weitere Orte einer Rundreise (docs/travel/TRAVEL_MY_TRIPS.md § 4) -->
+    <div class="places-field">
+      <div class="places-field__add">
+        <app-field label="Weitere Orte" [optional]="true" [hint]="places().length < maxPlaces ? 'Bei einer Rundreise: jeden Ort einzeln hinzufügen.' : 'Mehr als ' + maxPlaces + ' Orte gehen nicht.'">
+          <input #placeInput id="trip-place-input" maxlength="160" placeholder="z. B. Porto" autocomplete="off" [disabled]="places().length >= maxPlaces"
+            (keydown.enter)="$event.preventDefault(); addPlace(placeInput)" />
+        </app-field>
+        <button type="button" class="secondary" [disabled]="places().length >= maxPlaces" (click)="addPlace(placeInput)"><app-icon name="plus" aria-hidden="true" />Ort hinzufügen</button>
+      </div>
+      @if (places().length) {
+        <ul class="places-chips" aria-label="Weitere Orte">
+          @for (place of places(); track place) {
+            <li class="places-chip">{{ place }}
+              <button type="button" [attr.aria-label]="place + ' entfernen'" (click)="removePlace(place)"><app-icon name="close" aria-hidden="true" /></button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+    <app-field label="Zeitzone am Ziel" [optional]="true" hint="Uhrzeiten im Ablauf und in Buchungen gelten dann als Ortszeit.">
+      <app-select [options]="timezoneOptions" formControlName="timezone" inputId="trip-timezone" />
+    </app-field>
+    <app-field label="Name der Reise" [error]="titleError()">
+      <input id="trip-title" formControlName="title" maxlength="120" required placeholder="z. B. Berlin Wochenende" />
+    </app-field>
+    <!-- Eigenes Titelbild (optional, privat): erst für eine gespeicherte Reise; nie Stock- oder KI-Bilder. Wird sofort
+         gespeichert – deshalb zählt die Dateiwahl nicht als ungespeicherte Eingabe (keine Rückfrage beim Abbrechen). -->
+    @if (editTripId(); as coverTripId) {
+      @let editing = editRecord();
+      <div class="cover-field">
+        <span class="places-field__label" id="trip-cover-label">Titelbild <span class="muted">(optional, ein eigenes Foto)</span></span>
+        @if (editing?.has_cover) {
+          <app-trip-cover-image class="cover-field__preview" [tripId]="coverTripId" [hasCover]="true" [version]="editing?.updated_at ?? ''" />
+        }
+        <div class="cover-field__actions" role="group" aria-labelledby="trip-cover-label">
+          <label class="secondary cover-field__pick">
+            <app-icon name="image" aria-hidden="true" />{{ editing?.has_cover ? 'Anderes Foto wählen' : 'Foto wählen' }}
+            <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" [disabled]="coverSaving()"
+              (change)="pickCover($event); $event.stopPropagation()" (input)="$event.stopPropagation()" />
+          </label>
+          @if (editing?.has_cover) {
+            <button type="button" class="link" [disabled]="coverSaving()" (click)="removeCover()">Titelbild entfernen</button>
+          }
+        </div>
+        @if (coverSaving()) {
+          <p class="muted" role="status">Foto wird gespeichert …</p>
+        }
+        @if (coverError()) {
+          <p class="field-error" [appErrorNotice]="coverError()">{{ coverError() }}</p>
+        }
+        <p class="muted small">JPG, PNG oder WebP. Nur du und deine Mitreisenden sehen es; ohne Foto bleibt die Karte schlicht.</p>
+      </div>
+    }
+
+    <h3 class="form-step"><span aria-hidden="true">2</span>Wann?</h3>
+    <div class="field-row">
+      <app-field label="Erster Tag" [error]="startError()">
+        <app-date-picker mode="date" formControlName="start_date" [min]="startMin()" />
+      </app-field>
+      <app-field label="Letzter Tag" [error]="endError()">
+        <app-date-picker mode="date" formControlName="end_date" [min]="endMin()" />
+      </app-field>
+    </div>
+    @if (editTripId()) {
+      <app-field label="Status">
+        <app-select formControlName="status" [options]="statusOptions()" />
+      </app-field>
+    }
+
+    <h3 class="form-step"><span aria-hidden="true">3</span>Wie? <span class="muted">– optional</span></h3>
+    <app-field label="Abreiseort" [optional]="true" hint="z. B. Düsseldorf oder DUS">
+      <input id="trip-departure" formControlName="departure" maxlength="120" placeholder="z. B. Düsseldorf" autocomplete="off" />
+    </app-field>
+    <div class="transport-field">
+      <span class="baggage-field__label" id="trip-transport-label">Verkehrsmittel</span>
+      <div class="transport-chips" role="group" aria-labelledby="trip-transport-label">
+        @for (o of transportChips; track o.value) {
+          <button type="button" class="transport-chip" [attr.aria-pressed]="transport() === o.value" (click)="setTransport(o.value)">
+            <app-icon [name]="o.icon" aria-hidden="true" />{{ o.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Unterkunft und Stornofrist sichtbar (13.11.2026): vorher unter „Weitere Angaben“ versteckt, die Frist wurde nicht gefunden -->
+    <h3 class="form-step"><span aria-hidden="true">4</span>Unterkunft <span class="muted">– optional</span></h3>
+    <div class="field-row">
+      <app-field label="Unterkunft" [optional]="true" hint="z. B. Hotel Central">
+        <input id="trip-accommodation" formControlName="accommodation" maxlength="160" placeholder="Hotel, Pension, Ferienwohnung …" autocomplete="off" />
+      </app-field>
+      <app-field label="Lage" [optional]="true" hint="z. B. Berlin Mitte">
+        <input id="trip-accommodation-area" formControlName="accommodation_area" maxlength="120" />
+      </app-field>
+    </div>
+    <app-field
+      label="Kostenlos stornierbar bis"
+      [optional]="true"
+      [error]="cancellationError()"
+      hint="Steht in der Buchungsbestätigung. Lumiknot erinnert dich im Kalender und auf der Bordkarte."
+    >
+      <app-date-picker mode="date" formControlName="free_cancellation_until" [clearable]="true" [min]="cancellationMin()" [max]="form.controls.start_date.value" />
+    </app-field>
+
+    <button type="button" class="more-toggle" [attr.aria-expanded]="moreOpen()" aria-controls="trip-more" (click)="moreOpen.set(!moreOpen())">
+      <app-icon [name]="moreOpen() ? 'chevron-up' : 'chevron-down'" aria-hidden="true" />
+      Weitere Angaben <span class="muted">– optional</span>
+    </button>
+    @if (moreOpen()) {
+      <div id="trip-more" class="more">
+        <div class="field-row">
+          <app-field label="Transport-Notiz" [optional]="true" hint="z. B. Hin- und Rückfahrt gebucht">
+            <input id="trip-transport-note" formControlName="transport_note" maxlength="160" />
+          </app-field>
+        </div>
+        <div class="field-row">
+          <app-field label="Reiseart" [optional]="true" hint="Für passende Vorschläge">
+            <app-select formControlName="travel_type" [options]="travelTypeOptions" />
+          </app-field>
+          <app-field label="Wetter am Ziel" [optional]="true" [hint]="climateHint()">
+            <app-select formControlName="climate" [options]="climateOptions" />
+          </app-field>
+        </div>
+        <div class="baggage-field">
+          <span class="baggage-field__label" id="trip-baggage-label">Gepäck <span class="muted">(optional, mehrere möglich)</span></span>
+          <div class="baggage-chips" role="group" aria-labelledby="trip-baggage-label">
+            @for (b of baggageOptions; track b.value) {
+              <button type="button" class="baggage-chip" [attr.aria-pressed]="baggage().includes(b.value)" (click)="toggleBaggage(b.value)">
+                @if (baggage().includes(b.value)) {
+                  <app-icon name="check" aria-hidden="true" />
+                }
+                {{ b.label }}
+              </button>
+            }
+          </div>
+        </div>
+        <app-field label="Notiz" [optional]="true">
+          <textarea id="trip-notes" formControlName="notes" rows="3" maxlength="5000"></textarea>
+        </app-field>
+      </div>
+    }
+    <app-auto-links sourceType="TRIP" [sourceId]="editTripId() ?? null" [previews]="autoPreview()" [defaultOn]="['TRIP_CALENDAR', 'TRIP_ITINERARY']" sourceLabel="Die Reise" />
+    @if (editTripId()) {
+      <app-connections objectType="TRIP" [objectId]="editTripId()!" />
+    }
+  }
+</app-modal-form>

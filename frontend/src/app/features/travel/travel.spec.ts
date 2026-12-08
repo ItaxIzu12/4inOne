@@ -14,6 +14,8 @@ import { TripBudgetPlanEditor } from './budget/trip-budget-plan-editor';
 import { By } from '@angular/platform-browser';
 import { AmountInput } from '../../shared/ui/directives/amount-input';
 import { ReisenApi } from './data/travel-api.service';
+import { TripEditor } from './shared/trip-editor/trip-editor';
+import { TripDuplicateEditor } from './list/trip-duplicate-editor';
 
 type Fixture = ComponentFixture<Reisen>;
 
@@ -76,8 +78,13 @@ describe('Reisen V1 (Demo)', () => {
     ((fixture.nativeElement as HTMLElement).querySelector('app-modal-form form') as HTMLFormElement).requestSubmit();
     await settle(fixture);
   }
+  /** Reise-Dialog (seit O3 Teil 2 eigene Komponente shared/trip-editor/) */
+  function tripEditor(fixture: Fixture): TripEditor {
+    fixture.detectChanges();
+    return fixture.debugElement.query(By.directive(TripEditor)).componentInstance as TripEditor;
+  }
   function fillTrip(fixture: Fixture, values: Partial<Record<'title' | 'destination' | 'start_date' | 'end_date', string>>) {
-    fixture.componentInstance.tripForm.patchValue(values);
+    tripEditor(fixture).form.patchValue(values);
     fixture.detectChanges();
   }
 
@@ -151,22 +158,22 @@ describe('Reisen V1 (Demo)', () => {
 
   it('restricts new trip dates and validates changed ranges without locking historical edits', async () => {
     const { fixture } = await open();
-    const component = fixture.componentInstance;
-    component.openTripEditor();
-    expect(component.tripStartMin()).toBe(isoDateOffset(0));
-    expect(component.tripEndMin()).toBe(isoDateOffset(0));
-    component.tripForm.patchValue({ start_date: isoDateOffset(-1), end_date: isoDateOffset(0) });
-    component.tripTouched.set(true);
-    expect(component.startError()).toContain('nicht vor heute');
-    component.tripForm.patchValue({ start_date: isoDateOffset(3), end_date: isoDateOffset(2) });
-    expect(component.tripEndMin()).toBe(isoDateOffset(3));
-    expect(component.endError()).toContain('nicht vor dem Beginn');
-    component.tripForm.controls.end_date.setValue(isoDateOffset(3));
-    expect(component.endError()).toBe('');
-    component.editTripId.set(1);
-    component.tripForm.patchValue({ start_date: isoDateOffset(-3), end_date: isoDateOffset(-2) });
-    expect(component.tripStartMin()).toBe('');
-    expect(component.startError()).toBe('');
+    fixture.componentInstance.openTripEditor();
+    const editor = tripEditor(fixture);
+    expect(editor.startMin()).toBe(isoDateOffset(0));
+    expect(editor.endMin()).toBe(isoDateOffset(0));
+    editor.form.patchValue({ start_date: isoDateOffset(-1), end_date: isoDateOffset(0) });
+    editor.touched.set(true);
+    expect(editor.startError()).toContain('nicht vor heute');
+    editor.form.patchValue({ start_date: isoDateOffset(3), end_date: isoDateOffset(2) });
+    expect(editor.endMin()).toBe(isoDateOffset(3));
+    expect(editor.endError()).toContain('nicht vor dem Beginn');
+    editor.form.controls.end_date.setValue(isoDateOffset(3));
+    expect(editor.endError()).toBe('');
+    editor.editTripId.set(1);
+    editor.form.patchValue({ start_date: isoDateOffset(-3), end_date: isoDateOffset(-2) });
+    expect(editor.startMin()).toBe('');
+    expect(editor.startError()).toBe('');
   });
 
   // ---------- Reise öffnen ----------
@@ -249,7 +256,7 @@ describe('Reisen V1 (Demo)', () => {
     expect(errors.join(' ')).toContain('Bitte gib der Reise einen Namen.');
     expect(errors.join(' ')).toContain('Bitte gib ein Reiseziel an.');
     expect(errors.join(' ')).toContain('Bitte wähle den ersten Reisetag.');
-    expect(fixture.componentInstance.tripEditor()).toBe(true);
+    expect(fixture.componentInstance.tripRequest()).not.toBeNull();
   });
 
   it('rejects an end before the start, and saves nothing', async () => {
@@ -301,7 +308,7 @@ describe('Reisen V1 (Demo)', () => {
     const { fixture, root } = await open('/?trip=2');
     button(root, 'Reise bearbeiten').click();
     await settle(fixture);
-    fixture.componentInstance.tripForm.patchValue({ status: 'CANCELLED' });
+    tripEditor(fixture).form.patchValue({ status: 'CANCELLED' });
     await submitModal(fixture);
     expect(fixture.componentInstance.trips().find((t) => t.id === 2)?.status).toBe('CANCELLED');
     fixture.componentInstance.backToList();
@@ -522,17 +529,67 @@ describe('Reisen V1 (Demo)', () => {
     const { fixture } = await open('/?trip=1');
     const c = fixture.componentInstance;
     c.openTripEditor();
-    c.tripForm.patchValue({ title: 'Wien', destination: 'Wien', start_date: isoDateOffset(30), end_date: isoDateOffset(32), free_cancellation_until: isoDateOffset(-1) });
-    expect(c.cancellationMin()).toBe(isoDateOffset(0));
-    expect(c.cancellationError()).toBe('Die Frist darf nicht vor heute liegen.');
-    c.tripForm.patchValue({ free_cancellation_until: isoDateOffset(0) });
-    expect(c.cancellationError()).toBe('');
+    const editor = tripEditor(fixture);
+    editor.form.patchValue({ title: 'Wien', destination: 'Wien', start_date: isoDateOffset(30), end_date: isoDateOffset(32), free_cancellation_until: isoDateOffset(-1) });
+    expect(editor.cancellationMin()).toBe(isoDateOffset(0));
+    expect(editor.cancellationError()).toBe('Die Frist darf nicht vor heute liegen.');
+    editor.form.patchValue({ free_cancellation_until: isoDateOffset(0) });
+    expect(editor.cancellationError()).toBe('');
 
     // bestehende Reise mit inzwischen abgelaufener Frist: unverändert ok, ein anderer vergangener Tag nicht
     const expired = { ...c.trips().find((t) => t.id === 1)!, free_cancellation_until: isoDateOffset(-2) };
     c.openTripEditor(expired);
-    expect(c.cancellationError()).toBe('');
-    c.tripForm.patchValue({ free_cancellation_until: isoDateOffset(-3) });
-    expect(c.cancellationError()).toBe('Die Frist darf nicht vor heute liegen.');
+    fixture.detectChanges();
+    expect(editor.cancellationError()).toBe('');
+    editor.form.patchValue({ free_cancellation_until: isoDateOffset(-3) });
+    expect(editor.cancellationError()).toBe('Die Frist darf nicht vor heute liegen.');
+  });
+
+  // ---------- O3 Teil 2: ausgelagerte Dialoge Reise, Duplizieren, Löschen ----------
+  it('Reise-Dialog aus einer Idee: vorbelegt, und nach dem Anlegen merkt sich die Idee die neue Reise', async () => {
+    const api = TestBed.inject(ReisenApi);
+    const saveIdea = vi.spyOn(api, 'saveIdea');
+    let ideaId = 0;
+    api.ideas().subscribe((list) => (ideaId = list[0].id));
+    const { fixture } = await open(`/?idee=${ideaId}`);
+    const editor = tripEditor(fixture);
+    expect(fixture.componentInstance.tripRequest()?.ideaId).toBe(ideaId);
+    expect(editor.form.controls.destination.value).not.toBe('');
+    fillTrip(fixture, { start_date: isoDateOffset(200), end_date: isoDateOffset(203) });
+    await submitModal(fixture);
+    if (editor.overlaps().length) await submitModal(fixture); // Überschneidung gemeldet: Trotzdem speichern
+    const created = fixture.componentInstance.trips().find((t) => t.start_date === isoDateOffset(200))!;
+    expect(created).toBeTruthy();
+    expect(saveIdea).toHaveBeenCalledWith({ trip: created.id }, null, ideaId);
+  });
+
+  it('Duplizieren aus Meine Reisen: Kopie mit neuem Start, öffnet die neue Reise; Löschen fragt und meldet', async () => {
+    const { fixture } = await open();
+    const c = fixture.componentInstance;
+    const source = c.trips().find((t) => t.id === 1)!;
+    c.tripAction({ trip: source, action: 'duplicate' });
+    fixture.detectChanges();
+    const dup = fixture.debugElement.query(By.directive(TripDuplicateEditor)).componentInstance as TripDuplicateEditor;
+    expect(dup.form.controls.title.value).toBe(`${source.title} (Kopie)`);
+    dup.save();
+    expect(dup.dateError()).toBe('Bitte wähle den ersten Tag der neuen Reise.');
+    dup.form.patchValue({ start_date: isoDateOffset(100) });
+    dup.save();
+    await settle(fixture);
+    const copy = c.trips().find((t) => t.title === `${source.title} (Kopie)`)!;
+    expect(copy.start_date).toBe(isoDateOffset(100));
+    expect(c.duplicateSource()).toBeNull();
+    expect(c.selectedTripId()).toBe(copy.id);
+
+    c.backToList();
+    let page = await settle(fixture);
+    c.tripAction({ trip: copy, action: 'delete' });
+    page = await settle(fixture);
+    expect(text(openModal(fixture))).toContain(`„${copy.title}“ wird mit Packliste`);
+    await submitModal(fixture);
+    page = await settle(fixture);
+    expect(c.trips().some((t) => t.id === copy.id)).toBe(false);
+    expect(c.deleteCandidate()).toBeNull();
+    expect(text(page)).toContain(`„${copy.title}“ wurde gelöscht.`);
   });
 });
