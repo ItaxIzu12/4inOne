@@ -88,3 +88,7 @@
     transition: none;
   }
 }
+// „Titelbild entfernen“ steht allein neben „Foto wählen“: 44 px Zielfläche wie der Knopf daneben.
+.cover-field__actions .link {
+  min-height: 44px;
+}

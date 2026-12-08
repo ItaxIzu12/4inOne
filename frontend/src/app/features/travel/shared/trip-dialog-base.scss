@@ -41,3 +41,15 @@ textarea:focus-visible {
   width: 20px;
   height: 20px;
 }
+// Textknöpfe („archivieren“, „Titelbild entfernen“): wie im Dokument-Dialog (shared/document-editor), vorher ohne Regel
+// mit der grauen Standardfläche des Browsers (08.12.2026).
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}

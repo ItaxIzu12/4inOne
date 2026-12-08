@@ -2137,6 +2137,8 @@ Duplizieren `list/trip-duplicate-editor` und Löschen `list/trip-delete-dialog`.
 brauchte, sind aus `travel.scss`/`travel-late.scss` nach `shared/trip-editor/trip-editor.scss` umgezogen (`.more-toggle`,
 `.more`, `.overlap-warning .small`, Gepäck-Chips `.baggage-*`, `.field-error`). Grundregeln der Seite, die alle drei
 Dialoge brauchen (`h3`, Schrift erben, `button:disabled`, Fokusring 3 px `--accent`, Knopf `.secondary`), stehen mit
-denselben Werten in `shared/trip-dialog-base.scss`. Bekannt und unverändert: Textknöpfe `class="link"` („archivieren“,
-„Titelbild entfernen“) haben in Reisen keine eigene Regel und zeigen die Standardfläche des Browsers.
+denselben Werten in `shared/trip-dialog-base.scss`. Textknöpfe `class="link"` („archivieren“ in der Lösch-Rückfrage,
+„Titelbild entfernen“) hatten keine Regel und zeigten die graue Standardfläche des Browsers; seit 08.12.2026 wie im
+Dokument-Dialog: ohne Fläche und Rahmen, `--text-link`, 600, unterstrichen, `padding: 0` (im Satz bündig);
+„Titelbild entfernen“ neben „Foto wählen“ mit 44 px Zielfläche.
 
