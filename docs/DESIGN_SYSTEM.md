@@ -1945,6 +1945,31 @@ Fachlich `docs/travel/TRAVEL_BUDGET.md`. `features/travel/budget/trip-budget.*`:
 - Ausgaben-Dialog: Hinweis zur Quelle als `p.muted.small` über dem ersten Feld.
 - Keine neuen Tokens, Symbole oder Bilder. Geprüft: `e2e/reisen-budget.spec.ts` (axe, 390/1440 px), Browser hell/dunkel.
 
+## Reisen: Budget & Finanzen (08.12.2026)
+
+Fachlich `docs/travel/TRAVEL_BUDGET_SYSTEM.md`, `TRAVEL_FINANCE_INTEGRATION.md`, `TRAVEL_CURRENCY_RULES.md`. Erweitert
+„Reisebudget“ oben; vorhandene Bausteine, keine neuen Tokens, Symbole oder Bilder.
+
+- **Kategorien:** neue Chips „Flüge“ (Symbol `travel`, Farbe `--travel-graphic`) und „Versicherung“ (`umbrella`,
+  `--household-accent`) – vorhandene Tokens, Reihenfolge `BUDGET_ORDER`.
+- **Erstattung in der Ausgabenliste:** Zeile wie `.exp`, Betrag mit „+ “ davor und `.is-refund` (`--success`; Kontrast
+  5,3 : 1 hell, 8,9 : 1 dunkel), Unterzeile „Erstattung zu „…“ · … hat erhalten“. Die Original-Ausgabe zeigt
+  „davon … erstattet“. Farbe nie allein: „+“ und „Erstattung“ stehen in Worten.
+- **Kursquelle** unter dem Betrag fremder Währungen: „eigener Kurs vom …“ bzw. „EZB-Kurs vom …“ (Meta, muted).
+- **KPI-Zusatz** `data-testid="budget-refunds"`: „Ausgegeben nach Erstattungen: … zurückbekommen.“ als `.calc`-Zeile
+  (beide KPI-Varianten), nur wenn es Erstattungen gibt.
+- **Karte „Sparen für diese Reise“** (`data-testid="budget-savings"`, `.card`, Symbol `piggy`): je verbundenem Sparziel
+  `.savings__line` (Titel, „x von y“) mit `app-progress-meter`; leer ein `p.muted` mit Hinweis auf „Gehört zu dieser
+  Reise“.
+- **Ausgaben-Dialog:** `app-segmented` „Art“ (Ausgabe/Erstattung, volle Breite, Radiogruppe) nur bei neuen Einträgen
+  ohne Quelle; „Erstattung zu“ (`app-select`, optional); bei Bezug Währung gesperrt (über das Form-Control) und
+  „Kategorie wie die Ausgabe: …“ (`p.muted.small`) statt der Chips; Beschriftungen „Erhalten am/von“. Bei fremder
+  Währung Feld „Eigener Kurs in <Reisewährung>“ (`#expense-rate`, optional, Hinweis „1 JPY = … EUR. Leer =
+  EZB-Referenzkurs.“, ohne `inputmode="decimal"`).
+- **Buchungs-Dialog:** „Stornokosten (optional)“ (`#booking-fee`, `inputmode="decimal"`) erscheint nur bei Status
+  „Storniert“; „Gebucht, noch nicht erfasst“ zeigt dann „Stornokosten: <Titel>“.
+- Geprüft: `e2e/reisen-budget.spec.ts` (axe, 390/1440 px), Browser hell/dunkel, 390 px ohne horizontales Scrollen.
+
 ## Reisen: Dokumente & Checklisten (05.12.2026)
 
 Fachlich `docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md`, `TRAVEL_CHECKLIST_SYSTEM.md`, `TRAVEL_CHECKLIST_TEMPLATES.md`.

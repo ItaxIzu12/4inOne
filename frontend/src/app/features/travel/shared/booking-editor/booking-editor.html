@@ -213,6 +213,11 @@
       <app-select [options]="currencyOptions" formControlName="cost_currency" inputId="booking-currency" />
     </app-field>
   </div>
+  @if (cancelled()) {
+    <app-field label="Stornokosten" [optional]="true" hint="Was die Stornierung trotzdem kostet, in der Währung oben. Erscheint im Budget unter „Gebucht, noch nicht erfasst“." [error]="fieldError('cancellation_fee')">
+      <input id="booking-fee" formControlName="cancellation_fee" inputmode="decimal" placeholder="z. B. 50" />
+    </app-field>
+  }
   <app-field label="Notiz" [optional]="true" hint="z. B. Gleis, Sitzplatz, Treffpunkt">
     <input id="booking-note" formControlName="note" maxlength="500" />
   </app-field>

@@ -2,7 +2,8 @@
 
 Stand 05.12.2026. Reise-Detail › Reiter „Budget“ (`features/travel/budget/trip-budget.*`). Baut auf Reisen V1 (Budget,
 Kategorien, Ausgaben mit Kurs-Schnappschuss) und „Wer schuldet wem“ auf (`docs/REISEN_V1.md`). Reise-Detail:
-`TRAVEL_TRIP_DETAIL.md`.
+`TRAVEL_TRIP_DETAIL.md`. Seit 08.12.2026 erweitert um Erstattungen, Stornokosten, eigene Kurse, Flüge/Versicherung und
+Sparziele: `TRAVEL_BUDGET_SYSTEM.md`, `TRAVEL_FINANCE_INTEGRATION.md`, `TRAVEL_CURRENCY_RULES.md`.
 
 ## 1. Ziel
 
@@ -22,13 +23,15 @@ Alle Regeln sind fest (`shared/budget-logic.ts`). Nichts wird geschätzt.
 Hier stehen Buchungen und Programmpunkte der Reise, wenn alles davon gilt:
 
 - Sie haben Kosten > 0 mit Währung.
-- Sie sind **nicht storniert** (Buchungen).
+- Sie sind **nicht storniert** (Buchungen). Seit 08.12.2026: eine stornierte Buchung mit Stornokosten steht hier als
+  „Stornokosten: …“ (`TRAVEL_BUDGET_SYSTEM.md` § 5).
 - Sie sind noch **keiner Ausgabe** zugeordnet.
 
 | Quelle | Kategorie im Budget |
 |---|---|
 | Buchung Unterkunft | Unterkunft |
-| Buchung Flug, Zug, Mietwagen, Bus, Fähre, Transfer | Transport |
+| Buchung Flug | Flüge (seit 08.12.2026; vorher Transport) |
+| Buchung Zug, Mietwagen, Bus, Fähre, Transfer | Transport |
 | Buchung Aktivität | Aktivitäten |
 | Buchung Sonstiges | Sonstiges |
 | Programm Unterwegs / Unterkunft / Programm / Essen / Sonstiges | Transport / Unterkunft / Aktivitäten / Essen / Sonstiges |
@@ -53,7 +56,7 @@ Hier stehen Buchungen und Programmpunkte der Reise, wenn alles davon gilt:
 - Die Quelle muss zur **selben Reise** gehören. Eine Buchung muss die Person **sehen** dürfen (Für Mitreisende oder
   selbst angelegt). Sonst kommt „Buchung nicht gefunden.“, dieselbe Meldung wie bei einer unbekannten ID, damit keine
   fremden IDs verraten werden.
-- Stornierte Buchungen werden abgelehnt. Nie Buchung und Programmpunkt zugleich.
+- Stornierte Buchungen werden abgelehnt, außer sie haben Stornokosten (seit 08.12.2026). Nie Buchung und Programmpunkt zugleich.
 - Wird die Quelle gelöscht, **bleibt die Ausgabe** und nur die Verknüpfung fällt weg. Dann steht der Betrag nicht
   wieder unter „offen“.
 - Ausgaben sehen alle Mitreisenden. Stammt eine Ausgabe aus der „Nur ich“-Buchung einer anderen Person, liefert die API

@@ -177,6 +177,10 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.exp__amount.is-refund {
+  /* Erstattung wie in Finanzen (Geld zurück); das Wort „Erstattung“ steht in der Zeile, Farbe ist nie allein */
+  color: var(--success);
+}
 .exp__amount small {
   color: var(--text-secondary);
   font-size: var(--fs-caption);
@@ -330,4 +334,8 @@
   .kpis dd {
     font-size: var(--fs-section);
   }
+}
+
+.savings__line {
+  margin: 0 0 8px;
 }

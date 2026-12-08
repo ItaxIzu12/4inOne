@@ -870,17 +870,39 @@ export class DemoReisenApi {
   }
 
   expenses(tripId: number): Observable<TripExpense[]> {
-    return of(this.expenseList.filter((e) => e.trip === tripId).map((e) => ({ ...e })));
+    return of(this.expenseList.filter((e) => e.trip === tripId).map((e) => ({ ...e, refunded: this.refundedOf(e) })));
+  }
+  /** Wie das Backend (TRAVEL_BUDGET_SYSTEM.md § 3): Summe der Erstattungen zu einer Ausgabe; null bei Erstattungen. */
+  private refundedOf(e: TripExpense, without?: number): string | null {
+    if (e.kind === 'REFUND') return null;
+    return this.expenseList.filter((r) => r.refund_of === e.id && r.id !== without).reduce((s, r) => s + Number(r.amount), 0).toFixed(2);
+  }
+  /** Erstattung: Währung/Kategorie der Ausgabe, zusammen höchstens so viel wie bezahlt. */
+  private refundCheck(data: Partial<TripExpense>, id?: number): { error?: Record<string, string[]>; patch?: Partial<TripExpense> } {
+    if (data.kind !== 'REFUND' || data.refund_of == null) return {};
+    const original = this.expenseList.find((e) => e.id === data.refund_of);
+    if (!original || original.kind === 'REFUND') return { error: { refund_of: ['Ausgabe nicht gefunden.'] } };
+    const free = Number(original.amount) - Number(this.refundedOf(original, id));
+    if (Number(data.amount ?? 0) > free + 1e-9) {
+      return { error: { amount: [`Mehr als bezahlt: höchstens noch ${free.toFixed(2).replace('.', ',')} ${original.currency} erstattbar.`] } };
+    }
+    const patch: Partial<TripExpense> = { currency: original.currency, category: original.category };
+    if (!id && data.paid_by === undefined) Object.assign(patch, { paid_by: original.paid_by ?? null, shared_with: original.shared_with ?? [] });
+    return { patch };
   }
   saveExpense(data: Partial<Omit<TripExpense, 'id'>>, id?: number): Observable<TripExpense> {
+    const check = this.refundCheck(data, id);
+    if (check.error) return throwError(() => ({ status: 400, error: check.error }));
+    const { manual_rate: manualRate, ...rest } = { ...data, ...check.patch };
+    const manualSent = 'manual_rate' in data;
     if (id) {
       const index = this.expenseList.findIndex((e) => e.id === id);
       if (index === -1) return throwError(() => ({ status: 404 }));
       const before = this.expenseList[index];
-      const next = this.withPayerName({ ...before, ...data });
-      const changed = next.amount !== before.amount || next.currency !== before.currency;
-      this.expenseList[index] = changed ? { ...next, ...this.snapshot(next) } : next;
-      return of(this.expenseList[index]);
+      const next = this.withPayerName({ ...before, ...rest });
+      const changed = next.amount !== before.amount || next.currency !== before.currency || manualSent;
+      this.expenseList[index] = changed ? { ...next, ...this.snapshot(next, manualRate ?? (manualSent ? null : this.keptRate(before, next))) } : next;
+      return of({ ...this.expenseList[index], refunded: this.refundedOf(this.expenseList[index]) });
     }
     // Wie das Backend (Reisebudget 05.12.2026): je Buchung bzw. Programmpunkt höchstens eine Ausgabe
     if (data.booking != null && this.expenseList.some((e) => e.booking === data.booking)) {
@@ -890,36 +912,54 @@ export class DemoReisenApi {
       return throwError(() => ({ status: 400, error: { event: ['Dieser Programmpunkt ist schon als Ausgabe erfasst.'] } }));
     }
     const trip = this.tripList.find((t) => t.id === data.trip);
-    const base: TripExpense = { id: this.nextId++, trip: 0, title: '', amount: '0.00', booking: null, event: null, currency: trip?.currency ?? (this.home() as TripExpense['currency']), date: dateOnly(0), category: 'SONSTIGES', ...data };
-    const created = this.withPayerName({ ...base, ...this.snapshot(base) });
+    const base: TripExpense = { id: this.nextId++, trip: 0, title: '', amount: '0.00', booking: null, event: null, kind: 'EXPENSE', refund_of: null, currency: trip?.currency ?? (this.home() as TripExpense['currency']), date: dateOnly(0), category: 'SONSTIGES', ...rest };
+    const created = this.withPayerName({ ...base, ...this.snapshot(base, manualRate ?? null) });
     this.expenseList.push(created);
-    return of(created);
+    return of({ ...created, refunded: this.refundedOf(created) });
+  }
+  /** Eigener Kurs bleibt, wenn sich nur der Betrag ändert (wie das Backend). */
+  private keptRate(before: TripExpense, next: TripExpense): string | null {
+    return before.trip_rate_source === 'MANUAL' && before.currency === next.currency ? (before.rate_to_trip ?? null) : null;
   }
   private withPayerName(e: TripExpense): TripExpense {
     const payer = e.paid_by ? this.participantList.find((p) => p.trip === e.trip && p.user === e.paid_by) : undefined;
     return { ...e, paid_by: payer ? payer.user : null, paid_by_name: payer?.display_name ?? '', shared_with: e.shared_with ?? [] };
   }
   /** Wie das Backend beim Speichern: Wert in Reise- und Heimatwährung (Demo: EUR) zum Beispielkurs. */
-  private snapshot(e: TripExpense): Partial<TripExpense> {
+  private snapshot(e: TripExpense, manualRate: string | null = null): Partial<TripExpense> {
     const home = this.home();
     const rate = DEMO_RATES[home] / DEMO_RATES[e.currency];
+    const trip = this.toTrip(e, manualRate);
+    const tripCurrency = this.tripList.find((t) => t.id === e.trip)?.currency;
+    // Wie das Backend: Heimatwährung = Reisewährung → der eigene Kurs gilt auch für den Vergleichswert
+    if (trip.trip_rate_source === 'MANUAL' && home === tripCurrency) {
+      return { ...trip, home_currency: home, rate_to_home: trip.rate_to_trip, amount_home: trip.amount_trip, rate_date: null };
+    }
     return {
-      ...this.toTrip(e),
+      ...trip,
       home_currency: home,
       rate_to_home: rate ? String(rate) : null,
       amount_home: rate ? (Number(e.amount) * rate).toFixed(2) : null,
       rate_date: e.currency === home ? null : dateOnly(0),
     };
   }
-  private toTrip(e: TripExpense): Partial<TripExpense> {
+  private toTrip(e: TripExpense, manualRate: string | null = null): Partial<TripExpense> {
     const tripCurrency = this.tripList.find((t) => t.id === e.trip)?.currency ?? e.currency;
+    if (manualRate && e.currency !== tripCurrency) {
+      // Eigener Kurs (TRAVEL_CURRENCY_RULES.md § 4): Quelle MANUAL, Datum heute
+      return { rate_to_trip: manualRate, amount_trip: (Number(e.amount) * Number(manualRate)).toFixed(2), trip_rate_source: 'MANUAL', trip_rate_date: dateOnly(0) };
+    }
     const rate = DEMO_RATES[tripCurrency] / DEMO_RATES[e.currency];
-    return { rate_to_trip: rate ? String(rate) : null, amount_trip: rate ? (Number(e.amount) * rate).toFixed(2) : null };
+    // Demo: Beispielkurs, keine EZB-Angabe (sonst stünde fälschlich „EZB-Kurs“ dabei)
+    const source = e.currency === tripCurrency ? 'SAME' : '';
+    return { rate_to_trip: rate ? String(rate) : null, amount_trip: rate ? (Number(e.amount) * rate).toFixed(2) : null, trip_rate_source: source, trip_rate_date: null };
   }
   removeExpense(id: number): Observable<void> {
     const index = this.expenseList.findIndex((e) => e.id === id);
     if (index === -1) return throwError(() => ({ status: 404 }));
     this.expenseList.splice(index, 1);
+    // Wie im Backend (SET_NULL): Erstattungen bleiben, nur der Bezug fällt weg
+    this.expenseList = this.expenseList.map((e) => (e.refund_of === id ? { ...e, refund_of: null } : e));
     return of(undefined);
   }
 

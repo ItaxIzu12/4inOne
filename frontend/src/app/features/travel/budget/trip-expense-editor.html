@@ -1,17 +1,26 @@
 <app-modal-form
   icon="coins"
   [formGroup]="form"
-  [title]="editId() ? 'Ausgabe bearbeiten' : 'Ausgabe hinzufügen'"
+  [title]="editId() ? (isRefund() ? 'Erstattung bearbeiten' : 'Ausgabe bearbeiten') : 'Ausgabe hinzufügen'"
   [open]="!!request()"
   [saving]="saving()"
   [error]="error()"
-  [deleteLabel]="editId() ? 'Ausgabe löschen' : ''"
+  [deleteLabel]="editId() ? (isRefund() ? 'Erstattung löschen' : 'Ausgabe löschen') : ''"
   (submitted)="save()"
   (closed)="close()"
   (deleted)="remove()"
 >
   @if (source(); as src) {
     <p class="muted small" data-testid="expense-source">Aus {{ src.source === 'booking' ? 'der Buchung' : 'dem Programm' }} „{{ src.title }}“ – wird damit verknüpft und steht nicht mehr unter „Gebucht, noch nicht erfasst“.</p>
+  }
+  @if (kindChoosable()) {
+    <!-- Erstattung (07.12.2026): Geld zurück, zählt im Budget negativ -->
+    <app-segmented label="Art" [options]="kindOptions" [value]="value().kind" (valueChange)="form.controls.kind.setValue($event)" [fullWidth]="true" [highlightSelection]="true" />
+  }
+  @if (isRefund()) {
+    <app-field label="Erstattung zu" [optional]="true" hint="Dann gelten Währung und Kategorie der Ausgabe – höchstens so viel, wie bezahlt wurde.">
+      <app-select formControlName="refund_of" [options]="refundOptions()" />
+    </app-field>
   }
   <app-field label="Beschreibung">
     <input id="expense-title" formControlName="title" maxlength="120" required placeholder="z. B. Restaurant" data-autofocus />
@@ -20,17 +29,26 @@
     <app-field label="Betrag" [error]="amountError()">
       <input id="expense-amount" formControlName="amount" inputmode="decimal" placeholder="z. B. 24,90" />
     </app-field>
-    <app-field label="Währung" hint="So, wie bezahlt wurde.">
+    <app-field label="Währung" [hint]="refundTarget() ? 'Wie die Ausgabe.' : isRefund() ? 'So, wie erstattet wurde.' : 'So, wie bezahlt wurde.'">
       <app-select formControlName="currency" [options]="currencyOptions" />
     </app-field>
   </div>
   <app-fx-hint [amount]="amountValue()" [from]="value().currency" [to]="homeCurrency()" />
+  @if (foreign()) {
+    <!-- Eigener Kurs (docs/travel/TRAVEL_CURRENCY_RULES.md § 4): ohne externe Quelle, z. B. Kurs der Wechselstube -->
+    <app-field [label]="'Eigener Kurs in ' + trip().currency" [optional]="true" [hint]="rateHint()" [error]="rateError()">
+      <input id="expense-rate" formControlName="manual_rate" autocomplete="off" placeholder="z. B. 0,0062" />
+    </app-field>
+  }
   <div class="field-row">
-    <app-field label="Bezahlt am" hint="Darf vor der Reise liegen.">
+    <app-field [label]="isRefund() ? 'Erhalten am' : 'Bezahlt am'" hint="Darf vor der Reise liegen.">
       <app-date-picker mode="date" formControlName="date" />
     </app-field>
   </div>
   <!-- Kategorie als Chips mit Symbol und Farbe — ein Tipp statt einer Auswahlliste -->
+  @if (refundTarget(); as t) {
+    <p class="muted small">Kategorie wie die Ausgabe: {{ categoryLabel(t.category) }}</p>
+  } @else {
   <div class="transport-field">
     <span class="baggage-field__label" id="expense-category-label">Kategorie</span>
     <div class="category-chips" role="group" aria-labelledby="expense-category-label">
@@ -41,9 +59,10 @@
       }
     </div>
   </div>
+  }
   <!-- Wer schuldet wem (15.11.2026): nur bei Reisen mit mehreren Personen -->
-  @if (sharedTrip()) {
-    <app-field label="Bezahlt von">
+  @if (sharedTrip() && !(refundTarget() && !editId())) {
+    <app-field [label]="isRefund() ? 'Erhalten von' : 'Bezahlt von'">
       <app-select formControlName="paid_by" [options]="payerOptions()" />
     </app-field>
     <div class="transport-field">

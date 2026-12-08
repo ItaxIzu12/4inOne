@@ -336,6 +336,9 @@ class TripBooking(TripScopedModel):
     free_cancellation_until = models.DateField(null=True, blank=True)
     cost_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     cost_currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True, default='')
+    # Stornokosten (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md § 4): was eine stornierte Buchung trotzdem kostet,
+    # in der Währung der Kosten. Zählt nur bei Status „Storniert“ als offene Kosten.
+    cancellation_fee = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     note = models.CharField(max_length=500, blank=True, default='')
     visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.TRIP)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
@@ -396,6 +399,10 @@ class TripBooking(TripScopedModel):
                 condition=models.Q(cost_amount__isnull=True) | ~models.Q(cost_currency=''), name='trip_booking_cost_has_currency'
             ),
             models.CheckConstraint(
+                condition=models.Q(cancellation_fee__isnull=True) | (models.Q(cancellation_fee__gt=0) & ~models.Q(cost_currency='')),
+                name='trip_booking_fee_positive_with_currency',
+            ),
+            models.CheckConstraint(
                 condition=models.Q(checkin_opens_at__isnull=True) | models.Q(checkin_closes_at__isnull=True)
                 | models.Q(checkin_closes_at__gte=models.F('checkin_opens_at')),
                 name='trip_booking_checkin_order',
@@ -408,6 +415,9 @@ class BudgetCategory(models.TextChoices):
     damit sich „geplant“ und „ausgegeben“ je Kategorie gegenüberstellen lassen."""
 
     TRANSPORT = 'TRANSPORT', 'Transport'
+    # Budget & Finanzen (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md): Flüge getrennt von Transport, Versicherung
+    FLUEGE = 'FLUEGE', 'Flüge'
+    VERSICHERUNG = 'VERSICHERUNG', 'Versicherung'
     UNTERKUNFT = 'UNTERKUNFT', 'Unterkunft'
     ESSEN = 'ESSEN', 'Essen'
     AKTIVITAETEN = 'AKTIVITAETEN', 'Aktivitäten'
@@ -419,7 +429,22 @@ class BudgetCategory(models.TextChoices):
 class TripExpense(TripScopedModel):
     """Eigenständige Ausgabenerfassung je Reise — bewusst NICHT mit Finanzen/Transaction
     verbunden (AGENTS.md: Finanzen bleibt stabil, Cross-Domain nur über explizite
-    Connections). Jede Ausgabe gehört zu einer Budget-Kategorie (Standard „Sonstiges“)."""
+    Connections). Jede Ausgabe gehört zu einer Budget-Kategorie (Standard „Sonstiges“).
+
+    Art (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md): eine Ausgabe oder eine Erstattung. Beträge sind immer
+    positiv; eine Erstattung zählt im Budget und in der Aufteilung mit umgekehrtem Vorzeichen."""
+
+    class Kind(models.TextChoices):
+        EXPENSE = 'EXPENSE', 'Ausgabe'
+        REFUND = 'REFUND', 'Erstattung'
+
+    class RateSource(models.TextChoices):
+        """Woher der Kurs in die Reisewährung stammt (docs/travel/TRAVEL_CURRENCY_RULES.md)."""
+
+        NONE = '', 'Kein Kurs'
+        SAME = 'SAME', 'Gleiche Währung'
+        ECB = 'ECB', 'EZB-Referenzkurs'
+        MANUAL = 'MANUAL', 'Eigener Kurs'
 
     title = models.CharField(max_length=120)
     # Originalbetrag in Originalwährung = die tatsächliche Zahlung. Wird nie umgerechnet überschrieben.
@@ -446,6 +471,27 @@ class TripExpense(TripScopedModel):
     # Programmpunkts übernommen – je Quelle höchstens eine Ausgabe. Wird die Quelle gelöscht, bleibt die Ausgabe.
     booking = models.ForeignKey('TripBooking', on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses')
     event = models.ForeignKey('TripEvent', on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses')
+    kind = models.CharField(max_length=7, choices=Kind.choices, default=Kind.EXPENSE)
+    # Erstattung zu welcher Ausgabe (optional; dann gelten deren Kategorie und Währung). Wird die Ausgabe gelöscht,
+    # bleibt die Erstattung als eigener Eintrag stehen.
+    refund_of = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='refunds')
+    # Nachvollziehbare Umrechnung in die Reisewährung: Quelle und Kursdatum des Werts `amount_trip`.
+    trip_rate_source = models.CharField(max_length=6, choices=RateSource.choices, blank=True, default='')
+    trip_rate_date = models.DateField(null=True, blank=True)
+
+    @property
+    def sign(self) -> int:
+        return -1 if self.kind == self.Kind.REFUND else 1
+
+    @staticmethod
+    def signed_trip_amount():
+        """Wert in Reisewährung mit Vorzeichen für Summen: Erstattungen zählen negativ (nie Originalbeträge
+        verschiedener Währungen addieren – ohne Kurs bleibt `amount_trip` leer und zählt nicht)."""
+        return models.Case(
+            models.When(kind='REFUND', then=-models.F('amount_trip')),
+            default=models.F('amount_trip'),
+            output_field=models.DecimalField(max_digits=14, decimal_places=2),
+        )
 
     def save(self, *args, **kwargs):
         # Ohne Angabe gilt die Reisewährung; in gleicher Währung ist der Wert in Reisewährung der Betrag selbst
@@ -454,6 +500,8 @@ class TripExpense(TripScopedModel):
             self.currency = self.trip.currency
         if self.amount_trip is None and self.currency == self.trip.currency:
             self.amount_trip, self.rate_to_trip = self.amount, 1
+        if self.currency == self.trip.currency and self.amount_trip is not None:
+            self.trip_rate_source = self.RateSource.SAME
         super().save(*args, **kwargs)
 
     class Meta:
@@ -463,6 +511,11 @@ class TripExpense(TripScopedModel):
             models.CheckConstraint(condition=models.Q(amount__gte=0), name='trip_expense_not_negative'),
             models.UniqueConstraint(fields=['booking'], condition=models.Q(booking__isnull=False), name='trip_expense_one_per_booking'),
             models.UniqueConstraint(fields=['event'], condition=models.Q(event__isnull=False), name='trip_expense_one_per_event'),
+            # Erstattungen: Bezug nur bei Art Erstattung; eine Erstattung stammt nie aus einer Buchung/einem Programmpunkt
+            models.CheckConstraint(condition=models.Q(refund_of__isnull=True) | models.Q(kind='REFUND'), name='trip_expense_refund_of_only_refund'),
+            models.CheckConstraint(
+                condition=models.Q(kind='EXPENSE') | models.Q(booking__isnull=True, event__isnull=True), name='trip_expense_refund_without_source'
+            ),
             models.CheckConstraint(condition=models.Q(currency__regex=r'^[A-Z]{3}$'), name='trip_expense_currency_iso'),
             models.CheckConstraint(condition=models.Q(home_currency__regex=r'^([A-Z]{3})?$'), name='trip_expense_home_currency_iso'),
             # Umrechnungs-Schnappschuss: Kurse positiv, umgerechnete Beträge nie negativ (reisen/expense_fx.py)

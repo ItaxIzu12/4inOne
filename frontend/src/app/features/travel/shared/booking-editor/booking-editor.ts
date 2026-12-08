@@ -46,6 +46,7 @@ export class BookingEditor {
   readonly closed = output<void>();
 
   readonly kinds = BOOKING_ORDER.map((value) => ({ value, ...BOOKING_META[value] }));
+  readonly cancelled = computed(() => this.formValue().status === 'CANCELLED');
   readonly statusOptions: SelectOption[] = (Object.keys(BOOKING_STATUS) as BookingStatus[]).map((value) => ({ value, label: BOOKING_STATUS[value].label }));
   readonly zoneOptions = timezoneOptions();
   readonly currencyOptions = CURRENCY_OPTIONS;
@@ -81,6 +82,8 @@ export class BookingEditor {
     free_cancellation_until: [''],
     cost_amount: [''],
     cost_currency: [''],
+    /** Stornokosten (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md § 4): nur bei Status „Storniert“ sichtbar */
+    cancellation_fee: [''],
     note: [''],
     visibility: ['TRIP'],
     // Flug (Reisen V2 Stufe 3)
@@ -189,6 +192,7 @@ export class BookingEditor {
       free_cancellation_until: b?.free_cancellation_until ?? '',
       cost_amount: b?.cost_amount ? b.cost_amount.replace('.', ',') : '',
       cost_currency: b?.cost_currency || trip.currency,
+      cancellation_fee: b?.cancellation_fee ? b.cancellation_fee.replace('.', ',') : '',
       note: b?.note ?? '',
       visibility: b?.visibility ?? (kind === 'FLIGHT' || kind === 'TRAIN' ? 'PRIVATE' : 'TRIP'),
       airline: b?.airline ?? '',
@@ -277,6 +281,8 @@ export class BookingEditor {
     if (f.endNeedsTime && !v.end_time) out['end_time'] = 'Bitte gib die Uhrzeit an.';
     if (v.end_date && v.start_date && v.end_date < v.start_date) out['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.';
     if (v.cost_amount.trim() && parseMoneyInput(v.cost_amount) === null) out['cost_amount'] = 'Bitte gib einen gültigen Betrag ein.';
+    if (v.status === 'CANCELLED' && v.cancellation_fee.trim() && !(Number(parseMoneyInput(v.cancellation_fee)) > 0))
+      out['cancellation_fee'] = 'Bitte gib einen Betrag größer als 0 ein – oder lass das Feld leer.';
     if (v.contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contact_email.trim())) out['contact_email'] = 'Bitte gib eine gültige E-Mail-Adresse ein.';
     if (v.start_date && v.end_date === v.start_date && v.start_time && v.end_time && v.end_time < v.start_time && v.start_tz === (v.end_tz || v.start_tz) && kind === 'STAY')
       out['end_time'] = 'Der Check-out liegt vor dem Check-in.';
@@ -305,6 +311,7 @@ export class BookingEditor {
     const f = this.fields();
     const hasEnd = !!f.end && !!v.end_date;
     const amount = v.cost_amount.trim() ? parseMoneyInput(v.cost_amount) : null;
+    const fee = v.status === 'CANCELLED' && v.cancellation_fee.trim() ? parseMoneyInput(v.cancellation_fee) : null;
     const data: Partial<TripBooking> = {
       trip: this.trip().id,
       kind,
@@ -322,7 +329,9 @@ export class BookingEditor {
       address: kind === 'STAY' || kind === 'ACTIVITY' || kind === 'OTHER' ? v.address.trim() : '',
       free_cancellation_until: kind === 'STAY' && v.free_cancellation_until ? v.free_cancellation_until : null,
       cost_amount: amount === null ? null : amount.toFixed(2),
-      cost_currency: amount === null ? '' : (v.cost_currency as TripBooking['cost_currency']),
+      // Stornokosten nur bei „Storniert“; sie nutzen die Währung der Kosten (auch ohne Kostenbetrag)
+      cancellation_fee: fee === null ? null : fee.toFixed(2),
+      cost_currency: amount === null && fee === null ? '' : (v.cost_currency as TripBooking['cost_currency']),
       note: v.note.trim(),
       stay_type: kind === 'STAY' ? (v.stay_type as TripBooking['stay_type']) : '',
       contact_phone: this.showsContact() ? v.contact_phone.trim() : '',

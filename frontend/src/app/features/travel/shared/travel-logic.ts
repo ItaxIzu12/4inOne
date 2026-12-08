@@ -181,12 +181,15 @@ export function percent(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 // ---------- Budget ----------
-export const BUDGET_ORDER: BudgetCategory[] = ['UNTERKUNFT', 'TRANSPORT', 'ESSEN', 'AKTIVITAETEN', 'SHOPPING', 'SONSTIGES', 'RESERVE'];
+// Flüge und Versicherung seit 07.12.2026 (docs/travel/TRAVEL_BUDGET_SYSTEM.md § 2)
+export const BUDGET_ORDER: BudgetCategory[] = ['FLUEGE', 'UNTERKUNFT', 'TRANSPORT', 'ESSEN', 'AKTIVITAETEN', 'VERSICHERUNG', 'SHOPPING', 'SONSTIGES', 'RESERVE'];
 export const BUDGET_META: Record<BudgetCategory, { label: string; icon: IconName }> = {
+  FLUEGE: { label: 'Flüge', icon: 'travel' },
   UNTERKUNFT: { label: 'Unterkunft', icon: 'bed' },
   TRANSPORT: { label: 'Transport', icon: 'train' },
   ESSEN: { label: 'Essen', icon: 'utensils' },
   AKTIVITAETEN: { label: 'Aktivitäten', icon: 'ticket' },
+  VERSICHERUNG: { label: 'Versicherung', icon: 'umbrella' },
   SHOPPING: { label: 'Shopping', icon: 'cart' },
   SONSTIGES: { label: 'Sonstiges', icon: 'more' },
   RESERVE: { label: 'Reserve', icon: 'shield' },
@@ -206,7 +209,7 @@ export interface BudgetRow {
 export function budgetRows(planned: TripBudgetCategory[], expenses: TripExpense[], currency: string): BudgetRow[] {
   return BUDGET_ORDER.map((category) => {
     const plan = Number(planned.find((p) => p.category === category)?.planned_amount ?? 0);
-    const spent = expenses.filter((e) => (e.category ?? 'SONSTIGES') === category).reduce((s, e) => s + tripValue(e, currency), 0);
+    const spent = expenses.filter((e) => (e.category ?? 'SONSTIGES') === category).reduce((s, e) => s + expenseValue(e, currency), 0);
     return {
       category,
       ...BUDGET_META[category],
@@ -235,6 +238,13 @@ export function formatMoney(value: string | number, currency: string, compact = 
 export function tripValue(expense: Pick<TripExpense, 'amount' | 'amount_trip' | 'currency'>, tripCurrency: string): number {
   if (expense.amount_trip != null) return Number(expense.amount_trip);
   return expense.currency === tripCurrency || !expense.currency ? Number(expense.amount) : 0;
+}
+
+/** Beitrag einer Ausgabe zum Budget in Reisewährung: Erstattungen zählen negativ (docs/travel/TRAVEL_BUDGET_SYSTEM.md
+ * § 3). Ohne Umrechnung 0 – wie `tripValue`. */
+export function expenseValue(expense: Pick<TripExpense, 'amount' | 'amount_trip' | 'currency' | 'kind'>, tripCurrency: string): number {
+  const value = tripValue(expense, tripCurrency);
+  return expense.kind === 'REFUND' ? -value : value;
 }
 
 // ---------- Planung ----------
@@ -326,10 +336,12 @@ export function taskTimeline(
 // ---------- Budget: Farben je Kategorie (gestapelter Balken, immer mit Beschriftung) ----------
 export const BUDGET_COLOR: Record<BudgetCategory, string> = {
   // Semantische Tokens statt Hexwerten (30.11.2026): folgen dem Dunkelmodus; die Kategorie steht immer als Wort daneben.
+  FLUEGE: 'var(--travel-graphic)',
   UNTERKUNFT: 'var(--travel-fill)',
   TRANSPORT: 'var(--chart-blue)',
   ESSEN: 'var(--chart-amber)',
   AKTIVITAETEN: 'var(--chart-green)',
+  VERSICHERUNG: 'var(--household-accent)',
   SHOPPING: 'var(--organization-accent)', // nicht Rot: Rot heißt in Lumiknot „über Budget“
   SONSTIGES: 'var(--text-secondary)',
   RESERVE: 'var(--border-strong)',
@@ -553,9 +565,11 @@ export function computeBalances(
     }
     if (!names.has(e.paid_by)) names.set(e.paid_by, e.paid_by_name || 'Jemand');
     const cents = toCents(e.amount_trip);
-    paid.set(e.paid_by, (paid.get(e.paid_by) ?? 0) + cents);
+    // Erstattung (07.12.2026): wie im Backend (reisen/split.py) mit umgekehrtem Vorzeichen
+    const sign = e.kind === 'REFUND' ? -1 : 1;
+    paid.set(e.paid_by, (paid.get(e.paid_by) ?? 0) + sign * cents);
     const who = e.shared_with?.length ? e.shared_with : travellers;
-    for (const [id, part] of splitEqually(cents, who)) share.set(id, (share.get(id) ?? 0) + part);
+    for (const [id, part] of splitEqually(cents, who)) share.set(id, (share.get(id) ?? 0) + sign * part);
   }
   const balance = new Map<number, number>([...names.keys()].map((id) => [id, (paid.get(id) ?? 0) - (share.get(id) ?? 0)]));
   for (const s of settlements) {

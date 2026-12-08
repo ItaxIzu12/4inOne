@@ -91,6 +91,7 @@ import {
   longRange,
   shortRange,
   totalBudget,
+  expenseValue,
 } from './shared/travel-logic';
 
 export { formatMoney, localDay } from './shared/travel-logic';
@@ -350,7 +351,12 @@ export class Reisen {
   readonly packingPackedCount = computed(() => this.packing().filter((i) => i.is_packed).length);
   readonly openTasks = computed(() => this.tasks().filter((t) => t.status === 'OPEN'));
   readonly budgetTotal = computed(() => totalBudget(this.selectedTrip(), this.budgetCategories()));
-  readonly budgetSpent = computed(() => this.expenses().reduce((sum, e) => sum + Number(e.amount), 0));
+  // Bis 07.12.2026 roh `Number(e.amount)` – addierte Yen und Euro. Jetzt wie im Budget-Reiter: Wert in Reisewährung,
+  // Erstattungen negativ, ohne Kurs nicht eingerechnet (docs/travel/TRAVEL_CURRENCY_RULES.md § 3).
+  readonly budgetSpent = computed(() => {
+    const currency = this.selectedTrip()?.currency ?? 'EUR';
+    return this.expenses().reduce((sum, e) => sum + expenseValue(e, currency), 0);
+  });
 
   // ---------- Packliste und Aufgaben: Dialoge in packing/trip-packing-editor.ts, planning/trip-task-editor.ts ----------
   /** null = geschlossen */

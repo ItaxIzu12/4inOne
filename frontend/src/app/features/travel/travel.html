@@ -511,6 +511,7 @@
 @if (selectedTrip(); as expenseTrip) {
   <app-trip-expense-editor
     [trip]="expenseTrip"
+    [expenses]="expenses()"
     [request]="expenseRequest()"
     (saved)="expenseSaved($event)"
     (removed)="expenseRemoved($event)"

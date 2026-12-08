@@ -47,3 +47,78 @@ for (const width of [390, 1440]) {
     await axe(page);
   });
 }
+
+// Budget & Finanzen (08.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md): Stornokosten, Erstattungen, eigener Kurs.
+test('Storniert mit Stornokosten → nur die Gebühr ist offen und wird einmal übernommen', async ({ page }) => {
+  await go(page);
+  await page.goto('/demo/reisen?trip=2&tab=buchungen');
+  await page.getByRole('button', { name: 'Mietwagen bearbeiten' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('#booking-fee')).toHaveCount(0);
+  await dialog.locator('#booking-status').click();
+  await page.getByRole('option', { name: 'Storniert' }).click();
+  await dialog.locator('#booking-fee').fill('45');
+  await axe(page);
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Budget' }).click();
+  await expect(open(page).locator('li').first()).toContainText('Stornokosten: Mietwagen');
+  await expect(open(page).locator('li').first()).toContainText('45,00 €');
+  await expect(open(page)).not.toContainText('310,00 €');
+  await open(page).getByRole('button', { name: 'Als Ausgabe übernehmen: Stornokosten: Mietwagen' }).click();
+  await expect(page.getByRole('dialog').locator('#expense-amount')).toHaveValue('45,00');
+  await page.locator('app-modal-form form').evaluate((f: HTMLFormElement) => f.requestSubmit());
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(open(page)).not.toContainText('Stornokosten');
+  await expect(budget(page).locator('.exp li', { hasText: 'Stornokosten: Mietwagen' })).toContainText('aus Buchung');
+});
+
+for (const width of [390, 1440]) {
+  test(`Erstattung zu einer Ausgabe zählt negativ, nie mehr als bezahlt (${width} px)`, async ({ page }) => {
+    await go(page, width);
+    await budget(page).getByRole('button', { name: 'Ausgabe hinzufügen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: 'Erstattung' }).click();
+    await dialog.locator('app-select[formcontrolname=refund_of] button').click();
+    await page.getByRole('option', { name: /Flüge \(Anzahlung\)/ }).click();
+    await expect(dialog).toContainText('Kategorie wie die Ausgabe: Transport');
+    await dialog.locator('#expense-title').fill('Rückzahlung Airline');
+    await dialog.locator('#expense-amount').fill('700');
+    await page.locator('app-modal-form form').evaluate((f: HTMLFormElement) => f.requestSubmit());
+    await expect(dialog).toContainText('Mehr als bezahlt: höchstens noch 600,00 EUR erstattbar.');
+    await dialog.locator('#expense-amount').fill('100');
+    await axe(page);
+    await page.locator('app-modal-form form').evaluate((f: HTMLFormElement) => f.requestSubmit());
+    await expect(dialog).toHaveCount(0);
+
+    await expect(budget(page).getByTestId('budget-refunds')).toContainText('100 € zurückbekommen');
+    const refund = budget(page).locator('.exp li', { hasText: 'Rückzahlung Airline' });
+    await expect(refund).toContainText('Erstattung zu „Flüge (Anzahlung)“');
+    await expect(refund).toContainText('+ 100,00 €');
+    await expect(budget(page).locator('.exp li', { hasText: 'Flüge (Anzahlung)' }).last()).toContainText('davon 100,00 € erstattet');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await axe(page);
+  });
+}
+
+test('Eigener Kurs bei fremder Währung: gespeichert mit Quelle und Datum', async ({ page }) => {
+  await go(page);
+  await budget(page).getByRole('button', { name: 'Ausgabe hinzufügen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('#expense-rate')).toHaveCount(0);
+  await dialog.locator('#expense-title').fill('Wechselstube');
+  await dialog.locator('#expense-amount').fill('100');
+  await dialog.locator('app-select[formcontrolname=currency] button').click();
+  await page.getByRole('option', { name: /^CHF/ }).click();
+  await dialog.locator('#expense-rate').fill('0,0');
+  await page.locator('app-modal-form form').evaluate((f: HTMLFormElement) => f.requestSubmit());
+  await expect(dialog.locator('app-field', { has: page.locator('#expense-rate') })).toContainText('Kurs');
+  await dialog.locator('#expense-rate').fill('1,05');
+  await axe(page);
+  await page.locator('app-modal-form form').evaluate((f: HTMLFormElement) => f.requestSubmit());
+  await expect(dialog).toHaveCount(0);
+  const row = budget(page).locator('.exp li', { hasText: 'Wechselstube' });
+  await expect(row).toContainText(/eigener Kurs vom \d\d\.\d\d\.\d{4}/);
+  await expect(row).toContainText('105,00 €');
+});
