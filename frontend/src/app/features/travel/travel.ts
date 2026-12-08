@@ -28,7 +28,6 @@ import {
   BookingKind,
   TravelDocument,
   ChecklistTemplate,
-  TripBudgetCategory,
   TripEvent,
   TripExpense,
   TripParticipant,
@@ -55,11 +54,11 @@ import { BookingEditor, BookingEditorRequest } from './shared/booking-editor/boo
 import { TripEditor, TripEditorRequest, TripSaved } from './shared/trip-editor/trip-editor';
 import { TripDuplicateEditor } from './list/trip-duplicate-editor';
 import { TripDeleteDialog } from './list/trip-delete-dialog';
+import { TripStore } from './data/trip-store';
 import { TripActionEvent, TripList } from './list/trip-list';
 import { TripFilter } from './list/trip-list-logic';
 import { TripDrafts } from './list/trip-drafts';
 import { TravelHome } from './home/travel-home';
-import { TripOfflineSync } from './shared/trip-offline-sync';
 import { TripPacking } from './packing/trip-packing';
 import { TripBudget } from './budget/trip-budget';
 import { TripPlanning } from './planning/trip-planning';
@@ -137,6 +136,8 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
     TripDuplicateEditor,
     TripDeleteDialog,
   ],
+  // Reise-Zustand je Seitenbesuch (O3 Teil 3)
+  providers: [TripStore],
   templateUrl: './travel.html',
   styleUrls: ['./travel.scss', './travel-late.scss', './trip-dialogs.scss'],
 })
@@ -146,7 +147,6 @@ export class Reisen {
   readonly homeCurrency = inject(HomeCurrency).code;
   private destroy = inject(DestroyRef);
   private route = inject(ActivatedRoute);
-  private readonly offline = inject(TripOfflineSync);
   /** Reisen V2 Stufe 6: /reisen zeigt ohne ?trip= die Übersicht, /reisen/meine-reisen die Liste aller Reisen. */
   protected readonly listView = this.route.snapshot.data['view'] === 'list';
   private router = inject(Router);
@@ -170,16 +170,18 @@ export class Reisen {
   readonly labelTone = STATUS_LABEL_TONE;
 
   // ---------- Navigation: Meine Reisen ↔ eine Reise ----------
+  // Reise-Zustand (Liste, geöffnete Reise, ihre Listen, Laden) liegt in data/trip-store.ts (O3 Teil 3) – hier dieselben
+  // Namen wie bisher, damit Vorlage, Reiter und Tests unverändert bleiben.
+  private readonly store = inject(TripStore);
   /** Aus ?trip= — null zeigt „Meine Reisen“. */
-  readonly selectedTripId = signal<number | null>(null);
+  readonly selectedTripId = this.store.selectedTripId;
   readonly tab = signal<TripTab>('uebersicht');
 
-  readonly trips = signal<Trip[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal('');
-  readonly selectedTrip = computed(() => this.trips().find((t) => t.id === this.selectedTripId()) ?? null);
-  /** ?trip= zeigt auf eine Reise, die es nicht (mehr) gibt oder die man nicht sehen darf — gleiche Meldung für beides. */
-  readonly missingTrip = computed(() => !this.loading() && !this.error() && this.selectedTripId() !== null && !this.selectedTrip());
+  readonly trips = this.store.trips;
+  readonly loading = this.store.loading;
+  readonly error = this.store.error;
+  readonly selectedTrip = this.store.selectedTrip;
+  readonly missingTrip = this.store.missingTrip;
   /** Schreiben darf, wer die Reise angelegt hat oder als Besitzer/Bearbeiter mitreist. */
   readonly canEdit = computed(() => {
     const role = this.selectedTrip()?.my_role;
@@ -207,20 +209,18 @@ export class Reisen {
   /** null = geschlossen */
   readonly tripRequest = signal<TripEditorRequest | null>(null);
 
-  // ---------- Inhalte der geöffneten Reise ----------
-  readonly packing = signal<PackingItem[]>([]);
-  readonly tasks = signal<TripTask[]>([]);
-  readonly events = signal<TripEvent[]>([]);
-  /** Buchungen der Reise (Reisen V2 Stufe 2) – sichtbare: für Mitreisende plus die eigenen „Nur ich“. */
-  readonly bookings = signal<TripBooking[]>([]);
+  // ---------- Inhalte der geöffneten Reise (data/trip-store.ts) ----------
+  readonly packing = this.store.packing;
+  readonly tasks = this.store.tasks;
+  readonly events = this.store.events;
+  readonly bookings = this.store.bookings;
   readonly bookingRequest = signal<BookingEditorRequest | null>(null);
-  /** Dokumente der Reise (Reisen V2 Stufe 4) – eigene und für Mitreisende geteilte. */
-  readonly documents = signal<TravelDocument[]>([]);
+  readonly documents = this.store.documents;
   readonly documentRequest = signal<DocumentEditorRequest | null>(null);
-  readonly expenses = signal<TripExpense[]>([]);
-  readonly budgetCategories = signal<TripBudgetCategory[]>([]);
-  readonly detailLoading = signal(false);
-  readonly detailError = signal('');
+  readonly expenses = this.store.expenses;
+  readonly budgetCategories = this.store.budgetCategories;
+  readonly detailLoading = this.store.detailLoading;
+  readonly detailError = this.store.detailError;
   readonly actionError = signal('');
   readonly quickBusy = signal(false);
 
@@ -284,100 +284,28 @@ export class Reisen {
     };
     document.addEventListener('visibilitychange', onVisible);
     this.destroy.onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
-    effect(() => {
-      const trip = this.selectedTrip();
-      const id = trip?.id ?? null;
-      untracked(() => {
-        if (id !== null) this.loadTripDetail(id);
-        else this.clearDetail();
-      });
-    });
   }
 
   load(): void {
-    this.loading.set(true);
-    this.error.set('');
-    this.api
-      .trips()
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (trips) => {
-          this.trips.set(trips);
-          this.loading.set(false);
-          // Schnellerfassung von der Startseite (?neu=reise): das bestehende Formular öffnen, Adresse aufräumen.
-          if (this.route.snapshot.queryParamMap.get('neu') === 'reise') {
-            void this.router.navigate([], { relativeTo: this.route, queryParams: { neu: null }, queryParamsHandling: 'merge', replaceUrl: true });
-            this.openTripEditor();
-          }
-        },
-        error: () => {
-          this.loading.set(false);
-          this.error.set('Deine Reisen konnten nicht geladen werden. Bitte versuche es erneut.');
-        },
-      });
+    this.store.load(() => {
+      // Schnellerfassung von der Startseite (?neu=reise): das bestehende Formular öffnen, Adresse aufräumen.
+      if (this.route.snapshot.queryParamMap.get('neu') === 'reise') {
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { neu: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        this.openTripEditor();
+      }
+    });
   }
   /** Zähler auf den Karten leise aktualisieren — ohne Ladezustand, damit nichts springt. */
   refreshTrips(): void {
-    this.api
-      .trips()
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: (trips) => this.trips.set(trips), error: () => undefined });
-  }
-  private detailFor: number | null = null;
-  private clearDetail(): void {
-    this.detailFor = null;
-    this.packing.set([]);
-    this.tasks.set([]);
-    this.expenses.set([]);
-    this.budgetCategories.set([]);
-    this.bookings.set([]);
-    this.documents.set([]);
+    this.store.refresh();
   }
   retryTripDetail(): void {
-    const id = this.selectedTripId();
-    if (id !== null) this.loadTripDetail(id, true);
-  }
-  private loadTripDetail(tripId: number, force = false): void {
-    // Dieselbe Reise nach refreshTrips() nicht neu laden — die Listen sind schon aktuell.
-    if (!force && this.detailFor === tripId) return;
-    this.detailFor = tripId;
-    this.detailLoading.set(true);
-    this.detailError.set('');
-    forkJoin({
-      packing: this.api.packingItems(tripId),
-      tasks: this.api.tasks(tripId),
-      events: this.api.events(tripId),
-      bookings: this.api.bookings(tripId),
-      documents: this.api.documents(tripId),
-      expenses: this.api.expenses(tripId),
-      budgetCategories: this.api.budgetCategories(tripId),
-    })
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (r) => {
-          if (this.detailFor !== tripId) return;
-          this.packing.set(r.packing);
-          this.tasks.set(r.tasks);
-          this.events.set(r.events);
-          this.bookings.set(r.bookings);
-          this.documents.set(r.documents);
-          this.expenses.set(r.expenses);
-          this.budgetCategories.set(r.budgetCategories);
-          this.detailLoading.set(false);
-          // Stufe 7: liegt die Reise offline auf diesem Gerät, die Kopie gleich mit auffrischen
-          const loaded = this.selectedTrip();
-          if (loaded?.id === tripId) void this.offline.refreshFrom(loaded, r.events, r.bookings);
-        },
-        error: () => {
-          this.detailLoading.set(false);
-          this.detailError.set('Diese Reise konnte nicht geladen werden.');
-        },
-      });
+    this.store.reloadDetail();
   }
 
   /** Entwurf mit Zeitraum (E5): die neue Reise öffnen, Vorschläge für Packliste und Aufgaben wie bei einer neuen Reise */
   draftPlanned(trip: Trip): void {
-    this.trips.update((list) => [...list.filter((t) => t.id !== trip.id), trip]);
+    this.store.add(trip);
     this.openTrip(trip.id);
     this.setup.open(trip);
   }
@@ -429,21 +357,21 @@ export class Reisen {
   tripSaved({ trip, created }: TripSaved): void {
     this.tripRequest.set(null);
     if (created) {
-      this.trips.update((list) => [...list, trip]);
+      this.store.add(trip);
       this.openTrip(trip.id);
       this.setup.open(trip);
     } else {
-      this.trips.update((list) => list.map((t) => (t.id === trip.id ? { ...t, ...trip } : t)));
+      this.store.merge(trip);
     }
     this.refreshTrips();
   }
   /** Titelbild im Dialog gespeichert */
   tripChanged(saved: Trip): void {
-    this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t)));
+    this.store.merge(saved);
   }
   tripRemoved(id: number): void {
     this.tripRequest.set(null);
-    this.trips.update((list) => list.filter((t) => t.id !== id));
+    this.store.remove(id);
     this.backToList();
   }
   /** Lebenszyklus-Aktion aus der Übersicht (Reise beenden, Abschluss zurücknehmen, wieder aufnehmen). Das Backend
@@ -454,7 +382,7 @@ export class Reisen {
       .saveTrip({ status }, trip.id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: (saved) => this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t))),
+        next: (saved) => this.store.merge(saved),
         error: (err: { error?: { status?: string[] | string } }) => {
           const msg = err?.error?.status;
           this.actionError.set((Array.isArray(msg) ? msg[0] : msg) || 'Der Status konnte nicht geändert werden. Bitte versuche es erneut.');
@@ -478,7 +406,7 @@ export class Reisen {
   private setArchived(trip: Trip, archived: boolean, fromDetail = false): void {
     this.api.archiveTrip(trip.id, archived).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (saved) => {
-        this.trips.update((list) => list.map((t) => (t.id === saved.id ? { ...t, ...saved } : t)));
+        this.store.merge(saved);
         if (!fromDetail)
           this.listNotice.set(archived ? `„${trip.title}“ liegt jetzt im Archiv (Filter „Archiv“).` : `„${trip.title}“ ist wieder in Meine Reisen.`);
       },
@@ -502,12 +430,12 @@ export class Reisen {
   }
   tripDeleted(trip: Trip): void {
     this.deleteCandidate.set(null);
-    this.trips.update((list) => list.filter((t) => t.id !== trip.id));
+    this.store.remove(trip.id);
     this.listNotice.set(`„${trip.title}“ wurde gelöscht.`);
   }
   tripCopied(copy: Trip): void {
     this.duplicateSource.set(null);
-    this.trips.update((list) => [...list, copy]);
+    this.store.add(copy);
     this.openTrip(copy.id);
   }
 
@@ -560,7 +488,7 @@ export class Reisen {
 
   // ---------- Vorschläge (Smart Setup, regelbasiert und optional) — Zustand in shared/smart-setup.ts ----------
   readonly setup = new SmartSetup(this.api, this.destroy, (tripId) => {
-    if (this.selectedTripId() === tripId) this.loadTripDetail(tripId, true);
+    if (this.selectedTripId() === tripId) this.store.reloadDetail(tripId);
     this.refreshTrips();
   });
   /** R2: andere Reisen mit Packliste, jüngste zuerst (höchstens fünf). */
@@ -880,7 +808,7 @@ export class Reisen {
   /** Nach einer Budgetänderung: Reise neu laden (Kategorien, Summen) und die Liste auffrischen. */
   reloadBudget(): void {
     const tripId = this.selectedTripId();
-    if (tripId) this.loadTripDetail(tripId, true);
+    if (tripId) this.store.reloadDetail(tripId);
     this.refreshTrips();
   }
 }
