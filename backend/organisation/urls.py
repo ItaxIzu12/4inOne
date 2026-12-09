@@ -2,6 +2,9 @@ from django.urls import path, include
 from rest_framework.routers import SimpleRouter
 from .calendar_views import CalendarDetailView, CalendarListView, CalendarMemberView, ShareGivenView, ShareListView, ShareReceivedView
 from .subscription_views import SubscriptionDetailView, SubscriptionEventsView, SubscriptionListView, SubscriptionRefreshView
+from .planner_views import (
+    EventExceptionViewSet, MilestoneViewSet, NoteFolderViewSet, ProjectViewSet, ReminderViewSet, TagViewSet, TaskListViewSet,
+)
 from .views import EventViewSet, FileViewSet, NoteViewSet, SummaryView, TaskViewSet, TodayView
 
 router = SimpleRouter()
@@ -9,6 +12,14 @@ router.register('events', EventViewSet, basename='organisation-event')
 router.register('tasks', TaskViewSet, basename='organisation-task')
 router.register('notes', NoteViewSet, basename='organisation-note')
 router.register('files', FileViewSet, basename='organisation-file')
+# Planner Phase 02 (08.12.2026)
+router.register('event-exceptions', EventExceptionViewSet, basename='organisation-event-exception')
+router.register('task-lists', TaskListViewSet, basename='organisation-task-list')
+router.register('tags', TagViewSet, basename='organisation-tag')
+router.register('note-folders', NoteFolderViewSet, basename='organisation-note-folder')
+router.register('projects', ProjectViewSet, basename='organisation-project')
+router.register('milestones', MilestoneViewSet, basename='organisation-milestone')
+router.register('reminders', ReminderViewSet, basename='organisation-reminder')
 urlpatterns = [
     path('calendars/', CalendarListView.as_view(), name='organisation-calendars'),
     path('calendars/<int:pk>/', CalendarDetailView.as_view(), name='organisation-calendar'),

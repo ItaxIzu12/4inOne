@@ -1,7 +1,7 @@
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timezone as dt_timezone
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework import viewsets
+from rest_framework import serializers, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,8 +15,20 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from . import calendars
 from core import files as file_rules
 from . import services
-from .models import FileCategory, PersonalEvent, PersonalFile, PersonalNote, PersonalTask
+from .throttling import OrganisationImportThrottle, WriteThrottleMixin
+from .api_common import SEARCH_FILTERS, ArchiveMixin, OptionalPagination, VersionedMixin, next_version
+from .models import DEFAULT_TIMEZONE, FileCategory, PersonalEvent, PersonalFile, PersonalNote, PersonalTask
 from .serializers import PersonalEventSerializer, PersonalFileSerializer, PersonalNoteSerializer, PersonalTaskSerializer
+
+
+def _int(value: str, field: str) -> int:
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise ValidationError({field: 'Bitte eine Zahl angeben.'})
+    if not 0 < number < 2**63:
+        raise ValidationError({field: 'Bitte eine Zahl angeben.'})
+    return number
 
 
 def _day(value: str | None, field: str):
@@ -33,7 +45,7 @@ class PrivateResponseMixin:
         return response
 
 
-class OwnedViewSet(PrivateResponseMixin, viewsets.ModelViewSet):
+class OwnedViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     pagination_class = None
     http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
@@ -49,7 +61,7 @@ IMPORT_MAX_EVENTS = 1000
 IMPORT_LABELS = {'title': 'Titel', 'starts_at': 'Beginn', 'ends_at': 'Ende', 'recurrence': 'Wiederholung', 'location': 'Ort', 'description': 'Beschreibung', 'all_day': 'Ganztägig'}
 
 
-class EventViewSet(OwnedViewSet):
+class EventViewSet(VersionedMixin, OwnedViewSet):
     """Termine. Mit ?start=JJJJ-MM-TT&end=JJJJ-MM-TT (höchstens 400 Tage) nur der
     Zeitraum, wiederkehrende Termine einmal pro Vorkommen (series_starts_at = Beginn
     der Serie). Ohne Zeitraum: alle eigenen Termine wie gespeichert."""
@@ -105,16 +117,47 @@ class EventViewSet(OwnedViewSet):
             calendars.check_move(self.request.user, event, target)
         except calendars.CalendarRuleError as error:
             raise self._rule(error)
+        before = services.series_snapshot(event)
         with transaction.atomic():
-            serializer.save(calendar=target)
+            self.save_versioned(serializer, calendar=target)
             self._apply_audience(event, audience)
+            # Planner: Ausnahmen wandern mit der Serie; was kein Vorkommen mehr hat, entfällt (Anzahl in der Antwort)
+            self._dropped_exceptions = services.realign_exceptions(event, before)
+
+    def update(self, request, *args, **kwargs):
+        self._dropped_exceptions = 0
+        response = super().update(request, *args, **kwargs)
+        if self._dropped_exceptions:
+            response.data['dropped_exceptions'] = self._dropped_exceptions
+        return response
+
+    @action(detail=True, methods=['post'])
+    def split(self, request, pk=None):
+        """„Dieses und alle folgenden ändern“: {original_start, …Änderungen}. Die alte Serie endet vor dem Vorkommen,
+        die neue beginnt dort mit den Änderungen. Antwort: die neue Serie (201)."""
+        event = self.get_object()
+        if not calendars.can_edit_event(request.user, event):
+            raise PermissionDenied('Diesen Termin kannst du nur ansehen.')
+        raw = request.data.get('original_start')
+        moment = serializers.DateTimeField().to_internal_value(raw) if raw else None
+        if moment is None:
+            raise ValidationError({'original_start': 'Bitte gib das Vorkommen an.'})
+        changes = {k: v for k, v in request.data.items() if k not in ('original_start', 'version', 'calendar', 'shared_with')}
+        with transaction.atomic():
+            next_version(PersonalEvent, event, request)  # sperrt die Zeile und prüft eine mitgeschickte version
+            successor = services.split_series(event, moment.astimezone(dt_timezone.utc))
+            if changes:
+                serializer = self.get_serializer(successor, data=changes, partial=True)
+                serializer.is_valid(raise_exception=True)
+                serializer.save()
+        return Response(self.get_serializer(successor).data, status=201)
 
     def perform_destroy(self, instance):
         if not calendars.can_edit_event(self.request.user, instance):
             raise PermissionDenied('Diesen Termin kannst du nur ansehen.')
         instance.delete()
 
-    @action(detail=False, methods=['post'], url_path='import')
+    @action(detail=False, methods=['post'], url_path='import', throttle_classes=[OrganisationImportThrottle])
     def import_events(self, request):
         """Kalenderdatei (ICS) übernehmen — die Termine wurden im Browser gelesen. Jede Zeile durchläuft denselben
         Serializer wie ein Termin von Hand. Dubletten (gleicher Titel und Beginn, schon vorhanden oder doppelt in
@@ -135,14 +178,26 @@ class EventViewSet(OwnedViewSet):
                 results.append({'row': index, 'status': 'invalid', 'message': f'{IMPORT_LABELS.get(field, field)}: {message}'})
                 continue
             attrs = serializer.validated_data
-            key = (attrs['title'].casefold(), attrs['starts_at'])
-            exists = PersonalEvent.objects.filter(owner=request.user, title__iexact=attrs['title'], starts_at=attrs['starts_at']).exists()
-            if key in seen or exists:
+            event = PersonalEvent(owner=request.user, **attrs)
+            services.sync_all_day(event)  # bulk_create ruft save() nicht auf: ganztägige Daten hier ableiten
+            key = (event.title.casefold(), event.starts_at)
+            if key in seen:
                 results.append({'row': index, 'status': 'duplicate', 'message': 'Schon im Kalender'})
                 continue
             seen.add(key)
-            results.append({'row': index, 'status': 'new', 'message': ''})
-            valid.append(attrs)
+            results.append({'row': index, 'status': 'new', 'message': '', '_key': key})
+            valid.append(event)
+        # Dubletten gegen den Bestand: eine Abfrage für alle Zeilen statt einer je Zeile
+        existing = {
+            (title.casefold(), start) for title, start in PersonalEvent.objects.filter(
+                owner=request.user, starts_at__in={key[1] for key in seen},
+            ).values_list('title', 'starts_at')
+        }
+        for row in results:
+            key = row.pop('_key', None)
+            if key is not None and key in existing:
+                row.update(status='duplicate', message='Schon im Kalender')
+        valid = [event for event in valid if (event.title.casefold(), event.starts_at) not in existing]
         summary = {
             'new': len(valid),
             'duplicates': sum(1 for r in results if r['status'] == 'duplicate'),
@@ -152,7 +207,7 @@ class EventViewSet(OwnedViewSet):
         if dry_run or not valid:
             return Response({**summary, 'created': 0})
         with transaction.atomic():
-            PersonalEvent.objects.bulk_create([PersonalEvent(owner=request.user, **attrs) for attrs in valid])
+            PersonalEvent.objects.bulk_create(valid)
         return Response({**summary, 'created': len(valid)}, status=201)
 
     def list(self, request, *args, **kwargs):
@@ -166,36 +221,80 @@ class EventViewSet(OwnedViewSet):
             raise ValidationError({'end': 'Der Zeitraum ist zu lang.'})
         tz = services.zone(request.query_params.get('timezone', 'Europe/Berlin'))
         rows = []
-        for event, occ_start, occ_end in services.events_between(request.user, start, end, tz):
-            data = self.get_serializer(event).data
+        for occ in services.occurrences_between(request.user, start, end, tz):
+            data = self.get_serializer(occ.event).data
             data['series_starts_at'] = data['starts_at']
-            data['starts_at'] = occ_start.isoformat()
-            data['ends_at'] = occ_end.isoformat() if occ_end else None
+            data['starts_at'] = occ.starts_at.isoformat()
+            data['ends_at'] = occ.ends_at.isoformat() if occ.ends_at else None
+            # Planner Phase 02: Schlüssel des Vorkommens (für Ausnahmen) und geänderte Felder einer Ausnahme
+            data['original_start'] = occ.original_start.isoformat() if occ.original_start else None
+            data['exception_id'] = occ.exception.pk if occ.exception else None
+            if occ.exception is not None:
+                for field in ('title', 'location', 'description'):
+                    if getattr(occ.exception, field) is not None:
+                        data[field] = getattr(occ.exception, field)
+            if occ.event.all_day:
+                data['start_date'] = occ.starts_at.date().isoformat()
+                data['end_date'] = occ.ends_at.date().isoformat() if occ.ends_at else None
             rows.append(data)
         return Response(rows)
 
 
-class TaskViewSet(OwnedViewSet):
-    """Aufgaben. Filter: ?status=OPEN|DONE, ?due_date=JJJJ-MM-TT, ?overdue=1, ?recurring=1.
+class TaskViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
+    """Aufgaben. Filter: ?status=OPEN|DONE, ?due_date=JJJJ-MM-TT, ?overdue=1, ?recurring=1; seit Planner Phase 02 auch
+    ?project=<id>, ?list=<id>, ?tag=<id>, ?parent=<id>|none, ?priority=, ?archived=, ?search=, ?ordering=, ?page=.
     Wird eine wiederkehrende Aufgabe auf DONE gesetzt, rückt sie stattdessen weiter."""
 
     queryset = PersonalTask.objects.all()
     serializer_class = PersonalTaskSerializer
+    pagination_class = OptionalPagination
+    filter_backends = SEARCH_FILTERS
+    search_fields = ['title', 'description']
+    ordering_fields = ['due_date', 'priority', 'created_at', 'updated_at', 'position', 'title']
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().select_related('project_ref').prefetch_related('tags', 'subtasks')
         if self.action != 'list':
             return queryset
+        queryset = self.filter_archived(queryset)
         params = self.request.query_params
+        for param, field in (('project', 'project_ref_id'), ('list', 'task_list_id'), ('tag', 'tags')):
+            if params.get(param):
+                queryset = queryset.filter(**{field: _int(params[param], param)})
+        if params.get('parent') == 'none':
+            queryset = queryset.filter(parent__isnull=True)
+        elif params.get('parent'):
+            queryset = queryset.filter(parent_id=_int(params['parent'], 'parent'))
+        if params.get('priority'):
+            queryset = queryset.filter(priority=params['priority'])
         if params.get('status'):
             queryset = queryset.filter(status=params['status'])
         if params.get('due_date'):
             queryset = queryset.filter(due_date=_day(params['due_date'], 'due_date'))
         if params.get('overdue') == '1':
-            queryset = queryset.filter(due_date__lt=timezone.localdate()).exclude(status=PersonalTask.Status.DONE)
+            # „heute“ der Person (?timezone=, wie today/ und summary/), nicht die Server-Zone
+            today = timezone.now().astimezone(services.zone(params.get('timezone', DEFAULT_TIMEZONE))).date()
+            queryset = queryset.filter(due_date__lt=today).exclude(status=PersonalTask.Status.DONE)
         if params.get('recurring') == '1':
             queryset = queryset.filter(Q(recurrence_days__isnull=False) | Q(recurrence_months__isnull=False))
         return queryset
+
+    def perform_create(self, serializer):
+        # Ohne Angabe im Body gilt die Zone der Anfrage (?timezone=), sonst DEFAULT_TIMEZONE.
+        extra = {}
+        name = self.request.query_params.get('timezone')
+        if name and 'timezone' not in serializer.validated_data:
+            services.zone(name)
+            extra['timezone'] = name
+        serializer.save(owner=self.request.user, **extra)
+
+    def create(self, request, *args, **kwargs):
+        with transaction.atomic():  # ein Projekt aus dem alten Textfeld entsteht nur, wenn die Aufgabe gespeichert wird
+            return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        with transaction.atomic():
+            return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
         task = serializer.instance
@@ -203,17 +302,38 @@ class TaskViewSet(OwnedViewSet):
         if finishing:
             # Den Status setzt complete_task: wiederkehrend bleibt die Aufgabe offen.
             serializer.validated_data.pop('status')
-        task = serializer.save()
+        task = self.save_versioned(serializer)
         if finishing:
             services.complete_task(task)
 
 
-class NoteViewSet(OwnedViewSet):
+class NoteViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
+    """Notizen. Seit Planner Phase 02: ?folder=<id>|none, ?project=<id>, ?tag=<id>, ?pinned=1, ?archived=, ?search=,
+    ?ordering=, ?page=."""
+
     queryset = PersonalNote.objects.all()
     serializer_class = PersonalNoteSerializer
+    pagination_class = OptionalPagination
+    filter_backends = SEARCH_FILTERS
+    search_fields = ['title', 'body']
+    ordering_fields = ['updated_at', 'created_at', 'title']
 
     def get_queryset(self):
-        return super().get_queryset().prefetch_related('attachments')
+        queryset = super().get_queryset().prefetch_related('attachments', 'tags')
+        if self.action != 'list':
+            return queryset
+        queryset = self.filter_archived(queryset)
+        params = self.request.query_params
+        if params.get('folder') == 'none':
+            queryset = queryset.filter(folder__isnull=True)
+        elif params.get('folder'):
+            queryset = queryset.filter(folder_id=_int(params['folder'], 'folder'))
+        for param, field in (('project', 'project_ref_id'), ('tag', 'tags')):
+            if params.get(param):
+                queryset = queryset.filter(**{field: _int(params[param], param)})
+        if params.get('pinned') == '1':
+            queryset = queryset.filter(pinned=True)
+        return queryset
 
 
 class FileViewSet(OwnedViewSet):

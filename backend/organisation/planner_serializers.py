@@ -1,0 +1,269 @@
+"""Planner Phase 02 (08.12.2026): Serializer für Listen, Tags, Ordner, Projekte/Ziele, Meilensteine, Erinnerungen und
+Termin-Ausnahmen – plus die gemeinsamen Felder, die auf eigene Objekte verweisen.
+
+Isolation: Jeder Verweis (`*_id`) wird nur gegen die Objekte der anfragenden Person aufgelöst
+(`OwnedRelatedField`). Eine fremde ID verhält sich genau wie eine nicht vorhandene – die Antwort verrät nie, ob es
+das Objekt gibt."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from django.utils import timezone
+from rest_framework import serializers
+
+from . import services
+from .models import (
+    EventException, Milestone, NoteFolder, PersonalEvent, PersonalProject, PersonalTask, Reminder, Tag,
+    TaskList,
+)
+
+NOT_FOUND = 'Nicht gefunden.'
+_ONE_DAY = timedelta(days=1)
+
+
+def _user(serializer):
+    request = serializer.context.get('request')
+    return getattr(request, 'user', None)
+
+
+class OwnedRelatedField(serializers.PrimaryKeyRelatedField):
+    """PrimaryKeyRelatedField, das nur Objekte der anfragenden Person kennt (`owner_path` = Weg zum Eigentümer)."""
+
+    default_error_messages = {
+        'does_not_exist': NOT_FOUND,
+        'incorrect_type': NOT_FOUND,
+    }
+
+    def __init__(self, model, owner_path='owner', active_only=False, **kwargs):
+        self.model = model
+        self.owner_path = owner_path
+        self.active_only = active_only
+        kwargs.setdefault('queryset', model.objects.none())
+        super().__init__(**kwargs)
+
+    def get_queryset(self):
+        user = _user(self.parent.parent if isinstance(self.parent, serializers.ManyRelatedField) else self.parent)
+        if user is None or not user.is_authenticated:
+            return self.model.objects.none()
+        queryset = self.model.objects.filter(**{self.owner_path: user})
+        if self.active_only:
+            queryset = queryset.filter(archived_at__isnull=True)
+        return queryset
+
+
+def _clean(value: str, field: str = 'title') -> str:
+    value = (value or '').strip()
+    if not value:
+        raise serializers.ValidationError('Bitte gib einen Namen ein.' if field == 'name' else 'Bitte gib einen Titel ein.')
+    return value
+
+
+class TaskListSerializer(serializers.ModelSerializer):
+    open_task_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TaskList
+        fields = ['id', 'name', 'color', 'position', 'archived_at', 'open_task_count', 'version', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'archived_at', 'version', 'created_at', 'updated_at']
+
+    def get_open_task_count(self, obj) -> int:
+        return sum(1 for t in obj.tasks.all() if t.status != PersonalTask.Status.DONE and t.archived_at is None)
+
+    def validate_name(self, value):
+        value = _clean(value, 'name')
+        clash = TaskList.objects.filter(owner=_user(self), name__iexact=value, archived_at__isnull=True)
+        if self.instance:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError('Eine Liste mit diesem Namen gibt es schon.')
+        return value
+
+
+class TagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Tag
+        fields = ['id', 'name', 'color', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+    def validate_name(self, value):
+        value = _clean(value, 'name').lstrip('#').strip()
+        if not value:
+            raise serializers.ValidationError('Bitte gib einen Namen ein.')
+        clash = Tag.objects.filter(owner=_user(self), name__iexact=value)
+        if self.instance:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError('Dieses Schlagwort gibt es schon.')
+        return value
+
+
+class NoteFolderSerializer(serializers.ModelSerializer):
+    note_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = NoteFolder
+        fields = ['id', 'name', 'position', 'archived_at', 'note_count', 'version', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'archived_at', 'version', 'created_at', 'updated_at']
+
+    def get_note_count(self, obj) -> int:
+        return sum(1 for n in obj.notes.all() if n.archived_at is None)
+
+    def validate_name(self, value):
+        value = _clean(value, 'name')
+        clash = NoteFolder.objects.filter(owner=_user(self), name__iexact=value, archived_at__isnull=True)
+        if self.instance:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError('Einen Ordner mit diesem Namen gibt es schon.')
+        return value
+
+
+class MilestoneSerializer(serializers.ModelSerializer):
+    project_id = OwnedRelatedField(PersonalProject, source='project', owner_path='owner')
+    done = serializers.BooleanField(required=False, write_only=True)
+
+    class Meta:
+        model = Milestone
+        fields = ['id', 'project_id', 'title', 'due_date', 'done', 'done_at', 'position', 'version', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'done_at', 'version', 'created_at', 'updated_at']
+
+    def validate_title(self, value):
+        return _clean(value)
+
+    def validate(self, attrs):
+        if self.instance is not None and 'project' in attrs and attrs['project'] != self.instance.project:
+            raise serializers.ValidationError({'project_id': 'Ein Meilenstein bleibt bei seinem Projekt.'})
+        if 'done' in attrs:
+            done = attrs.pop('done')
+            current = self.instance.done_at if self.instance else None
+            attrs['done_at'] = (current or timezone.now()) if done else None
+        return attrs
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        data['done'] = obj.done_at is not None
+        return data
+
+
+class ProjectSerializer(serializers.ModelSerializer):
+    progress = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PersonalProject
+        fields = [
+            'id', 'kind', 'title', 'description', 'status', 'start_date', 'target_date', 'completed_at', 'color',
+            'position', 'archived_at', 'progress', 'version', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'completed_at', 'archived_at', 'version', 'created_at', 'updated_at']
+
+    def get_progress(self, obj) -> dict:
+        return services.project_progress(obj)
+
+    def validate_title(self, value):
+        return _clean(value)
+
+    def validate(self, attrs):
+        start = attrs.get('start_date', getattr(self.instance, 'start_date', None))
+        target = attrs.get('target_date', getattr(self.instance, 'target_date', None))
+        if start and target and target < start:
+            raise serializers.ValidationError({'target_date': 'Das Zieldatum liegt vor dem Start.'})
+        if 'status' in attrs:
+            current = self.instance.status if self.instance else PersonalProject.Status.ACTIVE
+            services.check_transition(services.PROJECT_TRANSITIONS, current, attrs['status'])
+            if attrs['status'] == PersonalProject.Status.COMPLETED:
+                attrs['completed_at'] = getattr(self.instance, 'completed_at', None) or timezone.now()
+            else:
+                attrs['completed_at'] = None
+        return attrs
+
+
+class ReminderSerializer(serializers.ModelSerializer):
+    event_id = serializers.PrimaryKeyRelatedField(source='event', queryset=PersonalEvent.objects.none(), required=False, allow_null=True,
+                                                  error_messages={'does_not_exist': NOT_FOUND, 'incorrect_type': NOT_FOUND})
+    task_id = OwnedRelatedField(PersonalTask, source='task', required=False, allow_null=True)
+    due_at = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Reminder
+        fields = ['id', 'event_id', 'task_id', 'minutes_before', 'due_at', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+    def get_fields(self):
+        fields = super().get_fields()
+        user = _user(self)
+        if user is not None and user.is_authenticated:
+            from .calendars import visible_events
+
+            fields['event_id'].queryset = visible_events(user)
+        return fields
+
+    def get_due_at(self, obj):
+        moment = services.reminder_due_at(obj)
+        return moment.isoformat() if moment else None
+
+    def validate_minutes_before(self, value):
+        if value > Reminder.MAX_MINUTES:
+            raise serializers.ValidationError('Höchstens vier Wochen vorher.')
+        return value
+
+    def validate(self, attrs):
+        event = attrs.get('event', getattr(self.instance, 'event', None))
+        task = attrs.get('task', getattr(self.instance, 'task', None))
+        if bool(event) == bool(task):
+            raise serializers.ValidationError({'event_id': 'Eine Erinnerung gehört zu genau einem Termin oder einer Aufgabe.'})
+        if task is not None and task.due_date is None:
+            raise serializers.ValidationError({'task_id': 'Die Aufgabe braucht ein Fälligkeitsdatum.'})
+        minutes = attrs.get('minutes_before', getattr(self.instance, 'minutes_before', 0))
+        clash = Reminder.objects.filter(owner=_user(self), event=event, task=task, minutes_before=minutes)
+        if self.instance:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError({'minutes_before': 'Diese Erinnerung gibt es schon.'})
+        return attrs
+
+
+class EventExceptionSerializer(serializers.ModelSerializer):
+    """Ausnahme eines Vorkommens. `event_id` muss eine Serie sein, die die Person bearbeiten darf (prüft die View)."""
+
+    event_id = serializers.PrimaryKeyRelatedField(source='event', queryset=PersonalEvent.objects.none(),
+                                                  error_messages={'does_not_exist': NOT_FOUND, 'incorrect_type': NOT_FOUND})
+
+    class Meta:
+        model = EventException
+        fields = ['id', 'event_id', 'original_start', 'cancelled', 'title', 'starts_at', 'ends_at', 'location', 'description',
+                  'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def get_fields(self):
+        fields = super().get_fields()
+        user = _user(self)
+        if user is not None and user.is_authenticated:
+            from .calendars import visible_events
+
+            fields['event_id'].queryset = visible_events(user)
+        return fields
+
+    def validate(self, attrs):
+        event = attrs.get('event', getattr(self.instance, 'event', None))
+        if self.instance is not None:
+            for field in ('event', 'original_start'):
+                if field in attrs and attrs[field] != getattr(self.instance, field):
+                    raise serializers.ValidationError({f'{field}_id' if field == 'event' else field: 'Lässt sich nicht ändern.'})
+        if not event.recurrence:
+            raise serializers.ValidationError({'event_id': 'Nur Serien haben Ausnahmen.'})
+        original = attrs.get('original_start', getattr(self.instance, 'original_start', None))
+        if self.instance is None:
+            tz = services.event_zone(event)
+            local = original.astimezone(tz).date()
+            hits = services.occurrences_for_event(event, local - _ONE_DAY, local + _ONE_DAY, tz)
+            if not any(o.original_start == original for o in hits):
+                raise serializers.ValidationError({'original_start': 'Zu diesem Zeitpunkt gibt es kein Vorkommen.'})
+        start = attrs.get('starts_at', getattr(self.instance, 'starts_at', None))
+        end = attrs.get('ends_at', getattr(self.instance, 'ends_at', None))
+        if start and end and end < start:
+            raise serializers.ValidationError({'ends_at': 'Das Ende liegt vor dem Beginn.'})
+        if 'title' in attrs and attrs['title'] is not None:
+            attrs['title'] = _clean(attrs['title'])
+        return attrs
+

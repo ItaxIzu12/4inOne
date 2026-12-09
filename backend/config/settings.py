@@ -312,6 +312,9 @@ REST_FRAMEWORK = {
         'search': f"{env.int('RATE_LIMIT_SEARCH', default=120)}/min",
         # Kalender-Abo anlegen/aktualisieren ruft fremde Server ab (organisation/subscription_views.py), je Person.
         'calendar_subscription': f"{env.int('RATE_LIMIT_CALENDAR_SUBSCRIPTION', default=20)}/hour",
+        # Organisation/Planner (organisation/throttling.py, Audit R2): Schreiben je Person, ICS-Import eigener enger Satz.
+        'organisation_write': f"{env.int('RATE_LIMIT_ORGANISATION_WRITE', default=120)}/min",
+        'organisation_import': f"{env.int('RATE_LIMIT_ORGANISATION_IMPORT', default=20)}/hour",
         # Bordkarten importieren (reisen/boarding_views.py), je Person.
         'boarding_pass': f"{env.int('RATE_LIMIT_BOARDING_PASS', default=60)}/hour",
         # Beta-Rückmeldungen (core/feedback_views.py), je Person.

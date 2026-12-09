@@ -297,10 +297,10 @@ def test_limit_per_object(a, monkeypatch):
 def test_options_list_only_supported_partners(a):
     client = _client(a)
     assert sorted(o['type'] for o in client.get(URL + 'options/', {'object_type': 'SAVINGS_GOAL'}).data) == [
-        'DEVICE', 'TASK', 'TRIP',
+        'DEVICE', 'PROJECT', 'TASK', 'TRIP',
     ]
     assert sorted(o['type'] for o in client.get(URL + 'options/', {'object_type': 'TRIP'}).data) == [
-        'CALENDAR_EVENT', 'CONTRACT', 'HOUSEHOLD_TASK', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION',
+        'CALENDAR_EVENT', 'CONTRACT', 'HOUSEHOLD_TASK', 'PROJECT', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION',
     ]
     assert sorted(o['type'] for o in client.get(URL + 'options/', {'object_type': 'TASK'}).data) == [
         'CALENDAR_EVENT', 'CONTRACT', 'DEVICE', 'SAVINGS_GOAL', 'TRIP',

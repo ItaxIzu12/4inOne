@@ -46,7 +46,8 @@ from haushalt.models import (
     FolderAttachment, FolderEntry, ItemMemory, ShoppingItem, ShoppingList, ShoppingTrip, Task, TaskCompletion,
 )
 from organisation.models import (
-    CalendarEvent, CalendarMember, CalendarShare, EventShare, PersonalEvent, PersonalFile, PersonalNote, PersonalTask,
+    CalendarEvent, CalendarMember, CalendarShare, EventException, EventShare, Milestone, NoteFolder, PersonalEvent, PersonalFile,
+    PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList,
     SharedCalendar, CalendarSubscription, SubscribedEvent,
 )
 from reisen.models import (
@@ -247,6 +248,16 @@ class _Export:
             'aufgaben': self.rows(PersonalTask._base_manager.filter(owner=user)),
             'notizen': self.rows(PersonalNote._base_manager.filter(owner=user)),
             'dateien': self.rows(PersonalFile._base_manager.filter(owner=user), files_dir='dateien/organisation'),
+            # Planner Phase 02 (08.12.2026)
+            'termin_ausnahmen': self.rows(EventException._base_manager.filter(event__owner=user)),
+            'aufgabenlisten': self.rows(TaskList._base_manager.filter(owner=user)),
+            'schlagwoerter': self.rows(Tag._base_manager.filter(owner=user)),
+            'aufgaben_schlagwoerter': self.rows(PersonalTask.tags.through._base_manager.filter(personaltask__owner=user)),
+            'notiz_ordner': self.rows(NoteFolder._base_manager.filter(owner=user)),
+            'notizen_schlagwoerter': self.rows(PersonalNote.tags.through._base_manager.filter(personalnote__owner=user)),
+            'projekte_und_ziele': self.rows(PersonalProject._base_manager.filter(owner=user)),
+            'meilensteine': self.rows(Milestone._base_manager.filter(project__owner=user)),
+            'erinnerungen': self.rows(Reminder._base_manager.filter(owner=user)),
             'haushaltskalender': self.rows(CalendarEvent._base_manager.filter(household__in=households)),
         })
 
@@ -308,7 +319,7 @@ konto.json          Profil, Einstellungen, Kontakte, Einladungen, Benachrichtigu
 finanzen.json       private Finanzen: Kategorien, Transaktionen (auch gelöschte, Feld deleted_at), Budgets, Sparziele,
                     wiederkehrende Zahlungen, Belege (Dateien unter dateien/finanzen/)
 haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Ordner (Verträge, Geräte)
-organisation.json   Termine, Kalender, Aufgaben, Notizen, Dateien
+organisation.json   Termine, Kalender, Aufgaben, Notizen, Dateien, Listen, Schlagwörter, Projekte, Erinnerungen
 reisen.json         Reisen, die du angelegt hast oder an denen du teilnimmst
 verknuepfungen.json Verbindungen zwischen Einträgen und ausgeblendete Vorschläge
 dateien/            alle hochgeladenen Dateien (Fotos ohne Standort- und Kameradaten, so wie gespeichert)

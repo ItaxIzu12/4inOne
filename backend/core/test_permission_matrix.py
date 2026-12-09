@@ -546,6 +546,14 @@ DETAIL_VIEW_COVERAGE = {
     'TripFinanceStatesView': 'connections/tests/test_trip_finance.py (only own bookings, foreign trip → 404)',
     'PushSubscriptionDetailView': 'core/test_webpush.py::test_devices_belong_to_their_owner (foreign device → 404)',
     'TripExpenseFinanceView': 'connections/tests/test_trip_finance.py (only the payer, foreign expense → 404)',
+    # Planner Phase 02 (08.12.2026): fremde IDs → 404, fremde Verweise im Body → „Nicht gefunden.“
+    'TaskListViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'TagViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'NoteFolderViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'ProjectViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'MilestoneViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'ReminderViewSet': 'organisation/test_planner_api.py (foreign refs) + test_planner_calendar.py (private on shared calendars)',
+    'EventExceptionViewSet': 'organisation/test_planner_calendar.py (foreign series → 404, viewer → 403, editor allowed)',
 }
 
 

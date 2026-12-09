@@ -2,18 +2,31 @@
 das Erledigen wiederkehrender Aufgaben und die Kennzahlen für das Dashboard.
 Alles nur für die eigene Person — der Eigentümer wird immer mitgegeben."""
 
-from datetime import date, datetime, time, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 
-from core.recurrence import SIMPLE, next_after, occurrences
-from .models import PersonalEvent, PersonalTask
+from core import rrule
+from core.recurrence import next_after
+from .models import DEFAULT_TIMEZONE, EventException, EventShare, PersonalEvent, PersonalProject, PersonalTask, Recurrence
 
 # Höchstens so viele Tage auf einmal — der Kalender lädt nie Jahre.
 MAX_RANGE_DAYS = 400
+# Höchstens so viele Vorkommen einer Serie pro Abfrage (z. B. täglich über 400 Tage).
+MAX_OCCURRENCES_PER_SERIES = 1000
+
+
+def zone_or_default(tz_name: str | None) -> ZoneInfo:
+    """Gespeicherte Zone; ungültig oder leer = DEFAULT_TIMEZONE (für Daten, die schon in der Datenbank stehen)."""
+    try:
+        return ZoneInfo(tz_name or DEFAULT_TIMEZONE)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo(DEFAULT_TIMEZONE)
 
 
 def zone(tz_name: str) -> ZoneInfo:
@@ -23,32 +36,316 @@ def zone(tz_name: str) -> ZoneInfo:
         raise serializers.ValidationError({'timezone': 'Unbekannte Zeitzone.'})
 
 
-def events_between(user, start: date, end: date, tz: ZoneInfo) -> list[dict]:
-    """Alle für `user` sichtbaren Termine (eigene private + gemeinsame Kalender, organisation/calendars.py), die den
-    Bereich [start, end] (Tage, einschließlich) berühren — wiederkehrende einmal pro Vorkommen.
-    Jeder Eintrag: (event, occ_start, occ_end)."""
+@dataclass
+class Occurrence:
+    """Ein Vorkommen eines Termins im angefragten Zeitraum. Bei Serien ist `original_start` der berechnete Beginn
+    (Schlüssel für Ausnahmen); `exception` ist eine geänderte Ausnahme, deren Felder Vorrang haben."""
+
+    event: PersonalEvent
+    starts_at: datetime
+    ends_at: datetime | None
+    original_start: datetime | None = None
+    exception: EventException | None = None
+
+
+def event_zone(event: PersonalEvent) -> ZoneInfo:
+    return zone_or_default(event.timezone)
+
+
+def sync_all_day(event: PersonalEvent) -> None:
+    """Ganztägig: lokale Daten sind die Quelle. Fehlen sie (alter Vertrag mit starts_at = Mitternacht), werden sie aus
+    starts_at/ends_at in der Zone des Termins gelesen; danach wird starts_at/ends_at wieder Mitternacht dieser Tage.
+    Mit Uhrzeit: keine Daten (sie würden sonst veralten)."""
+    if not event.all_day:
+        event.start_date = None
+        event.end_date = None
+        return
+    tz = event_zone(event)
+    if event.start_date is None and event.starts_at is not None:
+        event.start_date = event.starts_at.astimezone(tz).date()
+        if event.end_date is None and event.ends_at is not None:
+            event.end_date = event.ends_at.astimezone(tz).date()
+    if event.start_date is None:
+        return
+    if event.end_date is not None and event.end_date <= event.start_date:
+        event.end_date = None
+    event.starts_at = datetime.combine(event.start_date, time.min, tzinfo=tz)
+    event.ends_at = datetime.combine(event.end_date, time.min, tzinfo=tz) if event.end_date else None
+
+
+def series_rule(event: PersonalEvent) -> dict[str, str] | None:
+    """Regel einer Serie als dict – einfache Rhythmen über core.rrule.simple_rule, eigene aus `rrule`."""
+    if not event.recurrence:
+        return None
+    if event.recurrence == Recurrence.CUSTOM:
+        return rrule.parse(event.rrule)
+    first = event.start_date if event.all_day and event.start_date else event.starts_at.astimezone(event_zone(event)).date()
+    return rrule.simple_rule(event.recurrence, first)
+
+
+def _series_starts(event: PersonalEvent, lower: datetime, upper: datetime) -> list[datetime]:
+    """Berechnete Beginne (aware, in der Zone des Termins) bis `upper`; nie unbegrenzt (core.rrule.expand)."""
+    tz = event_zone(event)
+    first = event.starts_at.astimezone(tz)
+    if event.all_day and event.start_date:
+        first = datetime.combine(event.start_date, time.min, tzinfo=tz)
+    rule = series_rule(event)
+    starts = rrule.expand(first, rule, upper, MAX_OCCURRENCES_PER_SERIES, window_start=lower) if rule else None
+    return starts if starts is not None else [first]
+
+
+def occurrences_between(user, start: date, end: date, tz: ZoneInfo) -> list[Occurrence]:
+    """Alle für `user` sichtbaren Termine (eigene private + gemeinsame Kalender + Freigaben, organisation/calendars.py),
+    die den Bereich [start, end] (Tage, einschließlich, in `tz`) berühren. Serien einmal pro Vorkommen, mit Ausnahmen
+    (abgesagt = entfällt, geändert = eigene Felder, auch wenn es in den Zeitraum hinein oder heraus verschoben wurde).
+    Ganztägige Vorkommen beginnen um Mitternacht des lokalen Datums in `tz` (so zeigt jede Zone denselben Tag)."""
     from organisation.calendars import visible_events
 
     lower = datetime.combine(start, time.min, tzinfo=tz)
     upper = datetime.combine(end + timedelta(days=1), time.min, tzinfo=tz)
-    rows = []
+    rows: list[Occurrence] = []
     visible = visible_events(user).select_related('calendar', 'owner').prefetch_related('shares')
-    single = visible.filter(recurrence='', starts_at__lt=upper).filter(Q(starts_at__gte=lower) | Q(ends_at__gte=lower))
+    single = visible.filter(recurrence='', starts_at__lt=upper + timedelta(days=1)).filter(
+        Q(starts_at__gte=lower - timedelta(days=1)) | Q(ends_at__gte=lower - timedelta(days=1))
+    )
     for event in single:
-        rows.append((event, event.starts_at, event.ends_at))
-    for event in visible.filter(starts_at__lt=upper).exclude(recurrence=''):
-        days, months = SIMPLE[event.recurrence]
-        first = event.starts_at.astimezone(tz)
-        length = (event.ends_at - event.starts_at) if event.ends_at else None
-        # Mehrtägige Vorkommen, die vor `start` beginnen, ragen evtl. hinein.
-        reach = (length.days + 1) if length else 0
-        for day in occurrences(first.date(), days, months, start - timedelta(days=reach), end):
-            occ_start = datetime.combine(day, first.timetz())
-            occ_end = occ_start + length if length else None
-            if occ_start < upper and (occ_start >= lower or (occ_end and occ_end >= lower)):
-                rows.append((event, occ_start, occ_end))
-    rows.sort(key=lambda row: (row[1], row[0].pk))
+        occ = _occurrence(event, event.starts_at, tz)
+        if _touches(occ, lower, upper):
+            rows.append(occ)
+    series = list(visible.filter(starts_at__lt=upper + timedelta(days=1)).exclude(recurrence='').prefetch_related('exceptions'))
+    for event in series:
+        exceptions = {e.original_start: e for e in event.exceptions.all()}
+        length_days = ((event.end_date - event.start_date).days if event.all_day and event.end_date and event.start_date else 0)
+        length = (event.ends_at - event.starts_at) if event.ends_at and not event.all_day else None
+        reach = timedelta(days=max(length_days, length.days if length else 0) + 1)
+        for begin in _series_starts(event, lower - reach, upper + timedelta(days=1)):
+            key = begin.astimezone(dt_timezone.utc)
+            exception = exceptions.pop(key, None)
+            if exception is not None and exception.cancelled:
+                continue
+            occ = _occurrence(event, begin, tz, original=key, exception=exception)
+            if _touches(occ, lower, upper):
+                rows.append(occ)
+        # Verschobene Vorkommen, deren ursprünglicher Beginn außerhalb des berechneten Fensters liegt
+        for key, exception in exceptions.items():
+            if exception.cancelled or exception.starts_at is None:
+                continue
+            occ = _occurrence(event, key, tz, original=key, exception=exception)
+            if _touches(occ, lower, upper):
+                rows.append(occ)
+    rows.sort(key=lambda row: (row.starts_at, row.event.pk))
     return rows
+
+
+def _occurrence(event: PersonalEvent, begin: datetime, tz: ZoneInfo, original: datetime | None = None,
+                exception: EventException | None = None) -> Occurrence:
+    if event.all_day:
+        local_day = begin.astimezone(event_zone(event)).date()
+        days = (event.end_date - event.start_date).days if event.end_date and event.start_date else 0
+        starts = datetime.combine(local_day, time.min, tzinfo=tz)
+        ends = datetime.combine(local_day + timedelta(days=days), time.min, tzinfo=tz) if days else None
+    else:
+        length = (event.ends_at - event.starts_at) if event.ends_at else None
+        starts = begin
+        ends = begin + length if length else None
+    if exception is not None and exception.starts_at is not None:
+        shift = exception.starts_at - (original or begin)
+        starts = starts + shift
+        ends = exception.ends_at if exception.ends_at is not None else (ends + shift if ends else None)
+    elif exception is not None and exception.ends_at is not None:
+        ends = exception.ends_at
+    return Occurrence(event, starts, ends, original, exception)
+
+
+def _touches(occ: Occurrence, lower: datetime, upper: datetime) -> bool:
+    return occ.starts_at < upper and (occ.starts_at >= lower or (occ.ends_at is not None and occ.ends_at >= lower))
+
+
+def events_between(user, start: date, end: date, tz: ZoneInfo) -> list[tuple]:
+    """Bisheriger Vertrag (Today, Summary, Erinnerungs-E-Mail): (event, occ_start, occ_end) je Vorkommen."""
+    return [(o.event, o.starts_at, o.ends_at) for o in occurrences_between(user, start, end, tz)]
+
+
+SERIES_FIELDS = ('starts_at', 'timezone', 'all_day', 'start_date', 'recurrence', 'rrule')
+
+
+def series_snapshot(event: PersonalEvent) -> dict:
+    """Die Felder, die bestimmen, wann die Vorkommen einer Serie liegen (vor einer Änderung merken)."""
+    return {field: getattr(event, field) for field in SERIES_FIELDS}
+
+
+def _is_occurrence(event: PersonalEvent, moment: datetime) -> bool:
+    starts = _series_starts(event, moment - timedelta(days=1), moment + timedelta(days=1))
+    return any(start.astimezone(dt_timezone.utc) == moment for start in starts)
+
+
+@transaction.atomic
+def realign_exceptions(event: PersonalEvent, before: dict) -> int:
+    """Nach einer Änderung an der Serie: Ausnahmen wandern mit. Verschiebt sich die Serie (andere Uhrzeit, anderes
+    Startdatum, andere Zone), verschiebt sich der Schlüssel jeder Ausnahme um dieselbe Ortszeit-Spanne. Passt er danach
+    nicht zu einem Vorkommen, bleibt der alte Schlüssel, wenn der noch ein Vorkommen ist (z. B. „wöchentlich“ →
+    „täglich“). Sonst gibt es das Vorkommen nicht mehr: die Ausnahme wird entfernt. Ohne Wiederholung entfallen alle.
+    Eine ausdrücklich verschobene Zeit (starts_at/ends_at der Ausnahme) bleibt, wie sie ist. Gibt die Zahl der
+    entfernten Ausnahmen zurück."""
+    if all(getattr(event, field) == before[field] for field in SERIES_FIELDS):
+        return 0
+    exceptions = sorted(event.exceptions.all(), key=lambda e: (e.original_start, e.pk))
+    if not exceptions:
+        return 0
+    if not event.recurrence:
+        event.exceptions.all().delete()
+        return len(exceptions)
+    old_tz, new_tz = zone_or_default(before['timezone']), event_zone(event)
+    shift = event.starts_at.astimezone(new_tz).replace(tzinfo=None) - before['starts_at'].astimezone(old_tz).replace(tzinfo=None)
+    taken: set[datetime] = set()
+    moved: list[EventException] = []
+    dropped: list[int] = []
+    for exception in exceptions:
+        local = exception.original_start.astimezone(old_tz).replace(tzinfo=None) + shift
+        shifted = local.replace(tzinfo=new_tz).astimezone(dt_timezone.utc)  # fold=0 wie bei der Serie
+        candidates = [shifted, exception.original_start] if shift else [exception.original_start, shifted]
+        target = next((c for c in candidates if c not in taken and _is_occurrence(event, c)), None)
+        if target is None:
+            dropped.append(exception.pk)
+            continue
+        taken.add(target)
+        if target != exception.original_start:
+            exception.original_start = target
+            moved.append(exception)
+    # Löschen und mit derselben ID neu anlegen: so stört der eindeutige Schlüssel (event, original_start) nie,
+    # auch wenn zwei Ausnahmen ihre Plätze tauschen.
+    EventException.objects.filter(pk__in=dropped + [e.pk for e in moved]).delete()
+    EventException.objects.bulk_create(moved)
+    return len(dropped)
+
+
+@transaction.atomic
+def split_series(event: PersonalEvent, original_start: datetime) -> PersonalEvent:
+    """„Dieses und alle folgenden“: die alte Serie endet vor `original_start` (UNTIL), eine neue Serie mit denselben
+    Feldern beginnt dort. Ausnahmen ab diesem Vorkommen gehören zur neuen Serie und werden übernommen. Gibt die neue
+    Serie zurück; Änderungen an ihr setzt der Aufrufer."""
+    if not event.recurrence:
+        raise serializers.ValidationError({'original_start': 'Der Termin wiederholt sich nicht.'})
+    tz = event_zone(event)
+    first = event.starts_at.astimezone(tz)
+    if original_start <= first.astimezone(dt_timezone.utc):
+        raise serializers.ValidationError({'original_start': 'Für das erste Vorkommen die ganze Serie ändern.'})
+    starts = _series_starts(event, original_start - timedelta(days=1), original_start + timedelta(days=1))
+    if not any(s.astimezone(dt_timezone.utc) == original_start for s in starts):
+        raise serializers.ValidationError({'original_start': 'Zu diesem Zeitpunkt gibt es kein Vorkommen.'})
+    rule = series_rule(event)
+    old_rule = dict(rule)
+    old_rule.pop('COUNT', None)
+    old_rule['UNTIL'] = rrule.format_until(original_start - timedelta(seconds=1))
+    new_rule = dict(rule)
+    if 'COUNT' in rule:
+        done = len([s for s in rrule.expand(first, rule, original_start - timedelta(seconds=1), rrule.MAX_COUNT) or []])
+        new_rule['COUNT'] = str(max(1, int(rule['COUNT']) - done))
+    successor = PersonalEvent.objects.get(pk=event.pk)
+    successor.pk = None
+    successor.id = None
+    successor.version = 1
+    local_start = original_start.astimezone(tz)
+    if event.all_day:
+        days = (event.end_date - event.start_date).days if event.end_date else 0
+        successor.start_date = local_start.date()
+        successor.end_date = successor.start_date + timedelta(days=days) if days else None
+    else:
+        length = (event.ends_at - event.starts_at) if event.ends_at else None
+        successor.starts_at = original_start
+        successor.ends_at = original_start + length if length else None
+    successor.recurrence = Recurrence.CUSTOM
+    successor.rrule = rrule.validate(';'.join(f'{k}={v}' for k, v in new_rule.items()))
+    successor.save()
+    EventShare.objects.bulk_create([EventShare(event=successor, user_id=share.user_id) for share in event.shares.all()])
+    event.exceptions.filter(original_start__gte=original_start).update(event=successor)
+    event.recurrence = Recurrence.CUSTOM
+    event.rrule = rrule.validate(';'.join(f'{k}={v}' for k, v in old_rule.items()))
+    event.version += 1
+    event.save()
+    return successor
+
+
+def reminder_due_at(reminder, now: datetime | None = None) -> datetime | None:
+    """Nächster Erinnerungszeitpunkt (UTC) ab `now`: Termin = nächstes Vorkommen (mit Ausnahmen) minus Vorlauf,
+    Aufgabe = Fälligkeit (ohne Uhrzeit 09:00 in der Zone der Aufgabe) minus Vorlauf. None = nichts mehr fällig."""
+    now = now or timezone.now()
+    lead = timedelta(minutes=reminder.minutes_before)
+    if reminder.task_id:
+        task = reminder.task
+        if task.due_date is None or task.status == PersonalTask.Status.DONE:
+            return None
+        due = datetime.combine(task.due_date, task.due_time or time(9, 0), tzinfo=zone_or_default(task.timezone)) - lead
+        return due if due >= now else None
+    event = reminder.event
+    if not event.recurrence:
+        moment = event.starts_at - lead
+        return moment if moment >= now else None
+    tz = event_zone(event)
+    # Suche ab dem späteren von „jetzt“ und Serienbeginn – so findet sie auch Serien, die erst in Jahren beginnen.
+    local = max(now + lead, event.starts_at).astimezone(tz).date()
+    for days in (31, 400):
+        for occ in occurrences_for_event(event, local, local + timedelta(days=days), tz):
+            moment = occ.starts_at - lead
+            if moment >= now:
+                return moment
+    return None
+
+
+def occurrences_for_event(event: PersonalEvent, start: date, end: date, tz: ZoneInfo) -> list[Occurrence]:
+    """Vorkommen eines einzelnen Termins (ohne Sichtbarkeitsfilter – der Aufrufer hat ihn bereits geprüft)."""
+    lower = datetime.combine(start, time.min, tzinfo=tz)
+    upper = datetime.combine(end + timedelta(days=1), time.min, tzinfo=tz)
+    if not event.recurrence:
+        occ = _occurrence(event, event.starts_at, tz)
+        return [occ] if _touches(occ, lower, upper) else []
+    exceptions = {e.original_start: e for e in event.exceptions.all()}
+    rows = []
+    for begin in _series_starts(event, lower - timedelta(days=1), upper):
+        key = begin.astimezone(dt_timezone.utc)
+        exception = exceptions.get(key)
+        if exception is not None and exception.cancelled:
+            continue
+        occ = _occurrence(event, begin, tz, original=key, exception=exception)
+        if _touches(occ, lower, upper):
+            rows.append(occ)
+    return rows
+
+
+# ---------------------------------------------------------------------------- Status und Fortschritt
+
+TASK_TRANSITIONS = {
+    PersonalTask.Status.OPEN: {PersonalTask.Status.IN_PROGRESS, PersonalTask.Status.DONE},
+    PersonalTask.Status.IN_PROGRESS: {PersonalTask.Status.OPEN, PersonalTask.Status.DONE},
+    PersonalTask.Status.DONE: {PersonalTask.Status.OPEN},
+}
+
+PROJECT_TRANSITIONS = {
+    PersonalProject.Status.ACTIVE: {PersonalProject.Status.PAUSED, PersonalProject.Status.COMPLETED, PersonalProject.Status.CANCELLED},
+    PersonalProject.Status.PAUSED: {PersonalProject.Status.ACTIVE, PersonalProject.Status.COMPLETED, PersonalProject.Status.CANCELLED},
+    PersonalProject.Status.COMPLETED: {PersonalProject.Status.ACTIVE},
+    PersonalProject.Status.CANCELLED: {PersonalProject.Status.ACTIVE},
+}
+
+
+def check_transition(table: dict, current: str, new: str) -> None:
+    if new != current and new not in table.get(current, set()):
+        raise serializers.ValidationError({'status': f'Vom Status „{current}“ geht es nicht direkt zu „{new}“.'})
+
+
+def project_progress(project: PersonalProject) -> dict:
+    """Fortschritt: Meilensteine, wenn es welche gibt, sonst Hauptaufgaben (ohne Archivierte). Nur gezählt, nie
+    gespeichert – so kann er nicht veralten."""
+    milestones = list(project.milestones.all())
+    tasks = [t for t in project.tasks.all() if t.parent_id is None and t.archived_at is None]
+    done_milestones = sum(1 for m in milestones if m.done_at)
+    done_tasks = sum(1 for t in tasks if t.status == PersonalTask.Status.DONE)
+    total, done = (len(milestones), done_milestones) if milestones else (len(tasks), done_tasks)
+    return {
+        'milestone_count': len(milestones), 'milestones_done': done_milestones,
+        'task_count': len(tasks), 'tasks_done': done_tasks,
+        'progress': round(done * 100 / total) if total else None,
+    }
 
 
 def complete_task(task: PersonalTask) -> PersonalTask:
@@ -56,7 +353,7 @@ def complete_task(task: PersonalTask) -> PersonalTask:
     Einmalig: erledigt."""
     task.last_done_at = timezone.now()
     if task.recurrence_days or task.recurrence_months:
-        today = timezone.localdate()
+        today = timezone.now().astimezone(zone_or_default(task.timezone)).date()
         task.due_date = next_after(task.due_date or today, task.recurrence_days, task.recurrence_months, today)
         task.status = PersonalTask.Status.OPEN
     else:

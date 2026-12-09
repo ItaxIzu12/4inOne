@@ -22,7 +22,7 @@ from connections.models import ObjectType, RelationType
 from finanzen.models import PaymentRule, SavingsGoal, Transaction
 from core.models import HouseholdMembership
 from haushalt.models import FolderEntry, Task as HouseholdTask
-from organisation.models import PersonalEvent, PersonalTask
+from organisation.models import PersonalEvent, PersonalProject, PersonalTask
 from reisen.models import Trip
 
 
@@ -139,6 +139,13 @@ class Kind:
         }
 
 
+def _project_subtitle(project) -> str:
+    parts = [project.get_kind_display(), project.get_status_display()]
+    if project.target_date:
+        parts.append(f'bis {_date(project.target_date)}')
+    return ' · '.join(parts)
+
+
 def _transaction_subtitle(tx):
     kind = {'EXPENSE': 'Ausgabe', 'INCOME': 'Einnahme', 'REFUND': 'Erstattung'}.get(tx.type, tx.type)
     amount = format(tx.amount, '.2f').replace('.', ',')
@@ -187,6 +194,11 @@ KINDS: dict[str, Kind] = {
         ObjectType.PAYMENT_RULE, 'Wiederkehrende Zahlung', 'finanzen', PaymentRule,
         lambda user: PaymentRule.objects.filter(owner=user), _rule_subtitle,
     ),
+    # Planner Phase 02 (08.12.2026): Projekte und Ziele, nur eigene und nicht archivierte.
+    ObjectType.PROJECT: Kind(
+        ObjectType.PROJECT, 'Projekt', 'organisation', PersonalProject,
+        lambda user: PersonalProject.objects.filter(owner=user, archived_at__isnull=True), _project_subtitle,
+    ),
 }
 
 # Erlaubte Paare in der festen Richtung (Quelle, Ziel) → erlaubte Relationen,
@@ -210,6 +222,9 @@ ALLOWED_PAIRS: dict[tuple[str, str], tuple[str, ...]] = {
     # Finance V1 (29.11.2026): Reisekosten und Erstattungen einer Reise, Kauf einer Anschaffung (Gerät).
     (ObjectType.TRIP, ObjectType.TRANSACTION): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
     (ObjectType.DEVICE, ObjectType.TRANSACTION): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
+    # Planner Phase 02 (08.12.2026): Ein Projekt/Ziel verweist auf seine Reise oder sein Sparziel – Eigentum bleibt dort.
+    (ObjectType.PROJECT, ObjectType.TRIP): (RelationType.RELATED_TO,),
+    (ObjectType.PROJECT, ObjectType.SAVINGS_GOAL): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
 }
 
 
