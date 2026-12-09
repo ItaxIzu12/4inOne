@@ -1,5 +1,6 @@
-// Organisation › Heute (31.10.2026): Kopfkarte in der Organisationsfarbe (die eine Bereichsfläche wie im Haushalt),
-// Tageslinie mit freier Zeit, daneben Aufgaben für heute und die angeheftete Notiz.
+// Organisation › Übersicht (Planner Phase 04, 09.12.2026; aus „Heute“ vom 31.10.2026): Kopfkarte in der
+// Organisationsfarbe (die eine Bereichsfläche), Schnell anlegen, dann zwei Spalten – Tagesagenda | Tagesfokus und
+// Aufgaben –, darunter nachgeordnet Demnächst · Zuletzt bearbeitet · Projekte & Ziele. Handy: alles untereinander.
 
 // ---------- Kopfkarte ----------
 .day-hero {
@@ -71,16 +72,77 @@
 }
 
 // ---------- Raster ----------
-.day-grid {
+.ov-quick {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 6px;
+  margin-bottom: var(--space-5);
+}
+.ov-quick__hint {
+  @media (max-width: 560px) { display: none; }
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.ov-quick__done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+}
+.ov-quick__done app-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--success, var(--organization-accent));
+}
+.ov-quick__done .ov-link {
+  min-height: 32px;
+}
+.ov-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
-.day-side {
+.ov-side {
   display: grid;
   gap: var(--space-5);
   min-width: 0;
+}
+// Nachgeordnet: kleinere Überschriften, drei ruhige Spalten
+.ov-more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+  margin-top: var(--space-5);
+}
+.ov-more .card-head h2 {
+  font-size: var(--fs-body);
+}
+.ov-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--organization-accent);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ov-link app-icon {
+  width: 16px;
+  height: 16px;
+}
+.ov-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .head-link {
   display: inline-flex;
@@ -259,9 +321,7 @@
 .line__event:focus-visible,
 .line__free:focus-visible,
 .all-day__chip:focus-visible,
-.head-link:focus-visible,
-.day-task__main:focus-visible,
-.note-mini__body:focus-visible {
+.head-link:focus-visible {
   outline: 2px solid var(--brand-primary, #101820);
   outline-offset: 2px;
 }
@@ -269,76 +329,256 @@
   padding: 12px 0 4px 66px;
 }
 
-// ---------- Aufgaben heute ----------
-.day-tasks {
+// ---------- Tagesfokus ----------
+.focus-card__count {
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.focus-card__bar {
+  display: block;
+  margin: 0 0 var(--space-2);
+}
+.focus-card__empty,
+.focus-card__full {
+  margin: 4px 0 8px;
+}
+.focus-card__notice {
+  margin: 8px 0;
+}
+.focus-list {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.focus-list__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.focus-list__item + .focus-list__item {
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+.focus-list__item app-planner-task-row {
+  flex: 1;
+  min-width: 0;
+}
+.focus-list__remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.focus-list__remove app-icon {
+  width: 16px;
+  height: 16px;
+}
+.focus-list__remove:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.focus-pick {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.focus-pick__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-secondary);
+}
+.focus-pick__list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.day-task {
+.focus-pick__option {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 56px;
-}
-.day-task + .day-task {
-  border-top: 1px solid var(--surface-sunken, #eef0ec);
-}
-.day-task__main {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-  min-width: 0;
+  gap: 8px;
+  width: 100%;
   min-height: 44px;
-  padding: 6px 0;
+  padding: 6px 4px;
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
-  color: var(--text);
+  color: var(--text-primary);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.day-task__title {
+.focus-pick__option app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--organization-accent);
+}
+.focus-pick__option:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.focus-pick__title {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.day-task__main small {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
+.focus-pick__option small {
+  flex: none;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
+}
+.late {
+  color: var(--error) !important;
+}
+
+// ---------- Aufgaben ----------
+.task-group {
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.task-group--late {
+  color: var(--error);
+}
+.task-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.task-list > li + li {
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .day-tasks__empty {
   padding: 8px 0;
 }
-.day-task.is-done .day-task__title {
+
+// ---------- Ganztägig: Herkunft ----------
+.all-day__origin {
+  margin-left: 6px;
   color: var(--text-secondary);
-  text-decoration: line-through;
+  font-size: var(--fs-meta);
+  font-weight: 400;
 }
 
-// ---------- Angeheftete Notiz ----------
-.note-mini__body {
-  display: grid;
-  gap: 4px;
+// ---------- Demnächst · Notizen · Projekte ----------
+.soon,
+.recent,
+.proj {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.soon > li + li,
+.recent > li + li,
+.proj > li + li {
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+.soon__item,
+.recent__item,
+.proj__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  padding: 14px;
+  min-height: 52px;
+  padding: 8px 0;
   border: 0;
-  border-radius: var(--radius-md);
-  background: var(--organization-soft, #f0edff);
-  color: var(--text);
+  background: none;
+  color: var(--text-primary);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.note-mini__body span {
-  color: var(--text-secondary);
+.soon__item:hover b,
+.recent__item:hover b,
+.proj__item:hover b {
+  color: var(--organization-accent);
+}
+.soon__when {
+  display: grid;
+  flex: none;
+  width: 82px;
+  color: var(--text-primary);
   font-size: var(--fs-secondary);
+  font-weight: 600;
+}
+.soon__when small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+}
+.soon__what,
+.recent__item {
+  min-width: 0;
+}
+.soon__what {
+  display: grid;
+  gap: 2px;
+}
+.soon__what b,
+.recent__item b,
+.proj__top b {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.soon__what small,
+.recent__item small,
+.proj__top small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.soon__origin--linked {
+  color: var(--text-link, var(--organization-accent)) !important;
+}
+.recent__item b {
+  flex: 1;
+}
+.recent__item app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--organization-accent);
+}
+.recent__empty p {
+  margin: 8px 0 0;
+}
+.proj__item {
+  display: grid;
+  gap: 6px;
+}
+.proj__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.proj__top app-icon {
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  color: var(--organization-accent);
+}
+.soon__item:focus-visible,
+.recent__item:focus-visible,
+.proj__item:focus-visible,
+.focus-pick__option:focus-visible,
+.focus-list__remove:focus-visible,
+.ov-link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .day-task.is-done {
-    animation: fade-out 240ms 240ms ease both;
-  }
   .day-hero__title,
   .line__row {
     animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -352,16 +592,19 @@
 @keyframes tick {
   from { transform: scale(0.4); }
 }
-@keyframes fade-out {
-  to { opacity: 0.35; }
-}
 // nur Bewegung, nie Transparenz — Text bleibt in jedem Moment kontrastfest
 @keyframes rise {
   from { transform: translateY(8px); }
 }
 
+@media (max-width: 1100px) {
+  .ov-more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 960px) {
-  .day-grid {
+  .ov-main,
+  .ov-more {
     grid-template-columns: minmax(0, 1fr);
   }
 }

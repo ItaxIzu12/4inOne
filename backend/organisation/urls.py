@@ -3,7 +3,7 @@ from rest_framework.routers import SimpleRouter
 from .calendar_views import CalendarDetailView, CalendarListView, CalendarMemberView, ShareGivenView, ShareListView, ShareReceivedView
 from .subscription_views import SubscriptionDetailView, SubscriptionEventsView, SubscriptionListView, SubscriptionRefreshView
 from .planner_views import (
-    EventExceptionViewSet, MilestoneViewSet, NoteFolderViewSet, ProjectViewSet, ReminderViewSet, TagViewSet, TaskListViewSet,
+    DailyFocusViewSet, EventExceptionViewSet, MilestoneViewSet, NoteFolderViewSet, ProjectViewSet, ReminderViewSet, TagViewSet, TaskListViewSet,
 )
 from .views import EventViewSet, FileViewSet, NoteViewSet, SummaryView, TaskViewSet, TodayView
 
@@ -19,6 +19,7 @@ router.register('tags', TagViewSet, basename='organisation-tag')
 router.register('note-folders', NoteFolderViewSet, basename='organisation-note-folder')
 router.register('projects', ProjectViewSet, basename='organisation-project')
 router.register('milestones', MilestoneViewSet, basename='organisation-milestone')
+router.register('focus', DailyFocusViewSet, basename='organisation-focus')
 router.register('reminders', ReminderViewSet, basename='organisation-reminder')
 urlpatterns = [
     path('calendars/', CalendarListView.as_view(), name='organisation-calendars'),

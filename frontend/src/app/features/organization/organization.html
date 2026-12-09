@@ -41,17 +41,22 @@
         }
         <app-org-today
           [intro]="showGuide()"
-          [events]="events()"
+          [events]="overviewEvents()"
           [tasks]="tasks()"
           [notes]="notes()"
           [loading]="eventsLoading()"
+          [listsLoading]="loading()"
           [busy]="saving()"
           (openEvent)="open('event', $event)"
+          (openDerived)="openDerived($event)"
           (addEvent)="open('event', undefined, $event)"
           (openTask)="open('task', $event)"
           (toggleTask)="toggle($event)"
           (openNote)="openNote($event)"
-          (showAll)="selectTab($event)"
+          (showAll)="overviewShow($event)"
+          (compose)="overviewCompose($event)"
+          (changed)="overviewChanged($event)"
+          (dayChanged)="loadToday()"
         />
       }
       @case ('calendar') {

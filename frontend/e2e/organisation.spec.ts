@@ -278,7 +278,7 @@ test.describe('demo preview', () => {
     await page.goto('/demo/organisation');
     await expect(page.locator('#org-tab-today')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.day-hero__title')).toHaveText(/Termin|Aufgabe|nichts geplant/);
-    await expect(page.getByRole('heading', { name: 'Tageslinie' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible();
     // freie Zeit antippen = an diesem Tag einen Termin eintragen
     const free = page.locator('.line__free').first();
     if (await free.count()) {

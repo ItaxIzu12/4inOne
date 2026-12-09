@@ -1,8 +1,8 @@
 @let l = line();
-<!-- Dein Tag: die eine Zeile, was heute ansteht — in der Organisationsfarbe -->
+<!-- Kopf: Datum, was heute ansteht, was als Nächstes kommt (keine Bewertung, nur Zahlen aus den eigenen Daten) -->
 @if (!intro()) {
 <section class="day-hero" aria-labelledby="day-h">
-  <p class="day-hero__date">Dein Tag</p>
+  <p class="day-hero__date">{{ todayLong() }}</p>
   <h2 id="day-h" class="day-hero__title">{{ title() }}</h2>
   @if (next(); as n) {
     <p class="day-hero__next">
@@ -22,26 +22,42 @@
 </section>
 }
 
-<div class="day-grid">
-  <!-- Tageslinie: Termine in Folge, dazwischen die Zeit ohne Termin (die App kennt nur, was eingetragen ist) -->
+<!-- Schnell anlegen: Termin, Aufgabe, Notiz, Projekt, Ziel – dieselben Services wie in den Reitern -->
+<section class="ov-quick" aria-label="Schnell anlegen">
+  <app-planner-quick-create [kinds]="quickKinds" [busy]="quickBusy()" [error]="quickError()" idPrefix="ov-quick-"
+    (created)="quick($event)" (details)="details($event)" />
+  @if (quickDone(); as d) {
+    <p class="ov-quick__done">
+      <app-icon name="check-circle" aria-hidden="true" />{{ d.text }}
+      <button type="button" class="ov-link" (click)="showAll.emit(d.target)">Ansehen</button>
+    </p>
+  } @else {
+    <p class="ov-quick__hint">Aufgaben von hier sind für heute fällig. Ein Termin öffnet das Formular für Tag und Uhrzeit.</p>
+  }
+</section>
+
+<div class="ov-main">
+  <!-- Tagesagenda: Termine in Folge, ganztägige oben, dazwischen die Zeit ohne Termin -->
   <section class="card line-card" aria-labelledby="line-h">
     <div class="card-head">
-      <h2 id="line-h">Tageslinie</h2>
+      <h2 id="line-h">Heute</h2>
       <button type="button" class="head-link" (click)="showAll.emit('calendar')">Kalender öffnen <app-icon name="arrow" aria-hidden="true" /></button>
     </div>
     @if (l.allDay.length) {
       <ul class="all-day" aria-label="Ganztägig">
         @for (e of l.allDay; track e.id) {
           <li>
-            <button type="button" [class]="'all-day__chip cat-' + (e.category ?? 'sonstiges')" (click)="openEvent.emit(e)">
-              <app-icon [name]="category(e.category).icon" aria-hidden="true" />{{ e.title }}<span class="sr-only">, ganztägig</span>
+            <button type="button" [class]="'all-day__chip cat-' + (e.category ?? 'sonstiges')" [class.is-linked]="!!e.derived || !!e.calendar_name" (click)="openEvent.emit(e)">
+              <app-icon [name]="category(e.category).icon" aria-hidden="true" />{{ e.title }}
+              @if (e.calendar_name) {<small class="all-day__origin">{{ e.calendar_name }}</small>}
+              <span class="sr-only">, ganztägig</span>
             </button>
           </li>
         }
       </ul>
     }
     @if (loading()) {
-      <p class="muted" role="status">Termine werden geladen …</p>
+      <app-state-block kind="loading" shape="list" [rows]="3" title="Termine werden geladen" />
     } @else {
       <ol class="line">
         @for (item of l.items; track $index) {
@@ -67,7 +83,7 @@
           } @else {
             <li class="line__row line__row--free">
               <span class="line__time">{{ clock(item.start) }}</span>
-              <button type="button" class="line__free" (click)="addEvent.emit(today)">
+              <button type="button" class="line__free" (click)="addEvent.emit(today())">
                 <!-- Vorgelesen wird der sichtbare Text plus Zeitraum (WCAG 2.5.3) -->
                 <span>{{ item.open ? 'ab hier kein Termin' : span(item.minutes) + ' ohne Termin' }}<span class="sr-only">{{ item.open ? ' (ab ' + clock(item.start) + ')' : ', ' + clock(item.start) + ' bis ' + clock(item.end) }}. Termin eintragen</span></span>
                 <app-icon name="plus" aria-hidden="true" />
@@ -76,56 +92,234 @@
           }
         } @empty {
           <li class="line__empty">
-            <p class="muted">{{ dayOver() ? 'Der Tag ist vorbei.' : 'Heute keine Termine.' }}</p>
+            <p class="muted">{{ dayOver() ? 'Der Tag ist vorbei.' : l.allDay.length ? 'Heute keine Termine mit Uhrzeit.' : 'Heute keine Termine.' }}</p>
+            @if (!dayOver()) {
+              <button type="button" class="ov-link" (click)="addEvent.emit(today())"><app-icon name="plus" aria-hidden="true" />Termin eintragen</button>
+            }
           </li>
         }
       </ol>
     }
   </section>
 
-  <div class="day-side">
-    <!-- Aufgaben für heute -->
+  <div class="ov-side">
+    <!-- Tagesfokus: bis zu drei bewusst gewählte Aufgaben – Fortschritt nur als „x von y erledigt“ -->
+    <section class="card focus-card" aria-labelledby="focus-h">
+      <div class="card-head">
+        <h2 id="focus-h"><app-icon name="star" aria-hidden="true" />Tagesfokus</h2>
+        @if (focusState() === 'ready' && focusList().length) {
+          <span class="focus-card__count num">{{ progress().done }} von {{ progress().total }} erledigt</span>
+        }
+      </div>
+      @switch (focusState()) {
+        @case ('loading') {
+          <app-state-block kind="loading" shape="list" [rows]="2" title="Tagesfokus wird geladen" />
+        }
+        @case ('error') {
+          <app-state-block kind="error" title="Tagesfokus nicht geladen" text="Deine Aufgaben sind sicher – nur die Auswahl für heute fehlt gerade."
+            actionLabel="Erneut versuchen" (action)="loadFocus()" />
+        }
+        @default {
+          @if (focusList().length) {
+            <app-planner-progress class="focus-card__bar" [done]="progress().done" [total]="progress().total" label="Tagesfokus" [showText]="false" />
+            <ol class="focus-list">
+              @for (row of focusList(); track row.entry.id) {
+                <li class="focus-list__item">
+                  <app-planner-task-row
+                    [title]="row.task.title" [done]="row.task.status === 'DONE'" [due]="due(row.task)" [late]="late(row.task)"
+                    [priority]="row.task.priority" [project]="row.task.project ?? ''" [links]="taskLinks()[row.task.id]"
+                    [busy]="busy() || !row.full" (toggle)="toggleFocus(row)" (open)="row.full && openTask.emit(row.full)" />
+                  <button type="button" class="focus-list__remove" [disabled]="focusBusy()" (click)="removeFocus(row)"
+                    [attr.aria-label]="row.task.title + ' aus dem Tagesfokus nehmen'" title="Aus dem Tagesfokus nehmen">
+                    <app-icon name="close" aria-hidden="true" />
+                  </button>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="muted focus-card__empty">Was soll heute wirklich passieren? Wähle bis zu drei Aufgaben.</p>
+          }
+          @if (focusNotice()) {
+            <p class="inline-error focus-card__notice" role="alert">{{ focusNotice() }}</p>
+          }
+          @if (canAddFocus()) {
+            @if (!picking()) {
+              <button type="button" class="ov-link" (click)="picking.set(true)" aria-expanded="false">
+                <app-icon name="plus" aria-hidden="true" />Aufgabe wählen<span class="sr-only"> ({{ focus().length }} von {{ focusMax }} belegt)</span>
+              </button>
+            } @else {
+              <div class="focus-pick" id="focus-pick">
+                <p class="focus-pick__head"><b>Aufgabe für heute wählen</b>
+                  <button type="button" class="ov-link" (click)="picking.set(false)">Fertig</button></p>
+                @if (listsLoading()) {
+                  <app-state-block kind="loading" shape="list" [rows]="2" title="Aufgaben werden geladen" />
+                } @else {
+                  <ul class="focus-pick__list">
+                    @for (t of candidates(); track t.id) {
+                      <li>
+                        <button type="button" class="focus-pick__option" [disabled]="focusBusy()" (click)="addFocus(t)">
+                          <app-icon name="plus" aria-hidden="true" />
+                          <span class="focus-pick__title">{{ t.title }}</span>
+                          @if (late(t)) {<small class="late">überfällig</small>} @else if (t.due_date) {<small class="num">{{ due(t) }}</small>}
+                          @if (t.priority === 'HIGH') {<small class="late">Hoch</small>}
+                        </button>
+                      </li>
+                    } @empty {
+                      <li class="muted">Keine offene Aufgabe. Leg oben eine an – sie lässt sich dann hier wählen.</li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          } @else {
+            <p class="muted focus-card__full">Drei Aufgaben sind genug für einen Tag. Nimm eine heraus, um eine andere zu wählen.</p>
+          }
+        }
+      }
+    </section>
+
+    <!-- Aufgaben: überfällig · heute · wichtig ohne Datum (ohne die im Fokus) -->
     <section class="card" aria-labelledby="day-tasks-h">
       <div class="card-head">
-        <h2 id="day-tasks-h">Aufgaben heute @if (dueTasks().length) {<span class="count">{{ dueTasks().length }}</span>}</h2>
+        <h2 id="day-tasks-h">Aufgaben @if (taskTotal()) {<span class="count">{{ taskTotal() }}</span>}</h2>
         <button type="button" class="head-link" (click)="showAll.emit('tasks')">Alle Aufgaben <app-icon name="arrow" aria-hidden="true" /></button>
       </div>
-      <ul class="day-tasks">
-        @for (d of dueTasks(); track d.task.id) {
-          <li class="day-task" [class.is-done]="justDone() === d.task.id">
-            <app-done-toggle class="box" [label]="d.task.title + ' als erledigt markieren'" [done]="justDone() === d.task.id"
-              [disabled]="busy() || justDone() === d.task.id" (toggle)="tick(d.task)" />
-            <button type="button" class="day-task__main" (click)="openTask.emit(d.task)">
-              <span class="day-task__title">{{ d.task.title }}</span>
-              <small>
-                @if (d.late) {<span class="late">überfällig</span>}
-                @if (d.task.due_time) {<span>{{ d.task.due_time.slice(0, 5) }} Uhr</span>}
-                @if (d.task.project) {<span>{{ d.task.project }}</span>}
-                @if (d.task.priority === 'HIGH') {<span class="late">Hoch</span>}
-              </small>
-              <app-link-hints [items]="taskLinks()[d.task.id]" />
+      @if (listsLoading()) {
+        <app-state-block kind="loading" shape="list" [rows]="3" title="Aufgaben werden geladen" />
+      } @else {
+        @let s = shownTasks();
+        @if (s.overdue.length) {
+          <h3 class="task-group task-group--late">Überfällig</h3>
+          <ul class="task-list">
+            @for (t of s.overdue; track t.id) {
+              <li><app-planner-task-row [title]="t.title" [done]="justDone() === t.id" [due]="due(t)" [late]="true" [priority]="t.priority"
+                [project]="t.project ?? ''" [links]="taskLinks()[t.id]" [busy]="busy() || justDone() === t.id" (toggle)="tickTask(t)" (open)="openTask.emit(t)" /></li>
+            }
+          </ul>
+        }
+        @if (s.today.length) {
+          <h3 class="task-group">Heute fällig</h3>
+          <ul class="task-list">
+            @for (t of s.today; track t.id) {
+              <li><app-planner-task-row [title]="t.title" [done]="justDone() === t.id" [due]="t.due_time ? t.due_time.slice(0, 5) + ' Uhr' : ''" [priority]="t.priority"
+                [project]="t.project ?? ''" [links]="taskLinks()[t.id]" [busy]="busy() || justDone() === t.id" (toggle)="tickTask(t)" (open)="openTask.emit(t)" /></li>
+            }
+          </ul>
+        }
+        @if (s.undated.length) {
+          <h3 class="task-group">Wichtig, ohne Datum</h3>
+          <ul class="task-list">
+            @for (t of s.undated; track t.id) {
+              <li><app-planner-task-row [title]="t.title" [done]="justDone() === t.id" [priority]="t.priority"
+                [project]="t.project ?? ''" [links]="taskLinks()[t.id]" [busy]="busy() || justDone() === t.id" (toggle)="tickTask(t)" (open)="openTask.emit(t)" /></li>
+            }
+          </ul>
+        }
+        @if (!taskTotal()) {
+          <p class="muted day-tasks__empty">{{ focusList().length ? 'Außer dem Tagesfokus ist heute nichts fällig.' : 'Für heute ist keine Aufgabe fällig.' }}</p>
+        }
+        @if (moreTasks()) {
+          <button type="button" class="ov-link" (click)="showAll.emit('tasks')">{{ moreTasks() }} weitere in Aufgaben</button>
+        }
+      }
+    </section>
+  </div>
+</div>
+
+<!-- Nachgeordnet: Demnächst · Notizen · Projekte & Ziele – je eine kleine Auswahl -->
+<div class="ov-more">
+  <section class="card" aria-labelledby="soon-h">
+    <div class="card-head">
+      <h2 id="soon-h">Demnächst</h2>
+      <button type="button" class="head-link" (click)="showAll.emit('calendar')">Kalender <app-icon name="arrow" aria-hidden="true" /></button>
+    </div>
+    @switch (upcomingState()) {
+      @case ('loading') {
+        <app-state-block kind="loading" shape="list" [rows]="3" title="Fristen werden geladen" />
+      }
+      @case ('error') {
+        <app-state-block kind="error" title="Nicht alles geladen" text="Fristen aus Projekten oder anderen Bereichen fehlen gerade."
+          actionLabel="Erneut versuchen" (action)="retryUpcoming()" />
+      }
+      @default {
+        <ul class="soon">
+          @for (item of upcomingItems(); track item.key) {
+            <li>
+              <button type="button" class="soon__item" (click)="openUpcoming(item)">
+                <span class="soon__when num">{{ relative(item.date) }}<small>{{ shortDay(item.date) }}</small></span>
+                <span class="soon__what"><b>{{ item.title }}</b><small [class.soon__origin--linked]="item.kind === 'derived'">{{ item.origin }}</small></span>
+              </button>
+            </li>
+          } @empty {
+            <li class="muted">In den nächsten Tagen ist nichts fällig.</li>
+          }
+        </ul>
+      }
+    }
+  </section>
+
+  <section class="card" aria-labelledby="recent-h">
+    <div class="card-head">
+      <h2 id="recent-h">Zuletzt bearbeitet</h2>
+      <button type="button" class="head-link" (click)="showAll.emit('notes')">Alle Notizen <app-icon name="arrow" aria-hidden="true" /></button>
+    </div>
+    @if (listsLoading()) {
+      <app-state-block kind="loading" shape="list" [rows]="2" title="Notizen werden geladen" />
+    } @else {
+      <ul class="recent">
+        @for (n of recent(); track n.id) {
+          <li>
+            <button type="button" class="recent__item" (click)="openNote.emit(n)">
+              @if (n.pinned) {<app-icon name="star" aria-hidden="true" /><span class="sr-only">Angeheftet: </span>}
+              <b>{{ noteTitle(n) }}</b><small>{{ edited(n) }}</small>
             </button>
           </li>
         } @empty {
-          <li class="muted day-tasks__empty">Für heute ist keine Aufgabe fällig.</li>
+          <li class="recent__empty">
+            <p class="muted">Noch keine Notizen.</p>
+            <button type="button" class="ov-link" (click)="compose.emit({ kind: 'note', title: '' })"><app-icon name="plus" aria-hidden="true" />Notiz schreiben</button>
+          </li>
         }
       </ul>
-    </section>
-
-    <!-- Angeheftete Notiz: das, was man heute griffbereit haben will -->
-    @if (pinned(); as n) {
-      <section class="card note-mini" aria-labelledby="pin-h">
-        <div class="card-head">
-          <h2 id="pin-h"><app-icon name="star" aria-hidden="true" />Angeheftet</h2>
-          <button type="button" class="head-link" (click)="showAll.emit('notes')">Alle Notizen <app-icon name="arrow" aria-hidden="true" /></button>
-        </div>
-        <button type="button" class="note-mini__body" (click)="openNote.emit(n)">
-          <b>{{ noteTitle(n) }}</b>
-          @for (lineText of noteLines(n, 3); track $index) {
-            <span>{{ lineText }}</span>
-          }
-        </button>
-      </section>
     }
-  </div>
+  </section>
+
+  <section class="card" aria-labelledby="proj-h">
+    <div class="card-head">
+      <h2 id="proj-h">Projekte &amp; Ziele @if (activeTotal()) {<span class="count">{{ activeTotal() }}</span>}</h2>
+      <button type="button" class="head-link" (click)="showAll.emit('projects')">Alle <app-icon name="arrow" aria-hidden="true" /></button>
+    </div>
+    @switch (projectsState()) {
+      @case ('loading') {
+        <app-state-block kind="loading" shape="list" [rows]="2" title="Projekte werden geladen" />
+      }
+      @case ('error') {
+        <app-state-block kind="error" title="Projekte nicht geladen" actionLabel="Erneut versuchen" (action)="loadProjects()" />
+      }
+      @default {
+        <ul class="proj">
+          @for (p of active(); track p.id) {
+            @let pr = projectProgress(p);
+            <li>
+              <button type="button" class="proj__item" (click)="showAll.emit('projects')">
+                <span class="proj__top">
+                  <app-icon [name]="p.kind === 'GOAL' ? 'flag' : 'folder'" aria-hidden="true" />
+                  <b>{{ p.title }}</b>
+                  <small>{{ p.kind === 'GOAL' ? 'Ziel' : 'Projekt' }}@if (p.target_date) { · bis {{ shortDay(p.target_date) }}}</small>
+                  @if (p.target_date && p.target_date < today()) {<small class="late">Zieldatum überschritten</small>}
+                </span>
+                @if (pr.total) {
+                  <app-planner-progress [done]="pr.done" [total]="pr.total" [label]="p.title" [unit]="pr.unit" />
+                } @else {
+                  <small class="muted">Noch keine Schritte geplant</small>
+                }
+              </button>
+            </li>
+          } @empty {
+            <li class="muted">Kein aktives Projekt oder Ziel. Oben unter „Schnell anlegen“ lässt sich eins beginnen.</li>
+          }
+        </ul>
+      }
+    }
+  </section>
 </div>

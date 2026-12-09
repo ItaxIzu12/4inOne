@@ -14,7 +14,7 @@ from rest_framework import serializers
 
 from . import services
 from .models import (
-    EventException, Milestone, NoteFolder, PersonalEvent, PersonalProject, PersonalTask, Reminder, Tag,
+    DailyFocus, EventException, Milestone, NoteFolder, PersonalEvent, PersonalProject, PersonalTask, Reminder, Tag,
     TaskList,
 )
 
@@ -267,3 +267,36 @@ class EventExceptionSerializer(serializers.ModelSerializer):
             attrs['title'] = _clean(attrs['title'])
         return attrs
 
+
+
+class FocusTaskSerializer(serializers.ModelSerializer):
+    """Was der Tagesfokus von der Aufgabe zeigt – gelesen, nie kopiert."""
+
+    class Meta:
+        model = PersonalTask
+        fields = ['id', 'title', 'status', 'priority', 'due_date', 'due_time', 'project', 'archived_at', 'version']
+        read_only_fields = fields
+
+
+class DailyFocusSerializer(serializers.ModelSerializer):
+    """Tagesfokus (Planner Phase 04). Anlegen mit {day, task_id}; die Reihenfolge ergibt sich aus dem Hinzufügen.
+    Höchstens drei je Tag, jede Aufgabe einmal, nur eigene, nicht archivierte und nicht erledigte Aufgaben."""
+
+    task_id = OwnedRelatedField(PersonalTask, source='task', active_only=True)
+    task = FocusTaskSerializer(read_only=True)
+
+    class Meta:
+        model = DailyFocus
+        fields = ['id', 'day', 'task_id', 'task', 'position', 'created_at']
+        read_only_fields = ['id', 'position', 'created_at']
+
+    def validate(self, attrs):
+        task, day = attrs['task'], attrs['day']
+        if task.status == PersonalTask.Status.DONE:
+            raise serializers.ValidationError({'task_id': 'Erledigte Aufgaben kommen nicht in den Tagesfokus.'})
+        entries = DailyFocus.objects.filter(owner=_user(self), day=day)
+        if entries.filter(task=task).exists():
+            raise serializers.ValidationError({'task_id': 'Diese Aufgabe ist schon im Tagesfokus.'})
+        if entries.count() >= DailyFocus.MAX_PER_DAY:
+            raise serializers.ValidationError({'task_id': f'Höchstens {DailyFocus.MAX_PER_DAY} Aufgaben im Tagesfokus.'})
+        return attrs

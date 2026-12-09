@@ -164,7 +164,7 @@ test('5 · Organisation: Termin, Aufgabe, Notiz', async () => {
   // Termin + Aufgabe = eingerichtet: Leitfaden weg, Tageskopf wieder da
   await expect(p.locator('app-start-guide')).toHaveCount(0);
   await expect(p.locator('.day-hero')).toBeVisible();
-  await expect(p.getByRole('region', { name: /Aufgaben heute/ })).toContainText('Steuererklärung');
+  await expect(p.getByRole('region', { name: /^Aufgaben/ })).toContainText('Steuererklärung');
 
   await p.getByRole('tab', { name: 'Notizen', exact: true }).click();
   await p.getByRole('button', { name: /Notiz (hinzufügen|anlegen|erstellen)|Neue Notiz/ }).first().click();

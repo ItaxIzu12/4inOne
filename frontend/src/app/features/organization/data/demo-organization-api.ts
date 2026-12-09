@@ -5,6 +5,8 @@ import {
   CalendarColor,
   CalendarRole,
   CalendarSubscription,
+  DailyFocusEntry,
+  ProjectInput,
   SubscribedEventDto,
   DayRange,
   EventImportResult,
@@ -108,6 +110,48 @@ export class DemoOrganisationApi {
     this.project(3, 'PROJECT', 'Steuererklärung 2025', '', 'amber', dateOnly(-3), { milestone_count: 0, milestones_done: 0, task_count: 4, tasks_done: 3, progress: 75 }),
     { ...this.project(4, 'GOAL', 'Spanisch A2', 'Pausiert bis nach dem Umzug.', 'blue', null, { milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null }), status: 'PAUSED' },
   ];
+
+  // Tagesfokus (Planner Phase 04): heute zwei von drei Plätzen belegt – wie im Server höchstens drei je Tag
+  private focusList: { id: number; day: string; taskId: number; position: number }[] = [
+    { id: 1, day: dateOnly(0), taskId: 1, position: 0 },
+    { id: 2, day: dateOnly(0), taskId: 6, position: 1 },
+  ];
+
+  private focusEntry(f: { id: number; day: string; taskId: number; position: number }): DailyFocusEntry | null {
+    const t = this.taskList.find((task) => task.id === f.taskId);
+    if (!t) return null;
+    return {
+      id: f.id, day: f.day, position: f.position, created_at: hoursAgo(1),
+      task: { id: t.id, title: t.title, status: t.status, priority: t.priority, due_date: t.due_date, due_time: t.due_time, project: t.project },
+    };
+  }
+  focus(day: string): Observable<DailyFocusEntry[]> {
+    return of(this.focusList.filter((f) => f.day === day).sort((a, b) => a.position - b.position).flatMap((f) => this.focusEntry(f) ?? []));
+  }
+  addFocus(day: string, taskId: number): Observable<DailyFocusEntry> {
+    const sameDay = this.focusList.filter((f) => f.day === day);
+    const task = this.taskList.find((t) => t.id === taskId);
+    if (!task) return throwError(() => ({ status: 400, error: { task_id: ['Nicht gefunden.'] } }));
+    if (task.status === 'DONE') return throwError(() => ({ status: 400, error: { task_id: ['Erledigte Aufgaben kommen nicht in den Tagesfokus.'] } }));
+    if (sameDay.some((f) => f.taskId === taskId)) return throwError(() => ({ status: 400, error: { task_id: ['Diese Aufgabe ist schon im Tagesfokus.'] } }));
+    if (sameDay.length >= 3) return throwError(() => ({ status: 400, error: { task_id: ['Höchstens 3 Aufgaben im Tagesfokus.'] } }));
+    const entry = { id: this.nextId++, day, taskId, position: Math.max(-1, ...sameDay.map((f) => f.position)) + 1 };
+    this.focusList.push(entry);
+    return of(this.focusEntry(entry)!);
+  }
+  removeFocus(id: number): Observable<void> {
+    this.focusList = this.focusList.filter((f) => f.id !== id);
+    return of(undefined);
+  }
+  createProject(data: ProjectInput): Observable<PlannerProject> {
+    const project: PlannerProject = {
+      ...this.project(this.nextId++, data.kind, data.title.trim(), data.description ?? '', data.color ?? 'violet', data.target_date ?? null,
+        { milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null }),
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    };
+    this.projectList = [...this.projectList, project];
+    return of({ ...project });
+  }
 
   private project(id: number, kind: ProjectKind, title: string, description: string, color: CalendarColor, target: string | null, progress: ProjectProgress): PlannerProject {
     return {

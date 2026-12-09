@@ -553,6 +553,7 @@ DETAIL_VIEW_COVERAGE = {
     'ProjectViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
     'MilestoneViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
     'ReminderViewSet': 'organisation/test_planner_api.py (foreign refs) + test_planner_calendar.py (private on shared calendars)',
+    'DailyFocusViewSet': 'organisation/test_planner_focus.py (foreign tasks, foreign entries, per-user day lists)',
     'EventExceptionViewSet': 'organisation/test_planner_calendar.py (foreign series → 404, viewer → 403, editor allowed)',
 }
 

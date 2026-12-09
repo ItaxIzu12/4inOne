@@ -168,6 +168,16 @@ export interface PlannerProject {
   created_at: string;
   updated_at: string;
 }
+/** Tagesfokus (Planner Phase 04): höchstens drei Aufgaben je Tag – nur ein Verweis, Status kommt aus der Aufgabe. */
+export interface DailyFocusEntry {
+  id: number;
+  day: string;
+  task: Pick<PersonalTask, 'id' | 'title' | 'status' | 'priority' | 'due_date' | 'due_time' | 'project'> & { archived_at?: string | null };
+  position: number;
+  created_at: string;
+}
+/** Neues Projekt oder Ziel aus „Schnell anlegen“: Titel reicht, alles Weitere später im Reiter Projekte & Ziele. */
+export type ProjectInput = Pick<PlannerProject, 'kind' | 'title'> & Partial<Pick<PlannerProject, 'description' | 'target_date' | 'color'>>;
 export interface TodayItem {
   kind: 'event' | 'task';
   id: number;
@@ -243,6 +253,19 @@ export class OrganisationApi {
   /** Projekte und Ziele (ohne archivierte), Reihenfolge wie gespeichert. */
   projects() {
     return this.http.get<PlannerProject[]>(`${this.base}/projects/`);
+  }
+  /** Tagesfokus eines Tages (JJJJ-MM-TT, lokal). */
+  focus(day: string) {
+    return this.http.get<DailyFocusEntry[]>(`${this.base}/focus/`, { params: { day } });
+  }
+  addFocus(day: string, taskId: number) {
+    return this.http.post<DailyFocusEntry>(`${this.base}/focus/`, { day, task_id: taskId });
+  }
+  removeFocus(id: number) {
+    return this.http.delete<void>(`${this.base}/focus/${id}/`);
+  }
+  createProject(data: ProjectInput) {
+    return this.http.post<PlannerProject>(`${this.base}/projects/`, data);
   }
   today() {
     return this.http.get<TodayData>(`${this.base}/today/`, {

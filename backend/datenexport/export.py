@@ -46,7 +46,7 @@ from haushalt.models import (
     FolderAttachment, FolderEntry, ItemMemory, ShoppingItem, ShoppingList, ShoppingTrip, Task, TaskCompletion,
 )
 from organisation.models import (
-    CalendarEvent, CalendarMember, CalendarShare, EventException, EventShare, Milestone, NoteFolder, PersonalEvent, PersonalFile,
+    CalendarEvent, CalendarMember, DailyFocus, CalendarShare, EventException, EventShare, Milestone, NoteFolder, PersonalEvent, PersonalFile,
     PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList,
     SharedCalendar, CalendarSubscription, SubscribedEvent,
 )
@@ -258,6 +258,7 @@ class _Export:
             'projekte_und_ziele': self.rows(PersonalProject._base_manager.filter(owner=user)),
             'meilensteine': self.rows(Milestone._base_manager.filter(project__owner=user)),
             'erinnerungen': self.rows(Reminder._base_manager.filter(owner=user)),
+            'tagesfokus': self.rows(DailyFocus._base_manager.filter(owner=user)),  # Planner Phase 04
             'haushaltskalender': self.rows(CalendarEvent._base_manager.filter(household__in=households)),
         })
 

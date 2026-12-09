@@ -23,6 +23,7 @@ import { ModalForm } from '../../shared/ui/form/modal-form';
 import { ScopeNote } from '../../shared/ui/scope-note/scope-note';
 import { CalendarShares, DayRange, EventInput, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, Repeat, SharedCalendar, TaskInput } from './data/organization-api.service';
 import { EVENT_CATEGORIES, eventsOn, localDay } from './shared/organization-logic';
+import { derivedLabel } from './shared/org-overview-logic';
 import { CalendarView, OrgCalendar } from './calendar/org-calendar';
 import { CalendarFilter, OrgCalendars } from './calendar/org-calendars';
 import { OrgDaySheet } from './calendar/org-day-sheet';
@@ -32,7 +33,8 @@ import { OrgNotes } from './notes/org-notes';
 import { OrgProjects } from './projects/org-projects';
 import { OrgImportDialog } from './calendar/org-import-dialog';
 import { OrgSubscriptions } from './calendar/org-subscriptions';
-import { OrgToday } from './today/org-today';
+import { OrgToday, OverviewTarget } from './today/org-today';
+import type { QuickCreateSubmit } from './shared/ui/planner-quick-create';
 import { GuideService } from '../../core/onboarding/guide.service';
 import { GuideStep, StartGuide } from '../../shared/features/start-guide/start-guide';
 import { SaveFeedback } from '../../shared/ui/save-feedback/save-feedback';
@@ -176,6 +178,9 @@ export class Organisation {
     if (typeof filter === 'string') return list.filter((e) => !e.calendar && e.shared_by === Number(filter.slice(1)));
     return list.filter((e) => e.calendar === filter);
   });
+  /** Übersicht (Planner Phase 04): alle Termine des Tages unabhängig vom Kalenderfilter – eigene, gemeinsame,
+   *  abonnierte und die aus Finanzen, Haushalt und Reisen (mit Herkunft als Marke). */
+  readonly overviewEvents = computed(() => [...this.events(), ...this.derivedEvents(), ...this.subscribedEvents()]);
   /** Mit wem ein eigener Termin geteilt wird (Konto-IDs; nur Personen mit Kalenderfreigabe). */
   readonly audience = signal<number[]>([]);
   readonly sharePeople = computed(() => this.shares()?.given ?? []);
@@ -380,6 +385,40 @@ export class Organisation {
     });
   }
 
+  // ---------- Übersicht (Planner Phase 04) ----------
+  /** Schnell angelegt: die Liste neu laden, damit der Eintrag überall erscheint. */
+  overviewChanged(kind: 'tasks' | 'notes') {
+    if (kind === 'tasks') this.reloadTasks();
+    else this.reloadNotes();
+  }
+
+  overviewShow(target: OverviewTarget) {
+    this.selectTab(target);
+  }
+
+  /** Formular mit vorausgefülltem Titel: Termin heute zur nächsten vollen Stunde, Aufgabe heute fällig. */
+  overviewCompose(q: QuickCreateSubmit) {
+    const today = localDay(new Date());
+    if (q.kind === 'event') {
+      this.open('event', undefined, today);
+      const hour = Math.min(new Date().getHours() + 1, 23);
+      this.form.patchValue({ title: q.title, start_time: `${String(hour).padStart(2, '0')}:00` });
+    } else if (q.kind === 'task') {
+      this.open('task');
+      this.form.patchValue({ title: q.title, due_date: today });
+    } else if (q.kind === 'note') {
+      this.openNote();
+      this.noteTitle.set(q.title);
+    }
+  }
+
+  /** Eintrag aus Finanzen, Haushalt oder Reisen: zur Quelle, dort wird er geändert. */
+  openDerived(item: Pick<DerivedCalendarItem, 'kind' | 'source_type' | 'source_id'>) {
+    const link = linkFor({ type: item.source_type, id: item.source_id } as Parameters<typeof linkFor>[0]);
+    const query = item.kind === 'TRIP_ITINERARY' ? { ...link.query, tab: 'ablauf' } : link.query;
+    void this.router.navigate(this.demo ? ['/demo' + link.path[0]] : link.path, { queryParams: query });
+  }
+
   /** „Heute“ braucht nur die Termine dieses Tages (der Kalender lädt seinen Zeitraum selbst, sobald er erscheint). */
   loadToday() {
     const day = localDay(new Date());
@@ -507,10 +546,8 @@ export class Organisation {
   open(kind: 'event' | 'task', item?: PersonalEvent | PersonalTask, day?: string) {
     // Abgeleiteter Eintrag: zur Quelle (Vertrag, Gerät, Reise, Sparziel) — dort wird er geändert, nicht hier
     if (item && 'derived' in item && item.derived) {
-      const link = linkFor({ type: item.derived.source_type, id: item.derived.source_id } as Parameters<typeof linkFor>[0]);
-      // Programmpunkt einer Reise: direkt in den Reiter „Ablauf“
-      const query = item.derived.kind === 'TRIP_ITINERARY' ? { ...link.query, tab: 'ablauf' } : link.query;
-      void this.router.navigate(this.demo ? ['/demo' + link.path[0]] : link.path, { queryParams: query });
+      // Programmpunkt einer Reise: direkt in den Reiter „Ablauf“ (openDerived)
+      this.openDerived(item.derived as Pick<DerivedCalendarItem, 'kind' | 'source_type' | 'source_id'>);
       return;
     }
     this.dateLocked.set(false);
@@ -815,22 +852,6 @@ export class Organisation {
         },
       });
   }
-}
-
-const DERIVED_LABEL: Record<string, string> = {
-  CONTRACT_REMINDER: 'Aus Haushalt › Vertrag',
-  DEVICE_MAINTENANCE: 'Aus Haushalt › Gerät',
-  TRIP_CALENDAR: 'Aus Reisen',
-  TRIP_ITINERARY: 'Aus Reisen › Ablauf',
-  SAVINGS_REMINDER: 'Aus Finanzen › Sparziel',
-};
-
-/** Marke am Eintrag: woher er kommt – bei Reisen auch, WELCHE Reise bzw. was für eine („Reise · Städtereise · Zug“,
- *  „Reise „Berlin Wochenende“ · Ablauf“). */
-function derivedLabel(item: DerivedCalendarItem): string {
-  if (item.kind === 'TRIP_CALENDAR') return item.context ? `Reise · ${item.context}` : 'Aus Reisen';
-  if (item.kind === 'TRIP_ITINERARY') return item.context ? `Reise „${item.context}“ · Ablauf` : 'Aus Reisen › Ablauf';
-  return DERIVED_LABEL[item.kind] ?? 'Verbunden';
 }
 
 /** Abgeleiteter Kalendereintrag → Anzeigeform eines Termins (ganztägig, nur lesbar, mit Herkunft als Marke).

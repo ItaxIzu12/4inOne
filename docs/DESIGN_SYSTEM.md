@@ -2180,3 +2180,17 @@ Pillen-Leiste (Haushalt, Organisation, Reisen) – wie in DESIGN.md › Reiter b
 `--area-accent` statt Tinte (Haushalt, Organisation, Reisen). IDs (`fin-tab-…`, `hh-tab-…`, `org-tab-…`,
 `reisen-tab-…`), Panels und Beschriftungen unverändert. Fünf Reiter passen bei 390 px ohne Wischen (Finanzen,
 Organisation); Reisen (sechs) und 320 px bleiben wischbar.
+
+## Planner Phase 04: Übersicht als Tageszentrale (09.12.2026)
+
+Ausführlich in `docs/planner/04-overview.md`. Organisation › Übersicht (`today/org-today.*`): Kopfkarte (Datum statt
+„Dein Tag“), darunter **Schnell anlegen** (`app-planner-quick-create` mit fünf Arten: Aufgabe · Termin · Notiz ·
+Projekt · Ziel; ab vier Arten am Handy die Arten als eigene Zeile über dem Feld; ⋯ nur für Arten mit Dialog,
+`detailKinds`; nach dem Anlegen eine sichtbare Bestätigung mit „Ansehen“). Dann zwei Spalten (1,25 : 1): **Heute**
+(Agenda, wie die Tageslinie, jetzt mit Herkunft auch an ganztägigen Einträgen) | **Tagesfokus** (höchstens drei,
+`app-planner-task-row`, „x von y erledigt“ + `app-planner-progress` ohne Text, Entfernen-Knopf 44 px, Auswahl als
+eingesunkene Fläche `--surface-sunken`) und **Aufgaben** (Gruppen-Überschriften 13 px/600, „Überfällig“ in
+`--error`). Darunter nachgeordnet drei Spalten mit 16-px-Überschriften: **Demnächst** (Zeitpunkt in Worten +
+Kurzdatum, Herkunft verknüpfter Einträge in Linkfarbe), **Zuletzt bearbeitet**, **Projekte & Ziele** (Zeilen mit
+Fortschrittsbalken statt Karten). Unter 1100 px zwei, unter 960 px eine Spalte. Lade-, Leer- und Fehlerzustände
+über `app-state-block` (Skelett „Liste“). Kein neues Token.

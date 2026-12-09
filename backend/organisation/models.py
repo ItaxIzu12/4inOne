@@ -448,6 +448,25 @@ class Reminder(models.Model):
         ]
 
 
+class DailyFocus(models.Model):
+    """Tagesfokus (Planner Phase 04, 09.12.2026): bis zu drei bewusst gewählte Aufgaben für einen Tag. Nur ein Verweis
+    – Titel, Status und Fortschritt kommen aus der Aufgabe selbst (keine Kopie, keine Bewertung). Privat; verschwindet
+    mit der Aufgabe. Höchstens drei je Tag prüft der Serializer unter Sperre (organisation/planner_serializers.py)."""
+
+    MAX_PER_DAY = 3
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='planner_focus')
+    day = models.DateField()
+    task = models.ForeignKey(PersonalTask, on_delete=models.CASCADE, related_name='focus_entries')
+    position = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['day', 'position', 'id']
+        indexes = [models.Index(fields=['owner', 'day'])]
+        constraints = [models.UniqueConstraint(fields=['owner', 'day', 'task'], name='daily_focus_task_once_per_day')]
+
+
 # Private Ablage: core/files.py. Der Name bleibt hier, weil Migration 0004 auf organisation.models.private_storage zeigt.
 def private_storage():
     from core.files import private_storage as storage

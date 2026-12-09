@@ -20,8 +20,9 @@ Today-Aggregation, Verknüpfungsbereich (`app-connections`).
 
 ## Navigation
 
-Fünf Reiter (Planner Phase 03, 09.12.2026; vorher vier, V1 hatte drei): **Übersicht** (vorher „Heute“; Tageslinie,
-Standard) · **Kalender** (Tag · Woche · Monat) · **Aufgaben** (Alle · Heute · Überfällig · Wiederkehrend · Erledigt) ·
+Fünf Reiter (Planner Phase 03, 09.12.2026; vorher vier, V1 hatte drei): **Übersicht** (vorher „Heute“; seit
+Planner Phase 04 die Tageszentrale mit Agenda, Tagesfokus, Aufgaben, Demnächst, Notizen, Projekten und Schnell
+anlegen – `docs/planner/04-overview.md`; Standard) · **Kalender** (Tag · Woche · Monat) · **Aufgaben** (Alle · Heute · Überfällig · Wiederkehrend · Erledigt) ·
 **Notizen** (Angeheftet, danach zuletzt bearbeitet) · **Projekte & Ziele** (Liste aus `GET /organisation/projects/`
 mit Fortschritt, Filter Alle/Projekte/Ziele und Suche; Anlegen und Detail folgen, daher noch ohne Hauptknopf).
 `?tab=today|calendar|tasks|notes|projects`; ein unbekannter Wert führt zur Übersicht. Bausteine:
@@ -134,6 +135,8 @@ Tage öffnen direkt „Termin hinzufügen“. In der Woche legt die freie Fläch
 - **Reiter „Heute“** (31.10.2026, `today/org-today.*`, Rechnungen in `shared/org-day-logic.ts`): Kopfkarte mit Terminen
   und Aufgaben des Tages, darunter die Tageslinie (Termine in Folge, dazwischen Zeit ohne Termin — antippen legt dort
   einen Termin an), daneben die Aufgaben für heute und die angeheftete Notiz. Design: `docs/DESIGN_SYSTEM.md` › Heute.
+  Seit 09.12.2026 (Planner Phase 04) „Übersicht“ mit Tagesfokus (`organisation.DailyFocus`, `focus/`, Migration
+  `0013_daily_focus`, höchstens drei Aufgaben je Tag); die angeheftete Notiz ist in „Zuletzt bearbeitet“ aufgegangen.
 - **ICS-Import** (`calendar/org-import*.ts`): Die Datei wird im Browser gelesen; der Server prüft jede Zeile mit
   demselben Serializer wie einen Termin von Hand, zeigt erst eine Vorschau (neu · schon vorhanden · fehlerhaft) und
   legt dann alles Gültige in einem Schritt an. Importierte Termine sind privat.

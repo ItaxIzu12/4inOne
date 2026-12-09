@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, output, signal, viewChild } from '@angular/core';
 import { AppIcon, IconName } from '../../../../shared/ui/icons/app-icon';
 
-export type QuickCreateKind = 'task' | 'event' | 'note';
+export type QuickCreateKind = 'task' | 'event' | 'note' | 'project' | 'goal';
 
 export interface QuickCreateSubmit {
   readonly kind: QuickCreateKind;
@@ -12,6 +12,9 @@ const KINDS: { value: QuickCreateKind; label: string; icon: IconName; placeholde
   { value: 'task', label: 'Aufgabe', icon: 'check-circle', placeholder: 'Neue Aufgabe …' },
   { value: 'event', label: 'Termin', icon: 'calendar', placeholder: 'Neuer Termin …' },
   { value: 'note', label: 'Notiz', icon: 'file-text', placeholder: 'Neue Notiz …' },
+  // Planner Phase 04: Projekt und Ziel – Titel reicht, Meilensteine und Zieldatum später im Reiter Projekte & Ziele
+  { value: 'project', label: 'Projekt', icon: 'folder', placeholder: 'Neues Projekt …' },
+  { value: 'goal', label: 'Ziel', icon: 'flag', placeholder: 'Neues Ziel …' },
 ];
 
 /**
@@ -28,7 +31,7 @@ const KINDS: { value: QuickCreateKind; label: string; icon: IconName; placeholde
   standalone: true,
   imports: [AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'planner-quick-create', '[class.has-error]': '!!error()' },
+  host: { class: 'planner-quick-create', '[class.has-error]': '!!error()', '[class.many-kinds]': 'kindOptions().length > 3' },
   template: `
     <form class="pqc" (submit)="submit($event)">
       @if (kindOptions().length > 1) {
@@ -48,9 +51,11 @@ const KINDS: { value: QuickCreateKind; label: string; icon: IconName; placeholde
           [attr.aria-describedby]="error() ? idPrefix() + 'error' : null"
           (input)="text.set(field.value)" (keydown.escape)="clear()" />
       </label>
-      <button type="button" class="pqc__more" [disabled]="busy()" (click)="openDetails()" aria-label="Mit Details anlegen" title="Mit Details anlegen">
-        <app-icon name="more" aria-hidden="true" />
-      </button>
+      @if (detailKinds().includes(kind())) {
+        <button type="button" class="pqc__more" [disabled]="busy()" (click)="openDetails()" aria-label="Mit Details anlegen" title="Mit Details anlegen">
+          <app-icon name="more" aria-hidden="true" />
+        </button>
+      }
       <button type="submit" class="pqc__add" [disabled]="!canSubmit()" [attr.aria-busy]="busy()">
         <app-icon name="plus" aria-hidden="true" /><span class="pqc__add-label">Anlegen</span>
       </button>
@@ -94,6 +99,12 @@ const KINDS: { value: QuickCreateKind; label: string; icon: IconName; placeholde
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     @media (max-width: 480px) { .pqc__add { padding: 0; width: var(--control-height); justify-content: center; } .pqc__add-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
     @media (max-width: 760px) { .pqc__input { font-size: 16px; } }
+    /* Ab vier Arten am Handy: Arten als eigene Zeile über dem Feld, damit das Feld breit bleibt */
+    @media (max-width: 560px) {
+      :host(.many-kinds) .pqc { flex-wrap: wrap; }
+      :host(.many-kinds) .pqc__kinds { flex: 1 0 100%; justify-content: space-between; padding: 0 0 var(--space-1); border-right: 0; border-bottom: var(--border-width) solid var(--border-subtle); }
+      :host(.many-kinds) .pqc__field { flex: 1 1 0; min-width: 0; }
+    }
     @media (prefers-reduced-motion: reduce) { .pqc { transition: none; } }
   `,
 })
@@ -101,6 +112,8 @@ export class PlannerQuickCreate {
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   readonly kinds = input<readonly QuickCreateKind[]>(['task', 'event', 'note']);
   readonly kind = model<QuickCreateKind>('task');
+  /** Arten mit Detail-Dialog (Knopf „Mit Details anlegen“); für Projekt und Ziel gibt es ihn erst mit Phase 09. */
+  readonly detailKinds = input<readonly QuickCreateKind[]>(['task', 'event', 'note']);
   readonly busy = input(false);
   readonly error = input('');
   readonly idPrefix = input('pqc-');

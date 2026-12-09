@@ -4,15 +4,18 @@ fremde IDs liefern 404 (Detail) bzw. „Nicht gefunden.“ (Verweis im Body). Ge
 
 from __future__ import annotations
 
+from datetime import date
+
 from django.db import transaction
 from django.db.models import Prefetch
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from . import calendars
+from . import calendars, services
 from .api_common import SEARCH_FILTERS, ArchiveMixin, OptionalPagination, VersionedMixin
-from .models import EventException, Milestone, NoteFolder, PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList
+from .models import DailyFocus, EventException, Milestone, NoteFolder, PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList
 from .planner_serializers import (
-    EventExceptionSerializer, MilestoneSerializer, NoteFolderSerializer, ProjectSerializer, ReminderSerializer, TagSerializer,
+    DailyFocusSerializer, EventExceptionSerializer, MilestoneSerializer, NoteFolderSerializer, ProjectSerializer, ReminderSerializer, TagSerializer,
     TaskListSerializer,
 )
 from .views import OwnedViewSet, _int
@@ -146,3 +149,36 @@ class EventExceptionViewSet(OwnedViewSet):
     def perform_destroy(self, instance):
         self._check(instance.event)
         instance.delete()
+
+
+class DailyFocusViewSet(OwnedViewSet):
+    """Tagesfokus (Planner Phase 04). GET ?day=JJJJ-MM-TT (ohne: heute in ?timezone=, Vorgabe Europe/Berlin) liefert
+    die höchstens drei Einträge des Tages mit Aufgabe. POST {day, task_id} hängt an, DELETE nimmt heraus (die Aufgabe
+    bleibt). Kein Ändern: zum Umstellen herausnehmen und neu wählen."""
+
+    queryset = DailyFocus.objects.all()
+    serializer_class = DailyFocusSerializer
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        queryset = super().get_queryset().select_related('task')
+        if self.action != 'list':
+            return queryset
+        raw = self.request.query_params.get('day')
+        if raw:
+            try:
+                day = date.fromisoformat(raw)
+            except ValueError:
+                raise ValidationError({'day': 'Datum im Format JJJJ-MM-TT angeben.'})
+        else:
+            day = timezone.now().astimezone(services.zone(self.request.query_params.get('timezone', 'Europe/Berlin'))).date()
+        return queryset.filter(day=day)
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            # Sperre auf die Einträge des Tages, damit zwei gleichzeitige Klicks nicht vier ergeben.
+            existing = list(DailyFocus.objects.select_for_update().filter(owner=self.request.user, day=serializer.validated_data['day']))
+            if len(existing) >= DailyFocus.MAX_PER_DAY:
+                raise ValidationError({'task_id': f'Höchstens {DailyFocus.MAX_PER_DAY} Aufgaben im Tagesfokus.'})
+            position = max((e.position for e in existing), default=-1) + 1
+            serializer.save(owner=self.request.user, position=position)
