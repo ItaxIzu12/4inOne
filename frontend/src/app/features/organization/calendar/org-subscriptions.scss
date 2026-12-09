@@ -60,14 +60,12 @@ h3 {
   align-items: center;
   padding: 10px 10px 10px 14px;
 }
+.subs__row[data-color]:not([data-color='slate']) {
+  --dot: var(--cal); /* Kalenderfarbe global aus styles.css (09.12.2026) */
+}
 .subs__row + .subs__row {
   border-top: 1px solid var(--border-subtle);
 }
-.subs__row[data-color='green'] { --dot: #2e8b57; }
-.subs__row[data-color='blue'] { --dot: #2f6fb5; }
-.subs__row[data-color='amber'] { --dot: #b8741a; }
-.subs__row[data-color='rose'] { --dot: #c4456f; }
-.subs__row[data-color='violet'] { --dot: #7451b8; }
 .subs__dot {
   width: 10px;
   height: 10px;

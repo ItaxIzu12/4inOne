@@ -46,10 +46,10 @@ async function mockApi(page: Page) {
   return { data, requests };
 }
 
-test('a new account starts on Heute, sees four tabs and clean empty states, no demo data', async ({ page }) => {
+test('a new account starts on Übersicht, sees five tabs and clean empty states, no demo data', async ({ page }) => {
   await mockApi(page);
   await page.goto('/organisation');
-  await expect(page.getByRole('tablist', { name: 'Organisation Ansichten' }).getByRole('tab')).toHaveText(['Heute', 'Kalender', 'Aufgaben', 'Notizen']);
+  await expect(page.getByRole('tablist', { name: 'Organisation Ansichten' }).getByRole('tab')).toHaveText(['Übersicht', 'Kalender', 'Aufgaben', 'Notizen', 'Projekte & Ziele']);
   await expect(page.locator('#org-tab-today')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: 'Heute ist nichts geplant' })).toBeVisible();
   await expect(page.getByText('Für heute ist keine Aufgabe fällig.')).toBeVisible();
@@ -59,6 +59,10 @@ test('a new account starts on Heute, sees four tabs and clean empty states, no d
   await expect(page.getByRole('heading', { name: 'Noch keine Aufgaben' })).toBeVisible();
   await page.getByRole('tab', { name: 'Notizen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Noch keine Notizen' })).toBeVisible();
+  // Planner Phase 03: Projekte & Ziele – Leerzustand, kein Kopfknopf (Anlegen folgt mit der Unterseite)
+  await page.getByRole('tab', { name: 'Projekte & Ziele', exact: true }).click();
+  await expect(page.getByText('Noch keine Projekte oder Ziele')).toBeVisible();
+  await expect(page).toHaveURL(/tab=projects/);
   // Alte Links (Übersicht, Dateien) landen bei Heute
   await page.goto('/organisation?tab=files');
   await expect(page.locator('#org-tab-today')).toHaveAttribute('aria-selected', 'true');
@@ -183,7 +187,7 @@ test.describe('demo preview', () => {
     test(`every tab fits and is accessible at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/demo/organisation');
-      for (const [tab, key] of [['Heute', 'today'], ['Kalender', 'calendar'], ['Aufgaben', 'tasks'], ['Notizen', 'notes']]) {
+      for (const [tab, key] of [['Übersicht', 'today'], ['Kalender', 'calendar'], ['Aufgaben', 'tasks'], ['Notizen', 'notes'], ['Projekte & Ziele', 'projects']]) {
         await page.getByRole('tab', { name: tab, exact: true }).click();
         await expect(page.locator('#org-tab-' + key)).toHaveAttribute('aria-selected', 'true');
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

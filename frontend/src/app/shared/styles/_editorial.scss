@@ -30,9 +30,9 @@
   --household: #955e28;
   --household-deep: #955e28;
   --household-tint: #fef3e8;
-  --organisation: #6a59cc;
-  --organisation-deep: #6a59cc;
-  --organisation-tint: #efecfc;
+  --organisation: #5843c6;
+  --organisation-deep: #5843c6;
+  --organisation-tint: #f0edff;
   --travel: #126f9c;
   --travel-deep: #126f9c;
   --travel-tint: #e8f5fc;
@@ -75,9 +75,9 @@
     --c-on: #fff;
   }
   .tone-organisation {
-    --c: var(--organisation, #6a59cc);
-    --c-deep: var(--organisation-deep, #6a59cc);
-    --c-tint: var(--organisation-tint, #efecfc);
+    --c: var(--organisation, #5843c6);
+    --c-deep: var(--organisation-deep, #5843c6);
+    --c-tint: var(--organisation-tint, #f0edff);
     --c-on: #fff; // 5,0:1 auf Ocker
   }
   .tone-travel {

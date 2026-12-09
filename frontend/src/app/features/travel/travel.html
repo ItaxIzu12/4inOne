@@ -35,14 +35,7 @@
             </div>
           }
         </header>
-        <div class="tabs domain-tabs" role="tablist" aria-label="Bereiche dieser Reise" (keydown)="onTabKeydown($event)">
-          @for (t of tabs; track t.key) {
-            <button type="button" role="tab" [id]="'reisen-tab-' + t.key" aria-controls="reisen-panel" [attr.aria-selected]="tabButton() === t.key"
-            [attr.tabindex]="tabButton() === t.key ? 0 : -1" (click)="selectTab(t.key)">
-              <app-icon [name]="t.icon" aria-hidden="true" />{{ t.label }}
-            </button>
-          }
-        </div>
+        <app-area-tabs class="domain-tabs" [tabs]="tabs" [selected]="tabButton()" label="Bereiche dieser Reise" idPrefix="reisen-tab-" panelId="reisen-panel" (select)="selectTab($event)" />
       } @else {
         <app-travel-page-header
           [title]="listView ? 'Meine Reisen' : 'Reisen'"

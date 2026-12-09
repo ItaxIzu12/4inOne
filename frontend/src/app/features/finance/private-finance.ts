@@ -1,4 +1,5 @@
 import { MASKED_AMOUNT, amountsHidden } from './data/amount-privacy';
+import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
 import { afterNextRender, forwardRef, Injector, Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
@@ -56,7 +57,7 @@ function planAlertMessage(summary: FinanceSummary | null, shownMonth: string): s
 @Component({
   selector: 'app-private-finance',
   standalone: true,
-  imports: [FinanceEvergreenTheme, MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
+  imports: [AreaTabs, FinanceEvergreenTheme, MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
   templateUrl: './private-finance.html',
   // Die Reiter lesen Zustand und Aktionen über FINANCE_CONTEXT (finance-context.ts)
   providers: [{ provide: FINANCE_CONTEXT, useExisting: forwardRef(() => PrivateFinance) }],
@@ -363,17 +364,6 @@ export class PrivateFinance {
     this.typeFilter.set(type);
     this.categoryFilter.set('');
     this.transactionSearch.set('');
-  }
-  onTabKeydown(event: KeyboardEvent) {
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const keys = FINANCE_TABS.map((t) => t.key);
-    const index = keys.indexOf(this.tab());
-    // Pfeile wechseln reihum, Pos1/Ende springen zum ersten/letzten Reiter (WAI-ARIA-Reitermuster)
-    const next = event.key === 'Home' ? keys[0] : event.key === 'End' ? keys[keys.length - 1]
-      : keys[(index + (event.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
-    this.selectTab(next);
-    queueMicrotask(() => document.getElementById(`fin-tab-${next}`)?.focus());
   }
   // ---------- Kategorien verwalten (Name, Limit, eigene, löschen) ----------
   readonly categoriesOpen = signal(false);

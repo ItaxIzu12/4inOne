@@ -84,84 +84,8 @@
   width: 24px;
   height: 24px;
 }
-// Reiter: auf dem Handy dieselbe Leiste wie in allen Bereichen (nichts springt beim Wechseln), ab Tablet wie im
-// Entwurf eine ruhige Leiste mit Icon, der aktive Reiter in Bereichsfarbe unterstrichen.
-.subtabs {
-  display: flex;
-  gap: 5px;
-  margin: 28px 0 22px;
-  padding: 5px;
-  border: 1px solid light-dark(#f3dde8, #47333d);
-  border-radius: var(--radius-lg);
-  background: light-dark(#fefaf8, #3a271d);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.subtabs::-webkit-scrollbar {
-  display: none;
-}
-.subtab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: 1 0 auto;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.subtab app-icon {
-  display: none;
-}
-.subtab.is-active {
-  background: var(--household-soft);
-  color: var(--text-link-hover);
-  font-weight: 600;
-  box-shadow: none;
-}
-@media (min-width: 761px) {
-  .subtabs {
-    gap: 6px;
-    margin: 22px 0 22px;
-    padding: 0;
-    border: 0;
-    border-bottom: 1px solid light-dark(#ece6ea, #403a3e);
-    border-radius: 0;
-    background: none;
-  }
-  .subtab {
-    gap: 8px;
-    flex: 0 0 auto;
-    min-height: 46px;
-    padding: 0 14px;
-    margin-bottom: -1px;
-    border-bottom: 2.5px solid transparent;
-    border-radius: 0;
-    font-size: var(--fs-body);
-  }
-  .subtab app-icon {
-    display: inline-flex;
-    width: 19px;
-    height: 19px;
-  }
-  .subtab:hover {
-    color: var(--text-link-hover);
-  }
-  .subtab.is-active {
-    border-bottom-color: var(--text-link);
-    background: none;
-  }
-}
-.subtab:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: -3px;
-}
+// Reiter: app-area-tabs (global, seit 09.12.2026).
+
 @media (max-width: 959px) {
   .hh-main {
     padding: 16px 24px 190px;
@@ -175,17 +99,6 @@
   .page-head__icon {
     width: 44px;
     height: 44px;
-  }
-  // Fünf Reiter sollen auf 390 px ohne Scrollen passen.
-  .subtabs {
-    margin: 22px 0 16px;
-    padding: 4px;
-    gap: 0;
-  }
-  .subtab {
-    flex: 1 1 auto;
-    padding: 0 4px;
-    font-size: var(--fs-meta);
   }
 }
 @media (max-width: 560px) {

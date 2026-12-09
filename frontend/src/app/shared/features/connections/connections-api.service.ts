@@ -14,6 +14,7 @@ export type ConnectionObjectType =
   | 'CONTRACT'
   | 'TRANSACTION'
   | 'PAYMENT_RULE'
+  | 'PROJECT'
   | 'BUDGET';
 
 export type ConnectionDomain = 'finanzen' | 'haushalt' | 'organisation' | 'reisen';

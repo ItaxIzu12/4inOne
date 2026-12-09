@@ -15,7 +15,7 @@ Bewegung `docs/MOTION_GUIDELINES.md`. Haltung und Ton: `docs/BRAND_IDENTITY.md`.
 | Technische ID | `finance` | `household` | `organization` | `travel` |
 | Vermittelt | Vertrauen, Kontrolle, Wachstum | Wärme, Geborgenheit, Alltag | Struktur, Klarheit, Produktivität | Freiheit, Entdeckung, Erlebnisse |
 | Logo-Element | oben links, Grün `#13A274` | oben rechts, Orange `#F59A42` | unten rechts, Violett `#7864E7` | unten links (liegt oben), Blau `#2197BE` |
-| Akzent (Text/Fläche) | `#0E7957` | `#955E28` | `#6A59CC` | `#126F9C` (seit 30.11.2026, Travel Editorial) |
+| Akzent (Text/Fläche) | `#0E7957` | `#955E28` | `#5843C6` (seit 08.12.2026, Planner-Farbwelt) | `#126F9C` (seit 30.11.2026, Travel Editorial) |
 | Symbol | `finance` (Brieftasche) | `household` (Haus) | `calendar` | `travel` (Flugzeug) |
 | Bildsprache | klare Zahlen, ruhige Kurven, Kategorie-Farben | Räume, Hände, Dinge des Alltags | Raster, Zeitachse, Häkchen | Wege, Orte, Bordkarte |
 | Tonfall | nüchtern, genau, ohne Bewertung | freundlich, entlastend | knapp, ordnend | offen, vorfreudig |

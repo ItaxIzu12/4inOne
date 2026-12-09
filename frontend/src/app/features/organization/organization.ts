@@ -1,4 +1,5 @@
 import { OrgHouseholdTasks } from './tasks/org-household-tasks';
+import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { AutoLinksApi, DerivedCalendarItem } from '../../shared/features/connections/auto-links-api.service';
 import { linkFor } from '../../shared/features/connections/connections-section';
 import { DEMO_MODE } from '../../core/demo-context';
@@ -28,6 +29,7 @@ import { OrgDaySheet } from './calendar/org-day-sheet';
 import { AttachmentField } from '../../shared/features/attachments/attachment-field';
 import { OrgTasks } from './tasks/org-tasks';
 import { OrgNotes } from './notes/org-notes';
+import { OrgProjects } from './projects/org-projects';
 import { OrgImportDialog } from './calendar/org-import-dialog';
 import { OrgSubscriptions } from './calendar/org-subscriptions';
 import { OrgToday } from './today/org-today';
@@ -42,13 +44,16 @@ const hhmm = (iso: string) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-export type OrgTab = 'today' | 'calendar' | 'tasks' | 'notes';
+export type OrgTab = 'today' | 'calendar' | 'tasks' | 'notes' | 'projects';
 // Organisation (31.10.2026): „Heute“ zuerst — der Tag als eine Linie aus Terminen, Aufgaben und freier Zeit.
+// Planner Phase 03 (09.12.2026): fünf Unterseiten – „Heute“ heißt „Übersicht“ (Schlüssel bleibt `today`, alte Links
+// ?tab= gelten weiter), neu „Projekte & Ziele“ (?tab=projects).
 const TABS: { key: OrgTab; label: string; icon: IconName }[] = [
-  { key: 'today', label: 'Heute', icon: 'clock' },
+  { key: 'today', label: 'Übersicht', icon: 'clock' },
   { key: 'calendar', label: 'Kalender', icon: 'calendar' },
   { key: 'tasks', label: 'Aufgaben', icon: 'check-circle' },
   { key: 'notes', label: 'Notizen', icon: 'file-text' },
+  { key: 'projects', label: 'Projekte & Ziele', icon: 'flag' },
 ];
 const TAB_KEYS = TABS.map((t) => t.key);
 const HEAD_ACTIONS: Record<OrgTab, string> = {
@@ -56,6 +61,8 @@ const HEAD_ACTIONS: Record<OrgTab, string> = {
   calendar: 'Termin hinzufügen',
   tasks: 'Aufgabe hinzufügen',
   notes: 'Notiz erstellen',
+  // Projekte anlegen kommt mit der Unterseite (Phase 04+) – bis dahin kein Kopfknopf statt eines falschen
+  projects: '',
 };
 const REPEAT_OPTIONS: SelectOption[] = [
   { value: '', label: 'Einmalig' },
@@ -84,9 +91,9 @@ function apiFieldError(error: unknown, field: string): string {
 @Component({
   selector: 'app-organisation',
   standalone: true,
-  imports: [
+  imports: [AreaTabs, 
     MobileAction, ErrorNoticeDirective, AppShell, AppIcon, ConnectionsSection, Field, ModalForm, ReactiveFormsModule,
-    AppSelect, AppDatePicker, AppTimePicker, OrgCalendar, OrgCalendars, OrgDaySheet, AttachmentField, PlaceInput, OrgHouseholdTasks, OrgTasks, OrgNotes, OrgToday, ScopeNote, OrgImportDialog, OrgSubscriptions, SaveFeedback, StartGuide,
+    AppSelect, AppDatePicker, AppTimePicker, OrgCalendar, OrgCalendars, OrgDaySheet, AttachmentField, PlaceInput, OrgHouseholdTasks, OrgTasks, OrgNotes, OrgProjects, OrgToday, ScopeNote, OrgImportDialog, OrgSubscriptions, SaveFeedback, StartGuide,
   ],
   templateUrl: './organization.html',
   styleUrl: './organization.scss',
@@ -390,13 +397,6 @@ export class Organisation {
     });
   }
 
-  onTabKeydown(event: KeyboardEvent) {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    const index = TAB_KEYS.indexOf(this.tab());
-    const next = TAB_KEYS[(index + (event.key === 'ArrowRight' ? 1 : TAB_KEYS.length - 1)) % TAB_KEYS.length];
-    this.selectTab(next);
-    queueMicrotask(() => document.getElementById(`org-tab-${next}`)?.focus());
-  }
 
   /** Hauptknopf im Kopf — öffnet das passende Formular des Reiters. */
   headActionClick() {
@@ -409,6 +409,8 @@ export class Organisation {
         return this.open('task');
       case 'notes':
         return this.openNote();
+      case 'projects':
+        return;
     }
   }
 

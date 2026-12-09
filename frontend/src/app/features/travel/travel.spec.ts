@@ -114,7 +114,7 @@ describe('Reisen V1 (Demo)', () => {
     expect(later[1]).toContain('Juli');
     expect(later[1]).toContain('Packliste 2 von 8');
     // Keine globalen Reiter wie Packlisten/Budget/Erinnerungen auf Meine Reisen.
-    expect(root.querySelector('.tabs')).toBeNull();
+    expect(root.querySelector('.area-tabs__list')).toBeNull();
   });
 
   it('Übersicht (Stufe 6): nächste Reise als Bordkarte, Vorbereitung, Budget getrennt vom Sparen, Schnellzugriff', async () => {
@@ -183,7 +183,7 @@ describe('Reisen V1 (Demo)', () => {
     root.querySelector<HTMLButtonElement>('app-trip-list .pass')!.click();
     const page = await settle(fixture);
     expect(text(page.querySelector('h1'))).toBe('Berlin Wochenende');
-    expect(Array.from(page.querySelectorAll('.tabs button')).map(text)).toEqual(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
+    expect(Array.from(page.querySelectorAll('.area-tabs__list button')).map(text)).toEqual(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
     const pass = page.querySelector('app-trip-overview .pass')!;
     expect(text(pass.querySelector('.pass__stub'))).toBe('12 Tage bis zur Abreise');
     expect(Array.from(pass.querySelectorAll('button.pass__chip')).map(text)).toEqual(['4 Aufgaben offen', '12/24 gepackt', '280 € übrig']);
@@ -204,21 +204,21 @@ describe('Reisen V1 (Demo)', () => {
 
   it('old links (?tab=packlisten, ?tab=erinnerungen) land in the new tabs', async () => {
     let { root } = await open('/?trip=1&tab=packlisten');
-    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-vorbereitung');
+    expect(root.querySelector('.area-tabs__list button[aria-selected="true"]')?.id).toBe('reisen-tab-vorbereitung');
     expect(root.querySelector('.prep-switch [aria-checked="true"]')?.textContent?.trim()).toBe('Packliste');
     ({ root } = await open('/?trip=1&tab=erinnerungen'));
-    expect(root.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-vorbereitung');
+    expect(root.querySelector('.area-tabs__list button[aria-selected="true"]')?.id).toBe('reisen-tab-vorbereitung');
     expect(root.querySelector('.prep-switch [aria-checked="true"]')?.textContent?.trim()).toBe('Aufgaben');
   });
 
   it('tabs can be switched with the arrow keys, and the path leads back to Reisen › Meine Reisen', async () => {
     const { fixture, root } = await open('/?trip=1');
-    root.querySelector('.tabs')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    root.querySelector('.area-tabs__list')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     let page = await settle(fixture);
-    expect(page.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-ablauf');
-    page.querySelector('.tabs')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(page.querySelector('.area-tabs__list button[aria-selected="true"]')?.id).toBe('reisen-tab-ablauf');
+    page.querySelector('.area-tabs__list')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     page = await settle(fixture);
-    expect(page.querySelector('.tabs button[aria-selected="true"]')?.id).toBe('reisen-tab-uebersicht');
+    expect(page.querySelector('.area-tabs__list button[aria-selected="true"]')?.id).toBe('reisen-tab-uebersicht');
     // Pfad statt Zurück-Knopf: echte Links (Navigation selbst prüft e2e/reisen-navigation.spec.ts)
     const crumbs = page.querySelector('nav.crumbs[aria-label="Pfad"]')!;
     expect(Array.from(crumbs.querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([

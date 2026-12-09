@@ -298,13 +298,6 @@
   .reisen-page {
     padding: 24px 20px 40px;
   }
-  .tabs {
-    gap: 0;
-  }
-  .tabs button {
-    flex: 0 0 auto;
-    padding: 0 10px;
-  }
 
 }
 @include domain.layout;
@@ -356,29 +349,6 @@
   .field-row {
     flex-direction: column;
   }
-  // Sechs Reiter (Stufe 4): füllen die Breite, wo sie passen; sonst wischbar statt ineinander gequetscht. Symbole nur
-  // am Rechner.
-  .tabs {
-    gap: 0;
-    border: 1px solid var(--border-subtle);
-    background: var(--surface-sunken);
-  }
-  .tabs button {
-    flex: 1 0 auto;
-    min-width: max-content;
-    justify-content: center;
-    margin-bottom: 0;
-    padding: 0 8px;
-    border-bottom: 0;
-    font-size: var(--fs-meta);
-  }
-  .tabs button app-icon {
-    display: none;
-  }
-  .tabs button[aria-selected='true'] {
-    background: var(--travel-soft);
-  }
-
 }
 
 // ---------- Vorbereitung: Umschalter Aufgaben | Packliste (Reisen V2 Stufe 1, 30.11.2026) ----------

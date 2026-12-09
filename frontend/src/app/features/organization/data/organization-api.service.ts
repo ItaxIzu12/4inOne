@@ -140,6 +140,34 @@ export interface PersonalNote {
   created_at: string;
   updated_at: string;
 }
+/** Projekt oder Ziel (GET /organisation/projects/, Planner Phase 02). Fortschritt zählt der Server: Meilensteine,
+ * sonst Hauptaufgaben; `progress` ist null, solange nichts geplant ist. */
+export type ProjectKind = 'PROJECT' | 'GOAL';
+export type ProjectStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+export interface ProjectProgress {
+  milestone_count: number;
+  milestones_done: number;
+  task_count: number;
+  tasks_done: number;
+  progress: number | null;
+}
+export interface PlannerProject {
+  id: number;
+  kind: ProjectKind;
+  title: string;
+  description: string;
+  status: ProjectStatus;
+  start_date: string | null;
+  target_date: string | null;
+  completed_at: string | null;
+  color: CalendarColor;
+  position: number;
+  archived_at: string | null;
+  progress: ProjectProgress;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
 export interface TodayItem {
   kind: 'event' | 'task';
   id: number;
@@ -212,6 +240,10 @@ export class OrganisationApi {
   tasks() {
     return this.http.get<PersonalTask[]>(`${this.base}/tasks/`);
   }
+  /** Projekte und Ziele (ohne archivierte), Reihenfolge wie gespeichert. */
+  projects() {
+    return this.http.get<PlannerProject[]>(`${this.base}/projects/`);
+  }
   today() {
     return this.http.get<TodayData>(`${this.base}/today/`, {
       params: { timezone: organisationTimezone() },
@@ -225,7 +257,7 @@ export class OrganisationApi {
   saveTask(data: TaskInput, id?: number) {
     return id
       ? this.http.patch<PersonalTask>(`${this.base}/tasks/${id}/`, data)
-      : this.http.post<PersonalTask>(`${this.base}/tasks/`, data);
+      : this.http.post<PersonalTask>(`${this.base}/tasks/`, data, { params: { timezone: organisationTimezone() } });
   }
   remove(kind: 'event' | 'task', id: number) {
     return this.http.delete<void>(`${this.base}/${kind === 'event' ? 'events' : 'tasks'}/${id}/`);

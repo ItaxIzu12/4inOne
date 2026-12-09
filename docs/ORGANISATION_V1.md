@@ -20,9 +20,12 @@ Today-Aggregation, Verknüpfungsbereich (`app-connections`).
 
 ## Navigation
 
-Vier Reiter (seit 31.10.2026; V1 hatte drei): **Heute** (Tageslinie, Standard) · **Kalender** (Tag · Woche · Monat) ·
-**Aufgaben** (Alle · Heute · Überfällig · Wiederkehrend · Erledigt) · **Notizen** (Angeheftet, danach zuletzt
-bearbeitet). `?tab=today|calendar|tasks|notes`; ein unbekannter Wert führt zu „Heute“.
+Fünf Reiter (Planner Phase 03, 09.12.2026; vorher vier, V1 hatte drei): **Übersicht** (vorher „Heute“; Tageslinie,
+Standard) · **Kalender** (Tag · Woche · Monat) · **Aufgaben** (Alle · Heute · Überfällig · Wiederkehrend · Erledigt) ·
+**Notizen** (Angeheftet, danach zuletzt bearbeitet) · **Projekte & Ziele** (Liste aus `GET /organisation/projects/`
+mit Fortschritt, Filter Alle/Projekte/Ziele und Suche; Anlegen und Detail folgen, daher noch ohne Hauptknopf).
+`?tab=today|calendar|tasks|notes|projects`; ein unbekannter Wert führt zur Übersicht. Bausteine:
+`docs/planner/03-design-system.md`.
 
 ## Models und Migration (`organisation/0005_organisation_v1`, nur additiv)
 
@@ -43,7 +46,7 @@ wäre eine riskante Datenmigration und ist als spätere Aufgabe dokumentiert.
 | `events/?start=JJJJ-MM-TT&end=JJJJ-MM-TT&timezone=` | Termine des Zeitraums (max. 400 Tage), Wiederholungen je Vorkommen mit `series_starts_at` |
 | `events/`, `events/<id>/` | CRUD; vergangene Termine erlaubt; Ende vor Beginn → 400 |
 | `tasks/?status=&due_date=&overdue=1&recurring=1` | Aufgaben; `recurrence` setzt die Wiederholung; DONE auf wiederkehrender Aufgabe rückt sie weiter |
-| `events/import/` | ICS-Datei übernehmen (im Browser gelesen, höchstens 1000 Zeilen, `dry_run` = Vorschau, Dubletten nach Titel + Beginn) |
+| `events/import/` | ICS-Datei übernehmen (im Browser gelesen, höchstens 1000 Zeilen, `dry_run` = Vorschau, Dubletten nach Titel + Beginn; höchstens 20 Importe je Stunde, Schreiben allgemein 120/min) |
 | `notes/` | Notizen (angeheftete zuerst, dann zuletzt bearbeitet) |
 | `files/` (`note=<id>`) | Anhänge an Notizen (Fotos, PDF); Speicherkontingent je Person |
 | `calendars/`, `calendars/<id>/`, `calendars/<id>/members/<user_id>/` | gemeinsame Kalender und Mitglieder |
@@ -148,11 +151,15 @@ Tage öffnen direkt „Termin hinzufügen“. In der Woche legt die freie Fläch
   nur lesend im Kalender und öffnen ihre Quelle.
 - **Anhänge an Notizen** (`PersonalFile.note`, Migration `0008`, `shared/features/attachments/attachment-field.*`):
   Fotos und PDF, Upload über `files/` mit `note=<id>`; Regeln in `docs/AUTH_AND_PERMISSIONS.md`.
+- **Planner-Fundament** (Phase 02, 08.12.2026; Migrationen `0010`, `0011`, `connections/0010`): eigene RFC-5545-Regeln,
+  Zeitzone je Termin, ganztägig als lokale Daten, Ausnahmen und „ab hier ändern“, Listen, Schlagwörter, Unteraufgaben,
+  Notizordner, Projekte/Ziele mit Meilensteinen, Erinnerungsdaten, Archiv und Versionsprüfung (409). Nur Backend und
+  API, noch ohne Oberfläche: `docs/planner/02-backend-architecture.md`.
 
 Offene Punkte aus der Prüfung vom 08.12.2026 (nicht behoben):
 
-- `tasks/?overdue=1` und das Weiterrücken wiederkehrender Aufgaben rechnen mit der Server-Zeitzone
-  (`Europe/Berlin`), „Heute“ und `summary/` mit der Zeitzone der Person. Fällt erst bei Personen in anderen
-  Zeitzonen auf.
+- ~~`tasks/?overdue=1` und das Weiterrücken wiederkehrender Aufgaben rechnen mit der Server-Zeitzone~~ — behoben am
+  09.12.2026: Aufgaben haben eine eigene Zone, `overdue` nimmt `?timezone=` (`docs/planner/02-backend-architecture.md`
+  § 7).
 - `organization.ts` ist mit rund 860 Zeilen groß und hat keine Komponenten-Tests; Kandidat für eine Aufteilung wie
   Reisen O3 (nur nach Freigabe).

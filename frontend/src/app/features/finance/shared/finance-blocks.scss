@@ -95,32 +95,6 @@ h3 {
   width: 16px;
   height: 16px;
 }
-// Reiter wie im Entwurf: ruhige Leiste, aktiver Reiter grün unterstrichen.
-.tabs {
-  display: flex;
-  gap: 6px;
-  margin: 22px 0 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  margin-bottom: -1px;
-  padding: 0 14px;
-  border: 0;
-  border-bottom: 2.5px solid transparent;
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-.tabs button app-icon {
-  width: 18px;
-  height: 18px;
-}
 .month-step {
   display: grid;
   flex: 0 0 44px;
@@ -517,9 +491,6 @@ input:focus-visible {
   line-height: 1.5;
 }
 @media (max-width: 760px) {
-  .tabs button app-icon {
-    display: none;
-  }
   .kpis,
   .kpis--three {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -584,7 +555,6 @@ input:focus-visible {
 }
 @media (prefers-reduced-motion: no-preference) {
   .row-btn,
-  .tabs button,
   .month-step {
     transition: background-color 150ms ease-out, color 150ms ease-out;
   }

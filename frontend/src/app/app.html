@@ -7,7 +7,10 @@
   <app-back-to-top />
   <app-bottom-nav />
 }
-<app-household-invite-modal />
+<!-- Erst laden, wenn jemand einlädt: hält Formulare, Auswahlfeld und Modal aus dem Start-Bundle (Planner, 09.12.2026) -->
+@defer (when inviteModal.isOpen()) {
+  <app-household-invite-modal />
+}
 
 <app-error-notice />
 <app-reload-notice />

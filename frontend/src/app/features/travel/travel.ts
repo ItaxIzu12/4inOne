@@ -1,4 +1,5 @@
 import { StatusLabel } from '../../shared/ui/data/status-label';
+import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -102,7 +103,7 @@ const LEGACY_TABS: Record<string, TripTab> = { packlisten: 'packliste', erinneru
 @Component({
   selector: 'app-reisen',
   standalone: true,
-  imports: [StatusLabel, StartGuide, 
+  imports: [AreaTabs, StatusLabel, StartGuide, 
     ErrorNoticeDirective,
     AppShell,
     AppIcon,
@@ -272,8 +273,7 @@ export class Reisen {
       const tab = (LEGACY_TABS[raw] ?? raw) as TripTab;
       this.tab.set(VIEWS.includes(tab) ? tab : 'uebersicht');
       this.actionError.set('');
-      // Sechs Reiter: am Handy ist die Leiste wischbar – den aktiven Reiter sichtbar machen (ohne die Seite zu scrollen)
-      setTimeout(() => document.getElementById(`reisen-tab-${this.tabButton()}`)?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }));
+      // Sechs Reiter: app-area-tabs hält den aktiven Reiter in der wischbaren Leiste sichtbar
     });
     this.load();
     this.loadTemplates();
@@ -326,14 +326,6 @@ export class Reisen {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-  onTabKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    const keys = TABS.map((t) => t.key);
-    const index = keys.indexOf(this.tabButton());
-    const next = keys[(index + (event.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
-    this.selectTab(next);
-    setTimeout(() => document.getElementById(`reisen-tab-${next}`)?.focus());
   }
 
   // ---------- Reise anlegen/bearbeiten (Dialog in shared/trip-editor/) ----------

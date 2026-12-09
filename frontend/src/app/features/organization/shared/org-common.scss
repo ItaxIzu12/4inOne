@@ -236,9 +236,3 @@ textarea:focus-visible {
   background: var(--cal, #5b6b7f);
   content: '';
 }
-.cal-tag[data-color='green'] { --cal: #2e8b57; }
-.cal-tag[data-color='blue'] { --cal: #2f6fb5; }
-.cal-tag[data-color='amber'] { --cal: #b8741a; }
-.cal-tag[data-color='rose'] { --cal: #c4456f; }
-.cal-tag[data-color='violet'] { --cal: #7451b8; }
-.cal-tag[data-color='slate'] { --cal: #5b6b7f; }

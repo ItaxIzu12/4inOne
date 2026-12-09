@@ -16,23 +16,7 @@
         }
       </header>
 
-      <div class="subtabs domain-tabs" role="tablist" aria-label="Bereiche im Haushalt" (keydown)="onTabKeydown($event)">
-        @for (tab of tabs; track tab.key) {
-          <button
-            [id]="'hh-tab-' + tab.key"
-            type="button"
-            role="tab"
-            class="subtab"
-            aria-controls="hh-panel"
-            [attr.aria-selected]="activeTab() === tab.key"
-            [attr.tabindex]="activeTab() === tab.key ? 0 : -1"
-            [class.is-active]="activeTab() === tab.key"
-            (click)="selectTab(tab.key)"
-          >
-            <app-icon [name]="tab.icon" aria-hidden="true" />{{ tab.label }}
-          </button>
-        }
-      </div>
+      <app-area-tabs class="domain-tabs" [tabs]="tabs" [selected]="activeTab()" label="Bereiche im Haushalt" idPrefix="hh-tab-" panelId="hh-panel" (select)="selectTab($event)" />
     </div>
 
     <div id="hh-panel" role="tabpanel" [attr.aria-labelledby]="'hh-tab-' + activeTab()">

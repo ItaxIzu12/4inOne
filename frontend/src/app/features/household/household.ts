@@ -1,4 +1,5 @@
 import { HouseholdPeopleButton } from './shared/household-people';
+import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { HouseholdPeople } from './shared/household-people.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
@@ -43,7 +44,7 @@ const LEGACY_TABS: Record<string, { tab: HaushaltTab; section?: ZuhauseSection; 
 @Component({
   selector: 'app-haushalt',
   standalone: true,
-  imports: [MobileAction, AppShell, AppIcon, SaveFeedback, EinkaufTab, AufgabenTab, OrdnerTab, UebersichtTab, HouseholdPeopleButton],
+  imports: [AreaTabs, MobileAction, AppShell, AppIcon, SaveFeedback, EinkaufTab, AufgabenTab, OrdnerTab, UebersichtTab, HouseholdPeopleButton],
   // Wer ist im Haushalt: ein Stand für Kopf-Avatare und die Dialoge der Reiter
   providers: [HouseholdPeople],
   templateUrl: './household.html',
@@ -158,13 +159,6 @@ export class Haushalt {
     });
   }
 
-  protected onTabKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    const index = TAB_KEYS.indexOf(this.activeTab());
-    const next = TAB_KEYS[(index + (event.key === 'ArrowRight' ? 1 : TAB_KEYS.length - 1)) % TAB_KEYS.length];
-    this.selectTab(next);
-    queueMicrotask(() => document.getElementById(`hh-tab-${next}`)?.focus());
-  }
 
   /** Dauer und Ausblenden übernimmt app-save-feedback selbst (pausiert bei Zeiger/Fokus). */
   /** Ü1: Aktion der aktuellen Meldung (z. B. „Rückgängig“ nach dem Abhaken). */

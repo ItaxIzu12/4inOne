@@ -12,18 +12,13 @@
             <p class="subtitle">Dein Tag, deine Aufgaben, deine Notizen – nur für dich.</p>
           </div>
         </div>
-        <button class="primary" [attr.aria-label]="headAction()" (click)="headActionClick()">
-          <app-icon name="plus" /><span>{{ headAction() }}</span>
-        </button>
-      </header>
-      <div class="tabs domain-tabs" role="tablist" aria-label="Organisation Ansichten" (keydown)="onTabKeydown($event)">
-        @for (t of tabs; track t.key) {
-          <button type="button" role="tab" [id]="'org-tab-' + t.key" aria-controls="org-panel" [attr.aria-selected]="tab() === t.key"
-            [attr.tabindex]="tab() === t.key ? 0 : -1" (click)="selectTab(t.key)">
-            <app-icon [name]="t.icon" aria-hidden="true" />{{ t.label }}
+        @if (headAction()) {
+          <button class="primary" [attr.aria-label]="headAction()" (click)="headActionClick()">
+            <app-icon name="plus" /><span>{{ headAction() }}</span>
           </button>
         }
-      </div>
+      </header>
+      <app-area-tabs class="domain-tabs" [tabs]="tabs" [selected]="tab()" label="Organisation Ansichten" idPrefix="org-tab-" panelId="org-panel" (select)="selectTab($event)" />
     </div>
 
     <!-- Inhalt des gewählten Reiters (Reiter-Muster wie Haushalt: tablist/tab/tabpanel) -->
@@ -104,10 +99,13 @@
           <app-org-notes [notes]="notes()" [busy]="saving()" (openNote)="openNote($event)" (togglePin)="togglePin($event)" (quickNote)="quickNote($event)" />
         }
       }
+      @case ('projects') {
+        <app-org-projects />
+      }
     }
     </div>
     <!-- Solange der Startleitfaden sichtbar ist, trägt er den Hauptschritt — kein zweiter schwebender Knopf darüber -->
-    @if (!(tab() === 'today' && showGuide())) {
+    @if (headAction() && !(tab() === 'today' && showGuide())) {
       <app-mobile-action [label]="headAction()" icon="plus" (pressed)="headActionClick()" />
     }
   </main></app-shell

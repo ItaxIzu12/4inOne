@@ -13,6 +13,9 @@ import {
   PersonalEvent,
   PersonalNote,
   PersonalTask,
+  PlannerProject,
+  ProjectKind,
+  ProjectProgress,
   Repeat,
   SharedCalendar,
   NoteAttachment,
@@ -98,6 +101,21 @@ export class DemoOrganisationApi {
     { id: 3, title: '', body: 'Telefonnummer Hausverwaltung: 030 123456', pinned: false, created_at: hoursAgo(200), updated_at: hoursAgo(120) },
   ];
 
+  // Projekte & Ziele (Planner Phase 03): Fortschritt fest, wie ihn der Server zählen würde
+  private projectList: PlannerProject[] = [
+    this.project(1, 'PROJECT', 'Umzug vorbereiten', 'Kartons, Ummelden, Übergabe der alten Wohnung.', 'violet', dateOnly(20), { milestone_count: 5, milestones_done: 2, task_count: 8, tasks_done: 3, progress: 40 }),
+    this.project(2, 'GOAL', 'Halbmarathon laufen', 'Dreimal pro Woche trainieren, im Frühjahr starten.', 'green', dateOnly(90), { milestone_count: 4, milestones_done: 1, task_count: 0, tasks_done: 0, progress: 25 }),
+    this.project(3, 'PROJECT', 'Steuererklärung 2025', '', 'amber', dateOnly(-3), { milestone_count: 0, milestones_done: 0, task_count: 4, tasks_done: 3, progress: 75 }),
+    { ...this.project(4, 'GOAL', 'Spanisch A2', 'Pausiert bis nach dem Umzug.', 'blue', null, { milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null }), status: 'PAUSED' },
+  ];
+
+  private project(id: number, kind: ProjectKind, title: string, description: string, color: CalendarColor, target: string | null, progress: ProjectProgress): PlannerProject {
+    return {
+      id, kind, title, description, status: 'ACTIVE', start_date: null, target_date: target, completed_at: null, color,
+      position: id, archived_at: null, progress, version: 1, created_at: hoursAgo(300 - id), updated_at: hoursAgo(id * 5),
+    };
+  }
+
   private seedEvent(
     id: number, title: string, starts: string, ends: string | null, location: string,
     category: PersonalEvent['category'], recurrence: Repeat | '' = '', allDay = false,
@@ -151,6 +169,9 @@ export class DemoOrganisationApi {
   }
   tasks(): Observable<PersonalTask[]> {
     return of([...this.taskList]);
+  }
+  projects(): Observable<PlannerProject[]> {
+    return of(this.projectList.map((p) => ({ ...p, progress: { ...p.progress } })));
   }
   notes(): Observable<PersonalNote[]> {
     return of([...this.noteList].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at)));

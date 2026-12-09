@@ -84,43 +84,7 @@
   background: var(--accent-soft);
   color: light-dark(#5a3388, #ba9fdb);
 }
-// Reiter: am Rechner ruhige Leiste mit Symbol, aktiv lila unterstrichen.
-.tabs {
-  display: flex;
-  gap: 6px;
-  margin: 22px 0 0;
-  border-bottom: 1px solid var(--border-subtle);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  margin-bottom: -1px;
-  padding: 0 14px;
-  border: 0;
-  border-bottom: 2.5px solid transparent;
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-.tabs button app-icon {
-  width: 18px;
-  height: 18px;
-}
-.tabs button:hover {
-  color: var(--text-link-hover);
-}
-.tabs button[aria-selected='true'] {
-  border-bottom-color: var(--text-link);
-  color: var(--text-link-hover);
-  font-weight: 600;
-}
-.tabs button:focus-visible,
+// Reiter: app-area-tabs (global, seit 09.12.2026).
 .primary:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -142,13 +106,6 @@
   .organisation-page {
     padding: 24px 20px 40px;
   }
-  .tabs {
-    gap: 0;
-  }
-  .tabs button {
-    flex: 0 0 auto;
-    padding: 0 10px;
-  }
 }
 @include domain.layout;
 // Kopf ohne Karte wie in Haushalt und Finanzen.
@@ -169,26 +126,6 @@
   .heading-icon {
     width: 44px;
     height: 44px;
-  }
-  // Fünf Reiter auf 390 px ohne Scrollen, Symbole nur am Rechner.
-  .tabs {
-    gap: 0;
-    border: 1px solid light-dark(#ebe5f6, #3a3348);
-    background: var(--surface-hover);
-  }
-  .tabs button {
-    flex: 1 1 auto;
-    justify-content: center;
-    margin-bottom: 0;
-    padding: 0 4px;
-    border-bottom: 0;
-    font-size: var(--fs-meta);
-  }
-  .tabs button app-icon {
-    display: none;
-  }
-  .tabs button[aria-selected='true'] {
-    background: var(--accent-soft);
   }
 }
 
@@ -263,12 +200,6 @@
 }
 
 // ---------- Gemeinsame Kalender im Termin-Dialog (31.10.2026) ----------
-[data-color='green'] { --cal: #2e8b57; }
-[data-color='blue'] { --cal: #2f6fb5; }
-[data-color='amber'] { --cal: #b8741a; }
-[data-color='rose'] { --cal: #c4456f; }
-[data-color='violet'] { --cal: #7451b8; }
-[data-color='slate'] { --cal: #5b6b7f; }
 .cal-choice {
   display: grid;
   gap: 8px;

@@ -33,8 +33,8 @@ Dunkelwerte und alle weiteren Rollen (Deaktiviert, Fokus, Zustände, Ebenen, Bew
   `npm run check:brand`) – nur Logo, Farbpunkte, Dekor, nie Text (2,2–4,4:1 auf Weiß).
 - Bereiche — **Akzente, keine Flächenfüller** (Symbol, kleiner Aktiv-Indikator, kleine Statusinfo), abgedunkelt aus
   den Logo-Farben: Finanzen `--finance-accent #0e7957` · Haushalt `--household-accent #955e28` · Organisation
-  `--organization-accent #6a59cc` · Reisen `--travel-accent #126f9c` (seit 30.11.2026 Travel Editorial; ≥ 4,5:1 auf Weiß, Ivory und Papier; `--*-fill`
-  gleich, weißer Text darauf ≥ 5,3:1); je `--*-soft` als helle Fläche (`#e3f4ee` · `#fef3e8` · `#efecfc` · `#e8f5fc`,
+  `--organization-accent #5843c6` (seit 08.12.2026 Planner-Farbwelt) · Reisen `--travel-accent #126f9c` (seit 30.11.2026 Travel Editorial; ≥ 4,5:1 auf Weiß, Ivory und Papier; `--*-fill`
+  gleich, weißer Text darauf ≥ 5,3:1); je `--*-soft` als helle Fläche (`#e3f4ee` · `#fef3e8` · `#f0edff` · `#e8f5fc`,
   Akzent darauf ≥ 4,6:1). Dunkelmodus: `#5cc79c` · `#f2a35c` · `#a99bf2` · `#6cc0ea` (≥ 6,3:1 auf den Karten).
 - Status überall gleich: `--success #1e7a4d`, `--warning #8a5a00`, `--error #b3261e` (= `--danger`), `--info #245fb0`,
   je mit `--*-soft`. Status nie nur über Farbe (immer Text dazu). Badges sparsam, nur für echten Status.
@@ -183,7 +183,7 @@ im Produktions-Build), Prüfung `e2e/design-catalog.spec.ts` (axe hell/dunkel, 3
 | `app-segmented` | `shared/ui/data/segmented.ts` | Segment-Umschalter (Sage-Spur `--surface-pressed`, gewählt `--state-selected-bg` + `--elevation-1` + 600): Filter, Zeitraum, Art einer Transaktion. `radiogroup`, Pfeile/Pos1/Ende, `fullWidth`; wischbar, wenn zu schmal. |
 | `app-search-field` | `shared/ui/data/search-field.ts` | Suchfeld 44 px mit Lupe, Beschriftung für Bildschirmleser, Löschen-Knopf (44 px, „Suche leeren“), Escape leert; 15 px Rechner, 16 px Handy. |
 | `app-state-block` | `shared/ui/data/state-block.ts` | Laden (Skelettzeilen, `role="status"` + `aria-busy`) · Leer (dezente Orbit-Linie aus `shared/ui/brand/orbit.ts`, einfarbig 30 % in Bereichsfarbe, Titel, ein Satz, höchstens eine Aktion) · Fehler (`role="alert"`, „Erneut versuchen“). |
-| `app-area-tabs` | `shared/ui/data/area-tabs.ts` | Lokale Bereichsnavigation: Reiter 46 px, 16/400, aktiv 600 mit Unterstrich `--area-accent`; ≤ 1024 px ohne Symbole, Handy 44 px/13 px; `tablist` mit ← → Pos1 Ende, IDs für das `tabpanel`. **Noch nicht in den Bereichen eingesetzt:** jeder Bereich trägt eine eigene Kopie der Reiter-Stile (z. B. `features/finance/shared/finance-blocks.scss`); die Umstellung aller vier ist ein eigener Schritt. |
+| `app-area-tabs` | `shared/ui/data/area-tabs.ts` | Lokale Bereichsnavigation: Reiter 46 px, 16/400, aktiv 600 mit Unterstrich `--area-accent`; ≤ 1024 px ohne Symbole, Handy 44 px/13 px; `tablist` mit ← → Pos1 Ende, IDs für das `tabpanel`. **Seit 09.12.2026 in allen vier Bereichen** (`class="domain-tabs"` für den Abstand aus `domain-layout.scss`); optionale Kurzbeschriftung `short` am Handy; ≤ 760 px füllen die Reiter die Breite, ≤ 420 px enger, ≤ 360 px 12 px Schrift, sonst wischbar – der gewählte Reiter rückt in der Leiste ins Bild. |
 | `app-fin-transaction-list` | `features/finance/shared/ui/transaction-list.ts` | Transaktionen nach Tagen (Heute/Gestern/Morgen, sonst „Mi., 25. Nov.“) mit Tagessumme (Ausgaben − Erstattungen, ohne Einnahmen und Geplantes); Zeile: Symbol 40 px mit Kategorie-Farbpunkt, Titel, Meta, Betrag mit Vorzeichen (Ausgabe −, Einnahme/Erstattung + in `--success`); „Geplant“ ruhiger mit Uhr, „Erstattung“ als Wort; `selectable` macht Zeilen zu Knöpfen. |
 
 Bestehende Bausteine, die zum Finance Design System gehören und unverändert bleiben: Dialog/Bottom Sheet `app-modal`
@@ -2142,3 +2142,41 @@ denselben Werten in `shared/trip-dialog-base.scss`. Textknöpfe `class="link"` (
 Dokument-Dialog: ohne Fläche und Rahmen, `--text-link`, 600, unterstrichen, `padding: 0` (im Satz bündig);
 „Titelbild entfernen“ neben „Foto wählen“ mit 44 px Zielfläche.
 
+
+## Planner Phase 03: Premium Design Foundation (09.12.2026)
+
+Ausführlich in `docs/planner/03-design-system.md`; hier die Kurzfassung für das globale System.
+
+- **Planner-Bausteine** (`features/organization/shared/ui/`, Katalog `/designsystem/planner`, nur Entwicklung):
+  `app-planner-task-row` (Haken · Titel + eine Metazeile · Unteraufgaben + Priorität; Zeile und Haken getrennte
+  Knöpfe), `app-planner-event` (`block` mit Kalenderleiste und 12 % Tönung, `chip` für Monatszellen; Name als Satz im
+  Knopf statt `aria-label`), `app-planner-agenda-item` (Zeitspalte · Leiste oder Haken · Titel), `app-planner-priority`
+  (drei Balken + Wort, „Niedrig“ in Listen ausgeblendet), `app-planner-date-selector` (Wochenleiste, ← → / Bild ↑↓),
+  `app-planner-project-card`, `app-planner-note-card`, `app-planner-progress` (`bar`/`ring`, erledigt/gesamt),
+  `app-planner-quick-create` (Enter legt an, keine Texterkennung), `app-planner-filter-bar` (Suche · Segmente · Chips
+  · Zurücksetzen).
+- **Globale Erweiterungen:** `app-confirm-dialog` (neu, `shared/ui/confirm-dialog`, auf `app-modal-form`);
+  `app-modal-form [tone]="'danger'"` (roter Hauptknopf); `app-state-block [shape]` = `lines` (Standard) · `list`
+  (Haken-Kreis + zwei Zeilen) · `cards` (Kartenraster); `app-link-hints [compact]` (je Bereich ein Symbol + Anzahl,
+  Titel im Bildschirmleser-Text und Tooltip).
+- **Tokens:** `--planner-*` (Komponenten, alle auf Semantik), `--button-danger-*`, Kalenderfarben `--calendar-*` mit
+  Dunkelwerten (`docs/DESIGN_TOKENS.md`). `[data-color]` setzt `--cal` jetzt global in `styles.css`; die vier
+  Organisation-Kopien sind entfernt (`.subs__row` nutzt `--cal`).
+- **Fehler behoben:** Gefahr-Knopf „Ja, löschen“ war im Dunkelmodus weiß auf `#f2998f` (≈ 2,2:1) → `--button-danger-bg`.
+- **Organisation › Reiter:** fünf – Übersicht (vorher Heute) · Kalender · Aufgaben · Notizen · Projekte & Ziele. Am
+  Handy wischbar mit normalem Abstand, der gewählte Reiter rückt ins Bild. „Projekte & Ziele“: Karten nur lesbar,
+  Filter, Laden (Kartenskelett) / Leer / Fehler, kein Hauptknopf bis zur Unterseite.
+
+## Bereichs-Reiter auf `app-area-tabs` (09.12.2026)
+
+Finanzen, Haushalt, Organisation und Reisen (in einer Reise) nutzen jetzt den globalen Baustein `app-area-tabs` statt
+je einer eigenen Kopie der Reiter-Stile (freigegeben vom Nutzer). Entfernt: `.tabs*`/`.tab-label--*` in
+`private-finance.scss`, `finance-blocks(-late).scss`, `.subtabs/.subtab` in `household.scss`, `.tabs*` in
+`organization.scss`, `travel.scss`, `travel-late.scss` sowie die Reiter-Regeln in `domain-layout.scss` (dort bleibt nur
+der Abstand 22 px, Handy 10 px). Die eigenen Tastatur-Handler der Seiten entfallen (der Baustein kann ← → Pos1 Ende).
+
+Sichtbare Änderung: am Handy überall die ruhige unterstrichene Leiste in Bereichsfarbe statt der gefüllten
+Pillen-Leiste (Haushalt, Organisation, Reisen) – wie in DESIGN.md › Reiter beschrieben; am Rechner aktiv in
+`--area-accent` statt Tinte (Haushalt, Organisation, Reisen). IDs (`fin-tab-…`, `hh-tab-…`, `org-tab-…`,
+`reisen-tab-…`), Panels und Beschriftungen unverändert. Fünf Reiter passen bei 390 px ohne Wischen (Finanzen,
+Organisation); Reisen (sechs) und 320 px bleiben wischbar.

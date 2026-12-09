@@ -120,11 +120,12 @@ h2 {
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 .mf-btn--danger {
-  background: var(--danger);
-  color: #fff;
+  background: var(--button-danger-bg);
+  color: var(--button-danger-fg);
+  box-shadow: none;
 }
 .mf-btn--danger:hover:not(:disabled) {
-  filter: brightness(0.92);
+  background: var(--button-danger-bg-hover);
 }
 .mf-link {
   display: inline-flex;

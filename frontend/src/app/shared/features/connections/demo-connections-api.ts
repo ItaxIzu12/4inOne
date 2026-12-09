@@ -25,14 +25,18 @@ export const DEMO_PAIRS: [ConnectionObjectType, ConnectionObjectType, string, st
   ['TRIP', 'CONTRACT', 'RELATED_TO', 'Gehört zusammen'],
   ['TRIP', 'TRANSACTION', 'FUNDED_BY', 'Finanziert durch'],
   ['DEVICE', 'TRANSACTION', 'FUNDED_BY', 'Finanziert durch'],
+  ['PROJECT', 'TRIP', 'RELATED_TO', 'Gehört zusammen'],
+  ['PROJECT', 'SAVINGS_GOAL', 'FUNDED_BY', 'Finanziert durch'],
 ];
 const LABEL: Partial<Record<ConnectionObjectType, string>> = {
   TASK: 'Aufgabe', CALENDAR_EVENT: 'Termin', SAVINGS_GOAL: 'Sparziel', HOUSEHOLD_TASK: 'Haushaltsaufgabe', TRIP: 'Reise',
   DEVICE: 'Gerät', CONTRACT: 'Vertrag', TRANSACTION: 'Transaktion', PAYMENT_RULE: 'Wiederkehrende Zahlung',
+  PROJECT: 'Projekt',
 };
 const DOMAIN: Partial<Record<ConnectionObjectType, ConnectedObject['domain']>> = {
   TASK: 'organisation', CALENDAR_EVENT: 'organisation', SAVINGS_GOAL: 'finanzen', HOUSEHOLD_TASK: 'haushalt', TRIP: 'reisen',
   DEVICE: 'haushalt', CONTRACT: 'haushalt', TRANSACTION: 'finanzen', PAYMENT_RULE: 'finanzen',
+  PROJECT: 'organisation',
 };
 
 type Ref = { type: ConnectionObjectType; id: string };

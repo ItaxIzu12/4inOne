@@ -406,4 +406,4 @@ export class Landing {
   }
 }
 
-const TONE_COLOR: Record<AreaTone, string> = { finance: '#0e7957', household: '#955e28', organisation: '#6a59cc', travel: '#126f9c' };
+const TONE_COLOR: Record<AreaTone, string> = { finance: '#0e7957', household: '#955e28', organisation: '#5843c6', travel: '#126f9c' };

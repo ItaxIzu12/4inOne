@@ -114,41 +114,7 @@ textarea:focus-visible {
   background: var(--travel-soft);
   color: var(--text-link-hover);
 }
-// Reiter: ruhige Leiste mit Symbol, aktiv blau unterstrichen (wie Organisation und Finanzen).
-.tabs {
-  display: flex;
-  gap: 6px;
-  margin: 22px 0 0;
-  border-bottom: 1px solid var(--border-subtle);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  margin-bottom: -1px;
-  padding: 0 14px;
-  border: 0;
-  border-bottom: 2.5px solid transparent;
-  background: none;
-  color: var(--text-secondary);
-  font-size: var(--fs-body);
-  white-space: nowrap;
-}
-.tabs button app-icon {
-  width: 18px;
-  height: 18px;
-}
-.tabs button:hover {
-  color: var(--text-link-hover);
-}
-.tabs button[aria-selected='true'] {
-  border-bottom-color: var(--text-link);
-  color: var(--text-link-hover);
-  font-weight: 600;
-}
+// Reiter: app-area-tabs (global, seit 09.12.2026).
 .crumbs ol {
   display: flex;
   flex-wrap: wrap;

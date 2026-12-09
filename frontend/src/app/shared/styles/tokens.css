@@ -76,12 +76,33 @@
   --lk-household-tint-dark: #352719;
   --lk-household-fill-dark: #9a5a1f;
 
+  /* Organisation: Planner-Farbwelt (freigegeben 08.12.2026, docs/BRAND_IDENTITY.md § 12, docs/planner/02-farbtokens.md).
+     Das Logo-Element bleibt --lk-organization-brand. Kontraste: Primary 6,92:1 auf Weiß, 6,02:1 auf Lavender;
+     Accent 4,34:1 auf Weiß → nur Flächen/Grafik; Weiß auf Deep Iris 13,85:1. Dunkelwerte 08.12.2026 gemessen. */
   --lk-organization-brand: #7864e7;
-  --lk-organization-ink: #6a59cc;
-  --lk-organization-tint: #efecfc;
-  --lk-organization-ink-dark: #a99bf2;
+  --lk-organization-ink: #5843c6; /* Primary */
+  --lk-organization-accent: #7865e9; /* Accent */
+  --lk-organization-tint: #f0edff; /* Lavender */
+  --lk-organization-deep: #30264f; /* Deep Iris: Kopfkartenfläche, beide Modi */
+  --lk-organization-ink-dark: #a99bf2; /* 6,94:1 auf Night 900, 6,35:1 auf Tint dunkel */
   --lk-organization-tint-dark: #25213d;
-  --lk-organization-fill-dark: #5b4bc0;
+  --lk-organization-fill-dark: #5843c6; /* Weiß darauf 6,92:1 */
+
+  /* Kalenderfarben (Datenfarben gemeinsamer Kalender, Planner Phase 03, 09.12.2026): bisher feste Werte in vier
+     Organisation-Stylesheets, jetzt hier. Nur Punkt, Leiste, Rand – nie Text. Hell ≥ 3,5:1 auf Weiß/Ivory (Werte
+     unverändert), dunkel ≥ 6,4:1 auf Nacht 950–850 (neu, vorher keine Dunkelwerte). */
+  --lk-cal-green: #2e8b57;
+  --lk-cal-blue: #2f6fb5;
+  --lk-cal-amber: #b8741a;
+  --lk-cal-rose: #c4456f;
+  --lk-cal-violet: #7451b8;
+  --lk-cal-slate: #5b6b7f;
+  --lk-cal-green-dark: #5fc48d;
+  --lk-cal-blue-dark: #7fb0f0;
+  --lk-cal-amber-dark: #e4a54e;
+  --lk-cal-rose-dark: #f08aab;
+  --lk-cal-violet-dark: #b4a3f5;
+  --lk-cal-slate-dark: #9aa8b8;
 
   /* Reisen: Travel Editorial (freigegeben 30.11.2026, E1–E2, docs/SECTION_IDENTITY.md). Das Logo-Element bleibt
      --lk-travel-brand. Kontraste: Primary 5,56:1 auf Weiß (Text, Knöpfe), Accent 3,14:1 → nur Flächen/Grafik,
@@ -188,6 +209,11 @@
   --button-secondary-bg-hover: var(--surface-hover);
   --button-secondary-fg: var(--text-primary);
   --button-secondary-border: var(--border-control);
+  /* Gefahr-Knopf (Löschen bestätigen; 09.12.2026): Rot 700 in beiden Modi, Weiß darauf 6,54:1. --error ist im
+     Dunkeln hell (#f2998f) und taugt dort nur als Schrift, nicht als Fläche unter weißer Schrift. */
+  --button-danger-bg: var(--lk-red-700);
+  --button-danger-bg-hover: color-mix(in srgb, var(--lk-red-700) 88%, var(--lk-midnight));
+  --button-danger-fg: var(--lk-white);
 
   --field-height: var(--control-height);
   --field-radius: var(--radius-md);
@@ -211,6 +237,31 @@
   --dialog-bg: var(--surface-elevated);
   --dialog-radius: var(--radius-lg);
   --dialog-shadow: var(--elevation-3);
+
+  /* Planner (Phase 03, 09.12.2026): Bausteine in features/organization/shared/ui und die globalen Erweiterungen.
+     Alles zeigt auf Semantik und folgt damit dem Dunkelmodus; violette Schrift nur über --organization-accent
+     (dunkel #a99bf2), nie --organization-fill/-graphic als Textfarbe. */
+  --planner-row-min-height: 56px;
+  --planner-row-gap: var(--space-3);
+  --planner-row-hover: var(--surface-hover);
+  --planner-row-selected: var(--organization-soft);
+  --planner-title-size: var(--fs-card-heading);
+  --planner-meta-size: var(--fs-meta);
+  --planner-priority-high: var(--error);
+  --planner-priority-medium: var(--warning);
+  --planner-priority-low: var(--text-secondary);
+  --planner-event-radius: var(--radius-sm);
+  --planner-event-tint: 12%;
+  --planner-today-fg: var(--organization-accent);
+  --planner-today-bg: var(--organization-soft);
+  --planner-selected-fg: var(--organization-on);
+  --planner-selected-bg: var(--organization-fill);
+  --planner-progress-track: var(--surface-pressed);
+  --planner-progress-fill: var(--organization-graphic);
+  --planner-deep-bg: var(--organization-deep);
+  --planner-deep-fg: var(--organization-on-deep);
+  --planner-deep-fg-2: var(--organization-on-deep-2);
+  --planner-card-padding: var(--space-4);
 
   --nav-item-fg: var(--text-secondary);
   --nav-item-fg-active: var(--text-primary);

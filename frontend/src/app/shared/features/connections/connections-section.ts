@@ -28,6 +28,7 @@ const KIND: Record<ConnectionObjectType, { label: string; icon: IconName }> = {
   BUDGET: { label: 'Budget', icon: 'finance' },
   TRANSACTION: { label: 'Transaktion', icon: 'finance' },
   PAYMENT_RULE: { label: 'Wiederkehrende Zahlung', icon: 'finance' },
+  PROJECT: { label: 'Projekt', icon: 'flag' },
 };
 
 /** Wohin eine Verbindung führt: die Seite des Objekts, das es dort öffnet (Deep-Link per Query-Parameter). */
@@ -45,6 +46,9 @@ export function linkFor(object: ConnectedObject): { path: string[]; query: Recor
       return { path: ['/finanzen'], query: { tab: 'transactions', tx: object.id } };
     case 'PAYMENT_RULE':
       return { path: ['/finanzen'], query: { tab: 'transactions', art: 'recurring' } };
+    case 'PROJECT':
+      // Planner Phase 02: Projekte haben noch keine eigene Ansicht – bis dahin der Bereich selbst.
+      return { path: ['/organisation'], query: {} };
     case 'TRIP':
       return { path: ['/reisen'], query: { trip: object.id } };
     case 'DEVICE':

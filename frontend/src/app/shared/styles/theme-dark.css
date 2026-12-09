@@ -39,6 +39,18 @@
     --finance-fill: var(--lk-finance-fill-dark);
     --household-fill: var(--lk-household-fill-dark);
     --organization-fill: var(--lk-organization-fill-dark);
+  --calendar-green: var(--lk-cal-green-dark);
+  --calendar-blue: var(--lk-cal-blue-dark);
+  --calendar-amber: var(--lk-cal-amber-dark);
+  --calendar-rose: var(--lk-cal-rose-dark);
+  --calendar-violet: var(--lk-cal-violet-dark);
+  --calendar-slate: var(--lk-cal-slate-dark);
+    --calendar-green: var(--lk-cal-green-dark);
+    --calendar-blue: var(--lk-cal-blue-dark);
+    --calendar-amber: var(--lk-cal-amber-dark);
+    --calendar-rose: var(--lk-cal-rose-dark);
+    --calendar-violet: var(--lk-cal-violet-dark);
+    --calendar-slate: var(--lk-cal-slate-dark);
     --travel-fill: var(--lk-travel-fill-dark);
 
     --success: var(--lk-green-300);
