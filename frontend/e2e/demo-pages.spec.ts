@@ -26,7 +26,7 @@ test('the preview links to the new Finanzen design (not the older one) with demo
   await expect(page).toHaveURL(/\/finanzen$/);
   // Reiter des AKTUELLEN Designs (private-finance.html) — die ältere Demo-Seite hatte andere Bezeichner.
   for (const tab of ['Übersicht', 'Transaktionen', 'Budgets', 'Sparziele']) await expect(page.getByRole('tab', { name: tab, exact: true })).toBeVisible();
-  await expect(page.locator('.kpis')).toContainText('Im Budget übrig ·');
+  await expect(page.locator('.kpis').first()).toContainText('Im Budget übrig');
   await expect(page.locator('.budget-empty')).toHaveCount(0); // der laufende Monat hat ein Demo-Budget
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
 });
@@ -66,7 +66,7 @@ test('the preview links to Reisen with demo data, never to the login screen', as
   await expect(page).toHaveURL(/\/reisen$/);
   await expect(page).not.toHaveURL(/\/login/);
   await expect(page.getByRole('heading', { name: 'Reisen', exact: true })).toBeVisible();
-  // Demo: Meine Reisen zeigt die Berlin-Reise als Karte.
-  await expect(page.locator('app-trip-list .pass', { hasText: 'Berlin Wochenende' })).toBeVisible();
+  // Demo: Reisen öffnet mit der Übersicht (Travel Hub) – die Berlin-Reise steht dort als „Als Nächstes“.
+  await expect(page.getByRole('main').getByRole('button', { name: /Als Nächstes · Berlin Wochenende/ })).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
 });

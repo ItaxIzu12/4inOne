@@ -3,6 +3,9 @@
 :host {
   --c: var(--text-link);
   --c-fill: var(--brand-primary);
+  /* Schrift auf --c-fill: je Bereich das passende „on“-Token – im dunklen Finanzbereich ist die Füllfläche hell
+     (Evergreen) und die Schrift darauf dunkel, festes Weiß wäre dort unlesbar. */
+  --c-on: var(--text-on-accent);
   --soft: var(--surface-sunken);
   display: block;
   margin-bottom: 20px;
@@ -10,21 +13,25 @@
 :host(.guide--finanzen) {
   --c: var(--finance-accent);
   --c-fill: var(--finance-fill);
+  --c-on: var(--finance-on);
   --soft: var(--finance-soft);
 }
 :host(.guide--haushalt) {
   --c: var(--household-accent);
   --c-fill: var(--household-fill);
+  --c-on: var(--household-on);
   --soft: var(--household-soft);
 }
 :host(.guide--organisation) {
   --c: var(--organization-accent);
   --c-fill: var(--organization-fill);
+  --c-on: var(--organization-on);
   --soft: var(--organization-soft);
 }
 :host(.guide--reisen) {
   --c: var(--travel-accent);
   --c-fill: var(--travel-fill);
+  --c-on: var(--travel-on);
   --soft: var(--travel-soft);
 }
 .guide__card {
@@ -139,7 +146,7 @@ h2 {
 .is-done .guide__check {
   border-color: var(--c-fill);
   background: var(--c-fill);
-  color: #fff;
+  color: var(--c-on);
 }
 .guide__check app-icon {
   width: 16px;
@@ -220,7 +227,7 @@ h2 {
   border: 0;
   border-radius: 12px;
   background: var(--c-fill);
-  color: #fff;
+  color: var(--c-on);
   font: inherit;
   font-size: 16px;
   font-weight: 600;
