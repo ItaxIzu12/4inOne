@@ -8,10 +8,12 @@ import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { AppTimePicker } from '../../../shared/ui/form/time-picker';
 import { ModalForm } from '../../../shared/ui/form/modal-form';
 import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
-import { Effort, Id, MemberLoadDto, Recurrence, TaskDto, TaskInput, TaskPriority, TaskRoom } from '../data/household-api.service';
+import { Effort, Id, MemberLoadDto, Recurrence, TaskDto, TaskInput, TaskPriority } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
 import { todayIso } from '../shared/household-logic';
-import { PRIORITIES, ROOMS } from '../shared/tasks-logic';
+import { PRIORITIES } from '../shared/tasks-logic';
+import { RoomSelect } from '../shared/masterdata-pickers';
+import { HomeMasterDataStore } from '../data/masterdata.store';
 
 /** Wiederholung im Formular: die einfachen Rhythmen oder „alle X Tage/Wochen“ (→ recurrence_days). */
 type RepeatChoice = Recurrence | 'every_days' | 'every_weeks';
@@ -42,7 +44,7 @@ export interface TaskFormChange {
 @Component({
   selector: 'app-task-form',
   standalone: true,
-  imports: [AppIcon, ConnectionsSection, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, ScopeNote],
+  imports: [AppIcon, ConnectionsSection, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, RoomSelect, ScopeNote],
   templateUrl: './task-form.html',
   styleUrls: ['../shared/household-common.scss', './task-form.scss'],
 })
@@ -63,7 +65,8 @@ export class TaskForm {
   ]);
   protected readonly effortOptions: Effort[] = [1, 2, 3];
   protected readonly effortLabels = EFFORT_LABELS;
-  protected readonly roomOptions: SelectOption[] = [{ value: '', label: 'Ohne Raum' }, ...ROOMS.map((r) => ({ value: r.value, label: r.label }))];
+  /** Räume aus den Stammdaten (Haushalt V2); bereitgestellt von der Haushalt-Seite. */
+  private readonly masterData = inject(HomeMasterDataStore);
   protected readonly priorityOptions = PRIORITIES;
 
   protected readonly formOpen = signal(false);
@@ -85,7 +88,9 @@ export class TaskForm {
   protected readonly formDue = signal('');
   protected readonly formTime = signal('');
   protected readonly formEffort = signal<Effort>(1);
-  protected readonly formRoom = signal<TaskRoom>('');
+  /** Raum als Stammdaten-Id; `formEverywhere` = „Alle Räume“. */
+  protected readonly formRoomId = signal<Id | null>(null);
+  protected readonly formEverywhere = signal(false);
   protected readonly formDuration = signal('');
   protected readonly formPriority = signal<TaskPriority>('mittel');
   protected readonly formAssignee = signal<Id | null>(null);
@@ -101,7 +106,7 @@ export class TaskForm {
     const parts = [
       this.formDescription().trim() ? 'Beschreibung' : '',
       this.formTime() ? `${this.formTime()} Uhr` : '',
-      this.formRoom() ? (this.roomOptions.find((o) => o.value === this.formRoom())?.label ?? '') : '',
+      this.formEverywhere() ? 'Alle Räume' : (this.masterData.room(this.formRoomId())?.name ?? ''),
       this.formDuration() ? `${this.formDuration()} Min.` : '',
       this.formPriority() !== 'mittel' ? `Priorität ${this.formPriority()}` : '',
     ].filter(Boolean);
@@ -119,7 +124,8 @@ export class TaskForm {
     this.formTime.set('');
     this.formDue.set(todayIso());
     this.formEffort.set(1);
-    this.formRoom.set('');
+    this.formRoomId.set(null);
+    this.formEverywhere.set(false);
     this.formDuration.set('');
     this.formPriority.set('mittel');
     this.formAssignee.set(null);
@@ -138,7 +144,8 @@ export class TaskForm {
     this.formTime.set(task.due_time ? task.due_time.slice(0, 5) : '');
     this.formDue.set(task.due_date ?? '');
     this.formEffort.set(task.effort);
-    this.formRoom.set(task.room ?? '');
+    this.formRoomId.set(task.room_id ?? null);
+    this.formEverywhere.set(task.room === 'alle' && task.room_id == null);
     this.formDuration.set(task.duration_minutes ? String(task.duration_minutes) : '');
     this.formPriority.set(task.priority ?? 'mittel');
     this.formAssignee.set(task.assigned_to);
@@ -227,7 +234,8 @@ export class TaskForm {
       due_date: this.formDue() || null,
       due_time: this.formDue() && this.formTime() ? this.formTime() : null,
       effort: this.formEffort(),
-      room: this.formRoom(),
+      room: this.formEverywhere() ? 'alle' : '',
+      room_id: this.formEverywhere() ? null : this.formRoomId(),
       duration_minutes: duration,
       priority: this.formPriority(),
       assigned_to: this.formAssignee(),

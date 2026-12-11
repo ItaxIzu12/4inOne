@@ -18,7 +18,7 @@ async function openEdit(page: import('@playwright/test').Page, name: string) {
 for (const width of [390, 1440]) {
   test(`a device gets photos when added and when edited (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/demo/haushalt?tab=zuhause');
+    await page.goto('/demo/haushalt?tab=inventar');
     await page.getByRole('button', { name: /Gerät hinzufügen/ }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Name').first().fill('Trockner');

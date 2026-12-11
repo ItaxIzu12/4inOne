@@ -8,6 +8,8 @@ import { AufgabenTab } from './tasks/tasks-tab';
 import { EinkaufTab } from './shopping/shopping-tab';
 import { Haushalt } from './household';
 import { HAUSHALT_DATA_PROVIDER } from './data/household-data-provider';
+import { HomeMasterDataApi } from './data/masterdata-api.service';
+import { DemoHomeMasterDataApi } from './data/demo-masterdata';
 import { daysUntil, todayIso } from './shared/household-logic';
 
 describe('Haushalt (Demo)', () => {
@@ -20,6 +22,7 @@ describe('Haushalt (Demo)', () => {
         provideRouter([]),
         { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
         { provide: HAUSHALT_DATA_PROVIDER, useClass: DemoHaushaltDataProvider },
+        { provide: HomeMasterDataApi, useClass: DemoHomeMasterDataApi },
       ],
     }).compileComponents();
   });
@@ -34,15 +37,16 @@ describe('Haushalt (Demo)', () => {
     fixture.detectChanges();
   }
 
-  it('has exactly the four V1 tabs and starts on “Heute”', () => {
+  it('has exactly the five Home subpages and starts on “Übersicht”', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    const tabs = Array.from(compiled.querySelectorAll('[role="tab"][id^="hh-tab-"]')).map(text);
-    expect(tabs).toEqual(['Heute', 'Aufgaben', 'Einkaufen', 'Zuhause']);
-    expect(compiled.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-heute');
-    // „Heute“ hat bewusst keinen Hauptknopf
+    // volle Beschriftung (am Handy steht die Kurzform daneben)
+    const tabs = Array.from(compiled.querySelectorAll('[role="tab"][id^="hh-tab-"]')).map((t) => text(t.querySelector('.area-tabs__full') ?? t));
+    expect(tabs).toEqual(['Übersicht', 'Aufgaben & Routinen', 'Einkaufslisten', 'Vorräte', 'Inventar']);
+    expect(compiled.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
+    // die Übersicht hat bewusst keinen Hauptknopf
     expect(compiled.querySelector('.page-head__action')).toBeNull();
     // Heute fällig: erst überfällig, dann heute fällig
     const chips = Array.from(compiled.querySelectorAll('app-uebersicht-tab .task .tag:not(.tag--prio)')).map(text);
@@ -68,8 +72,32 @@ describe('Haushalt (Demo)', () => {
     await router.navigate([], { queryParams: { tab: 'ordner' } });
     fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-zuhause');
+    expect(fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
     expect(text(fixture.nativeElement.querySelector('.page-head__action'))).toBe('Vertrag hinzufügen');
+    fixture.destroy();
+
+    // V1-Reiter Zuhause (Home Phase 03): Geräte → Inventar, Verträge → Übersicht › Verträge
+    await router.navigate([], { queryParams: { tab: 'zuhause', bereich: 'geraete' } });
+    fixture = TestBed.createComponent(Haushalt);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-inventar');
+    fixture.destroy();
+    await router.navigate([], { queryParams: { tab: 'zuhause', bereich: 'vertraege' } });
+    fixture = TestBed.createComponent(Haushalt);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
+    expect(fixture.nativeElement.querySelector('app-ordner-tab')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.section-switch')).toBeNull();
+  });
+
+  it('Vorräte is marked as in preparation and offers no actions', () => {
+    const fixture = TestBed.createComponent(Haushalt);
+    fixture.detectChanges();
+    openTab(fixture, 'vorraete');
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(text(compiled.querySelector('app-vorraete-tab'))).toContain('In Vorbereitung');
+    expect(compiled.querySelector('app-vorraete-tab button')).toBeNull();
+    expect(compiled.querySelector('.page-head__action')).toBeNull();
   });
 
   it('completing a recurring task on “Heute” moves it on but keeps it open', () => {
@@ -315,10 +343,10 @@ describe('Haushalt (Demo)', () => {
     expect(text(row.querySelector('.task__meta'))).not.toContain('Überfällig');
   });
 
-  it('“Zuhause” shows devices first, contracts on the switch', () => {
+  it('Inventar shows the devices; contracts open from the overview', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
-    openTab(fixture, 'zuhause');
+    openTab(fixture, 'inventar');
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(text(compiled.querySelector('.page-head__action'))).toBe('Gerät hinzufügen');
@@ -328,10 +356,12 @@ describe('Haushalt (Demo)', () => {
     expect(devices.at(-1)).toBe('Alter Trockner');
     expect(devices).not.toContain('Strom');
 
-    const switchTo = (label: string) =>
-      (Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-ordner-tab .section-switch button')).find((b) => text(b) === label)!).click();
-    switchTo('Verträge');
+    expect(compiled.querySelector('app-ordner-tab .section-switch')).toBeNull();
+
+    openTab(fixture, 'uebersicht');
+    (compiled.querySelector<HTMLButtonElement>('.today__contracts .shop__open')!).click();
     fixture.detectChanges();
+    expect(compiled.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
     expect(text(compiled.querySelector('.page-head__action'))).toBe('Vertrag hinzufügen');
     expect(Array.from(compiled.querySelectorAll('app-ordner-tab .stat__value')).map(text)).toEqual(['6', '227,47 €', '1', '1']);
     // Nächste Kündigungsfrist zuerst und gewählt — mit Vertragsnummer nur im Detail
@@ -350,7 +380,7 @@ describe('Haushalt (Demo)', () => {
   it('a device can be retired and loses its deadlines', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
-    openTab(fixture, 'zuhause');
+    openTab(fixture, 'inventar');
     const compiled = fixture.nativeElement as HTMLElement;
     const heizung = Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-ordner-tab .row__main')).find((r) => text(r).includes('Heizung'))!;
     heizung.click();

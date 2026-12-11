@@ -126,6 +126,17 @@ cite {
   /* Organisation (Planner, 08.12.2026): Grafik = Accent (auf Weiß 4,34:1 – nie für Text); Deep Iris als ruhige
      Kopfkartenfläche in beiden Modi, Schrift darauf --organization-on-deep (Weiß 13,85:1, Lavender 12,05:1).
      Im Dunkelmodus hebt sich Deep Iris kaum von Karten ab (1,21:1) – dort immer mit --border-subtle. */
+  /* Haushalt (Home-Farbwelt, 11.12.2026): Grafik hell = Primary (Amber auf Weiß nur 2,19:1), dunkel = Amber;
+     Walnut als Kopfkartenfläche in beiden Modi mit Weiß/Peach darauf; Canvas, Schrift und Linie nur im Haushalt
+     ([data-area='household'] in tokens.css). */
+  --household-graphic: var(--lk-household-ink);
+  --household-deep: var(--lk-household-deep);
+  --household-on-deep: var(--lk-white);
+  --household-on-deep-2: var(--lk-household-tint);
+  --household-on-deep-graphic: var(--lk-household-brand);
+  --household-canvas: var(--lk-household-canvas);
+  --household-text: var(--lk-household-text);
+  --household-line: var(--lk-household-border);
   --organization-graphic: var(--lk-organization-accent);
   --organization-deep: var(--lk-organization-deep);
   --organization-on-deep: var(--lk-white);

@@ -52,7 +52,7 @@ test('auch Haushaltsaufgaben und Geräte zeigen ihre Verknüpfungen in der Demo;
   await page.keyboard.press('Escape');
 
   // Gerät: Verknüpfen bietet genau die Arten aus dem Backend; keins der Demo-Sparziele passt zur Waschmaschine
-  await page.goto('/demo/haushalt?tab=zuhause&bereich=geraete');
+  await page.goto('/demo/haushalt?tab=inventar');
   await page.getByRole('button', { name: /^Waschmaschine/ }).first().click();
   const dialog = page.getByRole('dialog');
   if (!(await dialog.count())) await page.getByRole('button', { name: 'Bearbeiten' }).last().click();

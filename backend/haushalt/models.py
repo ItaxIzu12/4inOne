@@ -203,6 +203,11 @@ class Task(models.Model):
     effort = models.PositiveSmallIntegerField(choices=Effort.choices, default=Effort.SMALL)
     # Optional: Raum (leer = ohne Raum), geschätzte Dauer in Minuten und Priorität.
     room = models.CharField(max_length=20, choices=Room.choices, blank=True, default='')
+    # Haushalt V2 (Stammdaten): Verweis auf den Raum des Haushalts. Quelle der Wahrheit; `room` bleibt als
+    # kompatibler Spiegel (Schlüssel eines vorbelegten Raums, leer bei eigenen Räumen, „alle“ = ganze Wohnung).
+    room_ref = models.ForeignKey(
+        'HouseholdRoom', on_delete=models.RESTRICT, null=True, blank=True, related_name='tasks'
+    )
     duration_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
     priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
     # Reihum wechselnde Zuständigkeit: nach jedem Erledigen übernimmt die
@@ -328,6 +333,14 @@ class FolderEntry(models.Model):
     # Sensibel wie die Vertragsnummer: nur in der Detailansicht (serializers.FolderEntrySerializer).
     serial_number = models.CharField(max_length=60, blank=True, default='')
     room = models.CharField(max_length=20, choices=Room.choices, blank=True, default='')
+    # Haushalt V2 (Stammdaten): Raum (nur Geräte) und Kategorie als Verweis. `room` und `category` bleiben als
+    # kompatible Spiegel (Finanzen liest `category` über core_hooks.contract_sources).
+    room_ref = models.ForeignKey(
+        'HouseholdRoom', on_delete=models.RESTRICT, null=True, blank=True, related_name='folder_entries'
+    )
+    category_ref = models.ForeignKey(
+        'HomeCategory', on_delete=models.RESTRICT, null=True, blank=True, related_name='folder_entries'
+    )
 
     def __str__(self) -> str:
         return f'{self.get_kind_display()}: {self.name}'
@@ -361,3 +374,134 @@ class FolderAttachment(models.Model):
 
     class Meta:
         ordering = ['id']
+
+
+# ---------------------------------------------------------------------------
+# Haushalt V2 – Stammdaten (docs/home/HOME_DATA_MODEL.md)
+# ---------------------------------------------------------------------------
+
+
+class _MasterData(models.Model):
+    """Gemeinsame Felder aller Stammdaten: gehören dem Haushalt (nicht einer Person), lassen sich archivieren statt
+    löschen, haben Zeitstempel. Archivierte Einträge bleiben an bestehenden Verweisen sichtbar, werden aber nicht mehr
+    neu zugeordnet (haushalt/stammdaten.py)."""
+
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name='+')
+    name = models.CharField(max_length=60)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def is_archived(self) -> bool:
+        return self.archived_at is not None
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class HouseholdRoom(_MasterData):
+    """Ein Raum des Haushalts (Küche, Bad, Hobbykeller …). Vorbelegt mit den früheren festen Räumen
+    (`legacy_key` = alter Schlüssel aus `Room`), danach frei umbenenn-, erweiter- und archivierbar."""
+
+    class Icon(models.TextChoices):
+        KITCHEN = 'utensils', 'Küche'
+        BATH = 'bath', 'Bad'
+        SOFA = 'sofa', 'Wohnen'
+        BED = 'bed', 'Schlafen'
+        BLOCKS = 'blocks', 'Kinder'
+        WASHER = 'washer', 'Wäsche'
+        DOOR = 'door', 'Flur'
+        DESK = 'desk', 'Arbeiten'
+        TREE = 'tree', 'Draußen'
+        HOUSE = 'household', 'Allgemein'
+
+    icon = models.CharField(max_length=12, choices=Icon.choices, default=Icon.HOUSE)
+    legacy_key = models.CharField(max_length=20, blank=True, default='')
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'household', name='haushalt_room_unique_name'),
+            models.UniqueConstraint(
+                fields=['household', 'legacy_key'], condition=~models.Q(legacy_key=''), name='haushalt_room_unique_legacy'
+            ),
+        ]
+        indexes = [models.Index(fields=['household', 'archived_at'], name='haushalt_room_active_idx')]
+
+
+class StorageLocation(_MasterData):
+    """Ein Lagerort (Vorratsschrank, Kühlschrank, Kellerregal …), optional in einem Raum. Vorbereitet für Vorräte
+    und Inventar (spätere Phase)."""
+
+    room = models.ForeignKey(HouseholdRoom, on_delete=models.RESTRICT, null=True, blank=True, related_name='storage_locations')
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        constraints = [models.UniqueConstraint(Lower('name'), 'household', name='haushalt_storage_unique_name')]
+        indexes = [models.Index(fields=['household', 'archived_at'], name='haushalt_storage_active_idx')]
+
+
+class HomeCategory(_MasterData):
+    """Kategorie für einen Zweck (`scope`): Verträge und Geräte heute, Vorräte und Inventar vorbereitet. Die
+    Ladenbereiche des Einkaufs (`Section`) und die Finanzkategorien sind bewusst getrennt."""
+
+    class Scope(models.TextChoices):
+        CONTRACT = 'vertrag', 'Verträge'
+        DEVICE = 'geraet', 'Geräte'
+        SUPPLY = 'vorrat', 'Vorräte'
+        INVENTORY = 'inventar', 'Inventar'
+
+    scope = models.CharField(max_length=10, choices=Scope.choices)
+
+    class Meta:
+        ordering = ['scope', 'sort_order', 'id']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'household', 'scope', name='haushalt_category_unique_name')
+        ]
+        indexes = [models.Index(fields=['household', 'scope', 'archived_at'], name='haushalt_category_active_idx')]
+
+
+class HomeUnit(_MasterData):
+    """Eigene Mengeneinheit („Packung à 500 g“, „Kiste à 6“). Jede Einheit gehört zu einer Größe (`dimension`) und
+    entspricht `factor` Basiseinheiten (Stück, g, ml). Größe und Faktor sind nach dem Anlegen fest, damit gespeicherte
+    Mengen ihre Bedeutung behalten; die Standardeinheiten stehen im Code (haushalt/units.py)."""
+
+    class Dimension(models.TextChoices):
+        COUNT = 'COUNT', 'Anzahl'
+        MASS = 'MASS', 'Gewicht'
+        VOLUME = 'VOLUME', 'Volumen'
+
+    symbol = models.CharField(max_length=12)
+    dimension = models.CharField(max_length=6, choices=Dimension.choices)
+    factor = models.DecimalField(max_digits=12, decimal_places=3)
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'household', name='haushalt_unit_unique_name'),
+            models.UniqueConstraint(Lower('symbol'), 'household', name='haushalt_unit_unique_symbol'),
+            models.CheckConstraint(condition=models.Q(factor__gt=0), name='haushalt_unit_factor_positive'),
+        ]
+
+
+class HouseholdSettings(models.Model):
+    """Einstellungen des Bereichs Haushalt je Haushalt (eine Zeile, beim ersten Zugriff angelegt)."""
+
+    household = models.OneToOneField(Household, on_delete=models.CASCADE, related_name='haushalt_settings')
+    # Vorlauf der Kündigungserinnerung für NEUE Verträge (0/7/14/30 Tage; bestehende behalten ihren Wert).
+    default_reminder_lead_days = models.PositiveSmallIntegerField(default=14)
+    # Standard-Einkaufsliste; leer, archiviert oder gelöscht → die älteste aktive Liste (services.active_shopping_list).
+    default_shopping_list = models.ForeignKey(
+        ShoppingList, on_delete=models.SET_NULL, null=True, blank=True, related_name='haushalt_default_for'
+    )
+    # Die früheren festen Räume wurden einmal angelegt; danach entscheidet der Haushalt (auch über Löschen).
+    rooms_seeded = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)

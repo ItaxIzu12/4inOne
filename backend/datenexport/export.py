@@ -43,7 +43,8 @@ from finanzen.models import (
 )
 from monitoring.models import AuthEvent
 from haushalt.models import (
-    FolderAttachment, FolderEntry, ItemMemory, ShoppingItem, ShoppingList, ShoppingTrip, Task, TaskCompletion,
+    FolderAttachment, FolderEntry, HomeCategory, HomeUnit, HouseholdRoom, HouseholdSettings, ItemMemory, ShoppingItem,
+    ShoppingList, ShoppingTrip, StorageLocation, Task, TaskCompletion,
 )
 from organisation.models import (
     CalendarEvent, CalendarMember, DailyFocus, CalendarShare, EventException, EventShare, Milestone, NoteFolder, PersonalEvent, PersonalFile,
@@ -232,6 +233,12 @@ class _Export:
             'erledigungen': self.rows(TaskCompletion._base_manager.filter(household__in=households)),
             'ordner': self.rows(FolderEntry._base_manager.filter(household__in=households)),
             'ordner_anhaenge': self.rows(FolderAttachment._base_manager.filter(entry__household__in=households), files_dir='dateien/haushalt'),
+            # Haushalt V2 – Stammdaten
+            'einstellungen': self.rows(HouseholdSettings._base_manager.filter(household__in=households)),
+            'raeume': self.rows(HouseholdRoom._base_manager.filter(household__in=households)),
+            'lagerorte': self.rows(StorageLocation._base_manager.filter(household__in=households)),
+            'kategorien': self.rows(HomeCategory._base_manager.filter(household__in=households)),
+            'einheiten': self.rows(HomeUnit._base_manager.filter(household__in=households)),
         })
 
         organisation = self.section('Organisation', {
@@ -323,7 +330,7 @@ konto.json          Profil, Einstellungen, Kontakte, Einladungen, Benachrichtigu
                     (inkl. Sicherheitsprotokoll mit gekürzter IP-Adresse)
 finanzen.json       private Finanzen: Kategorien, Transaktionen (auch gelöschte, Feld deleted_at), Budgets, Sparziele,
                     wiederkehrende Zahlungen, Belege (Dateien unter dateien/finanzen/)
-haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Ordner (Verträge, Geräte)
+haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Ordner (Verträge, Geräte), Räume, Lagerorte, Kategorien, Einheiten
 organisation.json   Termine, Kalender, Aufgaben, Notizen, Dateien, Listen, Schlagwörter, Projekte, Erinnerungen
 reisen.json         Reisen, die du angelegt hast oder an denen du teilnimmst
 verknuepfungen.json Verbindungen zwischen Einträgen und ausgeblendete Vorschläge

@@ -84,6 +84,54 @@
   width: 24px;
   height: 24px;
 }
+// Zugang zu „Räume & Einstellungen“ (Haushalt V2): ruhiger Symbolknopf neben den Personen.
+.page-head__settings {
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.page-head__settings:hover {
+  color: var(--text-primary);
+  background: var(--canvas);
+}
+.page-head__settings:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.page-head__settings app-icon {
+  width: 20px;
+  height: 20px;
+}
+// Übersicht › Verträge: Rückweg zur Übersicht (Home Phase 03), ruhig wie ein Textlink, 44 px hoch.
+.hh-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-bottom: var(--space-3);
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  background: none;
+  color: var(--text-link-hover);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.hh-back app-icon {
+  width: 18px;
+  height: 18px;
+}
+.hh-back:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
 // Reiter: app-area-tabs (global, seit 09.12.2026).
 
 @media (max-width: 959px) {

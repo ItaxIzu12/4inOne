@@ -30,7 +30,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
 from finanzen.models import Account, Category, MonthlyBudget, PaymentRule, PeriodBudget, RecurringDeduction, SavingsContribution, SavingsGoal, Transaction
 from finanzen.models import Category as LegacyCategory
-from haushalt.models import FolderEntry, ShoppingItem, ShoppingList, Task
+from haushalt.models import FolderEntry, HomeCategory, HomeUnit, HouseholdRoom, ShoppingItem, ShoppingList, StorageLocation, Task
 from organisation.models import PersonalEvent, PersonalFile, PersonalNote, PersonalTask
 from reisen.models import ChecklistTemplate, PackingItem, TravelDocument, Trip, TripIdea, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
 
@@ -94,6 +94,11 @@ def world(tmp_path, monkeypatch):
     device = objs['device'] = FolderEntry.objects.create(household=home, kind='geraet', name=f'{HOUSEHOLD}-Waschmaschine',
                                                          created_by=sophie)
     objs['contract'] = FolderEntry.objects.create(household=home, kind='vertrag', name=f'{HOUSEHOLD}-Strom', created_by=sophie)
+    # Haushalt V2 – Stammdaten gehören dem Haushalt (docs/home/HOME_DOMAIN_ARCHITECTURE.md)
+    objs['home_room'] = HouseholdRoom.objects.create(household=home, name=f'{HOUSEHOLD}-Hobbykeller')
+    objs['home_storage'] = StorageLocation.objects.create(household=home, name=f'{HOUSEHOLD}-Vorratsregal', room=objs['home_room'])
+    objs['home_category'] = HomeCategory.objects.create(household=home, scope='geraet', name=f'{HOUSEHOLD}-Küchengeräte')
+    objs['home_unit'] = HomeUnit.objects.create(household=home, name=f'{HOUSEHOLD}-Kiste', symbol='Ki', dimension='COUNT', factor=6)
     # Organisation (privat)
     objs['event'] = PersonalEvent.objects.create(owner=sophie, title=f'{PRIVATE}-Arzt', starts_at=now + timedelta(days=1))
     objs['org_task'] = PersonalTask.objects.create(owner=sophie, title=f'{PRIVATE}-Steuer', due_date=today)
@@ -183,6 +188,10 @@ DETAIL = {
     'legacy_category': ('/api/v1/finanzen/kategorien/{}/', PRIVATE),
     'legacy_deduction': ('/api/v1/finanzen/abzuege/{}/', PRIVATE),
     'shopping_list': ('/api/v1/haushalt/einkauf/listen/{}/', HOUSEHOLD),
+    'home_room': ('/api/v1/haushalt/stammdaten/raeume/{}/', HOUSEHOLD),
+    'home_storage': ('/api/v1/haushalt/stammdaten/lagerorte/{}/', HOUSEHOLD),
+    'home_category': ('/api/v1/haushalt/stammdaten/kategorien/{}/', HOUSEHOLD),
+    'home_unit': ('/api/v1/haushalt/stammdaten/einheiten/{}/', HOUSEHOLD),
     'file': ('/api/v1/organisation/files/{}/', PRIVATE),
     'file_content': ('/api/v1/organisation/files/{}/inhalt/', PRIVATE),
     'participant': ('/api/v1/reisen/participants/{}/', TRIP),
@@ -516,6 +525,8 @@ DETAIL_VIEW_COVERAGE = {
     'RecurringDeductionViewSet': 'DETAIL legacy_deduction',
     'TaskViewSet': 'DETAIL household_task + org_task', 'ShoppingListViewSet': 'DETAIL shopping_list',
     'ShoppingItemViewSet': 'DETAIL shopping_item', 'FolderEntryViewSet': 'DETAIL device + contract',
+    'HomeRoomViewSet': 'DETAIL home_room', 'HomeStorageLocationViewSet': 'DETAIL home_storage',
+    'HomeCategoryViewSet': 'DETAIL home_category', 'HomeUnitViewSet': 'DETAIL home_unit',
     'EventViewSet': 'DETAIL event', 'NoteViewSet': 'DETAIL note', 'FileViewSet': 'DETAIL file + file_content',
     'TripViewSet': 'DETAIL trip + secret_trip', 'PackingItemViewSet': 'DETAIL packing', 'TripTaskViewSet': 'DETAIL trip_task',
     'TripEventViewSet': 'DETAIL trip_event', 'TripExpenseViewSet': 'DETAIL expense',

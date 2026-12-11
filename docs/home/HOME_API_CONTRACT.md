@@ -1,0 +1,86 @@
+# Lumiknot Home – API-Vertrag (Haushalt V2, Phase 02)
+
+> Stand 11.12.2026. Code: `backend/haushalt/stammdaten_api.py`, Routen in `backend/haushalt/urls.py`; Frontend
+> `frontend/src/app/features/household/data/masterdata-api.service.ts` (Typen in `masterdata.models.ts` daneben).
+> Datenmodell: [HOME_DATA_MODEL.md](HOME_DATA_MODEL.md).
+
+Basis: `/api/v1/haushalt/stammdaten/`. Sitzung mit CSRF wie alle Bereiche. Alles gilt dem **aktiven Haushalt**.
+
+## 1. Rechte
+
+| Wer | Lesen | Schreiben |
+| --- | --- | --- |
+| nicht angemeldet | 401/403 | 401/403 |
+| ohne Haushalt | 403 | 403 |
+| erwachsenes Mitglied | ja | ja |
+| Kind-Konto | ja (ohne Kategorien `vertrag`/`geraet`) | 403 |
+| Mitglied eines anderen Haushalts | 404 für fremde IDs | 404 / 400 |
+
+Schreibzugriffe sind gedrosselt (`HaushaltWriteRateThrottle`, 429).
+
+## 2. Endpunkte
+
+| Methode und Pfad | Zweck |
+| --- | --- |
+| `GET raeume/` · `POST raeume/` | Räume lesen (beim ersten Zugriff vorbelegt) · anlegen |
+| `GET/PATCH/DELETE raeume/{id}/` | lesen · ändern (Name, Symbol, Reihenfolge, archivieren) · löschen |
+| `GET lagerorte/` · `POST lagerorte/` · `GET/PATCH/DELETE lagerorte/{id}/` | Lagerorte |
+| `GET kategorien/?bereich=vertrag\|geraet\|vorrat\|inventar` · `POST kategorien/` · `GET/PATCH/DELETE kategorien/{id}/` | Kategorien |
+| `GET einheiten/` · `POST einheiten/` · `GET/PATCH/DELETE einheiten/{id}/` | eigene Einheiten |
+| `GET einstellungen/` · `PATCH einstellungen/` | Einstellungen des Haushalts (kein `{id}`) |
+
+Listen ohne Seitenaufteilung (Obergrenzen siehe § 5), sortiert nach `sort_order`, dann `id`.
+`?archiviert=` leer = nur aktive, `1` = nur archivierte, `alle` = beide.
+
+## 3. Felder
+
+Gemeinsam (lesen): `id`, `name`, `sort_order`, `is_archived`, `archived_at`, `created_at`, `updated_at`,
+`usage` (`{"tasks", "devices", "contracts", "storage_locations"}`, je nach Art), `in_use`.
+Gemeinsam (schreiben): `name`, `sort_order`, `archived` (true/false).
+
+| Art | zusätzlich lesen | zusätzlich schreiben |
+| --- | --- | --- |
+| Raum | `icon`, `legacy_key` | `icon` |
+| Lagerort | `room_id`, `room_name` | `room_id` (eigener Haushalt, nicht archiviert, außer unverändert) |
+| Kategorie | `scope` | `scope` (nur beim Anlegen, Pflicht) |
+| Einheit | `symbol`, `dimension`, `factor` (Text, z. B. `"500.000"`), `base_symbol` | `symbol`; `dimension`, `factor` nur beim Anlegen (Pflicht) |
+
+Einstellungen: `default_reminder_lead_days` (0/7/14/30), `default_shopping_list_id` (eigene, nicht archivierte
+Liste oder `null`), `updated_at`; dazu nur lesend `system_units` (Standardeinheiten mit `key`, `name`, `symbol`,
+`dimension`, `factor`) und `reminder_lead_choices`.
+
+## 4. Verweise in der bestehenden Haushalt-API
+
+| Ressource | Lesen | Schreiben |
+| --- | --- | --- |
+| `aufgaben/` | `room_id`, `room_name`, `room_icon`, `room_archived`, `room` (Spiegel) | `room_id` (Vorrang) oder wie bisher `room`; „alle Räume“ = `room_id: null` + `room: "alle"` |
+| `ordner/` Gerät | `room_id`, `room_name`, `room_icon`, `room_archived`, `category_id`, `category_archived`, `room`, `category` | `room_id` oder `room`; `category_id` oder Freitext `category` |
+| `ordner/` Vertrag | `category_id`, `category_archived`, `category` | `category_id` oder Freitext `category`; `room_id` wird ignoriert |
+
+Freitext-Kategorien werden der gleichnamigen Kategorie des Bereichs (ohne Groß-/Kleinschreibung) zugeordnet oder
+angelegt. Neue Verträge ohne `reminder_lead_days` übernehmen `default_reminder_lead_days`. Einträge ohne Liste
+landen in `default_shopping_list` (falls gesetzt und aktiv), sonst wie bisher in der ältesten aktiven Liste.
+
+## 5. Fehler
+
+| Status | Körper | Wann |
+| --- | --- | --- |
+| 400 | `{"feld": ["Meldung"]}` | ungültige Eingabe, doppelter Name, archivierter oder fremder Verweis, Kategorie eines anderen Bereichs, unveränderliches Feld geändert |
+| 400 | `["Maximal 50 Räume je Haushalt."]` | Obergrenze: 50 Räume, 200 Lagerorte, 100 Kategorien je Bereich, 50 eigene Einheiten |
+| 403 | `{"detail": "…"}` | Kind-Konto schreibt, kein Haushalt |
+| 404 | `{"detail": "…"}` | ID gehört nicht zum Haushalt oder existiert nicht |
+| 409 | `{"detail": "„Küche“ wird noch verwendet. …", "code": "in_use", "usage": {"tasks": 2, "devices": 4}}` | Löschen eines verwendeten Eintrags |
+| 429 | `{"detail": "…"}` | Drosselung |
+
+Meldungen sind deutsch und für Menschen geschrieben; das Frontend zeigt sie unverändert an
+(`masterdata-logic.masterDataError`).
+
+## 6. Beispiel
+
+```http
+POST /api/v1/haushalt/stammdaten/einheiten/
+{"name": "Packung", "symbol": "Pkg", "dimension": "MASS", "factor": "500"}
+
+201 {"id": 7, "name": "Packung", "symbol": "Pkg", "dimension": "MASS", "factor": "500.000", "base_symbol": "g",
+     "sort_order": 0, "is_archived": false, "archived_at": null, "usage": {}, "in_use": false, …}
+```

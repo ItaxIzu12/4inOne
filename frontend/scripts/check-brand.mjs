@@ -158,6 +158,30 @@ for (const [fg, bg, min, role] of ORGANIZATION_PAIRS) {
   if (!a || !b) problems.push(`Organisation-Kontrast ${role}: --lk-${!a ? fg : bg} fehlt in tokens.css`);
   else if (contrast(a, b) < min) problems.push(`Organisation-Kontrast ${role}: ${contrast(a, b).toFixed(2)}:1 < ${min}:1 (--lk-${fg} auf --lk-${bg})`);
 }
+// Haushalt / Home-Farbwelt (docs/home/HOME_DESIGN_SYSTEM.md, freigegeben 11.12.2026): dieselbe Rechnung.
+const HOUSEHOLD_PAIRS = [
+  ['household-ink', 'white', 4.5, 'Primary (Link, Text) auf Weiß'],
+  ['household-ink', 'household-canvas', 4.5, 'Primary auf Warm Canvas'],
+  ['household-ink', 'household-tint', 4.5, 'Primary auf Soft Peach (ausgewählt)'],
+  ['white', 'household-ink', 4.5, 'Weiß auf Primärknopf/Füllfläche'],
+  ['household-text', 'household-canvas', 4.5, 'Text auf Warm Canvas'],
+  ['household-text', 'household-tint', 4.5, 'Text auf Soft Peach'],
+  ['slate-600', 'household-tint', 4.5, 'Sekundärtext auf Soft Peach'],
+  ['white', 'household-deep', 4.5, 'Weiß auf Walnut'],
+  ['household-tint', 'household-deep', 4.5, 'Peach auf Walnut'],
+  ['household-brand', 'household-deep', 3, 'Amber als Grafik auf Walnut'],
+  ['household-ink-dark', 'night-900', 4.5, 'Akzentschrift dunkel auf Karte'],
+  ['household-ink-dark', 'night-850', 4.5, 'Akzentschrift dunkel auf gehobener Fläche'],
+  ['household-ink-dark', 'household-tint-dark', 4.5, 'Akzentschrift auf Tint dunkel'],
+  ['night-50', 'household-tint-dark', 4.5, 'Text auf Tint dunkel'],
+  ['white', 'household-fill-dark', 4.5, 'Weiß auf Füllfläche dunkel'],
+];
+for (const [fg, bg, min, role] of HOUSEHOLD_PAIRS) {
+  const a = hex(fg);
+  const b = hex(bg);
+  if (!a || !b) problems.push(`Haushalt-Kontrast ${role}: --lk-${!a ? fg : bg} fehlt in tokens.css`);
+  else if (contrast(a, b) < min) problems.push(`Haushalt-Kontrast ${role}: ${contrast(a, b).toFixed(2)}:1 < ${min}:1 (--lk-${fg} auf --lk-${bg})`);
+}
 // Accent nie als Textfarbe: im Reise-Code nur über --travel-graphic, und das nie als `color:`.
 for (const path of files(join(ROOT, 'src/app/features/travel'))) {
   readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
@@ -171,4 +195,4 @@ if (problems.length) {
   console.error('Markenprüfung fehlgeschlagen (docs/BRAND_CONFIGURATION.md):\n  ' + problems.join('\n  '));
   process.exit(1);
 }
-console.log('Marke: kein alter Produktname; Registry, styles.css, Manifest, index.html und Backend stimmen mit brand.config.ts überein; Travel- und Organisation-Kontraste ≥ AA.');
+console.log('Marke: kein alter Produktname; Registry, styles.css, Manifest, index.html und Backend stimmen mit brand.config.ts überein; Travel-, Organisation- und Haushalt-Kontraste ≥ AA.');

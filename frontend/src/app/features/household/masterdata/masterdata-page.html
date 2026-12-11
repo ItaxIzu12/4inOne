@@ -1,0 +1,158 @@
+<app-save-feedback [message]="saveMessage()" [stamp]="saveStamp()" (dismissed)="saveMessage.set('')" />
+<app-shell>
+  <main id="main-content" class="md-main domain-page" tabindex="-1">
+    <header class="page-head domain-heading">
+      <a class="icon-btn md-back" routerLink=".." aria-label="Zurück zum Haushalt"><app-icon name="arrow-left" /></a>
+      <div class="page-head__text">
+        <h1>Räume &amp; Einstellungen</h1>
+        <p class="page-subtitle">Räume, Lagerorte, Kategorien und Einheiten deines Haushalts.</p>
+      </div>
+    </header>
+
+    <app-segmented class="md-sections" label="Stammdaten" [options]="sections" [value]="section()" (valueChange)="changeSection($event)" />
+
+    @if (store.loading() && !store.loaded()) {
+      <app-state-block kind="loading" shape="list" [rows]="5" title="Räume und Einstellungen werden geladen …" />
+    } @else if (store.error() && !store.loaded()) {
+      <app-state-block kind="error" title="Das konnte nicht geladen werden." [text]="store.error()" actionLabel="Erneut versuchen" (action)="store.reload()" />
+    } @else if (section() === 'einstellungen') {
+      <section class="card md-card" aria-labelledby="md-settings-h">
+        <h2 id="md-settings-h">Einstellungen</h2>
+        <div class="md-settings">
+          <app-field label="Erinnerung für neue Verträge" hint="Gilt für Verträge, die du ab jetzt anlegst. Bestehende behalten ihren Wert.">
+            <app-select [options]="leadOptions()" [value]="settingValue('lead')" [disabled]="busy()" (valueChange)="setLead($event)" />
+          </app-field>
+          <app-field label="Standard-Einkaufsliste" hint="Hierhin kommt, was ohne Liste eingetragen wird (z. B. vom Dashboard).">
+            <app-select [options]="listOptions()" [value]="settingValue('list')" [disabled]="busy()" (valueChange)="setDefaultList($event)" />
+          </app-field>
+        </div>
+        <h3 class="md-sub">Standardeinheiten</h3>
+        <p class="muted">Immer vorhanden, nicht änderbar. Eigene Einheiten legst du unter „Einheiten“ an.</p>
+        <ul class="md-chips">
+          @for (unit of store.settings()?.system_units ?? []; track unit.key) {
+            <li>{{ unit.name }} <span class="muted">({{ unit.symbol }})</span></li>
+          }
+        </ul>
+      </section>
+    } @else {
+      <section class="card md-card" [attr.aria-labelledby]="'md-h-' + section()">
+        <div class="card-head">
+          <h2 [id]="'md-h-' + section()">{{ section() === 'raeume' ? 'Räume' : section() === 'lagerorte' ? 'Lagerorte' : section() === 'kategorien' ? 'Kategorien' : 'Eigene Einheiten' }}</h2>
+          @if (archivedCount()) {
+            <label class="md-toggle">
+              <input type="checkbox" [checked]="showArchived()" (change)="showArchived.set($any($event.target).checked)" />
+              Archivierte zeigen ({{ archivedCount() }})
+            </label>
+          }
+        </div>
+
+        <p class="muted md-rule">
+          Umbenennen wirkt überall sofort. Archivierte Einträge bleiben an bestehenden Aufgaben und Geräten, werden aber nicht mehr angeboten.
+          Löschen geht nur, solange nichts darauf verweist.
+        </p>
+
+        @if (!items().length) {
+          <app-state-block kind="empty" [title]="'Noch keine ' + (section() === 'raeume' ? 'Räume' : section() === 'lagerorte' ? 'Lagerorte' : section() === 'kategorien' ? 'Kategorien' : 'eigenen Einheiten')"
+            [text]="section() === 'einheiten' ? 'Stück, Gramm, Kilogramm, Milliliter und Liter gibt es immer. Eigene Einheiten wie „Kiste à 6“ legst du unten an.' : 'Lege unten den ersten Eintrag an.'" />
+        } @else if (section() === 'kategorien') {
+          @for (group of categoryGroups(); track group.value) {
+            @if (group.items.length) {
+              <h3 class="md-sub">{{ group.label }}</h3>
+              <ul class="list md-list">
+                @for (item of group.items; track item.id) {
+                  <ng-container *ngTemplateOutlet="row; context: { $implicit: item }" />
+                }
+              </ul>
+            }
+          }
+        } @else {
+          <ul class="list md-list">
+            @for (item of items(); track item.id) {
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: item }" />
+            }
+          </ul>
+        }
+
+        <form class="md-add" (submit)="create($event)" novalidate>
+          <h3 class="md-sub">{{ noun(kind()) }} anlegen</h3>
+          <div class="md-add__fields">
+            <app-field label="Name" [error]="formError()">
+              <input type="text" maxlength="60" autocomplete="off" [value]="newName()" (input)="newName.set($any($event.target).value)"
+                [placeholder]="section() === 'raeume' ? 'z. B. Hobbykeller' : section() === 'lagerorte' ? 'z. B. Vorratsschrank' : section() === 'kategorien' ? 'z. B. Energie' : 'z. B. Kiste'" />
+            </app-field>
+            @switch (section()) {
+              @case ('raeume') {
+                <app-field label="Symbol">
+                  <app-select [options]="roomIcons" [value]="newIcon()" (valueChange)="newIcon.set($any($event))" />
+                </app-field>
+              }
+              @case ('lagerorte') {
+                <app-field label="Raum" [optional]="true">
+                  <app-room-select [(value)]="newRoomId" />
+                </app-field>
+              }
+              @case ('kategorien') {
+                <app-field label="Bereich">
+                  <app-select [options]="scopeOptions" [value]="newScope()" (valueChange)="newScope.set($any($event))" />
+                </app-field>
+              }
+              @case ('einheiten') {
+                <app-field label="Kürzel">
+                  <input type="text" maxlength="12" autocomplete="off" placeholder="z. B. Ki" [value]="newSymbol()" (input)="newSymbol.set($any($event.target).value)" />
+                </app-field>
+                <app-field label="Größe">
+                  <app-select [options]="dimensionOptions" [value]="newDimension()" (valueChange)="newDimension.set($any($event))" />
+                </app-field>
+                <app-field label="Entspricht" hint="Wie viele Basiseinheiten eine Einheit ist, z. B. 6 (Stück) oder 500 (g). Später nicht änderbar.">
+                  <input type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 6" [value]="newFactor()" (input)="newFactor.set($any($event.target).value)" />
+                </app-field>
+              }
+            }
+          </div>
+          <button type="submit" class="btn-primary" [disabled]="busy()"><app-icon name="plus" /> Anlegen</button>
+        </form>
+      </section>
+    }
+  </main>
+</app-shell>
+
+<ng-template #row let-item>
+  <li class="row md-row" [class.is-archived]="item.is_archived">
+    @if (item.icon) {
+      <span class="md-row__icon" aria-hidden="true"><app-icon [name]="item.icon" /></span>
+    }
+    @if (editing()?.id === item.id) {
+      <form class="md-rename" (submit)="rename($event)">
+        <label class="sr-only" [for]="'md-rename-' + item.id">Neuer Name für {{ item.name }}</label>
+        <input type="text" maxlength="60" [id]="'md-rename-' + item.id" [value]="editing()!.name" (input)="setEditName($any($event.target).value)" />
+        <button type="submit" class="btn-primary" [disabled]="busy()">Speichern</button>
+        <button type="button" class="btn-link" (click)="editing.set(null)">Abbrechen</button>
+      </form>
+    } @else {
+      <span class="md-row__text">
+        <b>{{ item.name }}</b>
+        @if (item.is_archived) {<span class="md-badge">archiviert</span>}
+        <small>{{ meta(item) }}</small>
+      </span>
+      <span class="md-row__actions">
+        <button type="button" class="icon-btn" [attr.aria-label]="item.name + ' umbenennen'" (click)="startRename(item)" [disabled]="busy()"><app-icon name="edit" /></button>
+        <button type="button" class="icon-btn" [attr.aria-label]="item.is_archived ? item.name + ' wiederherstellen' : item.name + ' archivieren'"
+          (click)="setArchived(item, !item.is_archived)" [disabled]="busy()"><app-icon [name]="item.is_archived ? 'undo' : 'archive'" /></button>
+        <button type="button" class="icon-btn md-danger" [attr.aria-label]="item.name + ' löschen'" (click)="askDelete(item)" [disabled]="busy()"><app-icon name="trash" /></button>
+      </span>
+    }
+  </li>
+</ng-template>
+
+<app-confirm-dialog
+  [open]="!!deleting()"
+  [title]="deleting() ? noun(deleting()!.kind) + ' löschen?' : ''"
+  [text]="deleting() ? '„' + deleting()!.item.name + '“ wird endgültig gelöscht. Wird der Eintrag noch verwendet, kannst du ihn stattdessen archivieren.' : ''"
+  confirmLabel="Löschen"
+  tone="danger"
+  icon="trash"
+  [busy]="busy()"
+  [error]="deleteError()"
+  (confirmed)="confirmDelete()"
+  (closed)="deleting.set(null)"
+/>

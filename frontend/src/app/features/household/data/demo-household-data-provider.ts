@@ -2,6 +2,8 @@ import { AttachmentItem } from '../../../shared/features/attachments/attachment-
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { HttpErrorResponse } from '@angular/common/http';
+import { DemoHomeMasterData } from './demo-masterdata';
 import { DemoPrivateFinanceApi } from '../../finance/data/demo-private-finance-api';
 import { FinanceTransaction, PrivateFinanceApi } from '../../finance/data/private-finance-api.service';
 import {
@@ -28,7 +30,7 @@ import {
 } from './household-api.service';
 import { HaushaltDataProvider } from './household-data-provider';
 import { SECTIONS, addDaysIso, addMonthsIso, daysUntil, guessSectionDemo, todayIso } from '../shared/household-logic';
-import { UPCOMING_DAYS, cancellationDeadline, computeContractStatus, isRunning, monthlyEquivalent } from '../shared/contracts-logic';
+import { UPCOMING_DAYS, cancellationDeadline, computeContractStatus, isRunning, monthlyEquivalent, termOutdated } from '../shared/contracts-logic';
 
 // Sicherheitskritisch wie demo-private-finance-api.ts: diese Datei
 // importiert KEINEN HttpClient. Einzige Abhängigkeit sind die privaten
@@ -279,10 +281,60 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     }),
   ];
 
+  /** Räume und Kategorien der Demo (Haushalt V2) — geteilt mit DemoHomeMasterDataApi. */
+  private readonly master = inject(DemoHomeMasterData);
+
   constructor() {
     if (!(this.finanzen instanceof DemoPrivateFinanceApi)) {
       throw new Error('DemoHaushaltDataProvider darf nur zusammen mit DemoPrivateFinanceApi verwendet werden.');
     }
+    // Wie Migration 0013: alte Raumschlüssel und Kategorietexte werden Verweise auf die Stammdaten.
+    for (const t of this.tasks) t.room_id = this.master.roomByKey(t.room)?.id ?? null;
+    for (const e of this.folder) {
+      e.room_id = e.kind === 'geraet' ? (this.master.roomByKey(e.room)?.id ?? null) : null;
+      e.category_id = this.master.categoryByName(e.kind, e.category)?.id ?? null;
+    }
+    this.master.usageOf = (kind, id) => {
+      const same = (value: Id | null | undefined) => value != null && String(value) === String(id);
+      if (kind === 'room') {
+        return { tasks: this.tasks.filter((t) => same(t.room_id)).length, devices: this.folder.filter((e) => same(e.room_id)).length };
+      }
+      return {
+        contracts: this.folder.filter((e) => e.kind === 'vertrag' && same(e.category_id)).length,
+        devices: this.folder.filter((e) => e.kind === 'geraet' && same(e.category_id)).length,
+      };
+    };
+  }
+
+  // ---------- Stammdaten-Verweise (wie backend stammdaten.resolve_room / resolve_category) ----------
+
+  /** Aufgabe mit aktuellem Raumnamen (Umbenennen wirkt sofort, wie in der API). */
+  private taskOut(t: TaskDto): TaskDto {
+    const r = this.master.room(t.room_id);
+    return {
+      ...t,
+      is_overdue: !t.is_done && !!t.due_date && t.due_date < todayIso(),
+      room_id: r?.id ?? null,
+      room_name: r?.name ?? null,
+      room_icon: r?.icon ?? null,
+      room_archived: !!r?.is_archived,
+      room: r ? ((r.legacy_key as TaskDto['room']) || '') : t.room === 'alle' ? 'alle' : '',
+    };
+  }
+
+  private invalid(field: string, message: string): Observable<never> {
+    return throwError(() => new HttpErrorResponse({ status: 400, error: { [field]: [message] } }));
+  }
+
+  /** room_id (falls mitgeschickt) vor dem alten Schlüssel; archivierte Räume nur, wenn sie schon gesetzt waren. */
+  private resolveRoom(input: { room: TaskDto['room']; room_id?: Id | null }, current: Id | null | undefined): { room_id: Id | null; room: TaskDto['room'] } | string {
+    const given = input.room_id !== undefined;
+    const r = given ? this.master.room(input.room_id) : input.room && input.room !== 'alle' ? this.master.roomByKey(input.room) : null;
+    if (given && input.room_id != null && !r) return 'Ungültiger Raum.';
+    if (!given && input.room && input.room !== 'alle' && !r) return 'Diesen Raum gibt es im Haushalt nicht mehr.';
+    if (r?.is_archived && String(r.id) !== String(current)) return `„${r.name}“ ist archiviert und kann nicht neu zugeordnet werden.`;
+    if (!r) return { room_id: null, room: input.room === 'alle' ? 'alle' : '' };
+    return { room_id: r.id, room: (r.legacy_key as TaskDto['room']) || '' };
   }
 
   // ---------- Einkauf ----------
@@ -496,6 +548,7 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
         cost: e.cost,
         billing_cycle: e.billing_cycle,
         cancellation_deadline: e.cancellation_deadline,
+        term_outdated: e.term_outdated,
         effective_status: e.effective_status as 'ACTIVE' | 'EXPIRING',
       })),
     });
@@ -520,7 +573,7 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     return of(
       this.tasks
         .filter((t) => (status === 'done' ? t.is_done : !t.is_done))
-        .map((t) => ({ ...t, is_overdue: !!t.due_date && t.due_date < today }))
+        .map((t) => ({ ...this.taskOut(t), is_overdue: !!t.due_date && t.due_date < today }))
         .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999')),
     );
   }
@@ -543,7 +596,7 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     found.is_paused = paused;
     // Wie im Backend: wer nach einer Pause fortsetzt, startet ab heute.
     if (!paused && found.due_date && found.due_date < todayIso()) found.due_date = todayIso();
-    return of({ ...found, is_overdue: !!found.due_date && found.due_date < todayIso() });
+    return of(this.taskOut(found));
   }
 
   // Beispielwerte wie im Backend (haushalt/services.py week_stats): Erledigungen dieser und der Vorwoche.
@@ -574,9 +627,12 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
   }
 
   createTask(input: TaskInput): Observable<TaskDto> {
+    const resolved = this.resolveRoom(input, null);
+    if (typeof resolved === 'string') return this.invalid(input.room_id !== undefined ? 'room_id' : 'room', resolved);
     const created = task({
       id: `demo-task-new-${this.nextId++}`,
       ...input,
+      ...resolved,
       ...this.recurrenceFields(input),
       title: input.title.trim(),
       due_date: input.due_date ?? (input.recurrence || input.recurrence_days ? todayIso() : null),
@@ -584,18 +640,20 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
       streak: input.recurrence || input.recurrence_days ? 0 : null,
     });
     this.tasks.push(created);
-    return of({ ...created });
+    return of(this.taskOut(created));
   }
 
   updateTask(id: Id, input: TaskInput): Observable<TaskDto> {
     const found = this.tasks.find((t) => t.id === id);
     if (!found) return throwError(() => new Error('Demo-Aufgabe nicht gefunden.'));
+    const resolved = this.resolveRoom(input, found.room_id);
+    if (typeof resolved === 'string') return this.invalid(input.room_id !== undefined ? 'room_id' : 'room', resolved);
     const fields = this.recurrenceFields(input);
-    Object.assign(found, input, fields, {
+    Object.assign(found, input, resolved, fields, {
       assigned_to_name: memberName(input.assigned_to),
       streak: fields.recurrence_days || fields.recurrence_months ? (found.streak ?? 0) : null,
     });
-    return of({ ...found });
+    return of(this.taskOut(found));
   }
 
   deleteTask(id: Id): Observable<void> {
@@ -621,7 +679,7 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
       found.status = 'done';
     }
     found.is_overdue = false;
-    return of({ ...found });
+    return of(this.taskOut(found));
   }
 
   reopenTask(id: Id): Observable<TaskDto> {
@@ -631,7 +689,7 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     found.status = 'open';
     found.last_done_at = null;
     found.last_done_by_name = null;
-    return of({ ...found });
+    return of(this.taskOut(found));
   }
 
   // ---------- Haushaltsordner ----------
@@ -657,9 +715,27 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     return of(this.folderEntry(found));
   }
 
+  /** Raum (nur Geräte) und Kategorie wie FolderEntrySerializer: Verweis vor Text, Freitext wird Kategorie des Bereichs. */
+  private resolveRefs(input: FolderEntryInput, current: StoredEntry | null): Pick<StoredEntry, 'room' | 'room_id' | 'category' | 'category_id'> | Observable<never> {
+    let room: Pick<StoredEntry, 'room' | 'room_id'> = { room: '', room_id: null };
+    if (input.kind === 'geraet') {
+      const resolved = this.resolveRoom(input, current?.room_id);
+      if (typeof resolved === 'string') return this.invalid(input.room_id !== undefined ? 'room_id' : 'room', resolved);
+      room = resolved;
+    }
+    const category = input.category_id !== undefined ? this.master.category(input.category_id) : this.master.categoryByName(input.kind, input.category ?? '');
+    if (category && category.scope !== input.kind) return this.invalid('category_id', 'Diese Kategorie gehört zu einem anderen Bereich.');
+    if (category?.is_archived && String(category.id) !== String(current?.category_id)) {
+      return this.invalid('category', `„${category.name}“ ist archiviert und kann nicht neu zugeordnet werden.`);
+    }
+    return { ...room, category: category?.name ?? '', category_id: category?.id ?? null };
+  }
+
   createFolderEntry(input: FolderEntryInput): Observable<FolderEntryDto> {
     const now = new Date().toISOString();
-    const stored: StoredEntry = applyDuePrice({ ...input, id: `demo-folder-new-${this.nextId++}`, created_at: now, updated_at: now });
+    const refs = this.resolveRefs(input, null);
+    if (refs instanceof Observable) return refs;
+    const stored: StoredEntry = applyDuePrice({ ...input, ...refs, id: `demo-folder-new-${this.nextId++}`, created_at: now, updated_at: now });
     this.folder.push(stored);
     return of(this.folderEntry(stored));
   }
@@ -667,7 +743,9 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
   updateFolderEntry(id: Id, input: FolderEntryInput): Observable<FolderEntryDto> {
     const index = this.folder.findIndex((e) => e.id === id);
     if (index === -1) return throwError(() => new Error('Demo-Eintrag nicht gefunden.'));
-    this.folder[index] = applyDuePrice({ ...this.folder[index], ...input, id, updated_at: new Date().toISOString() });
+    const refs = this.resolveRefs({ ...input, room_id: input.room_id ?? (input.room ? undefined : this.folder[index].room_id) }, this.folder[index]);
+    if (refs instanceof Observable) return refs;
+    this.folder[index] = applyDuePrice({ ...this.folder[index], ...input, ...refs, id, updated_at: new Date().toISOString() });
     return of(this.folderEntry(this.folder[index]));
   }
 
@@ -714,6 +792,22 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     return of(this.folderEntry(found));
   }
 
+  /** Raum- und Kategorieangaben mit aktuellem Namen (Umbenennen wirkt sofort). */
+  private folderRefs(input: StoredEntry, isContract: boolean): Partial<FolderEntryDto> {
+    const r = isContract ? null : this.master.room(input.room_id);
+    const c = this.master.category(input.category_id);
+    return {
+      room: r ? ((r.legacy_key as FolderEntryDto['room']) || '') : '',
+      room_id: r?.id ?? null,
+      room_name: r?.name ?? null,
+      room_icon: r?.icon ?? null,
+      room_archived: !!r?.is_archived,
+      category: c?.name ?? input.category ?? '',
+      category_id: c?.id ?? null,
+      category_archived: !!c?.is_archived,
+    };
+  }
+
   /** Eintrag mit abgeleiteten Feldern (Status, Kündigungstag, Monatsanteil, Fristen) — dieselben Regeln wie
    * backend haushalt/services.py und FolderEntrySerializer. Die Vertragsnummer nur in der Detailansicht. */
   private folderEntry(input: StoredEntry, detail = true): FolderEntryDto {
@@ -725,8 +819,11 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
       !isContract && input.maintenance_interval_months && !input.maintenance_due_date
         ? addMonthsIso(input.last_maintenance ?? input.purchase_date ?? todayIso(), input.maintenance_interval_months)
         : input.maintenance_due_date;
+    const outdated = isContract && termOutdated(input);
     const deadlines: FolderEntryDto['deadlines'] = [];
-    if (isContract && deadline && effective !== 'CANCELLED' && effective !== 'ENDED') {
+    if (outdated) {
+      deadlines.push({ art: 'laufzeit', datum: todayIso(), titel: `Laufzeitende eintragen: ${input.name}` });
+    } else if (isContract && deadline && effective !== 'CANCELLED' && effective !== 'ENDED') {
       const label = input.notice_period_days || input.notice_period_months ? 'Kündigen bis' : 'Vertrag endet';
       deadlines.push({ art: 'kuendigung', datum: deadline, titel: `${label}: ${input.name}` });
     }
@@ -740,8 +837,9 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
       effective_status: effective,
       monthly_equivalent: isContract ? (monthlyEquivalent(input.cost ?? null, input.billing_cycle)?.toFixed(2) ?? null) : null,
       cancellation_deadline: deadline,
+      term_outdated: outdated,
       model: isContract ? '' : input.model,
-      room: isContract ? '' : input.room,
+      ...this.folderRefs(input, isContract),
       cost: isContract ? (input.cost ?? null) : null,
       maintenance_due_date: isContract ? null : maintenance,
       deadlines,

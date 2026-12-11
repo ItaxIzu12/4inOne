@@ -1,4 +1,6 @@
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
+import { StateBlock } from '../../../shared/ui/data/state-block';
+import { SearchField } from '../../../shared/ui/data/search-field';
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
 import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
 import { Component, computed, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
@@ -6,10 +8,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { Id, MemberLoadDto, TaskDto, TaskRoom } from '../data/household-api.service';
+import { Id, MemberLoadDto, TaskDto } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
 import { recurrenceLabel, relativeDay } from '../shared/household-logic';
-import { NO_FILTERS, PRIORITY_LABEL, TaskFilters, dueLabel, durationLabel, filterTasks, initials, notYetCompletable, room } from '../shared/tasks-logic';
+import { NO_FILTERS, PRIORITY_LABEL, TaskFilters, dueLabel, durationLabel, filterTasks, initials, notYetCompletable, room, roomKey } from '../shared/tasks-logic';
+import { HomeMasterDataStore } from '../data/masterdata.store';
 import { TaskGroup, groupTasks } from '../shared/home-logic';
 import { RoutinenTab } from './routines-tab';
 import { TaskForm, TaskFormChange } from './task-form';
@@ -43,7 +46,7 @@ const VIEW_STATUS: Record<AufgabenView, TaskFilters['status']> = {
 @Component({
   selector: 'app-aufgaben-tab',
   standalone: true,
-  imports: [DoneToggle, ErrorNoticeDirective, AppIcon, LinkHints, TaskForm, RoutinenTab],
+  imports: [StateBlock, SearchField, DoneToggle, ErrorNoticeDirective, AppIcon, LinkHints, TaskForm, RoutinenTab],
   templateUrl: './tasks-tab.html',
   styleUrls: ['../shared/household-common.scss', './tasks-tab.scss'],
 })
@@ -51,14 +54,22 @@ export class AufgabenTab {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly masterData = inject(HomeMasterDataStore);
   readonly saved = output<Feedback>();
   /** Steigt bei jedem „Neue Aufgabe“ im Seitenkopf; > 0 öffnet das Formular. */
   readonly newRequest = input(0);
   /** Alle · Heute · Überfällig · Routinen · Erledigt — in der URL (?ansicht=). */
   readonly view = model<AufgabenView>('alle');
   /** Raumfilter (aus „Heute“ › Räume); leer = alle Räume. Zwei-Wege, damit „Alle Räume“ ihn zurücksetzt. */
-  readonly room = model<TaskRoom | ''>('');
-  protected readonly roomName = computed(() => room(this.room() as TaskRoom)?.label ?? '');
+  readonly room = model<string>('');
+  /** Name des gefilterten Raums — aus den Aufgaben selbst (auch erledigte), sonst aus den Stammdaten. */
+  protected readonly roomName = computed(() => {
+    const key = this.room();
+    if (!key) return '';
+    const fromTask = [...(this.tasks() ?? []), ...(this.doneTasks() ?? [])].map((t) => room(t)).find((r) => r?.key === key);
+    if (fromTask) return fromTask.label;
+    return this.masterData.rooms().find((r) => roomKey(r.id) === key)?.name ?? room({ room: key })?.label ?? '';
+  });
   /** Gruppierung der offenen Liste: nach Tag (Standard), Raum oder Person (Person nur bei mehreren Personen). */
   protected readonly groupBy = signal<'tag' | 'raum' | 'person'>('tag');
   protected readonly groupOptions = computed(() =>
@@ -98,7 +109,7 @@ export class AufgabenTab {
   /** Suche über Titel, Beschreibung, Raum und zuständige Person — innerhalb der Ansicht. */
   protected readonly search = signal('');
   private matches(t: TaskDto, q: string): boolean {
-    return !q || [t.title, t.description, room(t.room)?.label ?? '', t.assigned_to_name ?? ''].some((v) => v.toLocaleLowerCase('de').includes(q));
+    return !q || [t.title, t.description, room(t)?.label ?? '', t.assigned_to_name ?? ''].some((v) => v.toLocaleLowerCase('de').includes(q));
   }
   private byDue(list: TaskDto[]): TaskDto[] {
     return [...list].sort(
@@ -116,7 +127,7 @@ export class AufgabenTab {
   protected readonly visible = computed(() => {
     const q = this.search().trim().toLocaleLowerCase('de');
     const r = this.room();
-    return this.inView(this.view()).filter((t) => this.matches(t, q) && (!r || t.room === r));
+    return this.inView(this.view()).filter((t) => this.matches(t, q) && (!r || room(t)?.key === r));
   });
   /** Offene Ansichten gruppiert; „Erledigt“ bleibt eine Liste (neueste zuerst). */
   protected readonly groups = computed<TaskGroup[]>(() =>
@@ -152,7 +163,7 @@ export class AufgabenTab {
     const due = dueLabel(t);
     const parts: string[] = [];
     const by = this.view() === 'erledigt' ? null : this.groupBy();
-    const r = room(t.room);
+    const r = room(t);
     if (r && by !== 'raum') parts.push(r.label);
     if (t.rotate && t.assigned_to_name) parts.push('reihum');
     if (t.duration_minutes) parts.push(durationLabel(t.duration_minutes));

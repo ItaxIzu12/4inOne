@@ -54,9 +54,11 @@ export function linkFor(object: ConnectedObject): { path: string[]; query: Recor
       return { path: ['/organisation'], query: { kind: 'project', id: object.id } };
     case 'TRIP':
       return { path: ['/reisen'], query: { trip: object.id } };
+    // Home Phase 03: Geräte unter Inventar, Verträge unter Übersicht › Verträge
     case 'DEVICE':
+      return { path: ['/haushalt'], query: { tab: 'inventar', entry: object.id } };
     case 'CONTRACT':
-      return { path: ['/haushalt'], query: { tab: 'zuhause', entry: object.id } };
+      return { path: ['/haushalt'], query: { bereich: 'vertraege', entry: object.id } };
     default:
       return { path: ['/'], query: {} };
   }

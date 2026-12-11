@@ -109,3 +109,26 @@ Schaltet jemand in einer eigenen Reise „Im Haushalt zeigen, dass ich unterwegs
 „Unterwegs“ mit Name und Zeitraum (laufend oder Beginn in 30 Tagen) – nie Reiseziel, Titel oder Mitreisende.
 Ohne eingeschaltete Reise gibt es die Karte nicht. Regeln und Datenschutz: `docs/REISEN_V1.md` › „Reisen V2 Stufe 6“,
 `docs/DECISIONS.md` D34.
+
+## Fehlerbehebung: Verlängerte Verträge nach dem Vertragsende (11.12.2026)
+
+Ein laufender Vertrag mit automatischer Verlängerung, dessen eingetragenes Vertragsende vorbei ist, zeigte weiter die
+alte, längst vergangene Kündigungsfrist und tauchte nie wieder unter „Demnächst“ auf. Jetzt gilt
+(`services.term_outdated`, Frontend `contracts-logic.ts › termOutdated`):
+
+- Die neue Laufzeit wird **nicht geraten** (gleiche Regel wie die Kündigungserinnerung in Verbindungen, QA-04).
+- Statt der alten Frist entsteht ab heute die Frist `art: 'laufzeit'` „Laufzeitende eintragen: <Name>“: in „Heute ›
+  Demnächst“, im Tagesüberblick des Dashboards (Link auf Zuhause › Verträge) und in den Fristen des Eintrags.
+- Der Status bleibt „Aktiv“; Liste und Detail zeigen „Laufzeitende eintragen“ statt eines Kündigungstags. Die API
+  liefert dafür `term_outdated` (Detail, Liste, Übersicht `contract_list`).
+- Sobald das neue Laufzeitende eingetragen ist, gibt es wieder eine echte Kündigungsfrist.
+- Tests: `test_haushalt_v1.py` (`test_auto_renewed_contract_past_its_end_asks_for_the_new_term`,
+  `test_outdated_term_shows_in_upcoming_list_and_detail`), `contracts-logic.spec.ts`.
+
+## Haushalt V2 – Stammdaten (11.12.2026)
+
+V1 bleibt gültig; Haushalt V2 ergänzt Räume, Lagerorte, Kategorien, eigene Einheiten und Einstellungen als
+Stammdaten des Haushalts (Seite „Räume & Einstellungen“, `/haushalt/einrichten`). Aufgaben und Geräte verweisen auf
+Räume (`room_id`), Geräte und Verträge auf Kategorien (`category_id`); die Textspalten `room` und `category`
+bleiben als Spiegel. Architektur, Datenmodell und API: `docs/home/HOME_DOMAIN_ARCHITECTURE.md`,
+`docs/home/HOME_DATA_MODEL.md`, `docs/home/HOME_API_CONTRACT.md`.

@@ -27,9 +27,9 @@
   --finance: #0e7957;
   --finance-deep: #0e7957;
   --finance-tint: #e3f4ee;
-  --household: #955e28;
-  --household-deep: #955e28;
-  --household-tint: #fef3e8;
+  --household: #a85212;
+  --household-deep: #a85212;
+  --household-tint: #fff0e3;
   --organisation: #5843c6;
   --organisation-deep: #5843c6;
   --organisation-tint: #f0edff;
@@ -69,9 +69,9 @@
     --c-on: #fff;
   }
   .tone-household {
-    --c: var(--household, #955e28);
-    --c-deep: var(--household-deep, #955e28);
-    --c-tint: var(--household-tint, #fef3e8);
+    --c: var(--household, #a85212);
+    --c-deep: var(--household-deep, #a85212);
+    --c-tint: var(--household-tint, #fff0e3);
     --c-on: #fff;
   }
   .tone-organisation {

@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
 from core.permissions import HouseholdScopedPermission
-from haushalt import services
+from haushalt import services, stammdaten
 from haushalt.models import FolderAttachment, FolderEntry, Section, ShoppingItem, ShoppingList, Task, TaskCompletion
 from haushalt.serializers import (
     CompleteShoppingSerializer,
@@ -247,7 +247,7 @@ class TaskViewSet(_WriteThrottleMixin, ModelViewSet):
     def get_queryset(self):
         since = timezone.now() - timedelta(days=services.STREAK_LOOKBACK_DAYS)
         queryset = (
-            Task.objects.select_related('assigned_to', 'last_done_by', 'household')
+            Task.objects.select_related('assigned_to', 'last_done_by', 'household', 'room_ref')
             .prefetch_related(
                 'rotation_members',
                 # Für die Serie (TaskSerializer.streak) in einem Rutsch statt pro Aufgabe.
@@ -345,13 +345,13 @@ class HaushaltOverviewView(APIView):
         open_tasks = Task.objects.filter(household=household, is_done=False, is_paused=False)
         due = (
             open_tasks.filter(due_date__lte=today)
-            .select_related('assigned_to', 'last_done_by', 'household')
+            .select_related('assigned_to', 'last_done_by', 'household', 'room_ref')
             .prefetch_related('rotation_members')
             .order_by('due_date', F('due_time').asc(nulls_last=True), 'id')[: self.LIMIT]
         )
         upcoming = (
             open_tasks.filter(Q(due_date__gt=today) | Q(due_date__isnull=True))
-            .select_related('assigned_to', 'last_done_by', 'household')
+            .select_related('assigned_to', 'last_done_by', 'household', 'room_ref')
             .prefetch_related('rotation_members')
             .order_by(F('due_date').asc(nulls_last=True), F('due_time').asc(nulls_last=True), 'id')[: self.LIMIT]
         )
@@ -386,8 +386,10 @@ class HaushaltOverviewView(APIView):
                 Decimal('0'),
             )
             # Verträge mit der nächsten Kündigungsfrist zuerst, ohne Frist zuletzt.
+            # Veraltete Laufzeit (services.term_outdated) zuerst: sie braucht jetzt eine Angabe.
             running.sort(
                 key=lambda e: (
+                    not services.term_outdated(e, today),
                     services.cancellation_deadline(e) is None,
                     services.cancellation_deadline(e) or today,
                     e.name.lower(),
@@ -401,6 +403,7 @@ class HaushaltOverviewView(APIView):
                     'cost': str(entry.cost) if entry.cost is not None and services.can_see_cost(entry, request.user) else None,
                     'billing_cycle': entry.billing_cycle,
                     'cancellation_deadline': services.cancellation_deadline(entry),
+                    'term_outdated': services.term_outdated(entry, today),
                     'effective_status': services.contract_status(entry, today),
                 }
                 for entry in running[: self.LIMIT]
@@ -513,7 +516,7 @@ class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
 
     def get_queryset(self):
         return (
-            FolderEntry.objects.select_related('household')
+            FolderEntry.objects.select_related('household', 'room_ref', 'category_ref')
             .prefetch_related('attachments')
             .filter(household=active_household(self.request.user))
             .order_by('kind', 'name')
@@ -523,7 +526,14 @@ class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
         household = _require_membership(self.request).household
         if FolderEntry.objects.filter(household=household).count() >= services.MAX_FOLDER_ENTRIES:
             raise ValidationError(f'Maximal {services.MAX_FOLDER_ENTRIES} Einträge im Haushaltsordner.')
-        serializer.save(household=household, created_by=self.request.user)
+        extra = {}
+        if (
+            serializer.validated_data.get('kind') == FolderEntry.Kind.CONTRACT
+            and 'reminder_lead_days' not in serializer.initial_data
+        ):
+            # Haushalt V2: Vorlauf neuer Verträge aus den Haushalt-Einstellungen
+            extra['reminder_lead_days'] = stammdaten.settings_for(household).default_reminder_lead_days
+        serializer.save(household=household, created_by=self.request.user, **extra)
 
     # ----- Fotos & PDF (31.10.2026) -----
 

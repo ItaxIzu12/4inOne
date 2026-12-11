@@ -46,7 +46,7 @@ Ladefolge (`angular.json`): `tokens.css` → `styles.css` → Formular-Styles �
 | Bereich | `-brand` (Logo) | `-ink` (Text hell) | `-tint` | `-ink-dark` | `-tint-dark` | `-fill-dark` |
 |---|---|---|---|---|---|---|
 | finance | `#13A274` | `#0E7957` | `#E3F4EE` | `#5CC79C` | `#17302A` | `#1F7A5C` |
-| household | `#F59A42` | `#955E28` | `#FEF3E8` | `#F2A35C` | `#352719` | `#9A5A1F` |
+| household | `#F59A42` | `#A85212` | `#FFF0E3` | `#F59A42` | `#33251C` | `#A85212` |
 | organization | `#7864E7` | `#5843C6` | `#F0EDFF` | `#A99BF2` | `#25213D` | `#5843C6` |
 | travel | `#2197BE` | `#126F9C` | `#E8F5FC` | `#6CC0EA` | `#163040` | `#126F9C` |
 
@@ -57,6 +57,16 @@ Ringe, Grafik; 3,14:1 auf Weiß), `--lk-travel-cloud #F4F7FA`, `--lk-travel-deep
 #A9BCCB` (8,3:1). Gemessen: Primary 5,56:1 auf Weiß, 5,17 auf Cloud, 5,00 auf Soft Sky; Ink dunkel `#6CC0EA` 8,0:1 auf
 Ozean 850; Weiß auf Fill dunkel 5,56:1; Accent 5,17:1 auf Ozean 850; Sekundärtext `#4F5965` 5,69:1 auf Border-Fläche.
 Die Flächen gelten nur im Reise-Inhalt (`features/travel/shared/travel-editorial-theme.css`, `docs/SECTION_IDENTITY.md`).
+
+**Home-Farbwelt (11.12.2026, Haushalt Phase 03, `docs/home/HOME_DESIGN_SYSTEM.md`):** Ink `#A85212` (vorher `#955E28`),
+Tint `#FFF0E3` (vorher `#FEF3E8`), Ink dunkel = Amber `#F59A42`, Tint dunkel `#33251C`, Fill dunkel `#A85212`; neu
+`--lk-household-deep #593B2D` (Walnut, Kopfkarte), `--lk-household-canvas #F8F6F2`, `--lk-household-text #302722`,
+`--lk-household-border #E8E1D9` → Semantik `--household-graphic`, `--household-deep`, `--household-on-deep(-2)`,
+`--household-on-deep-graphic`, `--household-canvas/-text/-line`. Canvas, Text und Linie lenken nur im Haushalt
+(`[data-area='household']`) `--surface-app`, `--canvas`, `--text-primary`, `--border-default`, `--border` um; dunkel
+gelten Nacht 950 / Nacht 50 / Nacht 650. Das Logo-Element `--lk-household-brand #F59A42` bleibt. Gemessen: Primary
+5,41:1 auf Weiß, 5,01 auf Canvas, 4,85 auf Peach; Weiß auf Walnut 10,06:1; Amber auf Weiß nur 2,19:1 (keine Textfarbe
+auf Hell); Amber 7,08:1 auf Nacht 850 – alle Paare in `npm run check:brand`.
 
 **Planner-Farbwelt (Organisation, 08.12.2026, `docs/planner/02-farbtokens.md`):** `-ink` Primary `#5843C6` (vorher
 `#6A59CC`), `-tint` Lavender `#F0EDFF` (vorher `#EFECFC`), `-fill-dark` = Primary (vorher `#5B4BC0`); neu

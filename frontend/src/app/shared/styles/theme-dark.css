@@ -32,6 +32,10 @@
     --finance-soft: var(--lk-finance-tint-dark);
     --household-accent: var(--lk-household-ink-dark);
     --household-soft: var(--lk-household-tint-dark);
+    --household-graphic: var(--lk-household-ink-dark);
+    --household-canvas: var(--lk-night-950);
+    --household-text: var(--lk-night-50);
+    --household-line: var(--lk-night-650);
     --organization-accent: var(--lk-organization-ink-dark);
     --organization-soft: var(--lk-organization-tint-dark);
     --travel-accent: var(--lk-travel-ink-dark);
@@ -111,6 +115,10 @@
   --finance-soft: var(--lk-finance-tint-dark);
   --household-accent: var(--lk-household-ink-dark);
   --household-soft: var(--lk-household-tint-dark);
+  --household-graphic: var(--lk-household-ink-dark);
+  --household-canvas: var(--lk-night-950);
+  --household-text: var(--lk-night-50);
+  --household-line: var(--lk-night-650);
   --organization-accent: var(--lk-organization-ink-dark);
   --organization-soft: var(--lk-organization-tint-dark);
   --travel-accent: var(--lk-travel-ink-dark);

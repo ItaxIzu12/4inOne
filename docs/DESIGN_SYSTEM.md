@@ -2303,3 +2303,38 @@ Ausführlich in `docs/planner/09-time-coordination.md`.
   `app-link-hints` (Bereichsfarben, höchstens zwei, dann „+n“).
 - Kein neues Token, kein neues Symbol, keine neue Fläche.
 
+## Haushalt V2: Räume & Einstellungen (11.12.2026)
+
+Ausführlich in `docs/home/HOME_DOMAIN_ARCHITECTURE.md` (Daten und Regeln in `docs/home/HOME_DATA_MODEL.md`).
+
+- **Zugang**: Symbolknopf `page-head__settings` (44 px, Rand `--border`, Fläche `--surface`, Symbol `settings`,
+  Name „Räume und Einstellungen“) im Haushalt-Kopf neben `app-household-people`.
+- **Seite** `/haushalt/einrichten`: Rahmen wie `.hh-main` (max. 860 px, eine Spalte), Zurück-Pfeil als `icon-btn`,
+  Abschnitte über `app-segmented`, je Abschnitt eine `card` aus `household-common.scss`.
+- **Zeilen**: 56 px, Raumsymbol 36 px auf `--area-fill`, Name halbfett, darunter Verwendung in Worten
+  (`--fs-meta`), rechts drei `icon-btn` (Umbenennen, Archivieren/Wiederherstellen, Löschen; Löschen beim Zeigen in
+  `--danger`). Umbenennen direkt in der Zeile. Archivierte Einträge gedämpft mit Pille „archiviert“
+  (`--surface-pressed`).
+- **Zustände**: `app-state-block` (Laden als Liste, Fehler mit „Erneut versuchen“, Leer mit Erklärung); Fehler
+  beim Anlegen am Feld, sonst `app-error-notice`; Erfolg über `app-save-feedback`; Löschen über
+  `app-confirm-dialog` (danger) mit dem Server-Grund bei 409.
+- **Auswahlfelder** (`features/household/shared/masterdata-pickers.ts`): `app-room-select` (optional „Alle
+  Räume“), `app-category-select` (je Bereich), `app-storage-location-select` — dünne Hüllen um `app-select`,
+  Beschriftung über `app-field`. Archivierte Werte erscheinen nur, wenn sie gerade gewählt sind („(archiviert)“).
+- Kein neues Token, keine neuen Symbole, keine neue Bibliothek.
+
+## Haushalt – Home-Farbwelt und Navigation (11.12.2026, Home Phase 03)
+
+Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, `HOME_COMPONENT_INVENTORY.md`.
+
+- **Farbwelt** (freigegeben 11.12.2026): Primary `#A85212`, Amber `#F59A42` (Logo, Grafik nur auf Walnut/dunkel),
+  Walnut `#593B2D`, Soft Peach `#FFF0E3`, Warm Canvas `#F8F6F2`, Text `#302722`, Border `#E8E1D9`. Canvas, Text und
+  Linie gelten nur unter `[data-area='household']`; dunkel die globalen Nachtflächen, keine erzwungene helle Fläche.
+  Kontraste in `npm run check:brand`.
+- **Navigation**: `app-area-tabs` mit genau fünf Unterseiten – Übersicht · Aufgaben & Routinen · Einkaufslisten ·
+  Vorräte · Inventar (Kurzformen am Handy). Verträge sind eine Ansicht der Übersicht (`?bereich=vertraege`, Rückweg
+  „← Übersicht“ als Textknopf 44 px); Inventar zeigt die Geräte ohne Umschalter. Vorräte: Karte mit Status „In
+  Vorbereitung“, ohne Aktion. Alte Links (`tab=heute`, `tab=zuhause`, …) leiten weiter.
+- **Bausteine**: Laden/Fehler/Leer im ganzen Haushalt über `app-state-block`, Suche über `app-search-field` (vorher
+  eigene Kopien). Kein neuer Baustein, kein neues Symbol, keine neue Bibliothek.
+

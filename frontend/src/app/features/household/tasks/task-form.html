@@ -115,7 +115,7 @@
   </fieldset>
   <div class="field-row">
     <app-field label="Raum" [optional]="true">
-      <app-select [options]="roomOptions" [value]="formRoom()" (valueChange)="formRoom.set($any($event))" />
+      <app-room-select everywhereLabel="Alle Räume" [(value)]="formRoomId" [(everywhere)]="formEverywhere" />
     </app-field>
     <app-field label="Dauer in Minuten" [optional]="true">
       <input

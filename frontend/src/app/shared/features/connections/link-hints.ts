@@ -139,7 +139,7 @@ export function connectionHints(
     }
     .dom-reisen { --hint-soft: var(--travel-soft, #e8f5fc); --hint-text: var(--travel-accent, #126f9c); }
     .dom-finanzen { --hint-soft: var(--finance-soft, #e3f4ee); --hint-text: var(--finance-accent, #0e7957); }
-    .dom-haushalt { --hint-soft: var(--household-soft, #fef3e8); --hint-text: var(--household-accent, #955e28); }
+    .dom-haushalt { --hint-soft: var(--household-soft, #fff0e3); --hint-text: var(--household-accent, #a85212); }
     .dom-organisation { --hint-soft: var(--organization-soft, #f0edff); --hint-text: var(--organization-accent, #5843c6); }
     .hint--compact { gap: 2px; padding: 2px 6px 2px 2px; background: var(--surface-hover); color: var(--text-secondary); }
     .hint__dot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--hint-soft); color: var(--hint-text); }

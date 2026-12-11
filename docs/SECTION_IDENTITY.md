@@ -25,7 +25,9 @@ Bewegung `docs/MOTION_GUIDELINES.md`. Haltung und Ton: `docs/BRAND_IDENTITY.md`.
 - *Finanzen* zeigt Kontrolle über **Klarheit**: tabellarische Ziffern, eine große Zahl pro Ansicht, Urteile in Worten
   („im Budget geblieben“) statt Ampelflächen. Kein Grün als „gut“ allein, kein Rot als Alarmfläche.
 - *Haushalt* zeigt Wärme über **Inhalt und Sprache** (Räume, Personen, Zuständigkeit) und die warme Akzentfarbe auf
-  kleinen Flächen – nicht über verspielte Formen.
+  kleinen Flächen – nicht über verspielte Formen. Seit 11.12.2026 (Home Phase 03) eigene Farbwelt „Modern Interior“:
+  Primary `#A85212`, Soft Peach, Walnut als Kopfkarten-Fläche, Warm Canvas als Grund nur im Haushalt; dunkel die
+  globalen Nachtflächen (`docs/home/HOME_DESIGN_SYSTEM.md`).
 - *Organisation* zeigt Struktur über **Raster und Rhythmus** (Tag, Woche, Zeitachse) – nicht über zusätzliche Linien
   oder Rahmen.
 - *Reisen* zeigt Freiheit über **Orte und Wege** (Ziel, Route, Bordkarte, Flugkarte) – nicht über Fotos als

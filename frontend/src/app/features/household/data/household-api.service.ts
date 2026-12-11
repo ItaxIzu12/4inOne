@@ -156,7 +156,13 @@ export interface TaskDto {
   recurrence_days: number | null;
   recurrence_months: number | null;
   effort: Effort;
+  /** Textspiegel des Raums (früherer fester Schlüssel, 'alle' oder ''); maßgeblich ist `room_id` (Haushalt V2). */
   room: TaskRoom;
+  /** Raum aus den Stammdaten (docs/home/HOME_API_CONTRACT.md); null = ohne Raum oder „alle Räume“. */
+  room_id?: Id | null;
+  room_name?: string | null;
+  room_icon?: string | null;
+  room_archived?: boolean;
   duration_minutes: number | null;
   priority: TaskPriority;
   rotate: boolean;
@@ -182,7 +188,10 @@ export interface TaskInput {
   recurrence?: Recurrence | null;
   recurrence_days?: number;
   effort: Effort;
+  /** 'alle' zusammen mit `room_id: null` = alle Räume. */
   room: TaskRoom;
+  /** Mitgeschickt = maßgeblich (Haushalt V2); archivierte Räume nur, wenn sie schon gesetzt waren. */
+  room_id?: Id | null;
   duration_minutes: number | null;
   priority: TaskPriority;
   rotate: boolean;
@@ -207,6 +216,7 @@ export interface OverviewContractDto {
   cost: string | null;
   billing_cycle: BillingCycle;
   cancellation_deadline: string | null;
+  term_outdated?: boolean;
   effective_status: ContractStatus;
 }
 
@@ -267,7 +277,8 @@ export interface MemberLoadDto {
 export type FolderKind = 'vertrag' | 'geraet';
 
 export interface DeadlineDto {
-  art: 'kuendigung' | 'garantie' | 'wartung';
+  /** laufzeit: automatisch verlängerter Vertrag nach dem eingetragenen Ende — neues Laufzeitende eintragen. */
+  art: 'kuendigung' | 'garantie' | 'wartung' | 'laufzeit';
   datum: string;
   titel: string;
 }
@@ -300,6 +311,8 @@ export interface FolderEntryDto {
   /** Frist in Monaten (kalendarisch); gesetzt ist höchstens eins von beiden. */
   notice_period_months?: number | null;
   cancellation_deadline: string | null;
+  /** Automatisch verlängert, eingetragenes Ende vorbei: Kündigungsfrist unbekannt, neues Ende eintragen. */
+  term_outdated?: boolean;
   auto_renewal: boolean;
   /** Sensibel: nur in der Detailantwort (getFolderEntry), nie in Listen. */
   contract_number?: string;
@@ -317,6 +330,13 @@ export interface FolderEntryDto {
   last_maintenance: string | null;
   model: string;
   room: TaskRoom;
+  /** Haushalt V2: Raum (nur Geräte) und Kategorie als Verweis; `room`/`category` bleiben als Textspiegel. */
+  room_id?: Id | null;
+  room_name?: string | null;
+  room_icon?: string | null;
+  room_archived?: boolean;
+  category_id?: Id | null;
+  category_archived?: boolean;
   deadlines: DeadlineDto[];
   /** Fotos/PDF (31.10.2026): Typenschild, Kassenbon, Vertragsseite. `can_delete` = hochgeladen von mir oder ich bin Admin. */
   attachments?: AttachmentItem[];
@@ -353,6 +373,9 @@ export interface FolderEntryInput {
   last_maintenance: string | null;
   model: string;
   room: TaskRoom;
+  /** Mitgeschickt = maßgeblich (statt `room`/`category`). */
+  room_id?: Id | null;
+  category_id?: Id | null;
 }
 
 /** Die echten /api/v1/haushalt/-Endpunkte (backend/haushalt/urls.py). */

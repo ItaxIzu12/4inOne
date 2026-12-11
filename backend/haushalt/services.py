@@ -120,8 +120,16 @@ def is_child_account(membership: HouseholdMembership | None) -> bool:
 
 
 def active_shopping_list(household: Household) -> ShoppingList:
-    """Die Standardliste (die älteste nicht archivierte) — Ziel, wenn der Client
-    keine Liste nennt. Sind alle archiviert, entsteht eine neue."""
+    """Die Standardliste — Ziel, wenn der Client keine Liste nennt: die in den Haushalt-Einstellungen gewählte
+    (Haushalt V2), sonst oder wenn sie archiviert ist die älteste nicht archivierte. Sind alle archiviert, entsteht
+    eine neue."""
+    chosen = (
+        ShoppingList.objects.filter(haushalt_default_for__household=household, household=household, archived=False)
+        .order_by('id')
+        .first()
+    )
+    if chosen is not None:
+        return chosen
     shopping_list = ShoppingList.objects.filter(household=household, archived=False).order_by('id').first()
     if shopping_list is None:
         shopping_list = ShoppingList.objects.create(household=household, name='Wocheneinkauf')
@@ -347,7 +355,6 @@ def next_due_date(task: Task, today: date | None = None) -> date:
 
 
 @db_transaction.atomic
-@db_transaction.atomic
 def complete_task(task: Task, user, expected_due: date | None = None) -> Task:
     """Aufgabe abhaken. Wiederkehrende Aufgaben rücken auf ihren nächsten
     Termin (next_due_date) und wechseln ggf. die zuständige Person; einmalige
@@ -548,6 +555,21 @@ def cancellation_deadline(entry: FolderEntry) -> date | None:
     return entry.end_date - timedelta(days=entry.notice_period_days or 0)
 
 
+def term_outdated(entry: FolderEntry, today: date | None = None) -> bool:
+    """Laufender Vertrag mit automatischer Verlängerung, dessen eingetragenes Vertragsende vorbei ist: die
+    gespeicherte Laufzeit ist veraltet, die daraus berechnete Kündigungsfrist ebenfalls. Lumiknot rät die neue
+    Laufzeit nicht (wie connections.auto_links.contract_reminder_day, QA-04), sondern bittet darum, das neue
+    Laufzeitende einzutragen."""
+    today = today or timezone.localdate()
+    return (
+        entry.kind == FolderEntry.Kind.CONTRACT
+        and entry.auto_renewal
+        and entry.status == FolderEntry.Status.ACTIVE
+        and entry.end_date is not None
+        and entry.end_date < today
+    )
+
+
 def has_notice_period(entry: FolderEntry) -> bool:
     return bool(entry.notice_period_days or entry.notice_period_months)
 
@@ -635,6 +657,12 @@ def folder_deadlines(entry: FolderEntry, today: date | None = None) -> list[dict
     if entry.kind == FolderEntry.Kind.CONTRACT:
         if contract_status(entry, today) in (FolderEntry.Status.CANCELLED, FolderEntry.Status.ENDED):
             return deadlines
+        if term_outdated(entry, today):
+            # Statt einer längst vergangenen Frist: ab heute der Hinweis, das neue Laufzeitende einzutragen.
+            deadlines.append(
+                {'art': 'laufzeit', 'datum': today or timezone.localdate(), 'titel': f'Laufzeitende eintragen: {entry.name}'}
+            )
+            return deadlines
         day = cancellation_deadline(entry)
         if day is not None:
             label = 'Kündigen bis' if has_notice_period(entry) else 'Vertrag endet'
@@ -653,7 +681,7 @@ def folder_deadlines(entry: FolderEntry, today: date | None = None) -> list[dict
     return deadlines
 
 
-FOLDER_DEADLINE_KINDS = ('kuendigung', 'garantie', 'wartung')
+FOLDER_DEADLINE_KINDS = ('kuendigung', 'garantie', 'wartung', 'laufzeit')
 
 
 def upcoming_deadlines(household: Household, today: date | None = None, days: int = UPCOMING_DAYS) -> list[dict]:

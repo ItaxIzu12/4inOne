@@ -1,8 +1,5 @@
 @if (loadError()) {
-  <div class="load-error">
-    <p [appErrorNotice]="'Heute konnte nicht geladen werden.'">Heute konnte nicht geladen werden.</p>
-    <button type="button" class="btn-primary" (click)="load()">Erneut versuchen</button>
-  </div>
+  <app-state-block kind="error" [title]="'Die Übersicht konnte nicht geladen werden.'" (action)="load()" />
 } @else if (overview(); as data) {
   @if (showGuide()) {
     <app-start-guide area="haushalt" heading="So startest du mit Haushalt"
@@ -103,9 +100,9 @@
                 [disabled]="completing() === task.id || justDone() === task.id" (toggle)="complete(task)" />
               <span class="task__title">
                 <span class="task__name">{{ task.title }}</span>
-                @if (roomLabel(task.room) || task.duration_minutes || repeatLabel(task)) {
+                @if (roomLabel(task) || task.duration_minutes || repeatLabel(task)) {
                   <small>
-                    @if (roomLabel(task.room); as r) {<span>{{ r }}</span>}
+                    @if (roomLabel(task); as r) {<span>{{ r }}</span>}
                     @if (task.duration_minutes) {<span>{{ durationLabel(task.duration_minutes) }}</span>}
                     @if (repeatLabel(task); as repeat) {<span><app-icon name="repeat" aria-hidden="true" />{{ repeat }}</span>}
                   </small>
@@ -191,8 +188,23 @@
         }
         <button type="button" class="btn-secondary shop__open" (click)="openTab.emit('einkaufen')">Einkauf öffnen <app-icon name="arrow" /></button>
       </section>
+
+      <!-- Verträge (Home Phase 03): stehen nicht mehr in einem eigenen Reiter, sondern hier — nur für Erwachsene -->
+      @if (!people.isChild()) {
+        <section class="card today__contracts" aria-labelledby="contracts-heading">
+          <div class="card-head">
+            <h2 id="contracts-heading"><app-icon name="finance" aria-hidden="true" />Verträge</h2>
+          </div>
+          @if (data.contracts) {
+            <p class="shop__count"><b>{{ data.contracts }}</b> {{ data.contracts === 1 ? 'laufender Vertrag' : 'laufende Verträge' }}</p>
+          } @else {
+            <p class="muted">Noch keine Verträge eingetragen.</p>
+          }
+          <button type="button" class="btn-secondary shop__open" (click)="openZuhause.emit('vertraege')">Verträge öffnen <app-icon name="arrow" /></button>
+        </section>
+      }
     </div>
   }
 } @else {
-  <p class="muted" aria-live="polite">Heute wird geladen …</p>
+  <app-state-block kind="loading" shape="cards" [rows]="3" title="Übersicht wird geladen …" />
 }

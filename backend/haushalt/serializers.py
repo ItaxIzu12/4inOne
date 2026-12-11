@@ -8,8 +8,9 @@ from rest_framework import serializers
 from core.models import HouseholdMembership
 from core.recurrence import add_months
 from finanzen.public import Category
-from haushalt import services
-from haushalt.models import FolderEntry, ItemMemory, Section, ShoppingItem, ShoppingList, Task
+from haushalt import services, stammdaten
+from haushalt.models import FolderEntry, HomeCategory, HouseholdRoom, ItemMemory, Section, ShoppingItem, ShoppingList, Task
+from haushalt.stammdaten_api import _HouseholdField
 
 # Wie in finanzen/serializers.py: deutlich unter dem technisch Möglichen,
 # fängt Tippfehler (eine Null zu viel) ab.
@@ -30,6 +31,26 @@ def _household(serializer):
     if membership is None:
         raise serializers.ValidationError('Dieses Konto ist noch keinem Haushalt zugeordnet.')
     return membership.household
+
+
+class _RoomRefMixin:
+    """Raum als Verweis (Haushalt V2): schreiben über `room_id` (oder wie bisher `room`), lesen mit Name, Symbol und
+    Archiv-Hinweis. Die Auflösung macht stammdaten.resolve_room."""
+
+    def get_room_archived(self, obj) -> bool:
+        return bool(obj.room_ref_id and obj.room_ref.is_archived)
+
+    def _resolve_room(self, attrs):
+        given = 'room_ref' in attrs
+        if not given and 'room' not in attrs:
+            return
+        current = getattr(self.instance, 'room_ref', None) if self.instance is not None else None
+        try:
+            attrs['room_ref'], attrs['room'] = stammdaten.resolve_room(
+                _household(self), room_id_given=given, room=attrs.get('room_ref'), legacy=attrs.get('room', ''), current=current
+            )
+        except stammdaten.NotAssignable as error:
+            raise serializers.ValidationError({'room_id' if given else 'room': str(error)}) from None
 
 
 def _clean_name(value: str) -> str:
@@ -191,8 +212,12 @@ class _HouseholdMemberField(serializers.PrimaryKeyRelatedField):
         return get_user_model().objects.filter(pk__in=member_ids)
 
 
-class TaskSerializer(serializers.ModelSerializer):
+class TaskSerializer(_RoomRefMixin, serializers.ModelSerializer):
     assigned_to = _HouseholdMemberField(required=False, allow_null=True)
+    room_id = _HouseholdField(HouseholdRoom, source='room_ref', required=False, allow_null=True)
+    room_name = serializers.CharField(source='room_ref.name', read_only=True, default=None)
+    room_icon = serializers.CharField(source='room_ref.icon', read_only=True, default=None)
+    room_archived = serializers.SerializerMethodField()
     rotation_member_ids = _HouseholdMemberField(
         source='rotation_members', many=True, required=False
     )
@@ -221,6 +246,10 @@ class TaskSerializer(serializers.ModelSerializer):
             'recurrence_months',
             'effort',
             'room',
+            'room_id',
+            'room_name',
+            'room_icon',
+            'room_archived',
             'duration_minutes',
             'priority',
             'rotate',
@@ -296,6 +325,8 @@ class TaskSerializer(serializers.ModelSerializer):
         # Die einfache Auswahl (täglich/wöchentlich/monatlich/jährlich) setzt genau eines
         # der beiden Intervallfelder; ein direkt gesetztes Intervall löscht das
         # andere, damit nie beide gelten.
+        self._resolve_room(attrs)
+
         if 'recurrence' in attrs:
             choice = attrs.pop('recurrence')
             attrs['recurrence_days'] = {'daily': 1, 'weekly': 7}.get(choice)
@@ -348,7 +379,7 @@ class TaskSerializer(serializers.ModelSerializer):
 # ---------------------------------------------------------------------------
 
 
-class FolderEntrySerializer(serializers.ModelSerializer):
+class FolderEntrySerializer(_RoomRefMixin, serializers.ModelSerializer):
     """Gerät oder Vertrag. Die Vertragsnummer ist sensibel und steht nur in
     der Detailantwort (und der Antwort auf das eigene Speichern) — nie in
     Listen."""
@@ -360,10 +391,19 @@ class FolderEntrySerializer(serializers.ModelSerializer):
     )
     effective_status = serializers.SerializerMethodField()
     cancellation_deadline = serializers.SerializerMethodField()
+    # Automatisch verlängerter Vertrag nach dem eingetragenen Ende: neue Laufzeit eintragen (services.term_outdated)
+    term_outdated = serializers.SerializerMethodField()
     monthly_equivalent = serializers.SerializerMethodField()
     deadlines = serializers.SerializerMethodField()
     # Fotos/PDF (31.10.2026): nur Metadaten; Inhalt über ordner/{id}/anhaenge/{anhang}/
     attachments = serializers.SerializerMethodField()
+    # Haushalt V2: Raum (nur Geräte) und Kategorie als Verweis; `room` und `category` bleiben als Spiegel.
+    room_id = _HouseholdField(HouseholdRoom, source='room_ref', required=False, allow_null=True)
+    room_name = serializers.CharField(source='room_ref.name', read_only=True, default=None)
+    room_icon = serializers.CharField(source='room_ref.icon', read_only=True, default=None)
+    room_archived = serializers.SerializerMethodField()
+    category_id = _HouseholdField(HomeCategory, source='category_ref', required=False, allow_null=True)
+    category_archived = serializers.SerializerMethodField()
 
     class Meta:
         model = FolderEntry
@@ -384,6 +424,7 @@ class FolderEntrySerializer(serializers.ModelSerializer):
             'notice_period_days',
             'notice_period_months',
             'cancellation_deadline',
+            'term_outdated',
             'auto_renewal',
             'contract_number',
             'reminder_lead_days',
@@ -397,13 +438,19 @@ class FolderEntrySerializer(serializers.ModelSerializer):
             'model',
             'serial_number',
             'room',
+            'room_id',
+            'room_name',
+            'room_icon',
+            'room_archived',
+            'category_id',
+            'category_archived',
             'deadlines',
             'attachments',
             'created_at',
             'updated_at',
         ]
         read_only_fields = [
-            'id', 'effective_status', 'cancellation_deadline', 'monthly_equivalent', 'deadlines', 'created_at', 'updated_at'
+            'id', 'effective_status', 'cancellation_deadline', 'term_outdated', 'monthly_equivalent', 'deadlines', 'created_at', 'updated_at'
         ]
 
     def _viewer(self):
@@ -453,6 +500,9 @@ class FolderEntrySerializer(serializers.ModelSerializer):
             for a in obj.attachments.all()
         ]
 
+    def get_category_archived(self, obj) -> bool:
+        return bool(obj.category_ref_id and obj.category_ref.is_archived)
+
     def get_effective_status(self, obj) -> str:
         if obj.kind == FolderEntry.Kind.CONTRACT:
             return services.contract_status(obj)
@@ -461,6 +511,9 @@ class FolderEntrySerializer(serializers.ModelSerializer):
     def get_cancellation_deadline(self, obj) -> str | None:
         day = services.cancellation_deadline(obj)
         return day.isoformat() if day else None
+
+    def get_term_outdated(self, obj) -> bool:
+        return services.term_outdated(obj)
 
     def get_monthly_equivalent(self, obj) -> str | None:
         value = services.monthly_equivalent(obj)
@@ -548,10 +601,23 @@ class FolderEntrySerializer(serializers.ModelSerializer):
             'model',
             'serial_number',
             'room',
+            'room_ref',
         )
         foreign = device_fields if kind == FolderEntry.Kind.CONTRACT else contract_fields
         for field in foreign:
             attrs.pop(field, None)
+
+        if kind == FolderEntry.Kind.DEVICE:
+            self._resolve_room(attrs)
+        if 'category_ref' in attrs or 'category' in attrs:
+            given = 'category_ref' in attrs
+            try:
+                attrs['category_ref'], attrs['category'] = stammdaten.resolve_category(
+                    _household(self), kind, category_id_given=given, category=attrs.get('category_ref'),
+                    text=attrs.get('category', ''), current=getattr(self.instance, 'category_ref', None),
+                )
+            except stammdaten.NotAssignable as error:
+                raise serializers.ValidationError({'category_id' if given else 'category': str(error)}) from None
 
         if 'status' in attrs:
             allowed = FolderEntry.CONTRACT_STATUSES if kind == FolderEntry.Kind.CONTRACT else FolderEntry.DEVICE_STATUSES

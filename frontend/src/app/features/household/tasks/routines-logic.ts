@@ -122,7 +122,7 @@ export function streakLabel(task: TaskDto): string {
 export function routineIconFor(task: TaskDto): IconName {
   const byTitle = routineIcon(task.title);
   if (byTitle !== 'household') return byTitle;
-  return room(task.room)?.icon ?? 'repeat';
+  return room(task)?.icon ?? 'repeat';
 }
 
 export type RoutineChip = 'alle' | 'daily' | 'weekly' | 'monthly' | 'pausiert' | 'heute' | 'geteilt';
