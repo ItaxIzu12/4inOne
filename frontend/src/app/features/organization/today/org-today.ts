@@ -66,6 +66,8 @@ export class OrgToday implements OnInit {
   readonly toggleTask = output<PersonalTask>();
   readonly openNote = output<PersonalNote>();
   readonly showAll = output<OverviewTarget>();
+  /** Planner Phase 08: Projekt/Ziel im Reiter öffnen. */
+  readonly openProject = output<number>();
   /** Formular der Seite öffnen, Titel schon eingetragen (Termin immer, Aufgabe/Notiz über „Mit Details anlegen“). */
   readonly compose = output<QuickCreateSubmit>();
   /** Etwas wurde direkt angelegt – die Seite lädt die Liste neu. */
@@ -281,12 +283,15 @@ export class OrgToday implements OnInit {
   protected openUpcoming(item: UpcomingItem): void {
     if (item.task) this.openTask.emit(item.task);
     else if (item.derived) this.openDerived.emit(item.derived);
+    else if (item.project) this.openProject.emit(item.project.id);
     else this.showAll.emit('projects');
   }
 
   // ---------- Schnell anlegen ----------
   private readonly quickCreate = viewChild(PlannerQuickCreate);
   protected readonly quickKinds: readonly QuickCreateKind[] = ['task', 'event', 'note', 'project', 'goal'];
+  /** Seit Phase 08 auch Projekt und Ziel mit Dialog („Mit Details anlegen“). */
+  protected readonly detailKinds: readonly QuickCreateKind[] = ['task', 'event', 'note', 'project', 'goal'];
   protected readonly quickBusy = signal(false);
   protected readonly quickError = signal('');
   /** Sichtbare Bestätigung mit Weg zum neuen Eintrag (Projekte stehen nicht immer unter den ersten drei). */

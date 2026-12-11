@@ -23,6 +23,9 @@ import {
   PlannerProject,
   ProjectKind,
   ProjectProgress,
+  ProjectChanges,
+  Milestone,
+  MilestoneInput,
   Repeat,
   SharedCalendar,
   NoteAttachment,
@@ -113,6 +116,9 @@ export class DemoOrganisationApi {
     // Kurz vor der Berlin-Reise fällig — in der Demo als Verknüpfungs-Vorschlag
     this.task(9, 'Bahn-Tickets ausdrucken', BERLIN - 2, 'MEDIUM', ''),
     { ...this.task(10, 'Umzugskartons besorgen', 4, 'MEDIUM', 'Umzug vorbereiten'), project_id: 1, estimated_minutes: 45, tag_ids: [2] },
+    { ...this.task(12, 'Belege 2025 einscannen', -6, 'MEDIUM', 'Steuererklärung 2025'), project_id: 3, status: 'DONE', completed_at: hoursAgo(120) },
+    { ...this.task(13, 'Elster-Zugang erneuern', 9, 'MEDIUM', 'Steuererklärung 2025'), project_id: 3 },
+    { ...this.task(14, 'Kartons beschriften', 6, 'LOW', 'Umzug vorbereiten'), project_id: 1 },
     { ...this.task(7, 'Handwerker anrufen', -1, 'MEDIUM', ''), status: 'DONE', completed_at: hoursAgo(18), tag_ids: [1] },
     { ...this.task(11, 'Alte Kontoauszüge abheften', -30, 'LOW', ''), status: 'ARCHIVED', archived_at: hoursAgo(240), completed_at: hoursAgo(300) },
   ];
@@ -147,13 +153,28 @@ export class DemoOrganisationApi {
     { id: 2, name: 'Zuhause', archived_at: null, version: 1 },
   ];
 
-  // Projekte & Ziele (Planner Phase 03): Fortschritt fest, wie ihn der Server zählen würde
+  // Projekte & Ziele (Planner Phase 08): Fortschritt wird wie im Server gezählt (Meilensteine, sonst Hauptaufgaben)
   private projectList: PlannerProject[] = [
-    this.project(1, 'PROJECT', 'Umzug vorbereiten', 'Kartons, Ummelden, Übergabe der alten Wohnung.', 'violet', dateOnly(20), { milestone_count: 5, milestones_done: 2, task_count: 8, tasks_done: 3, progress: 40 }),
-    this.project(2, 'GOAL', 'Halbmarathon laufen', 'Dreimal pro Woche trainieren, im Frühjahr starten.', 'green', dateOnly(90), { milestone_count: 4, milestones_done: 1, task_count: 0, tasks_done: 0, progress: 25 }),
-    this.project(3, 'PROJECT', 'Steuererklärung 2025', '', 'amber', dateOnly(-3), { milestone_count: 0, milestones_done: 0, task_count: 4, tasks_done: 3, progress: 75 }),
-    { ...this.project(4, 'GOAL', 'Spanisch A2', 'Pausiert bis nach dem Umzug.', 'blue', null, { milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null }), status: 'PAUSED' },
+    { ...this.seedProject(1, 'PROJECT', 'Umzug vorbereiten', 'Kartons, Ummelden, Übergabe der alten Wohnung.', 'violet', dateOnly(20)), start_date: dateOnly(-14) },
+    this.seedProject(2, 'GOAL', 'Halbmarathon laufen', 'Dreimal pro Woche trainieren, im Frühjahr starten.', 'green', dateOnly(90)),
+    this.seedProject(3, 'PROJECT', 'Steuererklärung 2025', '', 'amber', dateOnly(-3)),
+    { ...this.seedProject(4, 'GOAL', 'Spanisch A2', 'Pausiert bis nach dem Umzug.', 'blue', null), status: 'PAUSED' },
+    { ...this.seedProject(5, 'PROJECT', 'Fahrrad verkaufen', '', 'slate', null), archived_at: hoursAgo(200) },
   ];
+  private milestoneList: Milestone[] = [
+    this.milestone(1, 1, 'Wohnung gefunden', 0, null, true),
+    this.milestone(2, 1, 'Alte Wohnung gekündigt', 1, null, true),
+    this.milestone(3, 1, 'Umzugsfirma gebucht', 2, dateOnly(5)),
+    this.milestone(4, 1, 'Ummelden beim Bürgeramt', 3, dateOnly(24)),
+    this.milestone(5, 1, 'Übergabe der alten Wohnung', 4, dateOnly(30)),
+    this.milestone(6, 2, '10 km am Stück', 0, null, true),
+    this.milestone(7, 2, '15 km am Stück', 1, dateOnly(40)),
+    this.milestone(8, 2, 'Anmeldung zum Lauf', 2, dateOnly(50)),
+    this.milestone(9, 2, '21 km im Training', 3, dateOnly(80)),
+  ];
+  private milestone(id: number, project: number, title: string, position: number, due: string | null, done = false): Milestone {
+    return { id, project_id: project, title, due_date: due, done, done_at: done ? hoursAgo(100 - id) : null, position, version: 1 };
+  }
 
   // Tagesfokus (Planner Phase 04): heute zwei von drei Plätzen belegt – wie im Server höchstens drei je Tag
   private focusList: { id: number; day: string; taskId: number; position: number }[] = [
@@ -188,20 +209,141 @@ export class DemoOrganisationApi {
     return of(undefined);
   }
   createProject(data: ProjectInput): Observable<PlannerProject> {
+    const title = data.title.trim();
+    if (!title) return throwError(() => ({ status: 400, error: { title: ['Dieses Feld darf nicht leer sein.'] } }));
     const project: PlannerProject = {
-      ...this.project(this.nextId++, data.kind, data.title.trim(), data.description ?? '', data.color ?? 'violet', data.target_date ?? null,
-        { milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null }),
+      ...this.seedProject(this.nextId++, data.kind, title, data.description ?? '', data.color ?? 'violet', data.target_date ?? null),
+      position: Math.max(0, ...this.projectList.map((p) => p.position)) + 1,
       created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     };
     this.projectList = [...this.projectList, project];
-    return of({ ...project });
+    return of(this.projectOut(project));
   }
-
-  private project(id: number, kind: ProjectKind, title: string, description: string, color: CalendarColor, target: string | null, progress: ProjectProgress): PlannerProject {
+  project(id: number): Observable<PlannerProject> {
+    const found = this.projectList.find((p) => p.id === id);
+    return found ? of(this.projectOut(found)) : throwError(() => ({ status: 404 }));
+  }
+  private seedProject(id: number, kind: ProjectKind, title: string, description: string, color: CalendarColor, target: string | null): PlannerProject {
     return {
       id, kind, title, description, status: 'ACTIVE', start_date: null, target_date: target, completed_at: null, color,
-      position: id, archived_at: null, progress, version: 1, created_at: hoursAgo(300 - id), updated_at: hoursAgo(id * 5),
+      position: id, archived_at: null, progress: { milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null },
+      next_milestone: null, version: 1, created_at: hoursAgo(300 - id), updated_at: hoursAgo(id * 5),
     };
+  }
+  /** Fortschritt und nächster Schritt wie services.project_progress im Server – gezählt, nie gespeichert. */
+  private projectOut(p: PlannerProject): PlannerProject {
+    const milestones = this.milestoneList.filter((m) => m.project_id === p.id).sort((a, b) => a.position - b.position || a.id - b.id);
+    const tasks = this.taskList.filter((t) => t.project_id === p.id && !t.parent_id && !t.archived_at);
+    const milestonesDone = milestones.filter((m) => m.done).length;
+    const tasksDone = tasks.filter((t) => t.status === 'DONE').length;
+    const [total, done] = milestones.length ? [milestones.length, milestonesDone] : [tasks.length, tasksDone];
+    const next = milestones.find((m) => !m.done);
+    return {
+      ...p,
+      progress: { milestone_count: milestones.length, milestones_done: milestonesDone, task_count: tasks.length, tasks_done: tasksDone, progress: total ? Math.round((done * 100) / total) : null },
+      next_milestone: next ? { id: next.id, title: next.title, due_date: next.due_date } : null,
+    };
+  }
+  archivedProjects(): Observable<PlannerProject[]> {
+    return of(this.projectList.filter((p) => p.archived_at).map((p) => this.projectOut(p)));
+  }
+  updateProject(id: number, data: ProjectChanges): Observable<PlannerProject> {
+    const index = this.projectList.findIndex((p) => p.id === id);
+    if (index < 0) return throwError(() => ({ status: 404 }));
+    const current = this.projectList[index];
+    if (current.archived_at) return throwError(() => ({ status: 400, error: { detail: 'Archivierte Projekte lassen sich nur wiederherstellen, nicht bearbeiten.' } }));
+    if (data.version !== undefined && data.version !== current.version) return throwError(() => ({ status: 409, error: { detail: 'Inzwischen woanders geändert.', current_version: current.version } }));
+    const { version: _v, ...changes } = data;
+    if ('title' in changes && !changes.title?.trim()) return throwError(() => ({ status: 400, error: { title: ['Dieses Feld darf nicht leer sein.'] } }));
+    const next = { ...current, ...changes, version: current.version + 1, updated_at: new Date().toISOString() };
+    if (next.start_date && next.target_date && next.target_date < next.start_date) return throwError(() => ({ status: 400, error: { target_date: ['Das Zieldatum liegt vor dem Start.'] } }));
+    if (changes.status && changes.status !== current.status) {
+      const allowed: Record<string, string[]> = { ACTIVE: ['PAUSED', 'COMPLETED', 'CANCELLED'], PAUSED: ['ACTIVE', 'COMPLETED', 'CANCELLED'], COMPLETED: ['ACTIVE'], CANCELLED: ['ACTIVE'] };
+      if (!allowed[current.status].includes(changes.status)) return throwError(() => ({ status: 400, error: { status: ['Dieser Statuswechsel geht nicht direkt.'] } }));
+      next.completed_at = changes.status === 'COMPLETED' ? new Date().toISOString() : null;
+    }
+    this.projectList = this.projectList.map((p) => (p.id === id ? next : p));
+    this.syncTaskProjectTitles(id, next.title);
+    return of(this.projectOut(next));
+  }
+  private syncTaskProjectTitles(id: number, title: string) {
+    this.taskList = this.taskList.map((t) => (t.project_id === id ? { ...t, project: title.slice(0, 60) } : t));
+  }
+  archiveProject(id: number): Observable<PlannerProject> {
+    return this.setProjectArchive(id, new Date().toISOString());
+  }
+  restoreProject(id: number): Observable<PlannerProject> {
+    return this.setProjectArchive(id, null);
+  }
+  private setProjectArchive(id: number, at: string | null): Observable<PlannerProject> {
+    const found = this.projectList.find((p) => p.id === id);
+    if (!found) return throwError(() => ({ status: 404 }));
+    const next = { ...found, archived_at: at, version: found.version + 1 };
+    this.projectList = this.projectList.map((p) => (p.id === id ? next : p));
+    return of(this.projectOut(next));
+  }
+  deleteProject(id: number): Observable<void> {
+    // wie im Server: Meilensteine gehen mit, Aufgaben und Notizen bleiben ohne Projekt
+    this.projectList = this.projectList.filter((p) => p.id !== id);
+    this.milestoneList = this.milestoneList.filter((m) => m.project_id !== id);
+    this.taskList = this.taskList.map((t) => (t.project_id === id ? { ...t, project_id: null, project: '' } : t));
+    this.noteList = this.noteList.map((n) => (n.project_id === id ? { ...n, project_id: null } : n));
+    return of(undefined);
+  }
+  milestones(projectId: number): Observable<Milestone[]> {
+    return of(this.milestoneList.filter((m) => m.project_id === projectId).sort((a, b) => a.position - b.position || a.id - b.id).map((m) => ({ ...m })));
+  }
+  private archivedProjectError(projectId: number) {
+    return this.projectList.find((p) => p.id === projectId)?.archived_at
+      ? throwError(() => ({ status: 400, error: { project_id: ['Das Projekt ist archiviert. Stell es zuerst wieder her.'] } }))
+      : null;
+  }
+  saveMilestone(data: MilestoneInput, id?: number): Observable<Milestone> {
+    if (id) {
+      const current = this.milestoneList.find((m) => m.id === id);
+      if (!current) return throwError(() => ({ status: 404 }));
+      const blocked = this.archivedProjectError(current.project_id);
+      if (blocked) return blocked;
+      if (data.version !== undefined && data.version !== current.version) return throwError(() => ({ status: 409, error: { detail: 'Inzwischen woanders geändert.', current_version: current.version } }));
+      if ('title' in data && !data.title?.trim()) return throwError(() => ({ status: 400, error: { title: ['Dieses Feld darf nicht leer sein.'] } }));
+      const { version: _v, ...changes } = data;
+      const next: Milestone = { ...current, ...changes, version: current.version + 1 };
+      if ('done' in data) next.done_at = data.done ? current.done_at ?? new Date().toISOString() : null;
+      this.milestoneList = this.milestoneList.map((m) => (m.id === id ? next : m));
+      return of({ ...next });
+    }
+    const projectId = data.project_id ?? 0;
+    if (!this.projectList.some((p) => p.id === projectId)) return throwError(() => ({ status: 400, error: { project_id: ['Nicht gefunden.'] } }));
+    const blocked = this.archivedProjectError(projectId);
+    if (blocked) return blocked;
+    if (!data.title?.trim()) return throwError(() => ({ status: 400, error: { title: ['Dieses Feld darf nicht leer sein.'] } }));
+    const siblings = this.milestoneList.filter((m) => m.project_id === projectId);
+    const created: Milestone = {
+      id: this.nextId++, project_id: projectId, title: data.title.trim(), due_date: data.due_date ?? null, done: !!data.done,
+      done_at: data.done ? new Date().toISOString() : null, position: data.position ?? Math.max(-1, ...siblings.map((m) => m.position)) + 1, version: 1,
+    };
+    this.milestoneList.push(created);
+    return of({ ...created });
+  }
+  deleteMilestone(id: number): Observable<void> {
+    const current = this.milestoneList.find((m) => m.id === id);
+    if (current) {
+      const blocked = this.archivedProjectError(current.project_id);
+      if (blocked) return blocked as Observable<never>;
+    }
+    this.milestoneList = this.milestoneList.filter((m) => m.id !== id);
+    return of(undefined);
+  }
+  reorderMilestones(projectId: number, ids: number[]): Observable<Milestone[]> {
+    const blocked = this.archivedProjectError(projectId);
+    if (blocked) return blocked as Observable<never>;
+    const own = this.milestoneList.filter((m) => m.project_id === projectId);
+    if (ids.length !== own.length || own.some((m) => !ids.includes(m.id))) return throwError(() => ({ status: 400, error: { ids: ['Die Liste muss genau die Meilensteine dieses Projekts enthalten.'] } }));
+    this.milestoneList = this.milestoneList.map((m) => {
+      const position = ids.indexOf(m.id);
+      return position < 0 || m.position === position ? m : { ...m, position, version: m.version + 1 };
+    });
+    return this.milestones(projectId);
   }
 
   private seedEvent(
@@ -261,7 +403,7 @@ export class DemoOrganisationApi {
     return of(this.taskList.filter((t) => !t.archived_at).map((t) => this.decorate(t)));
   }
   projects(): Observable<PlannerProject[]> {
-    return of(this.projectList.map((p) => ({ ...p, progress: { ...p.progress } })));
+    return of(this.projectList.filter((p) => !p.archived_at).map((p) => this.projectOut(p)));
   }
   notes(): Observable<PersonalNote[]> {
     return of([...this.noteList].filter((n) => !n.archived_at).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at)));

@@ -80,8 +80,8 @@ Kalender und Freigaben).
 | `task-lists/` | CRUD + `archive`/`restore` | `open_task_count`; `?search= &ordering= &archived=` |
 | `tags/` | CRUD | `?search= &ordering=` |
 | `note-folders/` | CRUD + `archive`/`restore` | `note_count`; `?search= &ordering= &archived=` |
-| `projects/` | CRUD + `archive`/`restore` | `progress`; `?kind= &status= &archived= &search= &ordering= &page=` |
-| `milestones/` | CRUD | `?project=`; `done` (schreiben) setzt `done_at` |
+| `projects/` | CRUD + `archive`/`restore` | `progress`; Phase 08: `next_milestone`, archivierte nur lesbar. `?kind= &status= &archived= &search= &ordering= &page=` |
+| `milestones/` | CRUD + `reorder` (Phase 08) | `?project=`; `done` (schreiben) setzt `done_at`; `POST reorder/ {project_id, ids}`; im archivierten Projekt gesperrt |
 | `reminders/` | CRUD | `?event= &task=`; `due_at` (nächster Zeitpunkt, UTC) |
 
 Versionsprüfung: `PATCH/PUT` mit `"version": n` sowie `archive`, `restore` und `split` mit `version` im Body.

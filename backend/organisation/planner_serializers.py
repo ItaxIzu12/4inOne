@@ -134,6 +134,10 @@ class MilestoneSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if self.instance is not None and 'project' in attrs and attrs['project'] != self.instance.project:
             raise serializers.ValidationError({'project_id': 'Ein Meilenstein bleibt bei seinem Projekt.'})
+        project = attrs.get('project') or getattr(self.instance, 'project', None)
+        if project is not None and project.archived_at is not None:
+            # Planner Phase 08: archivierte Projekte sind nur lesbar (docs/planner/08-projects.md › Archiv)
+            raise serializers.ValidationError({'project_id': 'Das Projekt ist archiviert. Stell es zuerst wieder her.'})
         if 'done' in attrs:
             done = attrs.pop('done')
             current = self.instance.done_at if self.instance else None
@@ -148,22 +152,30 @@ class MilestoneSerializer(serializers.ModelSerializer):
 
 class ProjectSerializer(serializers.ModelSerializer):
     progress = serializers.SerializerMethodField()
+    next_milestone = serializers.SerializerMethodField()
 
     class Meta:
         model = PersonalProject
         fields = [
             'id', 'kind', 'title', 'description', 'status', 'start_date', 'target_date', 'completed_at', 'color',
-            'position', 'archived_at', 'progress', 'version', 'created_at', 'updated_at',
+            'position', 'archived_at', 'progress', 'next_milestone', 'version', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'completed_at', 'archived_at', 'version', 'created_at', 'updated_at']
 
     def get_progress(self, obj) -> dict:
         return services.project_progress(obj)
 
+    def get_next_milestone(self, obj) -> dict | None:
+        """Planner Phase 08: erster offener Meilenstein in der gespeicherten Reihenfolge („Nächster Schritt“)."""
+        step = next((m for m in obj.milestones.all() if m.done_at is None), None)
+        return {'id': step.id, 'title': step.title, 'due_date': step.due_date} if step else None
+
     def validate_title(self, value):
         return _clean(value)
 
     def validate(self, attrs):
+        if self.instance is not None and self.instance.archived_at is not None:
+            raise serializers.ValidationError({'detail': 'Archivierte Projekte lassen sich nur wiederherstellen, nicht bearbeiten.'})
         start = attrs.get('start_date', getattr(self.instance, 'start_date', None))
         target = attrs.get('target_date', getattr(self.instance, 'target_date', None))
         if start and target and target < start:

@@ -24,7 +24,7 @@
 
 <!-- Schnell anlegen: Termin, Aufgabe, Notiz, Projekt, Ziel – dieselben Services wie in den Reitern -->
 <section class="ov-quick" aria-label="Schnell anlegen">
-  <app-planner-quick-create [kinds]="quickKinds" [busy]="quickBusy()" [error]="quickError()" idPrefix="ov-quick-"
+  <app-planner-quick-create [kinds]="quickKinds" [detailKinds]="detailKinds" [busy]="quickBusy()" [error]="quickError()" idPrefix="ov-quick-"
     (created)="quick($event)" (details)="details($event)" />
   @if (quickDone(); as d) {
     <p class="ov-quick__done">
@@ -301,7 +301,7 @@
           @for (p of active(); track p.id) {
             @let pr = projectProgress(p);
             <li>
-              <button type="button" class="proj__item" (click)="showAll.emit('projects')">
+              <button type="button" class="proj__item" (click)="openProject.emit(p.id)">
                 <span class="proj__top">
                   <app-icon [name]="p.kind === 'GOAL' ? 'flag' : 'folder'" aria-hidden="true" />
                   <b>{{ p.title }}</b>

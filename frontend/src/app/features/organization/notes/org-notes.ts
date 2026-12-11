@@ -21,6 +21,8 @@ export interface NoteRequest {
   kind: 'open' | 'new';
   id?: number;
   title?: string;
+  /** Planner Phase 08: neue Notiz gehört gleich zu diesem Projekt/Ziel („Notiz zum Projekt“). */
+  project_id?: number;
   stamp: number;
 }
 /** Meldung an die Hülle, damit Übersicht und Suche dieselben Notizen sehen. */
@@ -214,7 +216,7 @@ export class OrgNotes {
       const r = this.request();
       if (!r) return;
       untracked(() => {
-        if (r.kind === 'new') this.startNew(r.title ?? '');
+        if (r.kind === 'new') this.startNew(r.title ?? '', r.project_id ?? null);
         else if (r.id) {
           const note = this.notes().find((n) => n.id === r.id);
           if (note) this.open(note);
@@ -375,7 +377,7 @@ export class OrgNotes {
   protected newNote(): void {
     this.leave(() => this.startNew(''));
   }
-  private startNew(title: string): void {
+  private startNew(title: string, projectId: number | null = null): void {
     this.prune();
     const saver = this.makeSaver();
     saver.reset(null, { title: '', body: '' });
@@ -392,6 +394,7 @@ export class OrgNotes {
     if (v === 'archive') this.setView('all');
     // neue Notiz übernimmt Ordner und Schlagwort der aktuellen Ansicht
     if (folder || tag || v === 'favorites') saver.setMeta({ ...(folder ? { folder_id: folder } : {}), ...(tag ? { tag_ids: [tag] } : {}), ...(v === 'favorites' ? { pinned: true } : {}) });
+    if (projectId) saver.setMeta({ project_id: projectId });
     if (title) saver.edit({ title, body: '' });
     setTimeout(() => (title ? this.editorRef()?.focus() : document.getElementById('note-title-input')?.focus()));
   }

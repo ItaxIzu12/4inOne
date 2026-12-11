@@ -46,10 +46,8 @@ import { PlannerTaskRow } from '../shared/ui/planner-task-row';
 const SORT_KEY = '4io-org-aufgaben-sortierung';
 const SCOPE_KEY = '4io-org-aufgaben-ansicht';
 
-export interface TasksChanged {
-  tasks: PersonalTask[];
-  deleted: number[];
-}
+import type { TasksChanged } from '../shared/task-logic';
+export type { TasksChanged };
 
 /**
  * Aufgaben (Planner Phase 06, docs/planner/06-tasks.md): links die Ansichten Inbox · Heute · Anstehend · Überfällig ·

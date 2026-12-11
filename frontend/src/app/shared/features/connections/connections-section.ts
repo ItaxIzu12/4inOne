@@ -50,8 +50,8 @@ export function linkFor(object: ConnectedObject): { path: string[]; query: Recor
     case 'PAYMENT_RULE':
       return { path: ['/finanzen'], query: { tab: 'transactions', art: 'recurring' } };
     case 'PROJECT':
-      // Planner Phase 02: Projekte haben noch keine eigene Ansicht – bis dahin der Bereich selbst.
-      return { path: ['/organisation'], query: {} };
+      // Planner Phase 08: öffnet das Projekt/Ziel im Reiter Projekte & Ziele
+      return { path: ['/organisation'], query: { kind: 'project', id: object.id } };
     case 'TRIP':
       return { path: ['/reisen'], query: { trip: object.id } };
     case 'DEVICE':

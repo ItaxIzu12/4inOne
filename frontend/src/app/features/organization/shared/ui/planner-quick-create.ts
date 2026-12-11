@@ -112,7 +112,7 @@ export class PlannerQuickCreate {
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   readonly kinds = input<readonly QuickCreateKind[]>(['task', 'event', 'note']);
   readonly kind = model<QuickCreateKind>('task');
-  /** Arten mit Detail-Dialog (Knopf „Mit Details anlegen“); für Projekt und Ziel gibt es ihn erst mit Phase 09. */
+  /** Arten mit Detail-Dialog (Knopf „Mit Details anlegen“); die Übersicht nennt seit Phase 08 alle fünf. */
   readonly detailKinds = input<readonly QuickCreateKind[]>(['task', 'event', 'note']);
   readonly busy = input(false);
   readonly error = input('');

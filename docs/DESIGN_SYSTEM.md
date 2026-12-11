@@ -2269,3 +2269,25 @@ Ausführlich in `docs/planner/07-notes.md`. Organisation › Notizen:
 - **Neue Symbole** im bestehenden `app-icon` (gleiche Strichsprache, 24er-Raster): `bold`, `italic`, `heading`,
   `list-ordered`, `list-checks`, `undo`, `redo`. Kein neues Token, keine zweite Symbolbibliothek.
 
+## Planner Phase 08: Projekte & Ziele (11.12.2026)
+
+Ausführlich in `docs/planner/08-projects.md`. Organisation › Projekte & Ziele:
+
+- **Aufbau**: Navigation 200 px (dieselbe `.tnav`, `features/organization/shared/planner-nav.scss`) | Karten
+  (`app-planner-project-card`, jetzt anklickbar, mit „Nächster Schritt“) oder Detail an derselben Stelle. Unter 1200 px
+  Navigation als Chip-Zeile, im Detail ausgeblendet.
+- **Detail**: eine Fläche `--surface-card` mit 1 px `--border-subtle`, `--radius-lg`, Projektfarbe als 3-px-Leiste oben.
+  Leiste oben: „‹ Projekte & Ziele“, Status-Text, Hauptaktion (gefüllt, `--organization-fill`/`--organization-on`),
+  Menü. Kopf: Art + `app-status-label` + Frist in Worten (überfällig `--error`, halbfett), Titel ohne Rahmen
+  (`--fs-section`, Fokuslinie in Organisationsfarbe), Fortschrittsbalken (max. 520 px).
+- **Spalten**: links Beschreibung (Fläche `--surface-sunken` ohne Rand), Meilensteine, Aufgaben; rechts 240–300 px
+  Karten auf `--surface-page` (Eckdaten, Notizen, Verknüpfungen). Unter 1000 px eine Spalte.
+- **Meilensteine**: Zeilen 48 px, runder Haken 20 px in 44-px-Fläche, erledigt gefüllt + durchgestrichen
+  (`--text-muted`); Fälligkeit `--fs-caption`, überfällig `--error`. Menü je Zeile (Bearbeiten, Nach oben/unten, Löschen).
+- **Hinzufügen-Zeile**: gestrichelter 1-px-Rand `--border-subtle`, „+“ und Platzhalter; beim Fokus durchgezogen in
+  Organisationsfarbe; „Hinzufügen“ erscheint erst mit Text.
+- **Farbwahl**: Punkte 20 px (Dialog 22 px) in 40/44-px-Fläche, gewählt mit doppeltem Ring (`--surface-card` + Farbe).
+- **Anlegen-Dialog** (`app-modal-form`): Art als zwei Optionen mit Symbol und Untertitel (gewählt: Rand + Fläche
+  `--planner-row-selected`), Titel als Pflichtfeld mit Meldung am Feld, Beschreibung, Zieldatum, Farbe.
+- Kein neues Token, keine neuen Symbole, keine neue Bibliothek.
+

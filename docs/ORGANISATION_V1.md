@@ -24,8 +24,7 @@ Fünf Reiter (Planner Phase 03, 09.12.2026; vorher vier, V1 hatte drei): **Über
 Planner Phase 04 die Tageszentrale mit Agenda, Tagesfokus, Aufgaben, Demnächst, Notizen, Projekten und Schnell
 anlegen – `docs/planner/04-overview.md`; Standard) · **Kalender** (Tag · Woche · Monat · Agenda; seit Planner Phase 05 mit Zeitraster, Filtern,
 Serienbearbeitung, eigenen Regeln, Zeitzonen, Push-Erinnerungen und ICS-Export – `docs/planner/05-calendar.md`) · **Aufgaben** (seit Planner Phase 06 Inbox · Heute · Anstehend · Überfällig · Alle · Erledigt · Archiv und eigene Listen, Schnellerfassung, Mehrfachauswahl mit Rückgängig, Unteraufgaben, Zeitblöcke im Kalender – `docs/planner/06-tasks.md`) ·
-**Notizen** (seit Planner Phase 07 eigener Editor mit Überschriften, Listen, Checklisten und Links, Autosave mit Konfliktschutz, Ordner, Schlagwörter, Favoriten, Archiv, Export als Markdown/Text und Verknüpfungen – `docs/planner/07-notes.md`) · **Projekte & Ziele** (Liste aus `GET /organisation/projects/`
-mit Fortschritt, Filter Alle/Projekte/Ziele und Suche; Anlegen und Detail folgen, daher noch ohne Hauptknopf).
+**Notizen** (seit Planner Phase 07 eigener Editor mit Überschriften, Listen, Checklisten und Links, Autosave mit Konfliktschutz, Ordner, Schlagwörter, Favoriten, Archiv, Export als Markdown/Text und Verknüpfungen – `docs/planner/07-notes.md`) · **Projekte & Ziele** (seit Planner Phase 08 Ansichten Aktiv · Alle · Projekte · Ziele · Abgeschlossen · Archiv, Detail mit Meilensteinen, Aufgaben, Notizen und Verknüpfungen, Anlegen, Status, Archiv – `docs/planner/08-projects.md`)..
 `?tab=today|calendar|tasks|notes|projects`; ein unbekannter Wert führt zur Übersicht. Bausteine:
 `docs/planner/03-design-system.md`.
 

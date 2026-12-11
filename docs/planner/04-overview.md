@@ -37,8 +37,8 @@ für den neuen Tag, und die Seite lädt die Termine des neuen Tages (`dayChanged
 - **Projekt / Ziel:** sofort gespeichert, nur mit Titel (Zieldatum und Meilensteine später im Reiter Projekte & Ziele).
 - **Termin:** öffnet das bestehende Termin-Formular, Titel eingetragen, heute zur nächsten vollen Stunde, weil ein
   Termin Tag und Uhrzeit braucht.
-- **„Mit Details anlegen“ (⋯):** öffnet für Aufgabe, Termin und Notiz das bestehende Formular mit dem Titel. Für
-  Projekt und Ziel gibt es den Dialog erst mit Phase 09, darum dort kein ⋯ (`detailKinds`).
+- **„Mit Details anlegen“ (⋯):** öffnet für Aufgabe, Termin und Notiz das bestehende Formular mit dem Titel; seit
+  Phase 08 auch für Projekt und Ziel (Dialog im Reiter Projekte & Ziele, `08-projects.md`).
 - Keine Texterkennung von Datum oder Uhrzeit (wäre eine Parser-/KI-Funktion, nicht freigegeben).
 
 ## 2. Informationshierarchie
@@ -123,14 +123,13 @@ Neues Konto mit Startleitfaden: der Kopf entfällt wie bisher (`intro`). Alles a
 
 ## 6. Offene Abhängigkeiten (im finalen Audit erneut prüfen)
 
-1. **Projekte & Ziele (Phase 09):** „Mit Details anlegen“ für Projekt/Ziel, Klick auf ein Projekt öffnet bisher nur
-   den Reiter (keine Detailansicht), Meilenstein-Fristen fehlen unter „Demnächst“ (es gibt keine Meilenstein-Liste im
-   Frontend; nur Zieldaten der Projekte).
+1. **Projekte & Ziele (Phase 08 erledigt, `08-projects.md`):** „Mit Details anlegen“ und Klick ins Detail gibt es.
+   Offen: Meilenstein-Fristen unter „Demnächst“ (nur Zieldaten der Projekte).
 2. **Aufgaben (Phase 06 erledigt, `06-tasks.md`):** Die Tagesagenda zeigt jetzt Zeitblöcke. Unteraufgaben, Listen und
    Schlagwörter erscheinen in der Übersicht weiterhin nicht; „Wichtig, ohne Datum“ nutzt nur Priorität und Status.
 3. **Kalender (Phase 05/06):** Erinnerungen (`Reminder`) werden noch nicht versendet, darum keine Erinnerungsmarke in
    der Agenda; Serien-Ausnahmen zeigt die Agenda so, wie `events/?start&end` sie liefert.
-4. **Notizen (Phase 08):** Ordner und Schlagwörter fehlen in „Zuletzt bearbeitet“; archivierte Notizen liefert die
+4. **Notizen (Phase 07 erledigt, `07-notes.md`):** Ordner und Schlagwörter fehlen in „Zuletzt bearbeitet“; archivierte Notizen liefert die
    Liste derzeit nicht mit, also erscheinen sie auch nicht.
 5. **Fokus umsortieren:** nur über Herausnehmen und neu Wählen. Ziehen zum Umsortieren wäre eine eigene Freigabe.
 6. **Kopfkarte:** Fläche weiter `--organization-fill`. `03-design-system.md` sieht Deep Iris für die Kopfkarte der

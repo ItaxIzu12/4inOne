@@ -53,6 +53,7 @@
           (openTask)="open('task', $event)"
           (toggleTask)="toggle($event)"
           (openNote)="openNote($event)"
+          (openProject)="openProject($event)"
           (showAll)="overviewShow($event)"
           (compose)="overviewCompose($event)"
           (changed)="overviewChanged($event)"
@@ -111,7 +112,9 @@
         }
       }
       @case ('projects') {
-        <app-org-projects />
+        <app-org-projects [tasks]="tasks()" [notes]="notes()" [busy]="saving()" [request]="projectRequest()"
+          (openTask)="open('task', $event)" (toggleTask)="toggle($event)" (tasksChanged)="tasksChanged($event)"
+          (openNote)="openNote($event)" (newNote)="newProjectNote($event)" (feedback)="showFeedback($event)" (detailOpen)="projectDetailOpen.set($event)" />
       }
     }
     </div>

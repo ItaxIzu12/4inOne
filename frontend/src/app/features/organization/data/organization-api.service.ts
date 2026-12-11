@@ -284,10 +284,26 @@ export interface PlannerProject {
   position: number;
   archived_at: string | null;
   progress: ProjectProgress;
+  /** Planner Phase 08: erster offener Meilenstein in der gespeicherten Reihenfolge, sonst null. */
+  next_milestone?: { id: number; title: string; due_date: string | null } | null;
   version: number;
   created_at: string;
   updated_at: string;
 }
+/** Meilenstein eines Projekts oder Ziels (Planner Phase 08). `done` beim Schreiben, `done_at` vom Server. */
+export interface Milestone {
+  id: number;
+  project_id: number;
+  title: string;
+  due_date: string | null;
+  done: boolean;
+  done_at: string | null;
+  position: number;
+  version: number;
+}
+export type MilestoneInput = Partial<Pick<Milestone, 'project_id' | 'title' | 'due_date' | 'done' | 'position' | 'version'>>;
+/** Bearbeiten im Projekt-Detail (Planner Phase 08); `version` schützt vor Überschreiben. */
+export type ProjectChanges = Partial<Pick<PlannerProject, 'kind' | 'title' | 'description' | 'status' | 'start_date' | 'target_date' | 'color' | 'position' | 'version'>>;
 /** Tagesfokus (Planner Phase 04): höchstens drei Aufgaben je Tag – nur ein Verweis, Status kommt aus der Aufgabe. */
 export interface DailyFocusEntry {
   id: number;
@@ -386,6 +402,37 @@ export class OrganisationApi {
   }
   createProject(data: ProjectInput) {
     return this.http.post<PlannerProject>(`${this.base}/projects/`, data);
+  }
+  // ---- Projekte & Ziele (Planner Phase 08) ----
+  project(id: number) {
+    return this.http.get<PlannerProject>(`${this.base}/projects/${id}/`);
+  }
+  archivedProjects() {
+    return this.http.get<PlannerProject[]>(`${this.base}/projects/`, { params: { archived: '1' } });
+  }
+  updateProject(id: number, data: ProjectChanges) {
+    return this.http.patch<PlannerProject>(`${this.base}/projects/${id}/`, data);
+  }
+  archiveProject(id: number) {
+    return this.http.post<PlannerProject>(`${this.base}/projects/${id}/archive/`, {});
+  }
+  restoreProject(id: number) {
+    return this.http.post<PlannerProject>(`${this.base}/projects/${id}/restore/`, {});
+  }
+  deleteProject(id: number) {
+    return this.http.delete<void>(`${this.base}/projects/${id}/`);
+  }
+  milestones(projectId: number) {
+    return this.http.get<Milestone[]>(`${this.base}/milestones/`, { params: { project: projectId } });
+  }
+  saveMilestone(data: MilestoneInput, id?: number) {
+    return id ? this.http.patch<Milestone>(`${this.base}/milestones/${id}/`, data) : this.http.post<Milestone>(`${this.base}/milestones/`, data);
+  }
+  deleteMilestone(id: number) {
+    return this.http.delete<void>(`${this.base}/milestones/${id}/`);
+  }
+  reorderMilestones(projectId: number, ids: number[]) {
+    return this.http.post<Milestone[]>(`${this.base}/milestones/reorder/`, { project_id: projectId, ids });
   }
   today() {
     return this.http.get<TodayData>(`${this.base}/today/`, {

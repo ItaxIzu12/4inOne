@@ -9,7 +9,9 @@ from datetime import date, datetime, time
 from django.db import transaction
 from django.db.models import Prefetch
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.response import Response
 
 from . import calendars, services
 from .api_common import SEARCH_FILTERS, ArchiveMixin, OptionalPagination, VersionedMixin
@@ -98,6 +100,37 @@ class MilestoneViewSet(VersionedMixin, OwnedViewSet):
 
     def perform_create(self, serializer):
         serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.project.archived_at is not None:
+            raise ValidationError({'project_id': 'Das Projekt ist archiviert. Stell es zuerst wieder her.'})
+        instance.delete()
+
+    @action(detail=False, methods=['post'])
+    def reorder(self, request):
+        """Planner Phase 08: neue Reihenfolge der Meilensteine eines Projekts in einem Schritt.
+        Körper `{project_id, ids: [...]}`; die Liste muss genau die Meilensteine des Projekts enthalten."""
+        project_id = _int(request.data.get('project_id'), 'project_id')
+        project = PersonalProject.objects.filter(owner=request.user, pk=project_id).first()
+        if project is None:
+            raise NotFound()
+        if project.archived_at is not None:
+            raise ValidationError({'project_id': 'Das Projekt ist archiviert. Stell es zuerst wieder her.'})
+        ids = request.data.get('ids')
+        if not isinstance(ids, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+            raise ValidationError({'ids': 'Bitte eine Liste von Meilenstein-Ids.'})
+        milestones = {m.id: m for m in project.milestones.all()}
+        if len(ids) != len(set(ids)) or set(ids) != set(milestones):
+            raise ValidationError({'ids': 'Die Liste muss genau die Meilensteine dieses Projekts enthalten.'})
+        with transaction.atomic():
+            for position, pk in enumerate(ids):
+                m = milestones[pk]
+                if m.position != position:
+                    m.position = position
+                    m.version += 1
+                    m.save(update_fields=['position', 'version', 'updated_at'])
+        ordered = Milestone.objects.filter(project=project).order_by('position', 'due_date', 'id')
+        return Response(self.get_serializer(ordered, many=True).data)
 
 
 class ReminderViewSet(OwnedViewSet):

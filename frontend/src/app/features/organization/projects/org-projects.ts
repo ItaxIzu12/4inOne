@@ -1,97 +1,115 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { StateBlock } from '../../../shared/ui/data/state-block';
-import { SegmentOption } from '../../../shared/ui/data/segmented';
-import { OrganisationApi, PlannerProject } from '../data/organization-api.service';
-import { PlannerFilterBar } from '../shared/ui/planner-filter-bar';
-import { PlannerProjectCard } from '../shared/ui/planner-project-card';
+import { SearchField } from '../../../shared/ui/data/search-field';
+import { AppDatePicker } from '../../../shared/ui/form/date-picker';
+import { ModalForm } from '../../../shared/ui/form/modal-form';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
+import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
+import { CALENDAR_COLORS } from '../shared/planner-colors';
+import { CalendarColor, OrganisationApi, PersonalNote, PersonalTask, PlannerProject, ProjectKind } from '../data/organization-api.service';
 import { localDay } from '../shared/organization-logic';
-import { MONTH_ABBR, parse } from '../../../shared/ui/form/date-utils';
+import { PROJECT_VIEWS, ProjectView, filterProjects, isLate, progressOf, serverMessage, targetText, viewCounts } from '../shared/project-logic';
+import { PlannerProjectCard } from '../shared/ui/planner-project-card';
+import type { TasksChanged } from '../shared/task-logic';
+import { OrgProjectDetail, ProjectChange } from './org-project-detail';
 
-type ProjectView = 'all' | 'PROJECT' | 'GOAL';
+export { filterProjects, targetText } from '../shared/project-logic';
 
-const VIEWS: SegmentOption<ProjectView>[] = [
-  { value: 'all', label: 'Alle' },
-  { value: 'PROJECT', label: 'Projekte' },
-  { value: 'GOAL', label: 'Ziele' },
-];
-
-/** „12. Dez. 2026“ */
-export function targetText(iso: string | null): string {
-  const p = iso ? parse(iso) : null;
-  return p ? `${p.day}. ${MONTH_ABBR[p.month0]} ${p.year}` : '';
+/** Auftrag der Hülle: Projekt öffnen (Übersicht, Verknüpfung, Deep-Link) oder neu anlegen (Kopfknopf, Übersicht). */
+export interface ProjectRequest {
+  kind: 'open' | 'new';
+  id?: number;
+  projectKind?: ProjectKind;
+  title?: string;
+  stamp: number;
 }
 
-/** Sucht in Titel und Beschreibung, filtert nach Art; Abgeschlossene/Abgebrochene stehen hinten. */
-export function filterProjects(list: readonly PlannerProject[], view: ProjectView, query: string): PlannerProject[] {
-  const q = query.trim().toLocaleLowerCase('de');
-  const rank = (p: PlannerProject) => (p.status === 'ACTIVE' ? 0 : p.status === 'PAUSED' ? 1 : 2);
-  return list
-    .filter((p) => view === 'all' || p.kind === view)
-    .filter((p) => !q || `${p.title} ${p.description}`.toLocaleLowerCase('de').includes(q))
-    .sort((a, b) => rank(a) - rank(b) || a.position - b.position);
+const VIEW_KEY = '4io-org-projekte-ansicht';
+/** Zuletzt erledigter Auftrag: beim erneuten Öffnen des Reiters nicht noch einmal ausführen (der Baustein entsteht neu). */
+let handledStamp = 0;
+
+function storedView(): ProjectView {
+  try {
+    const v = localStorage.getItem(VIEW_KEY) as ProjectView | null;
+    return v && PROJECT_VIEWS.some((x) => x.key === v) ? v : 'active';
+  } catch {
+    return 'active';
+  }
 }
 
 /**
- * Reiter „Projekte & Ziele“ (Planner Phase 03): nur die Grundlage – Liste der Projekte und Ziele mit Fortschritt aus
- * dem Server, Filter, Laden/Leer/Fehler. Anlegen, Detailansicht und Meilensteine folgen mit der Unterseite (Phase 04+);
- * bis dahin sind die Karten nicht anklickbar statt ins Leere zu führen.
+ * Reiter „Projekte & Ziele“ (Planner Phase 08, docs/planner/08-projects.md). Links die Ansichten (wie Aufgaben und
+ * Notizen), rechts die Karten; ein Klick öffnet das Detail an derselben Stelle (Zurück führt zur Liste). Anlegen im
+ * Dialog mit Art, Titel, Beschreibung, Zieldatum und Farbe. Fortschritt zählt der Server.
  */
 @Component({
   selector: 'app-org-projects',
   standalone: true,
-  imports: [StateBlock, PlannerFilterBar, PlannerProjectCard],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <section class="org-projects" aria-labelledby="org-projects-h">
-      <h2 id="org-projects-h" class="sr-only">Projekte & Ziele</h2>
-      @if (state() === 'loading') {
-        <app-state-block kind="loading" shape="cards" [rows]="3" title="Projekte werden geladen …" />
-      } @else if (state() === 'error') {
-        <app-state-block kind="error" title="Projekte konnten nicht geladen werden." text="Prüfe die Verbindung und versuche es noch einmal." (action)="load()" />
-      } @else if (!projects().length) {
-        <app-state-block kind="empty" title="Noch keine Projekte oder Ziele"
-          text="Hier siehst du bald, woran du arbeitest: Projekte mit Meilensteinen und Ziele mit Fortschritt." />
-      } @else {
-        <app-planner-filter-bar label="Projekte filtern" searchLabel="Projekte durchsuchen" placeholder="Projekte durchsuchen …"
-          viewLabel="Art" [views]="views" defaultView="all" [(view)]="view" [(query)]="query" [results]="visible().length" />
-        @if (visible().length) {
-          <ul class="org-projects__grid" role="list">
-            @for (p of visible(); track p.id) {
-              <li>
-                <app-planner-project-card [title]="p.title" [kind]="p.kind" [status]="p.status" [description]="p.description"
-                  [color]="p.color" [done]="done(p)" [total]="total(p)" [unit]="p.progress.milestone_count ? 'Meilensteinen' : 'Aufgaben'"
-                  [target]="target(p)" [late]="late(p)" [interactive]="false" />
-              </li>
-            }
-          </ul>
-        } @else {
-          <app-state-block kind="empty" title="Nichts gefunden" text="Kein Projekt passt zu diesem Filter." />
-        }
-      }
-    </section>
-  `,
-  styles: `
-    :host { display: block; }
-    .org-projects { display: grid; gap: var(--space-4); }
-    .org-projects__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  `,
+  imports: [AppIcon, AppDatePicker, ModalForm, OrgProjectDetail, PlannerProjectCard, SearchField, StateBlock],
+  templateUrl: './org-projects.html',
+  styleUrls: ['./org-projects.scss', '../shared/planner-nav.scss'],
 })
 export class OrgProjects {
   private readonly api = inject(OrganisationApi);
   private readonly destroy = inject(DestroyRef);
 
-  readonly views = VIEWS;
+  readonly tasks = input<PersonalTask[]>([]);
+  readonly notes = input<PersonalNote[]>([]);
+  readonly busy = input(false);
+  readonly request = input<ProjectRequest | null>(null);
+
+  readonly openTask = output<PersonalTask>();
+  readonly toggleTask = output<PersonalTask>();
+  readonly tasksChanged = output<TasksChanged>();
+  readonly openNote = output<PersonalNote>();
+  readonly newNote = output<number>();
+  readonly feedback = output<Feedback>();
+  /** Detail offen? Die Hülle blendet dann den Hauptknopf „Projekt anlegen“ aus. */
+  readonly detailOpen = output<boolean>();
+
+  protected readonly views = PROJECT_VIEWS;
+  protected readonly colors = CALENDAR_COLORS;
   readonly projects = signal<PlannerProject[]>([]);
+  readonly archived = signal<PlannerProject[] | null>(null);
   readonly state = signal<'loading' | 'ready' | 'error'>('loading');
-  readonly view = signal<ProjectView>('all');
+  readonly view = signal<ProjectView>(storedView());
   readonly query = signal('');
-  readonly visible = computed(() => filterProjects(this.projects(), this.view(), this.query()));
+  readonly selectedId = signal<number | null>(null);
   private readonly today = localDay(new Date());
+
+  readonly counts = computed(() => viewCounts(this.projects()));
+  readonly visible = computed(() =>
+    this.view() === 'archive' ? filterProjects(this.archived() ?? [], 'all', this.query()) : filterProjects(this.projects(), this.view(), this.query()),
+  );
+  readonly selected = computed(() => {
+    const id = this.selectedId();
+    return id === null ? null : (this.projects().find((p) => p.id === id) ?? this.archived()?.find((p) => p.id === id) ?? null);
+  });
+
+  // Anlegen
+  protected readonly creating = signal(false);
+  protected readonly createKind = signal<ProjectKind>('PROJECT');
+  protected readonly createTitle = signal('');
+  protected readonly createDesc = signal('');
+  protected readonly createTarget = signal('');
+  protected readonly createColor = signal<CalendarColor>('violet');
+  protected readonly createError = signal('');
+  protected readonly createTitleError = signal('');
+  protected readonly createBusy = signal(false);
 
   constructor() {
     this.load();
+    effect(() => this.detailOpen.emit(this.selected() !== null));
+    effect(() => {
+      const r = this.request();
+      if (!r || r.stamp <= handledStamp) return;
+      handledStamp = r.stamp;
+      untracked(() => {
+        if (r.kind === 'new') this.startCreate(r.projectKind ?? 'PROJECT', r.title ?? '');
+        else if (r.id) this.openById(r.id);
+      });
+    });
   }
 
   load(): void {
@@ -103,18 +121,175 @@ export class OrgProjects {
       },
       error: () => this.state.set('error'),
     });
+    if (this.view() === 'archive') this.loadArchive();
+  }
+  private loadArchive(): void {
+    this.api.archivedProjects().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (list) => this.archived.set(list),
+      error: () => {
+        this.archived.set([]);
+        this.feedback.emit('Das Archiv konnte nicht geladen werden.');
+      },
+    });
   }
 
-  done(p: PlannerProject): number {
-    return p.progress.milestone_count ? p.progress.milestones_done : p.progress.tasks_done;
+  protected setView(view: ProjectView): void {
+    this.view.set(view);
+    this.selectedId.set(null);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      /* privates Fenster: Ansicht nur für diesen Besuch */
+    }
+    if (view === 'archive' && this.archived() === null) this.loadArchive();
   }
-  total(p: PlannerProject): number {
-    return p.progress.milestone_count || p.progress.task_count;
+  protected viewCount(key: ProjectView): number | null {
+    return key === 'archive' ? (this.archived()?.length ?? null) : this.counts()[key];
   }
-  target(p: PlannerProject): string {
+
+  // ------------------------------------------------------------------ Öffnen
+
+  protected open(p: PlannerProject): void {
+    this.selectedId.set(p.id);
+    this.scrollTop();
+  }
+  private openById(id: number): void {
+    if (this.projects().some((p) => p.id === id)) return this.open(this.projects().find((p) => p.id === id)!);
+    this.api.project(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (p) => {
+        if (p.archived_at) this.archived.update((list) => [...(list ?? []).filter((x) => x.id !== p.id), p]);
+        else this.projects.update((list) => [...list.filter((x) => x.id !== p.id), p]);
+        this.open(p);
+      },
+      error: () => this.feedback.emit('Dieses Projekt gibt es nicht mehr.'),
+    });
+  }
+  protected close(): void {
+    const id = this.selectedId();
+    this.selectedId.set(null);
+    // Fokus zurück auf die Karte, von der man kam
+    setTimeout(() => document.querySelector<HTMLElement>(`[data-project="${id}"] .ppc__open`)?.focus());
+  }
+  private scrollTop(): void {
+    setTimeout(() => {
+      document.querySelector('app-org-project-detail .pd')?.scrollIntoView({ block: 'nearest', behavior: 'instant' as ScrollBehavior });
+      document.getElementById('pd-title')?.focus({ preventScroll: true });
+    });
+  }
+
+  protected detailChanged(change: ProjectChange): void {
+    if (change.removed) {
+      this.projects.update((list) => list.filter((p) => p.id !== change.removed));
+      this.archived.update((list) => list?.filter((p) => p.id !== change.removed) ?? null);
+      return;
+    }
+    const p = change.project;
+    if (!p) return;
+    if (p.archived_at) {
+      this.projects.update((list) => list.filter((x) => x.id !== p.id));
+      this.archived.update((list) => (list ? [...list.filter((x) => x.id !== p.id), p] : list));
+    } else {
+      this.archived.update((list) => list?.filter((x) => x.id !== p.id) ?? null);
+      this.projects.update((list) => (list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? p : x)) : [...list, p]));
+    }
+  }
+
+  // ------------------------------------------------------------------ Rückgängig (lebt hier, nicht im Detail)
+
+  protected onArchived(p: PlannerProject): void {
+    this.detailChanged({ project: p });
+    this.close();
+    this.feedback.emit({
+      message: `„${p.title}“ archiviert.`,
+      actionLabel: 'Rückgängig',
+      action: () => this.api.restoreProject(p.id).subscribe({
+        next: (restored) => this.detailChanged({ project: restored }),
+        error: () => this.feedback.emit('Das Wiederherstellen hat nicht geklappt.'),
+      }),
+    });
+  }
+  protected onCompleted(e: { project: PlannerProject; previous: PlannerProject['status']; open: number }): void {
+    const { project: p, previous, open } = e;
+    this.feedback.emit({
+      message: `„${p.title}“ abgeschlossen${open ? ` – ${open} Meilenstein${open === 1 ? '' : 'e'} noch offen` : ''}.`,
+      actionLabel: 'Rückgängig',
+      action: () => {
+        const current = this.projects().find((x) => x.id === p.id) ?? p;
+        this.api.updateProject(p.id, { status: previous, version: current.version }).subscribe({
+          next: (saved) => this.detailChanged({ project: saved }),
+          error: (err) => this.feedback.emit(serverMessage(err, 'Das Rückgängigmachen hat nicht geklappt.')),
+        });
+      },
+    });
+  }
+  protected onUnassigned(e: { task: PersonalTask; projectId: number }): void {
+    const title = this.projects().find((x) => x.id === e.projectId)?.title ?? '';
+    this.feedback.emit({
+      message: `„${e.task.title}“ aus „${title}“ genommen.`,
+      actionLabel: 'Rückgängig',
+      action: () => this.api.saveTask({ project_id: e.projectId }, e.task.id).subscribe({
+        next: (saved) => {
+          this.tasksChanged.emit({ tasks: [saved], deleted: [] });
+          this.api.project(e.projectId).subscribe({ next: (fresh) => this.detailChanged({ project: fresh }), error: () => undefined });
+        },
+        error: () => this.feedback.emit('Das Rückgängigmachen hat nicht geklappt.'),
+      }),
+    });
+  }
+
+  // ------------------------------------------------------------------ Karten
+
+  protected progress = progressOf;
+  protected target(p: PlannerProject): string {
     return targetText(p.target_date);
   }
-  late(p: PlannerProject): boolean {
-    return p.status === 'ACTIVE' && !!p.target_date && p.target_date < this.today;
+  protected late(p: PlannerProject): boolean {
+    return isLate(p, this.today);
+  }
+  protected next(p: PlannerProject): string {
+    const m = p.next_milestone;
+    return m ? `${m.title}${m.due_date ? ` · ${targetText(m.due_date)}` : ''}` : '';
+  }
+
+  // ------------------------------------------------------------------ Anlegen
+
+  startCreate(kind: ProjectKind = 'PROJECT', title = ''): void {
+    this.createKind.set(kind);
+    this.createTitle.set(title);
+    this.createDesc.set('');
+    this.createTarget.set('');
+    this.createColor.set(kind === 'GOAL' ? 'green' : 'violet');
+    this.createError.set('');
+    this.createTitleError.set('');
+    this.creating.set(true);
+    setTimeout(() => document.getElementById('pc-title')?.focus());
+  }
+  protected create(): void {
+    const title = this.createTitle().trim();
+    if (!title) {
+      this.createTitleError.set('Bitte gib einen Titel ein.');
+      document.getElementById('pc-title')?.focus();
+      return;
+    }
+    if (this.createBusy()) return;
+    this.createBusy.set(true);
+    this.createError.set('');
+    this.api
+      .createProject({ kind: this.createKind(), title, description: this.createDesc().trim(), target_date: this.createTarget() || null, color: this.createColor() })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (created) => {
+          this.createBusy.set(false);
+          this.creating.set(false);
+          this.projects.update((list) => [...list, created]);
+          if (this.view() === 'archive' || this.view() === 'done') this.setView('active');
+          this.feedback.emit(`${created.kind === 'GOAL' ? 'Ziel' : 'Projekt'} „${created.title}“ angelegt.`);
+          this.open(created);
+        },
+        error: (err) => {
+          this.createBusy.set(false);
+          this.createError.set(serverMessage(err, 'Das hat nicht geklappt. Bitte versuch es noch einmal.'));
+        },
+      });
   }
 }

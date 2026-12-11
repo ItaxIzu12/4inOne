@@ -2,6 +2,12 @@ import { EventCategory, PersonalTask, PlannerTag, TaskBulkChanges, TaskList, Tas
 import { addDays } from './org-overview-logic';
 import { isRecurring, localDay } from './organization-logic';
 
+/** Geänderte und gelöschte Aufgaben – Meldung an die Hülle (Aufgaben, Projekte & Ziele). */
+export interface TasksChanged {
+  tasks: PersonalTask[];
+  deleted: number[];
+}
+
 /**
  * Aufgaben-Logik ohne Angular (Planner Phase 06, docs/planner/06-tasks.md). Ansichten, Statusübergänge, Sortierung,
  * Schnellerfassung und Rückgängig. Die Ansichten entsprechen `services.filter_task_view` im Backend.

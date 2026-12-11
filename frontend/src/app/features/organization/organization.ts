@@ -39,7 +39,7 @@ import { OrgDaySheet } from './calendar/org-day-sheet';
 import { OrgTasks } from './tasks/org-tasks';
 import { NoteRequest, NotesChanged, OrgNotes } from './notes/org-notes';
 import { escapeMarkdown } from './shared/note-format';
-import { OrgProjects } from './projects/org-projects';
+import { OrgProjects, ProjectRequest } from './projects/org-projects';
 import { OrgImportDialog } from './calendar/org-import-dialog';
 import { OrgSubscriptions } from './calendar/org-subscriptions';
 import { OrgToday, OverviewTarget } from './today/org-today';
@@ -73,8 +73,7 @@ const HEAD_ACTIONS: Record<OrgTab, string> = {
   calendar: 'Termin hinzufügen',
   tasks: 'Aufgabe hinzufügen',
   notes: 'Notiz erstellen',
-  // Projekte anlegen kommt mit der Unterseite (Phase 04+) – bis dahin kein Kopfknopf statt eines falschen
-  projects: '',
+  projects: 'Projekt anlegen',
 };
 const REPEAT_OPTIONS: SelectOption[] = [
   { value: '', label: 'Einmalig' },
@@ -127,7 +126,9 @@ export class Organisation {
   private loaded = false;
   readonly tabs = TABS;
   readonly tab = signal<OrgTab>('today');
-  readonly headAction = computed(() => HEAD_ACTIONS[this.tab()]);
+  /** Planner Phase 08: im geöffneten Projekt kein „Projekt anlegen“ – dort zählen Zurück und Abschließen. */
+  readonly projectDetailOpen = signal(false);
+  readonly headAction = computed(() => (this.tab() === 'projects' && this.projectDetailOpen() ? '' : HEAD_ACTIONS[this.tab()]));
 
   // ---------- Daten ----------
   readonly events = signal<PersonalEvent[]>([]);
@@ -594,6 +595,9 @@ export class Organisation {
       this.form.patchValue({ title: q.title, due_date: today });
     } else if (q.kind === 'note') {
       this.openNote(undefined, q.title);
+    } else if (q.kind === 'project' || q.kind === 'goal') {
+      this.selectTab('projects');
+      this.projectRequest.set({ kind: 'new', projectKind: q.kind === 'goal' ? 'GOAL' : 'PROJECT', title: q.title, stamp: this.stamp() });
     }
   }
 
@@ -634,7 +638,7 @@ export class Organisation {
       case 'notes':
         return this.openNote();
       case 'projects':
-        return;
+        return this.projectRequest.set({ kind: 'new', projectKind: 'PROJECT', stamp: this.stamp() });
     }
   }
 
@@ -663,6 +667,13 @@ export class Organisation {
       this.tab.set('notes');
       void this.router.navigate([], { relativeTo: this.route, queryParams: { kind: null, id: null, tab: 'notes' }, queryParamsHandling: 'merge', replaceUrl: true });
       this.noteRequest.set({ kind: 'open', id, stamp: Date.now() }); // der Notizbereich lädt sie, falls sie nicht in der Liste ist
+      return;
+    }
+    // Planner Phase 08: Verknüpfungen und Suche öffnen ein Projekt/Ziel (?kind=project&id=…)
+    if (kind === 'project' && id) {
+      this.tab.set('projects');
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { kind: null, id: null, tab: 'projects' }, queryParamsHandling: 'merge', replaceUrl: true });
+      this.projectRequest.set({ kind: 'open', id, stamp: this.stamp() });
       return;
     }
     if ((kind !== 'event' && kind !== 'task') || !id) return;
@@ -1098,6 +1109,22 @@ export class Organisation {
    * Die Hülle reicht nur weiter, welche Notiz geöffnet oder neu begonnen werden soll, und hält die Liste aktuell.
    */
   readonly noteRequest = signal<NoteRequest | null>(null);
+  /** Planner Phase 08: Auftrag an den Reiter Projekte & Ziele (öffnen oder anlegen). */
+  readonly projectRequest = signal<ProjectRequest | null>(null);
+  private lastStamp = 0;
+  /** Streng steigend, auch wenn die Uhr steht (Tests) oder zwei Aufträge in derselben Millisekunde kommen. */
+  private stamp(): number {
+    return (this.lastStamp = Math.max(Date.now(), this.lastStamp + 1));
+  }
+  openProject(id: number) {
+    this.selectTab('projects');
+    this.projectRequest.set({ kind: 'open', id, stamp: this.stamp() });
+  }
+  /** „Notiz zum Projekt“: neue Notiz im Notizbereich, gleich mit dem Projekt verbunden. */
+  newProjectNote(projectId: number) {
+    this.selectTab('notes');
+    this.noteRequest.set({ kind: 'new', project_id: projectId, stamp: this.stamp() });
+  }
 
   openNote(note?: PersonalNote, title = '') {
     this.tab.set('notes');

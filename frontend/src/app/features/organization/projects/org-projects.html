@@ -1,0 +1,92 @@
+<section class="org-projects" aria-labelledby="org-projects-h">
+  <h2 id="org-projects-h" class="sr-only">Projekte & Ziele</h2>
+  <div class="projects-layout" [class.is-detail]="!!selected()">
+    <nav class="tnav pnav" aria-label="Projekt-Ansichten">
+      <ul>
+        @for (v of views; track v.key) {
+          <li>
+            <button type="button" class="tnav__item" [attr.aria-current]="view() === v.key && !selected() ? 'page' : null" (click)="setView(v.key)">
+              <app-icon [name]="v.icon" aria-hidden="true" />
+              <span class="tnav__label">{{ v.label }}</span>
+              @if (viewCount(v.key) !== null) {<span class="tnav__count">{{ viewCount(v.key) }}</span>}
+            </button>
+          </li>
+        }
+      </ul>
+    </nav>
+
+    <div class="pmain">
+      @if (selected(); as p) {
+        <app-org-project-detail [project]="p" [tasks]="tasks()" [notes]="notes()" [busy]="busy()"
+          (back)="close()" (changed)="detailChanged($event)" (openTask)="openTask.emit($event)" (toggleTask)="toggleTask.emit($event)"
+          (tasksChanged)="tasksChanged.emit($event)" (openNote)="openNote.emit($event)" (newNote)="newNote.emit($event)" (feedback)="feedback.emit($event)"
+          (archivedDone)="onArchived($event)" (completed)="onCompleted($event)" (unassigned)="onUnassigned($event)" />
+      } @else {
+        <div class="plist__head">
+          <h3>{{ view() === 'archive' ? 'Archiv' : 'Projekte & Ziele' }} <span class="plist__count">{{ visible().length }}</span></h3>
+          <div class="plist__new">
+            <button type="button" class="plist__btn" (click)="startCreate('GOAL')"><app-icon name="flag" aria-hidden="true" />Neues Ziel</button>
+            <button type="button" class="plist__btn plist__btn--project" (click)="startCreate('PROJECT')"><app-icon name="plus" aria-hidden="true" />Neues Projekt</button>
+          </div>
+        </div>
+        @if (projects().length || view() === 'archive') {
+          <app-search-field class="plist__search" label="Projekte durchsuchen" placeholder="Projekte und Ziele durchsuchen …" [(value)]="query" />
+        }
+        @if (state() === 'loading' && view() !== 'archive') {
+          <app-state-block kind="loading" shape="cards" [rows]="3" title="Projekte werden geladen …" />
+        } @else if (state() === 'error' && view() !== 'archive') {
+          <app-state-block kind="error" title="Projekte konnten nicht geladen werden." text="Prüfe die Verbindung und versuche es noch einmal." (action)="load()" />
+        } @else if (view() === 'archive' && archived() === null) {
+          <app-state-block kind="loading" shape="cards" [rows]="2" title="Archiv wird geladen …" />
+        } @else if (!projects().length && view() !== 'archive') {
+          <app-state-block kind="empty" title="Noch keine Projekte oder Ziele"
+            text="Ein Projekt hat ein Ergebnis und Etappen – Umzug, Steuererklärung. Ein Ziel beschreibt, wohin du willst – Halbmarathon, Spanisch A2." />
+        } @else if (visible().length) {
+          <ul class="pgrid" role="list">
+            @for (p of visible(); track p.id) {
+              @let pr = progress(p);
+              <li [attr.data-project]="p.id">
+                <app-planner-project-card [title]="p.title" [kind]="p.kind" [status]="p.status" [description]="p.description"
+                  [color]="p.color" [done]="pr.done" [total]="pr.total" [unit]="pr.unit" [target]="target(p)" [late]="late(p)" [next]="next(p)"
+                  (open)="open(p)" />
+              </li>
+            }
+          </ul>
+        } @else {
+          <app-state-block kind="empty" [title]="view() === 'archive' && !query() ? 'Archiv ist leer' : 'Nichts gefunden'"
+            [text]="view() === 'archive' && !query() ? 'Archivierte Projekte und Ziele landen hier und lassen sich wiederherstellen.' : 'Kein Projekt passt zu dieser Ansicht.'" />
+        }
+      }
+    </div>
+  </div>
+</section>
+
+<app-modal-form [open]="creating()" [title]="createKind() === 'GOAL' ? 'Neues Ziel' : 'Neues Projekt'" [icon]="createKind() === 'GOAL' ? 'flag' : 'folder'"
+  submitLabel="Anlegen" [saving]="createBusy()" [error]="createError()" (submitted)="create()" (closed)="creating.set(false)">
+  <div class="pc">
+    <div class="pc__kinds" role="radiogroup" aria-label="Art">
+      <button type="button" role="radio" class="pc__kind" [attr.aria-checked]="createKind() === 'PROJECT'" (click)="createKind.set('PROJECT')">
+        <app-icon name="folder" aria-hidden="true" /><span><strong>Projekt</strong><small>Ergebnis mit Etappen</small></span>
+      </button>
+      <button type="button" role="radio" class="pc__kind" [attr.aria-checked]="createKind() === 'GOAL'" (click)="createKind.set('GOAL')">
+        <app-icon name="flag" aria-hidden="true" /><span><strong>Ziel</strong><small>Wohin du willst</small></span>
+      </button>
+    </div>
+    <label class="pc__label" for="pc-title">Titel</label>
+    <input id="pc-title" class="pc__input" maxlength="120" autocomplete="off" [attr.aria-invalid]="!!createTitleError()" aria-describedby="pc-title-error"
+      [placeholder]="createKind() === 'GOAL' ? 'z. B. Halbmarathon laufen' : 'z. B. Umzug vorbereiten'" [value]="createTitle()"
+      (input)="createTitle.set($any($event.target).value); createTitleError.set('')" />
+    <p id="pc-title-error" class="pc__error" [attr.role]="createTitleError() ? 'alert' : null">{{ createTitleError() }}</p>
+    <label class="pc__label" for="pc-desc">Beschreibung <span class="pc__opt">optional</span></label>
+    <textarea id="pc-desc" class="pc__input" rows="2" maxlength="5000" [value]="createDesc()" (input)="createDesc.set($any($event.target).value)"></textarea>
+    <span class="pc__label" id="pc-target-l">Zieldatum <span class="pc__opt">optional</span></span>
+    <app-date-picker mode="date" [clearable]="true" placeholder="Kein Zieldatum" ariaLabelledby="pc-target-l" [value]="createTarget()" (valueChange)="createTarget.set($event)" />
+    <p class="pc__label" id="pc-color-l">Farbe</p>
+    <div class="pc__colors" role="group" aria-labelledby="pc-color-l">
+      @for (c of colors; track c.value) {
+        <button type="button" class="pc__swatch" [attr.data-color]="c.value" [attr.aria-pressed]="createColor() === c.value" [attr.aria-label]="c.label" [title]="c.label"
+          (click)="createColor.set(c.value)"></button>
+      }
+    </div>
+  </div>
+</app-modal-form>

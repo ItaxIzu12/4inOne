@@ -182,8 +182,8 @@ Genau fünf Unterseiten als Reiter unter der einen Seitenüberschrift „Organis
 **Projekte & Ziele** (neu, `?tab=projects`). Alte Links bleiben gültig.
 
 - Eine Überschrift (h1), eine Reiterleiste, ein Hauptknopf je Reiter (Kopf am Rechner, `app-mobile-action` am
-  Handy). „Projekte & Ziele“ hat vorerst **keinen** Hauptknopf (Anlegen kommt mit der Unterseite) – lieber keiner als
-  ein toter.
+  Handy). „Projekte & Ziele“ hatte bis Phase 08 keinen Hauptknopf; seit Phase 08 „Projekt anlegen“
+  (`08-projects.md`).
 - Reiterleiste ist `app-area-tabs` (seit 09.12.2026 in allen vier Bereichen); bei 390 px passen alle fünf, schmaler
   ist sie wischbar und der gewählte Reiter rückt ins Bild.
 - Projekte & Ziele zeigt in Phase 03 nur die Grundlage: Liste aus `GET /organisation/projects/` (echter Server bzw.
