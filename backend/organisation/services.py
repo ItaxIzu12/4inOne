@@ -13,7 +13,7 @@ from rest_framework import serializers
 
 from core import rrule
 from core.recurrence import next_after
-from .models import DEFAULT_TIMEZONE, EventException, EventShare, PersonalEvent, PersonalProject, PersonalTask, Recurrence
+from .models import DEFAULT_TIMEZONE, EventException, EventShare, PersonalEvent, PersonalProject, PersonalTask, Recurrence, Reminder
 
 # Höchstens so viele Tage auf einmal — der Kalender lädt nie Jahre.
 MAX_RANGE_DAYS = 400
@@ -259,11 +259,33 @@ def split_series(event: PersonalEvent, original_start: datetime) -> PersonalEven
     successor.save()
     EventShare.objects.bulk_create([EventShare(event=successor, user_id=share.user_id) for share in event.shares.all()])
     event.exceptions.filter(original_start__gte=original_start).update(event=successor)
+    # Planner Phase 05: Erinnerungen gelten auch für den neuen Teil der Serie (jede Person behält ihre eigenen)
+    Reminder.objects.bulk_create([
+        Reminder(owner_id=r.owner_id, event=successor, minutes_before=r.minutes_before) for r in event.reminders.all()
+    ])
     event.recurrence = Recurrence.CUSTOM
     event.rrule = rrule.validate(';'.join(f'{k}={v}' for k, v in old_rule.items()))
     event.version += 1
     event.save()
     return successor
+
+
+ALL_DAY_REMINDER_AT = time(9, 0)
+
+
+def event_reminder_moment(event: PersonalEvent, occurrence_start: datetime, minutes_before: int) -> datetime:
+    """Wann an ein Vorkommen erinnert wird (Planner Phase 05). Ganztägig gibt es keine Uhrzeit: 09:00 am ersten Tag in
+    der Zone des Termins, „1 Tag vorher“ also am Vortag um 09:00 – unabhängig davon, wo die Person gerade ist."""
+    if event.all_day:
+        day = occurrence_start.astimezone(event_zone(event)).date()
+        occurrence_start = datetime.combine(day, ALL_DAY_REMINDER_AT, tzinfo=event_zone(event))
+    return occurrence_start - timedelta(minutes=minutes_before)
+
+
+def reminder_moment_for_task(task: PersonalTask, minutes_before: int) -> datetime:
+    """Fälligkeit (ohne Uhrzeit 09:00 in der Zone der Aufgabe) minus Vorlauf."""
+    due = datetime.combine(task.due_date, task.due_time or ALL_DAY_REMINDER_AT, tzinfo=zone_or_default(task.timezone))
+    return due - timedelta(minutes=minutes_before)
 
 
 def reminder_due_at(reminder, now: datetime | None = None) -> datetime | None:
@@ -273,20 +295,20 @@ def reminder_due_at(reminder, now: datetime | None = None) -> datetime | None:
     lead = timedelta(minutes=reminder.minutes_before)
     if reminder.task_id:
         task = reminder.task
-        if task.due_date is None or task.status == PersonalTask.Status.DONE:
+        if task.due_date is None or task.status not in PersonalTask.ACTIVE_STATUSES or task.archived_at:
             return None
-        due = datetime.combine(task.due_date, task.due_time or time(9, 0), tzinfo=zone_or_default(task.timezone)) - lead
+        due = reminder_moment_for_task(task, reminder.minutes_before)
         return due if due >= now else None
     event = reminder.event
     if not event.recurrence:
-        moment = event.starts_at - lead
+        moment = event_reminder_moment(event, event.starts_at, reminder.minutes_before)
         return moment if moment >= now else None
     tz = event_zone(event)
     # Suche ab dem späteren von „jetzt“ und Serienbeginn – so findet sie auch Serien, die erst in Jahren beginnen.
-    local = max(now + lead, event.starts_at).astimezone(tz).date()
+    local = (max(now + lead, event.starts_at).astimezone(tz) - timedelta(days=1)).date()
     for days in (31, 400):
         for occ in occurrences_for_event(event, local, local + timedelta(days=days), tz):
-            moment = occ.starts_at - lead
+            moment = event_reminder_moment(event, occ.starts_at, reminder.minutes_before)
             if moment >= now:
                 return moment
     return None
@@ -314,10 +336,15 @@ def occurrences_for_event(event: PersonalEvent, start: date, end: date, tz: Zone
 
 # ---------------------------------------------------------------------------- Status und Fortschritt
 
+_S = PersonalTask.Status
+# Planner Phase 06 (docs/planner/06-tasks.md › Statusmodell). ARCHIVED verlässt man nur über tasks/{id}/restore/,
+# DONE → OPEN schicken ältere Clients beim „Wieder öffnen“ – der Serializer macht daraus REOPENED.
 TASK_TRANSITIONS = {
-    PersonalTask.Status.OPEN: {PersonalTask.Status.IN_PROGRESS, PersonalTask.Status.DONE},
-    PersonalTask.Status.IN_PROGRESS: {PersonalTask.Status.OPEN, PersonalTask.Status.DONE},
-    PersonalTask.Status.DONE: {PersonalTask.Status.OPEN},
+    _S.OPEN: {_S.IN_PROGRESS, _S.DONE, _S.ARCHIVED},
+    _S.IN_PROGRESS: {_S.OPEN, _S.DONE, _S.ARCHIVED},
+    _S.DONE: {_S.REOPENED, _S.ARCHIVED},
+    _S.REOPENED: {_S.IN_PROGRESS, _S.DONE, _S.ARCHIVED},
+    _S.ARCHIVED: set(),
 }
 
 PROJECT_TRANSITIONS = {
@@ -330,7 +357,8 @@ PROJECT_TRANSITIONS = {
 
 def check_transition(table: dict, current: str, new: str) -> None:
     if new != current and new not in table.get(current, set()):
-        raise serializers.ValidationError({'status': f'Vom Status „{current}“ geht es nicht direkt zu „{new}“.'})
+        labels = {**dict(PersonalTask.Status.choices), **dict(PersonalProject.Status.choices)}
+        raise serializers.ValidationError({'status': f'Vom Status „{labels.get(current, current)}“ geht es nicht direkt zu „{labels.get(new, new)}“.'})
 
 
 def project_progress(project: PersonalProject) -> dict:
@@ -339,7 +367,7 @@ def project_progress(project: PersonalProject) -> dict:
     milestones = list(project.milestones.all())
     tasks = [t for t in project.tasks.all() if t.parent_id is None and t.archived_at is None]
     done_milestones = sum(1 for m in milestones if m.done_at)
-    done_tasks = sum(1 for t in tasks if t.status == PersonalTask.Status.DONE)
+    done_tasks = sum(1 for t in tasks if t.status == PersonalTask.Status.DONE)  # archivierte sind oben schon raus
     total, done = (len(milestones), done_milestones) if milestones else (len(tasks), done_tasks)
     return {
         'milestone_count': len(milestones), 'milestones_done': done_milestones,
@@ -348,25 +376,103 @@ def project_progress(project: PersonalProject) -> dict:
     }
 
 
-def complete_task(task: PersonalTask) -> PersonalTask:
-    """Wiederkehrend: Fälligkeit rückt im Rhythmus weiter, die Aufgabe bleibt offen.
-    Einmalig: erledigt."""
-    task.last_done_at = timezone.now()
-    if task.recurrence_days or task.recurrence_months:
-        today = timezone.now().astimezone(zone_or_default(task.timezone)).date()
-        task.due_date = next_after(task.due_date or today, task.recurrence_days, task.recurrence_months, today)
-        task.status = PersonalTask.Status.OPEN
-    else:
-        task.status = PersonalTask.Status.DONE
-    task.save()
+def is_recurring(task: PersonalTask) -> bool:
+    return bool(task.recurrence_days or task.recurrence_months)
+
+
+def complete_task(task: PersonalTask, now: datetime | None = None) -> PersonalTask:
+    """Erledigen (Planner Phase 06). Einmalig: Status DONE mit completed_at. Wiederkehrend: dieses Vorkommen wird als
+    TaskCompletion vermerkt, die Fälligkeit rückt im Rhythmus weiter, die Aufgabe bleibt offen und ihre Unteraufgaben
+    gelten für das nächste Vorkommen wieder als offen. Der Stand davor wird gemerkt (uncomplete_task)."""
+    from .models import TaskCompletion
+
+    now = now or timezone.now()
+    with transaction.atomic():
+        TaskCompletion.objects.create(owner_id=task.owner_id, task=task, occurrence_date=task.due_date, completed_at=now,
+                                      previous_status=task.status, previous_due_date=task.due_date,
+                                      previous_last_done_at=task.last_done_at)
+        task.last_done_at = now
+        if is_recurring(task):
+            today = now.astimezone(zone_or_default(task.timezone)).date()
+            task.due_date = next_after(task.due_date or today, task.recurrence_days, task.recurrence_months, today)
+            task.status = PersonalTask.Status.OPEN
+            task.completed_at = None
+            task.subtasks.filter(status=PersonalTask.Status.DONE).update(status=PersonalTask.Status.OPEN, completed_at=None)
+        else:
+            task.status = PersonalTask.Status.DONE
+            task.completed_at = now
+        task.save()
     return task
+
+
+def uncomplete_task(task: PersonalTask) -> PersonalTask:
+    """Rückgängig für die letzte Erledigung: Status, Fälligkeit und „zuletzt erledigt“ wie vorher. Einmalige Aufgaben
+    nur, solange sie erledigt sind; danach gilt „Wieder öffnen“ (REOPENED)."""
+    if not is_recurring(task) and task.status != PersonalTask.Status.DONE:
+        raise serializers.ValidationError({'status': 'Die Aufgabe ist nicht erledigt.'})
+    last = task.completions.order_by('-completed_at', '-id').first()
+    if last is None:
+        raise serializers.ValidationError({'status': 'Es gibt keine Erledigung zum Rückgängigmachen.'})
+    with transaction.atomic():
+        task.status = last.previous_status if last.previous_status != PersonalTask.Status.ARCHIVED else PersonalTask.Status.OPEN
+        task.due_date = last.previous_due_date
+        if task.due_date is None:
+            task.due_time = None
+        task.last_done_at = last.previous_last_done_at
+        task.completed_at = None
+        last.delete()
+        task.save()
+    return task
+
+
+def archive_task(task: PersonalTask, now: datetime | None = None) -> None:
+    """Archivieren: aus allen Listen, ohne zu löschen. Unteraufgaben gehen mit."""
+    now = now or timezone.now()
+    task.status = PersonalTask.Status.ARCHIVED
+    task.archived_at = now
+    PersonalTask.objects.filter(parent=task, archived_at__isnull=True).update(status=PersonalTask.Status.ARCHIVED, archived_at=now)
+
+
+def restore_task(task: PersonalTask) -> None:
+    """Wiederherstellen: erledigt, wenn sie es vor dem Archivieren war (completed_at), sonst offen."""
+    when = task.archived_at
+    for item in [task, *PersonalTask.objects.filter(parent=task, archived_at=when)] if when else [task]:
+        item.status = PersonalTask.Status.DONE if item.completed_at else PersonalTask.Status.OPEN
+        item.archived_at = None
+        if item is not task:
+            item.save(update_fields=['status', 'archived_at', 'updated_at'])
+
+
+TASK_VIEWS = ('inbox', 'today', 'upcoming', 'overdue', 'all', 'done', 'archive')
+
+
+def filter_task_view(queryset, view: str, today: date):
+    """Die Ansichten der Aufgaben-Seite (gleich im Frontend, shared/task-logic.ts). Unteraufgaben erscheinen nur unter
+    ihrer Hauptaufgabe, nicht als eigene Zeile."""
+    active = Q(status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True)
+    top = queryset.filter(parent__isnull=True)
+    if view == 'inbox':
+        return top.filter(active, task_list__isnull=True, project_ref__isnull=True)
+    if view == 'today':
+        return top.filter(active, due_date__lte=today)
+    if view == 'upcoming':
+        return top.filter(active, due_date__gt=today)
+    if view == 'overdue':
+        return top.filter(active, due_date__lt=today)
+    if view == 'all':
+        return top.filter(active)
+    if view == 'done':
+        return top.filter(status=PersonalTask.Status.DONE, archived_at__isnull=True)
+    if view == 'archive':
+        return top.filter(archived_at__isnull=False)
+    raise serializers.ValidationError({'view': f'Unbekannte Ansicht. Erlaubt: {", ".join(TASK_VIEWS)}.'})
 
 
 def summary(user, tz_name: str) -> dict:
     """Kennzahlen für das Dashboard in einer Antwort."""
     tz = zone(tz_name)
     today = timezone.now().astimezone(tz).date()
-    open_tasks = PersonalTask.objects.filter(owner=user).exclude(status=PersonalTask.Status.DONE)
+    open_tasks = PersonalTask.objects.filter(owner=user, status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True)
     return {
         'date': today.isoformat(),
         'events_today': len(events_between(user, today, today, tz)),

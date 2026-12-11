@@ -1,0 +1,75 @@
+@if (!readonly()) {
+  <div class="ne-bar" role="toolbar" aria-label="Formatierung" aria-controls="note-surface">
+    <div class="ne-block">
+      <button
+        type="button"
+        class="ne-btn ne-btn--text"
+        aria-haspopup="listbox"
+        [attr.aria-expanded]="blockMenu()"
+        [attr.aria-label]="'Absatzformat: ' + blockLabel()"
+        (mousedown)="$event.preventDefault()"
+        (click)="blockMenu.set(!blockMenu())"
+      >
+        <app-icon name="heading" aria-hidden="true" /><span class="ne-btn__label">{{ blockLabel() }}</span><app-icon name="chevron-down" aria-hidden="true" />
+      </button>
+      @if (blockMenu()) {
+        <ul class="ne-menu" role="listbox" aria-label="Absatzformat" (keydown)="blockKey($event)">
+          @for (b of blocks; track b.key) {
+            <li role="presentation">
+              <button type="button" role="option" class="ne-menu__item" [class]="'is-' + b.key" [attr.aria-selected]="block() === b.key" (mousedown)="$event.preventDefault()" (click)="setBlock(b.key)">
+                {{ b.label }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+    <span class="ne-sep" aria-hidden="true"></span>
+    @for (m of marks; track m.key) {
+      <button type="button" class="ne-btn" [attr.aria-label]="m.label" [title]="m.label" [attr.aria-pressed]="!!active()[m.key]" (mousedown)="$event.preventDefault()" (click)="toggleMark(m.key)">
+        <app-icon [name]="m.icon" aria-hidden="true" />
+      </button>
+    }
+    <span class="ne-sep" aria-hidden="true"></span>
+    @for (l of lists; track l.key) {
+      <button type="button" class="ne-btn" [attr.aria-label]="l.label" [title]="l.label" [attr.aria-pressed]="!!active()[l.key]" (mousedown)="$event.preventDefault()" (click)="toggleList(l.key)">
+        <app-icon [name]="l.icon" aria-hidden="true" />
+      </button>
+    }
+    <button type="button" class="ne-btn" aria-label="Link" title="Link (⌘/Strg+K)" [attr.aria-pressed]="!!active()['link']" (mousedown)="$event.preventDefault()" (click)="openLink()">
+      <app-icon name="link" aria-hidden="true" />
+    </button>
+    <span class="ne-spacer"></span>
+    <button type="button" class="ne-btn" aria-label="Rückgängig" title="Rückgängig" [disabled]="!canUndo()" (mousedown)="$event.preventDefault()" (click)="undo()">
+      <app-icon name="undo" aria-hidden="true" />
+    </button>
+    <button type="button" class="ne-btn" aria-label="Wiederholen" title="Wiederholen" [disabled]="!canRedo()" (mousedown)="$event.preventDefault()" (click)="redo()">
+      <app-icon name="redo" aria-hidden="true" />
+    </button>
+  </div>
+  @if (linkOpen()) {
+    <form class="ne-link" (submit)="applyLink($event)" (keydown.escape)="closeLink()">
+      <label for="note-link" class="sr-only">Link-Adresse</label>
+      <input
+        id="note-link"
+        type="text"
+        inputmode="url"
+        autocomplete="off"
+        placeholder="https://… oder name@beispiel.de"
+        [value]="linkValue()"
+        [attr.aria-invalid]="!!linkError()"
+        [attr.aria-describedby]="linkError() ? 'note-link-error' : null"
+        (input)="linkValue.set($any($event.target).value); linkError.set('')"
+      />
+      <button type="submit" class="ne-link__ok">Übernehmen</button>
+      @if (active()['link']) {
+        <button type="button" class="ne-link__remove" (click)="removeLink()">Entfernen</button>
+      }
+      <button type="button" class="ne-btn" aria-label="Link-Eingabe schließen" (click)="closeLink()"><app-icon name="close" aria-hidden="true" /></button>
+      @if (linkError()) {
+        <p id="note-link-error" class="ne-link__error" role="alert">{{ linkError() }}</p>
+      }
+    </form>
+  }
+}
+<div #surface id="note-surface" class="ne-surface"></div>

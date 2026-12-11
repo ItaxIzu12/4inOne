@@ -1,0 +1,233 @@
+// Zeitraster (Tag/Woche am Rechner, Planner Phase 05): ruhige Stundenlinien, Termine als leise getönte Blöcke mit
+// Kategorie-Kante (wie Agenda und Monat), Überschneidungen nebeneinander. Violett nur für Heute und die Linie „jetzt“.
+.tg {
+  --gutter: 56px;
+  display: grid;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+}
+.tg__head,
+.tg__allday {
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--cols), minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+.tg__gutter {
+  align-self: center;
+  padding: 0 8px;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  text-align: right;
+}
+.tg__day {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.tg__day small {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+.tg__day b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+.tg__day b.is-today {
+  background: var(--accent);
+  color: #fff;
+}
+.tg__day[aria-pressed='true'] {
+  background: var(--surface-hover);
+}
+.tg__day:hover {
+  background: var(--surface-hover);
+}
+
+.tg__allday {
+  padding: 4px 0;
+}
+.tg__alldaylist {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 3px;
+  border-left: 1px solid var(--line);
+  list-style: none;
+}
+.tg__chip {
+  width: 100%;
+  min-height: 24px;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 0;
+  border-left: 3px solid var(--cat);
+  border-radius: 3px var(--radius-sm) var(--radius-sm) 3px;
+  background: color-mix(in srgb, var(--cat) 12%, var(--surface-card));
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tg__scroll {
+  max-height: 640px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tg__body {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--cols), minmax(0, 1fr));
+  // Stundenlinien als Hintergrund (eine Linie je 48 px)
+  background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 100% 48px;
+}
+.tg__axis {
+  position: relative;
+}
+.tg__axis span {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+}
+.tg__col {
+  position: relative;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+}
+.tg__col.is-today {
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+}
+.tg__slots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: copy;
+}
+.tg__now {
+  position: absolute;
+  z-index: 3;
+  left: -1px;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.tg__now::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.tg__ev {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+  margin-left: 2px;
+  padding: 3px 6px;
+  border: 0;
+  border-left: 3px solid var(--cat);
+  border-radius: 3px var(--radius-sm) var(--radius-sm) 3px;
+  background: color-mix(in srgb, var(--cat) 14%, var(--surface-card));
+  box-shadow: 0 0 0 1px var(--surface-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tg__ev b {
+  overflow: hidden;
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg__ev small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg__ev.is-derived {
+  background: color-mix(in srgb, var(--cat) 7%, var(--surface-card));
+  border-left-style: dashed;
+}
+.tg__ev.is-block {
+  // Eingeplante Arbeitszeit: helle Fläche mit gepunktetem Rahmen, damit sie nicht wie ein Termin wirkt
+  background: var(--surface-card);
+  outline: 1px dotted color-mix(in srgb, var(--cat) 60%, transparent);
+  outline-offset: -1px;
+  border-left-width: 3px;
+}
+.tg__ev.is-block.is-done {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.tg__ev.is-draggable {
+  touch-action: none;
+  cursor: grab;
+}
+.tg__ev.is-dragging {
+  z-index: 4;
+  box-shadow: 0 6px 18px rgba(30, 20, 60, 0.18);
+  cursor: grabbing;
+}
+.tg__ev.is-cut-top {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.tg__ev.is-cut-bottom {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tg__ev:focus-visible,
+.tg__day:focus-visible,
+.tg__chip:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: 1px;
+}
+
+@media (max-width: 1100px) {
+  .tg {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tg__ev:not(.is-dragging) {
+    transition: top 120ms ease-out, background-color 150ms ease-out;
+  }
+}

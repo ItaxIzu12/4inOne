@@ -28,7 +28,8 @@ test('Reise zeigt, was dazugehört; ein angenommener Vorschlag erscheint danach 
   // Ohne Neuladen in die Organisation: die Aufgabe trägt jetzt den Hinweis auf die Reise
   await page.getByRole('link', { name: 'Organisation' }).first().click();
   await page.locator('#org-tab-tasks').click();
-  const row = page.locator('.task', { hasText: 'Bahn-Tickets ausdrucken' });
+  await page.getByRole('navigation', { name: 'Aufgaben-Ansichten' }).getByRole('button', { name: /Alle Aufgaben/ }).click();
+  const row = page.locator('app-planner-task-row', { hasText: 'Bahn-Tickets ausdrucken' });
   await expect(row.locator('app-link-hints')).toContainText('Berlin Wochenende');
 });
 
@@ -41,7 +42,7 @@ test('Hinweise in Haushalt und Finanzen: wohin ein Eintrag gehört', async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('auch Haushaltsaufgaben und Geräte zeigen ihre Verknüpfungen in der Demo; ein Gerät bietet Sparziel, Haushaltsaufgabe, Aufgabe und Transaktion an', async ({ page }) => {
+test('auch Haushaltsaufgaben und Geräte zeigen ihre Verknüpfungen in der Demo; ein Gerät bietet Sparziel, Haushaltsaufgabe, Aufgabe, Transaktion und Notiz an', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   // Haushaltsaufgabe „Pflanzen gießen“ gehört zur Berlin-Reise – auch von dieser Seite aus sichtbar
   await page.goto('/demo/haushalt?tab=aufgaben');
@@ -57,7 +58,7 @@ test('auch Haushaltsaufgaben und Geräte zeigen ihre Verknüpfungen in der Demo;
   if (!(await dialog.count())) await page.getByRole('button', { name: 'Bearbeiten' }).last().click();
   const deviceLinks = page.getByRole('dialog').locator('app-connections');
   await deviceLinks.getByRole('button', { name: /^\+? ?Verknüpfen$/ }).click();
-  await expect(deviceLinks.locator('.wizard .choice')).toHaveText(['Sparziel', 'Haushaltsaufgabe', 'Aufgabe', 'Transaktion']);
+  await expect(deviceLinks.locator('.wizard .choice')).toHaveText(['Sparziel', 'Haushaltsaufgabe', 'Aufgabe', 'Transaktion', 'Notiz']);
   await deviceLinks.getByRole('button', { name: 'Sparziel' }).click();
   await expect(deviceLinks).toContainText('Nichts, was erkennbar dazu passt.');
   await expect(deviceLinks).toContainText('4 weitere Einträge passen nicht erkennbar dazu');

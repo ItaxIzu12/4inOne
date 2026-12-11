@@ -22,8 +22,9 @@ Today-Aggregation, Verknüpfungsbereich (`app-connections`).
 
 Fünf Reiter (Planner Phase 03, 09.12.2026; vorher vier, V1 hatte drei): **Übersicht** (vorher „Heute“; seit
 Planner Phase 04 die Tageszentrale mit Agenda, Tagesfokus, Aufgaben, Demnächst, Notizen, Projekten und Schnell
-anlegen – `docs/planner/04-overview.md`; Standard) · **Kalender** (Tag · Woche · Monat) · **Aufgaben** (Alle · Heute · Überfällig · Wiederkehrend · Erledigt) ·
-**Notizen** (Angeheftet, danach zuletzt bearbeitet) · **Projekte & Ziele** (Liste aus `GET /organisation/projects/`
+anlegen – `docs/planner/04-overview.md`; Standard) · **Kalender** (Tag · Woche · Monat · Agenda; seit Planner Phase 05 mit Zeitraster, Filtern,
+Serienbearbeitung, eigenen Regeln, Zeitzonen, Push-Erinnerungen und ICS-Export – `docs/planner/05-calendar.md`) · **Aufgaben** (seit Planner Phase 06 Inbox · Heute · Anstehend · Überfällig · Alle · Erledigt · Archiv und eigene Listen, Schnellerfassung, Mehrfachauswahl mit Rückgängig, Unteraufgaben, Zeitblöcke im Kalender – `docs/planner/06-tasks.md`) ·
+**Notizen** (seit Planner Phase 07 eigener Editor mit Überschriften, Listen, Checklisten und Links, Autosave mit Konfliktschutz, Ordner, Schlagwörter, Favoriten, Archiv, Export als Markdown/Text und Verknüpfungen – `docs/planner/07-notes.md`) · **Projekte & Ziele** (Liste aus `GET /organisation/projects/`
 mit Fortschritt, Filter Alle/Projekte/Ziele und Suche; Anlegen und Detail folgen, daher noch ohne Hauptknopf).
 `?tab=today|calendar|tasks|notes|projects`; ein unbekannter Wert führt zur Übersicht. Bausteine:
 `docs/planner/03-design-system.md`.
@@ -46,9 +47,9 @@ wäre eine riskante Datenmigration und ist als spätere Aufgabe dokumentiert.
 | --- | --- |
 | `events/?start=JJJJ-MM-TT&end=JJJJ-MM-TT&timezone=` | Termine des Zeitraums (max. 400 Tage), Wiederholungen je Vorkommen mit `series_starts_at` |
 | `events/`, `events/<id>/` | CRUD; vergangene Termine erlaubt; Ende vor Beginn → 400 |
-| `tasks/?status=&due_date=&overdue=1&recurring=1` | Aufgaben; `recurrence` setzt die Wiederholung; DONE auf wiederkehrender Aufgabe rückt sie weiter |
+| `tasks/?status=&due_date=&overdue=1&recurring=1&view=` | Aufgaben; `recurrence` setzt die Wiederholung; DONE auf wiederkehrender Aufgabe rückt sie weiter (mit Verlauf `completions/`); dazu `archive/`, `restore/`, `uncomplete/`, `bulk/` und `task-blocks/` (Phase 06) |
 | `events/import/` | ICS-Datei übernehmen (im Browser gelesen, höchstens 1000 Zeilen, `dry_run` = Vorschau, Dubletten nach Titel + Beginn; höchstens 20 Importe je Stunde, Schreiben allgemein 120/min) |
-| `notes/` | Notizen (angeheftete zuerst, dann zuletzt bearbeitet) |
+| `notes/` | Notizen im Lumiknot-Markdown (`body_format`), Prüfung von Links und Länge auf dem Server, `version` (409), `archive/`, `restore/`, `export/?as=md\|txt` (Phase 07); Ordner über `note-folders/` |
 | `files/` (`note=<id>`) | Anhänge an Notizen (Fotos, PDF); Speicherkontingent je Person |
 | `calendars/`, `calendars/<id>/`, `calendars/<id>/members/<user_id>/` | gemeinsame Kalender und Mitglieder |
 | `shares/`, `shares/given/<user_id>/`, `shares/received/<user_id>/` | Kalenderfreigaben wie Outlook |

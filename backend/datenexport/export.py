@@ -47,9 +47,10 @@ from haushalt.models import (
 )
 from organisation.models import (
     CalendarEvent, CalendarMember, DailyFocus, CalendarShare, EventException, EventShare, Milestone, NoteFolder, PersonalEvent, PersonalFile,
-    PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList,
+    PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList, TaskTimeBlock,
     SharedCalendar, CalendarSubscription, SubscribedEvent,
 )
+from organisation.models import TaskCompletion as PersonalTaskCompletion  # gleichnamig wie Haushalt
 from reisen.models import (
     BoardingPass, BoardingPassFile, ChecklistTemplate, TravelDocument, TripIdea,
     PackingItem, Trip, TripBooking, TripBudgetCategory, TripPrivateNote, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
@@ -259,6 +260,9 @@ class _Export:
             'meilensteine': self.rows(Milestone._base_manager.filter(project__owner=user)),
             'erinnerungen': self.rows(Reminder._base_manager.filter(owner=user)),
             'tagesfokus': self.rows(DailyFocus._base_manager.filter(owner=user)),  # Planner Phase 04
+            # Planner Phase 06 (10.12.2026)
+            'aufgaben_erledigungen': self.rows(PersonalTaskCompletion._base_manager.filter(owner=user)),
+            'aufgaben_zeitbloecke': self.rows(TaskTimeBlock._base_manager.filter(owner=user)),
             'haushaltskalender': self.rows(CalendarEvent._base_manager.filter(household__in=households)),
         })
 

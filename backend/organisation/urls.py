@@ -4,6 +4,7 @@ from .calendar_views import CalendarDetailView, CalendarListView, CalendarMember
 from .subscription_views import SubscriptionDetailView, SubscriptionEventsView, SubscriptionListView, SubscriptionRefreshView
 from .planner_views import (
     DailyFocusViewSet, EventExceptionViewSet, MilestoneViewSet, NoteFolderViewSet, ProjectViewSet, ReminderViewSet, TagViewSet, TaskListViewSet,
+    TaskTimeBlockViewSet,
 )
 from .views import EventViewSet, FileViewSet, NoteViewSet, SummaryView, TaskViewSet, TodayView
 
@@ -21,6 +22,7 @@ router.register('projects', ProjectViewSet, basename='organisation-project')
 router.register('milestones', MilestoneViewSet, basename='organisation-milestone')
 router.register('focus', DailyFocusViewSet, basename='organisation-focus')
 router.register('reminders', ReminderViewSet, basename='organisation-reminder')
+router.register('task-blocks', TaskTimeBlockViewSet, basename='organisation-task-block')
 urlpatterns = [
     path('calendars/', CalendarListView.as_view(), name='organisation-calendars'),
     path('calendars/<int:pk>/', CalendarDetailView.as_view(), name='organisation-calendar'),

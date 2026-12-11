@@ -126,6 +126,11 @@ Abgeleitete Arten heute: `CONTRACT_FINANCE`, `CONTRACT_REMINDER`, `DEVICE_MAINTE
 - Größte Bereiche (Zeilen inkl. HTML/SCSS): Haushalt 11 900, Reisen 10 000, Finanzen 9 600, Organisation 7 600,
   `shared/` 12 000. Größte Einzeldateien: `travel/travel.ts` (1 641), `dashboard/dashboard.ts` (968),
   `organization/organization.ts` (859).
+- **Rich Text (Planner Phase 07, 10.12.2026):** einzige Editor-Abhängigkeit TipTap 3 (`@tiptap/core`, `/pm`,
+  `/starter-kit`, `/extension-list`, `/extensions`, `^3.35.2`, MIT) – nur im Notizbereich
+  (`features/organization/notes/note-editor.ts`). Gespeichert wird Lumiknot-Markdown, nie HTML
+  (`docs/planner/07-notes.md` § 1–2). Begründung: eigenes Schema, Rückgängig, Listen, Checklisten und Barrierefreiheit
+  ohne einen selbst gebauten Editor.
 - **Demo:** je Bereich ein In-Memory-Provider statt HTTP (≈ 3 300 Zeilen). Er hält Teile der Fachlogik ein zweites Mal
   (z. B. Aufteilen, Planwerte) und ist durch E2E-Tests abgesichert.
 - **PWA/local-first:** Service Worker für App-Dateien; offline nutzbar sind Einkaufsliste (mit Warteschlange) und
@@ -270,6 +275,8 @@ Tests plus neue Architekturtests abgesichert.
    Weiterleitung, weil eine Migration auf den Namen zeigt. (S4)
 3. `finanzen/public.py` (`book_shopping_expense`, `Category`, `month_bounds`, `PRIVATE_SHOPPING_CATEGORY`);
    `haushalt` nutzt nur noch diese Schnittstelle. Weitere `public.py` erst bei Bedarf. (S4, S5)
+   Seit 10.12.2026 (Planner Phase 05) `organisation/public.py` (`send_due_calendar_reminders`) für den Push-Job in
+   `reisen/management/commands/send_push_notifications.py`.
 4. `send_reminder_emails` samt `reminders.py` und `beta_usage_report` nach `connections` (Befehlsnamen gleich).
    Keine Migration, keine Datenänderung.
 

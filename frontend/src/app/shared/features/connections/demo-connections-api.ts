@@ -27,16 +27,23 @@ export const DEMO_PAIRS: [ConnectionObjectType, ConnectionObjectType, string, st
   ['DEVICE', 'TRANSACTION', 'FUNDED_BY', 'Finanziert durch'],
   ['PROJECT', 'TRIP', 'RELATED_TO', 'Gehört zusammen'],
   ['PROJECT', 'SAVINGS_GOAL', 'FUNDED_BY', 'Finanziert durch'],
+  // Planner Phase 07: Notiz ↔ Aufgabe, Termin, Projekt/Ziel, Reise, Gerät, Vertrag
+  ['NOTE', 'TASK', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'CALENDAR_EVENT', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'PROJECT', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'TRIP', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'DEVICE', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'CONTRACT', 'RELATED_TO', 'Gehört zusammen'],
 ];
 const LABEL: Partial<Record<ConnectionObjectType, string>> = {
   TASK: 'Aufgabe', CALENDAR_EVENT: 'Termin', SAVINGS_GOAL: 'Sparziel', HOUSEHOLD_TASK: 'Haushaltsaufgabe', TRIP: 'Reise',
   DEVICE: 'Gerät', CONTRACT: 'Vertrag', TRANSACTION: 'Transaktion', PAYMENT_RULE: 'Wiederkehrende Zahlung',
-  PROJECT: 'Projekt',
+  PROJECT: 'Projekt', NOTE: 'Notiz',
 };
 const DOMAIN: Partial<Record<ConnectionObjectType, ConnectedObject['domain']>> = {
   TASK: 'organisation', CALENDAR_EVENT: 'organisation', SAVINGS_GOAL: 'finanzen', HOUSEHOLD_TASK: 'haushalt', TRIP: 'reisen',
   DEVICE: 'haushalt', CONTRACT: 'haushalt', TRANSACTION: 'finanzen', PAYMENT_RULE: 'finanzen',
-  PROJECT: 'organisation',
+  PROJECT: 'organisation', NOTE: 'organisation',
 };
 
 type Ref = { type: ConnectionObjectType; id: string };
@@ -132,6 +139,12 @@ export class DemoConnectionsApi {
         facts: { type: 'TASK', text: t.title, day: t.due_date },
         open: t.status !== 'DONE',
       });
+    }
+    for (const n of this.sync(org.notes(), [])) {
+      // Planner Phase 07: nur ein kurzer Name (Titel oder erste Zeile), nie der Inhalt
+      const first = n.body.split('\n').map((l) => l.replace(/^[#\-*\s[\]x]+/, '').replace(/\*\*|\\/g, '').trim()).find(Boolean) ?? 'Notiz';
+      const title = n.title.trim() || (first.length > 60 ? `${first.slice(0, 60)}…` : first);
+      entries.push({ obj: { type: 'NOTE', id: n.id, title, subtitle: 'Notiz', domain: 'organisation' }, facts: { type: 'NOTE', text: title, day: null } });
     }
     for (const g of this.sync(this.injector.get(PrivateFinanceApi).goals(iso(today).slice(0, 7)), [])) {
       entries.push({

@@ -236,7 +236,7 @@ class _Scope:
         ).order_by('start_date', 'id'))
 
     def tasks(self) -> list[PersonalTask]:
-        return self._load(ObjectType.TASK, lambda qs: qs.exclude(status=PersonalTask.Status.DONE).filter(
+        return self._load(ObjectType.TASK, lambda qs: qs.filter(status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True).filter(
             Q(due_date__isnull=True) | Q(due_date__gte=self.today - timedelta(days=7))
         ).order_by('due_date', 'id'))
 

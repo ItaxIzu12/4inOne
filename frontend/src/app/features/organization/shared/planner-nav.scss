@@ -1,0 +1,152 @@
+// Planner-Navigation (Phase 06 Aufgaben, Phase 07 Notizen): Ansichten und Sammlungen links, am Handy eine wischbare
+// Zeile. Gemeinsam genutzt, damit beide Bereiche gleich aussehen und sich gleich bedienen lassen. Nur bestehende Tokens.
+.tnav {
+  position: sticky;
+  top: var(--space-4, 16px);
+}
+.tnav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tnav__item {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+.tnav__item app-icon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+.tnav__item:hover {
+  background: var(--planner-row-hover);
+  color: var(--text-primary);
+}
+.tnav__item[aria-current='page'] {
+  background: var(--planner-row-selected);
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+.tnav__item[aria-current='page'] app-icon {
+  color: var(--organization-accent);
+}
+.tnav__item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.tnav__item.is-drop {
+  border-color: var(--organization-accent);
+  border-style: dashed;
+}
+.tnav__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tnav__count {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+}
+.tnav__count.is-late {
+  color: var(--error);
+  font-weight: var(--fw-semibold);
+}
+.tnav__h {
+  margin: var(--space-5, 20px) 10px var(--space-1, 4px);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tnav__list {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.tnav__menu {
+  opacity: 0;
+}
+.tnav__list:hover .tnav__menu,
+.tnav__list:focus-within .tnav__menu {
+  opacity: 1;
+}
+.tnav__dot {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: var(--cal-color, var(--organization-accent));
+}
+.tnav__dot[data-color='amber'] { --cal-color: var(--calendar-amber); }
+.tnav__dot[data-color='blue'] { --cal-color: var(--calendar-blue); }
+.tnav__dot[data-color='green'] { --cal-color: var(--calendar-green); }
+.tnav__dot[data-color='rose'] { --cal-color: var(--calendar-rose); }
+.tnav__dot[data-color='violet'] { --cal-color: var(--calendar-violet); }
+.tnav__dot[data-color='slate'] { --cal-color: var(--calendar-slate); }
+.tnav__add {
+  color: var(--text-link);
+}
+.tnav__input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--field-border, var(--border-strong));
+  border-radius: var(--radius-md);
+  background: var(--field-bg, var(--surface-card));
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+}
+
+
+@media (max-width: 900px) {
+  .tnav {
+    position: static;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .tnav ul {
+    display: flex;
+    gap: 6px;
+  }
+  .tnav__h {
+    display: none;
+  }
+  .tnav__item {
+    width: auto;
+    min-height: 44px;
+    border-color: var(--border-subtle);
+    border-radius: 999px;
+    background: var(--surface-card);
+    white-space: nowrap;
+  }
+  .tnav__label {
+    overflow: visible;
+  }
+  .tnav__menu {
+    opacity: 1;
+  }
+  .tnav__new {
+    min-width: 180px;
+  }
+}

@@ -15,7 +15,7 @@ from rest_framework import serializers
 from . import services
 from .models import (
     DailyFocus, EventException, Milestone, NoteFolder, PersonalEvent, PersonalProject, PersonalTask, Reminder, Tag,
-    TaskList,
+    TaskCompletion, TaskList, TaskTimeBlock,
 )
 
 NOT_FOUND = 'Nicht gefunden.'
@@ -68,7 +68,7 @@ class TaskListSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'archived_at', 'version', 'created_at', 'updated_at']
 
     def get_open_task_count(self, obj) -> int:
-        return sum(1 for t in obj.tasks.all() if t.status != PersonalTask.Status.DONE and t.archived_at is None)
+        return sum(1 for t in obj.tasks.all() if t.status in PersonalTask.ACTIVE_STATUSES and t.archived_at is None and t.parent_id is None)
 
     def validate_name(self, value):
         value = _clean(value, 'name')
@@ -292,11 +292,95 @@ class DailyFocusSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         task, day = attrs['task'], attrs['day']
-        if task.status == PersonalTask.Status.DONE:
+        if task.status not in PersonalTask.ACTIVE_STATUSES:
             raise serializers.ValidationError({'task_id': 'Erledigte Aufgaben kommen nicht in den Tagesfokus.'})
         entries = DailyFocus.objects.filter(owner=_user(self), day=day)
         if entries.filter(task=task).exists():
             raise serializers.ValidationError({'task_id': 'Diese Aufgabe ist schon im Tagesfokus.'})
         if entries.count() >= DailyFocus.MAX_PER_DAY:
             raise serializers.ValidationError({'task_id': f'Höchstens {DailyFocus.MAX_PER_DAY} Aufgaben im Tagesfokus.'})
+        return attrs
+
+
+# ---------------------------------------------------------------------------- Planner Phase 06: Aufgaben
+
+
+class TaskCompletionSerializer(serializers.ModelSerializer):
+    """Eine Erledigung, nur lesend (Verlauf wiederkehrender Aufgaben)."""
+
+    class Meta:
+        model = TaskCompletion
+        fields = ['id', 'occurrence_date', 'completed_at']
+        read_only_fields = fields
+
+
+class BlockTaskSerializer(serializers.ModelSerializer):
+    """Was ein Zeitblock von seiner Aufgabe zeigt – gelesen, nie kopiert (Titel, Erledigt-Status, Fälligkeit)."""
+
+    class Meta:
+        model = PersonalTask
+        fields = ['id', 'title', 'status', 'priority', 'due_date', 'due_time', 'estimated_minutes', 'category']
+        read_only_fields = fields
+
+
+class TaskTimeBlockSerializer(serializers.ModelSerializer):
+    """Zeitblock (Time Blocking). Anlegen mit {task_id, starts_at, ends_at}; nur für eigene, nicht archivierte
+    Aufgaben. Ende nach Beginn, höchstens 24 Stunden."""
+
+    task_id = OwnedRelatedField(PersonalTask, source='task', active_only=True)
+    task = BlockTaskSerializer(read_only=True)
+
+    class Meta:
+        model = TaskTimeBlock
+        fields = ['id', 'task_id', 'task', 'starts_at', 'ends_at', 'timezone', 'version', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'version', 'created_at', 'updated_at']
+
+    def validate_timezone(self, value):
+        services.zone(value)
+        return value
+
+    def validate(self, attrs):
+        if self.instance is not None and 'task' in attrs and attrs['task'].pk != self.instance.task_id:
+            raise serializers.ValidationError({'task_id': 'Ein Zeitblock bleibt bei seiner Aufgabe.'})
+        starts = attrs.get('starts_at', getattr(self.instance, 'starts_at', None))
+        ends = attrs.get('ends_at', getattr(self.instance, 'ends_at', None))
+        if starts and ends and ends <= starts:
+            raise serializers.ValidationError({'ends_at': 'Das Ende liegt vor dem Beginn.'})
+        if starts and ends and ends - starts > timedelta(hours=TaskTimeBlock.MAX_HOURS):
+            raise serializers.ValidationError({'ends_at': f'Ein Zeitblock dauert höchstens {TaskTimeBlock.MAX_HOURS} Stunden.'})
+        return attrs
+
+
+class TaskBulkSerializer(serializers.Serializer):
+    """Mehrfachauswahl: eine Aktion für bis zu 200 eigene Aufgaben, alles oder nichts.
+    `update` nimmt entweder `changes` (für alle gleich) oder `items` [{id, changes}] (z. B. Rückgängig)."""
+
+    MAX = 200
+    ACTIONS = ('complete', 'uncomplete', 'reopen', 'start', 'archive', 'restore', 'delete', 'update')
+    UPDATE_FIELDS = ('due_date', 'due_time', 'priority', 'list_id', 'project_id', 'category', 'status', 'tag_ids', 'estimated_minutes', 'position')
+
+    action = serializers.ChoiceField(choices=ACTIONS)
+    ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=MAX)
+    changes = serializers.DictField(required=False)
+    items = serializers.ListField(child=serializers.DictField(), required=False, max_length=MAX)
+
+    def validate(self, attrs):
+        if attrs.get('items') is not None:
+            if attrs['action'] != 'update':
+                raise serializers.ValidationError({'items': 'Einzelne Änderungen gibt es nur bei „update“.'})
+            attrs['ids'] = []
+            for item in attrs['items']:
+                if not isinstance(item.get('id'), int) or not isinstance(item.get('changes', {}), dict):
+                    raise serializers.ValidationError({'items': 'Jeder Eintrag braucht id und changes.'})
+                attrs['ids'].append(item['id'])
+        if not attrs.get('ids'):
+            raise serializers.ValidationError({'ids': 'Keine Aufgaben gewählt.'})
+        if len(set(attrs['ids'])) != len(attrs['ids']):
+            raise serializers.ValidationError({'ids': 'Jede Aufgabe nur einmal.'})
+        if attrs['action'] == 'update':
+            changes = [attrs.get('changes') or {}] if attrs.get('items') is None else [i.get('changes', {}) for i in attrs['items']]
+            for change in changes:
+                unknown = set(change) - set(self.UPDATE_FIELDS)
+                if unknown or not change:
+                    raise serializers.ValidationError({'changes': f'Erlaubt: {", ".join(self.UPDATE_FIELDS)}.'})
         return attrs

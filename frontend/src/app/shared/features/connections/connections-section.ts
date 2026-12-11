@@ -29,6 +29,7 @@ const KIND: Record<ConnectionObjectType, { label: string; icon: IconName }> = {
   TRANSACTION: { label: 'Transaktion', icon: 'finance' },
   PAYMENT_RULE: { label: 'Wiederkehrende Zahlung', icon: 'finance' },
   PROJECT: { label: 'Projekt', icon: 'flag' },
+  NOTE: { label: 'Notiz', icon: 'file-text' },
 };
 
 /** Wohin eine Verbindung führt: die Seite des Objekts, das es dort öffnet (Deep-Link per Query-Parameter). */
@@ -38,6 +39,8 @@ export function linkFor(object: ConnectedObject): { path: string[]; query: Recor
       return { path: ['/organisation'], query: { kind: 'task', id: object.id } };
     case 'CALENDAR_EVENT':
       return { path: ['/organisation'], query: { kind: 'event', id: object.id } };
+    case 'NOTE':
+      return { path: ['/organisation'], query: { kind: 'note', id: object.id } };
     case 'HOUSEHOLD_TASK':
       return { path: ['/haushalt'], query: { tab: 'aufgaben', task: object.id } };
     case 'SAVINGS_GOAL':

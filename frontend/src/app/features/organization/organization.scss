@@ -150,22 +150,67 @@
 :host {
   --check-color: var(--organization-fill);
 }
-.series-note {
+.series-scope {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft, #f1eefb);
+}
+.series-scope legend {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: var(--accent-soft, #f1eefb);
-  color: var(--text);
+  float: left; // Legende im Rahmen statt auf der Kante
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
   font-size: var(--fs-secondary);
+  font-weight: 600;
 }
-.series-note app-icon {
+.series-scope legend app-icon,
+.overlap-note app-icon,
+.tz-toggle app-icon {
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
   color: var(--text-link);
+}
+.series-scope__opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: var(--fs-secondary);
+}
+.series-scope__hint {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.tz-toggle {
+  justify-self: start;
+  font-size: var(--fs-meta);
+}
+.overlap-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.field-error {
+  margin: -4px 0 0;
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 600;
 }
 
 // Kalender-Import: leise Zeile unter dem Kalender — die Hauptaktion bleibt „Termin hinzufügen“.
@@ -317,4 +362,60 @@
   background: var(--surface-hover);
   color: var(--text-secondary);
   font-size: var(--fs-secondary);
+}
+
+// Planner Phase 06: Schlagwörter im Aufgaben-Formular
+.tag-field {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tag-field legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+}
+.tag-field__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+}
+.tag-chip[aria-pressed='true'] {
+  border-color: var(--organization-accent);
+  background: var(--planner-row-selected);
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+.tag-field__new input {
+  width: 140px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+}
+.field-note {
+  margin: -4px 0 0;
+  font-size: var(--fs-caption);
+}
+.task-archive {
+  justify-self: start;
 }

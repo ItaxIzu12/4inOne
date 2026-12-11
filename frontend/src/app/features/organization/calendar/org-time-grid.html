@@ -1,0 +1,73 @@
+<div class="tg" [class.tg--single]="days().length === 1" [style.--cols]="days().length">
+  @if (days().length > 1) {
+    <div class="tg__head" role="group" aria-label="Tage der Woche">
+      <span class="tg__gutter" aria-hidden="true"></span>
+      @for (c of columns(); track c.day) {
+        <button type="button" class="tg__day week__head" [attr.aria-pressed]="c.day === selectedDay()" [attr.aria-current]="c.day === todayKey() ? 'date' : null" (click)="pickDay.emit(c.day)">
+          <small>{{ weekday(c.day) }}</small><b [class.is-today]="c.day === todayKey()">{{ +c.day.slice(8, 10) }}</b><span class="sr-only">{{ dayName(c.day) }}</span>
+        </button>
+      }
+    </div>
+  }
+  @if (hasAllDay()) {
+    <div class="tg__allday">
+      <span class="tg__gutter">ganztägig</span>
+      @for (c of columns(); track c.day) {
+        <ul class="tg__alldaylist" [attr.aria-label]="'Ganztägig am ' + dayName(c.day)">
+          @for (e of c.allDay; track e.id + e.starts_at) {
+            <li>
+              <button type="button" [class]="'tg__chip cat-' + (e.category ?? 'sonstiges')" (click)="openEvent.emit(e)">{{ e.title }}</button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+  <div class="tg__scroll" #scroller tabindex="-1">
+    <div class="tg__body" [style.height.px]="24 * hourPx">
+      <div class="tg__axis" aria-hidden="true">
+        @for (h of hours; track h) {
+          <span [style.top.px]="h * hourPx">{{ h ? (h < 10 ? '0' + h : h) + ':00' : '' }}</span>
+        }
+      </div>
+      @for (c of columns(); track c.day; let ci = $index) {
+        <div class="tg__col week__col" [class.is-today]="c.day === todayKey()" [class.is-selected]="c.day === selectedDay()">
+          <!-- Freie Fläche: Klick legt einen Termin zur Viertelstunde an -->
+          <button type="button" class="tg__slots week__add" tabindex="-1" (click)="addAt(c.day, $event)">
+            <span class="sr-only">Termin am {{ dayName(c.day) }} hinzufügen</span>
+          </button>
+          @if (c.day === todayKey()) {
+            <span class="tg__now" [style.top.px]="nowTop()" aria-hidden="true"></span>
+          }
+          @for (b of c.blocks; track key(b)) {
+            <button
+              type="button"
+              [class]="'tg__ev week__ev cat-' + (b.event.category ?? 'sonstiges')"
+              [class.is-dragging]="drag()?.id === key(b)"
+              [class.is-draggable]="canDrag(b.event)"
+              [class.is-cut-top]="b.continuesBefore"
+              [class.is-cut-bottom]="b.continuesAfter"
+              [class.is-derived]="!!b.event.derived || !!b.event.subscription"
+              [class.is-block]="!!b.event.block"
+              [class.is-done]="!!b.event.block?.done"
+              [style.top.px]="top(b)"
+              [style.height.px]="height(b)"
+              [style.left]="'calc(' + (b.column / b.columns) * 100 + '% + ' + shift(b) * 100 + '%)'"
+              [style.width]="'calc(' + 100 / b.columns + '% - 4px)'"
+              [attr.title]="canDrag(b.event) ? 'Ziehen zum Verschieben, Klick zum Öffnen' : null"
+              (pointerdown)="down($event, b)"
+              (pointermove)="moveTo($event)"
+              (pointerup)="up(b)"
+              (pointercancel)="cancel()"
+              (click)="keyOpen($event, b)"
+            >
+              <b>{{ b.event.title }}</b>
+              @if (height(b) > 34) {<small>{{ timeRange(b.event) }}@if (b.event.location) { · {{ b.event.location }}}</small>}
+              <span class="sr-only">{{ labelRest(b) }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>

@@ -35,7 +35,7 @@ export class PushSettings {
 
   readonly availability = signal<Availability>('checking');
   readonly publicKey = signal('');
-  readonly preferences = signal<PushPreferences>({ checkin: true, departure: true, trip_start: true });
+  readonly preferences = signal<PushPreferences>({ checkin: true, departure: true, trip_start: true, calendar: true });
   readonly devices = signal<PushDevice[]>([]);
   readonly currentEndpoint = signal<string | null>(null);
   readonly busy = signal(false);
@@ -49,6 +49,7 @@ export class PushSettings {
     { key: 'checkin', label: 'Online-Check-in ist offen', hint: 'Sobald der Check-in für einen Flug öffnet (wenn bei der Buchung hinterlegt).' },
     { key: 'departure', label: 'Abflug oder Abfahrt in 3 Stunden', hint: 'Für Flüge und Züge mit Uhrzeit.' },
     { key: 'trip_start', label: 'Morgen geht’s los', hint: 'Am Abend vor dem ersten Reisetag, 18 Uhr.' },
+    { key: 'calendar', label: 'Termin-Erinnerungen', hint: 'Zu Terminen, bei denen du im Kalender eine Erinnerung gesetzt hast.' },
   ];
 
   constructor() {

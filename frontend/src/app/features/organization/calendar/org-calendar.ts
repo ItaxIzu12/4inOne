@@ -1,14 +1,22 @@
-import { Component, computed, effect, input, model, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
+import { AppDatePicker } from '../../../shared/ui/form/date-picker';
+import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
+import { DayRange, PersonalEvent } from '../data/organization-api.service';
+import {
+  CalendarFilters, EventOrigin, NO_FILTERS, ORIGIN_OPTIONS, WeekStart, applyFilters, describeRule, filterCount, monthDays,
+  weekDays, weekdayLabels,
+} from '../shared/calendar-logic';
+import { CalendarDay, EVENT_CATEGORIES, SpanPart, spanPart, dayWord, endTime, eventCategory, eventsOn, localDay, longDay, startTime, timeRange } from '../shared/organization-logic';
+import { EventMove, OrgTimeGrid } from './org-time-grid';
 
 /** Ab so vielen Terminen zeigt die Agenda zunächst nur einen Teil. */
 const AGENDA_LIMIT = 10;
-import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
-import { isInCalendarWeek } from '../../../shared/utils/dates/calendar-week';
-import { DayRange, PersonalEvent } from '../data/organization-api.service';
-import { EVENT_CATEGORIES, SpanPart, spanPart, dayWord, endTime, eventCategory, eventsOn, gridRange, localDay, longDay, monthGrid, startTime, timeRange, weekOf } from '../shared/organization-logic';
+/** Agenda-Ansicht: so viele Tage ab dem gewählten Tag. */
+export const AGENDA_DAYS = 30;
+const MOBILE = '(max-width: 760px)';
 
-export type CalendarView = 'day' | 'week' | 'month';
+export type CalendarView = 'day' | 'week' | 'month' | 'agenda';
 
 const SHORT_WEEKDAY = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
@@ -22,45 +30,71 @@ const SHORT_WEEKDAY = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 @Component({
   selector: 'app-org-calendar',
   standalone: true,
-  imports: [AppIcon, LinkHints],
+  imports: [AppIcon, LinkHints, AppDatePicker, OrgTimeGrid],
   templateUrl: './org-calendar.html',
   styleUrls: ['../shared/org-common.scss', './org-calendar.scss'],
 })
 export class OrgCalendar {
   readonly events = input<PersonalEvent[]>([]);
   readonly loading = input(false);
+  /** Planner Phase 05: erster Wochentag (Einstellung im Profil; 1 = Montag, 6 = Samstag, 7 = Sonntag). */
+  readonly weekStart = input<WeekStart>(1);
   readonly selectedDay = model(localDay(new Date()));
-  readonly view = model<CalendarView>(
-    typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches ? 'week' : 'month',
-  );
+  /** Handy: die Tagesagenda ist die Startansicht (Wochenstreifen darüber); am Rechner der Monat. */
+  readonly view = model<CalendarView>(typeof matchMedia === 'function' && matchMedia(MOBILE).matches ? 'day' : 'month');
+  /** Filter nach Kategorie und Herkunft (ausgeblendete Werte). */
+  readonly filters = model<CalendarFilters>(NO_FILTERS);
   readonly openEvent = output<PersonalEvent>();
   readonly addEvent = output<string>();
   /** Monatsansicht: Klick auf einen Tag legt direkt einen Termin an diesem Tag an. */
   readonly addEventOnDay = output<string>();
+  /** Zeitraster: Klick in eine freie Viertelstunde. */
+  readonly addEventAt = output<{ day: string; time: string }>();
+  /** Zeitraster: ein eigener Einzeltermin wurde verschoben. */
+  readonly moveEvent = output<EventMove>();
   readonly rangeChange = output<DayRange>();
 
   protected readonly views: { key: CalendarView; label: string }[] = [
     { key: 'day', label: 'Tag' },
     { key: 'week', label: 'Woche' },
     { key: 'month', label: 'Monat' },
+    { key: 'agenda', label: 'Agenda' },
   ];
-  protected readonly weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  protected readonly weekdays = computed(() => weekdayLabels(this.weekStart()));
   protected readonly todayKey = localDay(new Date());
+  /** Breiter Bildschirm: Tag und Woche als Zeitraster; schmal: Wochenstreifen und Agenda. */
+  protected readonly wide = signal(typeof matchMedia !== 'function' || !matchMedia(MOBILE).matches);
+  protected readonly now = signal(new Date());
+  /** Sichtbare Termine nach Kategorie- und Herkunftsfilter. */
+  protected readonly shown = computed(() => applyFilters(this.events(), this.filters()));
+  protected readonly filterOpen = signal(false);
+  protected readonly activeFilters = computed(() => filterCount(this.filters()));
+  protected readonly categories = EVENT_CATEGORIES;
+  protected readonly origins = ORIGIN_OPTIONS;
 
   protected readonly month = computed(() => {
     const d = new Date(`${this.selectedDay()}T12:00`);
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
-  /** Zeitraum, der geladen sein muss: Monatsraster (6 Wochen) oder die Woche des Tags. */
+  protected readonly weekKeys = computed(() => weekDays(this.selectedDay(), this.weekStart()));
+  protected readonly agendaKeys = computed(() => Array.from({ length: AGENDA_DAYS }, (_, i) => shiftDay(this.selectedDay(), i)));
+  /** Zeitraum, der geladen sein muss: Monatsraster (6 Wochen), die Woche des Tags oder die nächsten 30 Tage. */
   protected readonly range = computed<DayRange>(() => {
-    if (this.view() === 'month') return gridRange(this.month());
-    const days = weekOf(this.selectedDay());
+    if (this.view() === 'month') {
+      const days = monthDays(this.month(), this.weekStart());
+      return { start: days[0], end: days[41] };
+    }
+    if (this.view() === 'agenda') return { start: this.agendaKeys()[0], end: this.agendaKeys()[AGENDA_DAYS - 1] };
+    const days = this.weekKeys();
     return { start: days[0], end: days[6] };
   });
-  protected readonly grid = computed(() => monthGrid(this.month(), this.events()));
-  protected readonly week = computed(() =>
-    weekOf(this.selectedDay()).map((day) => ({ day, events: eventsOn(this.events(), day) })),
-  );
+  protected readonly grid = computed<CalendarDay[]>(() => {
+    const month = this.month().getMonth();
+    return monthDays(this.month(), this.weekStart()).map((key) => ({
+      key, number: +key.slice(8, 10), outside: +key.slice(5, 7) - 1 !== month, today: key === this.todayKey, events: eventsOn(this.shown(), key),
+    }));
+  });
+  protected readonly week = computed(() => this.weekKeys().map((day) => ({ day, events: eventsOn(this.shown(), day) })));
   /** Legende: nur die Kategorien, die im sichtbaren Zeitraum vorkommen — in fester Reihenfolge. */
   protected readonly legend = computed(() => {
     const used = new Set(this.agendaDays().flatMap((g) => g.events.map((e) => e.category ?? 'sonstiges')));
@@ -74,13 +108,12 @@ export class OrgCalendar {
     const bar = day ? events.find((e) => spanPart(e, day)) : undefined;
     return [...new Set(events.filter((e) => e !== bar).map((e) => e.category ?? 'sonstiges'))].slice(0, 3);
   }
-  protected readonly dayEvents = computed(() => eventsOn(this.events(), this.selectedDay()));
   protected readonly title = computed(() => {
     const day = new Date(`${this.selectedDay()}T12:00`);
     if (this.view() === 'month') return day.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-    if (this.view() === 'week') {
-      const days = weekOf(this.selectedDay());
-      const [a, b] = [new Date(`${days[0]}T12:00`), new Date(`${days[6]}T12:00`)];
+    if (this.view() === 'week' || this.view() === 'agenda') {
+      const days = this.view() === 'week' ? this.weekKeys() : this.agendaKeys();
+      const [a, b] = [new Date(`${days[0]}T12:00`), new Date(`${days[days.length - 1]}T12:00`)];
       const left = a.toLocaleDateString('de-DE', { day: 'numeric', month: a.getMonth() === b.getMonth() ? undefined : 'short' });
       return `${left} – ${b.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}`;
     }
@@ -90,12 +123,10 @@ export class OrgCalendar {
    * nach Tagen gruppiert, nur Tage mit Terminen (Heute zeigt den Tag auch leer). */
   protected readonly agendaDays = computed(() => {
     const view = this.view();
-    if (view === 'day') return [{ day: this.selectedDay(), events: eventsOn(this.events(), this.selectedDay()) }];
+    if (view === 'day') return [{ day: this.selectedDay(), events: eventsOn(this.shown(), this.selectedDay()) }];
     const days =
-      view === 'week'
-        ? weekOf(this.selectedDay())
-        : this.grid().filter((d) => !d.outside).map((d) => d.key);
-    return days.map((day) => ({ day, events: eventsOn(this.events(), day) })).filter((g) => g.events.length);
+      view === 'week' ? this.weekKeys() : view === 'agenda' ? this.agendaKeys() : this.grid().filter((d) => !d.outside).map((d) => d.key);
+    return days.map((day) => ({ day, events: eventsOn(this.shown(), day) })).filter((g) => g.events.length);
   });
   /** Im laufenden Monat sind vergangene Tage zunächst eingeklappt. */
   protected readonly showPast = signal(false);
@@ -109,7 +140,7 @@ export class OrgCalendar {
   /** Sichtbare Gruppen: ohne eingeklappte Vergangenheit, gekürzt auf AGENDA_LIMIT Termine (ganze Tage). */
   protected readonly shownDays = computed(() => {
     const groups = this.showPast() ? this.agendaDays() : this.agendaDays().filter((g) => !this.pastDays().includes(g));
-    if (this.showAll() || this.view() === 'day') return groups;
+    if (this.showAll() || this.view() === 'day' || this.view() === 'agenda') return groups;
     const shown: typeof groups = [];
     let count = 0;
     for (const g of groups) {
@@ -126,11 +157,12 @@ export class OrgCalendar {
   });
   protected readonly agendaHeading = computed(() => {
     if (this.view() === 'day') return this.dayHeading();
-    if (this.view() === 'week') return isInCalendarWeek(this.selectedDay(), this.todayKey) ? 'Termine dieser Woche' : `Termine ${this.title()}`;
+    if (this.view() === 'week') return weekDays(this.todayKey, this.weekStart()).includes(this.selectedDay()) ? 'Termine dieser Woche' : `Termine ${this.title()}`;
+    if (this.view() === 'agenda') return this.selectedDay() === this.todayKey ? 'Die nächsten 30 Tage' : `30 Tage ab ${longDay(this.selectedDay())}`;
     return `Termine im ${this.month().toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}`;
   });
   protected readonly emptyPeriod = computed(() =>
-    this.view() === 'week' ? 'Keine Termine in dieser Woche.' : this.view() === 'month' ? 'Keine Termine in diesem Monat.' : 'Keine Termine an diesem Tag.',
+    this.view() === 'week' ? 'Keine Termine in dieser Woche.' : this.view() === 'month' ? 'Keine Termine in diesem Monat.' : this.view() === 'agenda' ? 'Keine Termine in den nächsten 30 Tagen.' : 'Keine Termine an diesem Tag.',
   );
   protected readonly dayHeading = computed(() => {
     const word = dayWord(this.selectedDay());
@@ -141,10 +173,13 @@ export class OrgCalendar {
   protected readonly jumpLabel = computed(() => {
     const day = this.selectedDay();
     if (this.view() === 'day') return day !== this.todayKey ? 'Aktueller Tag' : '';
-    if (this.view() === 'week') return isInCalendarWeek(day, this.todayKey) ? '' : 'Aktuelle Woche';
+    if (this.view() === 'week') return weekDays(this.todayKey, this.weekStart()).includes(day) ? '' : 'Aktuelle Woche';
+    if (this.view() === 'agenda') return day !== this.todayKey ? 'Ab heute' : '';
     return day.slice(0, 7) !== this.todayKey.slice(0, 7) ? 'Aktueller Monat' : '';
   });
   protected readonly empty = computed(() => !this.loading() && this.events().length === 0);
+  /** Alles ausgefiltert: anders als „noch keine Termine“ – mit Weg zurück. */
+  protected readonly filteredAway = computed(() => !this.loading() && this.events().length > 0 && this.shown().length === 0 && this.activeFilters() > 0);
 
   protected readonly timeRange = timeRange;
   protected readonly startTime = startTime;
@@ -153,6 +188,16 @@ export class OrgCalendar {
   protected readonly longDay = longDay;
 
   constructor() {
+    const destroy = inject(DestroyRef);
+    if (typeof matchMedia === 'function') {
+      const query = matchMedia(MOBILE);
+      const update = () => this.wide.set(!query.matches);
+      query.addEventListener?.('change', update);
+      destroy.onDestroy(() => query.removeEventListener?.('change', update));
+    }
+    // Linie „jetzt“ im Zeitraster: einmal je Minute
+    const tick = setInterval(() => this.now.set(new Date()), 60_000);
+    destroy.onDestroy(() => clearInterval(tick));
     // Neuer Zeitraum: Liste wieder kurz und Vergangenheit eingeklappt.
     effect(() => {
       this.view();
@@ -208,12 +253,38 @@ export class OrgCalendar {
       this.selectedDay.set(next.slice(0, 7) === this.todayKey.slice(0, 7) ? this.todayKey : next);
       return;
     }
-    d.setDate(d.getDate() + delta * (this.view() === 'week' ? 7 : 1));
+    d.setDate(d.getDate() + delta * (this.view() === 'week' ? 7 : this.view() === 'agenda' ? AGENDA_DAYS : 1));
     this.selectedDay.set(localDay(d));
   }
 
   protected goToday(): void {
     this.selectedDay.set(this.todayKey);
+  }
+
+  /** Datumsauswahl in der Werkzeugleiste: springt zum Tag (Ansicht bleibt). */
+  protected jump(day: string): void {
+    if (day) this.select(day);
+  }
+
+  // ---- Filter ----
+  protected categoryHidden(value: string): boolean {
+    return this.filters().hiddenCategories.includes(value);
+  }
+  protected originHidden(value: EventOrigin): boolean {
+    return this.filters().hiddenOrigins.includes(value);
+  }
+  protected toggleCategory(value: string): void {
+    const f = this.filters();
+    const hidden = f.hiddenCategories.includes(value) ? f.hiddenCategories.filter((c) => c !== value) : [...f.hiddenCategories, value];
+    this.filters.set({ ...f, hiddenCategories: hidden });
+  }
+  protected toggleOrigin(value: EventOrigin): void {
+    const f = this.filters();
+    const hidden = f.hiddenOrigins.includes(value) ? f.hiddenOrigins.filter((o) => o !== value) : [...f.hiddenOrigins, value];
+    this.filters.set({ ...f, hiddenOrigins: hidden });
+  }
+  protected resetFilters(): void {
+    this.filters.set(NO_FILTERS);
   }
 
   /** Gehört zu einer Reise (Zeitraum oder Programm) – Reisefarbe und Reise-Symbol. */
@@ -227,14 +298,15 @@ export class OrgCalendar {
   /** Der Titel steht am Anfang des Balkens und am Montag jeder neuen Kalenderzeile, sonst läuft nur die Linie weiter. */
   protected spanLabel(e: PersonalEvent, day: string): boolean {
     const part = spanPart(e, day);
-    return !part || part === 'start' || new Date(`${day}T12:00`).getDay() === 1;
+    return !part || part === 'start' || new Date(`${day}T12:00`).getDay() === this.weekStart() % 7;
   }
   /** Wie viele Tage der Balken ab hier in dieser Kalenderzeile noch läuft (bis Sonntag oder zum Ende) – so breit darf
    *  der Titel werden, statt nach einem Tag abzubrechen. */
   protected spanDays(e: PersonalEvent, day: string): number {
     const d = new Date(`${day}T12:00`);
     let n = 1;
-    while (d.getDay() !== 0) {
+    const last = (this.weekStart() + 6) % 7; // letzter Tag der Kalenderzeile (JS: 0 = Sonntag)
+    while (d.getDay() !== last) {
       d.setDate(d.getDate() + 1);
       const next = spanPart(e, localDay(d));
       if (next !== 'mid' && next !== 'end') break;
@@ -268,6 +340,11 @@ export class OrgCalendar {
   }
 
   protected repeatHint(e: PersonalEvent): string {
-    return e.recurrence ? { daily: 'täglich', weekly: 'wöchentlich', monthly: 'monatlich', yearly: 'jährlich' }[e.recurrence] : '';
+    return describeRule(e.recurrence, e.rrule);
   }
+}
+
+function shiftDay(day: string, n: number): string {
+  const d = new Date(`${day}T12:00`);
+  return localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
 }

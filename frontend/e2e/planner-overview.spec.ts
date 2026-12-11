@@ -37,7 +37,8 @@ test.describe('Übersicht in der Demo', () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto('/demo/organisation');
     const agenda = page.locator('section[aria-labelledby="line-h"]');
-    await expect(agenda.locator('.line__event b')).toHaveText(['Zahnarzt', 'Badminton']);
+    // Planner Phase 06: eingeplante Arbeitszeit (Zeitblock „Präsentation vorbereiten“, 14 Uhr) steht mit im Tagesablauf
+    await expect(agenda.locator('.line__event b')).toHaveText(['Präsentation vorbereiten', 'Zahnarzt', 'Badminton']);
     const soon = page.locator('section[aria-labelledby="soon-h"]');
     await expect(soon.locator('.soon__item').first()).toContainText('übermorgen');
     await expect(soon).toContainText('Aufgabe');

@@ -4,7 +4,7 @@ fremde IDs liefern 404 (Detail) bzw. „Nicht gefunden.“ (Verweis im Body). Ge
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, time
 
 from django.db import transaction
 from django.db.models import Prefetch
@@ -13,12 +13,13 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from . import calendars, services
 from .api_common import SEARCH_FILTERS, ArchiveMixin, OptionalPagination, VersionedMixin
-from .models import DailyFocus, EventException, Milestone, NoteFolder, PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList
+from .models import DEFAULT_TIMEZONE, DailyFocus, EventException, Milestone, NoteFolder, PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList, TaskTimeBlock
 from .planner_serializers import (
+    TaskTimeBlockSerializer,
     DailyFocusSerializer, EventExceptionSerializer, MilestoneSerializer, NoteFolderSerializer, ProjectSerializer, ReminderSerializer, TagSerializer,
     TaskListSerializer,
 )
-from .views import OwnedViewSet, _int
+from .views import OwnedViewSet, _day, _int
 
 
 class TaskListViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
@@ -182,3 +183,38 @@ class DailyFocusViewSet(OwnedViewSet):
                 raise ValidationError({'task_id': f'Höchstens {DailyFocus.MAX_PER_DAY} Aufgaben im Tagesfokus.'})
             position = max((e.position for e in existing), default=-1) + 1
             serializer.save(owner=self.request.user, position=position)
+
+
+class TaskTimeBlockViewSet(VersionedMixin, OwnedViewSet):
+    """Zeitblöcke für Aufgaben (Time Blocking, Planner Phase 06). ?start=JJJJ-MM-TT&end=JJJJ-MM-TT (höchstens 400 Tage,
+    Tage in ?timezone=) liefert die Blöcke, die den Zeitraum berühren; ?task=<id> die einer Aufgabe. Löschen entfernt nur
+    den Block, nie die Aufgabe. Blöcke archivierter Aufgaben erscheinen im Kalender nicht."""
+
+    queryset = TaskTimeBlock.objects.all()
+    serializer_class = TaskTimeBlockSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset().select_related('task')
+        if self.action != 'list':
+            return queryset
+        params = self.request.query_params
+        if params.get('task'):
+            return queryset.filter(task_id=_int(params['task'], 'task'))
+        queryset = queryset.filter(task__archived_at__isnull=True)
+        if params.get('start') or params.get('end'):
+            start, end = _day(params.get('start'), 'start'), _day(params.get('end'), 'end')
+            if end < start or (end - start).days > services.MAX_RANGE_DAYS:
+                raise ValidationError({'end': f'Zeitraum höchstens {services.MAX_RANGE_DAYS} Tage.'})
+            tz = services.zone(params.get('timezone', DEFAULT_TIMEZONE))
+            lower = datetime.combine(start, time.min, tzinfo=tz)
+            upper = datetime.combine(end, time.max, tzinfo=tz)
+            queryset = queryset.filter(starts_at__lte=upper, ends_at__gt=lower)
+        return queryset
+
+    def perform_create(self, serializer):
+        extra = {}
+        name = self.request.query_params.get('timezone')
+        if name and 'timezone' not in serializer.validated_data:
+            services.zone(name)
+            extra['timezone'] = name
+        serializer.save(owner=self.request.user, **extra)

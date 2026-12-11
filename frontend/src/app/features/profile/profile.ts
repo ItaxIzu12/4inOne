@@ -41,13 +41,21 @@ export class Profil {
   ];
   protected readonly reminder = signal<NonNullable<AuthUser['reminder_email']>>(this.auth.currentUser()?.reminder_email ?? 'off');
   private readonly reminderChanged = computed(() => this.reminder() !== (this.auth.currentUser()?.reminder_email ?? 'off'));
+  /** Planner Phase 05: erster Wochentag im Kalender (Woche, Monat, Wochenstreifen). */
+  protected readonly weekStartOptions: SelectOption[] = [
+    { value: '1', label: 'Montag' },
+    { value: '7', label: 'Sonntag' },
+    { value: '6', label: 'Samstag' },
+  ];
+  protected readonly weekStart = signal(String(this.auth.currentUser()?.week_start ?? 1));
+  private readonly weekStartChanged = computed(() => this.weekStart() !== String(this.auth.currentUser()?.week_start ?? 1));
   /** D41: weltweite Ortssuche (OpenStreetMap) – nur mit Zustimmung; „noch nicht gefragt“ zählt als aus. */
   protected readonly externalPlaces = signal(this.auth.currentUser()?.external_places === true);
   private readonly externalPlacesChanged = computed(() => this.externalPlaces() !== (this.auth.currentUser()?.external_places === true));
   protected readonly emailVerified = computed(() => this.auth.currentUser()?.email_verified !== false);
   private readonly nameChanged = computed(() => this.name().trim() !== (this.auth.currentUser()?.name ?? ''));
   private readonly currencyChanged = computed(() => this.homeCurrency() !== (this.auth.currentUser()?.home_currency ?? ACCOUNT_DEFAULT_HOME_CURRENCY));
-  protected readonly changed = computed(() => this.nameChanged() || this.currencyChanged() || this.reminderChanged() || this.externalPlacesChanged());
+  protected readonly changed = computed(() => this.nameChanged() || this.currencyChanged() || this.reminderChanged() || this.externalPlacesChanged() || this.weekStartChanged());
 
   protected save(): void {
     if (this.saving()) return;
@@ -64,6 +72,7 @@ export class Profil {
     if (this.currencyChanged()) changes.home_currency = this.homeCurrency();
     if (this.reminderChanged()) changes.reminder_email = this.reminder();
     if (this.externalPlacesChanged()) changes.external_places = this.externalPlaces();
+    if (this.weekStartChanged()) changes.week_start = Number(this.weekStart()) as 1 | 6 | 7;
     this.auth.updateProfile(changes).subscribe({
       next: (user) => {
         this.saving.set(false);
@@ -71,6 +80,7 @@ export class Profil {
         this.homeCurrency.set(user.home_currency ?? ACCOUNT_DEFAULT_HOME_CURRENCY);
         this.reminder.set(user.reminder_email ?? 'off');
         this.externalPlaces.set(user.external_places === true);
+        this.weekStart.set(String(user.week_start ?? 1));
         this.saved.set(true);
       },
       error: (e: unknown) => {

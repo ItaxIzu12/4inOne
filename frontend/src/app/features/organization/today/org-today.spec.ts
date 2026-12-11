@@ -135,7 +135,15 @@ describe('OrgToday – Übersicht', () => {
   const section = (f: ComponentFixture<OrgToday>, heading: string) =>
     (f.nativeElement as HTMLElement).querySelector(`section[aria-labelledby="${heading}"]`) as HTMLElement;
 
-  afterEach(() => TestBed.resetTestingModule());
+  // Die Übersicht liest die echte Uhr – auf den Testtag festhalten, sonst laufen die Tests nur am 09.12.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${TODAY}T10:00:00`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.resetTestingModule();
+  });
 
   it('shows an empty day calmly: nothing planned, focus invitation, no deadlines', () => {
     const f = create();

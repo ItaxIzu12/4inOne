@@ -123,7 +123,7 @@ def test_devices_belong_to_their_owner(keys):
     anna, ben = _user('anna'), _user('ben')
     overview = _client(anna).get('/api/v1/push/').json()
     assert overview['enabled'] and overview['public_key'] == PUBLIC
-    assert overview['preferences'] == {'checkin': True, 'departure': True, 'trip_start': True}
+    assert overview['preferences'] == {'checkin': True, 'departure': True, 'trip_start': True, 'calendar': True, 'tasks': True}
 
     body = {'endpoint': FCM, 'keys': {'p256dh': UA_PUBLIC, 'auth': AUTH}, 'label': 'iPhone'}
     assert _client(anna).post('/api/v1/push/subscriptions/', body, format='json').status_code == 201
@@ -164,7 +164,7 @@ def test_subscription_validation_and_limits(keys, settings):
 def test_preferences_and_test_push(keys):
     anna = _user('anna')
     client = _client(anna)
-    assert client.patch('/api/v1/push/preferences/', {'departure': False}, format='json').json() == {'checkin': True, 'departure': False, 'trip_start': True}
+    assert client.patch('/api/v1/push/preferences/', {'departure': False}, format='json').json() == {'checkin': True, 'departure': False, 'trip_start': True, 'calendar': True, 'tasks': True}
     assert client.patch('/api/v1/push/preferences/', {'departure': 'nein'}, format='json').status_code == 400
     assert client.post('/api/v1/push/test/').status_code == 400  # kein Gerät
     PushSubscription.objects.create(user=anna, endpoint=FCM, p256dh=UA_PUBLIC, auth=AUTH)

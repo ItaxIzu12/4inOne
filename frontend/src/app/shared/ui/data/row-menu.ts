@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { AppIcon, IconName } from '../icons/app-icon';
 import { closeOnOutsideScroll, hidePanel, positionPanel, revealPanel, showPanel } from '../form/popover';
 
@@ -26,12 +26,16 @@ export interface RowMenuItem {
       #trigger
       type="button"
       class="trigger"
+      [class.trigger--text]="!!text()"
       aria-haspopup="menu"
       [attr.aria-expanded]="open()"
-      [attr.aria-label]="label()"
+      [attr.aria-label]="text() ? null : label()"
       (click)="toggle()"
     >
-      <app-icon name="more" />
+      <app-icon [name]="triggerIcon()" aria-hidden="true" />
+      @if (text()) {
+        <span>{{ text() }}</span><span class="sr-only">: {{ label() }}</span>
+      }
     </button>
     <div
       #panel
@@ -84,6 +88,26 @@ export interface RowMenuItem {
       width: 20px;
       height: 20px;
     }
+    /* Mit sichtbarer Beschriftung (z. B. in einer Aktionsleiste): Knopf statt Punkte */
+    .trigger--text {
+      display: inline-flex;
+      gap: 6px;
+      width: auto;
+      min-height: 40px;
+      height: auto;
+      padding: 0 12px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: var(--fs-secondary);
+    }
+    .trigger--text app-icon {
+      width: 16px;
+      height: 16px;
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .panel {
       position: fixed;
       inset: auto;
@@ -143,6 +167,10 @@ export class RowMenu {
   readonly items = input.required<RowMenuItem[]>();
   /** Zugänglicher Name, z. B. „Aktionen für Waschmaschine“. */
   readonly label = input.required<string>();
+  /** Optional sichtbare Beschriftung mit Symbol (z. B. „Fällig“ in einer Aktionsleiste); sonst nur „⋯“. */
+  readonly text = input('');
+  readonly icon = input<IconName | null>(null);
+  protected readonly triggerIcon = computed<IconName>(() => this.icon() ?? 'more');
   readonly selected = output<string>();
 
   protected readonly open = signal(false);

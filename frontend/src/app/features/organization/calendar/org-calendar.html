@@ -6,17 +6,45 @@
       }
     </div>
     <div class="nav">
-      <button type="button" class="icon-btn" [attr.aria-label]="view() === 'month' ? 'Vorheriger Monat' : view() === 'week' ? 'Vorherige Woche' : 'Vorheriger Tag'" (click)="step(-1)">
+      <button type="button" class="icon-btn" [attr.aria-label]="view() === 'month' ? 'Vorheriger Monat' : view() === 'week' ? 'Vorherige Woche' : view() === 'agenda' ? 'Vorherige 30 Tage' : 'Vorheriger Tag'" (click)="step(-1)">
         <app-icon name="chevron-left" />
       </button>
       <h2 id="cal-title" aria-live="polite">{{ title() }}</h2>
-      <button type="button" class="icon-btn" [attr.aria-label]="view() === 'month' ? 'Nächster Monat' : view() === 'week' ? 'Nächste Woche' : 'Nächster Tag'" (click)="step(1)">
+      <button type="button" class="icon-btn" [attr.aria-label]="view() === 'month' ? 'Nächster Monat' : view() === 'week' ? 'Nächste Woche' : view() === 'agenda' ? 'Nächste 30 Tage' : 'Nächster Tag'" (click)="step(1)">
         <app-icon name="arrow" />
       </button>
     </div>
     <!-- „Zu heute“ abseits der Pfeile, damit man beim Blättern nicht versehentlich zurückspringt -->
     @if (jumpLabel(); as label) {
       <button type="button" class="today-btn" (click)="goToday()"><app-icon name="calendar" aria-hidden="true" />{{ label }}</button>
+    }
+    <!-- Planner Phase 05: zu einem Datum springen und filtern -->
+    <div class="tools">
+      <span class="sr-only" id="cal-jump-label">Zu Datum springen</span>
+      <app-date-picker class="jump" mode="date" [value]="selectedDay()" (valueChange)="jump($event)" ariaLabelledby="cal-jump-label" placeholder="Datum" />
+      <button type="button" class="filter-btn" [attr.aria-expanded]="filterOpen()" aria-controls="cal-filter" (click)="filterOpen.set(!filterOpen())">
+        <app-icon name="filter" aria-hidden="true" />Filter@if (activeFilters()) {<span class="filter-btn__count">{{ activeFilters() }}<span class="sr-only"> aktiv</span></span>}
+      </button>
+    </div>
+  </div>
+
+  <div class="filters" id="cal-filter" [hidden]="!filterOpen()">
+    <div class="filters__group" role="group" aria-labelledby="cal-filter-cat">
+      <span class="filters__label" id="cal-filter-cat">Kategorien</span>
+      @for (c of categories; track c.value) {
+        <button type="button" [class]="'filters__chip cat-' + c.value" [attr.aria-pressed]="!categoryHidden(c.value)" (click)="toggleCategory(c.value)">
+          <i class="dot" aria-hidden="true"></i>{{ c.label }}
+        </button>
+      }
+    </div>
+    <div class="filters__group" role="group" aria-labelledby="cal-filter-origin">
+      <span class="filters__label" id="cal-filter-origin">Herkunft</span>
+      @for (o of origins; track o.value) {
+        <button type="button" class="filters__chip" [attr.aria-pressed]="!originHidden(o.value)" (click)="toggleOrigin(o.value)">{{ o.label }}</button>
+      }
+    </div>
+    @if (activeFilters()) {
+      <button type="button" class="link-btn" (click)="resetFilters()">Alle wieder zeigen</button>
     }
   </div>
 
@@ -28,10 +56,10 @@
     </ul>
   }
 
-  <div class="body" [class.body--day]="view() === 'day'">
+  <div class="body" [class.body--day]="view() === 'agenda'">
     @if (view() === 'month') {
       <div class="month" role="group" aria-label="Tage im Monat">
-        @for (w of weekdays; track w) {
+        @for (w of weekdays(); track w) {
           <span class="month__wd" aria-hidden="true">{{ w }}</span>
         }
         @for (d of grid(); track d.key) {
@@ -73,39 +101,26 @@
       </div>
     }
 
-    @if (view() === 'week') {
-      <!-- Rechner: sieben Spalten; Handy: Tagesstreifen, darunter die Agenda -->
-      <div class="week">
-        @for (d of week(); track d.day) {
-          <div class="week__col" [class.is-selected]="d.day === selectedDay()">
-            <!-- Klick auf den Tag: Tagesblatt (mit Terminen) bzw. direkt „Termin hinzufügen“ -->
-            <button type="button" class="week__head" [attr.aria-pressed]="d.day === selectedDay()" (click)="pickDay(d.day)">
-              <small>{{ weekday(d.day) }}</small><b [class.is-today]="d.day === todayKey">{{ +d.day.slice(8, 10) }}</b><span class="sr-only">{{ dayRest(d.day, d.events.length) }} – {{ d.events.length ? 'Tag öffnen' : 'Termin hinzufügen' }}</span>
-            </button>
-            @for (e of d.events; track e.id + e.starts_at) {
-              @let wpart = span(e, d.day);
-              <button
-                type="button"
-                [class]="'week__ev cat-' + (e.category ?? 'sonstiges') + (isTrip(e) ? ' is-trip' : '') + (wpart ? ' week__ev--span week__ev--' + wpart : '')"
-                [attr.title]="e.derived ? e.title + ' – ' + e.calendar_name : null"
-                [style.--span]="wpart === 'start' ? spanDays(e, d.day) : null"
-                (click)="openEvent.emit(e)"
-              >
-                <small>{{ timeRange(e) }}</small><b>@if (isTrip(e)) {<app-icon class="ev__icon" name="travel" aria-hidden="true" />}{{ e.title }}</b>
-              </button>
-            }
-            <!-- Freie Fläche der Spalte: neuer Termin an diesem Tag -->
-            <button type="button" class="week__add" (click)="select(d.day); addEvent.emit(d.day)">
-              <app-icon name="plus" aria-hidden="true" /><span class="sr-only">Termin am {{ longDay(d.day) }} hinzufügen</span>
-            </button>
-          </div>
-        }
-      </div>
+    @if ((view() === 'week' || view() === 'day') && wide()) {
+      <!-- Rechner: Zeitraster mit Zeitachse (Planner Phase 05) -->
+      <app-org-time-grid
+        [days]="view() === 'week' ? weekKeys() : [selectedDay()]"
+        [events]="shown()"
+        [selectedDay]="selectedDay()"
+        [now]="now()"
+        (openEvent)="openEvent.emit($event)"
+        (pickDay)="pickDay($event)"
+        (add)="addEventAt.emit($event)"
+        (move)="moveEvent.emit($event)"
+      />
+    }
+    @if ((view() === 'week' || view() === 'day') && !wide()) {
+      <!-- Handy: kompakter Wochenstreifen, darunter die Agenda des Tags bzw. der Woche -->
       <div class="strip" role="group" aria-label="Tag der Woche">
         @for (d of week(); track d.day) {
-          <button type="button" class="strip__day" [attr.aria-pressed]="d.day === selectedDay()" (click)="pickDay(d.day)">
+          <button type="button" class="strip__day" [attr.aria-pressed]="d.day === selectedDay()" (click)="view() === 'day' ? select(d.day) : pickDay(d.day)">
             <small>{{ weekday(d.day) }}</small>
-            <b [class.is-today]="d.day === todayKey">{{ +d.day.slice(8, 10) }}</b><span class="sr-only">{{ dayRest(d.day, d.events.length) }} – {{ d.events.length ? 'Tag öffnen' : 'Termin hinzufügen' }}</span>
+            <b [class.is-today]="d.day === todayKey">{{ +d.day.slice(8, 10) }}</b><span class="sr-only">{{ dayRest(d.day, d.events.length) }}{{ view() === 'day' ? '' : d.events.length ? ' – Tag öffnen' : ' – Termin hinzufügen' }}</span>
             <span class="cell__dots" aria-hidden="true">
               @for (c of dots(d.events); track c) {<i [class]="'cat-' + c"></i>}
             </span>
@@ -119,6 +134,11 @@
       <h3 id="agenda-h">{{ agendaHeading() }}</h3>
       @if (loading()) {
         <p class="muted" role="status">Termine werden geladen …</p>
+      } @else if (filteredAway()) {
+        <div class="agenda__none">
+          <p class="muted">Alle Termine sind ausgefiltert.</p>
+          <button type="button" class="link-btn" (click)="resetFilters()">Alle wieder zeigen</button>
+        </div>
       } @else if (empty()) {
         <div class="empty">
           <h4>Noch keine Termine</h4>
@@ -154,7 +174,7 @@
                           @if (e.recurrence) {<span><app-icon name="repeat" aria-hidden="true" />{{ repeatHint(e) }}</span>}
                         </small>
                       }
-                      <span class="sr-only">{{ e.derived ? ' – Quelle öffnen' : ' – bearbeiten' }}</span>
+                      <span class="sr-only">{{ e.block ? ' – Aufgabe öffnen' : e.derived ? ' – Quelle öffnen' : ' – bearbeiten' }}</span>
                     </span>
                   </button>
                 </li>

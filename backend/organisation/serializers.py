@@ -1,8 +1,10 @@
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.utils import timezone
 from rest_framework import serializers
 from core import rrule
 from core.recurrence import SIMPLE
+from .note_format import validate_body
 from .models import FileCategory, NoteFolder, PersonalEvent, PersonalFile, PersonalNote, PersonalProject, PersonalTask, Recurrence, Tag, TaskList
 from .planner_serializers import OwnedRelatedField
 
@@ -158,16 +160,44 @@ class PersonalTaskSerializer(serializers.ModelSerializer):
     parent_id = OwnedRelatedField(PersonalTask, source='parent', required=False, allow_null=True)
     tag_ids = OwnedRelatedField(Tag, source='tags', many=True, required=False)
     subtasks = serializers.SerializerMethodField()
+    # Planner Phase 06: eingeplante Zeit (Summe der Zeitblöcke) und der nächste Block – getrennt von der Schätzung.
+    planned = serializers.SerializerMethodField()
 
     class Meta:
         model = PersonalTask
         fields = [
             'id', 'title', 'description', 'due_date', 'due_time', 'priority', 'status', 'project', 'project_id', 'list_id',
             'parent_id', 'tag_ids', 'subtasks', 'position', 'archived_at', 'version', 'timezone',
-            'recurrence', 'repeat', 'recurrence_days', 'recurrence_months', 'last_done_at', 'created_at', 'updated_at',
+            'recurrence', 'repeat', 'recurrence_days', 'recurrence_months', 'last_done_at', 'completed_at',
+            'estimated_minutes', 'category', 'planned', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'repeat', 'recurrence_days', 'recurrence_months', 'last_done_at', 'archived_at', 'version',
-                            'created_at', 'updated_at']
+                            'completed_at', 'planned', 'created_at', 'updated_at']
+
+    def get_planned(self, obj) -> dict:
+        blocks = list(obj.time_blocks.all())
+        now = timezone.now()
+        upcoming = [b for b in blocks if b.ends_at > now]
+        nxt = min(upcoming, key=lambda b: b.starts_at) if upcoming else None
+        return {
+            'count': len(blocks),
+            'minutes': sum(int((b.ends_at - b.starts_at).total_seconds() // 60) for b in blocks),
+            'next': {'id': nxt.pk, 'starts_at': nxt.starts_at, 'ends_at': nxt.ends_at} if nxt else None,
+        }
+
+    def validate_estimated_minutes(self, value):
+        if value is not None and not 1 <= value <= PersonalTask.MAX_ESTIMATE_MINUTES:
+            raise serializers.ValidationError('Die Schätzung liegt zwischen 1 Minute und 7 Tagen.')
+        return value
+
+    def validate_status(self, value):
+        current = getattr(self.instance, 'status', None)
+        if current is None and value not in (PersonalTask.Status.OPEN, PersonalTask.Status.IN_PROGRESS):
+            raise serializers.ValidationError('Neue Aufgaben beginnen offen oder in Bearbeitung.')
+        # Ältere Clients öffnen eine erledigte Aufgabe mit OPEN wieder – gemeint ist „Wiedereröffnet“.
+        if current == PersonalTask.Status.DONE and value == PersonalTask.Status.OPEN:
+            return PersonalTask.Status.REOPENED
+        return value
 
     def validate_timezone(self, value):
         try:
@@ -242,8 +272,8 @@ class PersonalNoteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PersonalNote
-        fields = ['id', 'title', 'body', 'pinned', 'folder_id', 'project_id', 'tag_ids', 'attachments', 'archived_at', 'version',
-                  'created_at', 'updated_at']
+        fields = ['id', 'title', 'body', 'body_format', 'pinned', 'folder_id', 'project_id', 'tag_ids', 'attachments', 'archived_at',
+                  'version', 'created_at', 'updated_at']
         read_only_fields = ['id', 'archived_at', 'version', 'created_at', 'updated_at']
         extra_kwargs = {'title': {'required': False, 'allow_blank': True}}
 
@@ -260,6 +290,13 @@ class PersonalNoteSerializer(serializers.ModelSerializer):
         body = attrs.get('body', getattr(self.instance, 'body', ''))
         if not (title or '').strip() and not (body or '').strip():
             raise serializers.ValidationError({'body': 'Bitte schreib etwas in die Notiz.'})
+        # Planner Phase 07: Inhalt bereinigen und prüfen (Länge, Link-Ziele). Neue Notizen ohne Angabe sind Markdown;
+        # wer nur den Text ändert, behält das bisherige Format.
+        if 'body' in attrs or 'body_format' in attrs:
+            fmt = attrs.get('body_format') or getattr(self.instance, 'body_format', None) or PersonalNote.Format.MARKDOWN
+            attrs['body'] = validate_body(body or '', fmt)
+        if self.instance is not None and self.instance.archived_at and set(attrs) - {'pinned'}:
+            raise serializers.ValidationError({'detail': 'Archivierte Notizen erst wiederherstellen, dann bearbeiten.'})
         return attrs
 
 

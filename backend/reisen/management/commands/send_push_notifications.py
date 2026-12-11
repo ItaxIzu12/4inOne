@@ -1,4 +1,5 @@
-"""E8: Push-Erinnerungen aus Reisen verschicken (reisen/push_reminders.py). Gedacht für einen Lauf alle 5 Minuten:
+"""E8: Push-Erinnerungen aus Reisen verschicken (reisen/push_reminders.py), seit Planner Phase 05 auch die
+Termin-Erinnerungen aus dem Kalender (organisation/reminder_push.py). Gedacht für einen Lauf alle 5 Minuten:
 
     python manage.py send_push_notifications
 
@@ -6,17 +7,23 @@ Ohne VAPID-Schlüssel passiert nichts. Mehrfaches Ausführen schickt nichts dopp
 
 from django.core.management.base import BaseCommand
 
+from organisation.public import send_due_calendar_reminders as send_calendar_due
 from reisen.push_reminders import send_due
 
 
 class Command(BaseCommand):
-    help = 'Schickt fällige Push-Erinnerungen (Check-in, Abflug, Reisebeginn) an eingeschaltete Geräte.'
+    help = 'Schickt fällige Push-Erinnerungen (Check-in, Abflug, Reisebeginn, Termine) an eingeschaltete Geräte.'
 
     def add_arguments(self, parser):
         parser.add_argument('--dry-run', action='store_true', help='Nur zählen, nichts senden und nichts vermerken.')
 
     def handle(self, *args, **options):
         stats = send_due(dry_run=options['dry_run'])
+        calendar = send_calendar_due(dry_run=options['dry_run'])
+        self.stdout.write(
+            f"Kalender: {calendar['due']} fällig, {calendar['sent']} gesendet, {calendar['skipped']} schon verschickt, "
+            f"{calendar['failed']} fehlgeschlagen" + (' (Probelauf)' if options['dry_run'] else '')
+        )
         self.stdout.write(
             f"Push: {stats['due']} fällig, {stats['sent']} gesendet, {stats['skipped']} schon verschickt, "
             f"{stats['failed']} fehlgeschlagen" + (' (Probelauf)' if options['dry_run'] else '')

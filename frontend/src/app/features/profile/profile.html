@@ -52,6 +52,12 @@
         </p>
       </div>
 
+      <!-- Planner Phase 05: Wochenbeginn im Kalender -->
+      <div class="profile-field">
+        <span class="profile-label" id="profile-week-start">Woche beginnt am</span>
+        <app-select ariaLabelledby="profile-week-start" [options]="weekStartOptions" [value]="weekStart()" (valueChange)="weekStart.set($event); saved.set(false)" />
+      </div>
+
       <!-- D41: weltweite Ortssuche nur mit Zustimmung -->
       <div class="profile-field">
         <label class="check-row">

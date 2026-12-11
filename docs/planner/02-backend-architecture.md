@@ -52,7 +52,9 @@ Alle Modelle in `backend/organisation/models.py`. IDs sind fortlaufende Primärs
 
 ### Status
 
-- Aufgabe: `OPEN → IN_PROGRESS | DONE`, `IN_PROGRESS → OPEN | DONE`, `DONE → OPEN`. Ungültig: 400 `status`.
+- Aufgabe (seit Phase 06, `06-tasks.md` § 2): `OPEN → IN_PROGRESS | DONE | ARCHIVED`, `IN_PROGRESS → OPEN | DONE |
+  ARCHIVED`, `DONE → REOPENED | ARCHIVED`, `REOPENED → IN_PROGRESS | DONE | ARCHIVED`; Archiviert nur über
+  Wiederherstellen. `DONE → OPEN` per PATCH wird `REOPENED`. Ungültig: 400 `status`.
 - Projekt/Ziel: `ACTIVE ⇄ PAUSED`, beide `→ COMPLETED | CANCELLED`, abgeschlossen oder abgebrochen `→ ACTIVE`.
   `completed_at` setzt und leert der Server.
 - Fortschritt (`progress`) wird nie gespeichert: Meilensteine, wenn es welche gibt, sonst nicht archivierte
@@ -74,7 +76,7 @@ Kalender und Freigaben).
 | `events/` | wie bisher + `POST {id}/split/` | neue Felder `rrule`, `timezone`, `start_date`, `end_date`, `version`. Zeitraum (`?start&end&tz`) liefert je Vorkommen zusätzlich `original_start`, `exception_id`, bei ganztägig `start_date`/`end_date`; Ausnahmen sind angewendet. |
 | `event-exceptions/` | CRUD | `?event=`. Lesen: sichtbare Serien; schreiben: nur mit Bearbeitungsrecht (sonst 403). `original_start` muss ein echtes Vorkommen sein. Löschen stellt das Vorkommen wieder her. |
 | `tasks/` | wie bisher + `archive`/`restore` | neu `project_id`, `list_id`, `parent_id`, `tag_ids`, `subtasks {total, done}`, `position`, `archived_at`, `version`. Filter `?project= &list= &tag= &parent=<id>\|none &priority= &archived=1\|all &search= &ordering= &page= &page_size=` |
-| `notes/` | wie bisher + `archive`/`restore` | neu `folder_id`, `project_id`, `tag_ids`, `archived_at`, `version`. Filter `?folder=<id>\|none &project= &tag= &pinned=1 &archived= &search= &ordering= &page=` |
+| `notes/` | wie bisher + `archive`/`restore` (Phase 07: + `export`) | neu `folder_id`, `project_id`, `tag_ids`, `archived_at`, `version`; Phase 07: `body_format` und Prüfung des Inhalts (`docs/planner/07-notes.md` § 2, § 5). Filter `?folder=<id>\|none &project= &tag= &pinned=1 &archived= &search= &ordering= &page=` |
 | `task-lists/` | CRUD + `archive`/`restore` | `open_task_count`; `?search= &ordering= &archived=` |
 | `tags/` | CRUD | `?search= &ordering=` |
 | `note-folders/` | CRUD + `archive`/`restore` | `note_count`; `?search= &ordering= &archived=` |

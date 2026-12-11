@@ -552,6 +552,7 @@ DETAIL_VIEW_COVERAGE = {
     'NoteFolderViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
     'ProjectViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
     'MilestoneViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'TaskTimeBlockViewSet': 'organisation/test_planner_tasks.py::test_isolation_blocks_bulk_and_views',
     'ReminderViewSet': 'organisation/test_planner_api.py (foreign refs) + test_planner_calendar.py (private on shared calendars)',
     'DailyFocusViewSet': 'organisation/test_planner_focus.py (foreign tasks, foreign entries, per-user day lists)',
     'EventExceptionViewSet': 'organisation/test_planner_calendar.py (foreign series → 404, viewer → 403, editor allowed)',

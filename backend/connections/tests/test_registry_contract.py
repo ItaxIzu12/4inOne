@@ -20,7 +20,7 @@ from connections.registry import ALLOWED_PAIRS, KINDS
 from core.models import Household, HouseholdMembership
 from finanzen.models import PaymentRule, SavingsGoal, Transaction
 from haushalt.models import FolderEntry, Task as HouseholdTask
-from organisation.models import PersonalEvent, PersonalProject, PersonalTask
+from organisation.models import PersonalEvent, PersonalNote, PersonalProject, PersonalTask
 from reisen.models import Trip, TripParticipant
 
 pytestmark = pytest.mark.django_db
@@ -37,6 +37,7 @@ DOMAIN_DETAIL_URL = {
     ObjectType.TRANSACTION: '/api/v1/finanzen/private/transactions/{pk}/',
     ObjectType.PAYMENT_RULE: '/api/v1/finanzen/private/rules/{pk}/',
     ObjectType.PROJECT: '/api/v1/organisation/projects/{pk}/',
+    ObjectType.NOTE: '/api/v1/organisation/notes/{pk}/',
 }
 
 
@@ -76,6 +77,7 @@ def _make(kind, people):
         ObjectType.PAYMENT_RULE: lambda: PaymentRule.objects.create(owner=owner, title='Miete', amount=Decimal('800'),
                                                                     anchor_date=timezone.localdate()),
         ObjectType.PROJECT: lambda: PersonalProject.objects.create(owner=owner, title='P'),
+        ObjectType.NOTE: lambda: PersonalNote.objects.create(owner=owner, title='N', body='privat'),
     }[kind]()
 
 

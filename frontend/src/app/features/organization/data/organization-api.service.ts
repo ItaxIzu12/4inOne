@@ -13,7 +13,20 @@ export interface PersonalEvent {
   starts_at: string;
   ends_at: string | null;
   all_day: boolean;
-  recurrence: Repeat | '';
+  /** Seit Planner Phase 05 auch 'custom' (eigene Regel in `rrule`). */
+  recurrence: Repeat | 'custom' | '';
+  /** Eigene Wiederholungsregel (RFC 5545, z. B. „FREQ=WEEKLY;INTERVAL=2;BYDAY=MO“) – nur bei recurrence 'custom'. */
+  rrule?: string;
+  /** IANA-Zeitzone, in der die Uhrzeit des Termins gilt (Serien behalten sie über die Sommerzeit). */
+  timezone?: string;
+  /** Ganztägig: lokale Daten (verschieben sich in keiner Zone). */
+  start_date?: string | null;
+  end_date?: string | null;
+  version?: number;
+  /** In der Zeitraum-Liste bei Serien: Schlüssel des Vorkommens (für „nur dieser“ und „dieser und folgende“). */
+  original_start?: string | null;
+  /** Geändertes Vorkommen: ID der Ausnahme. */
+  exception_id?: number | null;
   location: string;
   description: string;
   category?: EventCategory;
@@ -37,6 +50,8 @@ export interface PersonalEvent {
   derived?: { kind: string; source_type: string; source_id: number; domain: string };
   /** O3: Termin aus einem abonnierten Kalender (nur lesbar, Änderungen nur in der Quelle). */
   subscription?: number;
+  /** Planner Phase 06: eingeplante Arbeitszeit einer Aufgabe (Zeitblock) – verschiebbar, Klick öffnet die Aufgabe. */
+  block?: { id: number; task_id: number; done: boolean };
 }
 /** O3 – abonnierter Kalender (ICS-Link, nur lesend). Der Link selbst kommt nie zurück, nur der Rechnername. */
 export interface CalendarSubscription {
@@ -59,7 +74,30 @@ export interface SubscribedEventDto {
   subscription_name: string;
   color: CalendarColor;
 }
-export type EventInput = Omit<PersonalEvent, 'id' | 'series_starts_at' | 'calendar_name' | 'calendar_color' | 'created_by' | 'can_edit' | 'shared_by' | 'derived' | 'subscription'>;
+export type EventInput = Omit<PersonalEvent, 'id' | 'series_starts_at' | 'calendar_name' | 'calendar_color' | 'created_by' | 'can_edit' | 'shared_by' | 'derived' | 'subscription' | 'version' | 'original_start' | 'exception_id'>;
+/** Planner Phase 05: ein einzelnes Vorkommen einer Serie ändern oder absagen (backend EventException). */
+export interface EventExceptionInput {
+  event_id: number;
+  original_start: string;
+  cancelled?: boolean;
+  title?: string | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  location?: string | null;
+  description?: string | null;
+}
+export interface EventException extends EventExceptionInput {
+  id: number;
+}
+/** Erinnerung an einen Termin (backend Reminder); Versand über Web Push (organisation/reminder_push.py). */
+export interface EventReminder {
+  id: number;
+  event_id: number | null;
+  task_id?: number | null;
+  minutes_before: number;
+  due_at: string | null;
+}
+export type SeriesScope = 'one' | 'following' | 'all';
 
 // ---------- Gemeinsame Kalender (31.10.2026, backend/organisation/calendars.py) ----------
 export type CalendarColor = 'amber' | 'blue' | 'green' | 'rose' | 'violet' | 'slate';
@@ -105,25 +143,90 @@ export interface EventImportResult {
   created: number;
   rows: { row: number; status: 'new' | 'duplicate' | 'invalid'; message: string }[];
 }
+/** Status einer Aufgabe (Planner Phase 06, docs/planner/06-tasks.md › Statusmodell). */
+export type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'REOPENED' | 'ARCHIVED';
+export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
 export interface PersonalTask {
   id: number;
   title: string;
   description: string;
   due_date: string | null;
   due_time: string | null;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH';
-  status: 'OPEN' | 'IN_PROGRESS' | 'DONE';
-  /** Freies Projekt zum Gruppieren („Familie“, „Hausbau“); leer = ohne Projekt. */
+  priority: TaskPriority;
+  status: TaskStatus;
+  /** Altfeld: Titel des Projekts (lesend); verknüpft wird über project_id. */
   project?: string;
+  project_id?: number | null;
+  list_id?: number | null;
+  /** Unteraufgabe einer anderen Aufgabe (eine Ebene). */
+  parent_id?: number | null;
+  tag_ids?: number[];
+  subtasks?: { total: number; done: number };
+  position?: number;
+  archived_at?: string | null;
+  version?: number;
+  timezone?: string;
   /** Lesend: die Wiederholung; 'custom' für ältere Intervalle. */
   repeat?: Repeat | 'custom' | null;
   recurrence_days?: number | null;
   recurrence_months?: number | null;
   last_done_at?: string | null;
+  /** Wann endgültig erledigt (nur einmalige Aufgaben). */
+  completed_at?: string | null;
+  /** Geschätzte Dauer in Minuten (≠ eingeplante Zeit). */
+  estimated_minutes?: number | null;
+  /** Kategorie wie bei Terminen ('' = keine). */
+  category?: EventCategory | '';
+  /** Eingeplante Zeit aus den Zeitblöcken (lesend). */
+  planned?: { count: number; minutes: number; next: { id: number; starts_at: string; ends_at: string } | null };
+  created_at?: string;
   updated_at?: string;
 }
 /** Schreibend: `recurrence` setzt die Wiederholung (null = einmalig). */
-export type TaskInput = Partial<Omit<PersonalTask, 'id' | 'repeat'>> & { recurrence?: Repeat | null };
+export type TaskInput = Partial<Omit<PersonalTask, 'id' | 'repeat' | 'subtasks' | 'planned' | 'completed_at'>> & { recurrence?: Repeat | null };
+/** Eigene Aufgabenliste (task-lists/). */
+export interface TaskList {
+  id: number;
+  name: string;
+  color: CalendarColor;
+  position: number;
+  archived_at: string | null;
+  open_task_count: number;
+  version: number;
+}
+/** Schlagwort für Aufgaben und Notizen (tags/). */
+export interface PlannerTag {
+  id: number;
+  name: string;
+  color: CalendarColor;
+}
+/** Eingeplante Arbeitszeit für eine Aufgabe (task-blocks/, Time Blocking). */
+export interface TaskTimeBlock {
+  id: number;
+  task_id: number;
+  task: Pick<PersonalTask, 'id' | 'title' | 'status' | 'priority' | 'due_date' | 'due_time' | 'estimated_minutes' | 'category'>;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  version: number;
+}
+export interface TaskCompletion {
+  id: number;
+  occurrence_date: string | null;
+  completed_at: string;
+}
+export type TaskBulkAction = 'complete' | 'uncomplete' | 'reopen' | 'start' | 'archive' | 'restore' | 'delete' | 'update';
+export type TaskBulkChanges = Partial<Pick<PersonalTask, 'due_date' | 'due_time' | 'priority' | 'list_id' | 'project_id' | 'category' | 'status' | 'tag_ids' | 'estimated_minutes' | 'position'>>;
+export interface TaskBulkRequest {
+  action: TaskBulkAction;
+  ids?: number[];
+  changes?: TaskBulkChanges;
+  items?: { id: number; changes: TaskBulkChanges }[];
+}
+export interface TaskBulkResult {
+  tasks: PersonalTask[];
+  deleted: number[];
+}
 /** Anhang einer Notiz (Foto oder PDF, 31.10.2026). Inhalt nur über fileBlob() — nie als öffentlicher Link. */
 export interface NoteAttachment {
   id: number;
@@ -134,11 +237,28 @@ export interface NoteAttachment {
 export interface PersonalNote {
   id: number;
   title: string;
+  /** Planner Phase 07: Lumiknot-Markdown (`body_format` 'markdown') oder Klartext älterer Notizen ('text'). */
   body: string;
+  body_format?: NoteFormat;
+  /** In der Oberfläche „Favorit“. */
   pinned: boolean;
+  folder_id?: number | null;
+  project_id?: number | null;
+  tag_ids?: number[];
+  archived_at?: string | null;
+  version?: number;
   attachments?: NoteAttachment[];
   created_at: string;
   updated_at: string;
+}
+export type NoteFormat = 'text' | 'markdown';
+export type NoteInput = Partial<Pick<PersonalNote, 'title' | 'body' | 'body_format' | 'pinned' | 'folder_id' | 'project_id' | 'tag_ids' | 'version'>>;
+/** Ordner für Notizen (note-folders/, eine Ebene). */
+export interface NoteFolder {
+  id: number;
+  name: string;
+  archived_at?: string | null;
+  version?: number;
 }
 /** Projekt oder Ziel (GET /organisation/projects/, Planner Phase 02). Fortschritt zählt der Server: Meilensteine,
  * sonst Hauptaufgaben; `progress` ist null, solange nichts geplant ist. */
@@ -282,6 +402,99 @@ export class OrganisationApi {
       ? this.http.patch<PersonalTask>(`${this.base}/tasks/${id}/`, data)
       : this.http.post<PersonalTask>(`${this.base}/tasks/`, data, { params: { timezone: organisationTimezone() } });
   }
+  // ---------- Planner Phase 06: Aufgaben ----------
+  /** Archivierte Aufgaben (das normale tasks() liefert nur aktive und erledigte). */
+  archivedTasks() {
+    return this.http.get<PersonalTask[]>(`${this.base}/tasks/`, { params: { archived: '1' } });
+  }
+  archiveTask(id: number) {
+    return this.http.post<PersonalTask>(`${this.base}/tasks/${id}/archive/`, {});
+  }
+  restoreTask(id: number) {
+    return this.http.post<PersonalTask>(`${this.base}/tasks/${id}/restore/`, {});
+  }
+  /** Rückgängig für die letzte Erledigung (auch das Weiterrücken einer wiederkehrenden Aufgabe). */
+  uncompleteTask(id: number) {
+    return this.http.post<PersonalTask>(`${this.base}/tasks/${id}/uncomplete/`, {});
+  }
+  taskCompletions(id: number) {
+    return this.http.get<TaskCompletion[]>(`${this.base}/tasks/${id}/completions/`);
+  }
+  bulkTasks(request: TaskBulkRequest) {
+    return this.http.post<TaskBulkResult>(`${this.base}/tasks/bulk/`, request);
+  }
+  taskLists() {
+    return this.http.get<TaskList[]>(`${this.base}/task-lists/`);
+  }
+  saveTaskList(data: Partial<Pick<TaskList, 'name' | 'color'>>, id?: number) {
+    return id ? this.http.patch<TaskList>(`${this.base}/task-lists/${id}/`, data) : this.http.post<TaskList>(`${this.base}/task-lists/`, data);
+  }
+  /** Liste löschen: ihre Aufgaben bleiben (ohne Liste). */
+  deleteTaskList(id: number) {
+    return this.http.delete<void>(`${this.base}/task-lists/${id}/`);
+  }
+  tags() {
+    return this.http.get<PlannerTag[]>(`${this.base}/tags/`);
+  }
+  createTag(name: string) {
+    return this.http.post<PlannerTag>(`${this.base}/tags/`, { name });
+  }
+  /** Zeitblöcke im Zeitraum (Tage JJJJ-MM-TT in der Zone der Person). */
+  timeBlocks(range: DayRange) {
+    return this.http.get<TaskTimeBlock[]>(`${this.base}/task-blocks/`, { params: { start: range.start, end: range.end, timezone: organisationTimezone() } });
+  }
+  taskBlocks(taskId: number) {
+    return this.http.get<TaskTimeBlock[]>(`${this.base}/task-blocks/`, { params: { task: taskId } });
+  }
+  saveTimeBlock(data: { task_id?: number; starts_at: string; ends_at: string; version?: number }, id?: number) {
+    return id
+      ? this.http.patch<TaskTimeBlock>(`${this.base}/task-blocks/${id}/`, data)
+      : this.http.post<TaskTimeBlock>(`${this.base}/task-blocks/`, data, { params: { timezone: organisationTimezone() } });
+  }
+  /** Nur den Block löschen – die Aufgabe bleibt. */
+  deleteTimeBlock(id: number) {
+    return this.http.delete<void>(`${this.base}/task-blocks/${id}/`);
+  }
+  taskReminders(taskId: number) {
+    return this.http.get<EventReminder[]>(`${this.base}/reminders/`, { params: { task: taskId } });
+  }
+  addTaskReminder(taskId: number, minutesBefore: number) {
+    return this.http.post<EventReminder>(`${this.base}/reminders/`, { task_id: taskId, minutes_before: minutesBefore });
+  }
+  // ---------- Planner Phase 05: Serien, Ausnahmen, Erinnerungen, Export ----------
+  /** Nur Beginn/Ende ändern (Verschieben im Zeitraster); mit version gegen gleichzeitige Änderungen (409). */
+  patchEvent(id: number, data: Pick<EventInput, 'starts_at' | 'ends_at'> & { version?: number }) {
+    return this.http.patch<PersonalEvent>(`${this.base}/events/${id}/`, data);
+  }
+  saveException(data: EventExceptionInput, id?: number | null) {
+    return id
+      ? this.http.patch<EventException>(`${this.base}/event-exceptions/${id}/`, data)
+      : this.http.post<EventException>(`${this.base}/event-exceptions/`, data);
+  }
+  deleteException(id: number) {
+    return this.http.delete<void>(`${this.base}/event-exceptions/${id}/`);
+  }
+  /** „Dieser und alle folgenden“: alte Serie endet vor dem Vorkommen, neue beginnt dort mit den Änderungen. */
+  splitEvent(id: number, originalStart: string, changes: Partial<EventInput>) {
+    return this.http.post<PersonalEvent>(`${this.base}/events/${id}/split/`, { ...changes, original_start: originalStart });
+  }
+  reminders(eventId: number) {
+    return this.http.get<EventReminder[]>(`${this.base}/reminders/`, { params: { event: eventId } });
+  }
+  addReminder(eventId: number, minutesBefore: number) {
+    return this.http.post<EventReminder>(`${this.base}/reminders/`, { event_id: eventId, minutes_before: minutesBefore });
+  }
+  deleteReminder(id: number) {
+    return this.http.delete<void>(`${this.base}/reminders/${id}/`);
+  }
+  /** Ob Termin-Erinnerungen ankommen können: Push auf dem Server, ein Gerät und das Thema „Kalender“ an. */
+  pushStatus() {
+    return this.http.get<{ enabled: boolean; preferences: Record<string, boolean>; devices: unknown[] }>(`${API_BASE_URL}/push/`);
+  }
+  /** Eigene Termine als ICS-Datei (nur selbst angelegte). */
+  exportEvents() {
+    return this.http.get(`${this.base}/events/export/`, { responseType: 'blob' });
+  }
   remove(kind: 'event' | 'task', id: number) {
     return this.http.delete<void>(`${this.base}/${kind === 'event' ? 'events' : 'tasks'}/${id}/`);
   }
@@ -335,13 +548,39 @@ export class OrganisationApi {
   notes() {
     return this.http.get<PersonalNote[]>(`${this.base}/notes/`);
   }
-  saveNote(data: Pick<PersonalNote, 'title' | 'body' | 'pinned'>, id?: number) {
+  saveNote(data: NoteInput, id?: number) {
     return id
       ? this.http.patch<PersonalNote>(`${this.base}/notes/${id}/`, data)
       : this.http.post<PersonalNote>(`${this.base}/notes/`, data);
   }
   removeNote(id: number) {
     return this.http.delete<void>(`${this.base}/notes/${id}/`);
+  }
+  // Planner Phase 07
+  note(id: number) {
+    return this.http.get<PersonalNote>(`${this.base}/notes/${id}/`);
+  }
+  archivedNotes() {
+    return this.http.get<PersonalNote[]>(`${this.base}/notes/`, { params: { archived: '1' } });
+  }
+  archiveNote(id: number) {
+    return this.http.post<PersonalNote>(`${this.base}/notes/${id}/archive/`, {});
+  }
+  restoreNote(id: number) {
+    return this.http.post<PersonalNote>(`${this.base}/notes/${id}/restore/`, {});
+  }
+  /** Export als Markdown oder Klartext (Datei vom Server, mit Anmeldung geladen). */
+  exportNote(id: number, format: 'md' | 'txt') {
+    return this.http.get(`${this.base}/notes/${id}/export/`, { params: { as: format }, responseType: 'blob' });
+  }
+  noteFolders() {
+    return this.http.get<NoteFolder[]>(`${this.base}/note-folders/`);
+  }
+  saveNoteFolder(data: { name: string }, id?: number) {
+    return id ? this.http.patch<NoteFolder>(`${this.base}/note-folders/${id}/`, data) : this.http.post<NoteFolder>(`${this.base}/note-folders/`, data);
+  }
+  deleteNoteFolder(id: number) {
+    return this.http.delete<void>(`${this.base}/note-folders/${id}/`);
   }
 
   // ---------- Anhänge (Fotos/PDF an Notizen) ----------

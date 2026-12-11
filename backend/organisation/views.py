@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.db import transaction
 from django.db.models import Sum
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -16,6 +16,9 @@ from . import calendars
 from core import files as file_rules
 from . import services
 from .throttling import OrganisationImportThrottle, WriteThrottleMixin
+import re
+from urllib.parse import quote
+from .note_format import escape_markdown, markdown_to_text
 from .api_common import SEARCH_FILTERS, ArchiveMixin, OptionalPagination, VersionedMixin, next_version
 from .models import DEFAULT_TIMEZONE, FileCategory, PersonalEvent, PersonalFile, PersonalNote, PersonalTask
 from .serializers import PersonalEventSerializer, PersonalFileSerializer, PersonalNoteSerializer, PersonalTaskSerializer
@@ -157,6 +160,16 @@ class EventViewSet(VersionedMixin, OwnedViewSet):
             raise PermissionDenied('Diesen Termin kannst du nur ansehen.')
         instance.delete()
 
+    @action(detail=False, methods=['get'], url_path='export', throttle_classes=[OrganisationImportThrottle])
+    def export_events(self, request):
+        """Planner Phase 05: eigene Termine als ICS-Datei (organisation/ics_export.py) – zum Mitnehmen in eine andere
+        Kalender-App, ohne Konto-Verbindung. Nur selbst angelegte Termine, nie die anderer."""
+        from . import ics_export
+
+        response = HttpResponse(ics_export.export(request.user), content_type='text/calendar; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="lumiknot-kalender-{timezone.localdate().isoformat()}.ics"'
+        return response
+
     @action(detail=False, methods=['post'], url_path='import', throttle_classes=[OrganisationImportThrottle])
     def import_events(self, request):
         """Kalenderdatei (ICS) übernehmen — die Termine wurden im Browser gelesen. Jede Zeile durchläuft denselben
@@ -253,11 +266,16 @@ class TaskViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
     ordering_fields = ['due_date', 'priority', 'created_at', 'updated_at', 'position', 'title']
 
     def get_queryset(self):
-        queryset = super().get_queryset().select_related('project_ref').prefetch_related('tags', 'subtasks')
+        queryset = super().get_queryset().select_related('project_ref').prefetch_related('tags', 'subtasks', 'time_blocks')
         if self.action != 'list':
             return queryset
-        queryset = self.filter_archived(queryset)
         params = self.request.query_params
+        if params.get('view'):
+            # Planner Phase 06: Inbox · Heute · Anstehend · Überfällig · Alle · Erledigt · Archiv; „heute“ aus ?timezone=
+            today = timezone.now().astimezone(services.zone(params.get('timezone', DEFAULT_TIMEZONE))).date()
+            queryset = services.filter_task_view(queryset, params['view'], today)
+        else:
+            queryset = self.filter_archived(queryset)
         for param, field in (('project', 'project_ref_id'), ('list', 'task_list_id'), ('tag', 'tags')):
             if params.get(param):
                 queryset = queryset.filter(**{field: _int(params[param], param)})
@@ -274,7 +292,7 @@ class TaskViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
         if params.get('overdue') == '1':
             # „heute“ der Person (?timezone=, wie today/ und summary/), nicht die Server-Zone
             today = timezone.now().astimezone(services.zone(params.get('timezone', DEFAULT_TIMEZONE))).date()
-            queryset = queryset.filter(due_date__lt=today).exclude(status=PersonalTask.Status.DONE)
+            queryset = queryset.filter(due_date__lt=today, status__in=PersonalTask.ACTIVE_STATUSES)
         if params.get('recurring') == '1':
             queryset = queryset.filter(Q(recurrence_days__isnull=False) | Q(recurrence_months__isnull=False))
         return queryset
@@ -297,14 +315,115 @@ class TaskViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
             return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
+        self._save_task(serializer, lambda: self.save_versioned(serializer))
+
+    @staticmethod
+    def _save_task(serializer, save):
+        """Speichern mit Status-Folgen: DONE erledigt über complete_task (wiederkehrend rückt weiter), ARCHIVED archiviert
+        samt Unteraufgaben, REOPENED löscht den Abschlusszeitpunkt."""
         task = serializer.instance
-        finishing = serializer.validated_data.get('status') == PersonalTask.Status.DONE and task.status != PersonalTask.Status.DONE
-        if finishing:
-            # Den Status setzt complete_task: wiederkehrend bleibt die Aufgabe offen.
+        new = serializer.validated_data.get('status')
+        finishing = new == PersonalTask.Status.DONE and task.status != PersonalTask.Status.DONE
+        archiving = new == PersonalTask.Status.ARCHIVED and task.status != PersonalTask.Status.ARCHIVED
+        if finishing or archiving:
             serializer.validated_data.pop('status')
-        task = self.save_versioned(serializer)
+        if new == PersonalTask.Status.REOPENED:
+            serializer.validated_data['completed_at'] = None
+        task = save()
         if finishing:
             services.complete_task(task)
+        if archiving:
+            services.archive_task(task)
+            task.save()
+
+    # ---- Planner Phase 06: Archiv mit Status, Rückgängig, Verlauf, Mehrfachauswahl ----
+
+    def _versioned(self, request, task, change):
+        with transaction.atomic():
+            task.version = next_version(PersonalTask, task, request)
+            change(task)
+            task.save()
+        return Response(self.get_serializer(PersonalTask.objects.prefetch_related('tags', 'subtasks', 'time_blocks').get(pk=task.pk)).data)
+
+    @action(detail=True, methods=['post'])
+    def archive(self, request, pk=None):
+        task = self.get_object()
+        if task.archived_at:
+            return Response(self.get_serializer(task).data)
+        return self._versioned(request, task, services.archive_task)
+
+    @action(detail=True, methods=['post'])
+    def restore(self, request, pk=None):
+        task = self.get_object()
+        if not task.archived_at:
+            return Response(self.get_serializer(task).data)
+        if task.parent_id and task.parent.archived_at:
+            raise ValidationError({'parent_id': 'Erst die Hauptaufgabe wiederherstellen.'})
+        return self._versioned(request, task, services.restore_task)
+
+    @action(detail=True, methods=['post'])
+    def uncomplete(self, request, pk=None):
+        """Rückgängig für die letzte Erledigung (auch das Weiterrücken einer wiederkehrenden Aufgabe)."""
+        task = self.get_object()
+        return self._versioned(request, task, services.uncomplete_task)
+
+    @action(detail=True, methods=['get'])
+    def completions(self, request, pk=None):
+        from .planner_serializers import TaskCompletionSerializer
+
+        task = self.get_object()
+        return Response(TaskCompletionSerializer(task.completions.all()[:100], many=True).data)
+
+    @action(detail=False, methods=['post'])
+    def bulk(self, request):
+        """Mehrfachauswahl (docs/planner/06-tasks.md › API). Alle IDs müssen eigene Aufgaben sein, sonst 404 und keine
+        Änderung. Antwort: {tasks: [...], deleted: [ids]}."""
+        from .planner_serializers import TaskBulkSerializer
+
+        body = TaskBulkSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        action_name, ids = body.validated_data['action'], body.validated_data['ids']
+        with transaction.atomic():
+            tasks = {t.pk: t for t in PersonalTask.objects.select_for_update().filter(owner=request.user, pk__in=ids)}
+            if len(tasks) != len(ids):
+                raise NotFound('Nicht gefunden.')
+            if action_name == 'delete':
+                PersonalTask.objects.filter(pk__in=ids).delete()
+                return Response({'tasks': [], 'deleted': ids})
+            changes = {item['id']: item.get('changes', {}) for item in body.validated_data.get('items') or []}
+            for pk in ids:
+                self._bulk_one(tasks[pk], action_name, changes.get(pk, body.validated_data.get('changes') or {}))
+        fresh = PersonalTask.objects.filter(pk__in=ids).select_related('project_ref').prefetch_related('tags', 'subtasks', 'time_blocks')
+        order = {pk: i for i, pk in enumerate(ids)}
+        return Response({'tasks': self.get_serializer(sorted(fresh, key=lambda t: order[t.pk]), many=True).data, 'deleted': []})
+
+    def _bulk_one(self, task, action_name, changes):
+        S = PersonalTask.Status
+        if action_name == 'complete':
+            if task.status in PersonalTask.ACTIVE_STATUSES:
+                services.complete_task(task)
+        elif action_name == 'uncomplete':
+            services.uncomplete_task(task)
+        elif action_name in ('reopen', 'start'):
+            target = S.REOPENED if action_name == 'reopen' else S.IN_PROGRESS
+            if task.status != target:
+                services.check_transition(services.TASK_TRANSITIONS, task.status, target)
+                task.status = target
+                if target == S.REOPENED:
+                    task.completed_at = None
+        elif action_name == 'archive':
+            if not task.archived_at:
+                services.archive_task(task)
+        elif action_name == 'restore':
+            if task.archived_at:
+                services.restore_task(task)
+        elif action_name == 'update':
+            serializer = self.get_serializer(task, data=changes, partial=True)
+            serializer.is_valid(raise_exception=True)
+            self._save_task(serializer, lambda: serializer.save(version=task.version + 1))
+            return
+        task.version += 1
+        task.save()
 
 
 class NoteViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
@@ -334,6 +453,35 @@ class NoteViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
         if params.get('pinned') == '1':
             queryset = queryset.filter(pinned=True)
         return queryset
+
+    @action(detail=True, methods=['post'])
+    def restore(self, request, pk=None):
+        """Wiederherstellen (Planner Phase 07): zurück in den Ordner, wenn es ihn noch aktiv gibt – sonst ohne Ordner."""
+        note = self.get_object()
+        if note.folder_id and note.folder.archived_at:
+            note.folder = None
+            note.save(update_fields=['folder', 'updated_at'])
+        return self._set_archived(request, None)
+
+    @action(detail=True, methods=['get'])
+    def export(self, request, pk=None):
+        """Eine Notiz als Markdown (`?as=md`, Standard) oder Klartext (`?as=txt`) herunterladen. Nicht `?format=` –
+        den Parameter nutzt DRF selbst für die Antwortart."""
+        note = self.get_object()
+        fmt = request.query_params.get('as', 'md')
+        if fmt not in ('md', 'txt'):
+            raise ValidationError({'as': 'Nur md oder txt.'})
+        body = note.body if note.body_format == PersonalNote.Format.MARKDOWN else escape_markdown(note.body)
+        if fmt == 'txt':
+            body = markdown_to_text(body)
+            text = f'{note.title}\n\n{body}' if note.title else body
+        else:
+            text = f'# {escape_markdown(note.title)}\n\n{body}' if note.title else body
+        name = re.sub(r'[^\w\- ]+', '', note.title or 'notiz', flags=re.UNICODE).strip()[:60] or 'notiz'
+        response = HttpResponse(text.rstrip('\n') + '\n', content_type=f'text/{"markdown" if fmt == "md" else "plain"}; charset=utf-8')
+        response['Content-Disposition'] = f"attachment; filename*=UTF-8''{quote(name)}.{fmt}"
+        response['X-Content-Type-Options'] = 'nosniff'
+        return response
 
 
 class FileViewSet(OwnedViewSet):
@@ -405,7 +553,7 @@ def today_data(user, tz_name):
     today = timezone.now().astimezone(tz).date()
     # Termine, die heute berühren (auch mehrtägige und wiederkehrende Vorkommen).
     events = services.events_between(user, today, today, tz)
-    tasks = PersonalTask.objects.filter(owner=user, due_date__lte=today).exclude(status=PersonalTask.Status.DONE)
+    tasks = PersonalTask.objects.filter(owner=user, due_date__lte=today, status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True)
     items = []
     for event, occ_start, _occ_end in events:
         items.append({'kind': 'event', 'id': event.pk, 'title': event.title,
@@ -419,7 +567,7 @@ def today_data(user, tz_name):
     items.sort(key=lambda item: (datetime.fromisoformat(item['at']), item['kind'], item['id']))
     return {'date': today.isoformat(), 'timezone': tz_name, 'items': items,
             'event_count': len(events),
-            'open_task_count': PersonalTask.objects.filter(owner=user).exclude(status=PersonalTask.Status.DONE).count(),
+            'open_task_count': PersonalTask.objects.filter(owner=user, status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True).count(),
             'overdue_count': tasks.filter(due_date__lt=today).count()}
 
 

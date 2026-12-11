@@ -19,6 +19,7 @@ const ICON: Record<ConnectionObjectType, IconName> = {
   TRANSACTION: 'finance',
   PAYMENT_RULE: 'finance',
   PROJECT: 'flag',
+  NOTE: 'file-text',
 };
 
 /**

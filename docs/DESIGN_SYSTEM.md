@@ -1394,7 +1394,7 @@ Handy zwei). Darunter Tagesliste und die einzelne Kontextkarte. Dadurch bleiben 
   Einblenden nur per `translateY` (nie Transparenz).
 - **Kalender** (`org-calendar.*`): `.week__ev` mit Kategorie-Tönung und 3-px-Kante; `.legend` (8-px-Punkte, 13 px) nur
   bei ≥ 2 Kategorien im Zeitraum; `.cell__dots` (bis 3 Punkte à 6 px, je Kategorie) im Monat am Handy und im
-  Tagesstreifen. Handy-Start: Woche.
+  Tagesstreifen. Handy-Start: seit Planner Phase 05 **Tag** (vorher Woche), am Rechner Woche im Zeitraster.
 - **Aufgaben** (`org-tasks.*`, `groupTaskList()` in `organization-logic.ts`): Segment `.group-by` (38 px, weißer
   aktiver Knopf) „Nach Tag · Nach Projekt“, gemerkt unter `4io-org-aufgaben-gruppe` (try/catch); Gruppenkopf `.group-h`
   13 px Versalien mit Anzahl, Überfällig rot `#a12323`. Erledigt-Moment: Haken `tick` 240 ms, Zeile `settle`, nach
@@ -2194,3 +2194,78 @@ eingesunkene Fläche `--surface-sunken`) und **Aufgaben** (Gruppen-Überschrifte
 Kurzdatum, Herkunft verknüpfter Einträge in Linkfarbe), **Zuletzt bearbeitet**, **Projekte & Ziele** (Zeilen mit
 Fortschrittsbalken statt Karten). Unter 1100 px zwei, unter 960 px eine Spalte. Lade-, Leer- und Fehlerzustände
 über `app-state-block` (Skelett „Liste“). Kein neues Token.
+
+## Planner Phase 05: Persönlicher Kalender (10.12.2026)
+
+Ausführlich in `docs/planner/05-calendar.md`. Organisation › Kalender:
+
+- **Ansichten** Tag · Woche · Monat · Agenda (bestehende Segment-Leiste, vierter Knopf). Am Rechner (> 760 px) Tag und
+  Woche als **Zeitraster** `app-org-time-grid` (`calendar/org-time-grid.*`): Stundenachse 48 px je Stunde
+  (`--fs-caption`, `--text-muted`), Linien `--line`, ganztägige Zeile oben (Chips mit Kategorie-Tönung), Jetzt-Linie in
+  `--accent`, Termine als Blöcke mit Kategorie-Tönung + Kante (`--cat-*`, wie `.week__ev`), Überschneidungen
+  nebeneinander, abgeschnittene Ränder bei Terminen über Mitternacht gestrichelt. Ziehbare Blöcke mit `cursor: grab`,
+  beim Ziehen leicht angehoben. Am Handy Wochenstreifen (44 px) + Tagesagenda, Startansicht Tag.
+- **Filter**: Knopf „Filter“ mit Zähler, darunter Chips (Kategorien mit Farbpunkt, Herkunft) im Stil der bestehenden
+  Filterchips; Leerzustand „Filter blenden alles aus“ mit „Alle wieder zeigen“.
+- **Formular**: Gruppe „Wiederholender Termin – ändern für“ als Radios (`.series-scope`, 44 px Zeilen), Zeitzone hinter
+  Link-Knopf `.tz-toggle` (natives Select wie andere Auswahlfelder), Überschneidungshinweis `.overlap-note` (leise,
+  `--text-muted`, Info-Symbol), Feldfehler `.field-error` in `--error`.
+- **Regel-Editor** `app-org-recurrence-editor`: Zahl + Einheit, Wochentage als runde Umschalter (44 px, gewählt in
+  Organisationsfarbe, `aria-pressed`), Ende als Radios, Zusammenfassung in einer Zeile; Zahlenfelder mit den globalen
+  Eingabe-Tokens.
+- **Erinnerungen** `app-org-reminder-picker`: Chips (mehrfach, `aria-pressed`), darunter ein Hinweis zum Kanal (Push
+  an / aus mit Link zu den Einstellungen / Demo).
+- Kein neues Token, keine neue Bibliothek.
+
+## Planner Phase 06: Persönliche Aufgaben (10.12.2026)
+
+Ausführlich in `docs/planner/06-tasks.md`. Organisation › Aufgaben:
+
+- **Aufbau**: am Rechner links eine Ansichtsspalte `.tnav` (228 px, sticky; Einträge 40 px mit Symbol, Zahl in
+  `--text-muted`, Überfällig in `--error`, aktive Ansicht `--planner-row-selected` + Symbol in Organisationsfarbe,
+  Listen mit Farbpunkt `--calendar-*`), rechts die Liste in einer `.card`. Am Handy (≤ 900 px) werden Ansichten und
+  Listen zu einer wischbaren Zeile runder 44-px-Chips.
+- **Zeilen** bleiben `app-planner-task-row` – keine Karte je Aufgabe. Neu an der Zeile: `extra` (Liste, Wiederholung,
+  Schätzung/eingeplant, Schlagwörter in der Meta-Zeile), `status` (Wort „In Bearbeitung“/„Wiedereröffnet“ in
+  Organisationsfarbe), `selectable`/`selected` (Auswahlkästchen 44 × 44 px ersetzt im Auswahlmodus den Haken) und ein
+  Platz `[ptrActions]` für Aufklappen, Pfeile und Menü.
+- **Schnellerfassung** `.capture`: eine 48-px-Zeile mit Plus in Organisationsfarbe, Fokus als Rand in
+  Organisationsfarbe + weicher Ring `--planner-row-selected`; darunter erkannte Wörter als kleine Marken `.capture__chip`.
+- **Aktionsleiste** `.bulk` (sticky über der Liste, `--surface-sunken`): Zähler, Knöpfe 40 px, Löschen in `--error`.
+- **`app-row-menu`** kann jetzt optional beschriftet sein (`text` + `icon`): dann ein umrandeter Knopf statt „⋯“ –
+  genutzt in der Aktionsleiste. Ohne `text` unverändert.
+- **Formular**: Schlagwörter als `aria-pressed`-Chips (36 px) mit kleinem Eingabefeld „+ Schlagwort“; Details
+  `app-org-task-details` mit Unteraufgaben (44-px-Zeilen, Kästchen in Organisationsfarbe), Zeitblöcken (Uhr-Symbol,
+  „Einplanen“ mit Tag/Beginn/Dauer) und Erledigt-Verlauf.
+- **Kalender**: Zeitblöcke als `.tg__ev.is-block` – helle Fläche `--surface-card`, gepunkteter Rand in Kategoriefarbe,
+  3 px Kante; erledigt halb durchsichtig und durchgestrichen. Bewusst kein Streifenmuster (kein Verlauf).
+- Kein neues Token, keine neue Bibliothek; Ziehen nativ (HTML5), Bewegung nur der bestehende Erledigt-Moment.
+
+## Planner Phase 07: Persönliche Notizen (10.12.2026)
+
+Ausführlich in `docs/planner/07-notes.md`. Organisation › Notizen:
+
+- **Aufbau**: am Rechner drei Spalten – Navigation 200 px (dieselbe `.tnav` wie die Aufgaben, jetzt gemeinsam in
+  `features/organization/shared/planner-nav.scss`), Liste 240–300 px (sticky, eigene Bildlaufleiste), Schreibfläche in
+  einer ruhigen `.npane`-Fläche (`--surface-card`, 1 px `--border-subtle`, `--radius-lg`). Unter 1200 px wird die
+  Navigation zur wischbaren Chip-Zeile; am Handy (≤ 900 px) erst die Liste, dann der Editor im ganzen Bildschirm
+  (`--z-overlay`, „‹ Notizen“ oben). Ohne geöffnete Notiz zeigt die rechte Spalte einen gestrichelten Leerzustand.
+- **Zeilen** statt Zettelwand: Titel (`--fw-semibold`), eine Zeile Vorschau (`--text-secondary`), Meta in
+  `--fs-caption`, Hover `--planner-row-hover`, Auswahl `--planner-row-selected`; Stern 44 × 44 px rechts, sichtbar beim
+  Überfahren oder gesetzt (dann Organisationsfarbe). Keine Karte, kein Schatten, kein Anheben beim Überfahren.
+- **Schreibfläche**: Titel ohne Rahmen in `--fs-section`, Fokus als 2-px-Linie in Organisationsfarbe; Ordner als
+  leise Auswahl mit Ordnersymbol, Schlagwörter als `#`-Pillen (`--planner-row-selected`) mit gestricheltem
+  „+ Schlagwort“. Text mit Lesebreite 70 Zeichen, Zeilenhöhe 1,65; Überschriften `--fs-section`/`--fs-subsection`/
+  `--fs-card-heading`; Links `--text-link` unterstrichen; Checkliste mit 18-px-Kästchen in Organisationsfarbe, erledigt
+  durchgestrichen in `--text-muted`.
+- **Leiste** (`role="toolbar"`): eine schmale Zeile ohne Fläche, Knöpfe 40 px (Handy 44 px), gedrückt =
+  `--planner-row-selected` + Organisationsfarbe, Trenner 1 px. Am Handy fest unten über der Tastatur. Link-Eingabe
+  als Zeile darunter, „Übernehmen“ als gefüllter Knopf.
+- **Status** links oben als leiser Text (`--fs-caption`); beim Speichern ein pulsierender 6-px-Punkt (bei reduzierter
+  Bewegung ruhig). Hinweise (Archiviert, Speicherfehler, Konflikt) als `.nbanner` auf `--surface-sunken`, Warnung mit
+  3-px-Kante, Knöpfe 40 px.
+- **Gefüllte Knöpfe** („Neue Notiz“, „Speichern“, „Übernehmen“) mit dem Paar `--organization-fill` /
+  `--organization-on` – nicht `--organization-accent` mit Weiß (im Dunkeln zu wenig Kontrast).
+- **Neue Symbole** im bestehenden `app-icon` (gleiche Strichsprache, 24er-Raster): `bold`, `italic`, `heading`,
+  `list-ordered`, `list-checks`, `undo`, `redo`. Kein neues Token, keine zweite Symbolbibliothek.
+

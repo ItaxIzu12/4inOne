@@ -21,15 +21,24 @@ import { AppSelect, SelectOption } from '../../shared/ui/form/select';
 import { AppTimePicker } from '../../shared/ui/form/time-picker';
 import { ModalForm } from '../../shared/ui/form/modal-form';
 import { ScopeNote } from '../../shared/ui/scope-note/scope-note';
-import { CalendarShares, DayRange, EventInput, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, Repeat, SharedCalendar, TaskInput } from './data/organization-api.service';
+import { CalendarShares, DayRange, EventInput, EventReminder, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, PlannerProject, PlannerTag, Repeat, SeriesScope, SharedCalendar, TaskInput, TaskList, TaskTimeBlock } from './data/organization-api.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { CalendarFilters, NO_FILTERS, RecurrenceDraft, WeekStart, browserTimezone, defaultDraft, describeRule, draftError, draftToRule, overlapping, ruleToDraft, timezoneOptions } from './shared/calendar-logic';
+import { EventTimes, eventTimes, formTimes, isTimesError, reminderDiff, seriesTimes } from './shared/event-form-logic';
+import { isoToZoned } from './shared/calendar-logic';
+import { OrgRecurrenceEditor } from './calendar/org-recurrence-editor';
+import { OrgReminderPicker, ReminderChannel } from './calendar/org-reminder-picker';
+import type { EventMove } from './calendar/org-time-grid';
 import { EVENT_CATEGORIES, eventsOn, localDay } from './shared/organization-logic';
+import { ESTIMATE_OPTIONS, TASK_CATEGORY_OPTIONS, statusChoices } from './shared/task-logic';
+import { OrgTaskDetails } from './tasks/org-task-details';
 import { derivedLabel } from './shared/org-overview-logic';
 import { CalendarView, OrgCalendar } from './calendar/org-calendar';
 import { CalendarFilter, OrgCalendars } from './calendar/org-calendars';
 import { OrgDaySheet } from './calendar/org-day-sheet';
-import { AttachmentField } from '../../shared/features/attachments/attachment-field';
 import { OrgTasks } from './tasks/org-tasks';
-import { OrgNotes } from './notes/org-notes';
+import { NoteRequest, NotesChanged, OrgNotes } from './notes/org-notes';
+import { escapeMarkdown } from './shared/note-format';
 import { OrgProjects } from './projects/org-projects';
 import { OrgImportDialog } from './calendar/org-import-dialog';
 import { OrgSubscriptions } from './calendar/org-subscriptions';
@@ -37,7 +46,8 @@ import { OrgToday, OverviewTarget } from './today/org-today';
 import type { QuickCreateSubmit } from './shared/ui/planner-quick-create';
 import { GuideService } from '../../core/onboarding/guide.service';
 import { GuideStep, StartGuide } from '../../shared/features/start-guide/start-guide';
-import { SaveFeedback } from '../../shared/ui/save-feedback/save-feedback';
+import { Feedback, SaveFeedback, feedbackAction, feedbackText } from '../../shared/ui/save-feedback/save-feedback';
+import type { TasksChanged } from './tasks/org-tasks';
 
 export { localDay } from './shared/organization-logic';
 
@@ -73,6 +83,13 @@ const REPEAT_OPTIONS: SelectOption[] = [
   { value: 'monthly', label: 'Monatlich' },
   { value: 'yearly', label: 'Jährlich' },
 ];
+/** Termine (Planner Phase 05): zusätzlich eine eigene Regel – Aufgaben behalten die einfachen Rhythmen. */
+const EVENT_REPEAT_OPTIONS: SelectOption[] = [...REPEAT_OPTIONS, { value: 'custom', label: 'Eigene …' }];
+const SCOPE_OPTIONS: { value: SeriesScope; label: string }[] = [
+  { value: 'one', label: 'Nur dieser Termin' },
+  { value: 'following', label: 'Dieser und alle folgenden' },
+  { value: 'all', label: 'Alle Termine der Serie' },
+];
 
 /** Erste Fehlermeldung eines Felds aus einer 400-Antwort (DRF liefert sie pro Feld). */
 function apiFieldError(error: unknown, field: string): string {
@@ -95,7 +112,7 @@ function apiFieldError(error: unknown, field: string): string {
   standalone: true,
   imports: [AreaTabs, 
     MobileAction, ErrorNoticeDirective, AppShell, AppIcon, ConnectionsSection, Field, ModalForm, ReactiveFormsModule,
-    AppSelect, AppDatePicker, AppTimePicker, OrgCalendar, OrgCalendars, OrgDaySheet, AttachmentField, PlaceInput, OrgHouseholdTasks, OrgTasks, OrgNotes, OrgProjects, OrgToday, ScopeNote, OrgImportDialog, OrgSubscriptions, SaveFeedback, StartGuide,
+    AppSelect, AppDatePicker, AppTimePicker, OrgCalendar, OrgRecurrenceEditor, OrgReminderPicker, OrgCalendars, OrgDaySheet, PlaceInput, OrgHouseholdTasks, OrgTasks, OrgTaskDetails, OrgNotes, OrgProjects, OrgToday, ScopeNote, OrgImportDialog, OrgSubscriptions, SaveFeedback, StartGuide,
   ],
   templateUrl: './organization.html',
   styleUrl: './organization.scss',
@@ -106,6 +123,7 @@ export class Organisation {
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private auth = inject(AuthService);
   private loaded = false;
   readonly tabs = TABS;
   readonly tab = signal<OrgTab>('today');
@@ -116,6 +134,34 @@ export class Organisation {
   /** Kalender-Import (ICS) geöffnet, und die kurze Bestätigung danach. */
   readonly importOpen = signal(false);
   readonly notice = signal('');
+  readonly noticeStamp = signal(0);
+  /** Planner Phase 06: Aktion der aktuellen Meldung („Rückgängig“, „Öffnen“). */
+  readonly noticeAction = signal<ReturnType<typeof feedbackAction>>(null);
+  showFeedback(feedback: Feedback) {
+    this.noticeAction.set(feedbackAction(feedback));
+    this.notice.set(feedbackText(feedback));
+    this.noticeStamp.update((n) => n + 1);
+  }
+  runNoticeAction() {
+    const action = this.noticeAction();
+    this.dismissNotice();
+    action?.action();
+  }
+  dismissNotice() {
+    this.noticeAction.set(null);
+    this.notice.set('');
+  }
+  /** Aufgaben-Reiter hat Aufgaben geändert/gelöscht: Liste ohne Neuladen nachführen (archivierte fallen heraus). */
+  tasksChanged(change: TasksChanged) {
+    const byId = new Map(change.tasks.map((t) => [t.id, t]));
+    this.tasks.update((list) => {
+      const kept = list.filter((t) => !change.deleted.includes(t.id)).map((t) => byId.get(t.id) ?? t).filter((t) => !t.archived_at);
+      const added = change.tasks.filter((t) => !t.archived_at && !list.some((x) => x.id === t.id));
+      return [...kept, ...added];
+    });
+    // Unteraufgaben-Zähler der Eltern stimmen erst nach dem Laden wieder
+    if (change.tasks.some((t) => t.parent_id) || change.deleted.length) this.reloadTasks();
+  }
   readonly tasks = signal<PersonalTask[]>([]);
   readonly notes = signal<PersonalNote[]>([]);
   readonly loading = signal(true);
@@ -126,9 +172,14 @@ export class Organisation {
 
   // ---------- Kalender ----------
   readonly selectedDay = signal(localDay(new Date()));
+  // Handy: die Tagesagenda mit Wochenstreifen ist die Startansicht (Planner Phase 05), am Rechner der Monat.
   readonly calendarView = signal<CalendarView>(
-    typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches ? 'week' : 'month',
+    typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches ? 'day' : 'month',
   );
+  /** Erster Wochentag aus dem Profil (1 = Montag, 6 = Samstag, 7 = Sonntag). */
+  readonly weekStart = computed<WeekStart>(() => this.auth.currentUser()?.week_start ?? 1);
+  /** Filter nach Kategorie und Herkunft (nur im Kalender, nicht in der Übersicht). */
+  readonly calendarFilters = signal<CalendarFilters>(NO_FILTERS);
 
   // ---------- Gemeinsame Kalender (31.10.2026) ----------
   readonly calendars = signal<SharedCalendar[]>([]);
@@ -167,12 +218,14 @@ export class Organisation {
   readonly derivedEvents = signal<PersonalEvent[]>([]);
   /** O3: Termine aus abonnierten Kalendern – nur lesbar, gehören zu „Alle“ und „Nur meine“. */
   readonly subscribedEvents = signal<PersonalEvent[]>([]);
+  /** Planner Phase 06: Zeitblöcke von Aufgaben im geladenen Zeitraum, als eigene Kalendereinträge. */
+  readonly blockEvents = signal<PersonalEvent[]>([]);
   readonly subscriptionsOpen = signal(false);
   readonly visibleEvents = computed(() => {
     const filter = this.calendarFilter();
     const own = this.events();
     // Abgeleitetes gehört zu „Alle“ und „Nur meine“ (es stammt aus meinen Verbindungen), nicht zu fremden Kalendern
-    const list = filter === 'all' || filter === 'mine' ? [...own, ...this.derivedEvents(), ...this.subscribedEvents()] : own;
+    const list = filter === 'all' || filter === 'mine' ? [...own, ...this.blockEvents(), ...this.derivedEvents(), ...this.subscribedEvents()] : own;
     if (filter === 'all') return list;
     if (filter === 'mine') return list.filter((e) => !e.calendar && !e.shared_by);
     if (typeof filter === 'string') return list.filter((e) => !e.calendar && e.shared_by === Number(filter.slice(1)));
@@ -180,7 +233,7 @@ export class Organisation {
   });
   /** Übersicht (Planner Phase 04): alle Termine des Tages unabhängig vom Kalenderfilter – eigene, gemeinsame,
    *  abonnierte und die aus Finanzen, Haushalt und Reisen (mit Herkunft als Marke). */
-  readonly overviewEvents = computed(() => [...this.events(), ...this.derivedEvents(), ...this.subscribedEvents()]);
+  readonly overviewEvents = computed(() => [...this.events(), ...this.blockEvents(), ...this.derivedEvents(), ...this.subscribedEvents()]);
   /** Mit wem ein eigener Termin geteilt wird (Konto-IDs; nur Personen mit Kalenderfreigabe). */
   readonly audience = signal<number[]>([]);
   readonly sharePeople = computed(() => this.shares()?.given ?? []);
@@ -258,11 +311,86 @@ export class Organisation {
     { value: 'MEDIUM', label: 'Normal' },
     { value: 'HIGH', label: 'Hoch' },
   ];
-  readonly statusOptions: SelectOption[] = [
-    { value: 'OPEN', label: 'Offen' },
-    { value: 'IN_PROGRESS', label: 'In Bearbeitung' },
-    { value: 'DONE', label: 'Erledigt' },
-  ];
+  /** Planner Phase 06: nur erlaubte Übergänge vom aktuellen Status aus (Archivieren hat einen eigenen Knopf). */
+  readonly editingTask = signal<PersonalTask | null>(null);
+  readonly statusOptions = computed<SelectOption[]>(() => statusChoices(this.editingTask()?.status ?? 'OPEN'));
+  readonly estimateOptions: SelectOption[] = ESTIMATE_OPTIONS;
+  readonly taskCategoryOptions: SelectOption[] = TASK_CATEGORY_OPTIONS;
+  readonly taskLists = signal<TaskList[]>([]);
+  readonly plannerProjects = signal<PlannerProject[]>([]);
+  readonly plannerTags = signal<PlannerTag[]>([]);
+  readonly taskTagIds = signal<number[]>([]);
+  readonly newTagName = signal('');
+  readonly listOptions = computed<SelectOption[]>(() => [{ value: '', label: 'Keine Liste (Inbox)' }, ...this.taskLists().map((l) => ({ value: String(l.id), label: l.name }))]);
+  readonly projectOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'Kein Projekt / Ziel' },
+    ...this.plannerProjects()
+      .filter((p) => !p.archived_at)
+      .map((p) => ({ value: String(p.id), label: `${p.kind === 'GOAL' ? 'Ziel' : 'Projekt'}: ${p.title}` })),
+  ]);
+  private taskReminderRows: EventReminder[] = [];
+  /** Lädt Listen, Projekte und Schlagwörter, sobald das Aufgaben-Formular zum ersten Mal aufgeht. */
+  private loadTaskMeta() {
+    forkJoin({ lists: this.api.taskLists(), projects: this.api.projects(), tags: this.api.tags() })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (r) => {
+          this.taskLists.set(r.lists);
+          this.plannerProjects.set(r.projects);
+          this.plannerTags.set(r.tags);
+        },
+        error: () => undefined,
+      });
+  }
+  toggleTaskTag(id: number) {
+    this.taskTagIds.update((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
+  addTaskTag(event: Event) {
+    event.preventDefault();
+    const name = this.newTagName().trim().replace(/^#/, '').slice(0, 40);
+    if (!name) return;
+    const known = this.plannerTags().find((t) => t.name.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'));
+    if (known) {
+      if (!this.taskTagIds().includes(known.id)) this.toggleTaskTag(known.id);
+      this.newTagName.set('');
+      return;
+    }
+    this.api.createTag(name).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (tag) => {
+        this.plannerTags.update((tags) => [...tags, tag]);
+        this.taskTagIds.update((ids) => [...ids, tag.id]);
+        this.newTagName.set('');
+      },
+      error: () => this.formError.set('Das Schlagwort konnte nicht angelegt werden.'),
+    });
+  }
+  /** Aufgabe aus dem Formular archivieren (mit Rückgängig). */
+  archiveEditing() {
+    const id = this.editId();
+    if (!id || this.saving()) return;
+    this.saving.set(true);
+    this.api.archiveTask(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (task) => {
+        this.saving.set(false);
+        this.editorClosed();
+        this.reloadTasks();
+        this.showFeedback({
+          message: `„${task.title}“ archiviert.`,
+          actionLabel: 'Rückgängig',
+          action: () => this.api.restoreTask(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: () => this.reloadTasks() }),
+        });
+      },
+      error: () => {
+        this.saving.set(false);
+        this.formError.set('Die Aufgabe konnte nicht archiviert werden.');
+      },
+    });
+  }
+  private syncTaskReminders(taskId: number): Observable<unknown> {
+    if (this.reminderChannel() === null) return of(null);
+    const { add, remove } = reminderDiff(this.taskReminderRows, this.reminderMinutes());
+    return forkJoin([of(null), ...add.map((m) => this.api.addTaskReminder(taskId, m)), ...remove.filter((r) => r > 0).map((r) => this.api.deleteReminder(r))]);
+  }
   readonly repeatOptions = REPEAT_OPTIONS;
   readonly categoryOptions: SelectOption[] = EVENT_CATEGORIES.map((c) => ({ value: c.value, label: c.label }));
   readonly form = this.fb.nonNullable.group({
@@ -281,9 +409,47 @@ export class Organisation {
     priority: ['MEDIUM'],
     status: ['OPEN'],
     project: ['', Validators.maxLength(60)],
+    /** Planner Phase 06: Liste, Projekt/Ziel (IDs als Text, '' = keins), Kategorie und Schätzung in Minuten. */
+    list_id: [''],
+    project_id: [''],
+    task_category: [''],
+    estimated: [''],
     /** Gemeinsamer Kalender als ID-Text, '' = privat (nur ich). */
     calendar: [''],
+    /** IANA-Zeitzone, in der Datum und Uhrzeit des Termins gelten (Planner Phase 05). */
+    timezone: [browserTimezone()],
   });
+  readonly eventRepeatOptions = EVENT_REPEAT_OPTIONS;
+  readonly scopeOptions = SCOPE_OPTIONS;
+  /** Serie bearbeiten: für welche Vorkommen die Änderung (oder das Löschen) gilt. */
+  readonly scope = signal<SeriesScope>('all');
+  /** Eigene Wiederholung (bei „Eigene …“). */
+  readonly draft = signal<RecurrenceDraft>(defaultDraft(localDay(new Date())));
+  readonly draftProblem = signal('');
+  /** Gewählte Erinnerungs-Vorläufe und die gespeicherten (zum Abgleich). */
+  readonly reminderMinutes = signal<number[]>([]);
+  private reminderRows: EventReminder[] = [];
+  /** null = kein funktionierender Kanal (Push auf dem Server nicht eingerichtet) → keine Erinnerungen im Formular. */
+  readonly reminderChannel = signal<ReminderChannel | null>(null);
+  readonly timezoneOpen = signal(false);
+  readonly timezoneChoices = computed(() => timezoneOptions(browserTimezone(), this.form.controls.timezone.value));
+  readonly foreignZone = computed(() => this.formValue().timezone !== browserTimezone());
+  /** Formularwerte als Signal (für Hinweise wie Überschneidungen). */
+  private readonly formValue = signal(this.form.getRawValue());
+  /** Andere Termine im selben Zeitraum – nur ein Hinweis, Speichern bleibt möglich. */
+  readonly overlaps = computed(() => {
+    const v = this.formValue();
+    if (this.editor() !== 'event' || v.all_day || !v.start_time || !v.date) return [];
+    const times = eventTimes(v);
+    if (isTimesError(times)) return [];
+    const others = [...this.events(), ...this.subscribedEvents()].filter((e) => {
+      const editing = this.editingEvent();
+      return !(editing && e.id === editing.id && !e.subscription && (!editing.original_start || e.original_start === editing.original_start || this.scope() !== 'one'));
+    });
+    return overlapping(others, new Date(times.starts_at), times.ends_at ? new Date(times.ends_at) : null).slice(0, 3);
+  });
+  readonly isSeriesOccurrence = computed(() => !!this.editingEvent()?.recurrence && !!this.editId());
+  readonly repeatSummary = computed(() => describeRule(this.formValue().recurrence as Repeat | 'custom' | '', draftToRule(this.draft())));
 
   constructor() {
     const raw = this.route.snapshot.queryParamMap.get('tab');
@@ -292,6 +458,16 @@ export class Organisation {
     else if (raw) this.selectTab('today');
     this.load(true);
     this.loadCalendars();
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.formValue.set(this.form.getRawValue()));
+    // Erinnerungen nur anbieten, wenn ihr einziger Kanal (Web Push) auf dem Server eingerichtet ist.
+    this.api.pushStatus().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (p) => {
+        if (!p.enabled) return this.reminderChannel.set(null);
+        if ('demo' in p) return this.reminderChannel.set('demo');
+        this.reminderChannel.set(p.devices.length && p.preferences['calendar'] !== false ? 'on' : 'off');
+      },
+      error: () => this.reminderChannel.set(null),
+    });
     if (this.tab() === 'today') this.loadToday();
     // Wechsel auf ein anderes Objekt derselben Seite (z. B. Aufgabe → verknüpfter Termin)
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
@@ -338,6 +514,12 @@ export class Organisation {
       },
       error: () => this.derivedEvents.set([]),
     });
+    this.api.timeBlocks(range).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (rows) => {
+        if (this.range === range) this.blockEvents.set(rows.map(blockEvent));
+      },
+      error: () => this.blockEvents.set([]),
+    });
     this.api.subscribedEvents(range).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (rows) => {
         if (this.range !== range) return;
@@ -369,6 +551,10 @@ export class Organisation {
           this.eventsError.set('Die Termine konnten nicht geladen werden.');
         },
       });
+  }
+
+  reloadTasksPublic() {
+    this.reloadTasks();
   }
 
   private reloadTasks() {
@@ -407,8 +593,7 @@ export class Organisation {
       this.open('task');
       this.form.patchValue({ title: q.title, due_date: today });
     } else if (q.kind === 'note') {
-      this.openNote();
-      this.noteTitle.set(q.title);
+      this.openNote(undefined, q.title);
     }
   }
 
@@ -477,8 +662,7 @@ export class Organisation {
     if (kind === 'note' && id) {
       this.tab.set('notes');
       void this.router.navigate([], { relativeTo: this.route, queryParams: { kind: null, id: null, tab: 'notes' }, queryParamsHandling: 'merge', replaceUrl: true });
-      const note = this.notes().find((n) => n.id === id);
-      if (note) this.openNote(note);
+      this.noteRequest.set({ kind: 'open', id, stamp: Date.now() }); // der Notizbereich lädt sie, falls sie nicht in der Liste ist
       return;
     }
     if ((kind !== 'event' && kind !== 'task') || !id) return;
@@ -516,6 +700,66 @@ export class Organisation {
   readonly daySheet = signal<string | null>(null);
   private returnToDay: string | null = null;
   /** Klick auf einen Tag: mit Terminen erst das Tagesblatt, leere Tage direkt „Termin hinzufügen“. */
+  /** Zeitraster: Klick in eine freie Viertelstunde → neuer Termin mit dieser Uhrzeit (eine Stunde lang). */
+  openAt(slot: { day: string; time: string }) {
+    this.open('event', undefined, slot.day);
+    const [h, m] = slot.time.split(':').map(Number);
+    const end = Math.min(23 * 60 + 59, h * 60 + m + 60);
+    this.form.patchValue({ start_time: slot.time, end_time: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}` });
+  }
+  /** Zeitraster: eigener Einzeltermin gezogen → sofort speichern; bei einem Fehler springt er zurück. */
+  moveEvent(move: EventMove) {
+    if (this.saving()) return;
+    const block = move.event.block;
+    if (block) {
+      // Zeitblock verschieben: nur der Block ändert sich, Fälligkeit und Aufgabe bleiben
+      const before = this.blockEvents();
+      this.blockEvents.update((list) => list.map((e) => (e.id === move.event.id ? { ...e, starts_at: move.starts_at, ends_at: move.ends_at } : e)));
+      this.api
+        .saveTimeBlock({ starts_at: move.starts_at, ends_at: move.ends_at ?? move.starts_at, version: move.event.version }, block.id)
+        .pipe(takeUntilDestroyed(this.destroy))
+        .subscribe({
+          next: (saved) => {
+            this.blockEvents.update((list) => list.map((e) => (e.id === move.event.id ? blockEvent(saved) : e)));
+            this.showFeedback(`Arbeitszeit für „${saved.task.title}“ verschoben.`);
+          },
+          error: () => {
+            this.blockEvents.set(before);
+            this.eventsError.set('Der Zeitblock konnte nicht verschoben werden. Bitte öffne die Aufgabe und plane ihn dort neu.');
+          },
+        });
+      return;
+    }
+    const before = this.events();
+    this.events.update((list) => list.map((e) => (e.id === move.event.id ? { ...e, starts_at: move.starts_at, ends_at: move.ends_at } : e)));
+    this.api
+      .patchEvent(move.event.id, { starts_at: move.starts_at, ends_at: move.ends_at, ...(move.event.version ? { version: move.event.version } : {}) })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: () => {
+          this.notice.set(`„${move.event.title}“ verschoben.`);
+          if (this.range) this.loadEvents(this.range);
+        },
+        error: () => {
+          this.events.set(before);
+          this.eventsError.set('Der Termin konnte nicht verschoben werden. Bitte öffne ihn und ändere die Zeit dort.');
+        },
+      });
+  }
+  /** Eigene Termine als ICS-Datei herunterladen (ohne Konto bei Google oder Microsoft). */
+  exportCalendar() {
+    this.api.exportEvents().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `lumiknot-kalender-${localDay(new Date())}.ics`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: (e: { error?: { detail?: string } }) => this.notice.set(e?.error?.detail ?? 'Der Export hat nicht geklappt. Bitte versuche es noch einmal.'),
+    });
+  }
   openOnDay(day: string) {
     if (eventsOn(this.visibleEvents(), day).length) {
       this.daySheet.set(day);
@@ -543,7 +787,13 @@ export class Organisation {
     if (this.returnToDay) this.daySheet.set(this.returnToDay);
     this.returnToDay = null;
   }
-  open(kind: 'event' | 'task', item?: PersonalEvent | PersonalTask, day?: string) {
+  open(kind: 'event' | 'task', item?: PersonalEvent | PersonalTask, day?: string): void {
+    // Zeitblock im Kalender: die Aufgabe öffnen
+    if (item && 'block' in item && item.block) {
+      const task = this.tasks().find((t) => t.id === item.block!.task_id);
+      if (task) return this.open('task', task);
+      return this.showFeedback('Die Aufgabe zu diesem Zeitblock ist nicht mehr da.');
+    }
     // Abgeleiteter Eintrag: zur Quelle (Vertrag, Gerät, Reise, Sparziel) — dort wird er geändert, nicht hier
     if (item && 'derived' in item && item.derived) {
       // Programmpunkt einer Reise: direkt in den Reiter „Ablauf“ (openDerived)
@@ -554,7 +804,7 @@ export class Organisation {
     this.form.reset({
       title: '', description: '', date: day ?? localDay(new Date()), all_day: false, start_time: '09:00', end_date: '',
       end_time: '', recurrence: '', location: '', category: 'sonstiges', due_date: '', due_time: '', priority: 'MEDIUM',
-      status: 'OPEN', project: '',
+      status: 'OPEN', project: '', timezone: browserTimezone(), list_id: '', project_id: '', task_category: '', estimated: '',
       // Neuer Termin: im gerade gefilterten gemeinsamen Kalender, wenn ich dort schreiben darf — sonst privat
       calendar: typeof this.calendarFilter() === 'number' && this.writableCalendars().some((c) => c.id === this.calendarFilter()) ? String(this.calendarFilter()) : '',
     });
@@ -563,26 +813,47 @@ export class Organisation {
     this.editor.set(kind);
     this.editId.set(item?.id);
     this.editingSeries.set(false);
+    this.scope.set('all');
+    this.timezoneOpen.set(false);
+    this.draft.set(defaultDraft(day ?? localDay(new Date())));
+    this.reminderMinutes.set([]);
+    this.reminderRows = [];
+    this.taskReminderRows = [];
+    this.editingTask.set(item && !('starts_at' in item) ? item : null);
+    this.taskTagIds.set(item && !('starts_at' in item) ? [...(item.tag_ids ?? [])] : []);
+    this.newTagName.set('');
+    if (kind === 'task' && !this.taskLists().length && !this.plannerProjects().length) this.loadTaskMeta();
     this.clearErrors();
+    this.formValue.set(this.form.getRawValue());
     if (!item) return;
     this.form.patchValue({ title: item.title, description: item.description });
     if ('starts_at' in item) {
-      // Bei einer Wiederholung wird die Serie bearbeitet: Datum der Serie, Dauer des Vorkommens.
-      const start = new Date(item.series_starts_at ?? item.starts_at);
-      const length = item.ends_at ? new Date(item.ends_at).getTime() - new Date(item.starts_at).getTime() : null;
-      const end = length !== null ? new Date(start.getTime() + length) : null;
+      // Planner Phase 05: das Formular zeigt das angeklickte Vorkommen in der Zone des Termins. Bei einer Serie wählt
+      // man, ob die Änderung nur für dieses, für dieses und alle folgenden oder für alle Vorkommen gilt.
+      const zone = item.timezone || browserTimezone();
       this.editingSeries.set(!!item.recurrence);
+      this.scope.set(item.recurrence && item.exception_id ? 'one' : 'all');
+      if (item.recurrence === 'custom') this.draft.set(ruleToDraft(item.rrule ?? '', item.start_date ?? localDay(new Date(item.starts_at))) ?? defaultDraft(localDay(new Date(item.starts_at))));
       this.form.patchValue({
-        date: localDay(start),
+        ...formTimes(item, zone),
         all_day: item.all_day,
-        start_time: item.all_day ? '' : hhmm(start.toISOString()),
-        end_date: end && localDay(end) !== localDay(start) ? localDay(end) : '',
-        end_time: end && !item.all_day ? hhmm(end.toISOString()) : '',
         recurrence: item.recurrence ?? '',
         location: item.location,
         category: item.category ?? 'sonstiges',
         calendar: item.calendar ? String(item.calendar) : '',
+        timezone: zone,
       });
+      this.formValue.set(this.form.getRawValue());
+      if (!item.subscription && !item.derived) {
+        this.api.reminders(item.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+          next: (rows) => {
+            if (this.editId() !== item.id) return;
+            this.reminderRows = rows;
+            this.reminderMinutes.set(rows.map((r) => r.minutes_before).sort((a, b) => a - b));
+          },
+          error: () => undefined,
+        });
+      }
     } else {
       this.form.patchValue({
         due_date: item.due_date || '',
@@ -591,6 +862,19 @@ export class Organisation {
         status: item.status,
         project: item.project ?? '',
         recurrence: item.repeat && item.repeat !== 'custom' ? item.repeat : '',
+        list_id: item.list_id ? String(item.list_id) : '',
+        project_id: item.project_id ? String(item.project_id) : '',
+        task_category: item.category ?? '',
+        estimated: item.estimated_minutes ? String(item.estimated_minutes) : '',
+      });
+      this.formValue.set(this.form.getRawValue());
+      this.api.taskReminders(item.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: (rows) => {
+          if (this.editId() !== item.id) return;
+          this.taskReminderRows = rows;
+          this.reminderMinutes.set(rows.map((r) => r.minutes_before).sort((a, b) => a - b));
+        },
+        error: () => undefined,
       });
     }
   }
@@ -599,35 +883,82 @@ export class Organisation {
     if (!this.saving()) this.editorClosed();
   }
 
-  /** Datum + Uhrzeit → ISO; ganztägig oder ohne Uhrzeit: Mitternacht dieses Tags. */
-  private eventInput(): EventInput | null {
-    const v = this.form.getRawValue();
-    const allDay = v.all_day || !v.start_time;
-    const starts = new Date(`${v.date}T${allDay ? '00:00' : v.start_time}`);
-    let ends: Date | null = null;
-    if (allDay) {
-      if (v.end_date && v.end_date !== v.date) ends = new Date(`${v.end_date}T00:00`);
-    } else if (v.end_time || v.end_date) {
-      ends = new Date(`${v.end_date || v.date}T${v.end_time || v.start_time}`);
-    }
-    if (ends && ends < starts) {
-      if ((v.end_date || v.date) === v.date && !allDay) this.endError.set('Das Ende liegt vor dem Beginn.');
-      else this.endDateError.set('Das Enddatum liegt vor dem Startdatum.');
+  /** Formular → Termin. Datum und Uhrzeit gelten in der gewählten Zone; ganztägig sind es reine Daten. */
+  private eventTimesOrError(): EventTimes | null {
+    const times = eventTimes(this.form.getRawValue());
+    if (isTimesError(times)) {
+      (times.field === 'end_time' ? this.endError : this.endDateError).set(times.message);
       return null;
     }
+    return times;
+  }
+
+  private eventInput(times: EventTimes): EventInput {
+    const v = this.form.getRawValue();
+    const custom = v.recurrence === 'custom';
     return {
       title: v.title.trim(),
       description: v.description,
       location: v.location.trim(),
       category: v.category as PersonalEvent['category'],
-      starts_at: starts.toISOString(),
-      ends_at: ends ? ends.toISOString() : null,
-      all_day: allDay,
-      recurrence: v.recurrence as Repeat | '',
+      ...times,
+      timezone: v.timezone,
+      recurrence: v.recurrence as Repeat | 'custom' | '',
+      ...(custom ? { rrule: draftToRule(this.draft()) } : {}),
       calendar: v.calendar ? Number(v.calendar) : null,
       // Wer den Termin sieht, bestimmt nur, wer ihn eingetragen hat — bei fremden Terminen nichts mitschicken.
       ...(this.foreignEvent() ? {} : { shared_with: this.audience() }),
     };
+  }
+
+  /** Speichern eines Termins je nach Serien-Auswahl; Antwort = der Termin, an dem die Erinnerungen hängen (oder null). */
+  private saveEventRequest(times: EventTimes): Observable<PersonalEvent | null> {
+    const item = this.editingEvent();
+    const id = this.editId();
+    const input = this.eventInput(times);
+    if (!id || !item || !item.recurrence || !item.original_start) return this.api.saveEvent(input, id);
+    const isFirst = !!item.series_starts_at && new Date(item.series_starts_at).getTime() >= new Date(item.original_start).getTime();
+    const scope = this.scope() === 'following' && isFirst ? 'all' : this.scope();
+    if (scope === 'one') {
+      // Nur dieses Vorkommen: eine Ausnahme mit den geänderten Feldern (Kategorie, Kalender, Wiederholung bleiben)
+      const v = this.form.getRawValue();
+      return this.api
+        .saveException(
+          {
+            event_id: id, original_start: item.original_start, title: v.title.trim(), location: v.location.trim(), description: v.description,
+            starts_at: times.all_day ? null : times.starts_at, ends_at: times.all_day ? null : times.ends_at,
+          },
+          item.exception_id,
+        )
+        .pipe(map(() => null));
+    }
+    if (scope === 'following') {
+      const { shared_with: _ignored, calendar: _calendar, ...changes } = input;
+      return this.api.splitEvent(id, item.original_start, changes);
+    }
+    // Alle: Tag und Uhrzeit des Vorkommens auf den Serienbeginn übertragen
+    const zone = input.timezone || browserTimezone();
+    const seriesDay = isoToZoned(item.series_starts_at ?? item.starts_at, item.timezone || zone).day;
+    const occurrenceDay = formTimes(item, item.timezone || zone).date;
+    return this.api.saveEvent({ ...input, ...seriesTimes(seriesDay, occurrenceDay, times, zone) }, id);
+  }
+
+  /** Erinnerungen abgleichen (anlegen/löschen) – nach dem Speichern des Termins. */
+  private syncReminders(eventId: number, carried: boolean): Observable<unknown> {
+    if (this.reminderChannel() === null) return of(null);
+    // Neue Serie aus „dieser und folgende“: der Server hat die Erinnerungen schon übernommen
+    const current = carried ? this.reminderRows.map((r) => ({ ...r, id: -1 })) : this.reminderRows;
+    const { add, remove } = reminderDiff(current, this.reminderMinutes());
+    if (carried && remove.length) {
+      // Kopien kennen wir nicht einzeln – neu laden und dann abgleichen
+      return this.api.reminders(eventId).pipe(
+        switchMap((rows) => {
+          const diff = reminderDiff(rows, this.reminderMinutes());
+          return forkJoin([of(null), ...diff.add.map((m) => this.api.addReminder(eventId, m)), ...diff.remove.map((r) => this.api.deleteReminder(r))]);
+        }),
+      );
+    }
+    return forkJoin([of(null), ...add.map((m) => this.api.addReminder(eventId, m)), ...remove.filter((r) => r > 0).map((r) => this.api.deleteReminder(r))]);
   }
 
   save() {
@@ -641,9 +972,18 @@ export class Organisation {
     if (kind === 'task' && v.recurrence && !v.due_date) this.dueError.set('Eine wiederkehrende Aufgabe braucht ein Fälligkeitsdatum.');
     if (this.titleError() || this.dateError() || this.timeError() || this.dueError()) return;
     if (kind === 'event') {
-      const input = this.eventInput();
-      if (!input) return;
-      this.submit(this.api.saveEvent(input, this.editId()), 'Der Termin konnte nicht gespeichert werden.');
+      const times = this.eventTimesOrError();
+      if (!times) return;
+      if (v.recurrence === 'custom' && this.scope() !== 'one') {
+        const problem = draftError(this.draft(), v.date);
+        this.draftProblem.set(problem);
+        if (problem) return;
+      }
+      const following = this.scope() === 'following' && this.isSeriesOccurrence();
+      const request = this.saveEventRequest(times).pipe(
+        switchMap((saved) => (saved ? this.syncReminders(saved.id, following).pipe(map(() => saved)) : of(null))),
+      );
+      this.submit(request, 'Der Termin konnte nicht gespeichert werden.');
     } else {
       const input: TaskInput = {
         title: v.title.trim(),
@@ -654,12 +994,20 @@ export class Organisation {
         status: v.status as PersonalTask['status'],
         project: v.project.trim(),
         recurrence: (v.recurrence || null) as Repeat | null,
+        list_id: v.list_id ? Number(v.list_id) : null,
+        project_id: v.project_id ? Number(v.project_id) : null,
+        category: v.task_category as PersonalTask['category'],
+        estimated_minutes: v.estimated ? Number(v.estimated) : null,
+        tag_ids: this.taskTagIds(),
       };
-      this.submit(this.api.saveTask(input, this.editId()), 'Die Aufgabe konnte nicht gespeichert werden.');
+      // Status nur senden, wenn er sich ändert (sonst würde „Erledigt“ bei wiederkehrenden Aufgaben erneut abhaken)
+      if (this.editId() && this.editingTask()?.status === input.status) delete input.status;
+      const request = this.api.saveTask(input, this.editId()).pipe(switchMap((saved) => this.syncTaskReminders(saved.id).pipe(map(() => saved))));
+      this.submit(request, 'Die Aufgabe konnte nicht gespeichert werden.');
     }
   }
 
-  private submit(request: Observable<PersonalEvent | PersonalTask>, failure: string) {
+  private submit(request: Observable<PersonalEvent | PersonalTask | null>, failure: string) {
     const kind = this.editor();
     this.saving.set(true);
     request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -675,8 +1023,12 @@ export class Organisation {
         this.titleError.set(apiFieldError(error, 'title'));
         this.endError.set(apiFieldError(error, 'ends_at'));
         this.dueError.set(apiFieldError(error, 'due_date'));
+        this.draftProblem.set(apiFieldError(error, 'rrule'));
+        this.endDateError.set(apiFieldError(error, 'end_date'));
         this.timeError.set(apiFieldError(error, 'due_time'));
-        if (!this.titleError() && !this.endError() && !this.dueError() && !this.timeError()) this.formError.set(failure);
+        if (!this.titleError() && !this.endError() && !this.dueError() && !this.timeError() && !this.draftProblem() && !this.endDateError()) {
+          this.formError.set(apiFieldError(error, 'original_start') || failure);
+        }
       },
     });
   }
@@ -685,7 +1037,7 @@ export class Organisation {
     if (this.saving()) return;
     this.saving.set(true);
     // Sofort sichtbar abhaken; bei einem Fehler springt die Zeile zurück.
-    const next: PersonalTask['status'] = task.status === 'DONE' ? 'OPEN' : 'DONE';
+    const next: PersonalTask['status'] = task.status === 'DONE' ? 'REOPENED' : 'DONE';
     this.tasks.update((list) => list.map((t) => (t.id === task.id ? { ...t, status: next } : t)));
     this.api
       .saveTask({ status: next }, task.id)
@@ -709,14 +1061,28 @@ export class Organisation {
       kind = this.editor();
     if (!id || !kind || this.saving()) return;
     this.saving.set(true);
-    this.api
-      .remove(kind, id)
+    const item = this.editingEvent();
+    const scope = kind === 'event' && item?.recurrence && item.original_start ? this.scope() : 'all';
+    // Nur die Anfrage erzeugen, die gebraucht wird (die Demo-API ändert ihre Daten schon beim Aufruf)
+    let request: Observable<unknown>;
+    if (scope === 'one') {
+      // Nur dieses Vorkommen absagen (Ausnahme „abgesagt“); die Serie bleibt
+      request = this.api.saveException({ event_id: id, original_start: item!.original_start!, cancelled: true }, item!.exception_id);
+    } else if (scope === 'following') {
+      // Serie vor diesem Vorkommen beenden: teilen und den neuen Teil löschen. Beim ersten Vorkommen = alles löschen.
+      const first = item!.series_starts_at && new Date(item!.series_starts_at).getTime() >= new Date(item!.original_start!).getTime();
+      request = first ? this.api.remove('event', id) : this.api.splitEvent(id, item!.original_start!, {}).pipe(switchMap((next) => this.api.remove('event', next.id)));
+    } else {
+      request = this.api.remove(kind, id);
+    }
+    request
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => {
           this.saving.set(false);
           this.editorClosed();
-          if (kind === 'event') this.events.update((list) => list.filter((e) => e.id !== id));
+          if (kind === 'event' && scope !== 'all' && this.range) this.loadEvents(this.range);
+          else if (kind === 'event') this.events.update((list) => list.filter((e) => e.id !== id));
           else this.tasks.update((list) => list.filter((t) => t.id !== id));
         },
         error: () => {
@@ -727,128 +1093,42 @@ export class Organisation {
   }
 
   // ---------- Notizen ----------
-  readonly noteOpen = signal(false);
-  readonly noteId = signal<number | undefined>(undefined);
-  readonly noteTitle = signal('');
-  readonly noteBody = signal('');
-  readonly notePinned = signal(false);
-  readonly noteError = signal('');
-  readonly noteBodyError = signal('');
-  /** Anhänge der geöffneten Notiz (Fotos/PDF, Test 31.10.2026). */
-  readonly noteAttachments = signal<PersonalNote['attachments']>([]);
-  private readonly attachmentBox = viewChild(AttachmentField);
-  /** Private Datei mit Anmeldung laden (Vorschau/Öffnen). */
-  readonly loadFile = (id: number) => this.api.fileBlob(id);
+  /**
+   * Planner Phase 07: Bearbeiten, Autosave, Archiv und Löschen übernimmt der Notizbereich (notes/org-notes.ts).
+   * Die Hülle reicht nur weiter, welche Notiz geöffnet oder neu begonnen werden soll, und hält die Liste aktuell.
+   */
+  readonly noteRequest = signal<NoteRequest | null>(null);
 
-  openNote(note?: PersonalNote) {
-    this.noteId.set(note?.id);
-    this.noteAttachments.set(note?.attachments ?? []);
-    this.attachmentBox()?.reset();
-    this.noteTitle.set(note?.title ?? '');
-    this.noteBody.set(note?.body ?? '');
-    this.notePinned.set(note?.pinned ?? false);
-    this.noteError.set('');
-    this.noteBodyError.set('');
-    this.noteOpen.set(true);
+  openNote(note?: PersonalNote, title = '') {
+    this.tab.set('notes');
+    this.noteRequest.set(note ? { kind: 'open', id: note.id, stamp: Date.now() } : { kind: 'new', title, stamp: Date.now() });
   }
 
-  saveNote() {
-    if (this.saving()) return;
-    const title = this.noteTitle().trim();
-    const body = this.noteBody().trim();
-    this.noteError.set('');
-    this.noteBodyError.set(!title && !body ? 'Bitte schreib etwas in die Notiz.' : '');
-    if (this.noteBodyError()) return;
-    this.saving.set(true);
-    let saved = false;
-    this.api
-      .saveNote({ title, body, pinned: this.notePinned() }, this.noteId())
-      .pipe(
-        // Anhänge erst nach der Notiz: eine neue Notiz braucht zuerst ihre ID
-        switchMap((note) => {
-          saved = true;
-          this.noteId.set(note.id); // erneuter Versuch ändert dieselbe Notiz statt eine zweite anzulegen
-          const box = this.attachmentBox();
-          return box
-            ? box.commit((file) => this.api.uploadNoteFile(note.id, file), (id) => this.api.removeFile(id)).pipe(map(() => note))
-            : of(note);
-        }),
-        takeUntilDestroyed(this.destroy),
-      )
-      .subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.noteOpen.set(false);
-          this.reloadNotes();
-        },
-        error: (e: { status?: number; error?: { file?: string[] | string } }) => {
-          this.saving.set(false);
-          const reason = Array.isArray(e?.error?.file) ? e.error.file[0] : (e?.error?.file ?? '');
-          this.noteError.set(
-            saved
-              ? `Die Notiz ist gespeichert, aber eine Datei konnte nicht hochgeladen werden.${reason ? ' ' + reason : ''} Du kannst es noch einmal versuchen.`
-              : 'Die Notiz konnte nicht gespeichert werden.',
-          );
-          // Was schon hochgeladen ist, steht jetzt bei der Notiz — die Kacheln zeigen den echten Stand
-          if (saved) {
-            this.api.notes().pipe(takeUntilDestroyed(this.destroy)).subscribe((list) => {
-              this.notes.set(list);
-              this.noteAttachments.set(list.find((n) => n.id === this.noteId())?.attachments ?? []);
-            });
-          }
-        },
-      });
+  /** Bestätigte Änderung aus dem Notizbereich: Liste für Übersicht und Suche nachführen. */
+  notesChanged(change: NotesChanged) {
+    if (change.reload) return this.reloadNotes();
+    if (change.removed) this.notes.update((list) => list.filter((n) => n.id !== change.removed));
+    const note = change.note;
+    if (note && !note.archived_at) {
+      this.notes.update((list) => (list.some((n) => n.id === note.id) ? list.map((n) => (n.id === note.id ? { ...n, ...note } : n)) : [note, ...list]));
+    }
   }
 
-  /** „Schnell notieren“: eine Zeile ohne Dialog als Notiz speichern (Titel ergibt sich aus der ersten Zeile). */
+  /** „Schnell notieren“: eine Zeile ohne Editor als Notiz speichern (Titel ergibt sich aus der ersten Zeile). */
   quickNote(text: string) {
     if (this.saving() || !text.trim()) return;
     this.saving.set(true);
     this.api
-      .saveNote({ title: '', body: text.trim(), pinned: false })
+      .saveNote({ title: '', body: escapeMarkdown(text.trim()), body_format: 'markdown', pinned: false })
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: () => {
+        next: (note) => {
           this.saving.set(false);
-          this.reloadNotes();
+          this.notesChanged({ note });
         },
         error: () => {
           this.saving.set(false);
           this.error.set('Die Notiz konnte nicht gespeichert werden.');
-        },
-      });
-  }
-
-  togglePin(note: PersonalNote) {
-    this.notes.update((list) => list.map((n) => (n.id === note.id ? { ...n, pinned: !n.pinned } : n)));
-    this.api
-      .saveNote({ title: note.title, body: note.body, pinned: !note.pinned }, note.id)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => this.reloadNotes(),
-        error: () => {
-          this.notes.update((list) => list.map((n) => (n.id === note.id ? note : n)));
-          this.error.set('Die Notiz konnte nicht gespeichert werden.');
-        },
-      });
-  }
-
-  removeNote() {
-    const id = this.noteId();
-    if (!id || this.saving()) return;
-    this.saving.set(true);
-    this.api
-      .removeNote(id)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.noteOpen.set(false);
-          this.notes.update((list) => list.filter((n) => n.id !== id));
-        },
-        error: () => {
-          this.saving.set(false);
-          this.noteError.set('Die Notiz konnte nicht gelöscht werden.');
         },
       });
   }
@@ -878,5 +1158,15 @@ function derivedEvent(item: DerivedCalendarItem, index: number): PersonalEvent |
     recurrence: '', location: item.location ?? '', description: '', category: 'sonstiges', calendar: null,
     calendar_name: derivedLabel(item), calendar_color: 'slate', created_by: '', can_edit: false,
     derived: { kind: item.kind, source_type: item.source_type, source_id: item.source_id, domain: item.domain },
+  };
+}
+
+/** Planner Phase 06: Zeitblock als Kalendereintrag (eigene ID-Spanne, damit er nie mit Terminen kollidiert). */
+function blockEvent(b: TaskTimeBlock): PersonalEvent {
+  return {
+    id: -700_000 - b.id, title: b.task.title, starts_at: b.starts_at, ends_at: b.ends_at, all_day: false, recurrence: '',
+    timezone: b.timezone, version: b.version, location: '', description: '', category: b.task.category || 'arbeit',
+    calendar: null, calendar_name: 'Eingeplante Aufgabe', created_by: '', can_edit: true,
+    block: { id: b.id, task_id: b.task_id, done: b.task.status === 'DONE' },
   };
 }

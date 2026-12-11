@@ -21,19 +21,33 @@ async function mockApi(page: Page) {
     const resource = parts[3];
     const list = data[resource] ?? [];
     const id = Number(parts[4]);
+    if (method === 'POST' && resource === 'tasks' && parts[4] === 'bulk') {
+      // Planner Phase 06: Mehrfachaktionen (complete, reopen, update …) wie der Server, ohne Wiederholungslogik
+      const body = r.request().postDataJSON();
+      const items: { id: number; changes?: Record<string, unknown> }[] = body.items ?? body.ids.map((i: number) => ({ id: i, changes: body.changes }));
+      const status: Record<string, string> = { complete: 'DONE', uncomplete: 'OPEN', reopen: 'REOPENED', start: 'IN_PROGRESS' };
+      const tasks = items.map(({ id: taskId, changes }) => {
+        const item = list.find((x) => x.id === taskId);
+        if (body.action === 'update') Object.assign(item, changes);
+        else if (status[body.action]) Object.assign(item, { status: status[body.action], completed_at: body.action === 'complete' ? new Date().toISOString() : null });
+        return item;
+      });
+      return r.fulfill({ json: { tasks, deleted: [] } });
+    }
     if (method === 'POST') {
       const stamp = new Date().toISOString();
       const body = r.request().postDataJSON();
       if (resource === 'events' && body.ends_at && body.ends_at < body.starts_at) {
         return r.fulfill({ status: 400, json: { ends_at: ['Das Ende liegt vor dem Beginn.'] } });
       }
-      const item = { id: next++, project: '', category: 'sonstiges', pinned: false, all_day: false, recurrence: '', ...body, created_at: stamp, updated_at: stamp };
+      const item = { id: next++, project: '', category: 'sonstiges', pinned: false, all_day: false, recurrence: '', ...(resource === 'tasks' ? { status: 'OPEN', priority: 'MEDIUM', tag_ids: [], archived_at: null } : {}), ...(resource === 'notes' ? { body_format: 'markdown', folder_id: null, tag_ids: [], archived_at: null, version: 1 } : {}), ...body, created_at: stamp, updated_at: stamp };
       list.push(item);
       return r.fulfill({ status: 201, json: item });
     }
     if (method === 'PATCH') {
       const item = list.find((x) => x.id === id);
-      Object.assign(item, r.request().postDataJSON(), { updated_at: new Date().toISOString() });
+      const { version: _sent, ...changes } = r.request().postDataJSON();
+      Object.assign(item, changes, { updated_at: new Date().toISOString() }, item.version ? { version: item.version + 1 } : {});
       return r.fulfill({ json: item });
     }
     if (method === 'DELETE') {
@@ -58,7 +72,7 @@ test('a new account starts on Übersicht, sees five tabs and clean empty states,
   await page.getByRole('tab', { name: 'Aufgaben', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Noch keine Aufgaben' })).toBeVisible();
   await page.getByRole('tab', { name: 'Notizen', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Noch keine Notizen' })).toBeVisible();
+  await expect(page.getByText('Noch keine Notizen.')).toBeVisible();
   // Planner Phase 03: Projekte & Ziele – Leerzustand, kein Kopfknopf (Anlegen folgt mit der Unterseite)
   await page.getByRole('tab', { name: 'Projekte & Ziele', exact: true }).click();
   await expect(page.getByText('Noch keine Projekte oder Ziele')).toBeVisible();
@@ -103,36 +117,43 @@ for (const width of [360, 1440]) {
     expect(data['events'][0]).toMatchObject({ title: 'Teammeeting', recurrence: 'weekly', all_day: false });
     await expect(page.locator('.agenda__row')).toContainText(['Teammeeting']);
 
-    // Aufgabe anlegen, suchen, erledigen, unter „Erledigt“ (mit Anzahl) wieder öffnen
+    // Aufgabe anlegen, suchen, erledigen, unter „Erledigt“ wieder öffnen (Planner Phase 06: Ansichten links)
     await page.getByRole('tab', { name: 'Aufgaben', exact: true }).click();
+    const views = page.getByRole('navigation', { name: 'Aufgaben-Ansichten' });
+    await views.getByRole('button', { name: /Alle Aufgaben/ }).click();
     await page.getByRole('button', { name: 'Aufgabe hinzufügen', exact: true }).first().click();
     await dialog.getByLabel('Titel', { exact: true }).fill('Präsentation vorbereiten');
     await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect(page.locator('.task')).toContainText(['Präsentation vorbereiten']);
+    const rows = page.locator('app-planner-task-row');
+    await expect(rows).toContainText(['Präsentation vorbereiten']);
     await page.getByLabel('Aufgaben durchsuchen').fill('steuer');
-    await expect(page.getByText('Keine Aufgabe passt zu „steuer“.')).toBeVisible();
+    await expect(page.getByText('Keine Aufgabe passt zu Suche und Filter.')).toBeVisible();
     await page.getByLabel('Aufgaben durchsuchen').fill('präsent');
-    await expect(page.locator('.task')).toHaveCount(1);
+    await expect(rows).toHaveCount(1);
     await page.getByLabel('Aufgaben durchsuchen').fill('');
     await page.getByRole('button', { name: 'Präsentation vorbereiten erledigen' }).click();
     await expect(page.getByText('Keine offenen Aufgaben – alles erledigt.')).toBeVisible();
-    const done = page.getByRole('group', { name: 'Aufgaben anzeigen' }).getByRole('button').filter({ hasText: 'Erledigt' });
-    await expect(done).toHaveText(/Erledigt\s*1/);
-    await done.click();
+    await views.getByRole('button', { name: /Erledigt/ }).click();
     await page.getByRole('button', { name: 'Präsentation vorbereiten wieder öffnen' }).click();
-    await page.getByRole('button', { name: 'Alle', exact: true }).click();
-    await expect(page.locator('.task')).toHaveCount(1);
+    await expect(page.getByText('Noch nichts erledigt.')).toBeVisible();
+    await views.getByRole('button', { name: /Alle Aufgaben/ }).click();
+    await expect(rows).toHaveCount(1);
 
-    // Notiz: Inhalt genügt, Titel optional; anheften
+    // Notiz (Planner Phase 07): Editor statt Dialog, Inhalt genügt, Autosave; als Favorit markieren
     await page.getByRole('tab', { name: 'Notizen', exact: true }).click();
     await page.getByRole('button', { name: 'Notiz erstellen', exact: true }).first().click();
-    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect(dialog.getByText('Bitte schreib etwas in die Notiz.')).toBeVisible();
-    await dialog.getByLabel('Inhalt').fill('Arztfragen\nBlutwerte besprechen');
-    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
-    await expect(page.locator('.note__title')).toHaveText(['Arztfragen']);
-    await page.getByRole('button', { name: 'Arztfragen anheften' }).click();
-    await expect(page.getByRole('heading', { name: 'Angeheftet' })).toBeVisible();
+    const editor = page.getByRole('textbox', { name: 'Notizinhalt' });
+    await editor.click();
+    await page.keyboard.type('Arztfragen');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Blutwerte besprechen');
+    await expect(page.getByRole('status').filter({ hasText: /Gespeichert \d/ })).toBeVisible();
+    expect(data['notes'][0]).toMatchObject({ body: 'Arztfragen\n\nBlutwerte besprechen', body_format: 'markdown' });
+    await page.getByRole('button', { name: 'Als Favorit markieren', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Aus Favoriten entfernen', exact: true })).toBeVisible();
+    await expect.poll(() => data['notes'][0].pinned).toBe(true);
+    if (width < 900) await page.getByRole('button', { name: 'Notizen', exact: true }).click();
+    await expect(page.locator('.nrow .note__title')).toHaveText(['Arztfragen']);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
@@ -151,19 +172,20 @@ test.describe('demo preview', () => {
     await page.route('http://localhost:8000/api/**', (route) => route.abort());
   });
 
-  test('tasks: the five views and the head button', async ({ page }) => {
+  test('tasks: the views and the head button', async ({ page }) => {
     await page.goto('/demo/organisation?tab=tasks');
     await expect(page.locator('.page-heading .primary')).toHaveText(/Aufgabe hinzufügen/);
-    const views = page.getByRole('group', { name: 'Aufgaben anzeigen' }).getByRole('button');
-    await expect(views).toHaveText([/Alle/, /Heute/, /Überfällig/, /Wiederkehrend/, /Erledigt/]);
+    const views = page.getByRole('navigation', { name: 'Aufgaben-Ansichten' }).locator('.tnav__views button');
+    await expect(views).toHaveText([/Inbox/, /Heute/, /Anstehend/, /Überfällig/, /Alle Aufgaben/, /Erledigt/, /Archiv/]);
     await views.filter({ hasText: 'Überfällig' }).click();
-    await expect(page.locator('.task')).toContainText(['Steuerunterlagen sortieren']);
-    await views.filter({ hasText: 'Wiederkehrend' }).click();
-    await expect(page.locator('.task__title')).toHaveText(['Wochenplanung']);
+    await expect(page.locator('app-planner-task-row')).toContainText(['Steuerunterlagen sortieren']);
+    await views.filter({ hasText: 'Alle Aufgaben' }).click();
+    await page.getByRole('button', { name: 'Wiederkehrend', exact: true }).click();
+    await expect(page.locator('app-planner-task-row .ptr__title')).toHaveText(['Wochenplanung']);
     // Erledigen rückt die wiederkehrende Aufgabe weiter, sie bleibt offen
     await page.getByRole('button', { name: 'Wochenplanung erledigen' }).click();
-    await expect(page.locator('.task__title')).toHaveText(['Wochenplanung']);
-    await expect(page.locator('.task__meta')).not.toContainText('Heute');
+    await expect(page.getByText('„Wochenplanung“ erledigt – nächstes Mal wieder dran.')).toBeVisible();
+    await expect(page.locator('app-planner-task-row .ptr__title')).toHaveText(['Wochenplanung']);
   });
 
   test('calendar: Heute, Woche and Monat on the same events', async ({ page }) => {
@@ -287,31 +309,31 @@ test.describe('demo preview', () => {
     }
   });
 
-  test('tasks: grouped by day or by project, the choice is remembered', async ({ page }) => {
+  test('tasks: view and sort order are remembered', async ({ page }) => {
     await page.goto('/demo/organisation?tab=tasks');
-    await expect(page.locator('.group-h').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Nach Projekt', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Nach Projekt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('navigation', { name: 'Aufgaben-Ansichten' }).getByRole('button', { name: /Anstehend/ }).click();
+    await page.getByLabel('Sortieren nach').selectOption('priority');
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Nach Projekt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'Anstehend', level: 2 })).toBeVisible();
+    await expect(page.getByLabel('Sortieren nach')).toHaveValue('priority');
   });
 
-  test('notes: quick capture saves a line without the dialog, pinned notes come first', async ({ page }) => {
+  test('notes: quick capture saves a line without opening the editor', async ({ page }) => {
     await page.goto('/demo/organisation?tab=notes');
-    await expect(page.getByRole('heading', { name: /Angeheftet/ })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Notiz-Ansichten' })).toBeVisible();
     await page.getByLabel('Schnell notieren').fill('Paket bei Nachbarn abholen');
     await page.getByLabel('Schnell notieren').press('Enter');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Notizinhalt' })).toHaveCount(0);
     await expect(page.locator('.note__title').filter({ hasText: 'Paket bei Nachbarn abholen' })).toBeVisible();
     await expect(page.getByLabel('Schnell notieren')).toHaveValue('');
   });
 
-  test('mobile week: a day strip instead of seven columns, then the agenda', async ({ page }) => {
+  test('mobile: the day agenda is the start view, with a week strip instead of a time grid', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/demo/organisation?tab=calendar');
-    // am Handy ist die Woche die Startansicht
-    await expect(page.getByRole('button', { name: 'Woche', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.week')).toBeHidden();
+    // Planner Phase 05: am Handy ist die Tagesagenda die Startansicht, darüber ein kompakter Wochenstreifen
+    await expect(page.getByRole('button', { name: 'Tag', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('app-org-time-grid')).toHaveCount(0);
     await expect(page.locator('.strip__day')).toHaveCount(7);
     const strip = (await page.locator('.strip').boundingBox())!;
     const agenda = (await page.locator('.agenda').boundingBox())!;

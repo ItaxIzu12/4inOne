@@ -115,7 +115,15 @@ export type IconName =
   | 'pill'
   | 'arrow-left'
   | 'mail'
-  | 'send';
+  | 'send'
+  // Notizen-Editor (Planner Phase 07): Formatierung in derselben Strichsprache
+  | 'bold'
+  | 'italic'
+  | 'heading'
+  | 'list-ordered'
+  | 'list-checks'
+  | 'undo'
+  | 'redo';
 @Component({
   selector: 'app-icon',
   standalone: true,
@@ -242,6 +250,13 @@ export class AppIcon {
     'shirt': 'M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3Z',
     'mail': 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm-1 1.5 9 6.5 9-6.5',
     'send': 'M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z',
+    'bold': 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
+    'italic': 'M10 5h8M6 19h8M14 5l-4 14',
+    'heading': 'M6 5v14M18 5v14M6 12h12',
+    'list-ordered': 'M10 6h11M10 12h11M10 18h11M4 5l1-1v5M4 14h2l-2 3h2',
+    'list-checks': 'M13 6h8M13 12h8M13 18h8M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3.5 16.5h3v3h-3z',
+    'undo': 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+    'redo': 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
     'user-plus': 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM3 21a7 7 0 0 1 12.5-4.3M19 14v6m-3-3h6',
     'meat': 'M15.5 3.5c3 1.5 5 5 4 8.5-1.2 4-5.5 6-9.5 5.5l-3.5 3.5a2 2 0 0 1-3-3l3.5-3.5C6.5 10.5 8.5 6 12.5 4c1-.5 2-.7 3-.5Zm-3 6.5a2 2 0 1 0 0 .01',
     'umbrella': 'M12 3a9 9 0 0 0-9 9h18a9 9 0 0 0-9-9Zm0 0v1m0 8v6.5a2.5 2.5 0 0 0 5 0',

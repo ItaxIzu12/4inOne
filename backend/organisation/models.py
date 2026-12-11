@@ -351,6 +351,14 @@ class PersonalTask(models.Model):
         OPEN = 'OPEN', 'Offen'
         IN_PROGRESS = 'IN_PROGRESS', 'In Bearbeitung'
         DONE = 'DONE', 'Erledigt'
+        # Planner Phase 06: nach dem Erledigen wieder geöffnet (zählt wie offen); archiviert = aus allen Listen, ohne
+        # Löschen. Erlaubte Übergänge: services.TASK_TRANSITIONS, Doku docs/planner/06-tasks.md › Statusmodell.
+        REOPENED = 'REOPENED', 'Wiedereröffnet'
+        ARCHIVED = 'ARCHIVED', 'Archiviert'
+
+    # Offen im Sinn von „noch zu tun“ (Listen, Zähler, Erinnerungen, Überfällig)
+    ACTIVE_STATUSES = (Status.OPEN, Status.IN_PROGRESS, Status.REOPENED)
+    MAX_ESTIMATE_MINUTES = 60 * 24 * 7
 
     class Priority(models.TextChoices):
         LOW = 'LOW', 'Niedrig'
@@ -382,6 +390,11 @@ class PersonalTask(models.Model):
     recurrence_days = models.PositiveSmallIntegerField(null=True, blank=True)
     recurrence_months = models.PositiveSmallIntegerField(null=True, blank=True)
     last_done_at = models.DateTimeField(null=True, blank=True)
+    # Planner Phase 06: wann zuletzt endgültig erledigt (nur einmalige Aufgaben; Wiederkehrende bleiben offen und
+    # führen ihre Erledigungen in TaskCompletion). Geschätzte Dauer in Minuten (≠ eingeplante Zeit = TaskTimeBlock).
+    completed_at = models.DateTimeField(null=True, blank=True)
+    estimated_minutes = models.PositiveIntegerField(null=True, blank=True)
+    category = models.CharField(max_length=12, choices=EventCategory.choices, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -392,6 +405,8 @@ class PersonalTask(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(due_time__isnull=True) | models.Q(due_date__isnull=False), name='personal_task_time_requires_date'),
             models.CheckConstraint(condition=models.Q(parent__isnull=True) | ~models.Q(parent=models.F('id')), name='personal_task_not_own_parent'),
+            models.CheckConstraint(condition=models.Q(estimated_minutes__isnull=True) | models.Q(estimated_minutes__gte=1, estimated_minutes__lte=60 * 24 * 7),
+                                   name='personal_task_estimate_range'),
         ]
 
     def save(self, *args, **kwargs):
@@ -400,13 +415,61 @@ class PersonalTask(models.Model):
         super().save(*args, **kwargs)
 
 
+class TaskCompletion(models.Model):
+    """Eine Erledigung (Planner Phase 06). Einmalige Aufgaben haben höchstens eine offene Erledigung, wiederkehrende
+    eine je erledigtem Vorkommen (`occurrence_date` = die Fälligkeit, die erledigt wurde). Merkt sich den Stand davor,
+    damit „Rückgängig“ (tasks/{id}/uncomplete/) genau ihn wiederherstellt. Wird mit der Aufgabe gelöscht."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='planner_task_completions')
+    task = models.ForeignKey(PersonalTask, on_delete=models.CASCADE, related_name='completions')
+    occurrence_date = models.DateField(null=True, blank=True)
+    completed_at = models.DateTimeField()
+    previous_status = models.CharField(max_length=11, choices=PersonalTask.Status.choices)
+    previous_due_date = models.DateField(null=True, blank=True)
+    previous_last_done_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-completed_at', '-id']
+        indexes = [models.Index(fields=['task', 'completed_at'])]
+
+
+class TaskTimeBlock(models.Model):
+    """Eingeplante Arbeitszeit für eine Aufgabe im Kalender (Time Blocking, Planner Phase 06). Eine Aufgabe kann
+    mehrere Blöcke haben, ohne kopiert zu werden; einen Block löschen lässt die Aufgabe stehen (die Aufgabe löschen
+    nimmt ihre Blöcke mit). Fälligkeit, geschätzte Dauer und Erledigt-Status bleiben Eigenschaften der Aufgabe."""
+
+    MAX_HOURS = 24
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='planner_time_blocks')
+    task = models.ForeignKey(PersonalTask, on_delete=models.CASCADE, related_name='time_blocks')
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    timezone = models.CharField(max_length=64, default=DEFAULT_TIMEZONE)
+    version = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['starts_at', 'id']
+        indexes = [models.Index(fields=['owner', 'starts_at']), models.Index(fields=['task', 'starts_at'])]
+        constraints = [models.CheckConstraint(condition=models.Q(ends_at__gt=models.F('starts_at')), name='task_time_block_end_after_start')]
+
+
 class PersonalNote(models.Model):
     """Private Notiz — nur für die eigene Person sichtbar wie Termine und Aufgaben.
     Der Titel ist optional; ohne Titel zeigt die Liste die erste Zeile des Inhalts."""
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='personal_notes')
+    class Format(models.TextChoices):
+        # Planner Phase 07: eingeschränktes Markdown (organisation/note_format.py); ältere Notizen bleiben Klartext,
+        # bis sie im Editor gespeichert werden.
+        TEXT = 'text', 'Klartext'
+        MARKDOWN = 'markdown', 'Markdown'
+
     title = models.CharField(max_length=120, blank=True, default='')
-    body = models.TextField(blank=True, max_length=10000)
+    body = models.TextField(blank=True, max_length=50000)
+    body_format = models.CharField(max_length=8, choices=Format.choices, default=Format.MARKDOWN)
+    # In der Oberfläche seit Phase 07 „Favorit“ (Stern); der Feldname bleibt für bestehende Clients.
     pinned = models.BooleanField(default=False)
     folder = models.ForeignKey(NoteFolder, on_delete=models.SET_NULL, null=True, blank=True, related_name='notes')
     project_ref = models.ForeignKey(PersonalProject, on_delete=models.SET_NULL, null=True, blank=True, related_name='notes')

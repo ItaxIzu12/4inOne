@@ -126,8 +126,8 @@ Neues Konto mit Startleitfaden: der Kopf entfällt wie bisher (`intro`). Alles a
 1. **Projekte & Ziele (Phase 09):** „Mit Details anlegen“ für Projekt/Ziel, Klick auf ein Projekt öffnet bisher nur
    den Reiter (keine Detailansicht), Meilenstein-Fristen fehlen unter „Demnächst“ (es gibt keine Meilenstein-Liste im
    Frontend; nur Zieldaten der Projekte).
-2. **Aufgaben (Phase 07):** Unteraufgaben, Listen und Schlagwörter erscheinen in der Übersicht noch nicht; „Wichtig,
-   ohne Datum“ nutzt nur Priorität und Status.
+2. **Aufgaben (Phase 06 erledigt, `06-tasks.md`):** Die Tagesagenda zeigt jetzt Zeitblöcke. Unteraufgaben, Listen und
+   Schlagwörter erscheinen in der Übersicht weiterhin nicht; „Wichtig, ohne Datum“ nutzt nur Priorität und Status.
 3. **Kalender (Phase 05/06):** Erinnerungen (`Reminder`) werden noch nicht versendet, darum keine Erinnerungsmarke in
    der Agenda; Serien-Ausnahmen zeigt die Agenda so, wie `events/?start&end` sie liefert.
 4. **Notizen (Phase 08):** Ordner und Schlagwörter fehlen in „Zuletzt bearbeitet“; archivierte Notizen liefert die

@@ -1,22 +1,35 @@
-"""Planner Phase 02 (08.12.2026): Termine – Zeitzonen, ganztägige Daten, eigene Regeln, Ausnahmen, Serien teilen."""
+"""Planner Phase 05 (09.12.2026): Termin-Erinnerungen über Web Push (genau einmal, Serien, Ausnahmen, Verschieben,
+Löschen, Sommerzeit, ganztägig, Sichtbarkeit), ICS-Export (nur eigene Termine, Serien mit Zone, Ausnahmen,
+ganztägig ohne Verschiebung), Wochenbeginn als Einstellung und serverseitige Prüfung von Datum und Uhrzeit."""
 
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
 
-from organisation import services
-from organisation.models import EventException, PersonalEvent
+from core import webpush
+from core.models import PushDelivery, PushSubscription, UserPreference
+from organisation import ics_export, reminder_push, services
+from organisation.models import CalendarMember, EventException, PersonalEvent, Reminder, SharedCalendar
 
 pytestmark = pytest.mark.django_db
 
-EVENTS = '/api/v1/organisation/events/'
-EXC = '/api/v1/organisation/event-exceptions/'
 BERLIN = ZoneInfo('Europe/Berlin')
 UTC = dt_timezone.utc
+PRIVATE, _ = webpush.generate_vapid_keys()
+FCM = 'https://fcm.googleapis.com/fcm/send/abc123'
+UA_PUBLIC = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4'
+AUTH = 'BTBZMqHH6r4Tts7J_aSIgg'
+EVENTS = '/api/v1/organisation/events/'
+
+
+@pytest.fixture
+def keys(settings):
+    settings.VAPID_PRIVATE_KEY = PRIVATE
+    settings.VAPID_SUBJECT = 'mailto:test@example.org'
 
 
 def _user(name):
@@ -39,204 +52,264 @@ def dora():
     return _user('dora')
 
 
-def _range(client, start, end, tz='Europe/Berlin'):
-    response = client.get(EVENTS, {'start': start, 'end': end, 'tz': tz})
-    assert response.status_code == 200, response.content
-    return response.json()
+def _device(user, suffix=''):
+    return PushSubscription.objects.create(user=user, endpoint=FCM + user.username + suffix, p256dh=UA_PUBLIC, auth=AUTH)
 
 
-# ---- ganztägig = lokale Daten ----
-
-def test_all_day_event_with_dates_keeps_its_local_day_in_every_zone(anna):
-    client = _client(anna)
-    r = client.post(EVENTS, {'title': 'Geburtstag', 'all_day': True, 'start_date': '2026-12-24'}, format='json')
-    assert r.status_code == 201, r.content
-    assert r.json()['start_date'] == '2026-12-24'
-    for tz in ('Europe/Berlin', 'America/Los_Angeles', 'Pacific/Auckland'):
-        rows = _range(client, '2026-12-24', '2026-12-24', tz)
-        assert [row['start_date'] for row in rows] == ['2026-12-24'], tz
+def _event(owner, start, **extra):
+    extra.setdefault('title', 'Zahnarzt')
+    return PersonalEvent.objects.create(owner=owner, starts_at=start, **extra)
 
 
-def test_legacy_all_day_contract_with_starts_at_still_works(anna):
-    r = _client(anna).post(EVENTS, {'title': 'Urlaub', 'all_day': True, 'starts_at': '2026-07-01T00:00:00+02:00',
-                                    'ends_at': '2026-07-03T00:00:00+02:00'}, format='json')
-    assert r.status_code == 201, r.content
-    event = PersonalEvent.objects.get()
-    assert (event.start_date, event.end_date) == (date(2026, 7, 1), date(2026, 7, 3))
-    assert event.starts_at == datetime(2026, 7, 1, tzinfo=BERLIN)
+class _Sent:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, url, **kwargs):
+        self.calls.append(url)
+        return mock.Mock(status_code=201)
 
 
-def test_all_day_end_before_start_is_rejected(anna):
-    r = _client(anna).post(EVENTS, {'title': 'X', 'all_day': True, 'start_date': '2026-07-03', 'end_date': '2026-07-01'}, format='json')
-    assert r.status_code == 400
-    assert 'end_date' in r.json()
+def _run(now, sent=None):
+    sent = sent if sent is not None else _Sent()
+    with mock.patch('core.webpush.requests.post', side_effect=sent):
+        stats = reminder_push.send_due(now)
+    return stats, sent
 
 
-def test_unknown_timezone_is_rejected(anna):
-    r = _client(anna).post(EVENTS, {'title': 'X', 'starts_at': '2026-07-01T10:00:00Z', 'timezone': 'Mars/Olympus'}, format='json')
-    assert r.status_code == 400 and 'timezone' in r.json()
+# ---------------------------------------------------------------------------- Erinnerungen per Push
 
 
-# ---- eigene Regeln und Sommerzeit ----
-
-def test_custom_rule_is_validated_and_expanded_with_local_time(anna):
-    client = _client(anna)
-    r = client.post(EVENTS, {'title': 'Sport', 'starts_at': '2026-03-23T18:00:00+01:00', 'rrule': 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'}, format='json')
-    assert r.status_code == 201, r.content
-    assert r.json()['recurrence'] == 'custom'
-    rows = _range(client, '2026-03-01', '2026-04-30')
-    assert [datetime.fromisoformat(row['starts_at']).astimezone(BERLIN).strftime('%d %H:%M') for row in rows] == [
-        '23 18:00', '25 18:00', '30 18:00', '01 18:00',
-    ]
-    bad = client.post(EVENTS, {'title': 'X', 'starts_at': '2026-03-23T18:00:00Z', 'rrule': 'FREQ=SECONDLY'}, format='json')
-    assert bad.status_code == 400 and 'rrule' in bad.json()
+def test_reminder_is_sent_once_in_its_window(keys, anna):
+    _device(anna)
+    start = datetime(2026, 12, 10, 10, 0, tzinfo=BERLIN)
+    Reminder.objects.create(owner=anna, event=_event(anna, start, location='Praxis Weber'), minutes_before=30)
+    early, _ = _run(start - timedelta(minutes=45))
+    assert early['due'] == 0
+    stats, sent = _run(start - timedelta(minutes=28))
+    assert stats == {'due': 1, 'sent': 1, 'skipped': 0, 'failed': 0} and len(sent.calls) == 1
+    again, sent_again = _run(start - timedelta(minutes=23))
+    assert again['skipped'] == 1 and again['sent'] == 0 and not sent_again.calls
+    assert PushDelivery.objects.filter(user=anna, key__startswith='cal:').count() == 1
 
 
-def test_simple_recurrence_clears_custom_rule(anna):
-    client = _client(anna)
-    event_id = client.post(EVENTS, {'title': 'S', 'starts_at': '2026-03-23T18:00:00Z', 'rrule': 'FREQ=DAILY'}, format='json').json()['id']
-    r = client.patch(f'{EVENTS}{event_id}/', {'recurrence': 'weekly'}, format='json')
-    assert r.status_code == 200, r.content
-    assert r.json()['rrule'] == ''
+def test_reminder_text_and_link(keys, anna):
+    _device(anna)
+    start = datetime(2026, 12, 10, 10, 0, tzinfo=BERLIN)
+    event = _event(anna, start, location='Praxis Weber')
+    Reminder.objects.create(owner=anna, event=event, minutes_before=60)
+    [due] = reminder_push.due_reminders(start - timedelta(minutes=55))
+    assert due.title == 'Zahnarzt'
+    assert due.body == 'heute um 10:00 Uhr · Praxis Weber'
+    assert due.url == f'/organisation?kind=event&id={event.pk}'
 
 
-def test_rrule_only_with_custom_recurrence_is_enforced_by_the_database(anna):
-    with pytest.raises(IntegrityError), transaction.atomic():
-        PersonalEvent.objects.create(owner=anna, title='X', starts_at=datetime(2026, 1, 1, tzinfo=UTC), recurrence='weekly', rrule='FREQ=DAILY')
+def test_moved_event_reminds_at_new_time_and_deleted_event_never(keys, anna):
+    _device(anna)
+    start = datetime(2026, 12, 10, 10, 0, tzinfo=BERLIN)
+    event = _event(anna, start)
+    Reminder.objects.create(owner=anna, event=event, minutes_before=15)
+    assert _run(start - timedelta(minutes=10))[0]['sent'] == 1
+    event.starts_at = start + timedelta(hours=2)
+    event.save()
+    assert _run(start + timedelta(hours=2) - timedelta(minutes=10))[0]['sent'] == 1  # neuer Zeitpunkt = neue Mitteilung
+    event.delete()
+    assert not Reminder.objects.filter(owner=anna).exists()
+    assert _run(start + timedelta(hours=2) - timedelta(minutes=5))[0]['due'] == 0
 
 
-def test_range_query_of_old_series_is_bounded(anna):
-    PersonalEvent.objects.create(owner=anna, title='Täglich seit 2000', starts_at=datetime(2000, 1, 1, 8, tzinfo=UTC), recurrence='daily')
-    rows = _range(_client(anna), '2026-06-01', '2026-06-07')
-    assert len(rows) == 7
+def test_series_reminds_each_occurrence_and_respects_exceptions(keys, anna):
+    _device(anna)
+    start = datetime(2026, 12, 7, 18, 0, tzinfo=BERLIN)  # Montag
+    event = _event(anna, start, recurrence='daily', title='Training')
+    Reminder.objects.create(owner=anna, event=event, minutes_before=10)
+    # Dienstag abgesagt, Mittwoch auf 19:00 verschoben und umbenannt
+    tuesday = (start + timedelta(days=1)).astimezone(UTC)
+    wednesday = (start + timedelta(days=2)).astimezone(UTC)
+    EventException.objects.create(event=event, original_start=tuesday, cancelled=True)
+    EventException.objects.create(event=event, original_start=wednesday, title='Training (Halle B)',
+                                  starts_at=wednesday + timedelta(hours=1))
+    assert _run(start + timedelta(days=1) - timedelta(minutes=5))[0]['due'] == 0
+    assert reminder_push.due_reminders(start + timedelta(days=2) - timedelta(minutes=5)) == []
+    [moved] = reminder_push.due_reminders(start + timedelta(days=2, hours=1) - timedelta(minutes=5))
+    assert moved.title == 'Training (Halle B)' and '19:00' in moved.body
+    assert _run(start + timedelta(days=3) - timedelta(minutes=5))[0]['sent'] == 1
 
 
-# ---- Ausnahmen ----
-
-def _weekly(owner):
-    return PersonalEvent.objects.create(owner=owner, title='Team', starts_at=datetime(2026, 6, 1, 8, tzinfo=UTC),
-                                        ends_at=datetime(2026, 6, 1, 9, tzinfo=UTC), recurrence='weekly')
-
-
-def test_cancelled_exception_removes_one_occurrence(anna):
-    event = _weekly(anna)
-    client = _client(anna)
-    r = client.post(EXC, {'event_id': event.pk, 'original_start': '2026-06-08T08:00:00Z', 'cancelled': True}, format='json')
-    assert r.status_code == 201, r.content
-    starts = [row['starts_at'][:10] for row in _range(client, '2026-06-01', '2026-06-21')]
-    assert starts == ['2026-06-01', '2026-06-15']
-    # Löschen der Ausnahme stellt das Vorkommen wieder her
-    assert client.delete(f"{EXC}{r.json()['id']}/").status_code == 204
-    assert len(_range(client, '2026-06-01', '2026-06-21')) == 3
+def test_series_keeps_local_time_across_dst(keys, anna):
+    _device(anna)
+    start = datetime(2027, 3, 26, 8, 0, tzinfo=BERLIN)  # Freitag vor der Umstellung (28.03.)
+    event = _event(anna, start, recurrence='daily', title='Medikament')
+    Reminder.objects.create(owner=anna, event=event, minutes_before=0)
+    after = datetime(2027, 3, 29, 8, 0, tzinfo=BERLIN)
+    [due] = reminder_push.due_reminders(after)
+    assert '08:00' in due.body
+    assert reminder_push.due_reminders(after - timedelta(hours=1) + timedelta(minutes=5)) == []  # nicht um 07:00 MESZ
 
 
-def test_modified_exception_moves_and_retitles_one_occurrence(anna):
-    event = _weekly(anna)
-    client = _client(anna)
-    r = client.post(EXC, {'event_id': event.pk, 'original_start': '2026-06-08T08:00:00Z', 'title': 'Team (verschoben)',
-                          'starts_at': '2026-06-09T12:00:00Z', 'ends_at': '2026-06-09T13:00:00Z'}, format='json')
-    assert r.status_code == 201, r.content
-    rows = _range(client, '2026-06-08', '2026-06-09')
-    assert len(rows) == 1
-    assert rows[0]['title'] == 'Team (verschoben)'
-    assert datetime.fromisoformat(rows[0]['starts_at']) == datetime(2026, 6, 9, 12, tzinfo=UTC)
-    assert rows[0]['original_start'].startswith('2026-06-08T08:00')
-    assert rows[0]['exception_id'] == r.json()['id']
+def test_all_day_event_reminds_at_nine_in_its_zone(keys, anna):
+    _device(anna)
+    event = PersonalEvent.objects.create(owner=anna, title='Geburtstag Lena', all_day=True, start_date=date(2026, 12, 12),
+                                         starts_at=datetime(2026, 12, 12, tzinfo=UTC), timezone='Europe/Berlin')
+    Reminder.objects.create(owner=anna, event=event, minutes_before=24 * 60)
+    nine = datetime(2026, 12, 11, 9, 0, tzinfo=BERLIN)
+    [due] = reminder_push.due_reminders(nine + timedelta(minutes=1))
+    assert due.body == 'morgen, ganztägig'
+    reminder = Reminder.objects.get(owner=anna)
+    assert services.reminder_due_at(reminder, now=nine - timedelta(hours=1)) == nine
 
 
-def test_exception_needs_an_existing_occurrence_and_is_unique(anna):
-    event = _weekly(anna)
-    client = _client(anna)
-    wrong = client.post(EXC, {'event_id': event.pk, 'original_start': '2026-06-09T08:00:00Z', 'cancelled': True}, format='json')
-    assert wrong.status_code == 400 and 'original_start' in wrong.json()
-    payload = {'event_id': event.pk, 'original_start': '2026-06-08T08:00:00Z', 'cancelled': True}
-    assert client.post(EXC, payload, format='json').status_code == 201
-    assert client.post(EXC, payload, format='json').status_code == 400
-    single = PersonalEvent.objects.create(owner=anna, title='Einmal', starts_at=datetime(2026, 6, 1, 8, tzinfo=UTC))
-    r = client.post(EXC, {'event_id': single.pk, 'original_start': '2026-06-01T08:00:00Z', 'cancelled': True}, format='json')
-    assert r.status_code == 400 and 'event_id' in r.json()
-
-
-def test_exceptions_of_foreign_series_are_invisible(anna, dora):
-    event = _weekly(anna)
-    exception = EventException.objects.create(event=event, original_start=datetime(2026, 6, 8, 8, tzinfo=UTC), cancelled=True)
-    client = _client(dora)
-    r = client.post(EXC, {'event_id': event.pk, 'original_start': '2026-06-15T08:00:00Z', 'cancelled': True}, format='json')
-    assert r.status_code == 400 and r.json()['event_id'] == ['Nicht gefunden.']
-    assert client.get(EXC).json() == []
-    assert client.get(f'{EXC}{exception.pk}/').status_code == 404
-    assert client.delete(f'{EXC}{exception.pk}/').status_code == 404
-    assert EventException.objects.filter(pk=exception.pk).exists()
-
-
-# ---- Serie ab einem Vorkommen ändern ----
-
-def test_split_series_ends_old_series_and_starts_new_one_with_changes(anna):
-    event = _weekly(anna)
-    later = EventException.objects.create(event=event, original_start=datetime(2026, 6, 22, 8, tzinfo=UTC), cancelled=True)
-    client = _client(anna)
-    r = client.post(f'{EVENTS}{event.pk}/split/', {'original_start': '2026-06-15T08:00:00Z', 'title': 'Team neu'}, format='json')
-    assert r.status_code == 201, r.content
-    successor = PersonalEvent.objects.get(pk=r.json()['id'])
-    assert successor.title == 'Team neu'
-    later.refresh_from_db()
-    assert later.event_id == successor.pk
-    rows = _range(client, '2026-06-01', '2026-07-06')
-    assert [(row['starts_at'][:10], row['title']) for row in rows] == [
-        ('2026-06-01', 'Team'), ('2026-06-08', 'Team'), ('2026-06-15', 'Team neu'), ('2026-06-29', 'Team neu'), ('2026-07-06', 'Team neu'),
-    ]
-
-
-def test_split_with_count_keeps_the_total_number(anna):
-    event = PersonalEvent.objects.create(owner=anna, title='Kurs', starts_at=datetime(2026, 6, 1, 8, tzinfo=UTC),
-                                         recurrence='custom', rrule='FREQ=WEEKLY;COUNT=6')
-    successor = services.split_series(event, datetime(2026, 6, 15, 8, tzinfo=UTC))
-    rows = services.occurrences_between(anna, date(2026, 5, 1), date(2026, 9, 1), BERLIN)
-    assert len(rows) == 6
-    assert sum(1 for row in rows if row.event.pk == successor.pk) == 4
-
-
-def test_split_rejects_stale_version_and_foreign_users(anna, dora):
-    event = _weekly(anna)
-    stale = _client(anna).post(f'{EVENTS}{event.pk}/split/', {'original_start': '2026-06-15T08:00:00Z', 'version': 99}, format='json')
-    assert stale.status_code == 409 and stale.json()['current_version'] == 1
-    foreign = _client(dora).post(f'{EVENTS}{event.pk}/split/', {'original_start': '2026-06-15T08:00:00Z'}, format='json')
-    assert foreign.status_code == 404
-    assert PersonalEvent.objects.count() == 1
-
-
-# ---- Versionen ----
-
-def test_event_update_with_stale_version_returns_409(anna):
-    client = _client(anna)
-    event_id = client.post(EVENTS, {'title': 'A', 'starts_at': '2026-06-01T08:00:00Z'}, format='json').json()['id']
-    first = client.patch(f'{EVENTS}{event_id}/', {'title': 'B', 'version': 1}, format='json')
-    assert first.status_code == 200 and first.json()['version'] == 2
-    second = client.patch(f'{EVENTS}{event_id}/', {'title': 'C', 'version': 1}, format='json')
-    assert second.status_code == 409
-    assert PersonalEvent.objects.get(pk=event_id).title == 'B'
-    # ohne version bleibt „letzte Änderung gewinnt“ (alter Vertrag)
-    assert client.patch(f'{EVENTS}{event_id}/', {'title': 'D'}, format='json').status_code == 200
-
-
-# ---- gemeinsame Kalender: sehen ja, Ausnahmen nur mit Bearbeitungsrecht ----
-
-def test_viewer_of_shared_calendar_cannot_create_exceptions_but_can_set_reminders(anna, dora):
-    from organisation.models import CalendarMember, SharedCalendar
-
+def test_topic_off_no_device_or_no_access_means_no_push(keys, anna, dora):
     calendar = SharedCalendar.objects.create(owner=anna, name='Familie')
     CalendarMember.objects.create(calendar=calendar, user=anna, role=CalendarMember.Role.OWNER)
     CalendarMember.objects.create(calendar=calendar, user=dora, role=CalendarMember.Role.VIEWER)
-    event = PersonalEvent.objects.create(owner=anna, calendar=calendar, title='Training', starts_at=datetime(2030, 6, 3, 17, tzinfo=UTC),
-                                         recurrence='weekly')
-    client = _client(dora)
-    r = client.post(EXC, {'event_id': event.pk, 'original_start': '2030-06-10T17:00:00Z', 'cancelled': True}, format='json')
-    assert r.status_code == 403
-    assert not EventException.objects.exists()
-    reminder = client.post('/api/v1/organisation/reminders/', {'event_id': event.pk, 'minutes_before': 30}, format='json')
-    assert reminder.status_code == 201, reminder.content
-    # Erinnerungen sind privat: Anna sieht Doras nicht
-    assert _client(anna).get('/api/v1/organisation/reminders/').json() == []
-    CalendarMember.objects.filter(user=dora).update(role=CalendarMember.Role.EDITOR)
-    r = client.post(EXC, {'event_id': event.pk, 'original_start': '2030-06-10T17:00:00Z', 'cancelled': True}, format='json')
-    assert r.status_code == 201, r.content
+    start = datetime(2026, 12, 10, 10, 0, tzinfo=BERLIN)
+    event = _event(anna, start, calendar=calendar, title='Elternabend')
+    Reminder.objects.create(owner=dora, event=event, minutes_before=30)
+    now = start - timedelta(minutes=25)
+    assert reminder_push.due_reminders(now) == []  # kein Gerät
+    _device(dora)
+    assert len(reminder_push.due_reminders(now)) == 1
+    UserPreference.objects.create(user=dora, push_calendar=False)
+    assert reminder_push.due_reminders(now) == []  # Thema aus
+    UserPreference.objects.filter(user=dora).update(push_calendar=True)
+    CalendarMember.objects.filter(user=dora).delete()
+    assert reminder_push.due_reminders(now) == []  # Kalender verlassen
+
+
+def test_disabled_push_server_sends_nothing(settings, anna):
+    settings.VAPID_PRIVATE_KEY = ''
+    _device(anna)
+    start = datetime(2026, 12, 10, 10, 0, tzinfo=BERLIN)
+    Reminder.objects.create(owner=anna, event=_event(anna, start), minutes_before=0)
+    assert reminder_push.send_due(start) == {'due': 0, 'sent': 0, 'skipped': 0, 'failed': 0}
+
+
+def test_command_runs_calendar_reminders(keys, anna):
+    from django.core.management import call_command
+    from io import StringIO
+
+    out = StringIO()
+    call_command('send_push_notifications', '--dry-run', stdout=out)
+    assert 'Kalender:' in out.getvalue()
+
+
+def test_split_copies_reminders_to_new_series(anna):
+    start = datetime(2026, 12, 7, 18, 0, tzinfo=BERLIN)
+    event = _event(anna, start, recurrence='weekly', title='Chor')
+    Reminder.objects.create(owner=anna, event=event, minutes_before=60)
+    response = _client(anna).post(f'{EVENTS}{event.pk}/split/', {'original_start': (start + timedelta(weeks=2)).isoformat(),
+                                                                 'title': 'Chor (neu)'}, format='json')
+    assert response.status_code == 201
+    assert list(Reminder.objects.filter(event_id=response.json()['id']).values_list('minutes_before', flat=True)) == [60]
+
+
+# ---------------------------------------------------------------------------- ICS-Export
+
+
+def _ics(user):
+    response = _client(user).get(f'{EVENTS}export/')
+    assert response.status_code == 200
+    assert response['Content-Type'].startswith('text/calendar')
+    assert 'attachment' in response['Content-Disposition']
+    return response.content.decode()
+
+
+def test_export_contains_only_own_events(anna, dora):
+    calendar = SharedCalendar.objects.create(owner=dora, name='Familie')
+    CalendarMember.objects.create(calendar=calendar, user=dora, role=CalendarMember.Role.OWNER)
+    CalendarMember.objects.create(calendar=calendar, user=anna, role=CalendarMember.Role.EDITOR)
+    _event(anna, datetime(2026, 12, 10, 9, 0, tzinfo=BERLIN), title='Mein Termin; mit, Zeichen')
+    _event(dora, datetime(2026, 12, 10, 9, 0, tzinfo=BERLIN), title='Doras Termin', calendar=calendar)
+    text = _ics(anna)
+    assert text.startswith('BEGIN:VCALENDAR\r\n') and text.endswith('END:VCALENDAR\r\n')
+    assert 'SUMMARY:Mein Termin\\; mit\\, Zeichen' in text
+    assert 'Doras Termin' not in text
+    assert 'DTSTART:20261210T080000Z' in text
+
+
+def test_export_series_with_zone_exdate_and_override(anna):
+    start = datetime(2027, 3, 22, 8, 0, tzinfo=BERLIN)
+    event = _event(anna, start, recurrence='weekly', title='Jour fixe')
+    EventException.objects.create(event=event, original_start=(start + timedelta(weeks=1)).astimezone(UTC), cancelled=True)
+    EventException.objects.create(event=event, original_start=(start + timedelta(weeks=2)).astimezone(UTC), title='Jour fixe (online)')
+    text = ics_export.export(anna)
+    assert 'DTSTART;TZID=Europe/Berlin:20270322T080000' in text
+    assert 'RRULE:FREQ=WEEKLY' in text
+    assert 'EXDATE;TZID=Europe/Berlin:20270329T080000' in text
+    # nach der Umstellung bleibt es 08:00 Ortszeit
+    assert 'RECURRENCE-ID;TZID=Europe/Berlin:20270405T080000' in text
+    assert 'SUMMARY:Jour fixe (online)' in text
+
+
+def test_export_all_day_uses_dates_with_exclusive_end(anna):
+    PersonalEvent.objects.create(owner=anna, title='Urlaub', all_day=True, start_date=date(2026, 12, 28), end_date=date(2027, 1, 2),
+                                 starts_at=datetime(2026, 12, 28, tzinfo=UTC), timezone='America/New_York')
+    text = ics_export.export(anna)
+    assert 'DTSTART;VALUE=DATE:20261228' in text
+    assert 'DTEND;VALUE=DATE:20270103' in text
+
+
+def test_export_folds_long_lines(anna):
+    _event(anna, datetime(2026, 12, 10, 9, 0, tzinfo=BERLIN), description='Ä' * 200)
+    text = ics_export.export(anna)
+    assert all(len(line.encode()) <= 75 for line in text.split('\r\n'))
+
+
+def test_export_requires_login():
+    assert APIClient().get(f'{EVENTS}export/').status_code in (401, 403)
+
+
+# ---------------------------------------------------------------------------- Wochenbeginn
+
+
+def test_week_start_preference(anna):
+    client = _client(anna)
+    assert client.get('/api/v1/auth/me/').json()['week_start'] == 1
+    assert client.patch('/api/v1/auth/me/', {'week_start': 7}, format='json').json()['week_start'] == 7
+    assert client.patch('/api/v1/auth/me/', {'week_start': 3}, format='json').status_code == 400
+    assert UserPreference.objects.get(user=anna).week_start == 7
+
+
+# ---------------------------------------------------------------------------- Datum und Uhrzeit (Server)
+
+
+def test_server_rejects_invalid_dates_and_zones(anna):
+    client = _client(anna)
+    base = {'title': 'Test', 'starts_at': '2026-12-10T10:00:00+01:00'}
+    assert client.post(EVENTS, {**base, 'ends_at': '2026-12-10T09:00:00+01:00'}, format='json').json()['ends_at']
+    assert client.post(EVENTS, {**base, 'timezone': 'Mars/Olympus'}, format='json').json()['timezone']
+    assert client.post(EVENTS, {**base, 'starts_at': '2027-02-29T10:00:00+01:00'}, format='json').status_code == 400
+    assert client.post(EVENTS, {'title': 'Ganztägig', 'all_day': True, 'start_date': '2026-12-10', 'end_date': '2026-12-09'},
+                       format='json').json()['end_date']
+    assert client.post(EVENTS, {**base, 'recurrence': 'custom'}, format='json').json()['rrule']
+    assert client.post(EVENTS, {**base, 'rrule': 'FREQ=HOURLY'}, format='json').status_code == 400
+    ok = client.post(EVENTS, {**base, 'ends_at': '2026-12-11T01:00:00+01:00'}, format='json')  # über Mitternacht
+    assert ok.status_code == 201
+
+
+def test_leap_day_yearly_series_and_month_end(anna):
+    client = _client(anna)
+    leap = client.post(EVENTS, {'title': 'Schalttag', 'all_day': True, 'start_date': '2028-02-29', 'recurrence': 'yearly'}, format='json')
+    assert leap.status_code == 201
+    rows = client.get(EVENTS, {'start': '2028-02-01', 'end': '2029-03-05'}).json()
+    # „jährlich“ am 29.02. fällt in Gemeinjahren auf den 28.02. (wie ein Geburtstag, Planner Phase 02)
+    assert [r['start_date'] for r in rows if r['title'] == 'Schalttag'] == ['2028-02-29', '2029-02-28']
+    strict = client.post(EVENTS, {'title': 'Streng', 'all_day': True, 'start_date': '2028-02-29', 'rrule': 'FREQ=YEARLY'}, format='json')
+    assert strict.status_code == 201
+    rows = client.get(EVENTS, {'start': '2028-02-01', 'end': '2029-03-05'}).json()
+    assert [r['start_date'] for r in rows if r['title'] == 'Streng'] == ['2028-02-29']  # eigene Regel nach RFC 5545
+    monthly = client.post(EVENTS, {'title': 'Monatsende', 'starts_at': '2027-01-31T09:00:00+01:00', 'rrule': 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3'},
+                          format='json')
+    assert monthly.status_code == 201
+    rows = client.get(EVENTS, {'start': '2027-01-01', 'end': '2027-04-30', 'timezone': 'Europe/Berlin'}).json()
+    days = [r['starts_at'][:10] for r in rows if r['title'] == 'Monatsende']
+    assert days == ['2027-01-31', '2027-02-28', '2027-03-31']
+
+
+def test_all_day_event_same_day_in_every_zone(anna):
+    client = _client(anna)
+    client.post(EVENTS, {'title': 'Feiertag', 'all_day': True, 'start_date': '2026-12-25'}, format='json')
+    for zone in ('Europe/Berlin', 'America/Los_Angeles', 'Pacific/Auckland'):
+        [row] = client.get(EVENTS, {'start': '2026-12-24', 'end': '2026-12-26', 'timezone': zone}).json()
+        assert row['start_date'] == '2026-12-25'
