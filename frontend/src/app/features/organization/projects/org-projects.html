@@ -48,7 +48,7 @@
               <li [attr.data-project]="p.id">
                 <app-planner-project-card [title]="p.title" [kind]="p.kind" [status]="p.status" [description]="p.description"
                   [color]="p.color" [done]="pr.done" [total]="pr.total" [unit]="pr.unit" [target]="target(p)" [late]="late(p)" [next]="next(p)"
-                  (open)="open(p)" />
+                  [links]="sources(p.id)" (open)="open(p)" />
               </li>
             }
           </ul>

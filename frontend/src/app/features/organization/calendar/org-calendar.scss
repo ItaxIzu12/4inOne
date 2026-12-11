@@ -229,6 +229,19 @@
 .cell__bar {
   display: none;
 }
+// Planner Phase 09: Frist aus Projekte & Ziele – Organisationsfarbe und Fahne
+.is-deadline {
+  --cat: var(--organization-accent);
+}
+.is-deadline .ev__icon,
+.agenda__flag {
+  color: var(--organization-accent);
+}
+.agenda__flag {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+}
 // Reise-Symbol vor dem Titel (Zeitraum und Programm einer Reise)
 .ev__icon {
   display: inline-block;

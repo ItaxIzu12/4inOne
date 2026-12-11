@@ -242,15 +242,23 @@ export function canDrag(e: PersonalEvent): boolean {
 // Filter: Kategorie und Herkunft
 // ---------------------------------------------------------------------------
 
-export type EventOrigin = 'own' | 'shared' | 'areas' | 'subscriptions';
+export type EventOrigin = 'own' | 'shared' | 'projects' | 'areas' | 'subscriptions';
 export const ORIGIN_OPTIONS: { value: EventOrigin; label: string }[] = [
   { value: 'own', label: 'Eigene' },
   { value: 'shared', label: 'Gemeinsam & geteilt' },
+  { value: 'projects', label: 'Projekte & Ziele' },
   { value: 'areas', label: 'Aus Bereichen' },
   { value: 'subscriptions', label: 'Abos' },
 ];
 
+/** Planner Phase 09: In der Monatszelle (zwei Plätze) stehen Termine vor Fristen aus Projekte & Ziele – eine Frist
+ *  soll kein Treffen hinter „+1 weitere“ schieben. Sonst bleibt die Reihenfolge (stabil). */
+export function deadlinesLast(events: readonly PersonalEvent[]): PersonalEvent[] {
+  return [...events.filter((e) => !e.deadline), ...events.filter((e) => !!e.deadline)];
+}
+
 export function eventOrigin(e: PersonalEvent): EventOrigin {
+  if (e.deadline) return 'projects';
   if (e.derived) return 'areas';
   if (e.subscription) return 'subscriptions';
   if (e.calendar || e.shared_by) return 'shared';

@@ -1,6 +1,6 @@
-import type { Milestone, PersonalTask, PlannerProject } from '../data/organization-api.service';
+import type { Milestone, PersonalTask, PlannerDeadline, PlannerProject } from '../data/organization-api.service';
 import {
-  PROJECT_TRANSITIONS, assignableTasks, deadlineText, filterProjects, isLate, moveId, progressFrom, progressOf, projectTasks,
+  PROJECT_TRANSITIONS, assignableTasks, deadlineEvent, deadlineLabel, deadlineText, projectSources, filterProjects, isLate, moveId, progressFrom, progressOf, projectTasks,
   serverMessage, statusActionLabel, targetText, viewCounts,
 } from './project-logic';
 
@@ -95,5 +95,30 @@ describe('project-logic (Planner Phase 08)', () => {
     expect(serverMessage({ status: 400, error: { detail: 'Archiviert.' } }, 'x')).toBe('Archiviert.');
     expect(serverMessage({ status: 0 }, 'x')).toContain('Keine Verbindung');
     expect(serverMessage({ status: 500, error: '<html>' }, 'Fallback')).toBe('Fallback');
+  });
+});
+
+describe('Planner Phase 09: Fristen und Quellen', () => {
+  const due = (over: Partial<PlannerDeadline> = {}): PlannerDeadline => ({
+    key: 'p1', kind: 'PROJECT_TARGET', date: '2027-01-20', title: 'Umzug', milestone_id: null, project_id: 1, project_title: 'Umzug',
+    project_kind: 'PROJECT', project_color: 'green', ...over,
+  });
+
+  it('turns a deadline into a read-only all-day calendar entry with its own id range', () => {
+    const target = deadlineEvent(due())!;
+    expect(target).toMatchObject({ id: -800_001, title: 'Umzug', all_day: true, can_edit: false, calendar_name: 'Zieldatum · Projekt', calendar_color: 'green' });
+    expect(target.deadline).toEqual({ kind: 'PROJECT_TARGET', project_id: 1, milestone_id: null });
+    expect(new Date(target.starts_at).getDate()).toBe(20);
+    const step = deadlineEvent(due({ key: 'm7', kind: 'MILESTONE', milestone_id: 7, title: 'Kartons packen' }))!;
+    expect(step.id).toBe(-900_007);
+    expect(step.calendar_name).toBe('Meilenstein · Umzug');
+    expect(deadlineLabel(due({ project_kind: 'GOAL' }))).toBe('Zieldatum · Ziel');
+    expect(deadlineEvent(due({ date: 'kaputt' }))).toBeNull();
+  });
+
+  it('shows only trips and savings goals as sources of a project', () => {
+    const o = (type: 'TRIP' | 'SAVINGS_GOAL' | 'TASK' | 'NOTE', id: number) => ({ type, id, title: `${type} ${id}`, subtitle: '', domain: 'reisen' as const });
+    expect(projectSources([o('TASK', 1), o('TRIP', 2), o('NOTE', 3), o('SAVINGS_GOAL', 4)]).map((x) => x.id)).toEqual([2, 4]);
+    expect(projectSources(undefined)).toEqual([]);
   });
 });

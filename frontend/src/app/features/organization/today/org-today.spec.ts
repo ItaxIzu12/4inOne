@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { AutoLinksApi, DerivedCalendarItem } from '../../../shared/features/connections/auto-links-api.service';
-import { DailyFocusEntry, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, PlannerProject } from '../data/organization-api.service';
+import { DailyFocusEntry, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, PlannerDeadline, PlannerProject } from '../data/organization-api.service';
 import { activeProjects, addDays, focusCandidates, focusProgress, focusRows, overviewTasks, recentNotes, upcoming } from '../shared/org-overview-logic';
 import { OrgToday } from './org-today';
 
@@ -22,6 +22,9 @@ function project(id: number, over: Partial<PlannerProject> = {}): PlannerProject
     color: 'violet', position: id, archived_at: null, version: 1, created_at: '', updated_at: '',
     progress: { milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null }, ...over,
   };
+}
+function deadline(key: string, date: string, over: Partial<PlannerDeadline> = {}): PlannerDeadline {
+  return { key, kind: 'PROJECT_TARGET', date, title: 'Umzug', milestone_id: null, project_id: 1, project_title: 'Umzug', project_kind: 'PROJECT', project_color: 'violet', ...over };
 }
 function derived(key: string, date: string, over: Partial<DerivedCalendarItem> = {}): DerivedCalendarItem {
   return { key, kind: 'TRIP_CALENDAR', title: `Eintrag ${key}`, date, end_date: null, all_day: true, source_type: 'TRIP', source_id: 1, domain: 'reisen', ...over };
@@ -65,14 +68,20 @@ describe('Übersicht – Auswahl-Regeln (Planner Phase 04)', () => {
     expect(focusProgress(rows)).toEqual({ done: 1, total: 2 });
   });
 
-  it('lists upcoming deadlines from tomorrow: tasks 7 days, project targets 30 days, linked entries 14 days', () => {
+  it('lists upcoming deadlines from tomorrow: tasks 7 days, project targets and milestones 30 days, linked entries 14 days', () => {
     const items = upcoming(
       [task(1, { due_date: TODAY }), task(2, { due_date: addDays(TODAY, 2) }), task(3, { due_date: addDays(TODAY, 9) })],
-      [project(1, { kind: 'GOAL', target_date: addDays(TODAY, 20) }), project(2, { target_date: addDays(TODAY, 40) }), project(3, { status: 'PAUSED', target_date: addDays(TODAY, 3) })],
+      [
+        deadline('p1', addDays(TODAY, 20), { project_kind: 'GOAL', title: 'Halbmarathon' }),
+        deadline('m4', addDays(TODAY, 5), { kind: 'MILESTONE', milestone_id: 4, title: 'Kartons packen' }),
+        deadline('p2', addDays(TODAY, 40)),
+        deadline('m5', TODAY, { kind: 'MILESTONE', milestone_id: 5 }),
+      ],
       [derived('a', addDays(TODAY, 1), { context: 'Berlin Wochenende' }), derived('b', addDays(TODAY, 15)), derived('c', TODAY)],
       TODAY,
     );
-    expect(items.map((i) => [i.key, i.origin])).toEqual([['da', 'Reise · Berlin Wochenende'], ['t2', 'Aufgabe'], ['p1', 'Ziel']]);
+    expect(items.map((i) => [i.key, i.origin])).toEqual([['da', 'Reise · Berlin Wochenende'], ['t2', 'Aufgabe'], ['m4', 'Meilenstein · Umzug'], ['p1', 'Ziel']]);
+    expect(items[2].deadline?.project_id).toBe(1);
     expect(upcoming([], [], [derived('x', addDays(TODAY, 1))], TODAY, 0)).toEqual([]);
   });
 
@@ -87,6 +96,7 @@ describe('OrgToday – Übersicht', () => {
     focus?: (day: string) => Observable<DailyFocusEntry[]>;
     addFocus?: (day: string, id: number) => Observable<DailyFocusEntry>;
     projects?: () => Observable<PlannerProject[]>;
+    deadlines?: () => Observable<PlannerDeadline[]>;
     calendar?: (start: string, end: string) => Observable<DerivedCalendarItem[]>;
   }
   const calls: { focus: string[]; calendar: string[]; saveTask: unknown[]; createProject: unknown[] } = { focus: [], calendar: [], saveTask: [], createProject: [] };
@@ -104,6 +114,7 @@ describe('OrgToday – Übersicht', () => {
       addFocus: (day, id) => (fakes.addFocus ? fakes.addFocus(day, id) : of(entry(99, task(id)))),
       removeFocus: () => of(undefined),
       projects: () => (fakes.projects ? fakes.projects() : of([])),
+      deadlines: () => (fakes.deadlines ? fakes.deadlines() : of([])),
       saveTask: (data) => {
         calls.saveTask.push(data);
         return of(task(500, data as Partial<PersonalTask>));
@@ -274,7 +285,10 @@ describe('OrgToday – Übersicht', () => {
 
   it('lists upcoming deadlines with their origin and recent notes', () => {
     const f = create(
-      { calendar: () => of([derived('k1', '2026-12-12', { kind: 'SAVINGS_REMINDER', domain: 'finanzen', title: 'Sparrate Urlaub' })]), projects: () => of([project(1, { target_date: '2026-12-20', title: 'Umzug' })]) },
+      {
+        calendar: () => of([derived('k1', '2026-12-12', { kind: 'SAVINGS_REMINDER', domain: 'finanzen', title: 'Sparrate Urlaub' })]),
+        deadlines: () => of([deadline('p1', '2026-12-20'), deadline('m3', '2026-12-14', { kind: 'MILESTONE', milestone_id: 3, title: 'Kartons packen' })]),
+      },
       { tasks: [task(1, { due_date: '2026-12-10', title: 'Bahn buchen' })], notes: [note(1, '2026-12-09T08:00:00')] },
     );
     const soon = section(f, 'soon-h').textContent!.replace(/\s+/g, ' ');
@@ -282,6 +296,8 @@ describe('OrgToday – Übersicht', () => {
     expect(soon).toContain('Bahn buchen');
     expect(soon).toContain('Aus Finanzen › Sparziel');
     expect(soon).toContain('Umzug');
+    expect(soon).toContain('Kartons packen');
+    expect(soon).toContain('Meilenstein · Umzug');
     expect(section(f, 'recent-h').textContent).toContain('heute');
   });
 });

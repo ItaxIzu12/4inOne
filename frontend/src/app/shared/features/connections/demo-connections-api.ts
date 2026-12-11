@@ -61,6 +61,8 @@ interface DemoLink {
   relation: [string, string];
 }
 
+const PROJECT_STATUS: Record<string, string> = { ACTIVE: 'Aktiv', PAUSED: 'Pausiert', COMPLETED: 'Abgeschlossen', CANCELLED: 'Abgebrochen' };
+
 function iso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -92,6 +94,8 @@ export class DemoConnectionsApi {
     { id: 1, a: ref('TRIP', 1), b: ref('CALENDAR_EVENT', 8), relation: ['SCHEDULED_AS', 'Eingeplant als'] },
     { id: 2, a: ref('TRIP', 1), b: ref('HOUSEHOLD_TASK', 'demo-task-1'), relation: ['AFFECTS', 'Betrifft'] },
     { id: 3, a: ref('SAVINGS_GOAL', 3), b: ref('TASK', 8), relation: ['TASK_FOR', 'Aufgabe für'] },
+    // Planner Phase 09: das Projekt „Umzug“ wird vom Sparziel „Wohnung“ bezahlt
+    { id: 4, a: ref('PROJECT', 1), b: ref('SAVINGS_GOAL', 4), relation: ['FUNDED_BY', 'Finanziert durch'] },
   ];
   private dismissed = new Set<string>();
   private suggestionList: { key: string; a: Ref; b: Ref; reason: string }[] = [
@@ -138,6 +142,17 @@ export class DemoConnectionsApi {
         obj: { type: 'TASK', id: t.id, title: t.title, subtitle, domain: 'organisation' },
         facts: { type: 'TASK', text: t.title, day: t.due_date },
         open: t.status !== 'DONE',
+      });
+    }
+    // Planner Phase 09: Projekte und Ziele (ohne archivierte, wie registry.KINDS[PROJECT]) – sonst ließe sich im
+    // Projekt-Detail der Demo nichts verknüpfen
+    for (const p of this.sync(org.projects(), [])) {
+      const parts = [p.kind === 'GOAL' ? 'Ziel' : 'Projekt', PROJECT_STATUS[p.status] ?? p.status];
+      if (p.target_date) parts.push(`bis ${dm(p.target_date)}`);
+      entries.push({
+        obj: { type: 'PROJECT', id: p.id, title: p.title, subtitle: parts.join(' · '), domain: 'organisation' },
+        facts: { type: 'PROJECT', text: p.title, day: p.target_date },
+        open: p.status === 'ACTIVE' || p.status === 'PAUSED',
       });
     }
     for (const n of this.sync(org.notes(), [])) {

@@ -99,10 +99,9 @@ Ergebnisse der Läufe: § 8.
 ## 7. Bewusst nicht in Phase 08
 
 Keine Unterprojekte, Abhängigkeiten, Gantt- oder Zeitleisten, keine geteilten Projekte, keine Zeiterfassung, kein
-Ziehen zum Umsortieren (Menü „Nach oben/unten“ ist tastaturfreundlich und reicht), keine Meilenstein-Fristen unter
-„Demnächst“ in der Übersicht (bleibt offen, `04-overview.md` § 6), keine Anzeige des Projekts im Notiz-Editor (die
-Notiz ist verbunden und erscheint im Projekt). Geldziele bleiben `finanzen.SavingsGoal` (Verknüpfung). Phase 09 ist
-nicht begonnen.
+Ziehen zum Umsortieren (Menü „Nach oben/unten“ ist tastaturfreundlich und reicht), keine Anzeige des Projekts im Notiz-Editor (die
+Notiz ist verbunden und erscheint im Projekt). Geldziele bleiben `finanzen.SavingsGoal` (Verknüpfung). Seit Phase 09 stehen
+Meilenstein-Fristen unter „Demnächst“ und im Kalender (`09-time-coordination.md`).
 
 ## 8. Ergebnisse der Läufe (11.12.2026)
 

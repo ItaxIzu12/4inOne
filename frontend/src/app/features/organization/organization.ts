@@ -39,6 +39,7 @@ import { OrgDaySheet } from './calendar/org-day-sheet';
 import { OrgTasks } from './tasks/org-tasks';
 import { NoteRequest, NotesChanged, OrgNotes } from './notes/org-notes';
 import { escapeMarkdown } from './shared/note-format';
+import { deadlineEvent } from './shared/project-logic';
 import { OrgProjects, ProjectRequest } from './projects/org-projects';
 import { OrgImportDialog } from './calendar/org-import-dialog';
 import { OrgSubscriptions } from './calendar/org-subscriptions';
@@ -221,12 +222,14 @@ export class Organisation {
   readonly subscribedEvents = signal<PersonalEvent[]>([]);
   /** Planner Phase 06: Zeitblöcke von Aufgaben im geladenen Zeitraum, als eigene Kalendereinträge. */
   readonly blockEvents = signal<PersonalEvent[]>([]);
+  /** Planner Phase 09: Fristen aus Projekte & Ziele (Zieldaten, offene Meilensteine) – berechnet, nur lesbar. */
+  readonly deadlineEvents = signal<PersonalEvent[]>([]);
   readonly subscriptionsOpen = signal(false);
   readonly visibleEvents = computed(() => {
     const filter = this.calendarFilter();
     const own = this.events();
     // Abgeleitetes gehört zu „Alle“ und „Nur meine“ (es stammt aus meinen Verbindungen), nicht zu fremden Kalendern
-    const list = filter === 'all' || filter === 'mine' ? [...own, ...this.blockEvents(), ...this.derivedEvents(), ...this.subscribedEvents()] : own;
+    const list = filter === 'all' || filter === 'mine' ? [...own, ...this.blockEvents(), ...this.deadlineEvents(), ...this.derivedEvents(), ...this.subscribedEvents()] : own;
     if (filter === 'all') return list;
     if (filter === 'mine') return list.filter((e) => !e.calendar && !e.shared_by);
     if (typeof filter === 'string') return list.filter((e) => !e.calendar && e.shared_by === Number(filter.slice(1)));
@@ -234,7 +237,7 @@ export class Organisation {
   });
   /** Übersicht (Planner Phase 04): alle Termine des Tages unabhängig vom Kalenderfilter – eigene, gemeinsame,
    *  abonnierte und die aus Finanzen, Haushalt und Reisen (mit Herkunft als Marke). */
-  readonly overviewEvents = computed(() => [...this.events(), ...this.blockEvents(), ...this.derivedEvents(), ...this.subscribedEvents()]);
+  readonly overviewEvents = computed(() => [...this.events(), ...this.blockEvents(), ...this.deadlineEvents(), ...this.derivedEvents(), ...this.subscribedEvents()]);
   /** Mit wem ein eigener Termin geteilt wird (Konto-IDs; nur Personen mit Kalenderfreigabe). */
   readonly audience = signal<number[]>([]);
   readonly sharePeople = computed(() => this.shares()?.given ?? []);
@@ -514,6 +517,13 @@ export class Organisation {
         if (this.range === range) this.derivedEvents.set(items.flatMap((item, i) => derivedEvent(item, i) ?? []));
       },
       error: () => this.derivedEvents.set([]),
+    });
+    // Planner Phase 09: Fristen der Projekte im selben Zeitraum – ein Zusatz; ohne sie bleibt der Kalender nutzbar
+    this.api.deadlines(range).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (rows) => {
+        if (this.range === range) this.deadlineEvents.set(rows.flatMap((d) => deadlineEvent(d) ?? []));
+      },
+      error: () => this.deadlineEvents.set([]),
     });
     this.api.timeBlocks(range).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (rows) => {
@@ -805,6 +815,8 @@ export class Organisation {
       if (task) return this.open('task', task);
       return this.showFeedback('Die Aufgabe zu diesem Zeitblock ist nicht mehr da.');
     }
+    // Frist aus Projekte & Ziele (Phase 09): das Projekt öffnen – dort werden Zieldatum und Meilensteine geändert
+    if (item && 'deadline' in item && item.deadline) return this.openProject(item.deadline.project_id);
     // Abgeleiteter Eintrag: zur Quelle (Vertrag, Gerät, Reise, Sparziel) — dort wird er geändert, nicht hier
     if (item && 'derived' in item && item.derived) {
       // Programmpunkt einer Reise: direkt in den Reiter „Ablauf“ (openDerived)

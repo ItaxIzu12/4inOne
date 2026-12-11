@@ -81,6 +81,7 @@ Kalender und Freigaben).
 | `tags/` | CRUD | `?search= &ordering=` |
 | `note-folders/` | CRUD + `archive`/`restore` | `note_count`; `?search= &ordering= &archived=` |
 | `projects/` | CRUD + `archive`/`restore` | `progress`; Phase 08: `next_milestone`, archivierte nur lesbar. `?kind= &status= &archived= &search= &ordering= &page=` |
+| `deadlines/` | GET (Phase 09) | `?start= &end=` (Pflicht, ≤ 400 Tage): Zieldaten laufender Projekte und offene Meilensteine, berechnet, nur lesend (`services.project_deadlines`) |
 | `milestones/` | CRUD + `reorder` (Phase 08) | `?project=`; `done` (schreiben) setzt `done_at`; `POST reorder/ {project_id, ids}`; im archivierten Projekt gesperrt |
 | `reminders/` | CRUD | `?event= &task=`; `due_at` (nächster Zeitpunkt, UTC) |
 

@@ -107,4 +107,20 @@ describe('DemoConnectionsApi (Verknüpfungen in der Demo, Bestand aus den Demo-B
       expect((await firstValueFrom(api.suggestions('TRIP', 1))).some((x) => x.key === chores[0].key)).toBe(false);
     }
   });
+
+  it('Planner Phase 09: Projekte stehen im Katalog – „Umzug“ ist mit dem Sparziel „Wohnung“ verknüpft, Archiviertes fehlt', async () => {
+    const api = setup();
+    const summary = await firstValueFrom(api.summary('PROJECT', [1, 2, 5]));
+    expect(summary['1'].map((o) => [o.type, o.title])).toEqual([['SAVINGS_GOAL', 'Wohnung']]);
+    expect(summary['5']).toBeUndefined();
+    const goals = await firstValueFrom(api.candidates('PROJECT', 2, 'SAVINGS_GOAL'));
+    expect(goals.length).toBeGreaterThan(0);
+    const trips = await firstValueFrom(api.candidates('PROJECT', 1, 'TRIP'));
+    expect(trips.map((t) => t.type)).toEqual(trips.map(() => 'TRIP'));
+    await expect(firstValueFrom(api.candidates('PROJECT', 5, 'TRIP'))).rejects.toMatchObject({ status: 404 });
+    const link = await firstValueFrom(api.create('PROJECT', 2, 'TRIP', Number(trips[0].id)));
+    expect(link.relation_type).toBe('RELATED_TO');
+    expect((await firstValueFrom(api.summary('TRIP', [trips[0].id])))[String(trips[0].id)].map((o) => o.title)).toContain('Halbmarathon laufen');
+  });
 });
+

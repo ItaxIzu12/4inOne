@@ -2291,3 +2291,15 @@ Ausführlich in `docs/planner/08-projects.md`. Organisation › Projekte & Ziele
   `--planner-row-selected`), Titel als Pflichtfeld mit Meldung am Feld, Beschreibung, Zieldatum, Farbe.
 - Kein neues Token, keine neuen Symbole, keine neue Bibliothek.
 
+## Planner Phase 09: Zeitliche Koordination (11.12.2026)
+
+Ausführlich in `docs/planner/09-time-coordination.md`.
+
+- **Fristen im Kalender** (Zieldatum, Meilenstein): ganztägig, nur lesbar, Klasse `.is-deadline` setzt `--cat` auf
+  `--organization-accent`; Fahne (`flag`, 12 px im Monat/Raster, 14 px in der Agenda) in `--organization-accent` statt
+  Kategoriepunkt. Marke `cal-tag` „Zieldatum · Projekt“ / „Meilenstein · ‹Projekt›“ mit dem Punkt in Projektfarbe.
+- **Herkunft-Filter**: neuer Chip „Projekte & Ziele“ (gleiche `filters__chip`).
+- **Quellen am Projekt**: Projektkarte und Projekt-Block der Übersicht zeigen verknüpfte Reise/Sparziel als
+  `app-link-hints` (Bereichsfarben, höchstens zwei, dann „+n“).
+- Kein neues Token, kein neues Symbol, keine neue Fläche.
+

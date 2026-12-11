@@ -59,4 +59,21 @@ describe('connection-relevance (wie backend/connections/relevance.py)', () => {
     expect(fits({ type: 'DEVICE', text: 'Kühlschrank Samsung', day: null }, fridgeTask, ['Waschmaschine'])).toBe(true);
     expect(fits(washer, { type: 'HOUSEHOLD_TASK', text: 'Flusensieb reinigen', day: null }, ['Kühlschrank'])).toBe(true);
   });
+
+  it('Planner Phase 09 – Projekt ↔ Reise: Stichwort, Reisebezug oder Zieldatum bis 30 Tage vorher', () => {
+    const project = (text: string, day: string | null = null): RelevanceFacts => ({ type: 'PROJECT', text, day });
+    expect(fits(project('Berlin-Wohnung einrichten'), trip)).toBe(true);
+    expect(fits(trip, project('Urlaub vorbereiten'))).toBe(true);
+    expect(fits(project('Fotobuch', '2026-11-10'), trip)).toBe(true);
+    expect(fits(project('Fotobuch', '2026-09-01'), trip)).toBe(false);
+    expect(fits(project('Steuererklärung'), trip)).toBe(false);
+  });
+
+  it('Planner Phase 09 – Projekt ↔ Sparziel: Stichwort oder Zieldaten höchstens 30 Tage auseinander', () => {
+    const project = (text: string, day: string | null = null): RelevanceFacts => ({ type: 'PROJECT', text, day });
+    expect(fits(project('Neue Wohnung'), goal('Wohnung'))).toBe(true);
+    expect(fits(goal('Kaution', '2027-01-15'), project('Umzug', '2027-01-31'))).toBe(true);
+    expect(fits(project('Umzug', '2027-01-31'), goal('Kaution', '2027-04-01'))).toBe(false);
+    expect(fits(project('Umzug'), goal('Kaution', '2027-01-15'))).toBe(false);
+  });
 });

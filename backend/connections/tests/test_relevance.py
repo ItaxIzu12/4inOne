@@ -71,3 +71,24 @@ def test_care_words_do_not_count_when_the_task_names_another_device():
     assert fits(T.DEVICE, washer, T.HOUSEHOLD_TASK, fridge_task, ('Kühlschrank', 'Heizung')) is False
     assert fits(T.DEVICE, O(name='Kühlschrank', provider='Samsung'), T.HOUSEHOLD_TASK, fridge_task, ('Waschmaschine',)) is True
     assert fits(T.DEVICE, washer, T.HOUSEHOLD_TASK, O(title='Flusensieb reinigen', due_date=None), ('Kühlschrank',)) is True
+
+
+def project(title, target_date=None):
+    return O(title=title, target_date=target_date)
+
+
+def test_project_and_trip_planner_phase_09():
+    # gleiches Stichwort, Reisewort oder Zieldatum bis 30 Tage vor der Reise (wie Aufgaben)
+    assert fits(T.PROJECT, project('Berlin-Wohnung einrichten'), T.TRIP, TRIP) is True
+    assert fits(T.TRIP, TRIP, T.PROJECT, project('Urlaub vorbereiten')) is True
+    assert fits(T.PROJECT, project('Fotobuch', date(2026, 11, 10)), T.TRIP, TRIP) is True
+    assert fits(T.PROJECT, project('Fotobuch', date(2026, 9, 1)), T.TRIP, TRIP) is False
+    assert fits(T.PROJECT, project('Steuererklärung'), T.TRIP, TRIP) is False
+
+
+def test_project_and_savings_goal_planner_phase_09():
+    assert fits(T.PROJECT, project('Neue Wohnung'), T.SAVINGS_GOAL, goal('Wohnung')) is True
+    assert fits(T.SAVINGS_GOAL, goal('Kaution', date(2027, 1, 15)), T.PROJECT, project('Umzug', date(2027, 1, 31))) is True
+    assert fits(T.PROJECT, project('Umzug', date(2027, 1, 31)), T.SAVINGS_GOAL, goal('Kaution', date(2027, 4, 1))) is False
+    assert fits(T.PROJECT, project('Umzug'), T.SAVINGS_GOAL, goal('Kaution', date(2027, 1, 15))) is False
+

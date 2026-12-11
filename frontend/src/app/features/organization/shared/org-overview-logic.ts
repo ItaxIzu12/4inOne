@@ -1,5 +1,5 @@
 import type { DerivedCalendarItem } from '../../../shared/features/connections/auto-links-api.service';
-import type { DailyFocusEntry, PersonalNote, PersonalTask, PlannerProject } from '../data/organization-api.service';
+import type { DailyFocusEntry, PersonalNote, PersonalTask, PlannerDeadline, PlannerProject } from '../data/organization-api.service';
 import { localDay } from './organization-logic';
 
 /**
@@ -81,7 +81,8 @@ export interface UpcomingItem {
   /** Herkunft in Worten: „Aufgabe“, „Ziel“, „Aus Finanzen › Vertrag“ … */
   origin: string;
   task?: PersonalTask;
-  project?: PlannerProject;
+  /** Planner Phase 09: Zieldatum oder Meilenstein eines laufenden Projekts (GET deadlines/). */
+  deadline?: PlannerDeadline;
   derived?: DerivedCalendarItem;
 }
 
@@ -102,13 +103,13 @@ export function derivedLabel(item: DerivedCalendarItem): string {
 }
 
 /**
- * „Demnächst“: was in den nächsten Tagen fällig wird – eigene Aufgaben (7 Tage), Zieldaten aktiver Projekte und Ziele
- * (30 Tage) und Einträge aus Finanzen, Haushalt und Reisen (14 Tage, über die Connection Engine). Heute steht schon in
+ * „Demnächst“: was in den nächsten Tagen fällig wird – eigene Aufgaben (7 Tage), Fristen laufender Projekte und Ziele
+ * (Zieldaten und offene Meilensteine, 30 Tage, seit Phase 09 vom Server berechnet) und Einträge aus Finanzen, Haushalt und Reisen (14 Tage, über die Connection Engine). Heute steht schon in
  * Agenda und Aufgaben; deshalb ab morgen. Nach Datum, höchstens `max`.
  */
 export function upcoming(
   tasks: readonly PersonalTask[],
-  projects: readonly PlannerProject[],
+  deadlines: readonly PlannerDeadline[],
   derived: readonly DerivedCalendarItem[],
   today: string,
   max = 6,
@@ -118,9 +119,12 @@ export function upcoming(
     ...tasks
       .filter((t) => t.status !== 'DONE' && !!t.due_date && t.due_date >= tomorrow && t.due_date <= addDays(today, 7))
       .map((t): UpcomingItem => ({ key: `t${t.id}`, kind: 'task', date: t.due_date!, title: t.title, origin: 'Aufgabe', task: t })),
-    ...projects
-      .filter((p) => p.status === 'ACTIVE' && !p.archived_at && !!p.target_date && p.target_date >= tomorrow && p.target_date <= addDays(today, 30))
-      .map((p): UpcomingItem => ({ key: `p${p.id}`, kind: 'project', date: p.target_date!, title: p.title, origin: p.kind === 'GOAL' ? 'Ziel' : 'Projekt', project: p })),
+    ...deadlines
+      .filter((d) => d.date >= tomorrow && d.date <= addDays(today, 30))
+      .map((d): UpcomingItem => ({
+        key: d.key, kind: 'project', date: d.date, title: d.title, deadline: d,
+        origin: d.kind === 'MILESTONE' ? `Meilenstein · ${d.project_title}` : d.project_kind === 'GOAL' ? 'Ziel' : 'Projekt',
+      })),
     ...derived
       .filter((d) => d.date >= tomorrow && d.date <= addDays(today, 14))
       .map((d): UpcomingItem => ({ key: `d${d.key}`, kind: 'derived', date: d.date, title: d.title, origin: derivedLabel(d), derived: d })),

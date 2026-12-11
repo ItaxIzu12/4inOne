@@ -4,7 +4,7 @@ import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
 import { DayRange, PersonalEvent } from '../data/organization-api.service';
 import {
-  CalendarFilters, EventOrigin, NO_FILTERS, ORIGIN_OPTIONS, WeekStart, applyFilters, describeRule, filterCount, monthDays,
+  CalendarFilters, EventOrigin, NO_FILTERS, ORIGIN_OPTIONS, WeekStart, applyFilters, deadlinesLast, describeRule, filterCount, monthDays,
   weekDays, weekdayLabels,
 } from '../shared/calendar-logic';
 import { CalendarDay, EVENT_CATEGORIES, SpanPart, spanPart, dayWord, endTime, eventCategory, eventsOn, localDay, longDay, startTime, timeRange } from '../shared/organization-logic';
@@ -91,7 +91,7 @@ export class OrgCalendar {
   protected readonly grid = computed<CalendarDay[]>(() => {
     const month = this.month().getMonth();
     return monthDays(this.month(), this.weekStart()).map((key) => ({
-      key, number: +key.slice(8, 10), outside: +key.slice(5, 7) - 1 !== month, today: key === this.todayKey, events: eventsOn(this.shown(), key),
+      key, number: +key.slice(8, 10), outside: +key.slice(5, 7) - 1 !== month, today: key === this.todayKey, events: deadlinesLast(eventsOn(this.shown(), key)),
     }));
   });
   protected readonly week = computed(() => this.weekKeys().map((day) => ({ day, events: eventsOn(this.shown(), day) })));
@@ -287,6 +287,10 @@ export class OrgCalendar {
     this.filters.set(NO_FILTERS);
   }
 
+  /** Planner Phase 09: Frist aus Projekte & Ziele – Fahnen-Symbol, Klick öffnet das Projekt. */
+  protected isDeadline(e: PersonalEvent): boolean {
+    return !!e.deadline;
+  }
   /** Gehört zu einer Reise (Zeitraum oder Programm) – Reisefarbe und Reise-Symbol. */
   protected isTrip(e: PersonalEvent): boolean {
     return e.derived?.kind === 'TRIP_CALENDAR' || e.derived?.kind === 'TRIP_ITINERARY';

@@ -403,7 +403,12 @@ test('week view: an empty day opens "Termin hinzufügen" directly, the free colu
       await expect(page.locator('#cal-title')).not.toHaveText(before ?? '');
       await expect(cols).toHaveCount(7);
     }
-    for (let i = 0; i < 7; i++) if (!(await cols.nth(i).locator('.week__ev').count())) { empty = i; break; }
+    // Leer heißt auch ohne ganztägigen Eintrag (Fristen aus Projekte & Ziele, Planner Phase 09)
+    const allDay = page.locator('.tg__alldaylist');
+    for (let i = 0; i < 7; i++) {
+      const allDayCount = (await allDay.count()) ? await allDay.nth(i).locator('li').count() : 0;
+      if (!(await cols.nth(i).locator('.week__ev').count()) && !allDayCount) { empty = i; break; }
+    }
   }
   expect(empty).toBeGreaterThanOrEqual(0);
   await heads.nth(empty).click();

@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
 import { PersonalEvent } from '../data/organization-api.service';
+import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { TimedBlock, allDayOn, canDrag, clock, layoutDay, snapMinutes } from '../shared/calendar-logic';
 import { dayWord, localDay, longDay, timeRange } from '../shared/organization-logic';
 
@@ -25,7 +26,7 @@ export interface EventMove {
 @Component({
   selector: 'app-org-time-grid',
   standalone: true,
-  imports: [],
+  imports: [AppIcon],
   templateUrl: './org-time-grid.html',
   styleUrls: ['../shared/org-common.scss', './org-time-grid.scss'],
 })

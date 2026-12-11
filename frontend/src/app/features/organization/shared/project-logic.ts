@@ -1,9 +1,10 @@
 // Projekte & Ziele (Planner Phase 08): reine Regeln ohne Angular – Filter, Fortschritt, Fristen, Statuswechsel,
 // Reihenfolge. Der Server zählt den Fortschritt genauso (organisation/services.py › project_progress); hier wird er
 // für das geöffnete Projekt aus den geladenen Meilensteinen und Aufgaben sofort nachgerechnet.
-import type { Milestone, PersonalTask, PlannerProject, ProjectStatus } from '../data/organization-api.service';
+import type { Milestone, PersonalEvent, PersonalTask, PlannerDeadline, PlannerProject, ProjectStatus } from '../data/organization-api.service';
 import { MONTH_ABBR, parse } from '../../../shared/ui/form/date-utils';
 import type { IconName } from '../../../shared/ui/icons/app-icon';
+import type { ConnectedObject } from '../../../shared/features/connections/connections-api.service';
 
 export type ProjectView = 'active' | 'all' | 'PROJECT' | 'GOAL' | 'done' | 'archive';
 
@@ -170,3 +171,33 @@ export function serverMessage(err: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+// ---------- Fristen im Kalender und in der Übersicht (Planner Phase 09) ----------
+
+/** Eigene ID-Spannen, damit Fristen nie mit Terminen, Zeitblöcken (-700 000…) oder Abgeleitetem kollidieren. */
+const TARGET_ID_BASE = -800_000;
+const MILESTONE_ID_BASE = -900_000;
+
+/** Wo die Frist herkommt, in Worten: „Zieldatum · Projekt“ bzw. „Meilenstein · Umzug vorbereiten“. */
+export function deadlineLabel(d: Pick<PlannerDeadline, 'kind' | 'project_kind' | 'project_title'>): string {
+  return d.kind === 'PROJECT_TARGET' ? `Zieldatum · ${d.project_kind === 'GOAL' ? 'Ziel' : 'Projekt'}` : `Meilenstein · ${d.project_title}`;
+}
+
+/** Frist → Anzeigeform eines Termins: ganztägig, nur lesbar, Farbe des Projekts. Nichts davon wird gespeichert. */
+export function deadlineEvent(d: PlannerDeadline): PersonalEvent | null {
+  const start = new Date(`${d.date}T00:00`);
+  if (Number.isNaN(start.getTime())) return null;
+  return {
+    id: d.kind === 'PROJECT_TARGET' ? TARGET_ID_BASE - d.project_id : MILESTONE_ID_BASE - (d.milestone_id ?? 0),
+    title: d.title, starts_at: start.toISOString(), ends_at: null, all_day: true, recurrence: '', location: '', description: '',
+    category: 'sonstiges', calendar: null, calendar_name: deadlineLabel(d), calendar_color: d.project_color, created_by: '', can_edit: false,
+    deadline: { kind: d.kind, project_id: d.project_id, milestone_id: d.milestone_id },
+  };
+}
+
+/** Verknüpfte Quellen eines Projekts aus anderen Bereichen (Reise, Sparziel) – für Karte und Übersicht. Aufgaben und
+ *  Notizen stehen im Projekt selbst, darum nicht als Marke. */
+export function projectSources(links: readonly ConnectedObject[] | undefined): ConnectedObject[] {
+  return (links ?? []).filter((o) => o.type === 'TRIP' || o.type === 'SAVINGS_GOAL');
+}
+

@@ -308,6 +308,9 @@
                   <small>{{ p.kind === 'GOAL' ? 'Ziel' : 'Projekt' }}@if (p.target_date) { · bis {{ shortDay(p.target_date) }}}</small>
                   @if (p.target_date && p.target_date < today()) {<small class="late">Zieldatum überschritten</small>}
                 </span>
+                @if (projectSources(p.id).length) {
+                  <app-link-hints class="proj__links" [items]="projectSources(p.id)" [max]="2" />
+                }
                 @if (pr.total) {
                   <app-planner-progress [done]="pr.done" [total]="pr.total" [label]="p.title" [unit]="pr.unit" />
                 } @else {

@@ -3,7 +3,7 @@ from rest_framework.routers import SimpleRouter
 from .calendar_views import CalendarDetailView, CalendarListView, CalendarMemberView, ShareGivenView, ShareListView, ShareReceivedView
 from .subscription_views import SubscriptionDetailView, SubscriptionEventsView, SubscriptionListView, SubscriptionRefreshView
 from .planner_views import (
-    DailyFocusViewSet, EventExceptionViewSet, MilestoneViewSet, NoteFolderViewSet, ProjectViewSet, ReminderViewSet, TagViewSet, TaskListViewSet,
+    DailyFocusViewSet, DeadlinesView, EventExceptionViewSet, MilestoneViewSet, NoteFolderViewSet, ProjectViewSet, ReminderViewSet, TagViewSet, TaskListViewSet,
     TaskTimeBlockViewSet,
 )
 from .views import EventViewSet, FileViewSet, NoteViewSet, SummaryView, TaskViewSet, TodayView
@@ -35,4 +35,5 @@ urlpatterns = [
     path('abos/<int:pk>/aktualisieren/', SubscriptionRefreshView.as_view(), name='organisation-subscription-refresh'),
     path('shares/given/<int:user_id>/', ShareGivenView.as_view(), name='organisation-share-given'),
     path('shares/received/<int:user_id>/', ShareReceivedView.as_view(), name='organisation-share-received'),
+    path('deadlines/', DeadlinesView.as_view(), name='organisation-deadlines'),
     path('today/', TodayView.as_view(), name='organisation-today'), path('summary/', SummaryView.as_view(), name='organisation-summary'), path('', include(router.urls))]

@@ -28,8 +28,14 @@ const ICON: Record<ConnectionObjectType, IconName> = {
  * Konten und die Demo; Fehler bleiben still — die Hinweise sind ein Zusatz, nie Voraussetzung.
  *
  * Im Injektionskontext einer Komponente aufrufen (Feld-Initialisierer), damit in der Demo der Demo-Dienst greift.
+ * `refresh` (Planner Phase 09): ändert sich der Wert, wird neu geladen – z. B. nach dem Schließen eines Details, in dem
+ * Verknüpfungen geändert worden sein können.
  */
-export function connectionHints(type: ConnectionObjectType, ids: () => readonly (number | string)[]): Signal<Record<string, ConnectedObject[]>> {
+export function connectionHints(
+  type: ConnectionObjectType,
+  ids: () => readonly (number | string)[],
+  refresh: () => number = () => 0,
+): Signal<Record<string, ConnectedObject[]>> {
   const api = inject(ConnectionsApi);
   const auth = inject(AuthService);
   const demo = inject(DEMO_MODE);
@@ -42,8 +48,9 @@ export function connectionHints(type: ConnectionObjectType, ids: () => readonly 
   effect(() => {
     const list = [...new Set(ids().map(String))].sort().slice(0, MAX_IDS);
     const enabled = demo || auth.isAuthenticated();
+    const round = refresh();
     untracked(() => {
-      const key = enabled ? list.join(',') : '';
+      const key = enabled && list.length ? `${list.join(',')}#${round}` : '';
       if (key === lastKey) return;
       lastKey = key;
       const mine = ++token;

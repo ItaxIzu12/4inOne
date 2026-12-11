@@ -1,6 +1,6 @@
 import { PersonalEvent } from '../data/organization-api.service';
 import {
-  applyFilters, canDrag, defaultDraft, describeRule, draftError, draftToRule, eventOrigin, isoToZoned, layoutDay, monthDays, overlapping,
+  applyFilters, canDrag, deadlinesLast, defaultDraft, describeRule, draftError, draftToRule, eventOrigin, isoToZoned, layoutDay, monthDays, overlapping,
   reminderLabel, ruleToDraft, snapMinutes, weekDays, weekStartDay, weekdayLabels, zonedToIso,
 } from './calendar-logic';
 import { expandEvents } from './organization-logic';
@@ -137,6 +137,12 @@ describe('Planner Phase 05: Filter', () => {
       ev(4, '2026-12-09T09:00', null, { subscription: 2 }),
     ];
     expect(list.map(eventOrigin)).toEqual(['own', 'shared', 'areas', 'subscriptions']);
+    // Planner Phase 09: Fristen aus Projekte & Ziele bilden eine eigene Herkunft
+    const due = ev(5, '2026-12-09T00:00', null, { deadline: { kind: 'MILESTONE', project_id: 1, milestone_id: 3 } });
+    expect(eventOrigin(due)).toBe('projects');
+    expect(applyFilters([...list, due], { hiddenCategories: [], hiddenOrigins: ['projects'] }).map((e) => e.id)).toEqual([1, 2, 3, 4]);
+    // Monatszelle: Termine vor Fristen, sonst unverändert
+    expect(deadlinesLast([due, list[0], list[1]]).map((e) => e.id)).toEqual([1, 2, 5]);
     expect(applyFilters(list, { hiddenCategories: ['sport'], hiddenOrigins: [] }).map((e) => e.id)).toEqual([2, 3, 4]);
     expect(applyFilters(list, { hiddenCategories: [], hiddenOrigins: ['areas', 'subscriptions'] }).map((e) => e.id)).toEqual([1, 2]);
   });

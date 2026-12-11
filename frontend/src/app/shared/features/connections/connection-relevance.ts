@@ -49,6 +49,8 @@ export const GOAL_LEAD_DAYS = 180;
 export const URGENT_EVERY_DAYS = 3;
 export const TASK_LEAD_DAYS = 30;
 export const EVENT_MARGIN_DAYS = 1;
+/** Planner Phase 09: Projekt/Ziel und Sparziel mit Zieldaten höchstens einen Monat auseinander (wie backend). */
+export const PROJECT_GOAL_DAYS = 30;
 
 /** Was die Regel über einen Eintrag wissen muss – unabhängig vom Bereich. */
 export interface RelevanceFacts {
@@ -122,6 +124,9 @@ function tripFit(trip: RelevanceFacts, other: RelevanceFacts): boolean {
       return flags(other.text, TRIP_GOAL_WORDS) || near(GOAL_LEAD_DAYS);
     case 'TASK':
       return flags(other.text, TRAVEL_WORDS) || near(TASK_LEAD_DAYS, 1);
+    case 'PROJECT':
+      // Planner Phase 09: Reisebezug wie bei Sparzielen oder Zieldatum kurz vor der Reise
+      return flags(other.text, TRIP_GOAL_WORDS) || near(TASK_LEAD_DAYS, 1);
     case 'CALENDAR_EVENT':
       return near(EVENT_MARGIN_DAYS, EVENT_MARGIN_DAYS);
     case 'CONTRACT':
@@ -147,6 +152,10 @@ export function fits(a: RelevanceFacts, b: RelevanceFacts, otherDevices: readonl
     if (sharesWord(a.text, b.text)) return true;
     // Pflegewort zählt nicht, wenn die Aufgabe ein ANDERES Gerät nennt („Kühlschrank reinigen“ ≠ Waschmaschine)
     return flags(task.text, DEVICE_WORDS) && !otherDevices.some((name) => sharesWord(name, task.text));
+  }
+  if (pair.has('PROJECT') && pair.has('SAVINGS_GOAL')) {
+    const apart = a.day && b.day ? Math.abs(new Date(`${a.day}T12:00`).getTime() - new Date(`${b.day}T12:00`).getTime()) / 86_400_000 : Infinity;
+    return sharesWord(a.text, b.text) || Math.round(apart) <= PROJECT_GOAL_DAYS;
   }
   if (pair.has('CALENDAR_EVENT') && (pair.has('TASK') || pair.has('HOUSEHOLD_TASK'))) {
     return sharesWord(a.text, b.text) || (!!a.day && a.day === b.day);

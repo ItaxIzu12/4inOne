@@ -52,6 +52,8 @@ export interface PersonalEvent {
   subscription?: number;
   /** Planner Phase 06: eingeplante Arbeitszeit einer Aufgabe (Zeitblock) – verschiebbar, Klick öffnet die Aufgabe. */
   block?: { id: number; task_id: number; done: boolean };
+  /** Planner Phase 09: Frist aus Projekte & Ziele (Zieldatum oder Meilenstein) – nur lesbar, Klick öffnet das Projekt. */
+  deadline?: { kind: DeadlineKind; project_id: number; milestone_id: number | null };
 }
 /** O3 – abonnierter Kalender (ICS-Link, nur lesend). Der Link selbst kommt nie zurück, nur der Rechnername. */
 export interface CalendarSubscription {
@@ -290,6 +292,20 @@ export interface PlannerProject {
   created_at: string;
   updated_at: string;
 }
+/** Frist aus Projekten & Zielen (Planner Phase 09, GET deadlines/): Zieldatum eines laufenden Projekts/Ziels oder
+ *  offener Meilenstein darin. Nur berechnet, nie als Termin gespeichert. */
+export type DeadlineKind = 'PROJECT_TARGET' | 'MILESTONE';
+export interface PlannerDeadline {
+  key: string;
+  kind: DeadlineKind;
+  date: string;
+  title: string;
+  milestone_id: number | null;
+  project_id: number;
+  project_title: string;
+  project_kind: ProjectKind;
+  project_color: CalendarColor;
+}
 /** Meilenstein eines Projekts oder Ziels (Planner Phase 08). `done` beim Schreiben, `done_at` vom Server. */
 export interface Milestone {
   id: number;
@@ -433,6 +449,10 @@ export class OrganisationApi {
   }
   reorderMilestones(projectId: number, ids: number[]) {
     return this.http.post<Milestone[]>(`${this.base}/milestones/reorder/`, { project_id: projectId, ids });
+  }
+  /** Planner Phase 09: Zieldaten und offene Meilensteine laufender Projekte im Zeitraum (höchstens 400 Tage). */
+  deadlines(range: DayRange) {
+    return this.http.get<PlannerDeadline[]>(`${this.base}/deadlines/`, { params: { start: range.start, end: range.end } });
   }
   today() {
     return this.http.get<TodayData>(`${this.base}/today/`, {

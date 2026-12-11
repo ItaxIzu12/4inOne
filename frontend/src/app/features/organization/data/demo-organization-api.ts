@@ -20,6 +20,7 @@ import {
   NoteFolder,
   NoteInput,
   PersonalTask,
+  PlannerDeadline,
   PlannerProject,
   ProjectKind,
   ProjectProgress,
@@ -401,6 +402,20 @@ export class DemoOrganisationApi {
   }
   tasks(): Observable<PersonalTask[]> {
     return of(this.taskList.filter((t) => !t.archived_at).map((t) => this.decorate(t)));
+  }
+  /** Planner Phase 09: wie services.project_deadlines – nur laufende, nicht archivierte Projekte, offene Meilensteine. */
+  deadlines(range: DayRange): Observable<PlannerDeadline[]> {
+    const rows: PlannerDeadline[] = [];
+    const inRange = (day: string | null): day is string => !!day && range.start <= day && day <= range.end;
+    for (const p of this.projectList) {
+      if (p.status !== 'ACTIVE' || p.archived_at) continue;
+      const head = { project_id: p.id, project_title: p.title, project_kind: p.kind, project_color: p.color };
+      if (inRange(p.target_date)) rows.push({ key: `p${p.id}`, kind: 'PROJECT_TARGET', date: p.target_date, title: p.title, milestone_id: null, ...head });
+      for (const m of this.milestoneList.filter((x) => x.project_id === p.id && !x.done && inRange(x.due_date)).sort((a, b) => a.position - b.position || a.id - b.id)) {
+        rows.push({ key: `m${m.id}`, kind: 'MILESTONE', date: m.due_date!, title: m.title, milestone_id: m.id, ...head });
+      }
+    }
+    return of(rows.sort((a, b) => a.date.localeCompare(b.date) || Number(a.kind !== 'PROJECT_TARGET') - Number(b.kind !== 'PROJECT_TARGET') || a.project_id - b.project_id));
   }
   projects(): Observable<PlannerProject[]> {
     return of(this.projectList.filter((p) => !p.archived_at).map((p) => this.projectOut(p)));

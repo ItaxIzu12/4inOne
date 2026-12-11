@@ -11,7 +11,9 @@ from django.db.models import Prefetch
 from django.utils import timezone
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from . import calendars, services
 from .api_common import SEARCH_FILTERS, ArchiveMixin, OptionalPagination, VersionedMixin
@@ -21,7 +23,7 @@ from .planner_serializers import (
     DailyFocusSerializer, EventExceptionSerializer, MilestoneSerializer, NoteFolderSerializer, ProjectSerializer, ReminderSerializer, TagSerializer,
     TaskListSerializer,
 )
-from .views import OwnedViewSet, _day, _int
+from .views import OwnedViewSet, PrivateResponseMixin, _day, _int
 
 
 class TaskListViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
@@ -251,3 +253,18 @@ class TaskTimeBlockViewSet(VersionedMixin, OwnedViewSet):
             services.zone(name)
             extra['timezone'] = name
         serializer.save(owner=self.request.user, **extra)
+
+
+class DeadlinesView(PrivateResponseMixin, APIView):
+    """Fristen aus Projekten & Zielen (Planner Phase 09): GET ?start=JJJJ-MM-TT&end=JJJJ-MM-TT (beide nötig, höchstens
+    400 Tage). Zieldaten laufender Projekte/Ziele und offene Meilensteine – nur lesend, nur eigene, für Kalender und
+    Übersicht. Gespeichert wird nichts (services.project_deadlines)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        params = request.query_params
+        start, end = _day(params.get('start'), 'start'), _day(params.get('end'), 'end')
+        if end < start or (end - start).days > services.MAX_RANGE_DAYS:
+            raise ValidationError({'end': f'Zeitraum höchstens {services.MAX_RANGE_DAYS} Tage.'})
+        return Response(services.project_deadlines(request.user, start, end))

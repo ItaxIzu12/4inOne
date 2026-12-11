@@ -16,7 +16,7 @@
         <ul class="tg__alldaylist" [attr.aria-label]="'Ganztägig am ' + dayName(c.day)">
           @for (e of c.allDay; track e.id + e.starts_at) {
             <li>
-              <button type="button" [class]="'tg__chip cat-' + (e.category ?? 'sonstiges')" (click)="openEvent.emit(e)">{{ e.title }}</button>
+              <button type="button" [class]="'tg__chip cat-' + (e.category ?? 'sonstiges') + (e.deadline ? ' is-deadline' : '')" (click)="openEvent.emit(e)">@if (e.deadline) {<app-icon class="tg__flag" name="flag" aria-hidden="true" /><span class="sr-only">{{ e.calendar_name }}: </span>}{{ e.title }}</button>
             </li>
           }
         </ul>

@@ -17,7 +17,7 @@ Auswahl-Regeln in `shared/org-overview-logic.ts`, Backend `organisation.DailyFoc
 | Tagesagenda („Heute“) | ganztägige Einträge oben, Termine chronologisch, laufender Termin „jetzt“, vergangene gedämpft, freie Zeit antippbar (Termin eintragen), Herkunft als Marke (gemeinsamer Kalender, „Kalender von …“, Abo, „Aus Reisen“, „Aus Haushalt › Gerät“ …), Verknüpfungsmarken, „Kalender öffnen“ | eigene, gemeinsame, abonnierte und abgeleitete Termine (unabhängig vom Kalenderfilter) |
 | Tagesfokus | bis zu drei bewusst gewählte Aufgaben, Abhaken direkt, „x von y erledigt“ mit Balken, herausnehmen, „Aufgabe wählen“ mit Vorschlägen (überfällig → heute → wichtig → mit Datum → Rest) | `DailyFocus` (neu) + Aufgaben |
 | Aufgaben | Gruppen „Überfällig“ · „Heute fällig“ · „Wichtig, ohne Datum“ (hohe Priorität oder in Bearbeitung), Priorität als Balken + Wort, Abhaken; höchstens 7 Zeilen, Rest „n weitere in Aufgaben“; Fokus-Aufgaben stehen nicht doppelt da | Aufgaben der Seite |
-| Demnächst | ab morgen: eigene Aufgaben (7 Tage), Zieldaten aktiver Projekte/Ziele (30 Tage), Einträge aus Finanzen, Haushalt, Reisen (14 Tage) mit Herkunft; höchstens 6; Klick öffnet Aufgabe, Projekte-Reiter bzw. die Quelle im anderen Bereich | Aufgaben, Projekte, `connections/auto/calendar/` |
+| Demnächst | ab morgen: eigene Aufgaben (7 Tage), Zieldaten und offene Meilensteine laufender Projekte/Ziele (30 Tage, seit Phase 09 aus `deadlines/`), Einträge aus Finanzen, Haushalt, Reisen (14 Tage) mit Herkunft; höchstens 6; Klick öffnet Aufgabe, Projekte-Reiter bzw. die Quelle im anderen Bereich | Aufgaben, Projekte, `connections/auto/calendar/` |
 | Zuletzt bearbeitet | drei Notizen nach Änderungszeit („heute“, „gestern“, Datum), angeheftete mit Stern | Notizen der Seite |
 | Projekte & Ziele | bis zu drei aktive, nächstes Zieldatum zuerst, Fortschritt (Meilensteine, sonst Aufgaben), „Zieldatum überschritten“ als Wort | `projects/` |
 
@@ -123,8 +123,8 @@ Neues Konto mit Startleitfaden: der Kopf entfällt wie bisher (`intro`). Alles a
 
 ## 6. Offene Abhängigkeiten (im finalen Audit erneut prüfen)
 
-1. **Projekte & Ziele (Phase 08 erledigt, `08-projects.md`):** „Mit Details anlegen“ und Klick ins Detail gibt es.
-   Offen: Meilenstein-Fristen unter „Demnächst“ (nur Zieldaten der Projekte).
+1. **Projekte & Ziele (Phase 08/09 erledigt, `08-projects.md`, `09-time-coordination.md`):** „Mit Details anlegen“,
+   Klick ins Detail, Meilenstein-Fristen unter „Demnächst“ und verknüpfte Reise/Sparziel im Projekt-Block gibt es.
 2. **Aufgaben (Phase 06 erledigt, `06-tasks.md`):** Die Tagesagenda zeigt jetzt Zeitblöcke. Unteraufgaben, Listen und
    Schlagwörter erscheinen in der Übersicht weiterhin nicht; „Wichtig, ohne Datum“ nutzt nur Priorität und Status.
 3. **Kalender (Phase 05/06):** Erinnerungen (`Reminder`) werden noch nicht versendet, darum keine Erinnerungsmarke in

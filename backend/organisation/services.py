@@ -376,6 +376,34 @@ def project_progress(project: PersonalProject) -> dict:
     }
 
 
+def project_deadlines(user, start: date, end: date) -> list[dict]:
+    """Fristen aus Projekten & Zielen im Zeitraum (Planner Phase 09): Zieldaten laufender Projekte und Ziele und offene
+    Meilensteine darin. Nur berechnet, nie als Termin gespeichert – so gibt es keine Kopie, die veralten oder doppelt
+    erscheinen kann; geändert wird am Projekt. Pausierte, abgeschlossene, abgebrochene und archivierte Projekte bringen
+    keine Fristen. Nach Datum, dann Zieldatum vor Meilenstein, dann Projekt, dann Position."""
+    from .models import Milestone
+
+    projects = PersonalProject.objects.filter(owner=user, status=PersonalProject.Status.ACTIVE, archived_at__isnull=True)
+
+    def head(project: PersonalProject) -> dict:
+        return {'project_id': project.pk, 'project_title': project.title, 'project_kind': project.kind, 'project_color': project.color}
+
+    rows = [
+        {'key': f'p{p.pk}', 'kind': 'PROJECT_TARGET', 'date': p.target_date.isoformat(), 'title': p.title, 'milestone_id': None, **head(p)}
+        for p in projects.filter(target_date__gte=start, target_date__lte=end)
+    ]
+    milestones = (
+        Milestone.objects.filter(project__in=projects, done_at__isnull=True, due_date__gte=start, due_date__lte=end)
+        .select_related('project').order_by('due_date', 'position', 'pk')
+    )
+    rows += [
+        {'key': f'm{m.pk}', 'kind': 'MILESTONE', 'date': m.due_date.isoformat(), 'title': m.title, 'milestone_id': m.pk, **head(m.project)}
+        for m in milestones
+    ]
+    rows.sort(key=lambda r: (r['date'], r['kind'] != 'PROJECT_TARGET', r['project_id']))  # stabil: Meilensteine nach Position
+    return rows
+
+
 def is_recurring(task: PersonalTask) -> bool:
     return bool(task.recurrence_days or task.recurrence_months)
 

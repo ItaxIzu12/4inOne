@@ -9,7 +9,8 @@ import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
 import { CALENDAR_COLORS } from '../shared/planner-colors';
 import { CalendarColor, OrganisationApi, PersonalNote, PersonalTask, PlannerProject, ProjectKind } from '../data/organization-api.service';
 import { localDay } from '../shared/organization-logic';
-import { PROJECT_VIEWS, ProjectView, filterProjects, isLate, progressOf, serverMessage, targetText, viewCounts } from '../shared/project-logic';
+import { PROJECT_VIEWS, ProjectView, filterProjects, isLate, progressOf, projectSources, serverMessage, targetText, viewCounts } from '../shared/project-logic';
+import { connectionHints } from '../../../shared/features/connections/link-hints';
 import { PlannerProjectCard } from '../shared/ui/planner-project-card';
 import type { TasksChanged } from '../shared/task-logic';
 import { OrgProjectDetail, ProjectChange } from './org-project-detail';
@@ -82,6 +83,12 @@ export class OrgProjects {
   readonly visible = computed(() =>
     this.view() === 'archive' ? filterProjects(this.archived() ?? [], 'all', this.query()) : filterProjects(this.projects(), this.view(), this.query()),
   );
+  /** Planner Phase 09: verknüpfte Reise/Sparziel je Karte – ein Abruf für die ganze Liste, neu nach dem Detail. */
+  private readonly linkRound = signal(0);
+  protected readonly links = connectionHints('PROJECT', () => (this.selectedId() === null ? this.visible().map((p) => p.id) : []), () => this.linkRound());
+  protected sources(id: number) {
+    return projectSources(this.links()[id]);
+  }
   readonly selected = computed(() => {
     const id = this.selectedId();
     return id === null ? null : (this.projects().find((p) => p.id === id) ?? this.archived()?.find((p) => p.id === id) ?? null);
@@ -167,6 +174,7 @@ export class OrgProjects {
   protected close(): void {
     const id = this.selectedId();
     this.selectedId.set(null);
+    this.linkRound.update((n) => n + 1); // im Detail können Verknüpfungen geändert worden sein
     // Fokus zurück auf die Karte, von der man kam
     setTimeout(() => document.querySelector<HTMLElement>(`[data-project="${id}"] .ppc__open`)?.focus());
   }

@@ -3,9 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { AutoLinksApi, DerivedCalendarItem } from '../../../shared/features/connections/auto-links-api.service';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
+import { projectSources } from '../shared/project-logic';
 import { StateBlock } from '../../../shared/ui/data/state-block';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { DailyFocusEntry, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, PlannerProject } from '../data/organization-api.service';
+import { DailyFocusEntry, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, PlannerDeadline, PlannerProject } from '../data/organization-api.service';
 import { DAY_END_MIN, clock, dayLine, nextUp, span } from '../shared/org-day-logic';
 import {
   FOCUS_MAX, FocusRow, UpcomingItem, activeProjects, addDays, focusCandidates, focusProgress, focusRows, overviewTasks, recentNotes, upcoming,
@@ -241,6 +242,9 @@ export class OrgToday implements OnInit {
   protected readonly projectsState = signal<LoadState>('loading');
   protected readonly derived = signal<DerivedCalendarItem[]>([]);
   protected readonly derivedState = signal<LoadState>('loading');
+  /** Planner Phase 09: Zieldaten und offene Meilensteine der nächsten 30 Tage (berechnet vom Server). */
+  protected readonly deadlines = signal<PlannerDeadline[]>([]);
+  protected readonly deadlinesState = signal<LoadState>('loading');
 
   loadProjects(): void {
     this.projectsState.set('loading');
@@ -254,6 +258,24 @@ export class OrgToday implements OnInit {
   }
 
   loadUpcoming(): void {
+    this.loadDeadlines();
+    this.loadDerived();
+  }
+
+  private loadDeadlines(): void {
+    const day = this.today();
+    this.deadlinesState.set('loading');
+    this.api.deadlines({ start: addDays(day, 1), end: addDays(day, 30) }).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (rows) => {
+        if (day !== this.today()) return;
+        this.deadlines.set(rows);
+        this.deadlinesState.set('ready');
+      },
+      error: () => this.deadlinesState.set('error'),
+    });
+  }
+
+  private loadDerived(): void {
     const day = this.today();
     this.derivedState.set('loading');
     this.autoLinks.calendar(addDays(day, 1), addDays(day, 14)).pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -266,24 +288,29 @@ export class OrgToday implements OnInit {
     });
   }
 
-  protected readonly upcomingItems = computed(() => upcoming(this.tasks(), this.projects(), this.derived(), this.today()));
-  /** „Demnächst“ ist erst vollständig, wenn Projekte und verbundene Einträge da sind. */
+  protected readonly upcomingItems = computed(() => upcoming(this.tasks(), this.deadlines(), this.derived(), this.today()));
+  /** „Demnächst“ ist erst vollständig, wenn Fristen der Projekte und verbundene Einträge da sind. */
   protected readonly upcomingState = computed<LoadState>(() =>
-    this.derivedState() === 'error' || this.projectsState() === 'error' ? 'error' : this.derivedState() === 'loading' || this.projectsState() === 'loading' || this.listsLoading() ? 'loading' : 'ready',
+    this.derivedState() === 'error' || this.deadlinesState() === 'error' ? 'error' : this.derivedState() === 'loading' || this.deadlinesState() === 'loading' || this.listsLoading() ? 'loading' : 'ready',
   );
   protected readonly recent = computed(() => recentNotes(this.notes()));
   protected readonly active = computed(() => activeProjects(this.projects()));
+  /** Planner Phase 09: verknüpfte Reise/Sparziel der gezeigten Projekte (Quellen aus anderen Bereichen). */
+  private readonly projectLinks = connectionHints('PROJECT', () => this.active().map((p) => p.id));
+  protected projectSources(id: number) {
+    return projectSources(this.projectLinks()[id]);
+  }
   protected readonly activeTotal = computed(() => this.projects().filter((p) => p.status === 'ACTIVE' && !p.archived_at).length);
 
   protected retryUpcoming(): void {
-    if (this.projectsState() === 'error') this.loadProjects();
-    if (this.derivedState() === 'error') this.loadUpcoming();
+    if (this.deadlinesState() === 'error') this.loadDeadlines();
+    if (this.derivedState() === 'error') this.loadDerived();
   }
 
   protected openUpcoming(item: UpcomingItem): void {
     if (item.task) this.openTask.emit(item.task);
     else if (item.derived) this.openDerived.emit(item.derived);
-    else if (item.project) this.openProject.emit(item.project.id);
+    else if (item.deadline) this.openProject.emit(item.deadline.project_id);
     else this.showAll.emit('projects');
   }
 
