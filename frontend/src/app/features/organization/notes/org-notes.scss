@@ -601,8 +601,9 @@
   .notes-layout.is-editing > .npane {
     position: fixed;
     inset: 0;
-    // über Kopfzeile, unterer Navigation und Aktionsknopf; Meldungen (--z-toast) bleiben darüber
-    z-index: var(--z-overlay);
+    // über Kopfzeile (40), unterer Navigation (35), Aktionsknopf (40) und Glocke/Suche (60), aber unter Dialogen
+    // (modal.css: 90/91) – sonst verdeckt die Schreibfläche z. B. „Notiz löschen?“ am Handy. Meldungen bleiben darüber.
+    z-index: 80;
     overflow-y: auto;
     padding: env(safe-area-inset-top, 0px) var(--space-4, 16px) var(--space-4, 16px);
     border: 0;
