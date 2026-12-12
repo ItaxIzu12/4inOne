@@ -36,9 +36,11 @@ export interface AreaTab<K extends string = string> {
   `,
   styles: `
     :host { display: block; min-width: 0; }
-    .area-tabs__list { position: relative; display: flex; gap: 6px; border-bottom: var(--border-width) solid var(--border-subtle); overflow-x: auto; scrollbar-width: none; }
+    /* Trennlinie als innerer Schatten: ein Rahmen plus margin-bottom: -1px am Reiter wurde von overflow-x unten um 1 px
+       abgeschnitten (Unterstreichung 1,5 statt 2,5 px, Planner Phase 10). */
+    .area-tabs__list { position: relative; display: flex; gap: 6px; box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--border-subtle); overflow-x: auto; scrollbar-width: none; }
     button {
-      display: inline-flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; min-height: 46px; margin-bottom: -1px;
+      display: inline-flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; min-height: 46px;
       padding: 0 14px; border: 0; border-bottom: 2.5px solid transparent; background: none; color: var(--text-secondary);
       font: inherit; font-size: var(--fs-body); font-weight: var(--fw-regular); white-space: nowrap; cursor: pointer;
       transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);

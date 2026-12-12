@@ -108,7 +108,13 @@
         @if (loading()) {
           <p class="state" role="status">Notizen werden geladen …</p>
         } @else {
-          <app-org-notes [notes]="notes()" [busy]="saving()" [request]="noteRequest()" (changed)="notesChanged($event)" (feedback)="showFeedback($event)" (quickNote)="quickNote($event)" />
+          @defer (on immediate) {
+            <app-org-notes [notes]="notes()" [busy]="saving()" [request]="noteRequest()" (changed)="notesChanged($event)" (feedback)="showFeedback($event)" (quickNote)="quickNote($event)" />
+          } @loading (after 150ms; minimum 300ms) {
+            <p class="state" role="status">Notizen werden geladen …</p>
+          } @error {
+            <p class="inline-error" role="alert">Der Notizbereich konnte nicht geladen werden. Bitte lade die Seite neu.</p>
+          }
         }
       }
       @case ('projects') {

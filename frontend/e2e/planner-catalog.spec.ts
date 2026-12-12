@@ -112,11 +112,11 @@ test('Schnell anlegen, Filter, Aufgabenzeile, Datumsleiste und Rückfrage mit Ta
   await expect(strip.locator('[aria-pressed="true"]')).not.toHaveAttribute('id', before!);
   await expect(strip.locator('[aria-pressed="true"]')).toBeFocused();
   const month = await page.locator('.pds__month').textContent();
-  await page.keyboard.press('PageDown');
-  await page.keyboard.press('PageDown');
-  await page.keyboard.press('PageDown');
-  await page.keyboard.press('PageDown');
-  await page.keyboard.press('PageDown');
+  // nach jedem Sprung warten, bis der neue Tag den Fokus hat – sonst landet ein schneller Tastendruck auf der Seite
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('PageDown');
+    await expect(strip.locator('[aria-pressed="true"]')).toBeFocused();
+  }
   await expect(page.locator('.pds__month')).not.toHaveText(month!);
   await page.getByRole('button', { name: 'Heute' }).click();
   await expect(strip.locator('[aria-current="date"]')).toHaveAttribute('aria-pressed', 'true');

@@ -37,7 +37,9 @@ import { CalendarView, OrgCalendar } from './calendar/org-calendar';
 import { CalendarFilter, OrgCalendars } from './calendar/org-calendars';
 import { OrgDaySheet } from './calendar/org-day-sheet';
 import { OrgTasks } from './tasks/org-tasks';
-import { NoteRequest, NotesChanged, OrgNotes } from './notes/org-notes';
+import type { NoteRequest, NotesChanged } from './notes/org-notes';
+// Planner Phase 10: der Notizbereich (mit dem TipTap-Editor) lädt erst, wenn der Reiter offen ist (@defer im Template)
+import { OrgNotes } from './notes/org-notes';
 import { escapeMarkdown } from './shared/note-format';
 import { deadlineEvent } from './shared/project-logic';
 import { OrgProjects, ProjectRequest } from './projects/org-projects';
@@ -527,7 +529,8 @@ export class Organisation {
     });
     this.api.timeBlocks(range).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (rows) => {
-        if (this.range === range) this.blockEvents.set(rows.map(blockEvent));
+        // Zeilen ohne Aufgabe überspringen statt den ganzen Kalender abzubrechen (wie bei abgeleiteten Einträgen)
+        if (this.range === range) this.blockEvents.set(rows.filter((b) => !!b?.task).map(blockEvent));
       },
       error: () => this.blockEvents.set([]),
     });

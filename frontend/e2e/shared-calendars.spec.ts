@@ -21,12 +21,14 @@ for (const width of [390, 1440]) {
     const agenda = page.locator('app-org-calendar .agenda');
     // Erst zählen, wenn die Wochenagenda steht (vorher zeigt die Liste noch den ganzen Monat)
     await expect(page.locator('#agenda-h')).toContainText(/Woche|Termine \d/);
-    if (!(await agenda.locator('.cal-tag').count())) await page.getByRole('button', { name: 'Nächste Woche' }).click();
-    await expect(agenda.locator('.cal-tag').first()).toContainText('Familie');
+    // Auch Zeitblöcke und Fristen des Planners (Phasen 06/09) tragen eine Marke – hier zählen nur geteilte Kalender
+    const sharedTags = agenda.locator('.cal-tag', { hasText: /Familie|Kalender von/ });
+    if (!(await sharedTags.count())) await page.getByRole('button', { name: 'Nächste Woche' }).click();
+    await expect(sharedTags.first()).toContainText('Familie');
     await expect(agenda).toContainText('von Max');
     await filter.getByRole('button', { name: 'Nur meine' }).click();
     // keine Marke eines geteilten Kalenders – eigene Einträge aus anderen Bereichen („Reise · …“, grau) dürfen bleiben
-    await expect(agenda.locator('.cal-tag:not([data-color="slate"])')).toHaveCount(0);
+    await expect(sharedTags).toHaveCount(0);
     await filter.getByRole('button', { name: 'Familie' }).click();
     await expect(agenda.locator('.cal-tag').first()).toBeVisible();
     await expect(agenda.locator('.agenda__row:not(:has(.cal-tag))')).toHaveCount(0); // nur Familie

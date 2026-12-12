@@ -185,6 +185,8 @@ export function deadlineLabel(d: Pick<PlannerDeadline, 'kind' | 'project_kind' |
 
 /** Frist → Anzeigeform eines Termins: ganztägig, nur lesbar, Farbe des Projekts. Nichts davon wird gespeichert. */
 export function deadlineEvent(d: PlannerDeadline): PersonalEvent | null {
+  // Nur echte Fristen – eine fremde Zeile (z. B. aus einem alten Server-Stand) wird übersprungen, nie geraten
+  if ((d?.kind !== 'PROJECT_TARGET' && d?.kind !== 'MILESTONE') || typeof d.project_id !== 'number') return null;
   const start = new Date(`${d.date}T00:00`);
   if (Number.isNaN(start.getTime())) return null;
   return {

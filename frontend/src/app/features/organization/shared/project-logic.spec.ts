@@ -114,6 +114,7 @@ describe('Planner Phase 09: Fristen und Quellen', () => {
     expect(step.calendar_name).toBe('Meilenstein · Umzug');
     expect(deadlineLabel(due({ project_kind: 'GOAL' }))).toBe('Zieldatum · Ziel');
     expect(deadlineEvent(due({ date: 'kaputt' }))).toBeNull();
+    expect(deadlineEvent({ id: 5, title: 'Termin', date: '2027-01-20' } as unknown as PlannerDeadline)).toBeNull();
   });
 
   it('shows only trips and savings goals as sources of a project', () => {

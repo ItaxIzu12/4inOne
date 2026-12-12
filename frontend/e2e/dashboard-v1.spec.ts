@@ -79,7 +79,8 @@ const targets: [string, RegExp, (page: Page) => Promise<void>][] = [
   ['Transaktion', /\/demo\/finanzen/, async (page) => await expect(page.getByRole('dialog').getByRole('heading', { name: 'Transaktion erstellen' })).toBeVisible()],
   ['Aufgabe', /\/demo\/organisation\?tab=tasks/, async (page) => await expect(page.getByRole('dialog').getByRole('heading', { name: 'Aufgabe hinzufügen' })).toBeVisible()],
   ['Termin', /\/demo\/organisation/, async (page) => await expect(page.getByRole('dialog').getByRole('heading', { name: 'Termin hinzufügen' })).toBeVisible()],
-  ['Notiz', /\/demo\/organisation\?tab=notes/, async (page) => await expect(page.getByRole('dialog').getByRole('heading', { name: 'Neue Notiz' })).toBeVisible()],
+  // Seit Planner Phase 07: neue Notiz direkt im Editor, der Titel hat den Fokus (kein Dialog mehr)
+  ['Notiz', /\/demo\/organisation\?tab=notes/, async (page) => await expect(page.getByLabel('Titel', { exact: true })).toBeFocused()],
   ['Einkauf', /\/demo\/haushalt\?tab=einkaufen/, async (page) => await expect(page.locator('#new-item-name')).toBeFocused()],
   ['Reise', /\/demo\/reisen/, async (page) => await expect(page.getByRole('dialog').getByRole('heading', { name: 'Reise erstellen' })).toBeVisible()],
 ];

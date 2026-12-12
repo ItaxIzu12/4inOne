@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, input, model } from '@angular/core';
 import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { MONTH_NAMES, WEEKDAYS, addDays, parse, todayIso, weekdayMon0 } from '../../../../shared/ui/form/date-utils';
 
@@ -93,6 +93,7 @@ export function mondayOf(iso: string): string {
   `,
 })
 export class PlannerDateSelector {
+  private readonly injector = inject(Injector);
   /** Gewählter Tag (JJJJ-MM-TT). */
   readonly value = model<string>(todayIso());
   /** Anzahl Einträge je Tag (Punkt unter der Zahl). */
@@ -140,6 +141,8 @@ export class PlannerDateSelector {
     event.preventDefault();
     const next = addDays(this.value(), step);
     this.value.set(next);
-    queueMicrotask(() => document.getElementById(this.idPrefix() + next)?.focus());
+    // Erst nach dem Rendern fokussieren: bei Wochenwechsel (PageUp/PageDown, Pfeil über den Rand) gibt es den Knopf
+    // des neuen Tags vorher noch nicht, der Fokus fiele sonst auf die Seite (Planner Phase 10).
+    afterNextRender(() => document.getElementById(this.idPrefix() + next)?.focus(), { injector: this.injector });
   }
 }

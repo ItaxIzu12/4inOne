@@ -153,6 +153,9 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
     });
 
     test('hat keine toten Links und keine fehlenden Sprungziele', async ({ page }) => {
+      // Rundgang über alle verlinkten Seiten (13, je Laden + Überschrift + networkidle ≈ 1,2 s, parallel und in Safari
+      // deutlich mehr) – das Standardlimit von 30 s reicht dafür nicht
+      test.setTimeout(90_000);
       const { errors } = await visitor(page);
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

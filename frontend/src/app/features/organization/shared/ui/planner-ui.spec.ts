@@ -177,6 +177,17 @@ describe('PlannerDateSelector', () => {
     el.querySelector<HTMLButtonElement>('.pds__today')!.click();
     expect(host.day()).toBe('2026-12-09');
   });
+
+  it('keeps keyboard focus on the new day when PageDown changes the week', async () => {
+    const { el, host, fixture } = render(DateHost);
+    document.body.appendChild(el);
+    el.querySelector<HTMLButtonElement>('#pds-2026-12-09')!.focus();
+    el.querySelector('.pds__strip')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown' }));
+    await fixture.whenStable();
+    expect(host.day()).toBe('2026-12-16');
+    expect(document.activeElement?.id).toBe('pds-2026-12-16');
+    el.remove();
+  });
 });
 
 @Component({
