@@ -35,14 +35,19 @@ test('Routine: anlegen, abhaken, rückgängig, überspringen – bleibt nach Neu
   await row().getByRole('button', { name: 'Bad putzen als erledigt markieren' }).click();
   // Nach dem Zurücknehmen lädt der Reiter neu und die Zeile kann die Gruppe wechseln – erst danach das Menü öffnen,
   // sonst verschwindet es beim Neuzeichnen unter dem Klick.
-  const reloaded = page.waitForResponse((r) => r.url().includes('/aufgaben/?') && r.request().method() === 'GET');
+  // Erst auf das Zurücknehmen warten, dann auf das Neuladen danach (nicht das noch laufende vom Abhaken).
+  const undone = page.waitForResponse((r) => r.url().includes('/rueckgaengig/'));
   await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await undone;
+  await page.waitForResponse((r) => r.url().includes('/aufgaben/?') && r.request().method() === 'GET');
   await expect(page.getByText('„Bad putzen“ zurückgenommen.')).toBeVisible();
-  await reloaded;
 
-  await row().getByRole('button', { name: 'Aktionen für Bad putzen' }).click();
   const skipped = page.waitForResponse((r) => r.url().includes('/ueberspringen/'));
-  await page.getByRole('menuitem', { name: 'Diesmal überspringen' }).click();
+  // Zeichnet ein spätes Neuladen die Zeile neu, verschwindet das Menü – dann einfach noch einmal öffnen.
+  await expect(async () => {
+    await row().getByRole('button', { name: 'Aktionen für Bad putzen' }).click({ timeout: 3_000 });
+    await page.getByRole('menuitem', { name: 'Diesmal überspringen' }).click({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   const afterSkip = await (await skipped).json();
   expect(afterSkip.due_date > firstDue).toBe(true);
 
