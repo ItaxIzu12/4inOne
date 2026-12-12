@@ -23,6 +23,9 @@ export class ThemeService {
   private forcedLight = false;
 
   constructor() {
+    // Vom Server hell gerenderte Website-Seite: hell bleiben, bis der Router die Route kennt (NavigationEnd unten).
+    // Sonst schaltet der Start kurz auf die gespeicherte/Standard-Darstellung (dunkel) und gleich wieder zurück.
+    this.forcedLight = this.browser && this.document.documentElement?.getAttribute('data-theme') === 'light';
     this.apply(this.choice());
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe(() => {

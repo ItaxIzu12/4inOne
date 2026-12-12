@@ -156,7 +156,8 @@
   border: 0;
   border-radius: var(--radius-md, 12px);
   background: none;
-  color: var(--brand-primary, var(--text-primary));
+  // Tinte, die mit dem Thema wechselt (--brand-primary bleibt im Dunkelmodus dunkel: Kontrast 1,5 : 1)
+  color: var(--text-primary);
   font: inherit;
   font-size: var(--fs-secondary, 15px);
   font-weight: 700;

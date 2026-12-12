@@ -33,8 +33,12 @@ test('Routine: anlegen, abhaken, rückgängig, überspringen – bleibt nach Neu
 
   const row = () => page.locator('app-aufgaben-tab .task').filter({ has: page.locator('.task__title', { hasText: 'Bad putzen' }) }).first();
   await row().getByRole('button', { name: 'Bad putzen als erledigt markieren' }).click();
+  // Nach dem Zurücknehmen lädt der Reiter neu und die Zeile kann die Gruppe wechseln – erst danach das Menü öffnen,
+  // sonst verschwindet es beim Neuzeichnen unter dem Klick.
+  const reloaded = page.waitForResponse((r) => r.url().includes('/aufgaben/?') && r.request().method() === 'GET');
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(page.getByText('„Bad putzen“ zurückgenommen.')).toBeVisible();
+  await reloaded;
 
   await row().getByRole('button', { name: 'Aktionen für Bad putzen' }).click();
   const skipped = page.waitForResponse((r) => r.url().includes('/ueberspringen/'));
