@@ -5,13 +5,13 @@ for (const width of [360, 390, 430, 1440]) {
   test(`budgets: compact screen, year overview in a dialog at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/demo/finanzen?tab=budgets');
-    // Eine Kopfkarte mit zwei Teilen: Budget und Rest. Die Aufschlüsselung erklärt den Rest — ausgegeben und
-    // Sparbeiträge getrennt benannt
-    await expect(page.locator('.fin-hero--budget .fin-hero__top > .kpi')).toHaveCount(2);
+    // Seit Finanzen-Verfeinerung Stufe 1 (2814812f): eine Hauptzahl „Im Budget übrig“; die Aufschlüsselung erklärt sie —
+    // ausgegeben und Sparbeiträge getrennt benannt
+    await expect(page.locator('.fin-hero--budget .fin-hero__top > .kpi')).toHaveCount(1);
     const calc = page.locator('.kpi--left .breakdown');
     await expect(calc).toContainText('Bereits ausgegeben');
     await expect(calc).toContainText('Sparbeiträge');
-    await expect(calc).toContainText('Verfügbar');
+    await expect(calc).toContainText('Im Budget übrig');
     await expect(page.getByRole('progressbar', { name: 'Monatsbudget verbraucht' })).toBeVisible();
     await expect(page.getByText('Bereits verbraucht')).toHaveCount(0);
     // Kategorie-Budgets: Name und Beträge liegen nie übereinander
@@ -46,7 +46,8 @@ for (const width of [360, 390, 430, 1440]) {
     // Monat wählen: Dialog zu, der Monat wird angezeigt
     await overview.locator('.budget-month').nth(2).click();
     await expect(overview).toHaveCount(0);
-    await expect(page.locator('.kpi__hint').first()).toContainText(`für März ${new Date().getFullYear() + 1}`);
+    // der gewählte Monat steht in der einen Monatsauswahl im Kopf (der Hinweis der Kopfkarte nennt die Gültigkeit des Budgets)
+    await expect(page.locator('#finance-month')).toContainText(`März ${new Date().getFullYear() + 1}`);
   });
 }
 
@@ -96,9 +97,10 @@ for (const width of [320, 360, 390, 1440]) {
 
     // Ein abgeschlossener Monat: angezeigt wird er oben, die Säule bleibt markiert und fokussiert
     const held = card.locator('.bar--held').first();
-    const name = (await held.locator('.sr-only').innerText()).replace(/^:\s*/, '').split(',')[0];
+    // Säule hat zwei sr-only-Teile (Werte, „Monat anzeigen“) – der erste nennt den Monat
+    const name = (await held.locator('.sr-only').first().innerText()).replace(/^:\s*/, '').split(',')[0];
     await held.click();
-    await expect(page.locator('.fin-hero--budget .kpi__hint').first()).toContainText(`für ${name}`);
+    await expect(page.locator('#finance-month')).toContainText(name);
     await expect(held).toHaveAttribute('aria-current', 'true');
     await expect(held).toBeFocused();
     await expect(page.locator('.fin-hero--budget')).toBeInViewport();
