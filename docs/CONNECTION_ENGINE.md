@@ -384,3 +384,14 @@ Name und Zeitraum (D34). Lesen: `auto_links.household_absences(user)` bzw. `GET 
 (laufend oder Beginn in 30 Tagen, nicht abgesagt, Reise für die einschaltende Person sichtbar, gleicher aktiver
 Haushalt). Ohne Haushalt: Vorschau erklärt, warum nichts erscheint; Anlegen bleibt erlaubt. Löschen der Reise entfernt
 die Verbindung (`connections/signals.py`). Migration `connections/0008_trip_absence_auto_link` (nur Auswahlwerte).
+
+## Projekte & Ziele in der Zeit – Planner Phase 09 (11.12.2026)
+
+Keine neuen Paare. Projekt ↔ Reise und Projekt ↔ Sparziel (seit Planner Phase 02) bekommen „passt dazu“ in
+`relevance.py`: Projekt ↔ Reise wie Aufgaben (Reisebezug wie bei Sparzielen oder Zieldatum bis 30 Tage vor der Reise),
+Projekt ↔ Sparziel bei gleichem Stichwort oder Zieldaten höchstens `PROJECT_GOAL_DAYS = 30` Tage auseinander; die Demo
+spiegelt das (`connection-relevance.ts`, `test_demo_mirror.py`). Projekte stehen jetzt im Demo-Katalog. Projektkarte und
+Übersicht zeigen verknüpfte Reise/Sparziel über `summary/` (`connectionHints` mit `refresh`). Fristen der Projekte im
+Kalender sind wie V2 berechnet, nicht gespeichert, liegen aber in Organisation (`GET organisation/deadlines/`), nicht in
+`auto_links.py`: sie haben keine fremde Quelle und nichts zum Pausieren. Doku: `docs/planner/09-time-coordination.md`.
+

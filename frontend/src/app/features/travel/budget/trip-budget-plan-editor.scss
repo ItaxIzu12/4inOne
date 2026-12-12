@@ -1,0 +1,36 @@
+// Aus travel.scss übernommen (07.12.2026), seit der Dialog eine eigene Komponente ist.
+.budget-plan {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.budget-plan li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 140px;
+  align-items: center;
+  gap: 10px;
+}
+.budget-plan app-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text-secondary);
+}
+.budget-plan input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  text-align: right;
+}
+.budget-plan__sum {
+  margin: 4px 0 0;
+  font-size: var(--fs-secondary);
+}
+.setup-hint {
+  margin: 4px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--text-secondary);
+}

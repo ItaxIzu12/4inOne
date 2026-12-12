@@ -19,6 +19,8 @@ import { DemoPrivateFinanceApi } from './features/finance/data/demo-private-fina
 import { PrivateFinanceApi } from './features/finance/data/private-finance-api.service';
 import { DemoHaushaltDataProvider } from './features/household/data/demo-household-data-provider';
 import { HAUSHALT_DATA_PROVIDER } from './features/household/data/household-data-provider';
+import { HomeMasterDataApi } from './features/household/data/masterdata-api.service';
+import { DemoHomeMasterDataApi } from './features/household/data/demo-masterdata';
 import { DemoOrganisationApi } from './features/organization/data/demo-organization-api';
 import { OrganisationApi } from './features/organization/data/organization-api.service';
 import { DemoReisenApi } from './features/travel/data/demo-travel-api';
@@ -29,6 +31,7 @@ import { TripOfflineSync } from './features/travel/shared/trip-offline-sync';
 export const DEMO_PROVIDERS: Provider[] = [
   { provide: DEMO_MODE, useValue: true },
   { provide: HAUSHALT_DATA_PROVIDER, useClass: DemoHaushaltDataProvider },
+  { provide: HomeMasterDataApi, useClass: DemoHomeMasterDataApi },
   { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
   { provide: OrganisationApi, useClass: DemoOrganisationApi },
   { provide: ReisenApi, useClass: DemoReisenApi },
@@ -67,6 +70,12 @@ export const DEMO_ROUTES: Routes = [
         title: brandTitle('Finanzen – Demo'),
         loadComponent: () =>
           import('./features/finance/private-finance').then((m) => m.PrivateFinance),
+        data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
+        path: 'haushalt/einrichten',
+        title: brandTitle('Räume & Einstellungen – Demo'),
+        loadComponent: () => import('./features/household/masterdata/masterdata-page').then((m) => m.MasterDataPage),
         data: { dashboardNav: true, sidebarNav: true },
       },
       {

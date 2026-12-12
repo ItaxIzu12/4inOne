@@ -177,6 +177,10 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.exp__amount.is-refund {
+  /* Erstattung wie in Finanzen (Geld zurück); das Wort „Erstattung“ steht in der Zeile, Farbe ist nie allein */
+  color: var(--success);
+}
 .exp__amount small {
   color: var(--text-secondary);
   font-size: var(--fs-caption);
@@ -184,6 +188,45 @@
 }
 .more {
   margin-top: 4px;
+}
+// Prognose „Mit Gebuchtem“ (Reisebudget 05.12.2026): eine ruhige Zeile unter der Rechnung, kein vierter KPI.
+.outlook {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.outlook b {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+// Gebucht, noch nicht erfasst: Zeilen wie Ausgaben, rechts „Als Ausgabe übernehmen“.
+.open-lead {
+  margin: 4px 0 6px;
+  font-size: var(--fs-meta);
+}
+.open {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.open li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+}
+.open li + li {
+  border-top: 1px solid var(--line);
+}
+.open__adopt {
+  flex: none;
 }
 .empty__actions {
   display: flex;
@@ -275,6 +318,13 @@
   background: var(--error);
 }
 @media (max-width: 560px) {
+  .open li {
+    flex-wrap: wrap;
+  }
+  .open__adopt {
+    width: 100%;
+    justify-content: center;
+  }
   .kpis:not(.kpis--single) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -284,4 +334,8 @@
   .kpis dd {
     font-size: var(--fs-section);
   }
+}
+
+.savings__line {
+  margin: 0 0 8px;
 }

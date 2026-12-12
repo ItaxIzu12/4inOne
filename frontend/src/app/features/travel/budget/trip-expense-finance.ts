@@ -47,7 +47,8 @@ export class TripExpenseFinanceCard {
   readonly loadError = signal(false);
   /** Meine Ausgaben (ich habe bezahlt), neueste zuerst */
   readonly mine = computed(() =>
-    [...this.expenses()].filter((e) => this.states()[e.id]?.can_book).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id),
+    // Erstattungen nicht: E11 legt nur Ausgaben an (Erstattungen in Finanzen erst mit den Verbindungen, TRAVEL_FINANCE_INTEGRATION.md § 6)
+    [...this.expenses()].filter((e) => e.kind !== 'REFUND' && this.states()[e.id]?.can_book).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id),
   );
   readonly bookedCount = computed(() => this.mine().filter((e) => this.states()[e.id]?.booking).length);
   readonly showAll = signal(false);

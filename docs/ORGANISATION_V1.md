@@ -1,6 +1,7 @@
 # Organisation V1 — Stand (eingefroren)
 
-Stand: 08.10.2026. Grundlage: „4inOne – ORGANISATION V1 – FINALER MASTER PROMPT“.
+Stand: 08.10.2026, nachgeführt am 08.12.2026 (Abschnitt „Stand 08.12.2026“ und die angepassten Abschnitte Navigation,
+APIs, Tests). Grundlage: „4inOne – ORGANISATION V1 – FINALER MASTER PROMPT“.
 Organisation hilft, Termine, Aufgaben und Notizen schnell im Griff zu behalten — ohne zweite Produktivitätsplattform.
 
 ## Analyse
@@ -19,8 +20,13 @@ Today-Aggregation, Verknüpfungsbereich (`app-connections`).
 
 ## Navigation
 
-Genau drei Reiter: **Kalender** (Heute · Woche · Monat) · **Aufgaben** (Alle · Heute · Überfällig · Wiederkehrend ·
-Erledigt) · **Notizen** (Angeheftet, danach zuletzt bearbeitet). Alte Links `?tab=overview|files` führen zum Kalender.
+Fünf Reiter (Planner Phase 03, 09.12.2026; vorher vier, V1 hatte drei): **Übersicht** (vorher „Heute“; seit
+Planner Phase 04 die Tageszentrale mit Agenda, Tagesfokus, Aufgaben, Demnächst, Notizen, Projekten und Schnell
+anlegen – `docs/planner/04-overview.md`; Standard) · **Kalender** (Tag · Woche · Monat · Agenda; seit Planner Phase 05 mit Zeitraster, Filtern,
+Serienbearbeitung, eigenen Regeln, Zeitzonen, Push-Erinnerungen und ICS-Export – `docs/planner/05-calendar.md`) · **Aufgaben** (seit Planner Phase 06 Inbox · Heute · Anstehend · Überfällig · Alle · Erledigt · Archiv und eigene Listen, Schnellerfassung, Mehrfachauswahl mit Rückgängig, Unteraufgaben, Zeitblöcke im Kalender – `docs/planner/06-tasks.md`) ·
+**Notizen** (seit Planner Phase 07 eigener Editor mit Überschriften, Listen, Checklisten und Links, Autosave mit Konfliktschutz, Ordner, Schlagwörter, Favoriten, Archiv, Export als Markdown/Text und Verknüpfungen – `docs/planner/07-notes.md`) · **Projekte & Ziele** (seit Planner Phase 08 Ansichten Aktiv · Alle · Projekte · Ziele · Abgeschlossen · Archiv, Detail mit Meilensteinen, Aufgaben, Notizen und Verknüpfungen, Anlegen, Status, Archiv – `docs/planner/08-projects.md`; seit Phase 09 Zieldaten und Meilensteine als Fristen im Kalender und unter „Demnächst“, verknüpfte Reise/Sparziel auf Karte und Übersicht – `docs/planner/09-time-coordination.md`). Seit Planner Phase 10 lädt der Notizbereich (mit Editor) erst beim Öffnen des Reiters nach (`@defer`, eigener Chunk); Qualität, axe-Gesamtprüfung und Abfragezahl-Tests in `docs/planner/10-quality.md`..
+`?tab=today|calendar|tasks|notes|projects`; ein unbekannter Wert führt zur Übersicht. Bausteine:
+`docs/planner/03-design-system.md`.
 
 ## Models und Migration (`organisation/0005_organisation_v1`, nur additiv)
 
@@ -40,8 +46,13 @@ wäre eine riskante Datenmigration und ist als spätere Aufgabe dokumentiert.
 | --- | --- |
 | `events/?start=JJJJ-MM-TT&end=JJJJ-MM-TT&timezone=` | Termine des Zeitraums (max. 400 Tage), Wiederholungen je Vorkommen mit `series_starts_at` |
 | `events/`, `events/<id>/` | CRUD; vergangene Termine erlaubt; Ende vor Beginn → 400 |
-| `tasks/?status=&due_date=&overdue=1&recurring=1` | Aufgaben; `recurrence` setzt die Wiederholung; DONE auf wiederkehrender Aufgabe rückt sie weiter |
-| `notes/` | Notizen (angeheftete zuerst, dann zuletzt bearbeitet) |
+| `tasks/?status=&due_date=&overdue=1&recurring=1&view=` | Aufgaben; `recurrence` setzt die Wiederholung; DONE auf wiederkehrender Aufgabe rückt sie weiter (mit Verlauf `completions/`); dazu `archive/`, `restore/`, `uncomplete/`, `bulk/` und `task-blocks/` (Phase 06) |
+| `events/import/` | ICS-Datei übernehmen (im Browser gelesen, höchstens 1000 Zeilen, `dry_run` = Vorschau, Dubletten nach Titel + Beginn; höchstens 20 Importe je Stunde, Schreiben allgemein 120/min) |
+| `notes/` | Notizen im Lumiknot-Markdown (`body_format`), Prüfung von Links und Länge auf dem Server, `version` (409), `archive/`, `restore/`, `export/?as=md\|txt` (Phase 07); Ordner über `note-folders/` |
+| `files/` (`note=<id>`) | Anhänge an Notizen (Fotos, PDF); Speicherkontingent je Person |
+| `calendars/`, `calendars/<id>/`, `calendars/<id>/members/<user_id>/` | gemeinsame Kalender und Mitglieder |
+| `shares/`, `shares/given/<user_id>/`, `shares/received/<user_id>/` | Kalenderfreigaben wie Outlook |
+| `abos/`, `abos/<id>/`, `abos/<id>/aktualisieren/`, `abos/termine/` | Kalender-Abos (nur lesend, siehe unten) |
 | `today/` | Tagesübersicht fürs Dashboard (berücksichtigt Wiederholungen) |
 | `summary/` | `events_today`, `tasks_today`, `overdue_tasks` in einer Antwort |
 
@@ -57,9 +68,13 @@ Zugriff auf persönliche Organisation-Daten.
   Tag), ganztägig, Zeitraumfilter, wöchentliche/jährliche Wiederholung (auch über die Zeitumstellung), Aufgabenfilter,
   vergangene Fälligkeit, Erledigen einmalig/wiederkehrend, Notizen (Inhalt ohne Titel, anheften, lösen, Reihenfolge),
   kein Zugriff und keine Metadaten für andere Personen, Summary.
+- Backend außerdem `test_shared_calendars.py`, `test_calendar_shares.py`, `test_subscriptions.py`,
+  `test_event_import.py`, `test_notizen_dateien.py` (zusammen 91 Tests, Stand 08.12.2026).
 - Frontend `organization-logic.spec.ts`: Monatsraster, Woche ab Montag, Zeiten, Wiederholungen im Zeitraum,
-  Aufgabenansichten, Notiztitel und Datum.
-- E2E `organization.spec.ts`: leeres Konto (Empty States, keine Demo-Daten), Kalender lädt nur den Zeitraum,
+  Aufgabenansichten, Notiztitel und Datum; `org-day-logic.spec.ts` (Tageslinie), `org-import.spec.ts` (ICS lesen).
+- E2E `organisation-import.spec.ts` (ICS-Import), `note-attachments.spec.ts` (Anhänge an Notizen),
+  `connections-v2.spec.ts` (Haushaltsaufgaben, abgeleitete Kalendereinträge).
+- E2E `organisation.spec.ts`: leeres Konto (Empty States, keine Demo-Daten), Kalender lädt nur den Zeitraum,
   Termin mit Fehler am Feld + Wiederholung, Schnelleingabe, Erledigen/Wieder öffnen, Notiz, Löschen mit Bestätigung,
   Demo-Ansichten, axe bei 360/390/430/820/1440 px, Tagesstreifen am Handy.
 
@@ -76,8 +91,9 @@ Zugriff auf persönliche Organisation-Daten.
 
 ## Bewusst nicht implementiert
 
-Connections, Suggestions, Automationen, externe Kalender (Google/Outlook/Apple/CalDAV), Dateien-Reiter, AI,
-Teilen von Objekten, Projektmanagement.
+Suggestions, Automationen, Schreiben in externe Kalender (Google/Outlook/Apple/CalDAV-Sync; lesende Abos gibt es,
+siehe unten), Dateien-Reiter, AI, Teilen von Aufgaben und Notizen, Projektmanagement. (Connections und das Teilen von
+Terminen über gemeinsame Kalender und Freigaben kamen nach V1 hinzu, siehe unten.)
 
 ## Technische Schulden
 
@@ -87,8 +103,9 @@ Teilen von Objekten, Projektmanagement.
 
 ## Eingefroren
 
-Organisation V1 ist eingefroren. Danach nur Bugfixes, Security, Accessibility, Performance und echte UX-Probleme
-aus Tests — keine neuen Reiter oder Funktionen, bis alle vier Kernbereiche getestet sind.
+Organisation V1 wurde am 08.10.2026 eingefroren. Danach kamen mit Freigabe dennoch Funktionen hinzu (Reiter „Heute“,
+gemeinsame Kalender, Freigaben, Tagesblatt, ICS-Import, Kalender-Abos, Haushaltsaufgaben, Notiz-Anhänge); sie sind in
+den Abschnitten unten beschrieben. Weitere neue Reiter oder Funktionen nur nach Freigabe.
 
 
 ## Design System V3 (10.10.2026)
@@ -112,3 +129,40 @@ freigegebene Kalender erscheinen als Filter „Kalender von …“ und lassen si
 **Tagesblatt:** Ein Klick auf einen Tag (Monat, Woche, Tagesstreifen) zeigt dessen Termine; von dort öffnest du einen
 Termin oder legst mit „Termin an diesem Tag“ weitere an — nach dem Speichern kehrst du zum Tagesblatt zurück. Leere
 Tage öffnen direkt „Termin hinzufügen“. In der Woche legt die freie Fläche einer Spalte („+“) einen Termin an.
+
+## Stand 08.12.2026 — was nach V1 dazukam
+
+- **Reiter „Heute“** (31.10.2026, `today/org-today.*`, Rechnungen in `shared/org-day-logic.ts`): Kopfkarte mit Terminen
+  und Aufgaben des Tages, darunter die Tageslinie (Termine in Folge, dazwischen Zeit ohne Termin — antippen legt dort
+  einen Termin an), daneben die Aufgaben für heute und die angeheftete Notiz. Design: `docs/DESIGN_SYSTEM.md` › Heute.
+  Seit 09.12.2026 (Planner Phase 04) „Übersicht“ mit Tagesfokus (`organisation.DailyFocus`, `focus/`, Migration
+  `0013_daily_focus`, höchstens drei Aufgaben je Tag); die angeheftete Notiz ist in „Zuletzt bearbeitet“ aufgegangen.
+- **ICS-Import** (`calendar/org-import*.ts`): Die Datei wird im Browser gelesen; der Server prüft jede Zeile mit
+  demselben Serializer wie einen Termin von Hand, zeigt erst eine Vorschau (neu · schon vorhanden · fehlerhaft) und
+  legt dann alles Gültige in einem Schritt an. Importierte Termine sind privat.
+- **Kalender-Abos** (O3, 22.11.2026; `CalendarSubscription`, Migration `0009`, `subscriptions.py`,
+  `calendar/org-subscriptions.*`): fremder Kalender per `https://`/`webcal://`-Link, nur lesend, nur für die Person,
+  die abonniert hat. Höchstens 5 Abos, 3 MB, 2000 Termine (60 Tage zurück, 366 voraus); stündlich per
+  `refresh_calendar_subscriptions` (systemd-Timer, `docs/ARCHITECTURE.md`). Schutz: nur HTTPS auf Port 443, keine
+  Zugangsdaten im Link, alle aufgelösten Adressen müssen öffentlich sein (Verbindung an die geprüfte IP gebunden,
+  jede Weiterleitung neu geprüft, höchstens 3), 10 s Timeout. Der Link wird nie vollständig zurückgegeben.
+  Abo-Termine erscheinen als „Abo · <Name>“ und lassen sich nicht bearbeiten.
+- **Haushaltsaufgaben in Organisation** (Connection Engine V2, `tasks/org-household-tasks.*`): dieselben Datensätze
+  wie im Haushalt (keine Kopie), höchstens 100, zugewiesen an mich oder niemanden
+  (`docs/CONNECTION_ENGINE_V2_TEST_REPORT.md`).
+- **Abgeleitete Kalendereinträge** (Connection Engine V2): Kündigungsfristen, Wartungen, Reisen, Sparziele erscheinen
+  nur lesend im Kalender und öffnen ihre Quelle.
+- **Anhänge an Notizen** (`PersonalFile.note`, Migration `0008`, `shared/features/attachments/attachment-field.*`):
+  Fotos und PDF, Upload über `files/` mit `note=<id>`; Regeln in `docs/AUTH_AND_PERMISSIONS.md`.
+- **Planner-Fundament** (Phase 02, 08.12.2026; Migrationen `0010`, `0011`, `connections/0010`): eigene RFC-5545-Regeln,
+  Zeitzone je Termin, ganztägig als lokale Daten, Ausnahmen und „ab hier ändern“, Listen, Schlagwörter, Unteraufgaben,
+  Notizordner, Projekte/Ziele mit Meilensteinen, Erinnerungsdaten, Archiv und Versionsprüfung (409). Nur Backend und
+  API, noch ohne Oberfläche: `docs/planner/02-backend-architecture.md`.
+
+Offene Punkte aus der Prüfung vom 08.12.2026 (nicht behoben):
+
+- ~~`tasks/?overdue=1` und das Weiterrücken wiederkehrender Aufgaben rechnen mit der Server-Zeitzone~~ — behoben am
+  09.12.2026: Aufgaben haben eine eigene Zone, `overdue` nimmt `?timezone=` (`docs/planner/02-backend-architecture.md`
+  § 7).
+- `organization.ts` ist mit rund 860 Zeilen groß und hat keine Komponenten-Tests; Kandidat für eine Aufteilung wie
+  Reisen O3 (nur nach Freigabe).

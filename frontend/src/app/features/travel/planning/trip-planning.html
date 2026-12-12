@@ -14,6 +14,13 @@
       }
     </div>
 
+    @if (tasks().length) {
+      <div class="task-progress">
+        <p class="num" id="pl-task-progress">{{ doneCount() }} von {{ tasks().length }} erledigt</p>
+        <span class="bar" role="progressbar" aria-labelledby="pl-task-progress" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="taskPercent()"><span [style.width.%]="taskPercent()"></span></span>
+      </div>
+    }
+
     @if (canEdit() && tasks().length) {
       <form class="quick" (submit)="submit($event)">
         <label class="quick__field" for="trip-task-quick">

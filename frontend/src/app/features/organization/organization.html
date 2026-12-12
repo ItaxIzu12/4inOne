@@ -1,4 +1,4 @@
-<app-save-feedback [message]="notice()" (dismissed)="notice.set('')" />
+<app-save-feedback [message]="notice()" [stamp]="noticeStamp()" [actionLabel]="noticeAction()?.actionLabel ?? ''" (action)="runNoticeAction()" (dismissed)="dismissNotice()" />
 <app-org-import-dialog [open]="importOpen()" (closed)="importOpen.set(false)" (imported)="onImported($event)" />
 <app-org-subscriptions [open]="subscriptionsOpen()" (closed)="subscriptionsOpen.set(false)" (changed)="onSubscriptionsChanged()" />
 <app-shell
@@ -12,18 +12,13 @@
             <p class="subtitle">Dein Tag, deine Aufgaben, deine Notizen – nur für dich.</p>
           </div>
         </div>
-        <button class="primary" [attr.aria-label]="headAction()" (click)="headActionClick()">
-          <app-icon name="plus" /><span>{{ headAction() }}</span>
-        </button>
-      </header>
-      <div class="tabs domain-tabs" role="tablist" aria-label="Organisation Ansichten" (keydown)="onTabKeydown($event)">
-        @for (t of tabs; track t.key) {
-          <button type="button" role="tab" [id]="'org-tab-' + t.key" aria-controls="org-panel" [attr.aria-selected]="tab() === t.key"
-            [attr.tabindex]="tab() === t.key ? 0 : -1" (click)="selectTab(t.key)">
-            <app-icon [name]="t.icon" aria-hidden="true" />{{ t.label }}
+        @if (headAction()) {
+          <button class="primary" [attr.aria-label]="headAction()" (click)="headActionClick()">
+            <app-icon name="plus" /><span>{{ headAction() }}</span>
           </button>
         }
-      </div>
+      </header>
+      <app-area-tabs class="domain-tabs" [tabs]="tabs" [selected]="tab()" label="Organisation Ansichten" idPrefix="org-tab-" panelId="org-panel" (select)="selectTab($event)" />
     </div>
 
     <!-- Inhalt des gewählten Reiters (Reiter-Muster wie Haushalt: tablist/tab/tabpanel) -->
@@ -46,17 +41,23 @@
         }
         <app-org-today
           [intro]="showGuide()"
-          [events]="events()"
+          [events]="overviewEvents()"
           [tasks]="tasks()"
           [notes]="notes()"
           [loading]="eventsLoading()"
+          [listsLoading]="loading()"
           [busy]="saving()"
           (openEvent)="open('event', $event)"
+          (openDerived)="openDerived($event)"
           (addEvent)="open('event', undefined, $event)"
           (openTask)="open('task', $event)"
           (toggleTask)="toggle($event)"
           (openNote)="openNote($event)"
-          (showAll)="selectTab($event)"
+          (openProject)="openProject($event)"
+          (showAll)="overviewShow($event)"
+          (compose)="overviewCompose($event)"
+          (changed)="overviewChanged($event)"
+          (dayChanged)="loadToday()"
         />
       }
       @case ('calendar') {
@@ -68,18 +69,23 @@
         <app-org-calendar
           [events]="visibleEvents()"
           [loading]="eventsLoading()"
+          [weekStart]="weekStart()"
           [(selectedDay)]="selectedDay"
           [(view)]="calendarView"
+          [(filters)]="calendarFilters"
           (rangeChange)="loadEvents($event)"
           (openEvent)="open('event', $event)"
           (addEvent)="open('event', undefined, $event)"
           (addEventOnDay)="openOnDay($event)"
+          (addEventAt)="openAt($event)"
+          (moveEvent)="moveEvent($event)"
         />
         <app-org-day-sheet [day]="daySheet()" [events]="visibleEvents()" (openEvent)="fromSheetOpen($event)" (add)="fromSheetAdd($event)" (closed)="daySheet.set(null)" />
         <p class="cal-import">
           <span>Termine aus Google, Apple oder Outlook?</span>
           <button type="button" class="link-btn" (click)="subscriptionsOpen.set(true)"><app-icon name="repeat" aria-hidden="true" />Kalender abonnieren</button>
           <button type="button" class="link-btn" (click)="importOpen.set(true)"><app-icon name="upload" aria-hidden="true" />Einmal importieren</button>
+          <button type="button" class="link-btn" (click)="exportCalendar()"><app-icon name="download" aria-hidden="true" />Als ICS-Datei exportieren</button>
         </p>
       }
       @case ('tasks') {
@@ -92,8 +98,9 @@
             [tasks]="tasks()"
             [busy]="saving()"
             (openTask)="open('task', $event)"
-            (toggleTask)="toggle($event)"
             (addTask)="open('task')"
+            (changed)="tasksChanged($event)"
+            (feedback)="showFeedback($event)"
           />
         }
       }
@@ -101,13 +108,24 @@
         @if (loading()) {
           <p class="state" role="status">Notizen werden geladen …</p>
         } @else {
-          <app-org-notes [notes]="notes()" [busy]="saving()" (openNote)="openNote($event)" (togglePin)="togglePin($event)" (quickNote)="quickNote($event)" />
+          @defer (on immediate) {
+            <app-org-notes [notes]="notes()" [busy]="saving()" [request]="noteRequest()" (changed)="notesChanged($event)" (feedback)="showFeedback($event)" (quickNote)="quickNote($event)" />
+          } @loading (after 150ms; minimum 300ms) {
+            <p class="state" role="status">Notizen werden geladen …</p>
+          } @error {
+            <p class="inline-error" role="alert">Der Notizbereich konnte nicht geladen werden. Bitte lade die Seite neu.</p>
+          }
         }
+      }
+      @case ('projects') {
+        <app-org-projects [tasks]="tasks()" [notes]="notes()" [busy]="saving()" [request]="projectRequest()"
+          (openTask)="open('task', $event)" (toggleTask)="toggle($event)" (tasksChanged)="tasksChanged($event)"
+          (openNote)="openNote($event)" (newNote)="newProjectNote($event)" (feedback)="showFeedback($event)" (detailOpen)="projectDetailOpen.set($event)" />
       }
     }
     </div>
     <!-- Solange der Startleitfaden sichtbar ist, trägt er den Hauptschritt — kein zweiter schwebender Knopf darüber -->
-    @if (!(tab() === 'today' && showGuide())) {
+    @if (headAction() && !(tab() === 'today' && showGuide())) {
       <app-mobile-action [label]="headAction()" icon="plus" (pressed)="headActionClick()" />
     }
   </main></app-shell
@@ -172,7 +190,16 @@
       }
     </div>
     @if (editingSeries()) {
-      <p class="series-note" role="note"><app-icon name="repeat" aria-hidden="true" />Änderungen gelten für alle Wiederholungen dieses Termins.</p>
+      <!-- Planner Phase 05: Serie – für welche Vorkommen gilt die Änderung (und das Löschen)? -->
+      <fieldset class="series-scope">
+        <legend><app-icon name="repeat" aria-hidden="true" />Wiederholender Termin – ändern oder löschen für</legend>
+        @for (o of scopeOptions; track o.value) {
+          <label class="series-scope__opt"><input type="radio" name="series-scope" [value]="o.value" [checked]="scope() === o.value" (change)="scope.set(o.value)" />{{ o.label }}</label>
+        }
+        @if (scope() === 'one') {
+          <p class="series-scope__hint">Für diesen einen Termin lassen sich Titel, Zeit, Ort und Beschreibung ändern. Wiederholung, Kategorie, Kalender und Erinnerungen gelten für die ganze Serie.</p>
+        }
+      </fieldset>
     }
     <div class="field-row">
       <app-field label="Datum" [error]="dateError()" [hint]="dateLocked() ? 'Im Kalender gewählt' : ''">
@@ -196,15 +223,40 @@
           <app-time-picker formControlName="end_time" [clearable]="true" />
         </app-field>
       </div>
+      <!-- Zeitzone: meist die eigene; nur bei Bedarf aufklappen (z. B. Termin am Reiseziel) -->
+      @if (timezoneOpen() || foreignZone()) {
+        <app-field label="Zeitzone" hint="Datum und Uhrzeit gelten in dieser Zeitzone.">
+          <app-select formControlName="timezone" [options]="timezoneChoices()" inputId="event-timezone" />
+        </app-field>
+      } @else {
+        <button type="button" class="link-btn tz-toggle" (click)="timezoneOpen.set(true)"><app-icon name="clock" aria-hidden="true" />Zeitzone: {{ form.controls.timezone.value.replace('_', ' ') }} – ändern</button>
+      }
     }
-    <div class="field-row">
-      <app-field label="Wiederholung">
-        <app-select formControlName="recurrence" [options]="repeatOptions" />
-      </app-field>
-      <app-field label="Kategorie">
-        <app-select formControlName="category" [options]="categoryOptions" />
-      </app-field>
-    </div>
+    @if (overlaps().length) {
+      <p class="overlap-note" role="note">
+        <app-icon name="info" aria-hidden="true" />Überschneidet sich mit
+        @for (o of overlaps(); track o.id + o.starts_at; let last = $last) {<b>{{ o.title }}</b> ({{ readOnlyWhen(o).split(' · ')[1] }}){{ last ? '' : ', ' }}}
+      </p>
+    }
+    @if (scope() !== 'one' || !editingSeries()) {
+      <div class="field-row">
+        <app-field label="Wiederholung">
+          <app-select formControlName="recurrence" [options]="eventRepeatOptions" />
+        </app-field>
+        <app-field label="Kategorie">
+          <app-select formControlName="category" [options]="categoryOptions" />
+        </app-field>
+      </div>
+      @if (form.controls.recurrence.value === 'custom') {
+        <app-org-recurrence-editor [(draft)]="draft" [startDay]="form.controls.date.value" />
+        @if (draftProblem()) {
+          <p class="field-error" role="alert">{{ draftProblem() }}</p>
+        }
+      }
+      @if (reminderChannel(); as channel) {
+        <app-org-reminder-picker [(selected)]="reminderMinutes" [allDay]="form.controls.all_day.value || !form.controls.start_time.value" [channel]="channel" />
+      }
+    }
     <app-field label="Ort" [optional]="true">
       <app-place-input inputId="event-location" formControlName="location" [maxLength]="240" placeholder="z. B. Praxis Dr. Weber oder Adresse" />
     </app-field>
@@ -226,14 +278,65 @@
         <app-select formControlName="recurrence" [options]="repeatOptions" />
       </app-field>
     </div>
+    <div class="field-row">
+      <app-field label="Liste" [optional]="true">
+        <app-select formControlName="list_id" [options]="listOptions()" />
+      </app-field>
+      <app-field label="Projekt oder Ziel" [optional]="true">
+        <app-select formControlName="project_id" [options]="projectOptions()" />
+      </app-field>
+    </div>
+    <div class="field-row">
+      <app-field label="Geschätzte Dauer" [optional]="true" hint="Wie lange es etwa dauert – eingeplant wird separat.">
+        <app-select formControlName="estimated" [options]="estimateOptions" />
+      </app-field>
+      <app-field label="Kategorie" [optional]="true">
+        <app-select formControlName="task_category" [options]="taskCategoryOptions" />
+      </app-field>
+    </div>
     @if (editId()) {
       <app-field label="Status">
-        <app-select formControlName="status" [options]="statusOptions" />
+        <app-select formControlName="status" [options]="statusOptions()" />
       </app-field>
     }
-    <app-field label="Projekt" [optional]="true" hint="Zum Gruppieren, z. B. Familie, Beruf oder Hausbau.">
-      <input id="task-project" formControlName="project" maxlength="60" placeholder="z. B. Familie" />
-    </app-field>
+    <fieldset class="tag-field">
+      <legend>Schlagwörter <span class="muted">(optional)</span></legend>
+      <div class="tag-field__chips">
+        @for (t of plannerTags(); track t.id) {
+          <button type="button" class="tag-chip" [attr.aria-pressed]="taskTagIds().includes(t.id)" (click)="toggleTaskTag(t.id)">#{{ t.name }}</button>
+        }
+        <span class="tag-field__new">
+          <label class="sr-only" for="task-new-tag">Neues Schlagwort</label>
+          <input
+            id="task-new-tag"
+            maxlength="40"
+            placeholder="+ Schlagwort"
+            [value]="newTagName()"
+            (input)="newTagName.set($any($event.target).value)"
+            (keydown.enter)="addTaskTag($event)"
+          />
+        </span>
+      </div>
+    </fieldset>
+    @if (reminderChannel(); as channel) {
+      <app-org-reminder-picker [(selected)]="reminderMinutes" [allDay]="!form.controls.due_time.value" [channel]="channel" [disabled]="!form.controls.due_date.value" />
+      @if (!form.controls.due_date.value) {
+        <p class="muted field-note">Erinnerungen brauchen ein Fälligkeitsdatum.</p>
+      }
+    }
+    @if (editingTask(); as task) {
+      @if (!task.parent_id) {
+        <app-org-task-details [task]="task" [tasks]="tasks()" (changed)="reloadTasksPublic()" (feedback)="showFeedback($event)" />
+      }
+      <button type="button" class="link-btn task-archive" [disabled]="saving()" (click)="archiveEditing()">
+        <app-icon name="archive" aria-hidden="true" />Archivieren
+      </button>
+    }
+    @if (form.controls.project.value) {
+      <app-field label="Projekt (Freitext, alt)" [optional]="true" hint="Früheres Freitext-Projekt – besser oben ein Projekt wählen.">
+        <input id="task-project" formControlName="project" maxlength="60" />
+      </app-field>
+    }
   }
   <app-field label="Beschreibung" [optional]="true">
     <textarea id="entry-description" formControlName="description" rows="3" maxlength="5000"></textarea>
@@ -244,27 +347,3 @@
   }
 </app-modal-form>
 
-<app-modal-form
-  icon="file-text"
-  [title]="noteId() ? 'Notiz bearbeiten' : 'Neue Notiz'"
-  [open]="noteOpen()"
-  [saving]="saving()"
-  [error]="noteError()"
-  [deleteLabel]="noteId() ? 'Notiz löschen' : ''"
-  closeLabel="Notiz schließen"
-  (submitted)="saveNote()"
-  (closed)="noteOpen.set(false)"
-  (deleted)="removeNote()"
->
-  <app-field label="Titel" [optional]="true">
-    <input id="note-title" maxlength="120" [value]="noteTitle()" (input)="noteTitle.set($any($event.target).value)" />
-  </app-field>
-  <app-field label="Inhalt" [error]="noteBodyError()" hint="Eine Zeile mit „•“ oder „-“ am Anfang wird zur Aufzählung.">
-    <textarea id="note-body" rows="8" maxlength="10000" [value]="noteBody()" (input)="noteBody.set($any($event.target).value)"></textarea>
-  </app-field>
-  <app-attachment-field [attachments]="noteAttachments() ?? []" [load]="loadFile" />
-  <label class="check-row">
-    <input type="checkbox" [checked]="notePinned()" (change)="notePinned.set($any($event.target).checked)" />
-    <span>Oben anheften<small>Angeheftete Notizen stehen immer zuerst.</small></span>
-  </label>
-</app-modal-form>

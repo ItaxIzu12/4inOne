@@ -2,6 +2,8 @@ import { AttachmentItem } from '../../../shared/features/attachments/attachment-
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { HttpErrorResponse } from '@angular/common/http';
+import { DemoHomeMasterData } from './demo-masterdata';
 import { DemoPrivateFinanceApi } from '../../finance/data/demo-private-finance-api';
 import { FinanceTransaction, PrivateFinanceApi } from '../../finance/data/private-finance-api.service';
 import {
@@ -23,12 +25,15 @@ import {
   TaskDto,
   TaskInput,
   TaskWeekStatsDto,
-  TaskStatus,
+  TaskEntryKind,
+  TaskHistoryEntryDto,
+  TaskListStatus,
   UpcomingDeadlineDto,
 } from './household-api.service';
 import { HaushaltDataProvider } from './household-data-provider';
+import { afterCompletion, calendarDates, isRecurring, nextCalendar, plusDays } from '../shared/recurrence-logic';
 import { SECTIONS, addDaysIso, addMonthsIso, daysUntil, guessSectionDemo, todayIso } from '../shared/household-logic';
-import { UPCOMING_DAYS, cancellationDeadline, computeContractStatus, isRunning, monthlyEquivalent } from '../shared/contracts-logic';
+import { UPCOMING_DAYS, cancellationDeadline, computeContractStatus, isRunning, monthlyEquivalent, termOutdated } from '../shared/contracts-logic';
 
 // Sicherheitskritisch wie demo-private-finance-api.ts: diese Datei
 // importiert KEINEN HttpClient. Einzige Abhängigkeit sind die privaten
@@ -209,7 +214,7 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
 
   private tasks: TaskDto[] = [
     task({ id: 'demo-task-1', title: 'Pflanzen gießen', description: 'Zimmerpflanzen und Balkon', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(-1), is_overdue: true, room: 'wohnzimmer', duration_minutes: 10, priority: 'niedrig', streak: 0 }),
-    task({ id: 'demo-task-2', title: 'Bad putzen', description: 'Waschbecken, Dusche, WC', recurrence: 'weekly', recurrence_days: 7, effort: 3, due_date: todayIso(), room: 'bad', duration_minutes: 20, streak: 4 }),
+    task({ id: 'demo-task-2', title: 'Bad putzen', description: 'Waschbecken, Dusche, WC', recurrence: 'weekly', recurrence_days: 7, effort: 3, due_date: todayIso(), room: 'bad', duration_minutes: 20, streak: 4, category_id: 'demo-cat-reinigung' }),
     task({ id: 'demo-task-3', title: 'Müll rausbringen', description: 'Restmüll und Papier', recurrence: 'weekly', recurrence_days: 7, due_date: addDaysIso(1), room: 'aussen', duration_minutes: 5, priority: 'hoch', streak: 8 }),
     // Heute statt weit in der Zukunft: sonst wäre die einzige einmalige Demo-Aufgabe erst in 9 Tagen abhakbar
     // (siehe tasks-tab.ts notYetDue()) und ein Besuch der Demo könnte sie nie ausprobieren.
@@ -218,13 +223,17 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     task({ id: 'demo-task-6', title: 'Bettwäsche wechseln', description: 'Alle Betten', recurrence: 'weekly', recurrence_days: 7, due_date: addDaysIso(4), room: 'schlafzimmer', duration_minutes: 15, assigned_to: null, assigned_to_name: null, streak: 3 }),
     // Weitere Routinen — erst ab morgen fällig, damit „Heute“ ruhig bleibt.
     task({ id: 'demo-task-7', title: 'Küche sauber halten', description: 'Arbeitsflächen, Spüle, Herd', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(1), due_time: '20:00:00', room: 'kueche', duration_minutes: 15, streak: 12, last_done_at: hoursAgo(3), last_done_by_name: 'Sophie' }),
-    task({ id: 'demo-task-8', title: 'Wäsche waschen', description: 'Bei Bedarf, mind. 1× täglich', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(1), due_time: '22:00:00', room: 'waschkueche', duration_minutes: 10, assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 5, last_done_at: hoursAgo(2), last_done_by_name: 'Max' }),
-    task({ id: 'demo-task-9', title: 'Staubsaugen', description: 'Alle Wohnräume', recurrence: 'weekly', recurrence_days: 7, effort: 2, due_date: addDaysIso(2), room: 'alle', duration_minutes: 30, assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 6 }),
+    task({ id: 'demo-task-8', title: 'Wäsche waschen', description: 'Bei Bedarf, mind. 1× täglich', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(1), due_time: '22:00:00', room: 'waschkueche', duration_minutes: 10, category_id: 'demo-cat-waesche', assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 5, last_done_at: hoursAgo(2), last_done_by_name: 'Max' }),
+    task({ id: 'demo-task-9', title: 'Staubsaugen', description: 'Alle Wohnräume', recurrence: 'weekly', recurrence_days: 7, effort: 2, due_date: addDaysIso(2), room: 'alle', duration_minutes: 30, category_id: 'demo-cat-reinigung', assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 6 }),
     task({ id: 'demo-task-10', title: 'Rauchmelder prüfen', description: 'Testknopf drücken', recurrence: 'monthly', recurrence_months: 1, due_date: addDaysIso(25), room: 'flur', duration_minutes: 5, assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 3 }),
-    task({ id: 'demo-task-11', title: 'Fenster putzen', description: 'Innen und außen', recurrence: 'monthly', recurrence_months: 1, due_date: addDaysIso(12), room: 'alle', duration_minutes: 60, effort: 3, is_paused: true, streak: 0 }),
+    // Home Phase 04: Beispiel „Nach Erledigung“ – zwei Monate nach dem letzten Putzen wieder dran
+    task({ id: 'demo-task-11', title: 'Fenster putzen', description: 'Innen und außen', recurrence_mode: 'erledigung', recurrence_months: 2, category_id: 'demo-cat-reinigung', due_date: addDaysIso(12), room: 'alle', duration_minutes: 60, effort: 3, is_paused: true, streak: 0 }),
     task({ id: 'demo-task-12', title: 'Rasen mähen', description: 'Garten vorne und hinten', recurrence: 'weekly', recurrence_days: 7, due_date: addDaysIso(5), room: 'aussen', duration_minutes: 45, effort: 2, assigned_to: MAX.user_id, assigned_to_name: MAX.name, is_paused: true, streak: 0 }),
   ];
   private load: MemberLoadDto[] = [{ ...SOPHIE, points: 5, count: 3 }, { ...MAX, points: 4, count: 3 }];
+  /** Verlauf der Demo (wie TaskCompletion) mit dem Vorher-Stand für „Rückgängig“. */
+  private history: DemoEntry[] = [];
+  private entrySeq = 1;
 
   private folder: StoredEntry[] = [
     contract('demo-folder-1', 'Hausratversicherung', 'Beispiel-Versicherung', {
@@ -279,10 +288,94 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     }),
   ];
 
+  /** Räume und Kategorien der Demo (Haushalt V2) — geteilt mit DemoHomeMasterDataApi. */
+  private readonly master = inject(DemoHomeMasterData);
+
   constructor() {
     if (!(this.finanzen instanceof DemoPrivateFinanceApi)) {
       throw new Error('DemoHaushaltDataProvider darf nur zusammen mit DemoPrivateFinanceApi verwendet werden.');
     }
+    // Wie Migration 0013: alte Raumschlüssel und Kategorietexte werden Verweise auf die Stammdaten.
+    for (const t of this.tasks) t.room_id = this.master.roomByKey(t.room)?.id ?? null;
+    for (const e of this.folder) {
+      e.room_id = e.kind === 'geraet' ? (this.master.roomByKey(e.room)?.id ?? null) : null;
+      e.category_id = this.master.categoryByName(e.kind, e.category)?.id ?? null;
+    }
+    this.master.usageOf = (kind, id) => {
+      const same = (value: Id | null | undefined) => value != null && String(value) === String(id);
+      if (kind === 'room') {
+        return { tasks: this.tasks.filter((t) => same(t.room_id)).length, devices: this.folder.filter((e) => same(e.room_id)).length };
+      }
+      if (this.master.category(id)?.scope === 'aufgabe') return { tasks: this.tasks.filter((t) => same(t.category_id)).length };
+      return {
+        contracts: this.folder.filter((e) => e.kind === 'vertrag' && same(e.category_id)).length,
+        devices: this.folder.filter((e) => e.kind === 'geraet' && same(e.category_id)).length,
+      };
+    };
+  }
+
+  // ---------- Stammdaten-Verweise (wie backend stammdaten.resolve_room / resolve_category) ----------
+
+  /** Aufgabe mit aktuellem Raumnamen (Umbenennen wirkt sofort, wie in der API). */
+  private taskOut(t: TaskDto): TaskDto {
+    const r = this.master.room(t.room_id);
+    return {
+      ...t,
+      is_overdue: !t.is_done && !!t.due_date && t.due_date < todayIso(),
+      room_id: r?.id ?? null,
+      room_name: r?.name ?? null,
+      room_icon: r?.icon ?? null,
+      room_archived: !!r?.is_archived,
+      room: r ? ((r.legacy_key as TaskDto['room']) || '') : t.room === 'alle' ? 'alle' : '',
+      ...this.phase04Fields(t),
+    };
+  }
+
+  /** Home Phase 04: Modus, Kategorie, Archiv, Vorschau und jüngster Verlaufseintrag wie TaskSerializer. */
+  private phase04Fields(t: TaskDto): Partial<TaskDto> {
+    const mode = t.recurrence_mode ?? (t.recurrence_days || t.recurrence_months ? 'kalender' : '');
+    const category = this.master.category(t.category_id);
+    const last = this.history.filter((e) => e.task_id === t.id).at(-1);
+    let next: string[] = [];
+    if (mode && !t.is_done && !t.is_paused && t.due_date) {
+      if (mode === 'kalender') {
+        const start = t.recurrence_start ?? t.due_date;
+        next = [t.due_date, ...calendarDates(start, t.rrule ?? '', t.recurrence_days, t.recurrence_months, plusDays(t.due_date, 1), 4)];
+      } else {
+        next = [t.due_date];
+        while (next.length < 5) next.push(afterCompletion(next.at(-1)!, t.recurrence_days, t.recurrence_months));
+      }
+    }
+    return {
+      recurrence_mode: mode,
+      rrule: t.rrule ?? '',
+      recurrence_start: mode === 'kalender' ? (t.recurrence_start ?? t.due_date) : null,
+      series_date: mode === 'kalender' ? (t.series_date ?? t.due_date) : null,
+      is_postponed: mode === 'kalender' && !!t.series_date && t.series_date !== t.due_date,
+      next_dates: next,
+      category_id: category?.id ?? null,
+      category_name: category?.name ?? null,
+      category_archived: !!category?.is_archived,
+      is_archived: !!t.archived_at,
+      archived_at: t.archived_at ?? null,
+      reminder_offset_minutes: t.reminder_offset_minutes ?? null,
+      last_entry: last ? { id: last.id, kind: last.kind, done_at: last.done_at, occurrence_date: last.occurrence_date } : null,
+    };
+  }
+
+  private invalid(field: string, message: string): Observable<never> {
+    return throwError(() => new HttpErrorResponse({ status: 400, error: { [field]: [message] } }));
+  }
+
+  /** room_id (falls mitgeschickt) vor dem alten Schlüssel; archivierte Räume nur, wenn sie schon gesetzt waren. */
+  private resolveRoom(input: { room: TaskDto['room']; room_id?: Id | null }, current: Id | null | undefined): { room_id: Id | null; room: TaskDto['room'] } | string {
+    const given = input.room_id !== undefined;
+    const r = given ? this.master.room(input.room_id) : input.room && input.room !== 'alle' ? this.master.roomByKey(input.room) : null;
+    if (given && input.room_id != null && !r) return 'Ungültiger Raum.';
+    if (!given && input.room && input.room !== 'alle' && !r) return 'Diesen Raum gibt es im Haushalt nicht mehr.';
+    if (r?.is_archived && String(r.id) !== String(current)) return `„${r.name}“ ist archiviert und kann nicht neu zugeordnet werden.`;
+    if (!r) return { room_id: null, room: input.room === 'alle' ? 'alle' : '' };
+    return { room_id: r.id, room: (r.legacy_key as TaskDto['room']) || '' };
   }
 
   // ---------- Einkauf ----------
@@ -496,6 +589,7 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
         cost: e.cost,
         billing_cycle: e.billing_cycle,
         cancellation_deadline: e.cancellation_deadline,
+        term_outdated: e.term_outdated,
         effective_status: e.effective_status as 'ACTIVE' | 'EXPIRING',
       })),
     });
@@ -515,12 +609,14 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     return rows.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'de'));
   }
 
-  getTasks(status: TaskStatus = 'open'): Observable<TaskDto[]> {
+  getTasks(status: TaskListStatus = 'open'): Observable<TaskDto[]> {
     const today = todayIso();
+    const keep = (t: TaskDto) =>
+      status === 'archived' ? !!t.archived_at : status === 'done' ? t.is_done : !t.is_done && !t.archived_at;
     return of(
       this.tasks
-        .filter((t) => (status === 'done' ? t.is_done : !t.is_done))
-        .map((t) => ({ ...t, is_overdue: !!t.due_date && t.due_date < today }))
+        .filter(keep)
+        .map((t) => ({ ...this.taskOut(t), is_overdue: !!t.due_date && t.due_date < today }))
         .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999')),
     );
   }
@@ -541,9 +637,12 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
       return throwError(() => new Error('Pausieren geht nur bei wiederkehrenden Aufgaben.'));
     }
     found.is_paused = paused;
-    // Wie im Backend: wer nach einer Pause fortsetzt, startet ab heute.
-    if (!paused && found.due_date && found.due_date < todayIso()) found.due_date = todayIso();
-    return of({ ...found, is_overdue: !!found.due_date && found.due_date < todayIso() });
+    // Wie im Backend (services.resume_date): nichts nachholen – Kalender: nächster regulärer Termin ab heute, sonst heute.
+    if (!paused && found.due_date && found.due_date < todayIso()) {
+      found.due_date = this.mode(found) === 'kalender' ? this.regularOnOrAfter(found, todayIso()) : todayIso();
+      if (this.mode(found) === 'kalender') found.series_date = found.due_date;
+    }
+    return of(this.taskOut(found));
   }
 
   // Beispielwerte wie im Backend (haushalt/services.py week_stats): Erledigungen dieser und der Vorwoche.
@@ -559,8 +658,23 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     });
   }
 
-  /** Wie backend TaskSerializer.validate: einfache Auswahl oder „alle X Tage“. */
-  private recurrenceFields(input: TaskInput): Pick<TaskDto, 'recurrence' | 'recurrence_days' | 'recurrence_months'> {
+  /** Wie backend TaskSerializer._resolve_recurrence: Modus, eigene Wochenregel, einfache Auswahl oder Intervall. */
+  private recurrenceFields(input: TaskInput): Pick<TaskDto, 'recurrence' | 'recurrence_days' | 'recurrence_months' | 'recurrence_mode' | 'rrule'> {
+    const mode = input.recurrence_mode ?? (input.recurrence || input.recurrence_days || input.recurrence_months || input.rrule ? 'kalender' : '');
+    if (!mode) return { recurrence: null, recurrence_days: null, recurrence_months: null, recurrence_mode: '', rrule: '' };
+    if (input.rrule && mode === 'kalender') {
+      const weeks = Number(/INTERVAL=(\d+)/.exec(input.rrule)?.[1] ?? 1);
+      return { recurrence: null, recurrence_days: 7 * weeks, recurrence_months: null, recurrence_mode: mode, rrule: input.rrule };
+    }
+    if (input.recurrence === undefined && (input.recurrence_days || input.recurrence_months)) {
+      const days = input.recurrence_days ?? null;
+      const months = days ? null : (input.recurrence_months ?? null);
+      return { recurrence: days === 1 ? 'daily' : days === 7 ? 'weekly' : months === 1 ? 'monthly' : months === 12 ? 'yearly' : null, recurrence_days: days, recurrence_months: months, recurrence_mode: mode, rrule: '' };
+    }
+    return { ...this.simpleRecurrence(input), recurrence_mode: mode, rrule: '' };
+  }
+
+  private simpleRecurrence(input: TaskInput): Pick<TaskDto, 'recurrence' | 'recurrence_days' | 'recurrence_months'> {
     if (input.recurrence === undefined && input.recurrence_days) {
       const days = input.recurrence_days;
       return { recurrence: days === 1 ? 'daily' : days === 7 ? 'weekly' : null, recurrence_days: days, recurrence_months: null };
@@ -574,28 +688,37 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
   }
 
   createTask(input: TaskInput): Observable<TaskDto> {
+    const resolved = this.resolveRoom(input, null);
+    if (typeof resolved === 'string') return this.invalid(input.room_id !== undefined ? 'room_id' : 'room', resolved);
     const created = task({
       id: `demo-task-new-${this.nextId++}`,
       ...input,
+      ...resolved,
       ...this.recurrenceFields(input),
       title: input.title.trim(),
-      due_date: input.due_date ?? (input.recurrence || input.recurrence_days ? todayIso() : null),
+      due_date: input.due_date ?? (input.recurrence || input.recurrence_days || input.recurrence_months || input.recurrence_mode ? todayIso() : null),
       assigned_to_name: memberName(input.assigned_to),
-      streak: input.recurrence || input.recurrence_days ? 0 : null,
+      streak: input.recurrence || input.recurrence_days || input.recurrence_months || input.recurrence_mode ? 0 : null,
+      reminder_offset_minutes: input.reminder_offset_minutes ?? null,
+      category_id: input.category_id ?? null,
     });
+    this.startSeries(created);
     this.tasks.push(created);
-    return of({ ...created });
+    return of(this.taskOut(created));
   }
 
   updateTask(id: Id, input: TaskInput): Observable<TaskDto> {
     const found = this.tasks.find((t) => t.id === id);
     if (!found) return throwError(() => new Error('Demo-Aufgabe nicht gefunden.'));
+    const resolved = this.resolveRoom(input, found.room_id);
+    if (typeof resolved === 'string') return this.invalid(input.room_id !== undefined ? 'room_id' : 'room', resolved);
     const fields = this.recurrenceFields(input);
-    Object.assign(found, input, fields, {
+    Object.assign(found, input, resolved, fields, {
       assigned_to_name: memberName(input.assigned_to),
-      streak: fields.recurrence_days || fields.recurrence_months ? (found.streak ?? 0) : null,
+      streak: fields.recurrence_mode ? (found.streak ?? 0) : null,
     });
-    return of({ ...found });
+    this.startSeries(found);
+    return of(this.taskOut(found));
   }
 
   deleteTask(id: Id): Observable<void> {
@@ -603,35 +726,157 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     return of(undefined);
   }
 
-  completeTask(id: Id): Observable<TaskDto> {
+  completeTask(id: Id, dueDate?: string | null): Observable<TaskDto> {
     const found = this.tasks.find((t) => t.id === id);
     if (!found) return throwError(() => new Error('Demo-Aufgabe nicht gefunden.'));
+    // Idempotent wie das Backend: derselbe Termin zählt nur einmal
+    if (found.is_done || (dueDate && found.due_date !== dueDate)) return of(this.taskOut(found));
     if (found.is_paused) return throwError(() => new Error('Diese Routine ist pausiert.'));
+    if (found.archived_at) return throwError(() => new Error('Diese Aufgabe ist archiviert.'));
     this.load = this.load.map((m) =>
       m.user_id === SOPHIE.user_id ? { ...m, points: m.points + found.effort, count: m.count + 1 } : m,
     );
     this.doneThisWeek += 1;
+    const entry = this.record(found, 'erledigt');
     // Demo: die Serie wächst, wenn der laufende Zeitraum noch nicht erledigt war.
     if (found.streak !== null && !(found.last_done_at && found.last_done_at.slice(0, 10) === todayIso())) found.streak += 1;
     found.last_done_at = new Date().toISOString();
     found.last_done_by_name = SOPHIE.name;
-    if (found.recurrence_days || found.recurrence_months) found.due_date = nextDueDate(found);
+    if (isRecurring(found)) this.advance(found, this.nextDue(found));
     else {
       found.is_done = true;
       found.status = 'done';
     }
+    entry.resulting_due_date = found.due_date;
     found.is_overdue = false;
-    return of({ ...found });
+    return of(this.taskOut(found));
+  }
+
+  skipTask(id: Id, dueDate?: string | null): Observable<TaskDto> {
+    const found = this.tasks.find((t) => t.id === id);
+    if (!found) return throwError(() => new Error('Demo-Aufgabe nicht gefunden.'));
+    if (!isRecurring(found)) return this.invalid('detail', 'Überspringen geht nur bei wiederkehrenden Aufgaben.');
+    if (dueDate && found.due_date !== dueDate) return of(this.taskOut(found));
+    if (found.is_paused || found.archived_at) return this.invalid('detail', 'Diese Routine ist pausiert oder archiviert.');
+    const entry = this.record(found, 'uebersprungen');
+    const today = todayIso();
+    const next =
+      this.mode(found) === 'erledigung'
+        ? afterCompletion(found.due_date && found.due_date > today ? found.due_date : today, found.recurrence_days, found.recurrence_months)
+        : this.regularAfter(found, maxIso(found.series_date ?? found.due_date ?? today, plusDays(today, -1)));
+    this.advance(found, next);
+    entry.resulting_due_date = found.due_date;
+    return of(this.taskOut(found));
+  }
+
+  postponeTask(id: Id, dueDate: string): Observable<TaskDto> {
+    const found = this.tasks.find((t) => t.id === id);
+    if (!found) return throwError(() => new Error('Demo-Aufgabe nicht gefunden.'));
+    if (found.is_done || found.is_paused || found.archived_at) return this.invalid('detail', 'Diese Aufgabe lässt sich gerade nicht verschieben.');
+    if (dueDate < todayIso()) return this.invalid('detail', 'Verschieben geht nur auf heute oder später.');
+    if (this.mode(found) === 'kalender') found.series_date = found.series_date ?? found.due_date;
+    found.due_date = dueDate;
+    return of(this.taskOut(found));
+  }
+
+  undoTask(id: Id, entryId?: Id | null): Observable<TaskDto> {
+    const found = this.tasks.find((t) => t.id === id);
+    const last = this.history.filter((e) => e.task_id === id).at(-1);
+    if (!found) return throwError(() => new Error('Demo-Aufgabe nicht gefunden.'));
+    if (!last || (entryId != null && last.id !== entryId) || found.due_date !== last.resulting_due_date) {
+      return throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'Das lässt sich nicht mehr rückgängig machen.' } }));
+    }
+    Object.assign(found, last.before, { is_done: false, status: 'open' as const });
+    if (last.kind === 'erledigt') {
+      this.doneThisWeek = Math.max(0, this.doneThisWeek - 1);
+      this.load = this.load.map((m) => (m.user_id === SOPHIE.user_id ? { ...m, points: Math.max(0, m.points - found.effort), count: Math.max(0, m.count - 1) } : m));
+    }
+    this.history = this.history.filter((e) => e !== last);
+    return of(this.taskOut(found));
   }
 
   reopenTask(id: Id): Observable<TaskDto> {
+    return this.undoTask(id);
+  }
+
+  getTaskHistory(id: Id): Observable<TaskHistoryEntryDto[]> {
+    const found = this.tasks.find((t) => t.id === id);
+    return of(
+      this.history
+        .filter((e) => e.task_id === id)
+        .reverse()
+        .map((e) => ({ id: e.id, kind: e.kind, done_at: e.done_at, occurrence_date: e.occurrence_date, resulting_due_date: e.resulting_due_date, done_by_name: SOPHIE.name, effort: found?.effort ?? 1 })),
+    );
+  }
+
+  setTaskArchived(id: Id, archived: boolean): Observable<TaskDto> {
     const found = this.tasks.find((t) => t.id === id);
     if (!found) return throwError(() => new Error('Demo-Aufgabe nicht gefunden.'));
-    found.is_done = false;
-    found.status = 'open';
-    found.last_done_at = null;
-    found.last_done_by_name = null;
-    return of({ ...found });
+    found.archived_at = archived ? (found.archived_at ?? new Date().toISOString()) : null;
+    return of(this.taskOut(found));
+  }
+
+  // ---------- Wiederholung (wie backend haushalt/services.py, recurrence.py) ----------
+
+  private mode(t: TaskDto): '' | 'kalender' | 'erledigung' {
+    return t.recurrence_mode ?? (t.recurrence_days || t.recurrence_months ? 'kalender' : '');
+  }
+
+  /** Startpunkt und regulärer Termin einer Kalenderserie; eine Wochenregel beginnt am ersten passenden Tag. */
+  private startSeries(t: TaskDto): void {
+    const mode = this.mode(t);
+    if (mode !== 'kalender') {
+      t.recurrence_start = null;
+      t.series_date = null;
+      return;
+    }
+    const start = t.due_date ?? todayIso();
+    const first = t.rrule ? (calendarDates(start, t.rrule, null, null, start, 1)[0] ?? start) : start;
+    t.due_date = t.recurrence_start = t.series_date = first;
+  }
+
+  private regularAfter(t: TaskDto, after: string): string {
+    const start = t.recurrence_start ?? t.series_date ?? t.due_date ?? after;
+    return nextCalendar(start, t.rrule ?? '', t.recurrence_days, t.recurrence_months, after) ?? plusDays(after, 1);
+  }
+
+  private regularOnOrAfter(t: TaskDto, day: string): string {
+    return this.regularAfter(t, plusDays(day, -1));
+  }
+
+  /** Nach dem Erledigen: Kalender – nach dem späteren von regulärem Termin und heute; Erledigung – heute + Intervall. */
+  private nextDue(t: TaskDto): string {
+    const today = todayIso();
+    if (this.mode(t) === 'erledigung') return afterCompletion(today, t.recurrence_days, t.recurrence_months);
+    return this.regularAfter(t, maxIso(t.series_date ?? t.due_date ?? today, today));
+  }
+
+  private advance(t: TaskDto, next: string): void {
+    t.due_date = next;
+    if (this.mode(t) === 'kalender') t.series_date = next;
+    if (t.rotate && t.rotation_member_ids.length > 1) {
+      const ids = [...t.rotation_member_ids].sort((a, b) => String(a).localeCompare(String(b)));
+      const nextId = ids[(ids.findIndex((i) => i === t.assigned_to) + 1) % ids.length];
+      t.assigned_to = nextId;
+      t.assigned_to_name = memberName(nextId);
+    }
+  }
+
+  private record(t: TaskDto, kind: TaskEntryKind): DemoEntry {
+    const entry: DemoEntry = {
+      id: `demo-entry-${this.entrySeq++}`,
+      task_id: t.id,
+      kind,
+      done_at: new Date().toISOString(),
+      occurrence_date: t.due_date,
+      resulting_due_date: null,
+      before: {
+        due_date: t.due_date, series_date: t.series_date ?? null, assigned_to: t.assigned_to, assigned_to_name: t.assigned_to_name,
+        last_done_at: t.last_done_at, last_done_by_name: t.last_done_by_name, streak: t.streak,
+      },
+    };
+    this.history.push(entry);
+    return entry;
   }
 
   // ---------- Haushaltsordner ----------
@@ -657,9 +902,27 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     return of(this.folderEntry(found));
   }
 
+  /** Raum (nur Geräte) und Kategorie wie FolderEntrySerializer: Verweis vor Text, Freitext wird Kategorie des Bereichs. */
+  private resolveRefs(input: FolderEntryInput, current: StoredEntry | null): Pick<StoredEntry, 'room' | 'room_id' | 'category' | 'category_id'> | Observable<never> {
+    let room: Pick<StoredEntry, 'room' | 'room_id'> = { room: '', room_id: null };
+    if (input.kind === 'geraet') {
+      const resolved = this.resolveRoom(input, current?.room_id);
+      if (typeof resolved === 'string') return this.invalid(input.room_id !== undefined ? 'room_id' : 'room', resolved);
+      room = resolved;
+    }
+    const category = input.category_id !== undefined ? this.master.category(input.category_id) : this.master.categoryByName(input.kind, input.category ?? '');
+    if (category && category.scope !== input.kind) return this.invalid('category_id', 'Diese Kategorie gehört zu einem anderen Bereich.');
+    if (category?.is_archived && String(category.id) !== String(current?.category_id)) {
+      return this.invalid('category', `„${category.name}“ ist archiviert und kann nicht neu zugeordnet werden.`);
+    }
+    return { ...room, category: category?.name ?? '', category_id: category?.id ?? null };
+  }
+
   createFolderEntry(input: FolderEntryInput): Observable<FolderEntryDto> {
     const now = new Date().toISOString();
-    const stored: StoredEntry = applyDuePrice({ ...input, id: `demo-folder-new-${this.nextId++}`, created_at: now, updated_at: now });
+    const refs = this.resolveRefs(input, null);
+    if (refs instanceof Observable) return refs;
+    const stored: StoredEntry = applyDuePrice({ ...input, ...refs, id: `demo-folder-new-${this.nextId++}`, created_at: now, updated_at: now });
     this.folder.push(stored);
     return of(this.folderEntry(stored));
   }
@@ -667,7 +930,9 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
   updateFolderEntry(id: Id, input: FolderEntryInput): Observable<FolderEntryDto> {
     const index = this.folder.findIndex((e) => e.id === id);
     if (index === -1) return throwError(() => new Error('Demo-Eintrag nicht gefunden.'));
-    this.folder[index] = applyDuePrice({ ...this.folder[index], ...input, id, updated_at: new Date().toISOString() });
+    const refs = this.resolveRefs({ ...input, room_id: input.room_id ?? (input.room ? undefined : this.folder[index].room_id) }, this.folder[index]);
+    if (refs instanceof Observable) return refs;
+    this.folder[index] = applyDuePrice({ ...this.folder[index], ...input, ...refs, id, updated_at: new Date().toISOString() });
     return of(this.folderEntry(this.folder[index]));
   }
 
@@ -714,6 +979,22 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     return of(this.folderEntry(found));
   }
 
+  /** Raum- und Kategorieangaben mit aktuellem Namen (Umbenennen wirkt sofort). */
+  private folderRefs(input: StoredEntry, isContract: boolean): Partial<FolderEntryDto> {
+    const r = isContract ? null : this.master.room(input.room_id);
+    const c = this.master.category(input.category_id);
+    return {
+      room: r ? ((r.legacy_key as FolderEntryDto['room']) || '') : '',
+      room_id: r?.id ?? null,
+      room_name: r?.name ?? null,
+      room_icon: r?.icon ?? null,
+      room_archived: !!r?.is_archived,
+      category: c?.name ?? input.category ?? '',
+      category_id: c?.id ?? null,
+      category_archived: !!c?.is_archived,
+    };
+  }
+
   /** Eintrag mit abgeleiteten Feldern (Status, Kündigungstag, Monatsanteil, Fristen) — dieselben Regeln wie
    * backend haushalt/services.py und FolderEntrySerializer. Die Vertragsnummer nur in der Detailansicht. */
   private folderEntry(input: StoredEntry, detail = true): FolderEntryDto {
@@ -725,8 +1006,11 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
       !isContract && input.maintenance_interval_months && !input.maintenance_due_date
         ? addMonthsIso(input.last_maintenance ?? input.purchase_date ?? todayIso(), input.maintenance_interval_months)
         : input.maintenance_due_date;
+    const outdated = isContract && termOutdated(input);
     const deadlines: FolderEntryDto['deadlines'] = [];
-    if (isContract && deadline && effective !== 'CANCELLED' && effective !== 'ENDED') {
+    if (outdated) {
+      deadlines.push({ art: 'laufzeit', datum: todayIso(), titel: `Laufzeitende eintragen: ${input.name}` });
+    } else if (isContract && deadline && effective !== 'CANCELLED' && effective !== 'ENDED') {
       const label = input.notice_period_days || input.notice_period_months ? 'Kündigen bis' : 'Vertrag endet';
       deadlines.push({ art: 'kuendigung', datum: deadline, titel: `${label}: ${input.name}` });
     }
@@ -740,8 +1024,9 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
       effective_status: effective,
       monthly_equivalent: isContract ? (monthlyEquivalent(input.cost ?? null, input.billing_cycle)?.toFixed(2) ?? null) : null,
       cancellation_deadline: deadline,
+      term_outdated: outdated,
       model: isContract ? '' : input.model,
-      room: isContract ? '' : input.room,
+      ...this.folderRefs(input, isContract),
       cost: isContract ? (input.cost ?? null) : null,
       maintenance_due_date: isContract ? null : maintenance,
       deadlines,
@@ -762,20 +1047,18 @@ function applyDuePrice<T extends { cost?: string | null; next_cost?: string | nu
   return entry;
 }
 
-/** Nächster Termin vom bisherigen Fälligkeitsdatum aus (wie backend services.next_due_date): Di 06.10 → Di 13.10. */
-function nextDueDate(task: TaskDto): string {
-  const today = todayIso();
-  const base = task.due_date ?? today;
-  for (let step = 1; ; step++) {
-    const day = task.recurrence_days
-      ? shiftDays(base, task.recurrence_days * step)
-      : addMonthsIso(base, (task.recurrence_months ?? 1) * step);
-    if (day > today) return day;
-  }
+function maxIso(a: string, b: string): string {
+  return a > b ? a : b;
 }
 
-function shiftDays(iso: string, days: number): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const date = new Date(y, m - 1, d + days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+/** Verlaufseintrag der Demo mit dem Stand vor dem Schritt (für „Rückgängig“). */
+interface DemoEntry {
+  id: Id;
+  task_id: Id;
+  kind: TaskEntryKind;
+  done_at: string;
+  occurrence_date: string | null;
+  resulting_due_date: string | null;
+  before: Pick<TaskDto, 'due_date' | 'series_date' | 'assigned_to' | 'assigned_to_name' | 'last_done_at' | 'last_done_by_name' | 'streak'>;
 }
+

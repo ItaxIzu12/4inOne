@@ -1,235 +1,519 @@
-// Notizen als Zettelwand (31.10.2026): oben „Schnell notieren“, darunter Karten mit Vorschau. Angeheftete stehen
-// zuerst und tragen die zarte Organisationsfläche — wie die angeheftete Notiz unter „Heute“.
+// Notizen (Planner Phase 07): Navigation | ruhige Liste | Schreibfläche. Keine Karte je Notiz – Zeilen wie in den
+// Aufgaben, Trennung über Abstand und Hover-Fläche. Am Handy erst die Liste, dann der Editor im ganzen Bildschirm.
+// Nur bestehende Tokens; Navigation aus shared/planner-nav.scss.
+.notes-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(240px, 300px) minmax(0, 1fr);
+  gap: var(--space-5, 20px);
+  align-items: start;
+}
+
+.nnav__error {
+  margin: 4px 10px 0;
+  color: var(--error);
+  font-size: var(--fs-caption);
+}
+.nnav__tag[aria-pressed='true'] {
+  background: var(--planner-row-selected);
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+.nnav__tag[aria-pressed='true'] app-icon {
+  color: var(--organization-accent);
+}
+
+// ---- Liste ----
+.nlist {
+  position: sticky;
+  top: var(--space-4, 16px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: calc(100dvh - 2 * var(--space-4, 16px));
+}
+.nlist__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: var(--space-2, 8px);
+}
+.nlist__head h2 {
+  margin: 0;
+  font-size: var(--fs-subsection);
+  font-weight: var(--fw-semibold);
+}
+.nlist__count {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.nlist__new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--organization-fill);
+  color: var(--organization-on);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.nlist__new app-icon {
+  width: 16px;
+  height: 16px;
+}
+.nlist__new:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.nlist__tools {
+  display: flex;
+  gap: 6px;
+  margin-bottom: var(--space-2, 8px);
+}
+.nlist__search,
+.nlist__sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+}
+.nlist__search {
+  flex: 1;
+  min-width: 0;
+}
+.nlist__search:focus-within,
+.nlist__sort:focus-within {
+  border-color: var(--organization-accent);
+}
+.nlist__search app-icon,
+.nlist__sort app-icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+.nlist__search input,
+.nlist__sort select {
+  min-width: 0;
+  min-height: 38px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  outline: none;
+}
+.nlist__search input {
+  flex: 1;
+}
+.nlist__sort select {
+  max-width: 9.5em;
+  cursor: pointer;
+}
+.nlist__empty {
+  padding: var(--space-5, 20px) var(--space-2, 8px);
+  color: var(--text-secondary);
+  text-align: center;
+}
+.nlist__empty p {
+  margin: 0 0 6px;
+}
+
 .quick {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  margin-bottom: 14px;
-  padding: 6px 6px 6px 16px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg, 16px);
-  background: var(--surface-card);
-  box-shadow: 0 1px 2px rgb(16 24 32 / 0.06);
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: var(--space-2, 8px);
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .quick:focus-within {
-  border-color: var(--organization-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--organization-accent) 18%, transparent);
+  border-bottom-color: var(--organization-accent);
 }
 .quick > app-icon {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
   color: var(--organization-accent);
 }
 .quick input {
   flex: 1;
   min-width: 0;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-body);
-}
-.quick input:focus-visible {
-  outline: none;
-}
-.quick__save {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--brand-primary, #101820);
-  color: #fff;
-  font: inherit;
-  font-size: var(--fs-secondary);
-  font-weight: 600;
-  cursor: pointer;
-}
-.quick__save:disabled {
-  background: var(--surface-hover);
-  color: var(--text-muted);
-  cursor: default;
-}
-.search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 420px;
-  min-height: 44px;
-  margin-bottom: 18px;
-  padding: 0 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-card);
-}
-.search app-icon {
-  width: 18px;
-  height: 18px;
-  color: var(--text-muted);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
   min-height: 42px;
   border: 0;
   background: none;
+  color: var(--text-primary);
   font: inherit;
-  font-size: var(--fs-body);
-}
-.search input:focus-visible {
+  font-size: var(--fs-secondary);
   outline: none;
 }
-.search:focus-within {
-  border-color: var(--text-link);
+.quick__save {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--organization-fill);
+  color: var(--organization-on);
+  font: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
 }
-.group + .group {
-  margin-top: 24px;
-}
-.group h2 {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0 2px 10px;
-  color: var(--text-secondary);
-  font-size: var(--fs-meta);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.group h2 span {
-  color: var(--text-muted);
-  font-weight: 600;
-}
-.board {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 12px;
+
+.nrows {
+  flex: 1;
+  min-height: 0;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
-.note {
+.nrow {
   position: relative;
-  display: flex;
-  min-width: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg, 16px);
-  background: var(--surface-card);
-  transition: transform 160ms ease, box-shadow 160ms ease;
+  border-radius: var(--radius-md);
 }
-.note:hover {
-  box-shadow: 0 6px 18px rgb(16 24 32 / 0.08);
-  transform: translateY(-2px);
+.nrow:hover {
+  background: var(--planner-row-hover);
 }
-.note.is-pinned {
-  border-color: color-mix(in srgb, var(--organization-accent) 22%, transparent);
-  background: var(--organization-soft, #efecfc);
+.nrow.is-selected {
+  background: var(--planner-row-selected);
 }
-.note__main {
+.nrow + .nrow {
+  margin-top: 2px;
+}
+.nrow__main {
   display: grid;
-  flex: 1;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  min-height: 132px;
-  padding: 16px 48px 14px 16px;
+  gap: 2px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 48px 10px 12px;
   border: 0;
   border-radius: inherit;
   background: none;
-  color: var(--text);
+  color: var(--text-primary);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.note__main:focus-visible,
-.pin:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
-  outline-offset: 2px;
+.nrow__main:focus-visible,
+.pin:focus-visible,
+.npane__back:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 .note__title {
-  display: -webkit-box;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  margin-bottom: 2px;
   font-size: var(--fs-body);
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.note__line {
+.nrow__line {
   overflow: hidden;
   color: var(--text-secondary);
   font-size: var(--fs-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.note__img {
-  width: 100%;
-  height: 120px;
-  margin-top: 6px;
-  border-radius: var(--radius-sm);
-}
-.note__files {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-secondary);
-  font-size: var(--fs-meta);
-}
-.note__files app-icon {
-  width: 14px;
-  height: 14px;
-}
-.note__when {
-  align-self: end;
-  margin-top: 8px;
+.nrow__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   color: var(--text-muted);
-  font-size: var(--fs-meta);
+  font-size: var(--fs-caption);
   font-variant-numeric: tabular-nums;
 }
-.pin {
+.nrow__meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.nrow__meta app-icon {
+  width: 12px;
+  height: 12px;
+}
+.nrow .pin {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 6px;
+  right: 2px;
+  opacity: 0;
+}
+.nrow:hover .pin,
+.nrow .pin:focus-visible,
+.nrow .pin.is-on {
+  opacity: 1;
+}
+.pin {
   display: grid;
+  flex: 0 0 auto;
   place-items: center;
   width: 44px;
   height: 44px;
   border: 0;
   border-radius: var(--radius-md);
   background: none;
-  color: light-dark(#8592a6, #a9b4bf);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .pin:hover {
-  background: color-mix(in srgb, var(--organization-accent) 10%, transparent);
+  background: var(--planner-row-hover);
 }
-.pin[aria-pressed='true'] {
+.pin.is-on {
   color: var(--organization-accent);
 }
 .pin app-icon {
   width: 18px;
   height: 18px;
 }
-.empty {
+
+// ---- Schreibfläche ----
+.npane {
+  min-width: 0;
+  padding: var(--space-3, 12px) var(--space-5, 20px) var(--space-5, 20px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg, 16px);
+  background: var(--surface-card);
+}
+.npane--empty {
   display: grid;
   justify-items: center;
-  gap: 8px;
-  padding: 36px 16px;
+  align-content: center;
+  gap: 10px;
+  min-height: 320px;
+  border-style: dashed;
+  background: none;
+  color: var(--text-secondary);
   text-align: center;
 }
-.empty h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--fs-subsection);
+.npane--empty > app-icon {
+  width: 28px;
+  height: 28px;
+  color: var(--text-muted);
 }
-.empty p {
+.npane--empty p {
   margin: 0;
 }
+.npane__top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+.npane__back {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 8px 0 2px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.npane__back app-icon {
+  width: 18px;
+  height: 18px;
+}
+.npane__state {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+.npane__state.is-ok {
+  color: var(--text-secondary);
+}
+.npane__state.is-error {
+  color: var(--error);
+  font-weight: var(--fw-semibold);
+}
+.npane__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--organization-accent);
+  animation: npane-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes npane-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+.npane__title {
+  width: 100%;
+  margin: var(--space-2, 8px) 0 2px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-section);
+  font-weight: var(--fw-semibold);
+  line-height: 1.25;
+  outline: none;
+}
+.npane__title::placeholder {
+  color: var(--text-muted);
+}
+.npane__title:focus-visible {
+  box-shadow: 0 2px 0 var(--organization-accent);
+}
+.npane__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding-bottom: var(--space-2, 8px);
+}
+.nmeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
+.nmeta:hover,
+.nmeta:focus-within {
+  background: var(--planner-row-hover);
+}
+.nmeta app-icon {
+  width: 16px;
+  height: 16px;
+}
+.nmeta select {
+  min-height: 36px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-secondary);
+  outline: none;
+  cursor: pointer;
+}
+.ntags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ntag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 2px 0 10px;
+  border-radius: 999px;
+  background: var(--planner-row-selected);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.ntag__x {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.ntag__x app-icon {
+  width: 12px;
+  height: 12px;
+}
+.ntag__add input {
+  width: 9em;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-caption);
+}
+.ntag__add input:focus-visible {
+  border-style: solid;
+  border-color: var(--organization-accent);
+  outline: none;
+}
+.nbanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: var(--space-2, 8px) 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.nbanner.is-warn {
+  border-left: 3px solid var(--warning, var(--error));
+  color: var(--text-primary);
+}
+.nbanner > app-icon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+.nbanner > span {
+  flex: 1 1 240px;
+}
+.nbanner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-basis: 100%;
+}
+.nbanner__btn {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.nbanner__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.npane__extra {
+  display: grid;
+  gap: var(--space-4, 16px);
+  padding-top: var(--space-4, 16px);
+  border-top: 1px solid var(--border-subtle);
+}
+
 .link-btn {
   display: inline-flex;
   align-items: center;
@@ -239,33 +523,106 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
-  color: var(--text-link-hover);
+  color: var(--text-link);
   font: inherit;
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   cursor: pointer;
 }
 .link-btn app-icon {
   width: 16px;
   height: 16px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .note,
-  .note:hover {
-    transition: none;
-    transform: none;
+
+// ---- Schmaler Desktop: Navigation als Zeile, Liste und Editor nebeneinander ----
+@media (max-width: 1200px) {
+  .notes-layout {
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  }
+  // Ansichten, Ordner und Schlagwörter als eine wischbare Zeile (wie am Handy)
+  .tnav {
+    position: static;
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .tnav ul {
+    display: flex;
+    gap: 6px;
+  }
+  .tnav__h {
+    display: none;
+  }
+  .tnav__item {
+    width: auto;
+    min-height: 44px;
+    border-color: var(--border-subtle);
+    border-radius: 999px;
+    background: var(--surface-card);
+    white-space: nowrap;
+  }
+  .tnav__label {
+    overflow: visible;
+  }
+  .tnav__menu {
+    opacity: 1;
+  }
+  .tnav__new {
+    min-width: 180px;
   }
 }
-@media (max-width: 560px) {
-  .search {
-    max-width: none;
-  }
-  // Am Handy eine Spalte, kompakter — die Wand wird zur Liste aus Zetteln
-  .board {
+
+// ---- Handy: Liste, dann Editor im ganzen Bildschirm ----
+@media (max-width: 900px) {
+  .notes-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--space-3, 12px);
   }
-  .note__main {
-    min-height: 0;
+  .nlist {
+    position: static;
+    max-height: none;
+  }
+  .nrows {
+    overflow: visible;
+  }
+  .nrow .pin {
+    opacity: 1;
+  }
+  .npane--empty {
+    display: none;
+  }
+  .notes-layout.is-editing > .tnav,
+  .notes-layout.is-editing > .nlist {
+    display: none;
+  }
+  .notes-layout.is-editing > .npane {
+    position: fixed;
+    inset: 0;
+    // über Kopfzeile (40), unterer Navigation (35), Aktionsknopf (40) und Glocke/Suche (60), aber unter Dialogen
+    // (modal.css: 90/91) – sonst verdeckt die Schreibfläche z. B. „Notiz löschen?“ am Handy. Meldungen bleiben darüber.
+    z-index: 80;
+    overflow-y: auto;
+    padding: env(safe-area-inset-top, 0px) var(--space-4, 16px) var(--space-4, 16px);
+    border: 0;
+    border-radius: 0;
+    overscroll-behavior: contain;
+  }
+  .npane__top {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface-card);
+  }
+  .npane__back {
+    display: inline-flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npane__dot {
+    animation: none;
   }
 }

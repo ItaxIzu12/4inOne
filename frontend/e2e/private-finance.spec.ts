@@ -151,7 +151,8 @@ for (const width of [390, 1440]) {
     await pickMonth(page, page.locator('#finance-month'), nextMonth);
     await expect(page.locator('.kpis')).toContainText('3.000 €');
     await page.getByRole('tab', { name: 'Budgets', exact: true }).click();
-    await expect(page.locator('.kpi').filter({ hasText: 'Gültig:' })).toContainText(/bis auf Weiteres/);
+    // Seit Finanzen-Verfeinerung Stufe 1 steht der Zeitraum unter der Zahl: „Monatsbudget … · Ab <Monat>, bis auf Weiteres“
+    await expect(page.locator('.fin-hero--budget .kpi__hint').first()).toContainText(/bis auf Weiteres/);
     await pickMonth(page, page.locator('#finance-month'), `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`);
     await page.getByRole('tab', { name: 'Übersicht', exact: true }).click();
     await newBooking(page);
@@ -596,8 +597,9 @@ test('there is exactly one month selector and every tab follows it', async ({ pa
   await expect(page.locator('.goal')).toContainText('Ab Oktober');
 
   await page.getByRole('tab', { name: 'Budgets', exact: true }).click();
-  await expect(page.locator('.kpi').first()).toContainText('für Oktober 2026');
-  await expect(page.locator('.kpi').first()).not.toContainText('Verfügbar');
+  // Budgets folgt dem Monat: Oktober hat 20 € Ausgaben → 80 € übrig (September wären 90 €)
+  await expect(page.locator('.fin-hero--budget .kpi').first()).toContainText('80 €');
+  await expect(page.locator('.fin-hero--budget .kpi').first()).not.toContainText('90 €');
 
   // zurück in den September: alles springt mit
   await pickMonth(page, selector, SEP);
@@ -624,6 +626,8 @@ test('an empty goal list spans the whole goal grid, centered', async ({ page }) 
 test('month picker: the selected month stays readable on hover, presses that slip outside do not close it, scrolling closes it', async ({ page }) => {
   // These fixtures describe September; keep browser time independent of the execution date.
   await page.clock.setFixedTime(new Date('2026-09-27T12:00:00+02:00'));
+  // Die Farbwerte unten sind die der hellen Darstellung; die App startet seit dem Standard „Dunkel“ dunkel
+  await page.addInitScript(() => localStorage.setItem('4io-darstellung', 'light'));
   await page.setViewportSize({ width: 1100, height: 420 }); // niedrig, damit die Seite scrollbar ist
   await mockTwoMonths(page);
   await page.goto('/finanzen');

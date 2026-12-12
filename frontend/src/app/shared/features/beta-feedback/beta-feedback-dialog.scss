@@ -58,7 +58,8 @@
 .bf-option[aria-pressed='true'] {
   background: var(--brand-primary);
   border-color: var(--text-link);
-  color: var(--surface);
+  /* Schrift auf der Markenfläche: --surface wäre dunkel auf dunkel (Night 900 auf Night 600, 1,58:1) */
+  color: var(--text-on-accent);
 }
 .bf-option:focus-visible {
   outline: 2px solid var(--brand-primary);

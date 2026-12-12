@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
 from core.permissions import HouseholdScopedPermission
-from haushalt import services
+from haushalt import services, stammdaten
 from haushalt.models import FolderAttachment, FolderEntry, Section, ShoppingItem, ShoppingList, Task, TaskCompletion
 from haushalt.serializers import (
     CompleteShoppingSerializer,
@@ -23,6 +23,7 @@ from haushalt.serializers import (
     ItemMemorySerializer,
     ShoppingItemSerializer,
     ShoppingListSerializer,
+    TaskHistorySerializer,
     TaskSerializer,
 )
 from haushalt.throttling import HaushaltWriteRateThrottle
@@ -247,14 +248,20 @@ class TaskViewSet(_WriteThrottleMixin, ModelViewSet):
     def get_queryset(self):
         since = timezone.now() - timedelta(days=services.STREAK_LOOKBACK_DAYS)
         queryset = (
-            Task.objects.select_related('assigned_to', 'last_done_by', 'household')
+            Task.objects.select_related('assigned_to', 'last_done_by', 'household', 'room_ref', 'category_ref')
             .prefetch_related(
                 'rotation_members',
                 # Für die Serie (TaskSerializer.streak) in einem Rutsch statt pro Aufgabe.
                 Prefetch(
                     'completions',
-                    queryset=TaskCompletion.objects.filter(done_at__gte=since).only('task_id', 'done_at'),
+                    queryset=TaskCompletion.objects.filter(done_at__gte=since, kind=TaskCompletion.Kind.DONE).only('task_id', 'done_at'),
                     to_attr='recent_completions',
+                ),
+                # Jüngster Verlaufseintrag (TaskSerializer.last_entry, „Rückgängig“)
+                Prefetch(
+                    'completions',
+                    queryset=TaskCompletion.objects.order_by('-done_at', '-id')[:1],
+                    to_attr='latest_entries',
                 ),
             )
             .filter(household=active_household(self.request.user))
@@ -263,39 +270,90 @@ class TaskViewSet(_WriteThrottleMixin, ModelViewSet):
             # Einzelzugriff (ändern, löschen, wieder öffnen) gilt auch für
             # erledigte Aufgaben — die Haushaltsgrenze bleibt oben erhalten.
             return queryset
+        # open (Standard): offen, nicht archiviert · done: erledigte einmalige · archived: archivierte · all: alles
         state = self.request.query_params.get('status', 'open')
         if state == 'done':
             return queryset.filter(is_done=True).order_by('-last_done_at', '-id')
+        if state == 'archived':
+            return queryset.filter(archived_at__isnull=False).order_by('-archived_at', '-id')
         if state == 'all':
             return queryset.order_by(F('due_date').asc(nulls_last=True), 'id')
-        return queryset.filter(is_done=False).order_by(F('due_date').asc(nulls_last=True), 'id')
+        return queryset.filter(is_done=False, archived_at__isnull=True).order_by(F('due_date').asc(nulls_last=True), 'id')
 
     def perform_create(self, serializer):
         household = _require_membership(self.request).household
-        if Task.objects.filter(household=household, is_done=False).count() >= services.MAX_OPEN_TASKS:
+        if Task.objects.filter(household=household, is_done=False, archived_at__isnull=True).count() >= services.MAX_OPEN_TASKS:
             raise ValidationError(f'Maximal {services.MAX_OPEN_TASKS} offene Aufgaben pro Haushalt.')
         serializer.save(household=household, created_by=self.request.user)
+
+    @staticmethod
+    def _expected_due(request):
+        """Termin, den der Client gerade abhakt/überspringt (Idempotenz gegen Doppelklick und Wiederholung)."""
+        expected = request.data.get('due_date') if hasattr(request.data, 'get') else None
+        try:
+            return date.fromisoformat(expected) if expected else None
+        except (TypeError, ValueError):
+            raise ValidationError({'due_date': 'Ungültiges Datum.'}) from None
+
+    def _respond(self, task):
+        # Frisch laden: Prefetches (Verlauf, Serie) gehören zum neuen Stand
+        return Response(self.get_serializer(self.get_queryset().get(pk=task.pk)).data)
+
+    def _run(self, call):
+        try:
+            return self._respond(call())
+        except services.TaskStateError as error:
+            if error.conflict:
+                return Response({'detail': str(error)}, status=status.HTTP_409_CONFLICT)
+            raise ValidationError(str(error)) from None
 
     @action(detail=True, methods=['post'], url_path='erledigt')
     def complete(self, request, pk=None):
         task = self.get_object()
-        if task.is_done:
+        expected_due = self._expected_due(request)
+        if task.is_done and expected_due is None:
             raise ValidationError('Diese Aufgabe ist bereits erledigt.')
-        if task.is_paused:
-            raise ValidationError('Diese Routine ist pausiert. Bitte erst fortsetzen.')
-        expected = request.data.get('due_date') if hasattr(request.data, 'get') else None
+        return self._run(lambda: services.complete_task(task, request.user, expected_due))
+
+    @action(detail=True, methods=['post'], url_path='ueberspringen')
+    def skip(self, request, pk=None):
+        task = self.get_object()
+        expected_due = self._expected_due(request)
+        return self._run(lambda: services.skip_task(task, request.user, expected_due))
+
+    @action(detail=True, methods=['post'], url_path='verschieben')
+    def postpone(self, request, pk=None):
+        task = self.get_object()
+        raw = request.data.get('due_date') if hasattr(request.data, 'get') else None
         try:
-            expected_due = date.fromisoformat(expected) if expected else None
+            new_due = date.fromisoformat(raw)
         except (TypeError, ValueError):
-            raise ValidationError({'due_date': 'Ungültiges Datum.'})
-        return Response(self.get_serializer(services.complete_task(task, request.user, expected_due)).data)
+            raise ValidationError({'due_date': 'Bitte ein Datum angeben.'}) from None
+        return self._run(lambda: services.postpone_task(task, new_due))
+
+    @action(detail=True, methods=['post'], url_path='rueckgaengig')
+    def undo(self, request, pk=None):
+        """Letztes Erledigen/Überspringen zurücknehmen. `completion_id` (optional) = der Eintrag, den der Client
+        meint – ist inzwischen ein anderer der jüngste, gibt es 409 statt den falschen zurückzunehmen."""
+        task = self.get_object()
+        raw = request.data.get('completion_id') if hasattr(request.data, 'get') else None
+        try:
+            completion_id = int(raw) if raw is not None else None
+        except (TypeError, ValueError):
+            raise ValidationError({'completion_id': 'Ungültige Angabe.'}) from None
+        return self._run(lambda: services.undo_completion(task, completion_id))
 
     @action(detail=True, methods=['post'], url_path='wieder-oeffnen')
     def reopen(self, request, pk=None):
         task = self.get_object()
         if not task.is_done:
             raise ValidationError('Diese Aufgabe ist noch offen.')
-        return Response(self.get_serializer(services.reopen_task(task)).data)
+        return self._run(lambda: services.reopen_task(task))
+
+    @action(detail=True, methods=['get'], url_path='verlauf')
+    def history(self, request, pk=None):
+        task = self.get_object()
+        return Response(TaskHistorySerializer(services.history(task), many=True).data)
 
 
 class HaushaltOverviewView(APIView):
@@ -342,16 +400,16 @@ class HaushaltOverviewView(APIView):
         household = membership.household
         today = timezone.localdate()
         is_child = services.is_child_account(membership)
-        open_tasks = Task.objects.filter(household=household, is_done=False, is_paused=False)
+        open_tasks = Task.objects.filter(household=household, is_done=False, is_paused=False, archived_at__isnull=True)
         due = (
             open_tasks.filter(due_date__lte=today)
-            .select_related('assigned_to', 'last_done_by', 'household')
+            .select_related('assigned_to', 'last_done_by', 'household', 'room_ref')
             .prefetch_related('rotation_members')
             .order_by('due_date', F('due_time').asc(nulls_last=True), 'id')[: self.LIMIT]
         )
         upcoming = (
             open_tasks.filter(Q(due_date__gt=today) | Q(due_date__isnull=True))
-            .select_related('assigned_to', 'last_done_by', 'household')
+            .select_related('assigned_to', 'last_done_by', 'household', 'room_ref')
             .prefetch_related('rotation_members')
             .order_by(F('due_date').asc(nulls_last=True), F('due_time').asc(nulls_last=True), 'id')[: self.LIMIT]
         )
@@ -386,8 +444,10 @@ class HaushaltOverviewView(APIView):
                 Decimal('0'),
             )
             # Verträge mit der nächsten Kündigungsfrist zuerst, ohne Frist zuletzt.
+            # Veraltete Laufzeit (services.term_outdated) zuerst: sie braucht jetzt eine Angabe.
             running.sort(
                 key=lambda e: (
+                    not services.term_outdated(e, today),
                     services.cancellation_deadline(e) is None,
                     services.cancellation_deadline(e) or today,
                     e.name.lower(),
@@ -401,6 +461,7 @@ class HaushaltOverviewView(APIView):
                     'cost': str(entry.cost) if entry.cost is not None and services.can_see_cost(entry, request.user) else None,
                     'billing_cycle': entry.billing_cycle,
                     'cancellation_deadline': services.cancellation_deadline(entry),
+                    'term_outdated': services.term_outdated(entry, today),
                     'effective_status': services.contract_status(entry, today),
                 }
                 for entry in running[: self.LIMIT]
@@ -513,7 +574,7 @@ class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
 
     def get_queryset(self):
         return (
-            FolderEntry.objects.select_related('household')
+            FolderEntry.objects.select_related('household', 'room_ref', 'category_ref')
             .prefetch_related('attachments')
             .filter(household=active_household(self.request.user))
             .order_by('kind', 'name')
@@ -523,7 +584,14 @@ class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
         household = _require_membership(self.request).household
         if FolderEntry.objects.filter(household=household).count() >= services.MAX_FOLDER_ENTRIES:
             raise ValidationError(f'Maximal {services.MAX_FOLDER_ENTRIES} Einträge im Haushaltsordner.')
-        serializer.save(household=household, created_by=self.request.user)
+        extra = {}
+        if (
+            serializer.validated_data.get('kind') == FolderEntry.Kind.CONTRACT
+            and 'reminder_lead_days' not in serializer.initial_data
+        ):
+            # Haushalt V2: Vorlauf neuer Verträge aus den Haushalt-Einstellungen
+            extra['reminder_lead_days'] = stammdaten.settings_for(household).default_reminder_lead_days
+        serializer.save(household=household, created_by=self.request.user, **extra)
 
     # ----- Fotos & PDF (31.10.2026) -----
 

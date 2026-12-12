@@ -1,0 +1,116 @@
+# Lumiknot Home – Aufträge und Entscheidungen
+
+> Abgelegt am 11.12.2026. Lumiknot Home ist der Marketingname des Bereichs **Haushalt** (`docs/BRAND_CONFIGURATION.md`);
+> in der App heißt er weiter „Haushalt“, technisch `haushalt` / `features/household`. Die Aufträge ersetzen keine
+> bestehende Regel: `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/BRAND_GOVERNANCE.md` bleiben verbindlich. Jede Phase
+> wird einzeln beauftragt.
+
+## Phasen
+
+| Phase | Auftrag | Ergebnis |
+| --- | --- | --- |
+| 01 | Bestandsaufnahme (es gab keinen eigenen Prompt 01; auf Wunsch vom 11.12.2026 nachgeholt) | [01-existing-system-audit.md](01-existing-system-audit.md) |
+| 02 | „Lumiknot Home – Household Domain Architecture“ | [HOME_DOMAIN_ARCHITECTURE.md](HOME_DOMAIN_ARCHITECTURE.md), [HOME_DATA_MODEL.md](HOME_DATA_MODEL.md), [HOME_API_CONTRACT.md](HOME_API_CONTRACT.md) |
+| 03 | „Lumiknot Home – Design System & Navigation Foundation“ | [HOME_DESIGN_SYSTEM.md](HOME_DESIGN_SYSTEM.md), [HOME_NAVIGATION_STRUCTURE.md](HOME_NAVIGATION_STRUCTURE.md), [HOME_COMPONENT_INVENTORY.md](HOME_COMPONENT_INVENTORY.md) |
+| 04 | „Lumiknot Home – Household Tasks & Routine Management“ | [HOME_TASKS_AND_ROUTINES.md](HOME_TASKS_AND_ROUTINES.md) (Stand, Testmatrix), [HOME_RECURRENCE_RULES.md](HOME_RECURRENCE_RULES.md), [HOME_REMINDER_BEHAVIOR.md](HOME_REMINDER_BEHAVIOR.md) |
+
+Haushalt V1 ist eingefroren (`docs/HAUSHALT_V1.md`); Phase 02 ist der Beginn von **Haushalt V2**.
+
+## Auftrag Phase 02 (Kurzfassung)
+
+Konsistente, erweiterbare Household Domain im bestehenden modularen Monolithen: persönlicher Haushaltskontext,
+haushaltsbezogene Einstellungen, Räume, Lagerorte, Kategorien, benutzerdefinierte Einheiten, Zuordnung von Aufgaben,
+Einkauf, Vorräten und Inventar, Archivierung, Zeitstempel, Datenisolation. Nachvollziehbares Verhalten beim
+Archivieren, Umbenennen und Löschen referenzierter Stammdaten. Backend mit Modellen, Services, Constraints, Indizes,
+sicheren Migrationen, REST-API, Validierung, Objektrechten, Transaktionen und Dezimaltypen; Frontend mit Typen,
+API-Service, wiederverwendbaren Auswahlkomponenten, Stammdatenverwaltung und Lade-/Fehler-/Leerzuständen. Keine
+Microservices, kein Event-Streaming, keine neuen Abhängigkeiten, kompatibel zum Shared Personal AI Integration
+Standard. Tests und Dokumentation wie im Auftrag.
+
+## Entscheidungen des Nutzers (11.12.2026)
+
+1. **Audit zuerst**, dann Phase 02 als Haushalt V2.
+2. **Räume additiv:** neue Raumtabelle je Haushalt, mit den bisherigen neun Räumen vorbelegt; Aufgaben und Geräte
+   verweisen darauf, bestehende Werte werden übernommen. Die alte Textspalte `room` bleibt, bis ihr Entfernen
+   freigegeben wird.
+3. **Vorräte und Inventar nur vorbereiten:** Stammdaten (Räume, Lagerorte, Kategorien, Einheiten) bauen und mit
+   Aufgaben, Geräten und Verträgen verbinden. Vorräte und Inventar sind eine eigene spätere Phase.
+4. **Eigentum beim Haushalt:** Stammdaten gehören dem Haushalt (wie Aufgaben und Einkaufslisten). Erwachsene
+   Mitglieder bearbeiten, Kind-Konten lesen nur. Das bestehende Teilen per Einladung bleibt unverändert.
+
+## Stand Phase 02 (11.12.2026)
+
+Umgesetzt in Backend und Frontend; Umsetzungsstand, Testmatrix und offene Risiken stehen in
+[HOME_DOMAIN_ARCHITECTURE.md](HOME_DOMAIN_ARCHITECTURE.md) § 7–9. Nicht umgesetzt (bewusst): Vorräte, Inventar,
+Entfernen der Textspalten `room`/`category`.
+
+## Auftrag Phase 03 (Kurzfassung)
+
+Funktionale Design-Grundlage für Haushalt im globalen Lumiknot-Designsystem, Identität „Modern Interior Premium“
+(Wärme, Ordnung, Ruhe). Vorgegebene Palette als semantische Tokens, Dunkelmodus ohne erzwungene helle Fläche. Genau
+fünf Unterseiten (Übersicht, Aufgaben & Routinen, Einkaufslisten, Vorräte, Inventar) mit globaler Seitenleiste und
+mobiler Navigation, Routen und tiefe Links bleiben. Globale Bausteine nutzen oder erweitern; keine KI-Dekoration,
+Verläufe, Gamification, dekorativen Statistiken, funktionslosen Aktionen. Referenzen prüfen, nur Interaktionsprinzipien
+übernehmen. Tests für Navigation, Routing, Dialoge, Fokus, Tastatur, Themes. Die finale Premium-Gestaltung ist eine
+spätere Phase.
+
+## Entscheidungen des Nutzers zu Phase 03 (11.12.2026)
+
+1. **Palette als Home-Farbwelt übernehmen:** neue Haushalt-Primitive und -Semantik (Primary `#A85212`, Peach
+   `#FFF0E3`, Walnut, Canvas, Text, Border), Dunkelwerte aus den globalen Nachtflächen, Kontraste geprüft, nur im
+   Haushalt; Eintrag in `docs/BRAND_IDENTITY.md` § 12.
+2. **Geräte → Inventar, Verträge → Übersicht:** Inventar beginnt mit den bestehenden Geräten; Verträge bleiben im
+   Haushalt nutzbar, erreichbar über die Übersicht; alte `?tab=zuhause`-Links leiten weiter.
+3. **Vorräte sichtbar, als „in Vorbereitung“ markiert:** ohne Aktionen und ohne Beispielinhalt.
+
+## Stand Phase 03 (11.12.2026)
+
+| Teil | Stand |
+|---|---|
+| Home-Farbwelt (Primitive, Semantik hell/dunkel, Bereichsflächen, Kontrastprüfung) | ✅ `tokens.css`, `styles.css`, `theme-dark.css`, `check-brand.mjs` |
+| Fünf Unterseiten, Verträge unter Übersicht, Weiterleitungen alter Links | ✅ `household.ts`/`.html` |
+| Vorräte „In Vorbereitung“ | ✅ `supplies/supplies-tab.ts` |
+| Eigene Links auf neue Adressen (Start, Suche, Verbindungen, Finanzen) | ✅ inkl. `backend/connections/search.py` |
+| Laden/Fehler/Leer über `app-state-block`, Suche über `app-search-field` | ✅ |
+| Premium-Gestaltung (Walnut-Kopfkarte, Karten je Unterseite) | ⏳ spätere Phase |
+| Vorräte, Inventar über Geräte hinaus | ⏳ eigene Phasen |
+
+### Testmatrix Phase 03
+
+| Prüfung | Test |
+|---|---|
+| fünf Reiter, Start auf Übersicht, keine Kopfaktion | `household.spec.ts`, `haushalt-reiter.spec.ts` |
+| alte Links (heute, zuhause ± bereich, ordner, einkauf, routinen) → neue Unterseite und Adresse | `household.spec.ts`, `haushalt-reiter.spec.ts` |
+| Übersicht › Verträge: Karte, Zurück, Kopfaktion, kein Umschalter | `haushalt-reiter.spec.ts` |
+| Vorräte ohne Aktion | `household.spec.ts`, `haushalt-reiter.spec.ts` |
+| Tastatur: Pfeile/Pos1 wechseln Reiter, Fokus folgt, Adresse und Neuladen | `haushalt-reiter.spec.ts` |
+| Dialoge (Vertrag, Aufgabe) und Seiten im Dunkelmodus ohne WCAG-Verstoß | `dark-mode-a11y.spec.ts` |
+| axe hell, 360–1440 px, alle Unterseiten inkl. Verträge, kein Querscrollen | `haushalt-reiter.spec.ts` |
+| Kontraste der Palette | `npm run check:brand` |
+| Links aus Suche/Verbindungen | `connections` (Backend), `connections-v2`, `connections-demo`, `finance-contracts` |
+
+## Auftrag Phase 04 (Kurzfassung)
+
+Einmalige und wiederkehrende Haushaltsaufgaben vollständig verwalten: anlegen, bearbeiten, archivieren, löschen;
+Raum, Kategorie, Priorität, Fälligkeit, Erinnerung; erledigen und rückgängig; verschieben, überspringen, pausieren;
+Verlauf; eigene Routinen. Zwei Wiederholungsmodelle (nach Kalender, nach Erledigung) mit definiertem Verhalten bei
+Monatsende, Schaltjahr, Zeitzone, Sommerzeit, verpassten Terminen und Mehrfach-Erledigung. Erinnerungen über die
+vorhandene Push-Architektur. Ansichten Heute, Anstehend, Überfällig, Routinen, Erledigt mit Suche, Filtern und
+Sortierung. Tests für alle Regeln, Dokumente HOME_TASKS_AND_ROUTINES / HOME_RECURRENCE_RULES / HOME_REMINDER_BEHAVIOR.
+
+## Entscheidungen des Nutzers zu Phase 04 (12.12.2026)
+
+| Frage | Entscheidung |
+|---|---|
+| Wer bekommt die Erinnerung? | Die zuständige Person (folgt der Rotation); ohne Zuständige, wer die Erinnerung gesetzt hat |
+| Push-Schalter | Neues Thema „Haushalt“ in Profil › Mitteilungen, getrennt von Planner › „Aufgaben“ |
+
+Annahmen ohne Rückfrage (in HOME_RECURRENCE_RULES.md begründet): bestehendes Aufgabenmodell erweitert statt
+ersetzt (eine Zeile je Aufgabe, keine Vorkommen-Datensätze); bestehende Routinen gelten als „Nach Kalender“ (ihr
+bisheriges Verhalten); „Anstehend“ ersetzt „Alle“ als Standardansicht; Kind-Konten dürfen weiter abhaken und
+überspringen; Startkategorien Reinigung, Wäsche, Haushaltsorganisation.
+
+## Stand Phase 04 (12.12.2026)
+
+Siehe [HOME_TASKS_AND_ROUTINES.md](HOME_TASKS_AND_ROUTINES.md) § 5 (Umsetzungsstand) und § 6 (Testmatrix).
+

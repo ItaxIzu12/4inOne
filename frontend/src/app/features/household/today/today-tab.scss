@@ -1,4 +1,4 @@
-// Reiter „Heute“: Heute fällig über die volle Breite (wichtigster Bereich), darunter Demnächst und Einkauf
+// Unterseite „Übersicht“ (bis 11.12.2026 Reiter „Heute“): Heute fällig über die volle Breite (wichtigster Bereich), darunter Demnächst und Einkauf
 // nebeneinander; am Handy alles untereinander. Ohne jede Angabe ein einladender leerer Zustand.
 :host {
   display: block;
@@ -10,7 +10,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-areas:
     'tasks tasks'
-    'soon shop';
+    'soon shop'
+    'soon contracts';
   gap: var(--space-5);
   align-items: start;
 }
@@ -23,12 +24,17 @@
 .today__shop {
   grid-area: shop;
 }
+// Home Phase 03: Verträge (vorher Reiter Zuhause) unter dem Einkauf
+.today__contracts {
+  grid-area: contracts;
+}
 // Reisen V2 Stufe 6: „Unterwegs“ nur, wenn jemand seine Abwesenheit teilt – dann über Demnächst und Einkauf
 .today:has(.today__away) {
   grid-template-areas:
     'tasks tasks'
     'away away'
-    'soon shop';
+    'soon shop'
+    'soon contracts';
 }
 .today__away {
   grid-area: away;
@@ -378,10 +384,10 @@ ul {
 @media (max-width: 960px) {
   .today {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'tasks' 'soon' 'shop';
+    grid-template-areas: 'tasks' 'soon' 'shop' 'contracts';
   }
   .today:has(.today__away) {
-    grid-template-areas: 'tasks' 'away' 'soon' 'shop';
+    grid-template-areas: 'tasks' 'away' 'soon' 'shop' 'contracts';
   }
 }
 @media (max-width: 560px) {

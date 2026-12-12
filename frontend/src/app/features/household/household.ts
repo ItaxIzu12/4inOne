@@ -1,51 +1,53 @@
 import { HouseholdPeopleButton } from './shared/household-people';
+import { AreaTab, AreaTabs } from '../../shared/ui/data/area-tabs';
 import { HouseholdPeople } from './shared/household-people.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { HomeMasterDataStore } from './data/masterdata.store';
 import { AppShell } from '../../layout/app-shell';
 import { MembershipChanges } from '../../core/access/membership-changes';
-import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
+import { AppIcon } from '../../shared/ui/icons/app-icon';
 import { Feedback, SaveFeedback, feedbackAction, feedbackText } from '../../shared/ui/save-feedback/save-feedback';
-import { AufgabenTab, AufgabenView, AUFGABEN_VIEWS } from './tasks/tasks-tab';
+import { AufgabenTab, AufgabenView, AUFGABEN_VIEWS, DEFAULT_AUFGABEN_VIEW } from './tasks/tasks-tab';
 import { EinkaufTab } from './shopping/shopping-tab';
+import { VorraeteTab } from './supplies/supplies-tab';
 import { OrdnerTab } from './home/home-tab';
 import type { ZuhauseSection } from './shared/home-logic';
 import { HaushaltCreate, HaushaltTabKey, UebersichtTab } from './today/today-tab';
-import { TaskRoom } from './data/household-api.service';
 
 type HaushaltTab = HaushaltTabKey;
-// Haushalt V1 (docs/HAUSHALT_V1.md): genau diese vier Reiter.
-const TABS: { key: HaushaltTab; label: string; icon: IconName }[] = [
-  { key: 'heute', label: 'Heute', icon: 'calendar' },
-  { key: 'aufgaben', label: 'Aufgaben', icon: 'clipboard' },
-  { key: 'einkaufen', label: 'Einkaufen', icon: 'cart' },
-  { key: 'zuhause', label: 'Zuhause', icon: 'home' },
+// Home Phase 03 (docs/home/HOME_NAVIGATION_STRUCTURE.md): genau diese fünf Unterseiten.
+const TABS: AreaTab<HaushaltTab>[] = [
+  { key: 'uebersicht', label: 'Übersicht', icon: 'home' },
+  { key: 'aufgaben', label: 'Aufgaben & Routinen', short: 'Aufgaben', icon: 'clipboard' },
+  { key: 'einkaufen', label: 'Einkaufslisten', short: 'Einkauf', icon: 'cart' },
+  { key: 'vorraete', label: 'Vorräte', icon: 'fridge' },
+  { key: 'inventar', label: 'Inventar', icon: 'package' },
 ];
 const TAB_KEYS = TABS.map((tab) => tab.key);
-const SECTIONS: ZuhauseSection[] = ['geraete', 'vertraege'];
 
-/** Alte Links (?tab=uebersicht|einkauf|ordner|routinen) landen auf dem passenden neuen Reiter. */
-const LEGACY_TABS: Record<string, { tab: HaushaltTab; section?: ZuhauseSection; view?: AufgabenView }> = {
-  uebersicht: { tab: 'heute' },
+/** Ältere Links landen auf der passenden Unterseite: V1-Reiter (heute, zuhause) und noch ältere Namen. */
+const LEGACY_TABS: Record<string, { tab: HaushaltTab; contracts?: boolean; view?: AufgabenView }> = {
+  heute: { tab: 'uebersicht' },
   einkauf: { tab: 'einkaufen' },
-  ordner: { tab: 'zuhause', section: 'vertraege' },
+  ordner: { tab: 'uebersicht', contracts: true },
   routinen: { tab: 'aufgaben', view: 'wiederkehrend' },
 };
 
 /**
- * Haushalt-Modul: Heute · Aufgaben · Einkaufen · Zuhause (Geräte | Verträge).
- * Diese Komponente ist nur die Seitenhülle; die Bereiche sind eigene
- * Komponenten, die ihre Daten über HAUSHALT_DATA_PROVIDER beziehen (Demo oder
- * echte API, je nach Route). Routinen (wiederkehrende Aufgaben) sind
- * eine Ansicht im Reiter Aufgaben — kein eigenes System.
+ * Haushalt-Modul: Übersicht · Aufgaben & Routinen · Einkaufslisten · Vorräte · Inventar.
+ * Diese Komponente ist nur die Seitenhülle; die Bereiche sind eigene Komponenten, die ihre Daten über
+ * HAUSHALT_DATA_PROVIDER beziehen (Demo oder echte API, je nach Route). Geräte stehen unter Inventar, Verträge sind
+ * eine Ansicht der Übersicht (?bereich=vertraege). Routinen sind eine Ansicht im Reiter Aufgaben.
  */
 @Component({
   selector: 'app-haushalt',
   standalone: true,
-  imports: [MobileAction, AppShell, AppIcon, SaveFeedback, EinkaufTab, AufgabenTab, OrdnerTab, UebersichtTab, HouseholdPeopleButton],
+  imports: [AreaTabs, MobileAction, AppShell, AppIcon, SaveFeedback, EinkaufTab, AufgabenTab, OrdnerTab, UebersichtTab, VorraeteTab, HouseholdPeopleButton, RouterLink],
   // Wer ist im Haushalt: ein Stand für Kopf-Avatare und die Dialoge der Reiter
-  providers: [HouseholdPeople],
+  // HomeMasterDataStore: Räume und Kategorien für die Auswahlfelder der Reiter (Haushalt V2)
+  providers: [HouseholdPeople, HomeMasterDataStore],
   templateUrl: './household.html',
   styleUrl: './household.scss',
 })
@@ -55,20 +57,23 @@ export class Haushalt {
 
   protected readonly tabs = TABS;
   protected readonly membershipVersion = inject(MembershipChanges).version;
-  protected readonly activeTab = signal<HaushaltTab>('heute');
-  protected readonly zuhauseSection = signal<ZuhauseSection>('geraete');
-  protected readonly aufgabenView = signal<AufgabenView>('alle');
-  /** Aus „Heute“ › Räume: Aufgaben nur dieses Raums (leer = alle Räume). */
-  protected readonly aufgabenRoom = signal<TaskRoom | ''>('');
-  /** Hauptaktion im Seitenkopf passend zum Reiter; „Heute“ hat keine. */
+  protected readonly activeTab = signal<HaushaltTab>('uebersicht');
+  /** Übersicht › Verträge (statt eines eigenen Reiters). */
+  protected readonly contractsOpen = signal(false);
+  protected readonly aufgabenView = signal<AufgabenView>(DEFAULT_AUFGABEN_VIEW);
+  /** Aus der Übersicht › Räume: Aufgaben nur dieses Raums (leer = alle Räume). */
+  protected readonly aufgabenRoom = signal<string>('');
+  /** Hauptaktion im Seitenkopf passend zur Unterseite; Übersicht und Vorräte haben keine. */
   protected readonly headAction = computed(() => {
     switch (this.activeTab()) {
       case 'aufgaben':
         return 'Aufgabe hinzufügen';
       case 'einkaufen':
         return 'Liste erstellen';
-      case 'zuhause':
-        return this.zuhauseSection() === 'vertraege' ? 'Vertrag hinzufügen' : 'Gerät hinzufügen';
+      case 'inventar':
+        return 'Gerät hinzufügen';
+      case 'uebersicht':
+        return this.contractsOpen() ? 'Vertrag hinzufügen' : '';
       default:
         return '';
     }
@@ -81,18 +86,25 @@ export class Haushalt {
   constructor() {
     const params = this.route.snapshot.queryParamMap;
     const raw = params.get('tab');
+    const bereich = params.get('bereich');
     const legacy = raw ? LEGACY_TABS[raw] : undefined;
-    if (legacy) {
+    if (raw === 'zuhause') {
+      // V1-Reiter Zuhause: Verträge → Übersicht › Verträge, sonst (Geräte, Standard) → Inventar
+      if (bereich === 'vertraege') this.contractsOpen.set(true);
+      else this.activeTab.set('inventar');
+      this.syncUrl();
+    } else if (legacy) {
       this.activeTab.set(legacy.tab);
-      if (legacy.section) this.zuhauseSection.set(legacy.section);
+      if (legacy.contracts) this.contractsOpen.set(true);
       if (legacy.view) this.aufgabenView.set(legacy.view);
       this.syncUrl();
     } else if (raw && TAB_KEYS.includes(raw as HaushaltTab)) {
       this.activeTab.set(raw as HaushaltTab);
     }
-    const section = params.get('bereich') as ZuhauseSection | null;
-    if (section && SECTIONS.includes(section)) this.zuhauseSection.set(section);
-    const view = params.get('ansicht') as AufgabenView | null;
+    if (this.activeTab() === 'uebersicht' && bereich === 'vertraege') this.contractsOpen.set(true);
+    // Home Phase 04: „Alle“ heißt jetzt „Anstehend“ (alte Links mit ?ansicht=alle bleiben gültig)
+    const requested = params.get('ansicht');
+    const view = (requested === 'alle' ? DEFAULT_AUFGABEN_VIEW : requested) as AufgabenView | null;
     if (view && AUFGABEN_VIEWS.includes(view)) this.aufgabenView.set(view);
   }
 
@@ -102,29 +114,32 @@ export class Haushalt {
 
   protected selectTab(tab: HaushaltTab): void {
     this.newTaskRequest.set(0);
-    if (tab !== 'aufgaben') this.aufgabenRoom.set(''); // Raumfilter gilt nur für den Weg aus „Heute“
+    if (tab !== 'aufgaben') this.aufgabenRoom.set(''); // Raumfilter gilt nur für den Weg aus der Übersicht
+    this.contractsOpen.set(false); // auch erneutes Wählen von „Übersicht“ führt aus den Verträgen zurück
     this.activeTab.set(tab);
     this.syncUrl();
   }
 
-  /** Aus „Heute“: Geräte oder Verträge öffnen. */
+  /** Aus der Übersicht: Geräte (Inventar) oder Verträge öffnen. */
   protected openZuhause(section: ZuhauseSection): void {
-    this.zuhauseSection.set(section);
-    this.selectTab('zuhause');
+    if (section === 'geraete') return this.selectTab('inventar');
+    this.selectTab('uebersicht');
+    this.contractsOpen.set(true);
+    this.syncUrl();
   }
 
-  /** Raum-Karte in „Heute“: Aufgaben öffnen, gefiltert auf diesen Raum (alle offenen, nicht nur heute). */
-  protected openRoom(room: TaskRoom): void {
+  /** Raum-Karte in der Übersicht: Aufgaben öffnen, gefiltert auf diesen Raum (alle offenen, nicht nur heute). */
+  protected openRoom(room: string): void {
     this.aufgabenRoom.set(room);
-    this.aufgabenView.set('alle');
+    this.aufgabenView.set(DEFAULT_AUFGABEN_VIEW);
     this.selectTab('aufgaben');
   }
 
-  /** Leerer Zustand in „Heute“: direkt das passende Formular öffnen. */
+  /** Leerer Zustand in der Übersicht: direkt das passende Formular öffnen. */
   protected createFromToday(what: HaushaltCreate): void {
     if (what === 'einkauf') return this.selectTab('einkaufen');
     if (what === 'aufgabe') {
-      this.aufgabenView.set('alle');
+      this.aufgabenView.set(DEFAULT_AUFGABEN_VIEW);
       this.selectTab('aufgaben');
     } else {
       this.openZuhause(what === 'vertrag' ? 'vertraege' : 'geraete');
@@ -132,8 +147,16 @@ export class Haushalt {
     this.newTaskRequest.set(++this.requestSeq);
   }
 
+  /** Ein verlinkter Eintrag der anderen Art (Gerät in den Verträgen oder umgekehrt) wechselt die Unterseite. */
   protected setSection(section: ZuhauseSection): void {
-    this.zuhauseSection.set(section);
+    const request = this.newTaskRequest();
+    this.openZuhause(section);
+    this.newTaskRequest.set(request);
+  }
+
+  protected closeContracts(): void {
+    this.contractsOpen.set(false);
+    this.newTaskRequest.set(0);
     this.syncUrl();
   }
 
@@ -142,29 +165,23 @@ export class Haushalt {
     this.syncUrl();
   }
 
-  /** Reiter, Bereich und Ansicht in der URL, damit Zurück-Navigation und geteilte Links passen. */
+  /** Unterseite, Verträge und Ansicht in der URL, damit Zurück-Navigation und geteilte Links passen. */
   private syncUrl(): void {
     const tab = this.activeTab();
+    const contracts = tab === 'uebersicht' && this.contractsOpen();
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        tab: tab === 'heute' ? null : tab,
-        bereich: tab === 'zuhause' ? this.zuhauseSection() : null,
-        ...(tab === 'zuhause' && this.zuhauseSection() === 'vertraege' ? {} : { vertrag: null }),
-        ansicht: tab === 'aufgaben' && this.aufgabenView() !== 'alle' ? this.aufgabenView() : null,
+        tab: tab === 'uebersicht' ? null : tab,
+        bereich: contracts ? 'vertraege' : null,
+        ...(contracts ? {} : { vertrag: null }),
+        ansicht: tab === 'aufgaben' && this.aufgabenView() !== DEFAULT_AUFGABEN_VIEW ? this.aufgabenView() : null,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
   }
 
-  protected onTabKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    const index = TAB_KEYS.indexOf(this.activeTab());
-    const next = TAB_KEYS[(index + (event.key === 'ArrowRight' ? 1 : TAB_KEYS.length - 1)) % TAB_KEYS.length];
-    this.selectTab(next);
-    queueMicrotask(() => document.getElementById(`hh-tab-${next}`)?.focus());
-  }
 
   /** Dauer und Ausblenden übernimmt app-save-feedback selbst (pausiert bei Zeiger/Fokus). */
   /** Ü1: Aktion der aktuellen Meldung (z. B. „Rückgängig“ nach dem Abhaken). */

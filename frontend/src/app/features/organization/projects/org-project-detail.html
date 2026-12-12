@@ -1,0 +1,242 @@
+@let p = project();
+<article class="pd" [attr.data-color]="p.color" [attr.aria-label]="kindLabel() + ' ' + p.title">
+  <div class="pd__bar">
+    <button type="button" class="pd__back" (click)="back.emit()"><app-icon name="chevron-left" aria-hidden="true" />Projekte & Ziele</button>
+    <span class="pd__state" role="status" aria-live="polite">{{ saving() || projectSaving() ? 'Speichert …' : '' }}</span>
+    @if (!archived() && nextStatus().includes(primaryStatus())) {
+      <button type="button" class="pd__primary" [disabled]="projectSaving()" (click)="setStatus(primaryStatus())">
+        <app-icon [name]="primaryStatus() === 'COMPLETED' ? 'check-circle' : 'repeat'" aria-hidden="true" />{{ primaryStatus() === 'COMPLETED' ? 'Abschließen' : 'Wieder aufnehmen' }}
+      </button>
+    }
+    <app-row-menu [items]="menu()" [label]="'Weitere Aktionen für ' + p.title" (selected)="menuPick($event)" />
+  </div>
+
+  @if (archived()) {
+    <div class="pd__banner" role="status">
+      <app-icon name="archive" aria-hidden="true" />
+      <p>Archiviert – nur lesbar. Stell {{ p.kind === 'GOAL' ? 'das Ziel' : 'das Projekt' }} wieder her, um es zu ändern.</p>
+      <button type="button" class="pd__soft" (click)="menuPick('restore')">Wiederherstellen</button>
+    </div>
+  }
+  @if (error()) {
+    <p class="pd__error" role="alert">{{ error() }}</p>
+  }
+
+  <header class="pd__head">
+    <p class="pd__kind">
+      <app-icon [name]="p.kind === 'GOAL' ? 'flag' : 'folder'" aria-hidden="true" />{{ kindLabel() }}
+      <app-status-label [text]="statusText[p.status]" [tone]="tone()" />
+      @if (deadline()) {
+        <span class="pd__deadline num" [class.is-late]="late()">{{ deadline() }}</span>
+      }
+    </p>
+    <label class="sr-only" for="pd-title">Titel {{ p.kind === 'GOAL' ? 'des Ziels' : 'des Projekts' }}</label>
+    <input id="pd-title" class="pd__title" maxlength="120" autocomplete="off" [readOnly]="archived()" [value]="titleDraft()"
+      (input)="titleDraft.set($any($event.target).value)" (blur)="saveTitle()" (keydown)="titleKey($event)" />
+    <div class="pd__progress">
+      <app-planner-progress [done]="progress().done" [total]="progress().total" [label]="'Fortschritt ' + p.title" [unit]="progress().unit" />
+      @if (!progress().total) {
+        <p class="pd__hint">Fortschritt zählt, sobald es Meilensteine oder Aufgaben gibt.</p>
+      }
+    </div>
+  </header>
+
+  <div class="pd__grid">
+    <div class="pd__main">
+      <div class="pd__section">
+        <h2 id="pd-desc-h" class="pd__h">Beschreibung</h2>
+        <textarea id="pd-desc" aria-labelledby="pd-desc-h" class="pd__desc" rows="3" maxlength="5000" [readOnly]="archived()"
+          [placeholder]="archived() ? '' : 'Worum geht es, was ist das Ergebnis?'" [value]="descDraft()"
+          (input)="descDraft.set($any($event.target).value)" (blur)="saveDescription()"></textarea>
+      </div>
+
+      <!-- Meilensteine -->
+      <section class="pd__section" aria-labelledby="pd-ms-h">
+        <h2 id="pd-ms-h" class="pd__h">Meilensteine
+          @if (milestones().length) {<span class="pd__count num">{{ progress().unit === 'Meilensteinen' ? progress().done + ' von ' + progress().total : milestones().length }}</span>}
+        </h2>
+        @switch (milestonesState()) {
+          @case ('loading') {
+            <p class="pd__muted" role="status">Meilensteine werden geladen …</p>
+          }
+          @case ('error') {
+            <p class="pd__error" role="alert">Meilensteine konnten nicht geladen werden.
+              <button type="button" class="pd__link" (click)="loadMilestones()">Erneut versuchen</button></p>
+          }
+          @default {
+            @if (milestones().length) {
+              <ol class="ms" role="list">
+                @for (m of milestones(); track m.id; let i = $index) {
+                  <li class="ms__row" [class.is-done]="m.done" [attr.data-milestone]="m.id">
+                    @if (editingMilestone() === m.id) {
+                      <form class="ms__edit" (submit)="saveEdit(m, $event)">
+                        <label class="sr-only" [for]="'ms-edit-' + m.id">Name des Meilensteins</label>
+                        <input [id]="'ms-edit-' + m.id" class="pd__input" maxlength="120" autocomplete="off" [value]="editTitle()"
+                          (input)="editTitle.set($any($event.target).value)" (keydown.escape)="editingMilestone.set(null)" />
+                        <span class="sr-only" [id]="'ms-due-l-' + m.id">Fällig am</span>
+                        <app-date-picker class="ms__date" mode="date" [clearable]="true" placeholder="Fällig am"
+                          [ariaLabelledby]="'ms-due-l-' + m.id" [value]="editDue()" (valueChange)="editDue.set($event)" />
+                        <button type="submit" class="pd__fill" [disabled]="saving()">Speichern</button>
+                        <button type="button" class="pd__soft" (click)="editingMilestone.set(null)">Abbrechen</button>
+                      </form>
+                    } @else {
+                      <button type="button" class="ms__check" role="checkbox" [attr.aria-checked]="m.done" [disabled]="archived()"
+                        [attr.aria-label]="m.title + (m.done ? ' – erledigt' : '')" (click)="toggleMilestone(m)">
+                        <span class="ms__box" aria-hidden="true">@if (m.done) {<app-icon name="check" />}</span>
+                      </button>
+                      <span class="ms__title">{{ m.title }}</span>
+                      @if (m.due_date) {
+                        <span class="ms__due num" [class.is-late]="!m.done && m.due_date < today">{{ targetText(m.due_date) }}</span>
+                      }
+                      @if (!archived()) {
+                        <app-row-menu class="ms__menu" [items]="milestoneMenu(m, i)" [label]="'Aktionen für ' + m.title" (selected)="milestonePick(m, $event)" />
+                      }
+                    }
+                  </li>
+                }
+              </ol>
+            } @else if (archived()) {
+              <p class="pd__muted">Keine Meilensteine.</p>
+            } @else {
+              <p class="pd__muted">Teile {{ p.kind === 'GOAL' ? 'das Ziel' : 'das Projekt' }} in Etappen – der Fortschritt zählt dann nach Meilensteinen.</p>
+            }
+            @if (!archived()) {
+              <form class="pd__add" (submit)="addMilestone($event)">
+                <label class="sr-only" for="pd-new-ms">Neuer Meilenstein</label>
+                <app-icon name="plus" aria-hidden="true" />
+                <input id="pd-new-ms" class="pd__addinput" maxlength="120" autocomplete="off" placeholder="Meilenstein hinzufügen …"
+                  [value]="newMilestone()" (input)="newMilestone.set($any($event.target).value)" />
+                @if (newMilestone().trim()) {
+                  <button type="submit" class="pd__fill" [disabled]="saving()">Hinzufügen</button>
+                }
+              </form>
+            }
+            @if (milestoneError()) {
+              <p class="pd__error" role="alert">{{ milestoneError() }}</p>
+            }
+          }
+        }
+      </section>
+
+      <!-- Aufgaben -->
+      <section class="pd__section" aria-labelledby="pd-tasks-h">
+        <div class="pd__hrow">
+          <h2 id="pd-tasks-h" class="pd__h">Aufgaben
+            @if (ownTasks().length) {<span class="pd__count num">{{ openTaskCount() }} offen</span>}
+          </h2>
+          @if (!archived()) {
+            <button type="button" class="pd__link" (click)="openAssign()"><app-icon name="link" aria-hidden="true" />Vorhandene zuordnen</button>
+          }
+        </div>
+        @if (ownTasks().length) {
+          <ul class="pd__tasks" role="list">
+            @for (t of ownTasks(); track t.id) {
+              @let d = due(t);
+              <li class="pd__task">
+                <app-planner-task-row [title]="t.title" [done]="t.status === 'DONE'" [due]="d?.text ?? ''" [late]="!!d?.late && t.status !== 'DONE'"
+                  [priority]="t.priority" [subtasks]="t.subtasks ?? null" [busy]="busy() || archived()" (toggle)="toggleTask.emit(t)" (open)="openTask.emit(t)" />
+                @if (!archived()) {
+                  <button type="button" class="pd__unlink" [attr.aria-label]="t.title + ' aus dem ' + kindLabel() + ' nehmen'" title="Aus dem Projekt nehmen" (click)="unassign(t)">
+                    <app-icon name="close" aria-hidden="true" />
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="pd__muted">Noch keine Aufgaben. {{ milestones().length ? '' : 'Ohne Meilensteine zählt der Fortschritt nach erledigten Aufgaben.' }}</p>
+        }
+        @if (!archived()) {
+          <form class="pd__add" (submit)="addTask($event)">
+            <label class="sr-only" for="pd-new-task">Neue Aufgabe für dieses {{ kindLabel() }}</label>
+            <app-icon name="plus" aria-hidden="true" />
+            <input id="pd-new-task" class="pd__addinput" maxlength="120" autocomplete="off" placeholder="Aufgabe hinzufügen …"
+              [value]="newTask()" (input)="newTask.set($any($event.target).value)" />
+            @if (newTask().trim()) {
+              <button type="submit" class="pd__fill" [disabled]="saving()">Hinzufügen</button>
+            }
+          </form>
+        }
+        @if (taskError()) {
+          <p class="pd__error" role="alert">{{ taskError() }}</p>
+        }
+      </section>
+    </div>
+
+    <aside class="pd__side" aria-label="Eckdaten">
+      <section class="pd__card" aria-labelledby="pd-facts-h">
+        <h2 id="pd-facts-h" class="pd__h">Eckdaten</h2>
+        <div class="pd__field">
+          <span class="pd__label" id="pd-start-l">Start</span>
+          <app-date-picker mode="date" [clearable]="true" placeholder="Kein Start" [disabled]="readonly()" ariaLabelledby="pd-start-l"
+            [max]="p.target_date ?? ''" [value]="p.start_date ?? ''" (valueChange)="setDate('start_date', $event)" />
+        </div>
+        <div class="pd__field">
+          <span class="pd__label" id="pd-target-l">Zieldatum</span>
+          <app-date-picker mode="date" [clearable]="true" placeholder="Kein Zieldatum" [disabled]="readonly()" ariaLabelledby="pd-target-l"
+            [min]="p.start_date ?? ''" [value]="p.target_date ?? ''" (valueChange)="setDate('target_date', $event)" />
+        </div>
+        <p class="pd__label" id="pd-color-l">Farbe</p>
+        <div class="pd__colors" role="group" aria-labelledby="pd-color-l">
+          @for (c of colors; track c.value) {
+            <button type="button" class="pd__swatch" [attr.data-color]="c.value" [attr.aria-pressed]="p.color === c.value" [disabled]="readonly()"
+              [attr.aria-label]="c.label" [title]="c.label" (click)="setColor(c.value)"></button>
+          }
+        </div>
+        @if (p.completed_at) {
+          <p class="pd__muted">Abgeschlossen am {{ targetText(p.completed_at.slice(0, 10)) }}</p>
+        }
+      </section>
+
+      <section class="pd__card" aria-labelledby="pd-notes-h">
+        <div class="pd__hrow">
+          <h2 id="pd-notes-h" class="pd__h">Notizen</h2>
+          @if (!archived()) {
+            <button type="button" class="pd__link" (click)="newNote.emit(p.id)"><app-icon name="plus" aria-hidden="true" />Notiz</button>
+          }
+        </div>
+        @if (ownNotes().length) {
+          <ul class="pd__notes" role="list">
+            @for (n of ownNotes(); track n.id) {
+              <li><button type="button" class="pd__note" (click)="openNote.emit(n)"><app-icon name="file-text" aria-hidden="true" /><span>{{ noteTitle(n) }}</span></button></li>
+            }
+          </ul>
+        } @else {
+          <p class="pd__muted">Gedanken, Entscheidungen, Links – als Notiz zum {{ kindLabel() }}.</p>
+        }
+      </section>
+
+      <app-connections class="pd__card" objectType="PROJECT" [objectId]="p.id" />
+    </aside>
+  </div>
+</article>
+
+<app-modal [open]="assigning()" labelledBy="pd-assign-h" (closed)="assigning.set(false)">
+  <div class="pd-assign">
+    <h2 id="pd-assign-h">Aufgaben zuordnen</h2>
+    <p class="pd__muted">Offene Aufgaben ohne Projekt. Ein Klick ordnet sie „{{ p.title }}“ zu.</p>
+    <label class="sr-only" for="pd-assign-q">Aufgaben durchsuchen</label>
+    <input id="pd-assign-q" class="pd__input" type="search" placeholder="Aufgaben durchsuchen …" autocomplete="off"
+      [value]="assignQuery()" (input)="assignQuery.set($any($event.target).value)" />
+    @if (candidates().length) {
+      <ul class="pd-assign__list" role="list">
+        @for (t of candidates(); track t.id) {
+          <li><button type="button" class="pd-assign__item" [disabled]="saving()" (click)="assign(t)">
+            <span>{{ t.title }}</span>
+            @if (due(t); as d) {<span class="pd__muted num">{{ d.text }}</span>}
+            <app-icon name="plus" aria-hidden="true" />
+          </button></li>
+        }
+      </ul>
+    } @else {
+      <p class="pd__muted">{{ assignQuery() ? 'Keine passende Aufgabe.' : 'Alle offenen Aufgaben gehören schon zu einem Projekt.' }}</p>
+    }
+  </div>
+</app-modal>
+
+<app-confirm-dialog [open]="!!doomedMilestone()" title="Meilenstein löschen?" confirmLabel="Löschen" tone="danger" [busy]="saving()"
+  [text]="'„' + (doomedMilestone()?.title ?? '') + '“ wird gelöscht.'" (confirmed)="removeMilestone()" (closed)="doomedMilestone.set(null)" />
+
+<app-confirm-dialog [open]="confirmDelete()" [title]="kindLabel() + ' löschen?'" confirmLabel="Endgültig löschen" tone="danger" [busy]="saving()"
+  [text]="'„' + p.title + '“ und seine Meilensteine werden gelöscht. Aufgaben und Notizen bleiben erhalten – ohne Projekt. Archivieren hebt alles auf, ohne es zu löschen.'"
+  (confirmed)="remove()" (closed)="confirmDelete.set(false)" />

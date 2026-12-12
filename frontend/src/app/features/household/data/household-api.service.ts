@@ -156,7 +156,13 @@ export interface TaskDto {
   recurrence_days: number | null;
   recurrence_months: number | null;
   effort: Effort;
+  /** Textspiegel des Raums (früherer fester Schlüssel, 'alle' oder ''); maßgeblich ist `room_id` (Haushalt V2). */
   room: TaskRoom;
+  /** Raum aus den Stammdaten (docs/home/HOME_API_CONTRACT.md); null = ohne Raum oder „alle Räume“. */
+  room_id?: Id | null;
+  room_name?: string | null;
+  room_icon?: string | null;
+  room_archived?: boolean;
   duration_minutes: number | null;
   priority: TaskPriority;
   rotate: boolean;
@@ -170,7 +176,44 @@ export interface TaskDto {
   last_done_at: string | null;
   last_done_by_name: string | null;
   updated_at?: string;
+  // Home Phase 04 (docs/home/HOME_TASKS_AND_ROUTINES.md) – optional, damit ältere Testdaten gültig bleiben
+  /** '' = einmalig · kalender = feste Termine · erledigung = Abstand ab dem letzten Erledigen. */
+  recurrence_mode?: RecurrenceMode;
+  /** Eigene Kalenderregel (RFC 5545, z. B. FREQ=WEEKLY;INTERVAL=2;BYDAY=SA); '' = einfaches Intervall. */
+  rrule?: string;
+  recurrence_start?: string | null;
+  /** Regulärer Termin des aktuellen Vorkommens (Kalender); weicht vom due_date ab, wenn verschoben. */
+  series_date?: string | null;
+  is_postponed?: boolean;
+  /** Die nächsten Termine (höchstens fünf) – vom Server berechnet. */
+  next_dates?: string[];
+  category_id?: Id | null;
+  category_name?: string | null;
+  category_archived?: boolean;
+  is_archived?: boolean;
+  archived_at?: string | null;
+  /** Minuten vor der Fälligkeit (Uhrzeit, sonst 09:00); null = keine Erinnerung. */
+  reminder_offset_minutes?: number | null;
+  /** Jüngster Verlaufseintrag – das nimmt „Rückgängig“ zurück. */
+  last_entry?: TaskEntryRef | null;
 }
+
+export type RecurrenceMode = '' | 'kalender' | 'erledigung';
+export type TaskEntryKind = 'erledigt' | 'uebersprungen';
+export interface TaskEntryRef {
+  id: Id;
+  kind: TaskEntryKind;
+  done_at: string;
+  occurrence_date: string | null;
+}
+/** GET /haushalt/aufgaben/{id}/verlauf/ */
+export interface TaskHistoryEntryDto extends TaskEntryRef {
+  done_by_name: string | null;
+  resulting_due_date: string | null;
+  effort: Effort;
+}
+/** Liste: offen (Standard), erledigte einmalige, archivierte. */
+export type TaskListStatus = 'open' | 'done' | 'archived';
 
 export interface TaskInput {
   title: string;
@@ -180,9 +223,17 @@ export interface TaskInput {
   due_time: string | null;
   /** Einfache Wiederholung; für „alle X Tage/Wochen“ stattdessen recurrence_days (ohne recurrence). */
   recurrence?: Recurrence | null;
-  recurrence_days?: number;
+  recurrence_days?: number | null;
+  recurrence_months?: number | null;
+  recurrence_mode?: RecurrenceMode;
+  rrule?: string;
+  category_id?: Id | null;
+  reminder_offset_minutes?: number | null;
   effort: Effort;
+  /** 'alle' zusammen mit `room_id: null` = alle Räume. */
   room: TaskRoom;
+  /** Mitgeschickt = maßgeblich (Haushalt V2); archivierte Räume nur, wenn sie schon gesetzt waren. */
+  room_id?: Id | null;
   duration_minutes: number | null;
   priority: TaskPriority;
   rotate: boolean;
@@ -207,6 +258,7 @@ export interface OverviewContractDto {
   cost: string | null;
   billing_cycle: BillingCycle;
   cancellation_deadline: string | null;
+  term_outdated?: boolean;
   effective_status: ContractStatus;
 }
 
@@ -267,7 +319,8 @@ export interface MemberLoadDto {
 export type FolderKind = 'vertrag' | 'geraet';
 
 export interface DeadlineDto {
-  art: 'kuendigung' | 'garantie' | 'wartung';
+  /** laufzeit: automatisch verlängerter Vertrag nach dem eingetragenen Ende — neues Laufzeitende eintragen. */
+  art: 'kuendigung' | 'garantie' | 'wartung' | 'laufzeit';
   datum: string;
   titel: string;
 }
@@ -300,6 +353,8 @@ export interface FolderEntryDto {
   /** Frist in Monaten (kalendarisch); gesetzt ist höchstens eins von beiden. */
   notice_period_months?: number | null;
   cancellation_deadline: string | null;
+  /** Automatisch verlängert, eingetragenes Ende vorbei: Kündigungsfrist unbekannt, neues Ende eintragen. */
+  term_outdated?: boolean;
   auto_renewal: boolean;
   /** Sensibel: nur in der Detailantwort (getFolderEntry), nie in Listen. */
   contract_number?: string;
@@ -317,6 +372,13 @@ export interface FolderEntryDto {
   last_maintenance: string | null;
   model: string;
   room: TaskRoom;
+  /** Haushalt V2: Raum (nur Geräte) und Kategorie als Verweis; `room`/`category` bleiben als Textspiegel. */
+  room_id?: Id | null;
+  room_name?: string | null;
+  room_icon?: string | null;
+  room_archived?: boolean;
+  category_id?: Id | null;
+  category_archived?: boolean;
   deadlines: DeadlineDto[];
   /** Fotos/PDF (31.10.2026): Typenschild, Kassenbon, Vertragsseite. `can_delete` = hochgeladen von mir oder ich bin Admin. */
   attachments?: AttachmentItem[];
@@ -353,6 +415,9 @@ export interface FolderEntryInput {
   last_maintenance: string | null;
   model: string;
   room: TaskRoom;
+  /** Mitgeschickt = maßgeblich (statt `room`/`category`). */
+  room_id?: Id | null;
+  category_id?: Id | null;
 }
 
 /** Die echten /api/v1/haushalt/-Endpunkte (backend/haushalt/urls.py). */
@@ -413,7 +478,7 @@ export class HaushaltApiService {
     return this.http.post<CompleteShoppingResult>(`${this.base}/einkauf/eintraege/abschliessen/`, body);
   }
 
-  getTasks(status: TaskStatus | 'all' = 'open'): Observable<TaskDto[]> {
+  getTasks(status: TaskListStatus | 'all' = 'open'): Observable<TaskDto[]> {
     return this.http.get<TaskDto[]>(`${this.base}/aufgaben/`, { params: { status } });
   }
 
@@ -459,6 +524,26 @@ export class HaushaltApiService {
    * zählt dann nicht ein zweites Mal und lässt die Serie keinen Termin überspringen. */
   completeTask(id: Id, dueDate?: string | null): Observable<TaskDto> {
     return this.http.post<TaskDto>(`${this.base}/aufgaben/${id}/erledigt/`, dueDate ? { due_date: dueDate } : {});
+  }
+
+  skipTask(id: Id, dueDate?: string | null): Observable<TaskDto> {
+    return this.http.post<TaskDto>(`${this.base}/aufgaben/${id}/ueberspringen/`, dueDate ? { due_date: dueDate } : {});
+  }
+
+  postponeTask(id: Id, dueDate: string): Observable<TaskDto> {
+    return this.http.post<TaskDto>(`${this.base}/aufgaben/${id}/verschieben/`, { due_date: dueDate });
+  }
+
+  undoTask(id: Id, entryId?: Id | null): Observable<TaskDto> {
+    return this.http.post<TaskDto>(`${this.base}/aufgaben/${id}/rueckgaengig/`, entryId != null ? { completion_id: entryId } : {});
+  }
+
+  getTaskHistory(id: Id): Observable<TaskHistoryEntryDto[]> {
+    return this.http.get<TaskHistoryEntryDto[]>(`${this.base}/aufgaben/${id}/verlauf/`);
+  }
+
+  setTaskArchived(id: Id, archived: boolean): Observable<TaskDto> {
+    return this.http.patch<TaskDto>(`${this.base}/aufgaben/${id}/`, { archived });
   }
 
   getFolder(): Observable<FolderEntryDto[]> {

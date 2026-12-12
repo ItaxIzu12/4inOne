@@ -134,6 +134,44 @@ def parse_bcbp(message: str, today: date | None = None) -> PassData | None:
     return data
 
 
+def parse_bcbp_legs(message: str, today: date | None = None) -> list[PassData]:
+    """Alle Flugsegmente eines BCBP-Codes (Ziffer 2 = Anzahl). Nach dem Pflichtteil eines Segments steht die Länge
+    seines bedingten Teils (2 Zeichen hex); der wird übersprungen, dann folgt das nächste Segment (35 Zeichen ohne
+    Namen). Bricht ab, sobald ein Segment nicht sauber lesbar ist – lieber ein Segment weniger als ein falsches."""
+    first = parse_bcbp(message, today)
+    if first is None:
+        return []
+    legs = [first]
+    count = int(message[1])
+    pos = 58
+    for _ in range(1, count):
+        try:
+            pos += 2 + int(message[pos:pos + 2], 16)
+        except ValueError:
+            break
+        chunk = message[pos:pos + 35]
+        if len(chunk) < 35:
+            break
+        day = int(chunk[21:24]) if chunk[21:24].strip().isdigit() else 0
+        leg = PassData(
+            passenger_name=first.passenger_name,
+            pnr=chunk[0:7].strip(),
+            from_code=chunk[7:10].strip(),
+            to_code=chunk[10:13].strip(),
+            carrier=chunk[13:16].strip(),
+            flight_number=f'{chunk[13:16].strip()} {chunk[16:21].strip().lstrip("0") or "0"}'.strip(),
+            flight_date=_julian_to_date(day, today) if day else None,
+            compartment=chunk[24:25].strip(),
+            seat=chunk[25:29].strip().lstrip('0'),
+            sequence=chunk[29:34].strip().lstrip('0'),
+        )
+        if not (re.fullmatch(r'[A-Z]{3}', leg.from_code) and re.fullmatch(r'[A-Z]{3}', leg.to_code)):
+            break
+        legs.append(leg)
+        pos += 35
+    return legs
+
+
 def masked_pnr(pnr: str) -> str:
     return f'{pnr[:2]}••••' if pnr else ''
 
@@ -247,9 +285,9 @@ def _image_from_bytes(data: bytes):
     return image
 
 
-def read_code(data: bytes) -> tuple[str, str]:
-    """(Format, Code-Inhalt) aus einem Screenshot oder einer PDF-Bordkarte. Bild und PDF werden nur hier im Speicher
-    gelesen und nicht gespeichert."""
+def read_codes(data: bytes, first_only: bool = False) -> list[tuple[str, str]]:
+    """Alle verschiedenen Codes (Format, Inhalt) eines Screenshots oder der ersten Seiten eines PDFs, in Lesereihenfolge.
+    Bild und PDF werden nur hier im Speicher gelesen."""
     import zxingcpp
 
     if len(data) > MAX_SCAN_BYTES:
@@ -257,10 +295,72 @@ def read_code(data: bytes) -> tuple[str, str]:
     is_pdf = data[:5] == b'%PDF-'
     images = _images_from_pdf(data) if is_pdf else [_image_from_bytes(data)]
     wanted = (zxingcpp.BarcodeFormat.QRCode, zxingcpp.BarcodeFormat.Aztec, zxingcpp.BarcodeFormat.PDF417, zxingcpp.BarcodeFormat.Code128)
+    found: list[tuple[str, str]] = []
     for image in images:
         for barcode in zxingcpp.read_barcodes(image, formats=wanted):
             fmt = ZXING_FORMATS.get(barcode.format.name)
-            if fmt and barcode.valid and barcode.text:
-                return fmt, barcode.text[:MAX_MESSAGE]
-    where = 'Im PDF' if is_pdf else 'Im Bild'
+            item = (fmt, barcode.text[:MAX_MESSAGE]) if fmt and barcode.valid and barcode.text else None
+            if item and item not in found:
+                found.append(item)
+                if first_only:
+                    return found
+    return found
+
+
+def read_code(data: bytes) -> tuple[str, str]:
+    """(Format, Code-Inhalt) aus einem Screenshot oder einer PDF-Bordkarte. Bild und PDF werden nur hier im Speicher
+    gelesen und nicht gespeichert."""
+    found = read_codes(data, first_only=True)
+    if found:
+        return found[0]
+    where = 'Im PDF' if data[:5] == b'%PDF-' else 'Im Bild'
     raise BoardingPassError(f'{where} wurde kein Code gefunden. Nimm eine scharfe Aufnahme, auf der der ganze Code zu sehen ist – oder die Wallet-Datei.')
+
+
+MAX_PDF_TEXT = 20_000
+
+
+def pdf_text(data: bytes) -> str:
+    """Text der ersten Seiten eines PDFs (nur, um eine Buchungsbestätigung von einer Bordkarte zu unterscheiden; der
+    Text wird weder gespeichert noch geloggt). Leer, wenn das PDF keinen Text hat."""
+    import pypdfium2 as pdfium
+
+    try:
+        pdf = pdfium.PdfDocument(data)
+    except pdfium.PdfiumError:
+        raise BoardingPassError('Das PDF lässt sich nicht öffnen (beschädigt oder mit Passwort geschützt).')
+    parts: list[str] = []
+    try:
+        for index in range(min(len(pdf), MAX_PDF_PAGES)):
+            page = pdf[index]
+            textpage = page.get_textpage()
+            try:
+                parts.append(textpage.get_text_range()[:MAX_PDF_TEXT])
+            finally:
+                textpage.close()
+    finally:
+        pdf.close()
+    return '\n'.join(parts)[:MAX_PDF_TEXT]
+
+
+def pkpass_payload(data: bytes) -> dict:
+    """pass.json einer Wallet-Datei – mit denselben Grenzen wie parse_pkpass (für die Art der Wallet-Datei)."""
+    if len(data) > MAX_PKPASS_BYTES:
+        raise BoardingPassError('Die Datei ist zu groß (höchstens 5 MB).')
+    from core.files import archive_is_safe
+
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+        if not archive_is_safe(archive):
+            raise BoardingPassError('Die Wallet-Datei ist beschädigt oder ungewöhnlich aufgebaut und wird nicht gelesen.')
+        info = archive.getinfo('pass.json')
+        if info.file_size > MAX_PASS_JSON_BYTES:
+            raise BoardingPassError('Die Wallet-Datei ist ungewöhnlich groß und wird nicht gelesen.')
+        payload = json.loads(archive.read(info).decode('utf-8-sig'))
+    except BoardingPassError:
+        raise
+    except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError):
+        raise BoardingPassError('Das ist keine lesbare Wallet-Datei (.pkpass).')
+    if not isinstance(payload, dict):
+        raise BoardingPassError('Das ist keine lesbare Wallet-Datei (.pkpass).')
+    return payload

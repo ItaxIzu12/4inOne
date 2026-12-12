@@ -41,7 +41,7 @@ Berechnungen, Ableitungen ohne HTTP. „API“ heißt: View, Serializer (Validie
 
 | # | Verantwortlichkeit | Daten (Quelle) | Fachlogik Backend | API | Frontend |
 |---|---|---|---|---|---|
-| 1 | **Trip Management** | `Trip`, `TripParticipant` | `access.py` (wer sieht/bearbeitet), `permissions.py` (eine Reise) | `views.TripViewSet`, `TripParticipantViewSet` | `list/`, `shared/participants-editor.ts`, `travel.ts` (Reise-Detail) |
+| 1 | **Trip Management** | `Trip`, `TripParticipant` | `access.py` (wer sieht/bearbeitet), `permissions.py` (eine Reise) | `views.TripViewSet`, `TripParticipantViewSet` | `list/`, `shared/participants-editor.ts`, `data/trip-store.ts` (Reise-Zustand), `travel.ts` (Reise-Detail) |
 | 2 | **Travel Lifecycle** | `Trip.status` (DRAFT/PLANNED/…/CANCELLED), `Trip.with_drafts` | `models.DatedTripManager`, `draft_views.plan` (Entwurf → Reise) | `draft_views.TripDraftViewSet` | `list/trip-drafts.ts`, `shared/travel-logic.ts` (Phase, Countdown) |
 | 3 | **Travel Planning** | `TripTask`, `TripEvent`, `PackingItem`, `ChecklistTemplate` | `serializers` (Validierung), `shared/smart-setup.ts` + `trip-suggestions.ts` (Vorschläge) | `views.TripTaskViewSet`, `TripEventViewSet`, `PackingItemViewSet` | `planning/`, `itinerary/`, `packing/` |
 | 4 | **Flight Management** | `TripBooking(kind=FLIGHT)` | `airports.py`, `timezones.py`, `booking_moments.py` | `views.FlightListView`, `AirportView` | `flights/`, `shared/flight-card/` |
@@ -112,8 +112,8 @@ ersetzt ihn über `DEMO_PROVIDERS` durch `DemoReisenApi` mit gleicher Schnittste
 
 | Punkt | Warum noch nicht | Weg |
 |---|---|---|
-| `features/travel/travel.ts` (≈ 1 600 Zeilen) hält Zustand, Reiter und Dialoge der Reise-Detailseite | großer Umbau mit UI-Risiko; freigabepflichtig (`TRAVEL_ARCHITECTURE_PRINCIPLES.md` § 5) | schrittweise: Dialog-Zustand je Reiter in die Reiter-Komponenten, Reise-Zustand in einen Trip-Store; je Schritt volle E2E |
-| `reisen/serializers.py` (≈ 650 Zeilen) bündelt alle Serializer | funktioniert, gut getestet; Aufteilen ist reine Kosmetik | bei der nächsten fachlichen Änderung je Verantwortung teilen (`serializers/booking.py` …) |
+| `features/travel/travel.ts` (≈ 810 Zeilen, Stand 08.12.2026; vorher ≈ 1 900) hält Reiter, Adresse und Aktionen der Reise-Detailseite; den Reise-Zustand (Liste, geöffnete Reise, ihre Listen, Laden, veraltete Antworten verwerfen) hält seit 08.12.2026 `data/trip-store.ts` (`TripStore`, von der Seite bereitgestellt). Ausgelagert (Verhalten unverändert): 07.12.2026 Ausgabe, Reisebudget, Kategorie planen (`budget/`), Packstück (`packing/`), Aufgabe (`planning/`), Programmpunkt (`itinerary/`); 08.12.2026 Reise anlegen/bearbeiten (`shared/trip-editor/`), Duplizieren und Löschen (`list/trip-duplicate-editor`, `list/trip-delete-dialog`) – je nach dem Muster von `shared/booking-editor/` | großer Umbau mit UI-Risiko; freigabepflichtig (`TRAVEL_ARCHITECTURE_PRINCIPLES.md` § 5) | O3 abgeschlossen (Teile 1–3). Weitere Schritte nur bei Bedarf: Aktionen der Reiter (Packliste, Aufgaben, Budget) näher an ihre Reiter oder in den Store |
+| `reisen/serializers.py` (≈ 830 Zeilen, Stand 07.12.2026) bündelt alle Serializer | funktioniert, gut getestet; Aufteilen ist reine Kosmetik | bei der nächsten fachlichen Änderung je Verantwortung teilen (`serializers/booking.py` …) |
 | `datenexport/export.py` baut die Sichtbarkeitsregel selbst nach (mit Entwürfen, `_base_manager`) | anderer Bereich; Export braucht bewusst auch Entwürfe | bei Bedarf `access.trips_visible_to(user, drafts=True)` ergänzen |
 | Push-Termine rechnen in der Serverzeitzone | ausreichend für eine Person/einen Haushalt in einer Zeitzone | Zeitzone je Person, wenn gebraucht |
 

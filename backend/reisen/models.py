@@ -12,6 +12,18 @@ class DatedTripManager(models.Manager):
         return super().get_queryset().exclude(status='DRAFT')
 
 
+def _private_storage():
+    from core.files import private_storage
+
+    return private_storage()
+
+
+def trip_cover_path(instance, filename):
+    import uuid
+
+    return f'reisen/{instance.owner_id}/titelbilder/{uuid.uuid4().hex}'
+
+
 class Trip(models.Model):
     """Eine regulär angelegte, konkrete Reise.
 
@@ -111,6 +123,13 @@ class Trip(models.Model):
     # Zeitzone am Ziel (IANA, z. B. „Asia/Tokyo“), Reisen V2 Stufe 2: Standard für neue Programmpunkte und Buchungen;
     # leer = keine Angabe (dann gilt wie bisher die Zeit des Geräts). Validiert gegen zoneinfo.available_timezones().
     timezone = models.CharField(max_length=64, blank=True, default='')
+    # Meine Reisen (04.12.2026, docs/travel/TRAVEL_MY_TRIPS.md): weitere Reiseorte neben dem Hauptziel (Rundreise),
+    # Archiv für erledigte Reisen und ein optionales eigenes Titelbild (privat, wie die Fotos der Ideen).
+    places = models.JSONField(default=list, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    cover = models.FileField(storage=_private_storage, upload_to=trip_cover_path, max_length=200, blank=True)
+    cover_type = models.CharField(max_length=40, blank=True, default='')
+    cover_size = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -160,7 +179,7 @@ class PackingItem(TripScopedModel):
         DOKUMENTE = 'DOKUMENTE', 'Wichtige Dokumente'
         KLEIDUNG = 'KLEIDUNG', 'Kleidung'
         TECHNIK = 'TECHNIK', 'Technik'
-        GESUNDHEIT = 'GESUNDHEIT', 'Gesundheit'
+        GESUNDHEIT = 'GESUNDHEIT', 'Reiseapotheke'  # Wert bleibt, Bezeichnung seit 05.12.2026
         HYGIENE = 'HYGIENE', 'Hygiene'
         UNTERWEGS = 'UNTERWEGS', 'Unterwegs'
         SONSTIGES = 'SONSTIGES', 'Sonstiges'
@@ -213,16 +232,31 @@ class TripEvent(TripScopedModel):
         FOOD = 'FOOD', 'Essen'
         OTHER = 'OTHER', 'Sonstiges'
 
+    class Reservation(models.TextChoices):
+        NEEDED = 'NEEDED', 'Reservierung nötig'
+        RESERVED = 'RESERVED', 'Reserviert'
+
     title = models.CharField(max_length=120)
     kind = models.CharField(max_length=9, choices=Kind.choices, default=Kind.ACTIVITY)
-    # z. B. Buchungsnummer, Gleis, Sitzplatz, Treffpunkt
-    note = models.CharField(max_length=240, blank=True, default='')
+    # z. B. Gleis, Sitzplatz, Treffpunkt (Planung 05.12.2026: 500 statt 240 Zeichen)
+    note = models.CharField(max_length=500, blank=True, default='')
+    # Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): ohne feste Uhrzeit – dann gilt nur der Tag (starts_at = 12:00
+    # Ortszeit, nur zum Sortieren), kein Ende. `position` ordnet Einträge ohne Uhrzeit innerhalb eines Tages.
+    untimed = models.BooleanField(default=False)
+    position = models.PositiveSmallIntegerField(default=0)
+    address = models.CharField(max_length=240, blank=True, default='')
+    reservation = models.CharField(max_length=8, choices=Reservation.choices, blank=True, default='')
+    cost_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    cost_currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True, default='')
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
     location = models.CharField(max_length=240, blank=True)
     # Ortszeitzone (IANA), Reisen V2 Stufe 2: gesetzt, wenn die Uhrzeit als Ortszeit eingegeben wurde; starts_at bleibt
     # der Zeitpunkt (UTC). Leer bei älteren Einträgen – die werden nie still umgerechnet.
     timezone = models.CharField(max_length=64, blank=True, default='')
+    # Herkunft (Entdecken, 05.12.2026): aus welcher Reiseidee der Punkt übernommen wurde. Die Idee bleibt privat –
+    # Mitreisende sehen nur „aus Entdecken“ (serializers.TripEventSerializer.from_idea), nie die Idee selbst.
+    source_idea = models.ForeignKey('TripIdea', on_delete=models.SET_NULL, null=True, blank=True, related_name='adopted_events')
 
     class Meta:
         ordering = ['starts_at', 'id']
@@ -232,6 +266,13 @@ class TripEvent(TripScopedModel):
                 condition=models.Q(ends_at__isnull=True) | models.Q(ends_at__gte=models.F('starts_at')),
                 name='trip_event_end_after_start',
             ),
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | models.Q(cost_amount__gte=0), name='trip_event_cost_not_negative'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(cost_amount__isnull=True) | ~models.Q(cost_currency=''), name='trip_event_cost_has_currency'
+            ),
+            models.CheckConstraint(condition=models.Q(untimed=False) | models.Q(ends_at__isnull=True), name='trip_event_untimed_no_end'),
         ]
 
 
@@ -247,6 +288,8 @@ class TripBooking(TripScopedModel):
         FLIGHT = 'FLIGHT', 'Flug'
         TRAIN = 'TRAIN', 'Zugfahrt'
         CAR_RENTAL = 'CAR_RENTAL', 'Mietwagen'
+        BUS = 'BUS', 'Busfahrt'
+        FERRY = 'FERRY', 'Fähre'
         TRANSFER = 'TRANSFER', 'Transfer'
         ACTIVITY = 'ACTIVITY', 'Aktivität'
         OTHER = 'OTHER', 'Sonstiges'
@@ -261,7 +304,19 @@ class TripBooking(TripScopedModel):
         TRIP = 'TRIP', 'Für Mitreisende'
         PRIVATE = 'PRIVATE', 'Nur ich'
 
+    class StayType(models.TextChoices):
+        HOTEL = 'HOTEL', 'Hotel'
+        APARTMENT = 'APARTMENT', 'Ferienwohnung'
+        HOSTEL = 'HOSTEL', 'Hostel'
+        RYOKAN = 'RYOKAN', 'Ryokan'
+        PRIVATE = 'PRIVATE', 'Privat'
+        OTHER = 'OTHER', 'Sonstige'
+
     kind = models.CharField(max_length=10, choices=Kind.choices)
+    # Unterkunft (docs/travel/TRAVEL_ACCOMMODATION_SYSTEM.md): Art nur bei STAY; Kontakt bei jeder Buchung möglich
+    stay_type = models.CharField(max_length=9, choices=StayType.choices, blank=True, default='')
+    contact_phone = models.CharField(max_length=40, blank=True, default='')
+    contact_email = models.EmailField(max_length=254, blank=True, default='')
     title = models.CharField(max_length=120, blank=True, default='')
     status = models.CharField(max_length=9, choices=Status.choices, default=Status.PLANNED)
     provider = models.CharField(max_length=120, blank=True, default='')
@@ -281,9 +336,14 @@ class TripBooking(TripScopedModel):
     free_cancellation_until = models.DateField(null=True, blank=True)
     cost_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     cost_currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True, default='')
+    # Stornokosten (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md § 4): was eine stornierte Buchung trotzdem kostet,
+    # in der Währung der Kosten. Zählt nur bei Status „Storniert“ als offene Kosten.
+    cancellation_fee = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     note = models.CharField(max_length=500, blank=True, default='')
     visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.TRIP)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # Herkunft (Entdecken, 05.12.2026): siehe TripEvent.source_idea
+    source_idea = models.ForeignKey('TripIdea', on_delete=models.SET_NULL, null=True, blank=True, related_name='adopted_bookings')
 
     # Flugangaben (Reisen V2 Stufe 3): direkt an der Buchung statt eines eigenen 1:1-Modells – nur bei Art Flug genutzt.
     # Abflug-/Zielflughafen stehen in from_place/to_place (IATA). Gate meist leer („folgt“). Check-in-Fristen trägt die
@@ -303,6 +363,25 @@ class TripBooking(TripScopedModel):
     checkin_opens_at = models.DateTimeField(null=True, blank=True)
     checkin_closes_at = models.DateTimeField(null=True, blank=True)
 
+    # Flight Management (05.12.2026, docs/travel/TRAVEL_FLIGHT_SYSTEM.md): nur was die Person angibt – nichts ergänzt.
+    class FlightLeg(models.TextChoices):
+        OUTBOUND = 'OUTBOUND', 'Hinflug'
+        RETURN = 'RETURN', 'Rückflug'
+
+    class CheckinSource(models.TextChoices):
+        AIRLINE = 'AIRLINE', 'Laut Airline'
+        OWN = 'OWN', 'Eigene Erinnerung'
+
+    # Abschnitt der Reise; Anschlüsse werden aus den Segmenten abgeleitet, nicht gespeichert
+    flight_leg = models.CharField(max_length=8, choices=FlightLeg.choices, blank=True, default='')
+    baggage = models.CharField(max_length=80, blank=True, default='')
+    # Woher die Check-in-Frist stammt (nachvollziehbar); leer, solange keine Frist eingetragen ist
+    checkin_source = models.CharField(max_length=7, choices=CheckinSource.choices, blank=True, default='')
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+    # Doppelte Ortszeit (Ende der Sommerzeit): True = das zweite Vorkommen (TRAVEL_FLIGHT_TIMEZONE_RULES.md § 3)
+    start_fold = models.BooleanField(default=False)
+    end_fold = models.BooleanField(default=False)
+
     class Meta:
         ordering = ['starts_at', 'id']
         indexes = [models.Index(fields=['trip', 'starts_at'])]
@@ -320,6 +399,10 @@ class TripBooking(TripScopedModel):
                 condition=models.Q(cost_amount__isnull=True) | ~models.Q(cost_currency=''), name='trip_booking_cost_has_currency'
             ),
             models.CheckConstraint(
+                condition=models.Q(cancellation_fee__isnull=True) | (models.Q(cancellation_fee__gt=0) & ~models.Q(cost_currency='')),
+                name='trip_booking_fee_positive_with_currency',
+            ),
+            models.CheckConstraint(
                 condition=models.Q(checkin_opens_at__isnull=True) | models.Q(checkin_closes_at__isnull=True)
                 | models.Q(checkin_closes_at__gte=models.F('checkin_opens_at')),
                 name='trip_booking_checkin_order',
@@ -332,6 +415,9 @@ class BudgetCategory(models.TextChoices):
     damit sich „geplant“ und „ausgegeben“ je Kategorie gegenüberstellen lassen."""
 
     TRANSPORT = 'TRANSPORT', 'Transport'
+    # Budget & Finanzen (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md): Flüge getrennt von Transport, Versicherung
+    FLUEGE = 'FLUEGE', 'Flüge'
+    VERSICHERUNG = 'VERSICHERUNG', 'Versicherung'
     UNTERKUNFT = 'UNTERKUNFT', 'Unterkunft'
     ESSEN = 'ESSEN', 'Essen'
     AKTIVITAETEN = 'AKTIVITAETEN', 'Aktivitäten'
@@ -343,7 +429,22 @@ class BudgetCategory(models.TextChoices):
 class TripExpense(TripScopedModel):
     """Eigenständige Ausgabenerfassung je Reise — bewusst NICHT mit Finanzen/Transaction
     verbunden (AGENTS.md: Finanzen bleibt stabil, Cross-Domain nur über explizite
-    Connections). Jede Ausgabe gehört zu einer Budget-Kategorie (Standard „Sonstiges“)."""
+    Connections). Jede Ausgabe gehört zu einer Budget-Kategorie (Standard „Sonstiges“).
+
+    Art (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md): eine Ausgabe oder eine Erstattung. Beträge sind immer
+    positiv; eine Erstattung zählt im Budget und in der Aufteilung mit umgekehrtem Vorzeichen."""
+
+    class Kind(models.TextChoices):
+        EXPENSE = 'EXPENSE', 'Ausgabe'
+        REFUND = 'REFUND', 'Erstattung'
+
+    class RateSource(models.TextChoices):
+        """Woher der Kurs in die Reisewährung stammt (docs/travel/TRAVEL_CURRENCY_RULES.md)."""
+
+        NONE = '', 'Kein Kurs'
+        SAME = 'SAME', 'Gleiche Währung'
+        ECB = 'ECB', 'EZB-Referenzkurs'
+        MANUAL = 'MANUAL', 'Eigener Kurs'
 
     title = models.CharField(max_length=120)
     # Originalbetrag in Originalwährung = die tatsächliche Zahlung. Wird nie umgerechnet überschrieben.
@@ -366,6 +467,31 @@ class TripExpense(TripScopedModel):
     # Aufteilung (ältere Ausgaben). `shared_with` leer = alle, die mitreisen – auch wer später dazukommt.
     paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     shared_with = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='+')
+    # Herkunft (Reisebudget 05.12.2026, docs/travel/TRAVEL_BUDGET.md): aus den Kosten einer Buchung oder eines
+    # Programmpunkts übernommen – je Quelle höchstens eine Ausgabe. Wird die Quelle gelöscht, bleibt die Ausgabe.
+    booking = models.ForeignKey('TripBooking', on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses')
+    event = models.ForeignKey('TripEvent', on_delete=models.SET_NULL, null=True, blank=True, related_name='expenses')
+    kind = models.CharField(max_length=7, choices=Kind.choices, default=Kind.EXPENSE)
+    # Erstattung zu welcher Ausgabe (optional; dann gelten deren Kategorie und Währung). Wird die Ausgabe gelöscht,
+    # bleibt die Erstattung als eigener Eintrag stehen.
+    refund_of = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='refunds')
+    # Nachvollziehbare Umrechnung in die Reisewährung: Quelle und Kursdatum des Werts `amount_trip`.
+    trip_rate_source = models.CharField(max_length=6, choices=RateSource.choices, blank=True, default='')
+    trip_rate_date = models.DateField(null=True, blank=True)
+
+    @property
+    def sign(self) -> int:
+        return -1 if self.kind == self.Kind.REFUND else 1
+
+    @staticmethod
+    def signed_trip_amount():
+        """Wert in Reisewährung mit Vorzeichen für Summen: Erstattungen zählen negativ (nie Originalbeträge
+        verschiedener Währungen addieren – ohne Kurs bleibt `amount_trip` leer und zählt nicht)."""
+        return models.Case(
+            models.When(kind='REFUND', then=-models.F('amount_trip')),
+            default=models.F('amount_trip'),
+            output_field=models.DecimalField(max_digits=14, decimal_places=2),
+        )
 
     def save(self, *args, **kwargs):
         # Ohne Angabe gilt die Reisewährung; in gleicher Währung ist der Wert in Reisewährung der Betrag selbst
@@ -374,6 +500,8 @@ class TripExpense(TripScopedModel):
             self.currency = self.trip.currency
         if self.amount_trip is None and self.currency == self.trip.currency:
             self.amount_trip, self.rate_to_trip = self.amount, 1
+        if self.currency == self.trip.currency and self.amount_trip is not None:
+            self.trip_rate_source = self.RateSource.SAME
         super().save(*args, **kwargs)
 
     class Meta:
@@ -381,6 +509,13 @@ class TripExpense(TripScopedModel):
         indexes = [models.Index(fields=['trip', 'date'])]
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gte=0), name='trip_expense_not_negative'),
+            models.UniqueConstraint(fields=['booking'], condition=models.Q(booking__isnull=False), name='trip_expense_one_per_booking'),
+            models.UniqueConstraint(fields=['event'], condition=models.Q(event__isnull=False), name='trip_expense_one_per_event'),
+            # Erstattungen: Bezug nur bei Art Erstattung; eine Erstattung stammt nie aus einer Buchung/einem Programmpunkt
+            models.CheckConstraint(condition=models.Q(refund_of__isnull=True) | models.Q(kind='REFUND'), name='trip_expense_refund_of_only_refund'),
+            models.CheckConstraint(
+                condition=models.Q(kind='EXPENSE') | models.Q(booking__isnull=True, event__isnull=True), name='trip_expense_refund_without_source'
+            ),
             models.CheckConstraint(condition=models.Q(currency__regex=r'^[A-Z]{3}$'), name='trip_expense_currency_iso'),
             models.CheckConstraint(condition=models.Q(home_currency__regex=r'^([A-Z]{3})?$'), name='trip_expense_home_currency_iso'),
             # Umrechnungs-Schnappschuss: Kurse positiv, umgerechnete Beträge nie negativ (reisen/expense_fx.py)
@@ -467,6 +602,24 @@ class TripParticipant(models.Model):
         return f'{self.user} @ {self.trip} ({self.role})'
 
 
+class TripPrivateNote(models.Model):
+    """„Meine Notiz“ (Spezifikation § 4.8, docs/travel/TRAVEL_TRIP_DETAIL.md): je Person und Reise, nur für diese
+    Person sichtbar – auch Ersteller und Mitreisende mit Rolle OWNER sehen sie nie. Schreiben darf jede Person, die die
+    Reise sieht (auch mit Rolle VIEWER), aber nur die eigene Notiz. Leer gespeichert = Zeile gelöscht."""
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='private_notes')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_private_notes')
+    text = models.TextField(max_length=5000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['trip', 'user'], name='unique_trip_private_note')]
+
+    def __str__(self) -> str:
+        return f'Notiz {self.user_id} @ {self.trip_id}'
+
+
 class BoardingPass(models.Model):
     """Bordkarte (Schritt 1, docs/BORDKARTE_KONZEPT.md): der echte Code der Airline, importiert von der Person selbst.
 
@@ -482,8 +635,9 @@ class BoardingPass(models.Model):
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='boarding_passes')
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='boarding_passes')
-    barcode_format = models.CharField(max_length=8, choices=Format.choices)
-    barcode_ciphertext = models.TextField()
+    # Leer nur bei Originalen ohne lesbaren Code (manuell zugeordnet, docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md § 6)
+    barcode_format = models.CharField(max_length=8, choices=Format.choices, blank=True)
+    barcode_ciphertext = models.TextField(blank=True, default='')
     source = models.CharField(max_length=8, default='image')  # pkpass | image
     passenger_name = models.CharField(max_length=60, blank=True, default='')
     pnr_hint = models.CharField(max_length=8, blank=True, default='')  # gekürzt, z. B. „K7••••“
@@ -501,10 +655,50 @@ class BoardingPass(models.Model):
     group = models.CharField(max_length=10, blank=True, default='')
     sequence = models.CharField(max_length=6, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
+    # Import mit Original (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): die unveränderte Datei der Airline, der von
+    # der Person bestätigte Flug, das Segment im Code, die Versionskette und welche Angaben sie korrigiert hat.
+    original = models.ForeignKey('BoardingPassFile', null=True, blank=True, on_delete=models.SET_NULL, related_name='passes')
+    booking = models.ForeignKey('TripBooking', null=True, blank=True, on_delete=models.SET_NULL, related_name='assigned_boarding_passes')
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    leg = models.PositiveSmallIntegerField(default=1)
+    legs = models.PositiveSmallIntegerField(default=1)
+    code_hash = models.CharField(max_length=64, blank=True, default='')  # HMAC von Code + Segment, für Dubletten
+    version = models.PositiveSmallIntegerField(default=1)
+    superseded_by = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    corrected_fields = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ['flight_date', 'id']
         indexes = [models.Index(fields=['owner', 'trip'])]
+
+
+def boarding_original_path(instance, filename):
+    import uuid
+
+    return f'reisen/{instance.owner_id}/bp-{uuid.uuid4().hex}'
+
+
+class BoardingPassFile(models.Model):
+    """Original-Bordkarte (PDF oder Wallet-Datei), unverändert und verschlüsselt im privaten Speicher (Schlüsselring
+    crypto.BOARDING). Gehört genau einer Person; eine Datei kann mehrere Flugsegmente (BoardingPass) tragen. Erreichbar
+    nur über boarding-passes/<id>/original/ mit Besitzerprüfung. Verschwindet mit der letzten Bordkarte, die sie
+    trägt (reisen/file_cleanup.py), also spätestens mit cleanup_expired."""
+
+    class Kind(models.TextChoices):
+        PDF = 'application/pdf', 'PDF'
+        PKPASS = 'application/vnd.apple.pkpass', 'Wallet-Datei'
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='boarding_pass_files')
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='boarding_pass_files')
+    file = models.FileField(storage=_private_storage, upload_to=boarding_original_path, max_length=200)
+    content_type = models.CharField(max_length=40, choices=Kind.choices)
+    name = models.CharField(max_length=160)
+    size = models.PositiveIntegerField(default=0)
+    file_hash = models.CharField(max_length=64)  # HMAC des Klartexts: Dubletten erkennen, Unversehrtheit prüfen
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['owner', 'trip', 'file_hash'])]
 
 
 def travel_document_path(instance, filename):
@@ -512,12 +706,6 @@ def travel_document_path(instance, filename):
     import uuid
 
     return f'reisen/{instance.owner_id}/{uuid.uuid4().hex}'
-
-
-def _private_storage():
-    from core.files import private_storage
-
-    return private_storage()
 
 
 class TravelDocument(models.Model):
@@ -531,6 +719,9 @@ class TravelDocument(models.Model):
         BOOKING = 'BOOKING', 'Buchungsbestätigung'
         FLIGHT = 'FLIGHT', 'Flugunterlagen'
         HOTEL = 'HOTEL', 'Hotelunterlagen'
+        # seit 05.12.2026 (docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md): Bahn, Bus, Fähre, Mietwagen; Restaurant, Tickets
+        TRANSPORT = 'TRANSPORT', 'Transportbuchung'
+        RESERVATION = 'RESERVATION', 'Reservierung'
         INSURANCE = 'INSURANCE', 'Reiseversicherung'
         ID = 'ID', 'Ausweis / Reisepass'
         VISA = 'VISA', 'Visum / Einreise'
@@ -544,10 +735,14 @@ class TravelDocument(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='travel_documents')
     # Reise gelöscht: das Dokument bleibt (z. B. Versicherungspolice), nur ohne Reise
     trip = models.ForeignKey(Trip, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
-    category = models.CharField(max_length=10, choices=Category.choices, default=Category.OTHER)
+    # Zu welcher Buchung (Unterkunft, Zug, Fähre …) es gehört – optional; Buchung gelöscht: Dokument bleibt
+    booking = models.ForeignKey('TripBooking', on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
+    category = models.CharField(max_length=12, choices=Category.choices, default=Category.OTHER)
     custom_category = models.CharField(max_length=60, blank=True, default='')
     title = models.CharField(max_length=120)
     valid_until = models.DateField(null=True, blank=True)
+    # Erinnerung vor dem Ablaufdatum (Tage vorher) – vorbereitet, noch ohne Versand (TRAVEL_DOCUMENT_MANAGEMENT.md § 6)
+    remind_days_before = models.PositiveSmallIntegerField(null=True, blank=True)
     issuing_country = models.CharField(max_length=60, blank=True, default='')
     note = models.CharField(max_length=500, blank=True, default='')
     visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.PRIVATE)
@@ -578,7 +773,10 @@ class ChecklistTemplate(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='checklist_templates')
     kind = models.CharField(max_length=7, choices=Kind.choices)
     title = models.CharField(max_length=80)
-    # [{"title": "Reisepass", "category": "DOKUMENTE", "quantity": 1}] – Kategorie nur bei Packlisten
+    # [{"title": "Reisepass", "category": "DOKUMENTE", "quantity": 1}] – Kategorie und Menge nur bei Packlisten,
+    # bei Reisevorbereitung optional {"days_before": 14} (fällig 14 Tage vor Reisebeginn). Eine Vorlage ist eine Kopiervorlage:
+    # Übernehmen legt eigenständige Einträge an, spätere Änderungen an der Vorlage ändern keine Reise
+    # (docs/travel/TRAVEL_CHECKLIST_TEMPLATES.md).
     items = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -611,6 +809,8 @@ class TripIdea(models.Model):
         CITY = 'CITY', 'Städte'
         CULTURE = 'CULTURE', 'Kultur'
         RELAX = 'RELAX', 'Erholung'
+        FOOD = 'FOOD', 'Kulinarik'  # seit 05.12.2026 (docs/travel/TRAVEL_DISCOVERY_SYSTEM.md)
+        ADVENTURE = 'ADVENTURE', 'Abenteuer'
         OTHER = 'OTHER', 'Sonstiges'
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_ideas')
@@ -618,7 +818,7 @@ class TripIdea(models.Model):
     title = models.CharField(max_length=120)
     place = models.CharField(max_length=160, blank=True, default='')
     country = models.CharField(max_length=60, blank=True, default='')
-    category = models.CharField(max_length=7, choices=Category.choices, default=Category.OTHER)
+    category = models.CharField(max_length=10, choices=Category.choices, default=Category.OTHER)
     custom_category = models.CharField(max_length=40, blank=True, default='')
     url = models.URLField(max_length=500, blank=True, default='')
     note = models.TextField(max_length=2000, blank=True, default='')
@@ -631,12 +831,16 @@ class TripIdea(models.Model):
     # es je Idee einschaltet; das Foto teilt nur `share_image` mit. Die Zuordnung zu Reise/Entwurf bleibt privat.
     shared_household = models.BooleanField(default=False)
     share_image = models.BooleanField(default=False)
+    # Persönliche Ordnung (05.12.2026): Favorit und freie Tags (höchstens 8, je bis 30 Zeichen – idea_views.clean_tags)
+    favorite = models.BooleanField(default=False)
+    tags = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-created_at', '-id']
-        indexes = [models.Index(fields=['owner', 'category']), models.Index(fields=['owner', 'shared_household'])]
+        indexes = [models.Index(fields=['owner', 'category']), models.Index(fields=['owner', 'shared_household']),
+                   models.Index(fields=['owner', 'favorite'])]
 
     def __str__(self) -> str:
         return self.title

@@ -69,19 +69,49 @@
   --lk-mint-negative: #8f0f21; /* Rot auf Mint, 7,3:1 */
   --lk-finance-negative-dark: #ff6b78; /* 7,3:1 auf 950 (gemessenes #d72d47 nur 4,19:1) */
 
-  --lk-household-brand: #f59a42;
-  --lk-household-ink: #955e28;
-  --lk-household-tint: #fef3e8;
-  --lk-household-ink-dark: #f2a35c;
-  --lk-household-tint-dark: #352719;
-  --lk-household-fill-dark: #9a5a1f;
+  /* Haushalt: Home-Farbwelt „Modern Interior“ (freigegeben 11.12.2026, docs/BRAND_IDENTITY.md § 12,
+     docs/home/HOME_DESIGN_SYSTEM.md). Das Logo-Element bleibt --lk-household-brand (= Amber). Kontraste: Primary 5,41:1
+     auf Weiß, 5,01:1 auf Canvas, 4,85:1 auf Soft Peach; Weiß auf Walnut 10,06:1, Peach auf Walnut 9,01:1, Amber auf
+     Walnut 4,59:1; Amber auf Weiß nur 2,19:1 → nie Text oder Grafik auf Hell. Border 1,3:1 → nur dekorativ.
+     Dunkel: Amber als Akzentschrift 7,08:1 auf Nacht 850, 6,74:1 auf Tint dunkel; Weiß auf Füllfläche 5,41:1. */
+  --lk-household-brand: #f59a42; /* Amber */
+  --lk-household-ink: #a85212; /* Primary */
+  --lk-household-tint: #fff0e3; /* Soft Peach */
+  --lk-household-deep: #593b2d; /* Walnut: Kopfkartenfläche, beide Modi */
+  --lk-household-canvas: #f8f6f2; /* Warm Canvas */
+  --lk-household-text: #302722; /* 13,52:1 auf Canvas */
+  --lk-household-border: #e8e1d9;
+  --lk-household-ink-dark: #f59a42;
+  --lk-household-tint-dark: #33251c; /* aus Walnut abgedunkelt; Nacht 50 darauf 12,55:1 */
+  --lk-household-fill-dark: #a85212;
 
+  /* Organisation: Planner-Farbwelt (freigegeben 08.12.2026, docs/BRAND_IDENTITY.md § 12, docs/planner/02-farbtokens.md).
+     Das Logo-Element bleibt --lk-organization-brand. Kontraste: Primary 6,92:1 auf Weiß, 6,02:1 auf Lavender;
+     Accent 4,34:1 auf Weiß → nur Flächen/Grafik; Weiß auf Deep Iris 13,85:1. Dunkelwerte 08.12.2026 gemessen. */
   --lk-organization-brand: #7864e7;
-  --lk-organization-ink: #6a59cc;
-  --lk-organization-tint: #efecfc;
-  --lk-organization-ink-dark: #a99bf2;
+  --lk-organization-ink: #5843c6; /* Primary */
+  --lk-organization-accent: #7865e9; /* Accent */
+  --lk-organization-tint: #f0edff; /* Lavender */
+  --lk-organization-deep: #30264f; /* Deep Iris: Kopfkartenfläche, beide Modi */
+  --lk-organization-ink-dark: #a99bf2; /* 6,94:1 auf Night 900, 6,35:1 auf Tint dunkel */
   --lk-organization-tint-dark: #25213d;
-  --lk-organization-fill-dark: #5b4bc0;
+  --lk-organization-fill-dark: #5843c6; /* Weiß darauf 6,92:1 */
+
+  /* Kalenderfarben (Datenfarben gemeinsamer Kalender, Planner Phase 03, 09.12.2026): bisher feste Werte in vier
+     Organisation-Stylesheets, jetzt hier. Nur Punkt, Leiste, Rand – nie Text. Hell ≥ 3,5:1 auf Weiß/Ivory (Werte
+     unverändert), dunkel ≥ 6,4:1 auf Nacht 950–850 (neu, vorher keine Dunkelwerte). */
+  --lk-cal-green: #2e8b57;
+  --lk-cal-blue: #2f6fb5;
+  --lk-cal-amber: #b8741a;
+  --lk-cal-rose: #c4456f;
+  --lk-cal-violet: #7451b8;
+  --lk-cal-slate: #5b6b7f;
+  --lk-cal-green-dark: #5fc48d;
+  --lk-cal-blue-dark: #7fb0f0;
+  --lk-cal-amber-dark: #e4a54e;
+  --lk-cal-rose-dark: #f08aab;
+  --lk-cal-violet-dark: #b4a3f5;
+  --lk-cal-slate-dark: #9aa8b8;
 
   /* Reisen: Travel Editorial (freigegeben 30.11.2026, E1–E2, docs/SECTION_IDENTITY.md). Das Logo-Element bleibt
      --lk-travel-brand. Kontraste: Primary 5,56:1 auf Weiß (Text, Knöpfe), Accent 3,14:1 → nur Flächen/Grafik,
@@ -188,6 +218,11 @@
   --button-secondary-bg-hover: var(--surface-hover);
   --button-secondary-fg: var(--text-primary);
   --button-secondary-border: var(--border-control);
+  /* Gefahr-Knopf (Löschen bestätigen; 09.12.2026): Rot 700 in beiden Modi, Weiß darauf 6,54:1. --error ist im
+     Dunkeln hell (#f2998f) und taugt dort nur als Schrift, nicht als Fläche unter weißer Schrift. */
+  --button-danger-bg: var(--lk-red-700);
+  --button-danger-bg-hover: color-mix(in srgb, var(--lk-red-700) 88%, var(--lk-midnight));
+  --button-danger-fg: var(--lk-white);
 
   --field-height: var(--control-height);
   --field-radius: var(--radius-md);
@@ -212,6 +247,31 @@
   --dialog-radius: var(--radius-lg);
   --dialog-shadow: var(--elevation-3);
 
+  /* Planner (Phase 03, 09.12.2026): Bausteine in features/organization/shared/ui und die globalen Erweiterungen.
+     Alles zeigt auf Semantik und folgt damit dem Dunkelmodus; violette Schrift nur über --organization-accent
+     (dunkel #a99bf2), nie --organization-fill/-graphic als Textfarbe. */
+  --planner-row-min-height: 56px;
+  --planner-row-gap: var(--space-3);
+  --planner-row-hover: var(--surface-hover);
+  --planner-row-selected: var(--organization-soft);
+  --planner-title-size: var(--fs-card-heading);
+  --planner-meta-size: var(--fs-meta);
+  --planner-priority-high: var(--error);
+  --planner-priority-medium: var(--warning);
+  --planner-priority-low: var(--text-secondary);
+  --planner-event-radius: var(--radius-sm);
+  --planner-event-tint: 12%;
+  --planner-today-fg: var(--organization-accent);
+  --planner-today-bg: var(--organization-soft);
+  --planner-selected-fg: var(--organization-on);
+  --planner-selected-bg: var(--organization-fill);
+  --planner-progress-track: var(--surface-pressed);
+  --planner-progress-fill: var(--organization-graphic);
+  --planner-deep-bg: var(--organization-deep);
+  --planner-deep-fg: var(--organization-on-deep);
+  --planner-deep-fg-2: var(--organization-on-deep-2);
+  --planner-card-padding: var(--space-4);
+
   --nav-item-fg: var(--text-secondary);
   --nav-item-fg-active: var(--text-primary);
   --nav-item-bg-active: var(--surface-pressed);
@@ -234,6 +294,15 @@
   --area-logo: var(--logo-finance);
 }
 [data-area='household'] {
+  /* Home-Farbwelt (11.12.2026): warmer Grund, warme Schrift und Linien – hell aus der Palette, dunkel die globalen
+     Nachtwerte (theme-dark.css), also keine erzwungene helle Fläche. --canvas/--border neu, weil sie an :root
+     aufgelöst werden. */
+  --surface-app: var(--household-canvas);
+  --canvas: var(--household-canvas);
+  --text-primary: var(--household-text);
+  --border-default: var(--household-line);
+  --border: var(--household-line);
+  color: var(--text-primary); /* geerbte Schrift: body löst --text-primary global auf */
   --area-accent: var(--household-accent);
   --area-soft: var(--household-soft);
   --area-fill: var(--household-fill);

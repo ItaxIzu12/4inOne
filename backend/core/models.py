@@ -302,6 +302,11 @@ class UserPreference(models.Model):
     """Persönliche Anzeige-Einstellungen eines Nutzers — die einzige Stelle für die Heimatwährung (Umrechnungen in
     Reisen). Fehlt der Datensatz, gilt DEFAULT_HOME_CURRENCY."""
 
+    class WeekStart(models.IntegerChoices):
+        MONDAY = 1, 'Montag'
+        SATURDAY = 6, 'Samstag'
+        SUNDAY = 7, 'Sonntag'
+
     class ReminderEmail(models.TextChoices):
         OFF = 'off', 'Aus'
         DAILY = 'daily', 'Täglich'
@@ -317,6 +322,14 @@ class UserPreference(models.Model):
     push_checkin = models.BooleanField(default=True)
     push_departure = models.BooleanField(default=True)
     push_trip_start = models.BooleanField(default=True)
+    # Planner Phase 05 (09.12.2026): Termin-Erinnerungen aus dem Kalender (organisation/reminder_push.py).
+    push_calendar = models.BooleanField(default=True)
+    # Planner Phase 06: Erinnerungen an Aufgaben (organisation/reminder_push.py)
+    push_tasks = models.BooleanField(default=True)
+    # Home Phase 04: Erinnerungen an Haushaltsaufgaben (haushalt/reminders.py), getrennt vom Planner-Thema
+    push_household = models.BooleanField(default=True)
+    # Planner Phase 05: erster Tag der Kalenderwoche (ISO-Wochentag: 1 = Montag, 6 = Samstag, 7 = Sonntag).
+    week_start = models.PositiveSmallIntegerField(choices=WeekStart.choices, default=WeekStart.MONDAY)
     # D41 (04.12.2026): weltweite Ortssuche (Photon/OpenStreetMap) nur mit ausdrücklicher Zustimmung.
     # None = noch nicht gefragt (das Ort-Feld fragt einmal), False = abgelehnt, True = zugestimmt.
     external_places = models.BooleanField(null=True, blank=True, default=None)
@@ -325,6 +338,11 @@ class UserPreference(models.Model):
 def reminder_email_for(user) -> str:
     preference = UserPreference.objects.filter(user=user).only('reminder_email').first()
     return preference.reminder_email if preference else UserPreference.ReminderEmail.OFF
+
+
+def week_start_for(user) -> int:
+    preference = UserPreference.objects.filter(user=user).only('week_start').first()
+    return preference.week_start if preference else UserPreference.WeekStart.MONDAY
 
 
 def external_places_for(user) -> bool | None:

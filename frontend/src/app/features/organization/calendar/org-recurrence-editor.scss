@@ -1,0 +1,91 @@
+// Eigene Wiederholung: kompakt unter der Auswahl „Wiederholung“, gleiche Formular-Bausteine wie der Rest.
+.rec {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+}
+.rec__row,
+.rec__inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rec__label {
+  font-weight: 600;
+}
+.rec__num {
+  // wie die Eingaben in <app-field> (shared/ui/form/form-controls.css)
+  box-sizing: border-box;
+  width: 80px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1.5px solid var(--border-strong, #b9c0ce);
+  border-radius: var(--radius-inputs, 10px);
+  background: var(--surface, #fff);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+.rec__num:focus-visible {
+  border-color: var(--text-link);
+  outline: 2px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.rec__num:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 640px) {
+  .rec__num {
+    font-size: 16px; // sonst zoomt iOS beim Fokussieren
+  }
+}
+.rec__freq {
+  min-width: 140px;
+}
+.rec__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rec__day {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rec__day[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.rec__end {
+  display: grid;
+  gap: 8px;
+}
+.rec__end label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.rec__summary {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.rec__error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}

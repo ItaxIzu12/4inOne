@@ -38,6 +38,19 @@
   color: inherit;
   opacity: 0.8;
 }
+.task-progress {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 12px;
+}
+.task-progress p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.task-progress .bar {
+  height: 6px;
+}
 .quick {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

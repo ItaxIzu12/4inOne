@@ -26,8 +26,60 @@ export function localParts(iso: string, zone: string): { date: string; time: str
   return { date: `${p['year']}-${p['month']}-${p['day']}`, time: `${p['hour']}:${p['minute']}` };
 }
 
-/** Ortszeit in einer Zone → Zeitpunkt (ISO, UTC). Ohne Uhrzeit 00:00. Für die Demo; echt rechnet das Backend. */
-export function zonedToIso(date: string, time: string | null, zone: string): string {
+/** Abstand der Zone zu UTC in Millisekunden an diesem Moment (minutengenau). */
+function offsetAt(ts: number, zone: string): number {
+  const p = parts(new Date(ts), zone);
+  return Date.UTC(+p['year'], +p['month'] - 1, +p['day'], +p['hour'], +p['minute']) - Math.floor(ts / 60_000) * 60_000;
+}
+
+/**
+ * Alle Zeitpunkte, an denen in der Zone diese Ortszeit gilt (wie backend timezones.classify, TRAVEL_FLIGHT_TIMEZONE_RULES.md):
+ * keiner = gibt es nicht (Uhr springt vor), einer = eindeutig, zwei = doppelt (Uhr springt zurück; früherer zuerst).
+ */
+export function localCandidates(date: string, time: string, zone: string): number[] {
+  const [y, m, d] = date.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, hh, mm);
+  const offsets = new Set([-26, 0, 26].map((h) => offsetAt(wall + h * 3_600_000, zone)));
+  const out = [...offsets].map((o) => wall - o).filter((ts) => offsetAt(ts, zone) === wall - ts);
+  return [...new Set(out)].sort((a, b) => a - b);
+}
+
+export type LocalTimeKind = { kind: 'ok' } | { kind: 'gap' } | { kind: 'ambiguous'; offsets: [string, string] };
+
+/** „UTC+02:00“ */
+export function offsetLabel(ts: number, zone: string): string {
+  const minutes = Math.round(offsetAt(ts, zone) / 60_000);
+  const abs = Math.abs(minutes);
+  return `UTC${minutes >= 0 ? '+' : '−'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+}
+
+/** Gibt es die Ortszeit (einmal, keinmal, zweimal)? Ohne Uhrzeit oder Zone immer „ok“. */
+export function localTimeKind(date: string, time: string | null | undefined, zone: string): LocalTimeKind {
+  if (!date || !time || !zone) return { kind: 'ok' };
+  try {
+    const found = localCandidates(date, time, zone);
+    if (found.length === 0) return { kind: 'gap' };
+    if (found.length === 1) return { kind: 'ok' };
+    return { kind: 'ambiguous', offsets: [offsetLabel(found[0], zone), offsetLabel(found[1], zone)] };
+  } catch {
+    return { kind: 'ok' };
+  }
+}
+
+/** Ortszeit in einer Zone → Zeitpunkt (ISO, UTC). Ohne Uhrzeit 00:00; `fold` wählt bei doppelter Ortszeit die zweite.
+ * Für die Demo; echt rechnet das Backend. */
+export function zonedToIso(date: string, time: string | null, zone: string, fold = false): string {
+  try {
+    const found = localCandidates(date, time || '00:00', zone);
+    if (found.length) return new Date(found[fold && found.length > 1 ? 1 : 0]).toISOString();
+  } catch {
+    /* unbekannte Zone: wie bisher schätzen */
+  }
+  return zonedGuess(date, time, zone);
+}
+
+function zonedGuess(date: string, time: string | null, zone: string): string {
   const [y, m, d] = date.split('-').map(Number);
   const [hh, mm] = (time || '00:00').split(':').map(Number);
   const guess = Date.UTC(y, m - 1, d, hh, mm);

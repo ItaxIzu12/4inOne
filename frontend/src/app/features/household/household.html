@@ -9,6 +9,7 @@
           <p class="page-subtitle">Alles rund um dein Zuhause.</p>
         </div>
         <app-household-people />
+        <a class="page-head__settings" routerLink="einrichten" aria-label="Räume und Einstellungen" title="Räume &amp; Einstellungen"><app-icon name="settings" /></a>
         @if (headAction()) {
           <button type="button" class="btn-primary page-head__action" [attr.aria-label]="headAction()" (click)="headActionClick()">
             <app-icon name="plus" /> <span>{{ headAction() }}</span>
@@ -16,37 +17,26 @@
         }
       </header>
 
-      <div class="subtabs domain-tabs" role="tablist" aria-label="Bereiche im Haushalt" (keydown)="onTabKeydown($event)">
-        @for (tab of tabs; track tab.key) {
-          <button
-            [id]="'hh-tab-' + tab.key"
-            type="button"
-            role="tab"
-            class="subtab"
-            aria-controls="hh-panel"
-            [attr.aria-selected]="activeTab() === tab.key"
-            [attr.tabindex]="activeTab() === tab.key ? 0 : -1"
-            [class.is-active]="activeTab() === tab.key"
-            (click)="selectTab(tab.key)"
-          >
-            <app-icon [name]="tab.icon" aria-hidden="true" />{{ tab.label }}
-          </button>
-        }
-      </div>
+      <app-area-tabs class="domain-tabs" [tabs]="tabs" [selected]="activeTab()" label="Bereiche im Haushalt" idPrefix="hh-tab-" panelId="hh-panel" (select)="selectTab($event)" />
     </div>
 
     <div id="hh-panel" role="tabpanel" [attr.aria-labelledby]="'hh-tab-' + activeTab()">
       <!-- Mitgliedschaft geändert (Einladung angenommen, entfernt worden): Reiter neu aufbauen = neu laden. -->
       @for (version of [membershipVersion()]; track version) {
       @switch (activeTab()) {
-        @case ('heute') {
-          <app-uebersicht-tab
-            (saved)="showSaved($event)"
-            (openTab)="selectTab($event)"
-            (openZuhause)="openZuhause($event)"
-            (create)="createFromToday($event)"
-            (openRoom)="openRoom($event)"
-          />
+        @case ('uebersicht') {
+          @if (contractsOpen()) {
+            <button type="button" class="hh-back" (click)="closeContracts()"><app-icon name="arrow-left" aria-hidden="true" />Übersicht</button>
+            <app-ordner-tab [newRequest]="newTaskRequest()" section="vertraege" [fixedSection]="true" (sectionChange)="setSection($event)" (saved)="showSaved($event)" />
+          } @else {
+            <app-uebersicht-tab
+              (saved)="showSaved($event)"
+              (openTab)="selectTab($event)"
+              (openZuhause)="openZuhause($event)"
+              (create)="createFromToday($event)"
+              (openRoom)="openRoom($event)"
+            />
+          }
         }
         @case ('aufgaben') {
           <app-aufgaben-tab [newRequest]="newTaskRequest()" [view]="aufgabenView()" [(room)]="aufgabenRoom" (viewChange)="setView($event)" (saved)="showSaved($event)" />
@@ -54,8 +44,11 @@
         @case ('einkaufen') {
           <app-einkauf-tab [newRequest]="newTaskRequest()" (saved)="showSaved($event)" />
         }
-        @case ('zuhause') {
-          <app-ordner-tab [newRequest]="newTaskRequest()" [section]="zuhauseSection()" (sectionChange)="setSection($event)" (saved)="showSaved($event)" />
+        @case ('vorraete') {
+          <app-vorraete-tab />
+        }
+        @case ('inventar') {
+          <app-ordner-tab [newRequest]="newTaskRequest()" section="geraete" [fixedSection]="true" (sectionChange)="setSection($event)" (saved)="showSaved($event)" />
         }
       }
       }

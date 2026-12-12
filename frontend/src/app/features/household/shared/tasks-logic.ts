@@ -1,6 +1,6 @@
 import { IconName } from '../../../shared/ui/icons/app-icon';
 import { calendarWeek } from '../../../shared/utils/dates/calendar-week';
-import { TaskDto, TaskPriority, TaskRoom } from '../data/household-api.service';
+import { Id, TaskDto, TaskPriority, TaskRoom } from '../data/household-api.service';
 import { addDaysIso, daysUntil, isoDate } from './household-logic';
 
 /**
@@ -21,8 +21,38 @@ export const ROOMS: { value: Exclude<TaskRoom, ''>; label: string; icon: IconNam
   { value: 'alle', label: 'Alle Räume', icon: 'household' },
 ];
 
-export function room(value: TaskRoom): { label: string; icon: IconName } | null {
-  return ROOMS.find((r) => r.value === value) ?? null;
+/** Was eine Aufgabe oder ein Gerät über seinen Raum mitbringt (Haushalt V2: Verweis plus Textspiegel). */
+export interface RoomCarrier {
+  room: TaskRoom | string;
+  room_id?: Id | null;
+  room_name?: string | null;
+  room_icon?: string | null;
+}
+export interface RoomInfo {
+  /** Stabiler Schlüssel für Gruppen und Filter: `id:<Raum-Id>`, sonst der alte Schlüssel ('alle' = alle Räume). */
+  key: string;
+  label: string;
+  icon: IconName;
+  /** Vorbelegte Räume in ihrer bekannten Reihenfolge, eigene danach. */
+  order: number;
+}
+const ROOM_ICON_NAMES = new Set<string>(ROOMS.map((r) => r.icon));
+
+export function roomKey(id: Id): string {
+  return `id:${id}`;
+}
+
+/** Raum einer Aufgabe/eines Geräts — der Stammdaten-Raum (`room_id`) zählt, der alte Schlüssel nur als Rückfall. */
+export function room(item: RoomCarrier | null | undefined): RoomInfo | null {
+  if (!item) return null;
+  const legacyIndex = ROOMS.findIndex((r) => r.value === item.room);
+  const legacy = legacyIndex >= 0 ? ROOMS[legacyIndex] : null;
+  if (item.room_id != null) {
+    const icon = item.room_icon && ROOM_ICON_NAMES.has(item.room_icon) ? (item.room_icon as IconName) : (legacy?.icon ?? 'household');
+    return { key: roomKey(item.room_id), label: item.room_name ?? legacy?.label ?? 'Raum', icon, order: legacy ? legacyIndex : ROOMS.length };
+  }
+  // „Alle Räume“ steht hinter allen einzelnen Räumen.
+  return legacy ? { key: legacy.value, label: legacy.label, icon: legacy.icon, order: legacy.value === 'alle' ? 1000 : legacyIndex } : null;
 }
 
 export const PRIORITIES: { value: TaskPriority; label: string }[] = [
@@ -80,7 +110,8 @@ export function avatarTone(name: string | null): 'blue' | 'rose' {
 
 export interface TaskFilters {
   status: '' | 'overdue' | 'today' | 'week' | 'done';
-  room: '' | TaskRoom | 'none';
+  /** '' = alle, 'none' = ohne Raum, sonst RoomInfo.key. */
+  room: string;
   person: '' | 'none' | string;
   priority: '' | TaskPriority;
 }
@@ -89,7 +120,7 @@ export const NO_FILTERS: TaskFilters = { status: '', room: '', person: '', prior
 /** Raum, Person und Priorität filtern; „Status“ wählt die Fälligkeitsgruppe (Erledigt lädt der Reiter selbst). */
 export function filterTasks(tasks: TaskDto[], filters: TaskFilters, today: Date = new Date()): TaskDto[] {
   return tasks.filter((t) => {
-    if (filters.room === 'none' ? t.room !== '' : filters.room && t.room !== filters.room) return false;
+    if (filters.room === 'none' ? room(t) !== null : filters.room && room(t)?.key !== filters.room) return false;
     if (filters.person === 'none' ? t.assigned_to !== null : filters.person && String(t.assigned_to) !== filters.person)
       return false;
     if (filters.priority && t.priority !== filters.priority) return false;

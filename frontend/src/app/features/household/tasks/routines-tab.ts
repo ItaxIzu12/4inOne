@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { StateBlock } from '../../../shared/ui/data/state-block';
 import { forkJoin } from 'rxjs';
 import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
 import { AppSelect } from '../../../shared/ui/form/select';
@@ -25,7 +26,7 @@ import {
   sortRoutines,
   streakLabel,
 } from './routines-logic';
-import { RowMenu, RowMenuItem } from '../shared/row-menu';
+import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { TaskForm, TaskFormChange } from './task-form';
 
 /**
@@ -39,7 +40,7 @@ import { TaskForm, TaskFormChange } from './task-form';
 @Component({
   selector: 'app-routinen-tab',
   standalone: true,
-  imports: [ErrorNoticeDirective, AppIcon, AppSelect, RowMenu, TaskForm],
+  imports: [StateBlock, ErrorNoticeDirective, AppIcon, AppSelect, RowMenu, TaskForm],
   templateUrl: './routines-tab.html',
   styleUrls: ['../shared/household-common.scss', '../shared/household-stats.scss', './routines-tab.scss'],
 })

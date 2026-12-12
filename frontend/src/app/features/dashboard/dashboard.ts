@@ -97,7 +97,7 @@ const FOR_YOU_DAYS = 30;
 const AREA_ICON: Record<string, IconName> = { finance: 'finance', household: 'household', organisation: 'calendar', family: 'calendar', travel: 'travel' };
 const AREA_LABEL: Record<string, string> = { finance: 'Finanzen', household: 'Haushalt', organisation: 'Organisation', travel: 'Reisen', family: 'Organisation' };
 const FOR_YOU_TONE: Record<string, string> = { finanzen: 'finance', haushalt: 'household', organisation: 'organisation', reisen: 'travel' };
-const DEADLINE_LABEL: Record<string, string> = { kuendigung: 'Kündigungsfrist', wartung: 'Wartung', garantie: 'Garantie endet' };
+const DEADLINE_LABEL: Record<string, string> = { kuendigung: 'Kündigungsfrist', wartung: 'Wartung', garantie: 'Garantie endet', laufzeit: 'Laufzeitende eintragen' };
 
 /** Heute fokussiert halten: höchstens fünf Zeilen, der Rest liegt in den Bereichen. */
 const TODAY_ROWS = 5;
@@ -632,7 +632,7 @@ export class Dashboard {
       rows.push({
         key: 'deadline', tone: 'household', icon: deadline.kind === 'vertrag' ? 'finance' : 'device', when: shortDay(deadline.date), area: 'Haushalt', title: deadline.name,
         meta: `${DEADLINE_LABEL[deadline.art] ?? 'Frist'} · in ${deadline.days} ${deadline.days === 1 ? 'Tag' : 'Tagen'}`,
-        path: this.domainPath('haushalt'), query: { tab: 'zuhause', bereich: deadline.kind === 'vertrag' ? 'vertraege' : 'geraete' },
+        path: this.domainPath('haushalt'), query: deadline.kind === 'vertrag' ? { bereich: 'vertraege' } : { tab: 'inventar' },
       });
     }
     return rows;
@@ -875,7 +875,7 @@ export class Dashboard {
           note: 'Frist · Haushalt',
           icon: 'device',
           tone: 'household',
-          link: { path: ['/haushalt'], query: { tab: 'zuhause', bereich: deadline.art === 'kuendigung' ? 'vertraege' : 'geraete' } },
+          link: { path: ['/haushalt'], query: deadline.art === 'kuendigung' || deadline.art === 'laufzeit' ? { bereich: 'vertraege' } : { tab: 'inventar' } },
         },
       });
     }

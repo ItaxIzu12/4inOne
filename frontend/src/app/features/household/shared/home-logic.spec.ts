@@ -13,6 +13,22 @@ const task = (over: Partial<TaskDto> = {}): TaskDto => ({
 } as TaskDto);
 
 describe('zuhause-logic', () => {
+  it('gruppiert nach Stammdaten-Raum: eigene Räume nach den vorbelegten, „Alle Räume“ und „Ohne Raum“ zuletzt', () => {
+    const list = [
+      task({ room: '', room_id: 30, room_name: 'Hobbykeller', room_icon: 'blocks' }),
+      task({ room: 'alle' }),
+      task({ room: 'bad', room_id: 2, room_name: 'Bad oben', room_icon: 'bath' }),
+      task({ room: '' }),
+      task({ room: 'kueche', room_id: 1, room_name: 'Küche' }),
+    ];
+    expect(groupTasks(list, 'raum', today).map((g) => [g.key, g.label])).toEqual([
+      ['id:1', 'Küche'], ['id:2', 'Bad oben'], ['id:30', 'Hobbykeller'], ['alle', 'Alle Räume'], ['ohne', 'Ohne Raum'],
+    ]);
+    // Räume-Kacheln: eigener Raum mit eigenem Schlüssel; „Alle Räume“ und ohne Raum zählen nicht
+    const tiles = roomStates([task({ room: '', room_id: 30, room_name: 'Hobbykeller', room_icon: 'blocks', due_date: '2026-10-29' }), task({ room: 'alle', due_date: '2026-10-29' })], today);
+    expect(tiles.map((r) => [r.room, r.label, r.icon])).toEqual([['id:30', 'Hobbykeller', 'blocks']]);
+  });
+
   it('ordnet Räume nach Dringlichkeit und sagt es in Worten', () => {
     const rooms = roomStates([
       task({ room: 'kueche', due_date: '2026-11-04' }),

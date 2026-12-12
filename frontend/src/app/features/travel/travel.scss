@@ -114,41 +114,7 @@ textarea:focus-visible {
   background: var(--travel-soft);
   color: var(--text-link-hover);
 }
-// Reiter: ruhige Leiste mit Symbol, aktiv blau unterstrichen (wie Organisation und Finanzen).
-.tabs {
-  display: flex;
-  gap: 6px;
-  margin: 22px 0 0;
-  border-bottom: 1px solid var(--border-subtle);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  margin-bottom: -1px;
-  padding: 0 14px;
-  border: 0;
-  border-bottom: 2.5px solid transparent;
-  background: none;
-  color: var(--text-secondary);
-  font-size: var(--fs-body);
-  white-space: nowrap;
-}
-.tabs button app-icon {
-  width: 18px;
-  height: 18px;
-}
-.tabs button:hover {
-  color: var(--text-link-hover);
-}
-.tabs button[aria-selected='true'] {
-  border-bottom-color: var(--text-link);
-  color: var(--text-link-hover);
-  font-weight: 600;
-}
+// Reiter: app-area-tabs (global, seit 09.12.2026).
 .crumbs ol {
   display: flex;
   flex-wrap: wrap;
@@ -240,65 +206,6 @@ textarea:focus-visible {
 .card-state h2,
 .card-state p {
   margin: 0;
-}
-.more-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-link-hover);
-  font-size: var(--fs-secondary);
-  font-weight: 600;
-  text-align: left;
-}
-.more-toggle .muted {
-  color: var(--text-secondary);
-  font-weight: 400;
-}
-.more-toggle app-icon {
-  width: 18px;
-  height: 18px;
-}
-.more {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.overlap-warning .small {
-  font-size: var(--fs-meta);
-}
-.budget-plan {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.budget-plan li {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 140px;
-  align-items: center;
-  gap: 10px;
-}
-.budget-plan app-icon {
-  width: 20px;
-  height: 20px;
-  color: var(--text-secondary);
-}
-.budget-plan input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  text-align: right;
-}
-.budget-plan__sum {
-  margin: 4px 0 0;
-  font-size: var(--fs-secondary);
 }
 .btn-link {
   border: 0;
@@ -417,11 +324,6 @@ textarea:focus-visible {
 .field-row > * {
   flex: 1;
   min-width: 0;
-}
-.setup-hint {
-  margin: 4px 0 0;
-  font-size: var(--fs-meta);
-  color: var(--text-secondary);
 }
 .form {
   display: flex;

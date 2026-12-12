@@ -19,7 +19,9 @@ async function mockApi(page: Page, connections: any[], suggestions: any[] = []) 
       return r.fulfill({ json: { date: '2026-09-25', timezone: 'Europe/Berlin', items: [], event_count: 1, open_task_count: 1, overdue_count: 0 } });
     // Einzelabruf (/events/9/) liefert den Termin selbst, die Liste ein Array — wie die echte API.
     if (/\/events\/\d+\/$/.test(path)) return r.fulfill({ json: event });
-    return r.fulfill({ json: path.includes('/events/') ? [event] : [task] });
+    if (path.includes('/events/')) return r.fulfill({ json: [event] });
+    // Nur die Aufgabenliste liefert Aufgaben; neuere Listen (Zeitblöcke, Fristen, Fokus …) sind hier leer
+    return r.fulfill({ json: /\/tasks\/$/.test(path) ? [task] : [] });
   });
   await page.route('**/api/v1/finanzen/private/**', (r) => {
     const path = new URL(r.request().url()).pathname;

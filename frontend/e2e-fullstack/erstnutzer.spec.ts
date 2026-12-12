@@ -119,7 +119,8 @@ test('4 · Haushalt: Aufgabe anlegen und erledigen, Einkauf, Gerät, Vertrag', a
 
   await p.goto('/haushalt');
   await expect(p.locator('app-start-guide')).toHaveCount(0); // Aufgabe + Einkauf = eingerichtet
-  await p.getByRole('tab', { name: 'Zuhause' }).click();
+  // Home Phase 03: Geräte stehen unter „Inventar“, Verträge erreicht man über die Übersicht
+  await p.getByRole('tab', { name: 'Inventar' }).click();
   await p.getByRole('button', { name: 'Gerät hinzufügen' }).first().click();
   const device = p.getByRole('dialog', { name: 'Neues Gerät' });
   await device.getByLabel('Name', { exact: true }).fill('Waschmaschine');
@@ -128,7 +129,7 @@ test('4 · Haushalt: Aufgabe anlegen und erledigen, Einkauf, Gerät, Vertrag', a
   await expect(device).toHaveCount(0);
   await expect(p.getByText('Waschmaschine').first()).toBeVisible();
 
-  await p.getByRole('button', { name: 'Verträge' }).first().click();
+  await p.goto('/haushalt?bereich=vertraege');
   await p.getByRole('button', { name: 'Vertrag hinzufügen' }).first().click();
   const contract = p.getByRole('dialog', { name: 'Neuer Vertrag' });
   await contract.getByLabel('Name', { exact: true }).fill('Strom');
@@ -158,24 +159,26 @@ test('5 · Organisation: Termin, Aufgabe, Notiz', async () => {
   const heute = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
   await expect(task.getByRole('button', { name: /^Fällig am/ })).toContainText(heute); // aus dem Leitfaden: gleich heute
   await task.getByLabel('Titel', { exact: true }).fill('Steuererklärung');
-  await task.getByLabel('Projekt (optional)').fill('Familie');
   await task.getByRole('button', { name: 'Speichern' }).click();
   await expect(task).toHaveCount(0);
   // Termin + Aufgabe = eingerichtet: Leitfaden weg, Tageskopf wieder da
   await expect(p.locator('app-start-guide')).toHaveCount(0);
   await expect(p.locator('.day-hero')).toBeVisible();
-  await expect(p.getByRole('region', { name: /Aufgaben heute/ })).toContainText('Steuererklärung');
+  await expect(p.getByRole('region', { name: /^Aufgaben/ })).toContainText('Steuererklärung');
 
   await p.getByRole('tab', { name: 'Notizen', exact: true }).click();
-  await p.getByRole('button', { name: /Notiz (hinzufügen|anlegen|erstellen)|Neue Notiz/ }).first().click();
-  const note = p.getByRole('dialog', { name: 'Neue Notiz' });
-  await note.getByLabel('Titel (optional)').fill('Geschenkideen');
-  await note.getByLabel('Inhalt').fill('- Buch für Max\n- Pflanze');
-  await note.getByRole('checkbox', { name: /Oben anheften/ }).check();
-  await note.getByRole('button', { name: 'Speichern' }).click();
-  await expect(note).toHaveCount(0);
-  await expect(p.getByText('Geschenkideen').first()).toBeVisible();
+  // Planner Phase 07: Schreibfläche mit Autosave statt Dialog; Favorit statt „Oben anheften“
+  await p.getByRole('button', { name: 'Neue Notiz', exact: true }).first().click();
+  await expect(p.getByLabel('Titel', { exact: true })).toBeFocused();
+  await p.keyboard.type('Geschenkideen');
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('- Buch für Max\n- Pflanze');
+  await expect(p.locator('.npane__state')).toHaveText(/Gespeichert \d/);
+  await p.locator('.npane').getByRole('button', { name: 'Als Favorit markieren' }).click();
+  await expect(p.locator('.npane').getByRole('button', { name: 'Aus Favoriten entfernen' })).toBeVisible();
+  await expect(p.locator('.nrow .note__title', { hasText: 'Geschenkideen' })).toHaveCount(1);
 
+  await p.goto('/organisation'); // die offene Schreibfläche blendet die Reiter aus
   await p.getByRole('tab', { name: 'Aufgaben', exact: true }).click();
   await expect(p.getByText('Steuererklärung').first()).toBeVisible();
   await p.getByRole('tab', { name: 'Kalender', exact: true }).click();
@@ -262,20 +265,22 @@ test('8 · Bearbeiten und Löschen mit Bestätigung', async () => {
   const p = sophie;
   await p.goto('/organisation');
   await p.getByRole('tab', { name: 'Notizen', exact: true }).click();
-  await p.getByRole('button', { name: /Geschenkideen/ }).first().click();
-  const edit = p.getByRole('dialog', { name: 'Notiz bearbeiten' });
-  await edit.getByLabel('Titel (optional)').fill('Geschenkideen Weihnachten');
-  await edit.getByRole('button', { name: 'Speichern' }).click();
-  await expect(edit).toHaveCount(0);
-  await expect(p.getByRole('button', { name: /Geschenkideen Weihnachten/ }).first()).toBeVisible();
+  // Planner Phase 07: Bearbeiten in der Schreibfläche (Autosave), Löschen über das Menü mit Bestätigung
+  await p.locator('.nrow__main', { hasText: 'Geschenkideen' }).first().click();
+  await p.getByLabel('Titel', { exact: true }).fill('Geschenkideen Weihnachten');
+  await expect(p.locator('.npane__state')).toHaveText(/Gespeichert \d/);
+  await p.reload();
+  await p.getByRole('tab', { name: 'Notizen', exact: true }).click();
+  await expect(p.locator('.nrow .note__title', { hasText: 'Geschenkideen Weihnachten' })).toHaveCount(1);
 
-  await p.getByRole('button', { name: /Geschenkideen Weihnachten/ }).first().click();
-  await p.getByRole('dialog', { name: 'Notiz bearbeiten' }).getByRole('button', { name: 'Notiz löschen' }).click();
-  const dlg = p.getByRole('dialog', { name: 'Notiz bearbeiten' });
-  await expect(dlg).toContainText('Wirklich löschen? Das lässt sich nicht rückgängig machen.');
-  await dlg.getByRole('button', { name: 'Ja, löschen' }).click();
+  await p.locator('.nrow__main', { hasText: 'Geschenkideen Weihnachten' }).click();
+  await p.getByRole('button', { name: 'Weitere Aktionen für diese Notiz' }).click();
+  await p.getByRole('menuitem', { name: 'Notiz löschen' }).click();
+  const dlg = p.getByRole('dialog', { name: 'Notiz löschen?' });
+  await expect(dlg).toContainText('lassen sich nicht wiederherstellen');
+  await dlg.getByRole('button', { name: 'Endgültig löschen' }).click();
   await expect(dlg).toHaveCount(0);
-  await expect(p.getByRole('button', { name: /Geschenkideen/ })).toHaveCount(0);
+  await expect(p.locator('.nrow .note__title', { hasText: 'Geschenkideen' })).toHaveCount(0);
 });
 
 test('9 · Abmelden und wieder anmelden: alles ist noch da', async () => {

@@ -15,14 +15,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Callable
 
-from django.db.models import Model, QuerySet
+from django.db.models import Model, Q, QuerySet
 from django.utils import timezone
 
 from connections.models import ObjectType, RelationType
 from finanzen.models import PaymentRule, SavingsGoal, Transaction
 from core.models import HouseholdMembership
 from haushalt.models import FolderEntry, Task as HouseholdTask
-from organisation.models import PersonalEvent, PersonalTask
+from organisation.models import PersonalEvent, PersonalNote, PersonalProject, PersonalTask
 from reisen.models import Trip
 
 
@@ -53,6 +53,8 @@ def _euro(value: Decimal) -> str:
 def _task_subtitle(task: PersonalTask) -> str:
     if task.status == PersonalTask.Status.DONE:
         return 'Erledigt'
+    if task.status == PersonalTask.Status.ARCHIVED:
+        return 'Archiviert'
     if not task.due_date:
         return 'Ohne Datum'
     when = _date(task.due_date)
@@ -117,6 +119,15 @@ class Kind:
     # Arten ein Modell teilen (Gerät und Vertrag liegen beide in FolderEntry).
     title_field: str = 'title'
     base_filter: tuple[tuple[str, object], ...] = ()
+    # Planner Phase 07: Anzeigename, wenn das Titelfeld leer sein darf (Notiz ohne Titel), und weitere Suchfelder.
+    title_func: Callable[[Model], str] | None = None
+    search_fields: tuple[str, ...] = ()
+
+    def search_q(self, query: str) -> Q:
+        q = Q(**{f'{self.title_field}__icontains': query})
+        for field in self.search_fields:
+            q |= Q(**{f'{field}__icontains': query})
+        return q
 
     def editable_for(self, user) -> QuerySet:
         return (self.editable or self.visible)(user)
@@ -127,7 +138,7 @@ class Kind:
         return self.model._base_manager.filter(**dict(self.base_filter))
 
     def title_of(self, obj) -> str:
-        return getattr(obj, self.title_field)
+        return self.title_func(obj) if self.title_func else getattr(obj, self.title_field)
 
     def summary(self, obj) -> dict:
         return {
@@ -137,6 +148,33 @@ class Kind:
             'subtitle': self.subtitle(obj),
             'domain': self.domain,
         }
+
+
+def _project_subtitle(project) -> str:
+    parts = [project.get_kind_display(), project.get_status_display()]
+    if project.target_date:
+        parts.append(f'bis {_date(project.target_date)}')
+    return ' · '.join(parts)
+
+
+def _note_title(note) -> str:
+    """Titel oder die erste Inhaltszeile ohne Markdown-Zeichen – nur ein kurzer Name, nie der Inhalt."""
+    if note.title.strip():
+        return note.title.strip()
+    for line in note.body.split('\n'):
+        line = line.strip().lstrip('#').strip().removeprefix('- [ ] ').removeprefix('- [x] ').removeprefix('- ').replace('**', '').replace('\\', '')
+        if line:
+            return line[:60] + ('…' if len(line) > 60 else '')
+    return 'Notiz'
+
+
+def _note_subtitle(note) -> str:
+    parts = ['Notiz']
+    if note.folder_id:
+        parts.append(note.folder.name)
+    if note.archived_at:
+        parts.append('Archiviert')
+    return ' · '.join(parts)
 
 
 def _transaction_subtitle(tx):
@@ -187,6 +225,18 @@ KINDS: dict[str, Kind] = {
         ObjectType.PAYMENT_RULE, 'Wiederkehrende Zahlung', 'finanzen', PaymentRule,
         lambda user: PaymentRule.objects.filter(owner=user), _rule_subtitle,
     ),
+    # Planner Phase 07 (10.12.2026): eigene Notizen; verknüpft wird mit einem stabilen Verweis (ID), nie mit Inhalt.
+    ObjectType.NOTE: Kind(
+        ObjectType.NOTE, 'Notiz', 'organisation', PersonalNote,
+        lambda user: PersonalNote.objects.filter(owner=user).select_related('folder'), _note_subtitle,
+        editable=lambda user: PersonalNote.objects.filter(owner=user, archived_at__isnull=True),
+        title_func=_note_title, search_fields=('body',),
+    ),
+    # Planner Phase 02 (08.12.2026): Projekte und Ziele, nur eigene und nicht archivierte.
+    ObjectType.PROJECT: Kind(
+        ObjectType.PROJECT, 'Projekt', 'organisation', PersonalProject,
+        lambda user: PersonalProject.objects.filter(owner=user, archived_at__isnull=True), _project_subtitle,
+    ),
 }
 
 # Erlaubte Paare in der festen Richtung (Quelle, Ziel) → erlaubte Relationen,
@@ -210,6 +260,16 @@ ALLOWED_PAIRS: dict[tuple[str, str], tuple[str, ...]] = {
     # Finance V1 (29.11.2026): Reisekosten und Erstattungen einer Reise, Kauf einer Anschaffung (Gerät).
     (ObjectType.TRIP, ObjectType.TRANSACTION): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
     (ObjectType.DEVICE, ObjectType.TRANSACTION): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
+    # Planner Phase 02 (08.12.2026): Ein Projekt/Ziel verweist auf seine Reise oder sein Sparziel – Eigentum bleibt dort.
+    (ObjectType.PROJECT, ObjectType.TRIP): (RelationType.RELATED_TO,),
+    (ObjectType.PROJECT, ObjectType.SAVINGS_GOAL): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
+    # Planner Phase 07: eine Notiz gehört zu Aufgabe, Termin, Projekt/Ziel, Reise, Gerät oder Vertrag.
+    (ObjectType.NOTE, ObjectType.TASK): (RelationType.RELATED_TO,),
+    (ObjectType.NOTE, ObjectType.CALENDAR_EVENT): (RelationType.RELATED_TO,),
+    (ObjectType.NOTE, ObjectType.PROJECT): (RelationType.RELATED_TO,),
+    (ObjectType.NOTE, ObjectType.TRIP): (RelationType.RELATED_TO,),
+    (ObjectType.NOTE, ObjectType.DEVICE): (RelationType.RELATED_TO,),
+    (ObjectType.NOTE, ObjectType.CONTRACT): (RelationType.RELATED_TO,),
 }
 
 

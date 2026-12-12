@@ -180,6 +180,13 @@ class Task(models.Model):
         MEDIUM = 'mittel', 'Normal'
         HIGH = 'hoch', 'Hoch'
 
+    class RecurrenceMode(models.TextChoices):
+        """Home Phase 04 (docs/home/HOME_RECURRENCE_RULES.md). Leer = einmalig."""
+
+        NONE = '', 'Einmalig'
+        CALENDAR = 'kalender', 'Nach Kalender'
+        COMPLETION = 'erledigung', 'Nach Erledigung'
+
     household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name='tasks')
     title = models.CharField(max_length=120)
     assigned_to = models.ForeignKey(
@@ -203,6 +210,11 @@ class Task(models.Model):
     effort = models.PositiveSmallIntegerField(choices=Effort.choices, default=Effort.SMALL)
     # Optional: Raum (leer = ohne Raum), geschätzte Dauer in Minuten und Priorität.
     room = models.CharField(max_length=20, choices=Room.choices, blank=True, default='')
+    # Haushalt V2 (Stammdaten): Verweis auf den Raum des Haushalts. Quelle der Wahrheit; `room` bleibt als
+    # kompatibler Spiegel (Schlüssel eines vorbelegten Raums, leer bei eigenen Räumen, „alle“ = ganze Wohnung).
+    room_ref = models.ForeignKey(
+        'HouseholdRoom', on_delete=models.RESTRICT, null=True, blank=True, related_name='tasks'
+    )
     duration_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
     priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
     # Reihum wechselnde Zuständigkeit: nach jedem Erledigen übernimmt die
@@ -216,6 +228,58 @@ class Task(models.Model):
     last_done_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
     )
+    # Home Phase 04 (12.12.2026) – Wiederholungsmodell, Kategorie, Archiv, Erinnerung.
+    # Kalender: Termine aus einer festen Regel ab `recurrence_start` (einfach über recurrence_days/-months oder eine
+    # RFC-5545-Regel in `rrule`); `series_date` ist der reguläre Termin des aktuellen Vorkommens, `due_date` kann davon
+    # abweichen (verschoben). Erledigung: nächster Termin = Erledigungstag + Intervall (recurrence_days/-months).
+    recurrence_mode = models.CharField(max_length=10, choices=RecurrenceMode.choices, blank=True, default='')
+    rrule = models.CharField(max_length=200, blank=True, default='')
+    recurrence_start = models.DateField(null=True, blank=True)
+    series_date = models.DateField(null=True, blank=True)
+    category_ref = models.ForeignKey(
+        'HomeCategory', on_delete=models.RESTRICT, null=True, blank=True, related_name='tasks'
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+    # Erinnerung: Minuten vor der Fälligkeit (Uhrzeit oder 09:00), None = keine. Empfänger: zuständige Person, sonst
+    # wer sie gesetzt hat (docs/home/HOME_REMINDER_BEHAVIOR.md).
+    reminder_offset_minutes = models.PositiveIntegerField(null=True, blank=True)
+    reminder_set_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(rrule='') | models.Q(recurrence_mode='kalender'),
+                name='haushalt_task_rrule_only_calendar',
+            ),
+            models.CheckConstraint(
+                condition=~(models.Q(recurrence_days__isnull=False) & models.Q(recurrence_months__isnull=False)),
+                name='haushalt_task_one_interval',
+            ),
+        ]
+        indexes = [models.Index(fields=['household', 'is_done', 'archived_at', 'due_date'], name='haushalt_task_open_idx')]
+
+    def save(self, *args, **kwargs):
+        # Bestand und direkt angelegte Zeilen (Demo, Tests, andere Bereiche): ein Intervall ohne Modus ist „Nach
+        # Kalender“ wie vor Phase 04; Kalenderserien haben immer Startpunkt und regulären Termin.
+        if not self.recurrence_mode and (self.recurrence_days or self.recurrence_months or self.rrule):
+            self.recurrence_mode = self.RecurrenceMode.CALENDAR
+        if self.recurrence_mode == self.RecurrenceMode.CALENDAR and self.due_date:
+            self.recurrence_start = self.recurrence_start or self.due_date
+            self.series_date = self.series_date or self.due_date
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None:
+            kwargs['update_fields'] = set(update_fields) | {'recurrence_mode', 'recurrence_start', 'series_date'}
+        super().save(*args, **kwargs)
+
+    @property
+    def is_recurring(self) -> bool:
+        return bool(self.recurrence_mode)
+
+    @property
+    def is_archived(self) -> bool:
+        return self.archived_at is not None
 
     @property
     def recurrence(self) -> str | None:
@@ -245,6 +309,28 @@ class TaskCompletion(models.Model):
     )
     done_at = models.DateTimeField(default=timezone.now)
     effort = models.PositiveSmallIntegerField(choices=Task.Effort.choices)
+
+    class Kind(models.TextChoices):
+        DONE = 'erledigt', 'Erledigt'
+        SKIPPED = 'uebersprungen', 'Übersprungen'
+
+    # Home Phase 04: Übersprungen zählt nicht in die Last, steht aber im Verlauf. `occurrence_date` = der Termin, der
+    # erledigt/übersprungen wurde; die previous_*-Felder machen den Schritt rückgängig (genau der letzte Eintrag).
+    kind = models.CharField(max_length=14, choices=Kind.choices, default=Kind.DONE)
+    occurrence_date = models.DateField(null=True, blank=True)
+    resulting_due_date = models.DateField(null=True, blank=True)
+    previous_due_date = models.DateField(null=True, blank=True)
+    previous_series_date = models.DateField(null=True, blank=True)
+    previous_assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    previous_last_done_at = models.DateTimeField(null=True, blank=True)
+    previous_last_done_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+
+    class Meta:
+        indexes = [models.Index(fields=['task', '-done_at'], name='haushalt_completion_task_idx')]
 
     def __str__(self) -> str:
         return f'{self.title} · {self.done_at:%Y-%m-%d}'
@@ -328,6 +414,14 @@ class FolderEntry(models.Model):
     # Sensibel wie die Vertragsnummer: nur in der Detailansicht (serializers.FolderEntrySerializer).
     serial_number = models.CharField(max_length=60, blank=True, default='')
     room = models.CharField(max_length=20, choices=Room.choices, blank=True, default='')
+    # Haushalt V2 (Stammdaten): Raum (nur Geräte) und Kategorie als Verweis. `room` und `category` bleiben als
+    # kompatible Spiegel (Finanzen liest `category` über core_hooks.contract_sources).
+    room_ref = models.ForeignKey(
+        'HouseholdRoom', on_delete=models.RESTRICT, null=True, blank=True, related_name='folder_entries'
+    )
+    category_ref = models.ForeignKey(
+        'HomeCategory', on_delete=models.RESTRICT, null=True, blank=True, related_name='folder_entries'
+    )
 
     def __str__(self) -> str:
         return f'{self.get_kind_display()}: {self.name}'
@@ -361,3 +455,137 @@ class FolderAttachment(models.Model):
 
     class Meta:
         ordering = ['id']
+
+
+# ---------------------------------------------------------------------------
+# Haushalt V2 – Stammdaten (docs/home/HOME_DATA_MODEL.md)
+# ---------------------------------------------------------------------------
+
+
+class _MasterData(models.Model):
+    """Gemeinsame Felder aller Stammdaten: gehören dem Haushalt (nicht einer Person), lassen sich archivieren statt
+    löschen, haben Zeitstempel. Archivierte Einträge bleiben an bestehenden Verweisen sichtbar, werden aber nicht mehr
+    neu zugeordnet (haushalt/stammdaten.py)."""
+
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name='+')
+    name = models.CharField(max_length=60)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def is_archived(self) -> bool:
+        return self.archived_at is not None
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class HouseholdRoom(_MasterData):
+    """Ein Raum des Haushalts (Küche, Bad, Hobbykeller …). Vorbelegt mit den früheren festen Räumen
+    (`legacy_key` = alter Schlüssel aus `Room`), danach frei umbenenn-, erweiter- und archivierbar."""
+
+    class Icon(models.TextChoices):
+        KITCHEN = 'utensils', 'Küche'
+        BATH = 'bath', 'Bad'
+        SOFA = 'sofa', 'Wohnen'
+        BED = 'bed', 'Schlafen'
+        BLOCKS = 'blocks', 'Kinder'
+        WASHER = 'washer', 'Wäsche'
+        DOOR = 'door', 'Flur'
+        DESK = 'desk', 'Arbeiten'
+        TREE = 'tree', 'Draußen'
+        HOUSE = 'household', 'Allgemein'
+
+    icon = models.CharField(max_length=12, choices=Icon.choices, default=Icon.HOUSE)
+    legacy_key = models.CharField(max_length=20, blank=True, default='')
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'household', name='haushalt_room_unique_name'),
+            models.UniqueConstraint(
+                fields=['household', 'legacy_key'], condition=~models.Q(legacy_key=''), name='haushalt_room_unique_legacy'
+            ),
+        ]
+        indexes = [models.Index(fields=['household', 'archived_at'], name='haushalt_room_active_idx')]
+
+
+class StorageLocation(_MasterData):
+    """Ein Lagerort (Vorratsschrank, Kühlschrank, Kellerregal …), optional in einem Raum. Vorbereitet für Vorräte
+    und Inventar (spätere Phase)."""
+
+    room = models.ForeignKey(HouseholdRoom, on_delete=models.RESTRICT, null=True, blank=True, related_name='storage_locations')
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        constraints = [models.UniqueConstraint(Lower('name'), 'household', name='haushalt_storage_unique_name')]
+        indexes = [models.Index(fields=['household', 'archived_at'], name='haushalt_storage_active_idx')]
+
+
+class HomeCategory(_MasterData):
+    """Kategorie für einen Zweck (`scope`): Verträge und Geräte heute, Vorräte und Inventar vorbereitet. Die
+    Ladenbereiche des Einkaufs (`Section`) und die Finanzkategorien sind bewusst getrennt."""
+
+    class Scope(models.TextChoices):
+        CONTRACT = 'vertrag', 'Verträge'
+        DEVICE = 'geraet', 'Geräte'
+        SUPPLY = 'vorrat', 'Vorräte'
+        INVENTORY = 'inventar', 'Inventar'
+        TASK = 'aufgabe', 'Aufgaben'  # Home Phase 04
+
+    scope = models.CharField(max_length=10, choices=Scope.choices)
+
+    class Meta:
+        ordering = ['scope', 'sort_order', 'id']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'household', 'scope', name='haushalt_category_unique_name')
+        ]
+        indexes = [models.Index(fields=['household', 'scope', 'archived_at'], name='haushalt_category_active_idx')]
+
+
+class HomeUnit(_MasterData):
+    """Eigene Mengeneinheit („Packung à 500 g“, „Kiste à 6“). Jede Einheit gehört zu einer Größe (`dimension`) und
+    entspricht `factor` Basiseinheiten (Stück, g, ml). Größe und Faktor sind nach dem Anlegen fest, damit gespeicherte
+    Mengen ihre Bedeutung behalten; die Standardeinheiten stehen im Code (haushalt/units.py)."""
+
+    class Dimension(models.TextChoices):
+        COUNT = 'COUNT', 'Anzahl'
+        MASS = 'MASS', 'Gewicht'
+        VOLUME = 'VOLUME', 'Volumen'
+
+    symbol = models.CharField(max_length=12)
+    dimension = models.CharField(max_length=6, choices=Dimension.choices)
+    factor = models.DecimalField(max_digits=12, decimal_places=3)
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'household', name='haushalt_unit_unique_name'),
+            models.UniqueConstraint(Lower('symbol'), 'household', name='haushalt_unit_unique_symbol'),
+            models.CheckConstraint(condition=models.Q(factor__gt=0), name='haushalt_unit_factor_positive'),
+        ]
+
+
+class HouseholdSettings(models.Model):
+    """Einstellungen des Bereichs Haushalt je Haushalt (eine Zeile, beim ersten Zugriff angelegt)."""
+
+    household = models.OneToOneField(Household, on_delete=models.CASCADE, related_name='haushalt_settings')
+    # Vorlauf der Kündigungserinnerung für NEUE Verträge (0/7/14/30 Tage; bestehende behalten ihren Wert).
+    default_reminder_lead_days = models.PositiveSmallIntegerField(default=14)
+    # Standard-Einkaufsliste; leer, archiviert oder gelöscht → die älteste aktive Liste (services.active_shopping_list).
+    default_shopping_list = models.ForeignKey(
+        ShoppingList, on_delete=models.SET_NULL, null=True, blank=True, related_name='haushalt_default_for'
+    )
+    # Die früheren festen Räume wurden einmal angelegt; danach entscheidet der Haushalt (auch über Löschen).
+    rooms_seeded = models.BooleanField(default=False)
+    # Home Phase 04: Standard-Kategorien für Aufgaben einmal angelegt (stammdaten.ensure_task_categories)
+    task_categories_seeded = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)

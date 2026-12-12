@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, DestroyRef, ElementRef, HostListener, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { BWIP_FORMATS, BoardingPass, passDate } from '../boarding-logic';
+import { BoardingPassMore } from './boarding-pass-more';
 
 interface WakeLockLike {
   release(): Promise<void>;
@@ -14,7 +15,7 @@ interface WakeLockLike {
  */
 @Component({
   selector: 'app-boarding-pass-view',
-  imports: [AppIcon],
+  imports: [AppIcon, BoardingPassMore],
   templateUrl: './boarding-pass-view.html',
   styleUrl: './boarding-pass-view.scss',
 })
@@ -22,8 +23,13 @@ export class BoardingPassView implements AfterViewInit {
   readonly pass = input.required<BoardingPass>();
   readonly tripTitle = input('');
   readonly canDelete = input(true);
+  /** Original öffnen und Flug zuordnen – nur mit Netz (auf /offline aus). */
+  readonly online = input(true);
   readonly closed = output<void>();
   readonly remove = output<BoardingPass>();
+  /** Flug bestätigen oder lösen (Eltern speichern). */
+  readonly assign = output<{ pass: BoardingPass; booking: number | null }>();
+
 
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('code');
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeBtn');
@@ -74,7 +80,7 @@ export class BoardingPassView implements AfterViewInit {
   }
 
   private async draw(canvas: HTMLCanvasElement, pass: BoardingPass): Promise<void> {
-    if (!pass.message) {
+    if (!pass.message || !pass.format) {
       this.codeError.set(true);
       return;
     }

@@ -154,7 +154,10 @@ Bestandsaufnahme des Codes (80 Backend-Testdateien, 78 Unit-Spezifikationen, 44 
 |---|---|---|---|---|
 | HH-01 | Aufgabe anlegen, zuweisen, erledigen, rückgängig | P0 | A/E | ✅ `test_aufgaben.py`, `haushalt-aufgaben.spec.ts` |
 | HH-02 | Wiederkehrend: täglich/wöchentlich/monatlich, nächster Termin nach Erledigen, überfällig erledigt | P0 | A | ✅ `test_routinen_geraete_listen.py` |
-| HH-03 | Räume: Aufgaben je Raum, Raum löschen mit Aufgaben | P1 | A | 🟡 |
+| HH-03 | Räume: Aufgaben je Raum, Raum löschen mit Aufgaben | P1 | A/E | ✅ `test_stammdaten.py` (409 mit Verwendung, Archivieren behält Verweise), `haushalt-stammdaten.spec.ts` |
+| HH-12 | Stammdaten (Räume, Lagerorte, Kategorien, Einheiten, Einstellungen): CRUD, fremde und verschachtelte IDs, Kind-Konto nur lesend, Mengen/Einheiten, Migration des Bestands | P0 | A/E | ✅ `test_stammdaten.py`, `test_permission_matrix.py`, `masterdata-logic.spec.ts`, `masterdata-page.spec.ts`, `haushalt-stammdaten.spec.ts` |
+| HH-13 | Navigation Home Phase 03: fünf Unterseiten, Verträge unter Übersicht, Vorräte ohne Aktion, alte Links leiten weiter, Tastatur, axe hell/dunkel | P0 | E | ✅ `household.spec.ts`, `haushalt-reiter.spec.ts`, `dark-mode-a11y.spec.ts` |
+| HH-14 | Aufgaben & Routinen Home Phase 04: Kalender/Erledigung, Monatsende, Schaltjahr, Sommerzeit, verpasste Termine, doppelt erledigen, Rückgängig, Überspringen, Verschieben, Pause, Archiv, Haushaltsgrenze, Erinnerung genau einmal an Zuständige, Bestand bleibt nach Neuladen/Anmelden | P0 | U/A/E | ✅ `test_aufgaben_routinen.py`, `recurrence-logic.spec.ts`, `household.spec.ts`, `haushalt-routinen-phase04.spec.ts`, `e2e-fullstack/haushalt-routinen.spec.ts` |
 | HH-04 | Einkaufsliste: hinzufügen, abhaken, Einkauf abschließen → Finanz-Ausgabe (genau eine) | P0 | A/E | ✅ `test_einkauf.py` |
 | HH-05 | Einkaufsmodus offline/schlechtes Netz im Laden (Handy) | P1 | M | ❌ |
 | HH-06 | Zwei Personen bearbeiten gleichzeitig dieselbe Liste | P1 | A/M | ❌ |

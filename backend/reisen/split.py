@@ -75,9 +75,11 @@ def balances(trip: Trip) -> dict:
         for user in expense.shared_with.all():
             people.setdefault(user.id, user)
         shares = [u.id for u in expense.shared_with.all()] or traveller_ids
-        paid[expense.paid_by_id] = paid.get(expense.paid_by_id, Decimal('0')) + expense.amount_trip
+        # Erstattung (07.12.2026): wer sie erhalten hat, hat entsprechend weniger bezahlt; die Anteile sinken genauso
+        sign = expense.sign
+        paid[expense.paid_by_id] = paid.get(expense.paid_by_id, Decimal('0')) + sign * expense.amount_trip
         for uid, part in split_equally(expense.amount_trip, shares).items():
-            share[uid] = share.get(uid, Decimal('0')) + part
+            share[uid] = share.get(uid, Decimal('0')) + sign * part
     balance = {uid: paid.get(uid, Decimal('0')) - share.get(uid, Decimal('0')) for uid in people}
     settled = []
     for s in TripSettlement.objects.filter(trip=trip).select_related('from_user', 'to_user'):

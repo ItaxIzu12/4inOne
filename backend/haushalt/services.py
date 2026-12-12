@@ -18,9 +18,10 @@ from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 
 from core.models import Household, HouseholdMembership
-from core.recurrence import add_months, next_after
+from core.recurrence import add_months
 from finanzen import public as finanzen
 from finanzen.public import Category
+from haushalt import recurrence
 from haushalt.models import (
     SECTION_ORDER,
     FolderEntry,
@@ -37,6 +38,7 @@ from haushalt.models import (
 # gibt es keine eigene Erfahrung — dann gilt dieser Durchschnittspreis pro
 # Artikel als Startwert für den Schätz-Vorschlag.
 DEFAULT_PRICE_PER_ITEM = Decimal('3.50')
+MAX_POSTPONE_DAYS = 365
 
 # Nur die letzten Einkäufe fließen in die Schätzung ein, damit sich z. B.
 # Preissteigerungen oder ein neuer Supermarkt schnell niederschlagen.
@@ -120,8 +122,16 @@ def is_child_account(membership: HouseholdMembership | None) -> bool:
 
 
 def active_shopping_list(household: Household) -> ShoppingList:
-    """Die Standardliste (die älteste nicht archivierte) — Ziel, wenn der Client
-    keine Liste nennt. Sind alle archiviert, entsteht eine neue."""
+    """Die Standardliste — Ziel, wenn der Client keine Liste nennt: die in den Haushalt-Einstellungen gewählte
+    (Haushalt V2), sonst oder wenn sie archiviert ist die älteste nicht archivierte. Sind alle archiviert, entsteht
+    eine neue."""
+    chosen = (
+        ShoppingList.objects.filter(haushalt_default_for__household=household, household=household, archived=False)
+        .order_by('id')
+        .first()
+    )
+    if chosen is not None:
+        return chosen
     shopping_list = ShoppingList.objects.filter(household=household, archived=False).order_by('id').first()
     if shopping_list is None:
         shopping_list = ShoppingList.objects.create(household=household, name='Wocheneinkauf')
@@ -336,45 +346,198 @@ def next_assignee(task: Task):
     return rotation[0]
 
 
+# ---------------------------------------------------------------------------
+# Aufgaben und Routinen (Home Phase 04, docs/home/HOME_TASKS_AND_ROUTINES.md, HOME_RECURRENCE_RULES.md)
+# ---------------------------------------------------------------------------
+
+
+class TaskStateError(Exception):
+    """Fachlich nicht möglich (z. B. pausiert, archiviert, schon erledigt); die View macht daraus 400/409."""
+
+    def __init__(self, message: str, conflict: bool = False):
+        super().__init__(message)
+        self.conflict = conflict
+
+
+def is_recurring(task: Task) -> bool:
+    return bool(task.recurrence_mode)
+
+
+def regular_after(task: Task, after: date) -> date:
+    """Kalender: erster regulärer Termin strikt nach `after` (ohne Treffer in zehn Jahren: ein Intervall weiter)."""
+    start = task.recurrence_start or task.series_date or task.due_date or after
+    found = recurrence.next_calendar(start, task.rrule, task.recurrence_days, task.recurrence_months, after)
+    return found or after + timedelta(days=1)
+
+
+def regular_on_or_after(task: Task, day: date) -> date:
+    start = task.recurrence_start or task.series_date or task.due_date or day
+    found = recurrence.first_on_or_after(start, task.rrule, task.recurrence_days, task.recurrence_months, day)
+    return found or day
+
+
 def next_due_date(task: Task, today: date | None = None) -> date:
-    """Nächster Termin einer wiederkehrenden Aufgabe: vom BISHERIGEN
-    Fälligkeitsdatum um das Intervall weiter (Di 06.10 → Di 13.10), damit der
-    Wochentag bzw. Monatstag erhalten bleibt. Liegt der Termin dann noch nicht
-    in der Zukunft (spät erledigt), wird im selben Rhythmus weitergerückt —
-    es entstehen keine Nachhol-Datensätze."""
+    """Nächster Termin nach dem Erledigen. Kalender: nach dem späteren von regulärem Termin und heute (verspätet
+    erledigt verschiebt die Serie nicht, verpasste Termine werden nicht nachgeholt). Erledigung: heute + Intervall."""
     today = today or timezone.localdate()
-    return next_after(task.due_date or today, task.recurrence_days, task.recurrence_months, today)
+    if task.recurrence_mode == Task.RecurrenceMode.COMPLETION:
+        return recurrence.after_completion(today, task.recurrence_days, task.recurrence_months)
+    regular = task.series_date or task.due_date or today
+    return regular_after(task, max(regular, today))
 
 
-@db_transaction.atomic
-@db_transaction.atomic
-def complete_task(task: Task, user, expected_due: date | None = None) -> Task:
-    """Aufgabe abhaken. Wiederkehrende Aufgaben rücken auf ihren nächsten
-    Termin (next_due_date) und wechseln ggf. die zuständige Person; einmalige
-    werden erledigt.
+def _locked(task: Task) -> Task:
+    return Task.objects.select_for_update().get(pk=task.pk)
 
-    Idempotent gegen Doppelklick und Netzwerk-Wiederholung: die Zeile wird gesperrt, und schickt der Client den
-    Termin mit, den er gerade abhakt (`expected_due`), zählt eine zweite Anfrage für denselben Termin nicht noch
-    einmal — sonst würde eine Serie einen Termin überspringen und das Protokoll doppelt zählen."""
-    task = Task.objects.select_for_update().get(pk=task.pk)
-    if task.is_done:
-        return task
-    if expected_due is not None and task.due_date != expected_due:
-        return task  # dieser Termin ist bereits erledigt (die Serie steht schon auf dem nächsten)
+
+def _check_actionable(task: Task) -> None:
+    if task.archived_at is not None:
+        raise TaskStateError('Diese Aufgabe ist archiviert. Bitte erst wiederherstellen.')
+    if task.is_paused:
+        raise TaskStateError('Diese Routine ist pausiert. Bitte erst fortsetzen.')
+
+
+def _advance(task: Task, kind: str, user, today: date) -> TaskCompletion:
+    """Gemeinsamer Schritt von Erledigen und Überspringen: Verlauf mit allem, was „Rückgängig“ braucht, dann den
+    nächsten Termin setzen. Die Zeile ist vom Aufrufer gesperrt."""
     now = timezone.now()
-    TaskCompletion.objects.create(
-        task=task, household=task.household, title=task.title, done_by=user, done_at=now, effort=task.effort
+    entry = TaskCompletion(
+        task=task, household=task.household, title=task.title, done_by=user, done_at=now, effort=task.effort,
+        kind=kind, occurrence_date=task.due_date, previous_due_date=task.due_date,
+        previous_series_date=task.series_date, previous_assigned_to=task.assigned_to,
+        previous_last_done_at=task.last_done_at, previous_last_done_by=task.last_done_by,
     )
-    task.last_done_at = now
-    task.last_done_by = user
-    if task.recurrence_days or task.recurrence_months:
-        task.due_date = next_due_date(task)
+    if kind == TaskCompletion.Kind.DONE:
+        task.last_done_at = now
+        task.last_done_by = user
+    if is_recurring(task):
+        if kind == TaskCompletion.Kind.SKIPPED:
+            task.due_date = skip_date(task, today)
+        else:
+            task.due_date = next_due_date(task, today)
+        if task.recurrence_mode == Task.RecurrenceMode.CALENDAR:
+            task.series_date = task.due_date
         if task.rotate:
             task.assigned_to = next_assignee(task)
     else:
         task.is_done = True
+    entry.resulting_due_date = task.due_date
+    entry.save()
+    task.save()
+    return entry
+
+
+def skip_date(task: Task, today: date) -> date:
+    """Überspringen: Kalender – der nächste reguläre Termin nach dem aktuellen, frühestens heute (kein Rückstau);
+    Erledigung – vom späteren von aktuellem Termin und heute ein Intervall weiter."""
+    if task.recurrence_mode == Task.RecurrenceMode.COMPLETION:
+        return recurrence.after_completion(max(task.due_date or today, today), task.recurrence_days, task.recurrence_months)
+    regular = task.series_date or task.due_date or today
+    return regular_after(task, max(regular, today - timedelta(days=1)))
+
+
+@db_transaction.atomic
+def complete_task(task: Task, user, expected_due: date | None = None, today: date | None = None) -> Task:
+    """Aufgabe abhaken. Idempotent gegen Doppelklick und Netzwerk-Wiederholung: die Zeile wird gesperrt, und schickt
+    der Client den Termin mit, den er gerade abhakt (`expected_due`), zählt eine zweite Anfrage für denselben Termin
+    nicht noch einmal (sie bekommt den aktuellen Stand zurück)."""
+    task = _locked(task)
+    if task.is_done:
+        return task
+    if expected_due is not None and task.due_date != expected_due:
+        return task  # dieser Termin ist bereits erledigt (die Serie steht schon auf dem nächsten)
+    _check_actionable(task)
+    _advance(task, TaskCompletion.Kind.DONE, user, today or timezone.localdate())
+    return task
+
+
+@db_transaction.atomic
+def skip_task(task: Task, user, expected_due: date | None = None, today: date | None = None) -> Task:
+    """Ein Vorkommen einer Routine auslassen – steht im Verlauf, zählt nicht in die Last. Idempotent wie Erledigen."""
+    task = _locked(task)
+    if not is_recurring(task):
+        raise TaskStateError('Überspringen geht nur bei wiederkehrenden Aufgaben.')
+    if expected_due is not None and task.due_date != expected_due:
+        return task
+    _check_actionable(task)
+    _advance(task, TaskCompletion.Kind.SKIPPED, user, today or timezone.localdate())
+    return task
+
+
+@db_transaction.atomic
+def postpone_task(task: Task, new_due: date, today: date | None = None) -> Task:
+    """Nur dieses Vorkommen auf einen anderen Tag legen. Kalender: der reguläre Termin (`series_date`) bleibt, der
+    Rhythmus also auch; liegt der neue Tag hinter dem nächsten regulären Termin, entfällt dieser."""
+    today = today or timezone.localdate()
+    task = _locked(task)
+    if task.is_done:
+        raise TaskStateError('Erledigte Aufgaben lassen sich nicht verschieben.')
+    _check_actionable(task)
+    if new_due < today:
+        raise TaskStateError('Verschieben geht nur auf heute oder später.')
+    if new_due > today + timedelta(days=MAX_POSTPONE_DAYS):
+        raise TaskStateError(f'Höchstens {MAX_POSTPONE_DAYS} Tage im Voraus.')
+    if task.recurrence_mode == Task.RecurrenceMode.CALENDAR and task.series_date is None:
+        task.series_date = task.due_date
+    task.due_date = new_due
+    task.save(update_fields=['due_date', 'series_date', 'updated_at'])
+    return task
+
+
+@db_transaction.atomic
+def undo_completion(task: Task, completion_id: int | None = None) -> Task:
+    """Den letzten Schritt (Erledigen oder Überspringen) zurücknehmen: Termin, regulären Termin, Zuständigkeit und
+    „zuletzt erledigt“ wie vorher; der Eintrag verschwindet aus dem Verlauf (die Last zählt nicht doppelt).
+    Nur der jüngste Eintrag, und nur solange die Aufgabe seitdem nicht anders geändert wurde – sonst 409. Eine
+    zweite Anfrage für denselben Eintrag findet ihn nicht mehr (409), nichts wird doppelt zurückgenommen."""
+    task = _locked(task)
+    last = task.completions.order_by('-done_at', '-id').first()
+    if last is None or (completion_id is not None and last.pk != completion_id):
+        raise TaskStateError('Das lässt sich nicht mehr rückgängig machen.', conflict=True)
+    if is_recurring(task) and last.resulting_due_date is None:
+        # Erledigung von vor Phase 04 – ohne gespeicherten Vorher-Stand nicht sicher zurückzunehmen
+        raise TaskStateError('Diese ältere Erledigung lässt sich nicht rückgängig machen.', conflict=True)
+    if last.resulting_due_date is not None and task.due_date != last.resulting_due_date:
+        raise TaskStateError('Die Aufgabe wurde seitdem geändert; Rückgängig ist nicht mehr möglich.', conflict=True)
+    if is_recurring(task) or last.resulting_due_date is not None or last.previous_due_date is not None:
+        task.due_date = last.previous_due_date
+        task.series_date = last.previous_series_date
+        task.assigned_to = last.previous_assigned_to
+    task.last_done_at = last.previous_last_done_at
+    task.last_done_by = last.previous_last_done_by
+    task.is_done = False
+    last.delete()
     task.save()
     return task
+
+
+def reopen_task(task: Task) -> Task:
+    """Erledigte einmalige Aufgabe wieder öffnen (älterer Endpunkt „wieder-oeffnen“) – derselbe Schritt wie Rückgängig.
+    Erledigungen von vor Phase 04 haben keine previous_*-Werte; dann bleiben Termin und Zuständigkeit, wie sie sind."""
+    with db_transaction.atomic():
+        locked = _locked(task)
+        last = locked.completions.order_by('-done_at', '-id').first()
+        if last is not None and last.previous_due_date is None and last.resulting_due_date is None:
+            last.delete()
+            locked.is_done = False
+            locked.last_done_at = None
+            locked.last_done_by = None
+            locked.save()
+            return locked
+    return undo_completion(task)
+
+
+def resume_date(task: Task, today: date | None = None) -> date:
+    """Fortsetzen nach einer Pause: Kalender – nächster regulärer Termin ab heute; Erledigung – heute. Die Pause holt
+    nichts nach."""
+    today = today or timezone.localdate()
+    if task.recurrence_mode == Task.RecurrenceMode.CALENDAR:
+        return regular_on_or_after(task, today)
+    return today
+
+
+def history(task: Task, limit: int = 50) -> list[TaskCompletion]:
+    return list(task.completions.select_related('done_by').order_by('-done_at', '-id')[:limit])
 
 
 def remove_member_assignments(household, user) -> None:
@@ -384,21 +547,6 @@ def remove_member_assignments(household, user) -> None:
     tasks = Task.objects.filter(household=household)
     tasks.filter(assigned_to=user).update(assigned_to=None)
     Task.rotation_members.through.objects.filter(task__household=household, user=user).delete()
-
-
-@db_transaction.atomic
-def reopen_task(task: Task) -> Task:
-    """Erledigte einmalige Aufgabe wieder öffnen. Die zugehörige Erledigung
-    wird aus dem Protokoll genommen, damit die Lastanzeige nicht doppelt
-    zählt."""
-    last = task.completions.order_by('-done_at', '-id').first()
-    if last is not None:
-        last.delete()
-    task.is_done = False
-    task.last_done_at = None
-    task.last_done_by = None
-    task.save()
-    return task
 
 
 def calendar_week(day: date) -> tuple[date, date]:
@@ -415,8 +563,8 @@ def week_stats(household, user) -> dict:
     monday, _ = calendar_week(timezone.localdate())
     start = timezone.make_aware(datetime.combine(monday, time.min))
     last_start = start - timedelta(days=7)
-    completions = TaskCompletion.objects.filter(household=household)
-    open_tasks = Task.objects.filter(household=household, is_done=False, is_paused=False)
+    completions = TaskCompletion.objects.filter(household=household, kind=TaskCompletion.Kind.DONE)
+    open_tasks = Task.objects.filter(household=household, is_done=False, is_paused=False, archived_at__isnull=True)
     return {
         'done_this_week': completions.filter(done_at__gte=start).count(),
         'done_last_week': completions.filter(done_at__gte=last_start, done_at__lt=start).count(),
@@ -472,7 +620,7 @@ def completion_days(task: Task) -> list[date]:
     completions = getattr(task, 'recent_completions', None)
     if completions is None:
         since = timezone.now() - timedelta(days=STREAK_LOOKBACK_DAYS)
-        completions = task.completions.filter(done_at__gte=since).only('done_at') if task.pk else []
+        completions = task.completions.filter(done_at__gte=since, kind=TaskCompletion.Kind.DONE).only('done_at') if task.pk else []
     return [timezone.localdate(c.done_at) for c in completions]
 
 
@@ -483,7 +631,7 @@ def routine_stats(household: Household) -> dict:
     Erledigungen als erwartet zählen nicht doppelt."""
     today = timezone.localdate()
     window_start = today - timedelta(days=ROUTINE_RATE_DAYS - 1)
-    routines = Task.objects.filter(household=household, is_done=False, is_paused=False).filter(
+    routines = Task.objects.filter(household=household, is_done=False, is_paused=False, archived_at__isnull=True).filter(
         Q(recurrence_days__isnull=False) | Q(recurrence_months__isnull=False)
     )
     done_total = expected_total = 0
@@ -494,7 +642,7 @@ def routine_stats(household: Household) -> dict:
             expected = 1
         else:
             expected = max(1, -(-length // task.recurrence_days))
-        done = task.completions.filter(done_at__date__gte=start).count()
+        done = task.completions.filter(done_at__date__gte=start, kind=TaskCompletion.Kind.DONE).count()
         done_total += min(done, expected)
         expected_total += expected
     return {
@@ -510,7 +658,7 @@ def month_load(household: Household) -> list[dict]:
     gerade das macht eine ungleiche Verteilung sichtbar."""
     start, end = finanzen.month_bounds()
     rows = (
-        TaskCompletion.objects.filter(household=household, done_at__date__gte=start, done_at__date__lt=end)
+        TaskCompletion.objects.filter(household=household, kind=TaskCompletion.Kind.DONE, done_at__date__gte=start, done_at__date__lt=end)
         .values('done_by_id')
         .annotate(points=Sum('effort'), count=Count('id'))
     )
@@ -546,6 +694,21 @@ def cancellation_deadline(entry: FolderEntry) -> date | None:
     if entry.notice_period_months:
         return add_months(entry.end_date + timedelta(days=1), -entry.notice_period_months) - timedelta(days=1)
     return entry.end_date - timedelta(days=entry.notice_period_days or 0)
+
+
+def term_outdated(entry: FolderEntry, today: date | None = None) -> bool:
+    """Laufender Vertrag mit automatischer Verlängerung, dessen eingetragenes Vertragsende vorbei ist: die
+    gespeicherte Laufzeit ist veraltet, die daraus berechnete Kündigungsfrist ebenfalls. Lumiknot rät die neue
+    Laufzeit nicht (wie connections.auto_links.contract_reminder_day, QA-04), sondern bittet darum, das neue
+    Laufzeitende einzutragen."""
+    today = today or timezone.localdate()
+    return (
+        entry.kind == FolderEntry.Kind.CONTRACT
+        and entry.auto_renewal
+        and entry.status == FolderEntry.Status.ACTIVE
+        and entry.end_date is not None
+        and entry.end_date < today
+    )
 
 
 def has_notice_period(entry: FolderEntry) -> bool:
@@ -635,6 +798,12 @@ def folder_deadlines(entry: FolderEntry, today: date | None = None) -> list[dict
     if entry.kind == FolderEntry.Kind.CONTRACT:
         if contract_status(entry, today) in (FolderEntry.Status.CANCELLED, FolderEntry.Status.ENDED):
             return deadlines
+        if term_outdated(entry, today):
+            # Statt einer längst vergangenen Frist: ab heute der Hinweis, das neue Laufzeitende einzutragen.
+            deadlines.append(
+                {'art': 'laufzeit', 'datum': today or timezone.localdate(), 'titel': f'Laufzeitende eintragen: {entry.name}'}
+            )
+            return deadlines
         day = cancellation_deadline(entry)
         if day is not None:
             label = 'Kündigen bis' if has_notice_period(entry) else 'Vertrag endet'
@@ -653,7 +822,7 @@ def folder_deadlines(entry: FolderEntry, today: date | None = None) -> list[dict
     return deadlines
 
 
-FOLDER_DEADLINE_KINDS = ('kuendigung', 'garantie', 'wartung')
+FOLDER_DEADLINE_KINDS = ('kuendigung', 'garantie', 'wartung', 'laufzeit')
 
 
 def upcoming_deadlines(household: Household, today: date | None = None, days: int = UPCOMING_DAYS) -> list[dict]:

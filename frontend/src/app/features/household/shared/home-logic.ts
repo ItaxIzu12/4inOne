@@ -2,20 +2,22 @@
 export type ZuhauseSection = 'geraete' | 'vertraege';
 
 import { IconName } from '../../../shared/ui/icons/app-icon';
-import { DeadlineDto, FolderEntryDto, MemberLoadDto, TaskDto, TaskRoom } from '../data/household-api.service';
-import { ROOMS, durationLabel } from './tasks-logic';
+import { DeadlineDto, FolderEntryDto, MemberLoadDto, TaskDto } from '../data/household-api.service';
+import { ROOMS, RoomInfo, durationLabel, room } from './tasks-logic';
 import { daysUntil, isoDate } from './household-logic';
 
 /**
  * „Dein Zuhause, Raum für Raum“ (Haushalt › Heute und Aufgaben): reine Rechnungen aus den echten Aufgaben —
- * nichts geschätzt. Räume kommen aus Task.room; ohne Raum oder „Alle Räume“ zählt eine Aufgabe zu keinem Raum.
+ * nichts geschätzt. Räume kommen aus den Stammdaten (room_id, Haushalt V2); ohne Raum oder „Alle Räume“ zählt eine
+ * Aufgabe zu keinem Raum.
  */
 
 /** Wie dringend ein Raum gerade ist — 3 überfällig · 2 heute fällig · 1 bald (≤ 3 Tage) · 0 nichts Dringendes. */
 export type RoomLevel = 0 | 1 | 2 | 3;
 
 export interface RoomState {
-  room: Exclude<TaskRoom, '' | 'alle'>;
+  /** RoomInfo.key — für den Filter im Aufgaben-Reiter. */
+  room: string;
   label: string;
   icon: IconName;
   /** Offene Aufgaben in diesem Raum (ohne pausierte). */
@@ -28,10 +30,14 @@ export interface RoomState {
 /** Räume mit offenen Aufgaben, dringendste zuerst (bei Gleichstand nach Name). */
 export function roomStates(tasks: readonly TaskDto[], today: Date = new Date()): RoomState[] {
   const result: RoomState[] = [];
-  for (const r of ROOMS) {
-    if (r.value === 'alle') continue;
-    const inRoom = tasks.filter((t) => t.room === r.value && !t.is_done && !t.is_paused);
-    if (!inRoom.length) continue;
+  const rooms = new Map<string, { info: RoomInfo; tasks: TaskDto[] }>();
+  for (const t of tasks) {
+    const info = room(t);
+    if (!info || info.key === 'alle' || t.is_done || t.is_paused) continue;
+    if (!rooms.has(info.key)) rooms.set(info.key, { info, tasks: [] });
+    rooms.get(info.key)!.tasks.push(t);
+  }
+  for (const { info: r, tasks: inRoom } of rooms.values()) {
     const days = inRoom.filter((t) => t.due_date).map((t) => daysUntil(t.due_date!, today));
     const overdue = days.filter((d) => d < 0).length;
     const dueToday = days.filter((d) => d === 0).length;
@@ -46,7 +52,7 @@ export function roomStates(tasks: readonly TaskDto[], today: Date = new Date()):
           : soon !== undefined
             ? `in ${soon} Tagen`
             : 'nichts fällig';
-    result.push({ room: r.value, label: r.label, icon: r.icon, open: inRoom.length, level, text });
+    result.push({ room: r.key, label: r.label, icon: r.icon, open: inRoom.length, level, text });
   }
   return result.sort((a, b) => b.level - a.level || a.label.localeCompare(b.label, 'de'));
 }
@@ -114,6 +120,7 @@ export interface TaskGroup {
 /** Gruppiert die (schon sortierte) Liste; leere Gruppen fallen weg, Reihenfolge fest. */
 export function groupTasks(tasks: readonly TaskDto[], by: 'tag' | 'raum' | 'person', today: Date = new Date()): TaskGroup[] {
   const groups = new Map<string, TaskGroup>();
+  const order = new Map<string, number>();
   const add = (key: string, label: string, task: TaskDto, icon?: IconName) => {
     if (!groups.has(key)) groups.set(key, { key, label, icon, tasks: [] });
     groups.get(key)!.tasks.push(task);
@@ -123,16 +130,19 @@ export function groupTasks(tasks: readonly TaskDto[], by: 'tag' | 'raum' | 'pers
       const key = dayGroupKey(t, today);
       add(key, DAY_LABEL[key], t);
     } else if (by === 'raum') {
-      const r = ROOMS.find((x) => x.value === t.room);
-      add(r ? r.value : 'ohne', r ? r.label : 'Ohne Raum', t, r?.icon);
+      const r = room(t);
+      add(r ? r.key : 'ohne', r ? r.label : 'Ohne Raum', t, r?.icon);
+      if (r) order.set(r.key, r.order);
     } else {
       add(t.assigned_to_name ? `p-${t.assigned_to ?? t.assigned_to_name}` : 'p-offen', t.assigned_to_name ?? 'Noch niemand zuständig', t);
     }
   }
-  const order: string[] =
-    by === 'tag' ? (['overdue', 'today', 'tomorrow', 'week', 'later', 'none'] as DayGroupKey[]) : by === 'raum' ? [...ROOMS.map((r) => r.value as string), 'ohne'] : [];
   const list = [...groups.values()];
-  if (order.length) return list.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  if (by === 'tag') {
+    const days: string[] = ['overdue', 'today', 'tomorrow', 'week', 'later', 'none'] satisfies DayGroupKey[];
+    return list.sort((a, b) => days.indexOf(a.key) - days.indexOf(b.key));
+  }
+  if (by === 'raum') return sortRoomGroups(list, order);
   // Personen alphabetisch, „Noch niemand zuständig“ zuletzt
   return list.sort((a, b) => (a.key === 'p-offen' ? 1 : b.key === 'p-offen' ? -1 : a.label.localeCompare(b.label, 'de')));
 }
@@ -149,7 +159,12 @@ export interface NextDeadline {
   label: string;
   days: number;
 }
-const DEADLINE_WORD: Record<DeadlineDto['art'], string> = { wartung: 'Wartung', garantie: 'Garantie endet', kuendigung: 'Kündigen bis' };
+const DEADLINE_WORD: Record<DeadlineDto['art'], string> = {
+  wartung: 'Wartung',
+  garantie: 'Garantie endet',
+  kuendigung: 'Kündigen bis',
+  laufzeit: 'Laufzeitende eintragen',
+};
 
 /** „Als Nächstes“: die nächsten Fristen (heute oder später) der laufenden Einträge, früheste zuerst. */
 export function nextDeadlines(entries: readonly FolderEntryDto[], limit = 4, today: Date = new Date()): NextDeadline[] {
@@ -164,17 +179,26 @@ export function nextDeadlines(entries: readonly FolderEntryDto[], limit = 4, tod
   return list.sort((a, b) => a.date.localeCompare(b.date) || a.entry.name.localeCompare(b.entry.name, 'de')).slice(0, limit);
 }
 
+/** Raumgruppen: vorbelegte Räume in bekannter Reihenfolge, eigene alphabetisch, „Alle Räume“, dann „Ohne Raum“ und
+ * „Außer Betrieb“. */
+function sortRoomGroups<T extends { key: string; label: string }>(list: T[], order: ReadonlyMap<string, number>): T[] {
+  const rank = (g: T) => (g.key === 'retired' ? 1e6 + 1 : g.key === 'ohne' ? 1e6 : (order.get(g.key) ?? ROOMS.length));
+  return list.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, 'de'));
+}
+
 /** Geräte nach Raum gruppiert (Reihenfolge wie ROOMS, dann „Ohne Raum“); außer Betrieb gesetzte stehen wie bisher
  * am Ende — in einer eigenen Gruppe „Außer Betrieb“. Nur sinnvoll ab zwei Gruppen. */
 export function devicesByRoom(devices: readonly FolderEntryDto[]): { key: string; label: string; icon?: IconName; items: FolderEntryDto[] }[] {
   const groups = new Map<string, { key: string; label: string; icon?: IconName; items: FolderEntryDto[] }>();
+  const order = new Map<string, number>();
   for (const d of devices) {
-    const r = d.status === 'RETIRED' ? undefined : ROOMS.find((x) => x.value === d.room && x.value !== 'alle');
-    const key = d.status === 'RETIRED' ? 'retired' : r ? r.value : 'ohne';
+    const info = d.status === 'RETIRED' ? null : room(d);
+    const r = info && info.key !== 'alle' ? info : undefined;
+    if (r) order.set(r.key, r.order);
+    const key = d.status === 'RETIRED' ? 'retired' : r ? r.key : 'ohne';
     const label = d.status === 'RETIRED' ? 'Außer Betrieb' : r ? r.label : 'Ohne Raum';
     if (!groups.has(key)) groups.set(key, { key, label, icon: r?.icon, items: [] });
     groups.get(key)!.items.push(d);
   }
-  const order = [...ROOMS.map((r) => r.value as string), 'ohne', 'retired'];
-  return [...groups.values()].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  return sortRoomGroups([...groups.values()], order);
 }

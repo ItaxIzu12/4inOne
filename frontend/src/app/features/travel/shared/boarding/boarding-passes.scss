@@ -150,3 +150,25 @@
   background: var(--travel-fill-hover);
 }
 
+
+// Original-Import (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): Stand in Worten, frühere Versionen eingeklappt
+.bp__status {
+  color: var(--text-secondary);
+  &.is-open {
+    color: var(--warning);
+  }
+}
+.bp__old {
+  margin: 0 0 12px;
+  summary {
+    min-height: 44px;
+    padding: 10px 0;
+    color: var(--text-link, var(--travel-accent));
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+.bp__item--old {
+  opacity: 0.8;
+}

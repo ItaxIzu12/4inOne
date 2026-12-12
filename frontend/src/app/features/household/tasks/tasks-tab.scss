@@ -53,36 +53,6 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
-.search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--surface-sunken);
-}
-.search > app-icon {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  color: var(--text-muted);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-body);
-}
-.search input:focus-visible {
-  outline: none;
-}
-.search:focus-within {
-  border-bottom-color: var(--text-link);
-}
-
 .tasks {
   margin: 0;
   padding: 0;
@@ -90,6 +60,7 @@
 }
 .task {
   display: flex;
+  flex-wrap: wrap; // Home Phase 04: „Verschieben“ und „Verlauf“ klappen unter der Zeile auf
   align-items: center;
   gap: 4px;
   min-height: 60px;
@@ -174,9 +145,10 @@
   gap: 6px 12px;
   border-bottom: 1px solid var(--surface-sunken);
 }
+// Suche: globales app-search-field (Home Phase 03), hier nur die Breite in der Werkzeugzeile
 .list__tools .search {
   flex: 1 1 260px;
-  border-bottom: 0;
+  margin: 4px 0;
 }
 .group-by {
   display: inline-flex;
@@ -288,5 +260,58 @@
   }
   .group-by button {
     flex: 1;
+  }
+}
+
+// Home Phase 04: Filter (Raum, Kategorie, Sortierung), Zeilenaktionen, Verschieben, Verlauf, Archiv
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 8px 0;
+}
+.filters__item {
+  flex: 1 1 160px;
+  max-width: 220px;
+}
+.task__extra {
+  flex: 1 0 100%;
+  margin: 0 8px 12px 48px;
+  font-size: var(--fs-secondary);
+}
+.postpone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.postpone__label {
+  color: var(--text-secondary);
+}
+.history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history li,
+.history p {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--text-secondary);
+}
+.history li.is-skipped {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.task.is-archived .task__title {
+  color: var(--text-secondary);
+}
+@media (max-width: 480px) {
+  .filters__item {
+    max-width: none;
+  }
+  .task__extra {
+    margin-left: 8px;
   }
 }

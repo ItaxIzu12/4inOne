@@ -1,8 +1,5 @@
 @if (loadError()) {
-  <div class="load-error">
-    <p [appErrorNotice]="'Die Einkaufslisten konnten nicht geladen werden.'">Die Einkaufslisten konnten nicht geladen werden.</p>
-    <button type="button" class="btn-primary" (click)="load()">Erneut versuchen</button>
-  </div>
+  <app-state-block kind="error" [title]="'Die Einkaufslisten konnten nicht geladen werden.'" (action)="load()" />
 } @else if (data(); as d) {
   @if (offlineSince(); as since) {
     <!-- Offline: letzter Stand vom Gerät; Abhaken wird gemerkt und beim nächsten Netz übertragen -->
@@ -290,7 +287,7 @@
     </aside>
   </div>
 } @else {
-  <p class="muted" aria-live="polite">Einkaufslisten werden geladen …</p>
+  <app-state-block kind="loading" shape="list" [rows]="6" title="Einkaufslisten werden geladen …" />
 }
 
 <app-modal-form

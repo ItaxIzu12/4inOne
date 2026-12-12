@@ -1,0 +1,175 @@
+// „Räume & Einstellungen“ (Haushalt V2): nur globale Tokens und die Haushalt-Bausteine aus household-common.scss.
+.md-main {
+  // Gleicher Rahmen wie die Haushalt-Seite (household.scss .hh-main), schmaler: eine Spalte.
+  --text-muted: var(--text-secondary);
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 34px var(--content-padding-x) var(--space-8);
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.page-head__text {
+  min-width: 0;
+}
+.page-head h1 {
+  margin: 0;
+}
+.page-subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+}
+.md-back {
+  color: var(--text-secondary);
+}
+.md-sections {
+  max-width: 100%;
+}
+.md-card {
+  display: grid;
+  gap: var(--space-4);
+}
+.md-card .card-head {
+  margin-bottom: 0;
+}
+.md-rule {
+  margin-top: calc(-1 * var(--space-2));
+}
+.md-sub {
+  margin: var(--space-2) 0 0;
+}
+.md-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+}
+.md-toggle input {
+  width: 18px;
+  height: 18px;
+}
+.md-list {
+  border-top: 1px solid var(--border);
+}
+.md-row {
+  border-bottom: 1px solid var(--border);
+}
+.md-row.is-archived .md-row__text b {
+  color: var(--text-muted);
+}
+.md-row__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--area-fill, var(--canvas));
+  color: var(--area-text, var(--text-secondary));
+}
+.md-row__icon app-icon {
+  width: 18px;
+  height: 18px;
+}
+.md-row__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  padding: var(--space-2) 0;
+}
+.md-row__text b {
+  overflow-wrap: anywhere;
+  font-weight: var(--fw-semibold);
+}
+.md-row__text small {
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+}
+.md-row__actions {
+  display: flex;
+  flex-shrink: 0;
+}
+.md-danger:hover {
+  color: var(--danger);
+}
+.md-badge {
+  justify-self: start;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-pressed);
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.md-rename {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+.md-rename input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.md-add {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.md-add__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+.md-add .btn-primary {
+  justify-self: start;
+}
+.md-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+.md-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-chips li {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-secondary);
+}
+@media (max-width: 959px) {
+  .md-main {
+    padding: 16px 24px 120px;
+  }
+  .page-head h1 {
+    font-size: var(--fs-metric);
+  }
+}
+@media (max-width: 600px) {
+  .md-main {
+    padding-inline: 16px;
+  }
+  .md-card {
+    padding: var(--space-4);
+  }
+  .md-row__icon {
+    display: none;
+  }
+}

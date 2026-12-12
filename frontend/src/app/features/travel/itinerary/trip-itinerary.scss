@@ -172,7 +172,7 @@
   .event__text {
     grid-area: text;
   }
-  .icon-btn {
+  .event__actions {
     grid-area: edit;
   }
 }
@@ -189,3 +189,37 @@
   font-weight: 600;
 }
 
+
+// Planung (05.12.2026): ohne Uhrzeit, Reihenfolge, Überschneidung als Hinweis
+.event__time--loose {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.event__actions {
+  display: flex;
+  align-items: center;
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.icon-btn:disabled:hover {
+  background: none;
+}
+.event__clash {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.event__clash app-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: var(--warning);
+}

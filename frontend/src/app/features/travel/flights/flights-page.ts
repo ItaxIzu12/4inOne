@@ -14,6 +14,7 @@ import { TravelPageHeader } from '../shared/travel-page-header';
 import { BookingEditor, BookingEditorRequest } from '../shared/booking-editor/booking-editor';
 import { bookingSpan, bookingTitle } from '../shared/booking-logic';
 import { shortRange } from '../shared/travel-logic';
+import { FLIGHT_LEG, archiveStats, durationLabel, flightJourneys, journeyTitle } from '../shared/flight-logic';
 
 /**
  * Reisen › Flüge & Bordkarten (Reisen V2 Stufe 3, Spezifikation § 4.4; Figma 9:329): kommende Flüge aller Reisen als
@@ -56,7 +57,15 @@ export class FlightsPage {
     return [...groups].map(([year, items]) => ({ year, items }));
   });
 
+  /** Kommende Flüge als Verbindungen (Anschlüsse aus den Segmenten abgeleitet, TRAVEL_FLIGHT_SYSTEM.md § 3). */
+  readonly journeys = computed(() => flightJourneys(this.flights()));
+  readonly stats = computed(() => archiveStats(this.archive() ?? []));
+  readonly checkinError = signal('');
+
   protected readonly title = bookingTitle;
+  protected readonly journeyTitle = journeyTitle;
+  protected readonly duration = durationLabel;
+  protected readonly legs = FLIGHT_LEG;
   protected readonly span = bookingSpan;
 
   constructor() {
@@ -118,6 +127,26 @@ export class FlightsPage {
   saved(): void {
     this.bookingRequest.set(null);
     this.refresh();
+  }
+
+  /** „Als eingecheckt markieren“ / zurücknehmen – den Zeitpunkt setzt das Backend. */
+  setCheckedIn(f: TripBooking, done: boolean): void {
+    this.checkinError.set('');
+    this.api
+      .saveBooking({ checked_in: done }, f.id)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (saved) => this.flights.update((rows) => rows.map((r) => (r.id === saved.id ? { ...r, ...saved, boarding_passes: r.boarding_passes, trip_title: r.trip_title } : r))),
+        error: () => this.checkinError.set('Der Check-in-Status konnte nicht gespeichert werden.'),
+      });
+  }
+
+  /** Flug einer Bordkarte bestätigen oder lösen (Original-Import, docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md). */
+  assignPass(event: { pass: BoardingPass; booking: number | null }): void {
+    this.api
+      .assignBoardingPass(event.pass.id, event.booking)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({ next: () => this.refresh(), error: () => undefined });
   }
 
   removePass(pass: BoardingPass): void {

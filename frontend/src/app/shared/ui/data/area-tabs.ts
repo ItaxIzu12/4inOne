@@ -1,18 +1,20 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, output } from '@angular/core';
 import { AppIcon, IconName } from '../icons/app-icon';
 
 export interface AreaTab<K extends string = string> {
   readonly key: K;
   readonly label: string;
   readonly icon?: IconName;
+  /** Kürzere Beschriftung am Handy (bis 760 px), z. B. „Verträge“ statt „Verträge & Abos“. */
+  readonly short?: string;
 }
 
 /**
  * Lokale Navigation eines Bereichs (Reiter Übersicht · Transaktionen · …) nach DESIGN.md › Reiter: 46 px, 16 px/400,
  * aktiv 600 mit Unterstrich in Bereichsfarbe (`--area-accent`), inaktiv `--text-secondary`; Handy 44 px, 13 px, nur
  * Text, wischbar. Als `tablist` mit ← → Pos1 Ende; die Seite hält Auswahl und `tabpanel`.
- * Die vier Bereiche tragen heute je eine eigene Kopie dieser Stile (z. B. `features/finance/shared/finance-blocks.scss`);
- * ihre Umstellung auf diesen Baustein ist ein eigener, freizugebender Schritt.
+ * Seit 09.12.2026 nutzen alle vier Bereiche diesen Baustein (freigegeben; vorher je eine eigene Kopie der Stile).
+ * Am Handy wischbar; der gewählte Reiter rückt innerhalb der Leiste ins Bild (die Seite scrollt dabei nicht).
  */
 @Component({
   selector: 'app-area-tabs',
@@ -27,16 +29,18 @@ export interface AreaTab<K extends string = string> {
           [attr.aria-selected]="selected() === t.key" [attr.tabindex]="selected() === t.key ? 0 : -1" (click)="select.emit(t.key)">
           @if (t.icon) {
             <app-icon [name]="t.icon" aria-hidden="true" />
-          }{{ t.label }}
+          }@if (t.short) {<span class="area-tabs__full">{{ t.label }}</span><span class="area-tabs__short">{{ t.short }}</span>} @else {{{ t.label }}}
         </button>
       }
     </div>
   `,
   styles: `
     :host { display: block; min-width: 0; }
-    .area-tabs__list { display: flex; gap: 6px; border-bottom: var(--border-width) solid var(--border-subtle); overflow-x: auto; scrollbar-width: none; }
+    /* Trennlinie als innerer Schatten: ein Rahmen plus margin-bottom: -1px am Reiter wurde von overflow-x unten um 1 px
+       abgeschnitten (Unterstreichung 1,5 statt 2,5 px, Planner Phase 10). */
+    .area-tabs__list { position: relative; display: flex; gap: 6px; box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--border-subtle); overflow-x: auto; scrollbar-width: none; }
     button {
-      display: inline-flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; min-height: 46px; margin-bottom: -1px;
+      display: inline-flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; min-height: 46px;
       padding: 0 14px; border: 0; border-bottom: 2.5px solid transparent; background: none; color: var(--text-secondary);
       font: inherit; font-size: var(--fs-body); font-weight: var(--fw-regular); white-space: nowrap; cursor: pointer;
       transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
@@ -46,7 +50,18 @@ export interface AreaTab<K extends string = string> {
     button:focus-visible { outline: var(--focus-ring); outline-offset: -3px; border-radius: var(--radius-sm); }
     button app-icon { width: 18px; height: 18px; color: var(--area-accent, currentColor); }
     @media (max-width: 1024px) { button app-icon { display: none; } }
-    @media (max-width: 760px) { button { min-height: var(--control-height); padding: 0 10px; font-size: var(--fs-meta); } }
+    .area-tabs__list::-webkit-scrollbar { display: none; }
+    .area-tabs__short { display: none; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+    @media (max-width: 760px) {
+      .area-tabs__list { gap: 0; }
+      /* Füllen die Breite, wo sie passen (fünf Finanz-Reiter bei 390 px ohne Wischen); sonst wischbar */
+      button { flex: 1 0 auto; justify-content: center; min-height: var(--control-height); padding: 0 8px; font-size: var(--fs-meta); }
+      .area-tabs__full { display: none; }
+      .area-tabs__short { display: inline; }
+    }
+    @media (max-width: 420px) { button { padding: 0 2px; } }
+    @media (max-width: 360px) { button { font-size: 12px; } }
   `,
 })
 export class AreaTabs<K extends string = string> {
@@ -57,6 +72,24 @@ export class AreaTabs<K extends string = string> {
   readonly idPrefix = input.required<string>();
   readonly panelId = input.required<string>();
   readonly select = output<K>();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // Gewählten Reiter in der wischbaren Leiste sichtbar halten (nur waagerecht, kein scrollIntoView der Seite).
+    effect(() => {
+      const key = this.selected();
+      setTimeout(() => this.reveal(key));
+    });
+  }
+
+  private reveal(key: K): void {
+    const list = this.host.nativeElement.querySelector<HTMLElement>('.area-tabs__list');
+    const tab = list?.querySelector<HTMLElement>(`#${CSS.escape(this.idPrefix() + key)}`);
+    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+    const left = tab.offsetLeft; // Leiste ist position: relative → offsetParent
+    if (left < list.scrollLeft) list.scrollLeft = left - 8;
+    else if (left + tab.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = left + tab.offsetWidth - list.clientWidth + 8;
+  }
 
   onKeydown(event: KeyboardEvent) {
     const keys = this.tabs().map((t) => t.key);

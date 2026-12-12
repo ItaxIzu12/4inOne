@@ -1,20 +1,22 @@
 import { test, expect, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-// Haushalt V1: Heute · Aufgaben · Einkaufen · Zuhause (Geräte | Verträge). Läuft gegen die Demo (keine Backend-Aufrufe),
-// nur der leere Zustand nutzt eine angemeldete Sitzung mit nachgebildeter API.
+// Haushalt (Home Phase 03): Übersicht (mit Verträgen) · Aufgaben & Routinen · Einkaufslisten · Vorräte · Inventar.
+// Läuft gegen die Demo (keine Backend-Aufrufe), nur der leere Zustand nutzt eine angemeldete Sitzung mit
+// nachgebildeter API. Alte V1-Links (heute, zuhause) leiten weiter – geprüft unten.
 
 const VIEWS = [
-  { query: 'tab=heute', component: 'app-uebersicht-tab', ready: 'Heute fällig' },
+  { query: '', component: 'app-uebersicht-tab', ready: 'Heute fällig' },
   { query: 'tab=aufgaben&ansicht=wiederkehrend', component: 'app-routinen-tab', ready: 'Tägliche Routinen' },
   { query: 'tab=einkaufen', component: 'app-einkauf-tab', ready: 'Wocheneinkauf' },
-  { query: 'tab=zuhause&bereich=geraete', component: 'app-ordner-tab', ready: 'Meine Geräte' },
-  { query: 'tab=zuhause&bereich=vertraege', component: 'app-ordner-tab', ready: 'Meine Verträge' },
+  { query: 'tab=vorraete', component: 'app-vorraete-tab', ready: 'In Vorbereitung' },
+  { query: 'tab=inventar', component: 'app-ordner-tab', ready: 'Meine Geräte' },
+  { query: 'bereich=vertraege', component: 'app-ordner-tab', ready: 'Meine Verträge' },
 ];
 
 for (const width of [360, 390, 430, 820, 1280, 1440]) {
   for (const view of VIEWS) {
-    test(`${view.query} is accessible and fits at ${width}px`, async ({ page }) => {
+    test(`${view.query || 'uebersicht'} is accessible and fits at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.route('http://localhost:8000/api/**', (route) => route.abort());
       await page.goto(`/demo/haushalt?${view.query}`);
@@ -26,38 +28,90 @@ for (const width of [360, 390, 430, 820, 1280, 1440]) {
   }
 }
 
-test('exactly four tabs; old links land on the new ones', async ({ page }) => {
+test('exactly five subpages; old links land on the new ones', async ({ page }) => {
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
   await page.goto('/demo/haushalt');
-  await expect(page.getByRole('tablist', { name: 'Bereiche im Haushalt' }).getByRole('tab')).toHaveText([
-    'Heute', 'Aufgaben', 'Einkaufen', 'Zuhause',
-  ]);
-  for (const [old, tab, check] of [
-    ['uebersicht', 'heute', 'Heute fällig'],
-    ['routinen', 'aufgaben', 'Tägliche Routinen'],
-    ['einkauf', 'einkaufen', 'Wocheneinkauf'],
-    ['ordner', 'zuhause', 'Meine Verträge'],
-  ]) {
-    await page.goto(`/demo/haushalt?tab=${old}`);
+  const tablist = page.getByRole('tablist', { name: 'Bereiche im Haushalt' });
+  await expect(tablist.getByRole('tab')).toHaveCount(5);
+  for (const name of ['Übersicht', 'Aufgaben & Routinen', 'Einkaufslisten', 'Vorräte', 'Inventar']) {
+    await expect(tablist.getByRole('tab', { name, exact: true })).toBeVisible();
+  }
+  for (const [old, tab, check, url] of [
+    ['tab=heute', 'uebersicht', 'Heute fällig', null],
+    ['tab=uebersicht', 'uebersicht', 'Heute fällig', /haushalt/],
+    ['tab=routinen', 'aufgaben', 'Tägliche Routinen', /tab=aufgaben/],
+    ['tab=einkauf', 'einkaufen', 'Wocheneinkauf', /tab=einkaufen/],
+    ['tab=ordner', 'uebersicht', 'Meine Verträge', /bereich=vertraege/],
+    ['tab=zuhause', 'inventar', 'Meine Geräte', /tab=inventar/],
+    ['tab=zuhause&bereich=geraete', 'inventar', 'Meine Geräte', /tab=inventar/],
+    ['tab=zuhause&bereich=vertraege', 'uebersicht', 'Meine Verträge', /bereich=vertraege/],
+  ] as const) {
+    await page.goto(`/demo/haushalt?${old}`);
     await expect(page.locator(`#hh-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText(check).first()).toBeVisible();
-    // „Heute“ ist der Standard und braucht keinen Parameter
-    if (tab !== 'heute') await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
+    // Die Übersicht ist der Standard und braucht keinen Parameter
+    if (url) await expect(page).toHaveURL(url);
     else await expect(page).not.toHaveURL(/tab=/);
+    await expect(page).not.toHaveURL(/tab=(heute|zuhause|ordner|routinen|einkauf)(&|$)/);
   }
 });
 
-test('Heute: due tasks, upcoming deadlines (30 days) and the shopping summary', async ({ page }) => {
+test('Übersicht › Verträge: card opens the contracts, back returns, no switch Geräte | Verträge', async ({ page }) => {
+  await page.route('http://localhost:8000/api/**', (route) => route.abort());
+  await page.goto('/demo/haushalt');
+  await page.locator('.today__contracts').getByRole('button', { name: 'Verträge öffnen' }).click();
+  await expect(page).toHaveURL(/bereich=vertraege/);
+  await expect(page.locator('#hh-tab-uebersicht')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.page-head__action')).toHaveText('Vertrag hinzufügen');
+  await expect(page.locator('.section-switch')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Übersicht', exact: true }).click();
+  await expect(page).not.toHaveURL(/bereich=/);
+  await expect(page.locator('app-uebersicht-tab')).toBeVisible();
+  // Inventar: Geräte, eigener Hauptknopf, kein Umschalter
+  await page.locator('#hh-tab-inventar').click();
+  await expect(page.locator('.page-head__action')).toHaveText('Gerät hinzufügen');
+  await expect(page.locator('.section-switch')).toHaveCount(0);
+});
+
+test('Vorräte is marked as in preparation and offers nothing that looks available', async ({ page }) => {
+  await page.route('http://localhost:8000/api/**', (route) => route.abort());
+  await page.goto('/demo/haushalt?tab=vorraete');
+  const panel = page.locator('app-vorraete-tab');
+  await expect(panel).toContainText('In Vorbereitung');
+  await expect(panel.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('.page-head__action')).toHaveCount(0);
+});
+
+test('subpages work with the keyboard: arrows move, focus follows, URL keeps the deep link', async ({ page }) => {
+  await page.route('http://localhost:8000/api/**', (route) => route.abort());
+  await page.goto('/demo/haushalt');
+  await page.locator('#hh-tab-uebersicht').focus();
+  for (const tab of ['aufgaben', 'einkaufen', 'vorraete', 'inventar']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator(`#hh-tab-${tab}`)).toBeFocused();
+    await expect(page.locator(`#hh-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
+  }
+  await page.keyboard.press('Home');
+  await expect(page.locator('#hh-tab-uebersicht')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('#hh-tab-uebersicht')).toHaveAttribute('aria-selected', 'true');
+  await page.goto('/demo/haushalt?tab=inventar');
+  await page.reload();
+  await expect(page.locator('#hh-tab-inventar')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Übersicht: due tasks, upcoming deadlines (30 days) and the shopping summary', async ({ page }) => {
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
   await page.goto('/demo/haushalt');
   await expect(page.locator('.page-head__action')).toHaveCount(0);
   await expect(page.locator('app-uebersicht-tab .task')).toHaveCount(3);
   await expect(page.locator('.soon__text b').first()).toHaveText('Geschirrspüler');
   await page.locator('.soon', { hasText: 'Strom' }).click();
-  await expect(page.locator('#hh-tab-zuhause')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.section-switch').getByRole('button', { name: 'Verträge' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#hh-tab-uebersicht')).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/bereich=vertraege/);
 
-  await page.locator('#hh-tab-heute').click();
+  await page.locator('#hh-tab-uebersicht').click();
   await page.getByRole('button', { name: 'Einkauf öffnen' }).click();
   await expect(page.locator('#hh-tab-einkaufen')).toHaveAttribute('aria-selected', 'true');
 });
@@ -112,7 +166,7 @@ test('shopping lists: switch, add an item, create a list, archive and restore', 
 test('contracts: detail with notice days and contract number, mobile as a sheet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
-  await page.goto('/demo/haushalt?tab=zuhause&bereich=vertraege');
+  await page.goto('/demo/haushalt?bereich=vertraege');
   await expect(page.locator('app-ordner-tab .rows')).not.toContainText('4711-0815');
   await page.locator('.row__main', { hasText: 'Strom' }).click();
   await expect(page.locator('#zuhause-detail-heading')).toHaveText('Strom');
@@ -124,7 +178,7 @@ test('contracts: detail with notice days and contract number, mobile as a sheet'
 
 test('contracts: the end may not lie before the start', async ({ page }) => {
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
-  await page.goto('/demo/haushalt?tab=zuhause&bereich=vertraege');
+  await page.goto('/demo/haushalt?bereich=vertraege');
   await page.locator('.page-head__action').click();
   await page.locator('#folder-name').fill('Fitnessstudio');
   await page.locator('#folder-cost').fill('0');
@@ -138,7 +192,7 @@ test('contracts: the end may not lie before the start', async ({ page }) => {
 test('devices: retire a device and delete it after confirming', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
-  await page.goto('/demo/haushalt?tab=zuhause');
+  await page.goto('/demo/haushalt?tab=inventar');
   await expect(page.locator('.page-head__action')).toHaveText('Gerät hinzufügen');
   await page.locator('.row__main', { hasText: 'Backofen' }).click();
   await page.getByRole('button', { name: 'Außer Betrieb setzen' }).click();
@@ -184,7 +238,8 @@ test('an empty household shows “Dein Zuhause im Blick” with ways to start', 
   ]);
   expect((await new AxeBuilder({ page }).include('app-uebersicht-tab').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Vertrag hinzufügen' }).click();
-  await expect(page.locator('#hh-tab-zuhause')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#hh-tab-uebersicht')).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/bereich=vertraege/);
   await expect(page.getByRole('heading', { name: 'Neuer Vertrag' })).toBeVisible();
 });
 
@@ -270,7 +325,7 @@ for (const width of [390, 1440]) {
   test(`Zuhause: next deadlines, filter chips and devices by room at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route('http://localhost:8000/api/**', (route) => route.abort());
-    await page.goto('/demo/haushalt?tab=zuhause&bereich=geraete');
+    await page.goto('/demo/haushalt?tab=inventar');
     const next = page.locator('.next__item');
     await expect(next.first()).toBeVisible();
     expect(await next.count()).toBeLessThanOrEqual(4);
@@ -290,7 +345,7 @@ for (const width of [390, 1440]) {
     expect((await new AxeBuilder({ page }).include('app-ordner-tab').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
 
     // Verträge: Kündigungsfristen in der Zeitleiste, lange Namen gekürzt statt übergelaufen
-    await page.goto('/demo/haushalt?tab=zuhause&bereich=vertraege');
+    await page.goto('/demo/haushalt?bereich=vertraege');
     await expect(page.locator('.next__item').first()).toContainText(/Kündigen bis/);
     const overflow = await page.locator('.next__item').evaluateAll((items) => items.some((i) => i.scrollWidth > i.clientWidth + 1));
     expect(overflow).toBe(false);

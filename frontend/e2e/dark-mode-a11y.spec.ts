@@ -16,7 +16,8 @@ const PAGES = [
   '/demo/haushalt',
   '/demo/haushalt?tab=aufgaben',
   '/demo/haushalt?tab=einkaufen',
-  '/demo/haushalt?tab=zuhause',
+  '/demo/haushalt?tab=inventar',
+  '/demo/haushalt?tab=vorraete',
   '/demo/organisation',
   '/demo/organisation?tab=calendar',
   '/demo/organisation?tab=tasks',
@@ -34,7 +35,7 @@ const PAGES = [
 const DIALOGS: { path: string; open: (page: Page) => Promise<void>; name: string }[] = [
   { name: 'Transaktion', path: '/demo/finanzen?tab=transactions', open: (p) => p.getByRole('button', { name: /^Transaktion( erfassen)?$/ }).first().click() },
   { name: 'Aufgabe', path: '/demo/haushalt?tab=aufgaben', open: (p) => p.getByRole('button', { name: 'Aufgabe hinzufügen' }).first().click() },
-  { name: 'Vertrag', path: '/demo/haushalt?tab=zuhause&bereich=vertraege', open: (p) => p.getByRole('button', { name: 'Vertrag hinzufügen' }).first().click() },
+  { name: 'Vertrag', path: '/demo/haushalt?bereich=vertraege', open: (p) => p.getByRole('button', { name: 'Vertrag hinzufügen' }).first().click() },
   { name: 'Kalender abonnieren', path: '/demo/organisation?tab=calendar', open: (p) => p.getByRole('button', { name: 'Kalender abonnieren' }).click() },
   { name: 'Reise bearbeiten', path: '/demo/reisen?trip=1', open: (p) => p.getByRole('button', { name: 'Bearbeiten' }).first().click() },
 ];

@@ -35,14 +35,7 @@
             </div>
           }
         </header>
-        <div class="tabs domain-tabs" role="tablist" aria-label="Bereiche dieser Reise" (keydown)="onTabKeydown($event)">
-          @for (t of tabs; track t.key) {
-            <button type="button" role="tab" [id]="'reisen-tab-' + t.key" aria-controls="reisen-panel" [attr.aria-selected]="tabButton() === t.key"
-            [attr.tabindex]="tabButton() === t.key ? 0 : -1" (click)="selectTab(t.key)">
-              <app-icon [name]="t.icon" aria-hidden="true" />{{ t.label }}
-            </button>
-          }
-        </div>
+        <app-area-tabs class="domain-tabs" [tabs]="tabs" [selected]="tabButton()" label="Bereiche dieser Reise" idPrefix="reisen-tab-" panelId="reisen-panel" (select)="selectTab($event)" />
       } @else {
         <app-travel-page-header
           [title]="listView ? 'Meine Reisen' : 'Reisen'"
@@ -75,17 +68,24 @@
           intro="Plane eine Reise mit Packliste, Aufgaben, Ablauf und Budget an einem Ort – allein oder mit Mitreisenden."
           demoPath="/demo/reisen" [steps]="guideSteps()" (pick)="guidePick($event)" (hide)="guide.hide('reisen')" />
       }
+      @if (listNotice()) {
+        <p class="list-notice" role="status"><app-icon name="check" aria-hidden="true" />{{ listNotice() }}</p>
+      }
+      @if (listError()) {
+        <p class="field-error" [appErrorNotice]="listError()">{{ listError() }}</p>
+      }
       <!-- ohne Reise trägt der Leitfaden den Einstieg; die leere Karte der Liste wäre doppelt -->
       @if (!(showGuide() && !trips().length)) {
         @if (listView || !trips().length) {
-          <app-trip-list [trips]="trips()" (open)="openTrip($event)" (create)="openTripEditor()" />
+          <app-trip-list [trips]="trips()" [draftCount]="draftCount()" [(query)]="listQuery" [(filter)]="listFilter"
+            (open)="openTrip($event)" (create)="openTripEditor()" (action)="tripAction($event)" />
         } @else {
           <app-travel-home [trips]="trips()" (open)="openTrip($event.id, $event.tab)" (create)="openTripEditor()" />
         }
       }
       <!-- Entwürfe ohne Termin (E5): in Meine Reisen – und solange es noch keine Reise gibt -->
-      @if (listView || !trips().length) {
-        <app-trip-drafts (planned)="draftPlanned($event)" />
+      @if ((listView || !trips().length) && (listFilter() === 'all' || listFilter() === 'draft')) {
+        <app-trip-drafts [query]="listQuery()" (count)="draftCount.set($event)" (planned)="draftPlanned($event)" />
       }
     } @else {
       @if (actionError()) {
@@ -118,6 +118,8 @@
               [budgetTotal]="budgetTotal()"
               [canEdit]="canEdit()"
               [bookings]="bookings()"
+              [documents]="documents()"
+              (archive)="archiveFromOverview(trip, $event)"
               (openTab)="selectTab($event)"
               (editTrip)="openTripEditor(trip)"
               (suggestFlight)="bookingRequest.set({ kind: 'FLIGHT', prefill: $event })"
@@ -134,6 +136,7 @@
               (add)="openEventEditor(undefined, $event)"
               (edit)="openEventEditor($event)"
               (editBooking)="openBookingEditor($event)"
+              (move)="moveEvent($event)"
             />
           }
           @case ('dokumente') {
@@ -148,10 +151,13 @@
             <app-trip-bookings
               [trip]="trip"
               [bookings]="bookings()"
+              [documents]="documents()"
               [canEdit]="canEdit()"
               [isOwner]="isOwner()"
               (add)="openBookingEditor($event)"
               (edit)="openBookingEditor($event)"
+              (addDocument)="documentRequest.set({ tripId: trip.id, bookingId: $event.id })"
+              (openDocument)="documentRequest.set({ document: $event })"
               (convert)="convertAccommodation()"
             />
           }
@@ -198,6 +204,9 @@
               [planned]="budgetCategories()"
               [expenses]="expenses()"
               [canEdit]="canEdit()"
+              [bookings]="bookings()"
+              [events]="events()"
+              (adoptCost)="adoptCost($event)"
               (addExpense)="openExpenseEditor()"
               (editExpense)="openExpenseEditor($event)"
               (editPlan)="openPlanEditor()"
@@ -214,373 +223,81 @@
   </main></app-shell
 >
 
-<app-modal-form
-  icon="travel"
-  [formGroup]="tripForm"
-  [title]="tripOverlaps().length ? 'Zeitraum überschneidet sich' : editTripId() ? 'Reise bearbeiten' : 'Reise erstellen'"
-  [open]="tripEditor()"
-  [saving]="tripSaving()"
-  [error]="tripOverlaps().length ? '' : tripFormError()"
-  [deleteLabel]="!tripOverlaps().length && editTripId() ? 'Reise löschen' : ''"
-  [cancelLabel]="tripOverlaps().length ? 'Daten prüfen' : 'Abbrechen'"
-  [discardGuard]="!tripOverlaps().length"
-  [submitLabel]="tripOverlaps().length ? 'Trotzdem speichern' : editTripId() ? 'Speichern' : 'Reise erstellen'"
-  (submitted)="saveTrip()"
-  (closed)="closeTripEditor()"
-  (deleted)="removeTrip()"
->
-  @if (tripOverlaps().length) {
-    <div class="overlap-warning" role="alert">
-      @if (tripOverlaps().length === 1) {
-        <p>Diese Reise überschneidet sich mit {{ overlapText(tripOverlaps()[0]) }}.</p>
-      } @else {
-        <p>Diese Reise überschneidet sich mit:</p>
-        <ul>
-          @for (o of tripOverlaps(); track o.id) {
-            <li>{{ overlapText(o) }}</li>
-          }
-        </ul>
-      }
-      <p class="small">Das kann gewollt sein – etwa bei einer Weiterreise oder einem Ausflug während einer längeren Reise.</p>
-    </div>
-  } @else {
-    <!-- Live-Bordkarte: zeigt beim Tippen, was entsteht (nur Vorschau, für Screenreader stehen dieselben Angaben in den Feldern) -->
-    @let pv = tripPreview();
-    <div class="ticket-preview" aria-hidden="true">
-      <span class="ticket-preview__route">
-        <b [class.is-empty]="!pv.from">{{ pv.from || 'Von' }}</b>
-        <span class="ticket-preview__path"><i></i><app-icon [name]="pv.icon" /><i></i></span>
-        <b [class.is-empty]="!pv.to">{{ pv.to || 'Wohin?' }}</b>
-      </span>
-      <small>{{ pv.facts }}</small>
-    </div>
+<app-trip-editor
+  [trips]="trips()"
+  [request]="tripRequest()"
+  [eventCount]="tripRequest()?.trip?.id === selectedTripId() ? events().length : 0"
+  (saved)="tripSaved($event)"
+  (changed)="tripChanged($event)"
+  (removed)="tripRemoved($event)"
+  (linkFailed)="actionError.set($event)"
+  (closed)="tripRequest.set(null)"
+/>
 
-    <h3 class="form-step"><span aria-hidden="true">1</span>Wohin?</h3>
-    <app-field label="Reiseziel" [error]="destinationError()">
-      <input id="trip-destination" formControlName="destination" maxlength="160" required placeholder="z. B. Berlin" autocomplete="off" />
-    </app-field>
-    <app-field label="Zeitzone am Ziel" [optional]="true" hint="Uhrzeiten im Ablauf und in Buchungen gelten dann als Ortszeit.">
-      <app-select [options]="timezoneOptions" formControlName="timezone" inputId="trip-timezone" />
-    </app-field>
-    <app-field label="Name der Reise" [error]="titleError()">
-      <input id="trip-title" formControlName="title" maxlength="120" required placeholder="z. B. Berlin Wochenende" />
-    </app-field>
+<app-trip-duplicate-editor [source]="duplicateSource()" (copied)="tripCopied($event)" (closed)="duplicateSource.set(null)" />
 
-    <h3 class="form-step"><span aria-hidden="true">2</span>Wann?</h3>
-    <div class="field-row">
-      <app-field label="Erster Tag" [error]="startError()">
-        <app-date-picker mode="date" formControlName="start_date" [min]="tripStartMin()" />
-      </app-field>
-      <app-field label="Letzter Tag" [error]="endError()">
-        <app-date-picker mode="date" formControlName="end_date" [min]="tripEndMin()" />
-      </app-field>
-    </div>
-    @if (editTripId()) {
-      <app-field label="Status">
-        <app-select formControlName="status" [options]="statusOptions()" />
-      </app-field>
-    }
+<app-trip-delete-dialog [trip]="deleteCandidate()" (deleted)="tripDeleted($event)" (archive)="archiveInstead($event)" (closed)="deleteCandidate.set(null)" />
 
-    <h3 class="form-step"><span aria-hidden="true">3</span>Wie? <span class="muted">– optional</span></h3>
-    <app-field label="Abreiseort" [optional]="true" hint="z. B. Düsseldorf oder DUS">
-      <input id="trip-departure" formControlName="departure" maxlength="120" placeholder="z. B. Düsseldorf" autocomplete="off" />
-    </app-field>
-    <div class="transport-field">
-      <span class="baggage-field__label" id="trip-transport-label">Verkehrsmittel</span>
-      <div class="transport-chips" role="group" aria-labelledby="trip-transport-label">
-        @for (o of transportChips; track o.value) {
-          <button type="button" class="transport-chip" [attr.aria-pressed]="tripTransport() === o.value" (click)="setTransport(o.value)">
-            <app-icon [name]="o.icon" aria-hidden="true" />{{ o.label }}
-          </button>
-        }
-      </div>
-    </div>
+@if (selectedTrip(); as packingTrip) {
+  <app-trip-packing-editor
+    [trip]="packingTrip"
+    [request]="packingRequest()"
+    (saved)="packingSaved($event)"
+    (removed)="packingRemoved($event)"
+    (closed)="packingRequest.set(null)"
+  />
+}
 
-    <!-- Unterkunft und Stornofrist sichtbar (13.11.2026): vorher unter „Weitere Angaben“ versteckt, die Frist wurde nicht gefunden -->
-    <h3 class="form-step"><span aria-hidden="true">4</span>Unterkunft <span class="muted">– optional</span></h3>
-    <div class="field-row">
-      <app-field label="Unterkunft" [optional]="true" hint="z. B. Hotel Central">
-        <input id="trip-accommodation" formControlName="accommodation" maxlength="160" placeholder="Hotel, Pension, Ferienwohnung …" autocomplete="off" />
-      </app-field>
-      <app-field label="Lage" [optional]="true" hint="z. B. Berlin Mitte">
-        <input id="trip-accommodation-area" formControlName="accommodation_area" maxlength="120" />
-      </app-field>
-    </div>
-    <app-field
-      label="Kostenlos stornierbar bis"
-      [optional]="true"
-      [error]="cancellationError()"
-      hint="Steht in der Buchungsbestätigung. Lumiknot erinnert dich im Kalender und auf der Bordkarte."
-    >
-      <app-date-picker mode="date" formControlName="free_cancellation_until" [clearable]="true" [min]="cancellationMin()" [max]="tripForm.controls.start_date.value" />
-    </app-field>
+@if (selectedTrip(); as taskTrip) {
+  <app-trip-task-editor
+    [trip]="taskTrip"
+    [request]="taskRequest()"
+    (saved)="taskSaved($event)"
+    (removed)="taskRemoved($event)"
+    (closed)="taskRequest.set(null)"
+  />
+}
 
-    <button type="button" class="more-toggle" [attr.aria-expanded]="tripMoreOpen()" aria-controls="trip-more" (click)="tripMoreOpen.set(!tripMoreOpen())">
-      <app-icon [name]="tripMoreOpen() ? 'chevron-up' : 'chevron-down'" aria-hidden="true" />
-      Weitere Angaben <span class="muted">– optional</span>
-    </button>
-    @if (tripMoreOpen()) {
-      <div id="trip-more" class="more">
-        <div class="field-row">
-          <app-field label="Transport-Notiz" [optional]="true" hint="z. B. Hin- und Rückfahrt gebucht">
-            <input id="trip-transport-note" formControlName="transport_note" maxlength="160" />
-          </app-field>
-        </div>
-        <div class="field-row">
-          <app-field label="Reiseart" [optional]="true" hint="Für passende Vorschläge">
-            <app-select formControlName="travel_type" [options]="travelTypeOptions" />
-          </app-field>
-          <app-field label="Wetter am Ziel" [optional]="true" [hint]="climateHint()">
-            <app-select formControlName="climate" [options]="climateOptions" />
-          </app-field>
-        </div>
-        <div class="baggage-field">
-          <span class="baggage-field__label" id="trip-baggage-label">Gepäck <span class="muted">(optional, mehrere möglich)</span></span>
-          <div class="baggage-chips" role="group" aria-labelledby="trip-baggage-label">
-            @for (b of baggageOptions; track b.value) {
-              <button type="button" class="baggage-chip" [attr.aria-pressed]="tripBaggage().includes(b.value)" (click)="toggleBaggage(b.value)">
-                @if (tripBaggage().includes(b.value)) {
-                  <app-icon name="check" aria-hidden="true" />
-                }
-                {{ b.label }}
-              </button>
-            }
-          </div>
-        </div>
-        <app-field label="Notiz" [optional]="true">
-          <textarea id="trip-notes" formControlName="notes" rows="3" maxlength="5000"></textarea>
-        </app-field>
-      </div>
-    }
-    <app-auto-links sourceType="TRIP" [sourceId]="editTripId() ?? null" [previews]="tripAutoPreview()" [defaultOn]="['TRIP_CALENDAR', 'TRIP_ITINERARY']" sourceLabel="Die Reise" />
-    @if (editTripId()) {
-      <app-connections objectType="TRIP" [objectId]="editTripId()!" />
-    }
-  }
-</app-modal-form>
+@if (selectedTrip(); as eventTrip) {
+  <app-trip-event-editor
+    [trip]="eventTrip"
+    [events]="events()"
+    [request]="eventRequest()"
+    (saved)="eventSaved($event)"
+    (removed)="eventRemoved($event)"
+    (closed)="eventRequest.set(null)"
+  />
+}
 
-<app-modal-form
-  icon="luggage"
-  [formGroup]="packingForm"
-  [title]="editPackingId() ? 'Artikel bearbeiten' : 'Artikel hinzufügen'"
-  [open]="packingEditor()"
-  [saving]="packingSaving()"
-  [error]="packingFormError()"
-  [deleteLabel]="editPackingId() ? 'Artikel löschen' : ''"
-  (submitted)="savePackingForm()"
-  (closed)="closePackingEditor()"
-  (deleted)="removePackingFromEditor()"
->
-  <app-field label="Name">
-    <input id="packing-item-title" formControlName="title" maxlength="120" required />
-  </app-field>
-  <div class="field-row">
-    <app-field label="Kategorie">
-      <app-select formControlName="category" [options]="packingCategoryOptions" />
-    </app-field>
-    <app-field label="Menge">
-      <input id="packing-item-quantity" formControlName="quantity" type="number" min="1" max="99" />
-    </app-field>
-  </div>
-  <app-field label="Notiz" [optional]="true">
-    <input id="packing-item-note" formControlName="note" maxlength="240" />
-  </app-field>
-</app-modal-form>
+@if (selectedTrip(); as expenseTrip) {
+  <app-trip-expense-editor
+    [trip]="expenseTrip"
+    [expenses]="expenses()"
+    [request]="expenseRequest()"
+    (saved)="expenseSaved($event)"
+    (removed)="expenseRemoved($event)"
+    (closed)="expenseRequest.set(null)"
+  />
+}
 
-<app-modal-form
-  icon="check-circle"
-  [formGroup]="taskForm"
-  [title]="editTaskId() ? 'Aufgabe bearbeiten' : 'Aufgabe hinzufügen'"
-  [open]="taskEditor()"
-  [saving]="taskSaving()"
-  [error]="taskFormError()"
-  [deleteLabel]="editTaskId() ? 'Aufgabe löschen' : ''"
-  (submitted)="saveTaskForm()"
-  (closed)="closeTaskEditor()"
-  (deleted)="removeTaskFromEditor()"
->
-  <app-field label="Titel">
-    <input id="task-item-title" formControlName="title" maxlength="120" required placeholder="z. B. Online Check-in" />
-  </app-field>
-  <div class="field-row">
-    <app-field label="Fällig am" [optional]="true">
-      <app-date-picker mode="date" formControlName="due_date" [clearable]="true" />
-    </app-field>
-    <app-field label="Uhrzeit" [optional]="true">
-      <app-time-picker formControlName="due_time" [clearable]="true" />
-    </app-field>
-  </div>
-  @if ((selectedTrip()?.participants?.length ?? 0) > 1) {
-    <app-field label="Wer kümmert sich?" [optional]="true">
-      <app-select formControlName="assignee" [options]="assigneeOptions()" />
-    </app-field>
-  }
-  <app-field label="Notiz" [optional]="true">
-    <input id="task-item-note" formControlName="note" maxlength="240" />
-  </app-field>
-</app-modal-form>
-
-<app-modal-form
-  icon="calendar"
-  [formGroup]="eventForm"
-  [title]="editEventId() ? 'Programm bearbeiten' : 'Programm hinzufügen'"
-  [open]="eventEditor()"
-  [saving]="eventSaving()"
-  [error]="eventFormError()"
-  [deleteLabel]="editEventId() ? 'Programm löschen' : ''"
-  (submitted)="saveEventForm()"
-  (closed)="closeEventEditor()"
-  (deleted)="removeEventFromEditor()"
->
-  <app-field label="Titel">
-    <input id="event-title" formControlName="title" maxlength="120" required placeholder="z. B. ICE nach Berlin, Check-in, Führung" data-autofocus />
-  </app-field>
-  <div class="transport-field">
-    <span class="baggage-field__label" id="event-kind-label">Art</span>
-    <div class="category-chips" role="group" aria-labelledby="event-kind-label">
-      @for (k of eventKinds; track k.value) {
-        <button type="button" class="category-chip" style="--c: var(--travel-accent)" [attr.aria-pressed]="eventKind() === k.value" (click)="setEventKind(k.value)">
-          <app-icon [name]="eventKindIcon(k.value)" aria-hidden="true" />{{ k.label }}
-        </button>
-      }
-    </div>
-  </div>
-  <app-field label="Tag" [hint]="eventZoneHint()">
-    <app-date-picker mode="date" formControlName="date" />
-  </app-field>
-  <div class="field-row">
-    <app-field label="Beginn">
-      <app-time-picker formControlName="start" />
-    </app-field>
-    <app-field label="Ende" [optional]="true" hint="Über Mitternacht? Dann am nächsten Tag.">
-      <app-time-picker formControlName="end" [clearable]="true" />
-    </app-field>
-  </div>
-  <app-field label="Ort" [optional]="true" hint="z. B. Düsseldorf Hbf, Museumsinsel">
-    <input id="event-location" formControlName="location" maxlength="240" />
-  </app-field>
-  <app-field label="Notiz" [optional]="true" hint="z. B. Buchungsnummer, Gleis, Sitzplatz">
-    <input id="event-note" formControlName="note" maxlength="240" />
-  </app-field>
-</app-modal-form>
-
-<app-modal-form
-  icon="coins"
-  [formGroup]="expenseForm"
-  [title]="editExpenseId() ? 'Ausgabe bearbeiten' : 'Ausgabe hinzufügen'"
-  [open]="expenseEditor()"
-  [saving]="expenseSaving()"
-  [error]="expenseFormError()"
-  [deleteLabel]="editExpenseId() ? 'Ausgabe löschen' : ''"
-  (submitted)="saveExpenseForm()"
-  (closed)="closeExpenseEditor()"
-  (deleted)="removeExpenseFromEditor()"
->
-  <app-field label="Beschreibung">
-    <input id="expense-title" formControlName="title" maxlength="120" required placeholder="z. B. Restaurant" data-autofocus />
-  </app-field>
-  <div class="field-row field-row--amount">
-    <app-field label="Betrag" [error]="expenseAmountError()">
-      <input id="expense-amount" formControlName="amount" inputmode="decimal" placeholder="z. B. 24,90" />
-    </app-field>
-    <app-field label="Währung" hint="So, wie bezahlt wurde.">
-      <app-select formControlName="currency" [options]="currencyOptions" />
-    </app-field>
-  </div>
-  <app-fx-hint [amount]="expenseAmountValue()" [from]="expenseValue().currency" [to]="homeCurrency()" />
-  <div class="field-row">
-    <app-field label="Bezahlt am" hint="Darf vor der Reise liegen.">
-      <app-date-picker mode="date" formControlName="date" />
-    </app-field>
-  </div>
-  <!-- Kategorie als Chips mit Symbol und Farbe — ein Tipp statt einer Auswahlliste -->
-  <div class="transport-field">
-    <span class="baggage-field__label" id="expense-category-label">Kategorie</span>
-    <div class="category-chips" role="group" aria-labelledby="expense-category-label">
-      @for (c of expenseCategoryChips; track c.value) {
-        <button type="button" class="category-chip" [style.--c]="c.color" [attr.aria-pressed]="expenseValue().category === c.value" (click)="expenseForm.controls.category.setValue(c.value)">
-          <app-icon [name]="c.icon" aria-hidden="true" />{{ c.label }}
-        </button>
-      }
-    </div>
-  </div>
-  <!-- Wer schuldet wem (15.11.2026): nur bei Reisen mit mehreren Personen -->
-  @if (sharedTrip()) {
-    <app-field label="Bezahlt von">
-      <app-select formControlName="paid_by" [options]="payerOptions()" />
-    </app-field>
-    <div class="transport-field">
-      <span class="baggage-field__label" id="expense-shares-label">Für wen</span>
-      <div class="category-chips" role="group" aria-labelledby="expense-shares-label">
-        @for (p of selectedTrip()?.participants ?? []; track p.user) {
-          <button type="button" class="category-chip share-chip" [attr.aria-pressed]="expenseShares().includes(p.user)" (click)="toggleShare(p.user)">
-            @if (expenseShares().includes(p.user)) { <app-icon name="check" aria-hidden="true" /> }{{ p.is_self ? p.display_name + ' (Du)' : p.display_name }}
-          </button>
-        }
-      </div>
-    </div>
-  }
-  <app-field label="Notiz" [optional]="true">
-    <input id="expense-note" formControlName="note" maxlength="240" />
-  </app-field>
-</app-modal-form>
-
-<app-modal-form
-  icon="coins"
-  [title]="planTitle()"
-  [open]="planEditor()"
-  [saving]="planSaving()"
-  [error]="planError()"
-  closeLabel="Reisebudget schließen"
-  (submitted)="savePlan()"
-  (closed)="closePlanEditor()"
->
-  <div class="field-row">
-    <app-field label="Gesamtbudget" [error]="planTotalError()">
-      <input id="plan-total" inputmode="decimal" placeholder="z. B. 2.000" data-autofocus [value]="planTotal()" (input)="planTotal.set($any($event.target).value); planTotalError.set('')" />
-    </app-field>
-    <app-field label="Währung" [hint]="planSuggestion() ? 'Vorgeschlagen für ' + planSuggestion() : ''">
-      <app-select [options]="currencyOptions" [value]="planCurrency()" (valueChange)="planCurrency.set($any($event)); planSuggestion.set('')" />
-    </app-field>
-  </div>
-  <app-fx-hint [amount]="planTotalValue()" [from]="planCurrency()" [to]="homeCurrency()" />
-  <p class="setup-hint">Optional je Kategorie planen (in {{ planCurrency() }}) – leer heißt „nicht geplant“.</p>
-  <ul class="budget-plan">
-    @for (c of budgetCategoryOrder; track c) {
-      <li>
-        <app-icon [name]="budgetMeta[c].icon" aria-hidden="true" />
-        <label [for]="'plan-' + c">{{ budgetMeta[c].label }}</label>
-        <input [id]="'plan-' + c" inputmode="decimal" placeholder="0" [value]="planDraft()[c] ?? ''" (input)="setPlanAmount(c, $any($event.target).value)" />
-      </li>
-    }
-  </ul>
-  <p class="budget-plan__sum">Geplant je Kategorie: <b>{{ formatMoney(planSum(), planCurrency(), true) }}</b></p>
-</app-modal-form>
-
-@if (catEditor(); as cat) {
-  <app-modal-form
-    [icon]="budgetMeta[cat].icon"
-    [title]="budgetMeta[cat].label + ' planen'"
-    [open]="true"
-    [saving]="catSaving()"
-    [error]="catError()"
-    [deleteLabel]="catExisting() ? 'Planung entfernen' : ''"
-    closeLabel="Kategorie schließen"
-    (submitted)="saveCategoryPlan()"
-    (closed)="closeCategoryEditor()"
-    (deleted)="removeCategoryPlan()"
-  >
-    <app-field label="Geplanter Betrag" [hint]="catHint()" [error]="catAmountError()">
-      <input
-        id="cat-plan-amount"
-        inputmode="decimal"
-        placeholder="z. B. 300"
-        data-autofocus
-        [value]="catAmount()"
-        (input)="catAmount.set($any($event.target).value); catAmountError.set('')"
-      />
-    </app-field>
-  </app-modal-form>
+@if (selectedTrip(); as planTrip) {
+  <app-trip-budget-plan-editor
+    [trip]="planTrip"
+    [categories]="budgetCategories()"
+    [hasExpenses]="expenses().length > 0"
+    [open]="planOpen()"
+    (saved)="planSaved()"
+    (refresh)="reloadBudget()"
+    (closed)="planOpen.set(false)"
+  />
+  <app-trip-category-plan-editor
+    [trip]="planTrip"
+    [categories]="budgetCategories()"
+    [expenses]="expenses()"
+    [category]="catRequest()"
+    (saved)="categorySaved()"
+    (closed)="catRequest.set(null)"
+  />
 }
 
 <app-modal [open]="!!people.trip()" labelledBy="participants-heading" closeLabel="Schließen" (closed)="people.close()">
@@ -780,4 +497,4 @@
   />
 }
 
-<app-document-editor [request]="documentRequest()" (saved)="documentSaved($event)" (removed)="documentRemoved($event)" (closed)="documentRequest.set(null)" />
+<app-document-editor [request]="documentRequest()" [bookings]="bookings()" (saved)="documentSaved($event)" (removed)="documentRemoved($event)" (closed)="documentRequest.set(null)" />

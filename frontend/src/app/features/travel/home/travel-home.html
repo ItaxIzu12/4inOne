@@ -1,144 +1,318 @@
-<!-- Reisen › Übersicht (Reisen V2 Stufe 6): Fokus-Reise, Hinweise, Vorbereitung, Budget und Sparen, Flüge, offene Listen, Ideen -->
+<!-- Reisen › Übersicht als Travel Hub (docs/travel/TRAVEL_DASHBOARD.md): Auswahl bei mehreren Reisen, Fokus-Reise,
+     dann die Bausteine in der Reihenfolge des Zustands (homeSections, TRAVEL_DASHBOARD_PRIORITY_RULES.md); leere
+     Bausteine fallen weg -->
 @let trip = focus();
+@if (failed().length) {
+  <p class="th-failed" role="status">
+    <app-icon name="info" aria-hidden="true" />
+    <span>Nicht alles ließ sich laden ({{ failed().join(', ') }}). Der Rest ist aktuell.</span>
+    <button type="button" class="link" (click)="retry()">Erneut versuchen</button>
+  </p>
+}
+@if (choices().length) {
+  <!-- Mehrere laufende oder kommende Reisen: selbst wählen; ohne Wahl gilt die Regel (laufend vor kommend) -->
+  <nav class="th-choose" aria-label="Reise für die Übersicht wählen">
+    <ul>
+      @for (c of choices(); track c.trip.id) {
+        <li>
+          <button type="button" class="th-choose__item" [attr.aria-pressed]="trip?.id === c.trip.id" (click)="choose(c.trip.id, c.auto)">
+            <b>{{ c.trip.title }}</b><span class="sr-only">, </span><small>{{ c.when }}</small>
+          </button>
+        </li>
+      }
+    </ul>
+    <small class="th-choose__rule muted">Ohne Auswahl steht die laufende Reise vorn, sonst die nächste.</small>
+  </nav>
+}
 @if (trip) {
   <section class="th-hero" aria-label="Deine nächste Reise">
-    <app-trip-pass [trip]="trip" (open)="openFocus()" />
+    @if (trip.has_cover) {
+      <!-- Fotografie nur als eigenes Titelbild der Reise – nie Stock oder KI (TRAVEL_IMAGE_GUIDELINES.md) -->
+      <app-trip-cover-image class="th-hero__cover" [tripId]="trip.id" [hasCover]="true" [version]="trip.updated_at ?? ''" ratio="21 / 6" />
+    }
+    <app-trip-pass [trip]="trip" [label]="picked() ? 'Ausgewählt' : ''" (open)="openFocus()" />
   </section>
 } @else {
   <section class="card th-none" aria-labelledby="th-none-h">
     <app-icon name="travel" aria-hidden="true" />
     <div>
       <h2 id="th-none-h">Gerade ist keine Reise geplant</h2>
-      <p class="muted">Lege die nächste Reise an – oder stöbere in deinen gemerkten Ideen.</p>
+      <p class="muted">
+        @switch (mode()) {
+          @case ('draft') { Deine Entwürfe warten – lege einen Zeitraum fest, dann wird daraus eine Reise. }
+          @case ('completed') { Deine letzte Reise ist vorbei. Lege die nächste an oder merke dir Ideen dafür. }
+          @default { Lege die erste Reise an – oder merke dir Ideen, wohin es gehen könnte. }
+        }
+      </p>
     </div>
     <div class="th-none__actions">
       <button type="button" class="primary" (click)="create.emit()"><app-icon name="plus" aria-hidden="true" />Reise erstellen</button>
-      <button type="button" class="secondary" (click)="nav('entdecken')"><app-icon name="star" aria-hidden="true" />Entdecken</button>
+      <button type="button" class="secondary" (click)="nav('entdecken')"><app-icon name="star" aria-hidden="true" />Idee merken</button>
     </div>
   </section>
 }
 
-@if (attention().length) {
-  <section class="card th-attention" aria-labelledby="th-att-h">
-    <div class="card-head">
-      <h2 id="th-att-h">Braucht deine Aufmerksamkeit</h2>
-    </div>
-    <ul class="th-rows">
-      @for (item of attention(); track item.key) {
-        <li>
-          <button type="button" class="th-row" (click)="go(item)">
-            <span class="th-row__icon" [class.th-row__icon--red]="item.tone === 'red'" aria-hidden="true"><app-icon [name]="item.icon" /></span>
-            <span class="th-row__text"><b>{{ item.title }}</b><small>{{ item.detail }}</small></span>
-            <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
-          </button>
-        </li>
+
+@for (section of sections(); track section) {
+  @switch (section) {
+    @case ('attention') {
+      @if (attention().length) {
+        <section class="card th-attention" aria-labelledby="th-att-h">
+          <div class="card-head">
+            <h2 id="th-att-h">Braucht deine Aufmerksamkeit</h2>
+          </div>
+          <ul class="th-rows">
+            @for (item of attention(); track item.key) {
+              <li>
+                <button type="button" class="th-row" (click)="go(item)">
+                  <span class="th-row__icon" [class.th-row__icon--red]="item.tone === 'red'" aria-hidden="true"><app-icon [name]="item.icon" /></span>
+                  <span class="th-row__text"><b>{{ item.title }}</b><small>{{ item.detail }}</small></span>
+                  <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
       }
-    </ul>
-  </section>
-}
-
-@if (trip) {
-  <div class="th-grid">
-    <section class="card" aria-labelledby="th-prep-h">
-      <div class="card-head">
-        <h2 id="th-prep-h">Vorbereitung</h2>
-        <button type="button" class="link" (click)="openFocus('planung')">Zur Vorbereitung <app-icon name="arrow" aria-hidden="true" /></button>
-      </div>
-      <ul class="th-prep">
-        @for (step of prep(); track step.key) {
-          <li>
-            <button type="button" class="th-prep__row" (click)="openFocus(step.tab)">
-              <span class="th-prep__label">{{ step.label }}</span>
-              <span class="th-prep__value">{{ step.value }}</span>
-              @if (step.pct !== null) {
-                <span class="bar" [class.bar--green]="step.pct === 100" aria-hidden="true"><span [style.width.%]="step.pct"></span></span>
-              }
-            </button>
-          </li>
-        }
-      </ul>
-    </section>
-
-    <section class="card" aria-labelledby="th-money-h">
-      <div class="card-head">
-        <h2 id="th-money-h">Budget &amp; Sparen</h2>
-        <button type="button" class="link" (click)="openFocus('budget')">Zum Budget <app-icon name="arrow" aria-hidden="true" /></button>
-      </div>
-      <div class="th-money">
-        <h3>Reisebudget</h3>
-        @if (budget(); as b) {
-          <p class="th-money__line"><b>{{ money(b.spent, b.currency) }}</b> <span class="muted">von {{ money(b.total, b.currency) }} ausgegeben</span></p>
-          <app-progress-meter label="Reisebudget" [value]="b.spent" [max]="b.total" [showPercent]="false" [valueText]="money(b.spent, b.currency) + ' von ' + money(b.total, b.currency) + ' ausgegeben'" />
-          @if (b.over) {
-            <small class="th-money__warn">{{ money(b.spent - b.total, b.currency) }} über dem Budget</small>
-          }
-        } @else {
-          <p class="muted">Noch kein Budget. <button type="button" class="link link--inline" (click)="openFocus('budget')">Budget festlegen</button></p>
-        }
-      </div>
-      <div class="th-money">
-        <h3>Gespart</h3>
-        @if (saving(); as s) {
-          <p class="th-money__line"><b>{{ money(s.current, 'EUR') }}</b> <span class="muted">von {{ money(s.target, 'EUR') }} · {{ s.pct }} %</span></p>
-          <app-progress-meter label="Gespart" [value]="s.current" [max]="s.target" [showPercent]="false" [valueText]="s.pct + ' % von ' + money(s.target, 'EUR') + ' gespart'" />
-          <small class="muted">Aus {{ savings().length === 1 ? 'deinem Sparziel „' + savings()[0].title + '“' : 'deinen ' + savings().length + ' verknüpften Sparzielen' }} in Finanzen</small>
-        } @else {
-          <p class="muted">Kein Sparziel verknüpft. In der Reise unter „Gehört zu dieser Reise“ kannst du eines aus Finanzen verbinden.</p>
-        }
-      </div>
-    </section>
-  </div>
-}
-
-@if (nextFlights().length) {
-  <section class="th-section" aria-labelledby="th-fl-h">
-    <div class="th-section__head">
-      <h2 id="th-fl-h">Nächste Flüge</h2>
-      <a class="link" [routerLink]="base + '/fluege'">Alle Flüge <app-icon name="arrow" aria-hidden="true" /></a>
-    </div>
-    @for (f of nextFlights(); track f.id) {
-      <app-flight-card [flight]="f" [showTrip]="true" />
     }
-  </section>
-}
-
-@if (checklists().length) {
-  <section class="card" aria-labelledby="th-lists-h">
-    <div class="card-head">
-      <h2 id="th-lists-h">Offen bei weiteren Reisen</h2>
-    </div>
-    <ul class="th-rows">
-      @for (row of checklists(); track row.trip.id) {
-        <li>
-          <button type="button" class="th-row" (click)="open.emit({ id: row.trip.id, tab: row.tasks ? 'planung' : 'packliste' })">
-            <span class="th-row__icon" aria-hidden="true"><app-icon name="check-circle" /></span>
-            <span class="th-row__text"><b>{{ row.trip.title }}</b><small>{{ range(row.trip) }} · {{ checklistText(row) }}</small></span>
-            <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
+    @case ('today') {
+      @if (trip) {
+        <!-- Unterwegs: Original-Bordkarten, was heute ansteht, wo man heute schläft -->
+        <div class="th-grid">
+          <section class="card th-today" aria-labelledby="th-today-h">
+            <div class="card-head">
+              <h2 id="th-today-h">Heute unterwegs</h2>
+              <button type="button" class="link" (click)="openFocus('ablauf')">Ablauf öffnen <app-icon name="arrow" aria-hidden="true" /></button>
+            </div>
+            @if (todayEntries().length) {
+              <ul class="th-today__list">
+                @for (e of todayEntries(); track e.key) {
+                  <li><span class="th-today__time num">{{ e.time || 'Ganztägig' }}</span><span><b>{{ e.title }}</b>@if (e.meta) {<small>{{ e.meta }}</small>}</span></li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Für heute steht nichts im Ablauf.</p>
+            }
+            @if (tonightStay(); as stay) {
+              <p class="th-today__stay"><app-icon name="bed" aria-hidden="true" /><span><small>Heute Nacht</small><b>{{ stay }}</b></span></p>
+            }
+          </section>
+          @if (showPasses()) {
+            <app-boarding-passes [trip]="trip" />
+          }
+        </div>
+      }
+    }
+    @case ('drafts') {
+      @if (draftList().length) {
+        <section class="card" aria-labelledby="th-drafts-h">
+          <div class="card-head">
+            <h2 id="th-drafts-h">Entwürfe planen</h2>
+            <button type="button" class="link" (click)="openDrafts()">Alle Entwürfe <app-icon name="arrow" aria-hidden="true" /></button>
+          </div>
+          <ul class="th-rows">
+            @for (row of draftList(); track row.draft.id) {
+              <li>
+                <button type="button" class="th-row" (click)="openDrafts()">
+                  <span class="th-row__icon" aria-hidden="true"><app-icon name="edit" /></span>
+                  <span class="th-row__text">
+                    <b>{{ row.draft.title }}</b>
+                    <small>{{ row.draft.destination || 'Ziel offen' }}@if (row.budget) { · {{ row.budget }} }@if (row.ideas) { · {{ row.ideas }} }</small>
+                    <small class="th-row__open">Noch zu entscheiden: {{ row.open.join(', ') }}</small>
+                  </span>
+                  <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+    @case ('review') {
+      @if (review(); as r) {
+        <section class="card th-review" aria-labelledby="th-review-h">
+          <div class="card-head">
+            <h2 id="th-review-h">Rückblick</h2>
+            <a class="link" [routerLink]="base + '/meine-reisen'">Alle Reisen <app-icon name="arrow" aria-hidden="true" /></a>
+          </div>
+          <button type="button" class="th-review__trip" (click)="open.emit({ id: r.id })">
+            <b>{{ r.title }}</b><span class="sr-only">, </span><small>{{ range(r) }}{{ r.destination ? ' · ' + r.destination : '' }}</small>
           </button>
-        </li>
+          <dl class="th-review__facts">
+            @if (reviewCosts(); as c) {
+              <div>
+                <dt>Tatsächlich ausgegeben</dt>
+                <dd class="num">{{ money(c.spent, c.currency) }}@if (c.planned) { <span class="muted"> von {{ money(c.planned, c.currency) }} geplant</span> }</dd>
+                @if (c.over && c.planned) { <dd class="th-money__warn">{{ money(c.spent - c.planned, c.currency) }} über dem Budget</dd> }
+              </div>
+            }
+            <div>
+              <dt>Meine Erinnerungen</dt>
+              <dd>
+                @if (reviewNote() === null) {
+                  <span class="muted">…</span>
+                } @else if (reviewNote()) {
+                  {{ reviewNote() }}
+                } @else {
+                  <span class="muted">Noch keine Notiz.</span> <button type="button" class="link link--inline" (click)="open.emit({ id: r.id })">Notiz schreiben</button>
+                }
+              </dd>
+            </div>
+          </dl>
+          @if (history().length > 1) {
+            <h3 class="th-review__h">Davor</h3>
+            <ul class="th-rows">
+              @for (h of history().slice(1); track h.id) {
+                <li>
+                  <button type="button" class="th-row" (click)="open.emit({ id: h.id })">
+                    <span class="th-row__icon" aria-hidden="true"><app-icon name="map-pin" /></span>
+                    <span class="th-row__text"><b>{{ h.title }}</b><small>{{ range(h) }} · {{ money(+h.budget_spent || 0, h.currency) }} ausgegeben</small></span>
+                    <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
       }
-    </ul>
-  </section>
-}
+    }
+    @case ('bookings') {
+      @if (trip && nextBookings().length) {
+        <section class="card" aria-labelledby="th-bk-h">
+          <div class="card-head">
+            <h2 id="th-bk-h">{{ mode() === 'ongoing' ? 'Jetzt und als Nächstes' : 'Anstehende Buchungen' }}</h2>
+            <button type="button" class="link" (click)="openFocus('buchungen')">Alle Buchungen <app-icon name="arrow" aria-hidden="true" /></button>
+          </div>
+          <ul class="th-rows">
+            @for (row of nextBookings(); track row.booking.id) {
+              <li>
+                <button type="button" class="th-row" (click)="openFocus('buchungen')">
+                  <span class="th-row__icon" aria-hidden="true"><app-icon [name]="row.icon" /></span>
+                  <span class="th-row__text">
+                    <b>{{ row.title }}</b>
+                    <small>
+                      {{ row.detail }}
+                      @if (row.now) { · <span class="th-tag">jetzt</span> }
+                      @if (row.planned) { · <span class="th-tag th-tag--warn">noch nicht gebucht</span> }
+                    </small>
+                  </span>
+                  <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+    @case ('plan') {
+      @if (trip) {
+        <div class="th-grid" [class.th-grid--money-first]="mode() === 'ongoing'">
+          <section class="card" aria-labelledby="th-prep-h">
+            <div class="card-head">
+              <h2 id="th-prep-h">Vorbereitung</h2>
+              <button type="button" class="link" (click)="openFocus('planung')">Zur Vorbereitung <app-icon name="arrow" aria-hidden="true" /></button>
+            </div>
+            <ul class="th-prep">
+              @for (step of prep(); track step.key) {
+                <li>
+                  <button type="button" class="th-prep__row" (click)="openFocus(step.tab)">
+                    <span class="th-prep__label">{{ step.label }}</span>
+                    <span class="th-prep__value">{{ step.value }}</span>
+                    @if (step.pct !== null) {
+                      <span class="bar" [class.bar--green]="step.pct === 100" aria-hidden="true"><span [style.width.%]="step.pct"></span></span>
+                    }
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
 
-@if (ideaList().length) {
-  <section class="card" aria-labelledby="th-ideas-h">
-    <div class="card-head">
-      <h2 id="th-ideas-h">Gemerkte Ideen</h2>
-      <a class="link" [routerLink]="base + '/entdecken'">Alle Ideen <app-icon name="arrow" aria-hidden="true" /></a>
-    </div>
-    <ul class="th-rows">
-      @for (idea of ideaList(); track idea.id) {
-        <li>
-          <a class="th-row" [routerLink]="base + '/entdecken'">
-            <span class="th-row__icon" aria-hidden="true"><app-icon [name]="ideaMeta[idea.kind].icon" /></span>
-            <span class="th-row__text"><b>{{ idea.title }}</b><small>{{ ideaMeta[idea.kind].label }} · {{ ideaWhere(idea) }}</small></span>
-            <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
-          </a>
-        </li>
+          <section class="card" aria-labelledby="th-money-h">
+            <div class="card-head">
+              <h2 id="th-money-h">Budget &amp; Sparen</h2>
+              <button type="button" class="link" (click)="openFocus('budget')">Zum Budget <app-icon name="arrow" aria-hidden="true" /></button>
+            </div>
+            <div class="th-money">
+              <h3>Reisebudget</h3>
+              @if (budget(); as b) {
+                <p class="th-money__line"><b>{{ money(b.spent, b.currency) }}</b> <span class="muted">von {{ money(b.total, b.currency) }} ausgegeben</span></p>
+                <app-progress-meter label="Reisebudget" [value]="b.spent" [max]="b.total" [showPercent]="false" [valueText]="money(b.spent, b.currency) + ' von ' + money(b.total, b.currency) + ' ausgegeben'" />
+                @if (b.over) {
+                  <small class="th-money__warn">{{ money(b.spent - b.total, b.currency) }} über dem Budget</small>
+                }
+              } @else {
+                <p class="muted">Noch kein Budget. <button type="button" class="link link--inline" (click)="openFocus('budget')">Budget festlegen</button></p>
+              }
+            </div>
+            <div class="th-money">
+              <h3>Gespart</h3>
+              @if (saving(); as s) {
+                <p class="th-money__line"><b>{{ money(s.current, 'EUR') }}</b> <span class="muted">von {{ money(s.target, 'EUR') }} · {{ s.pct }} %</span></p>
+                <app-progress-meter label="Gespart" [value]="s.current" [max]="s.target" [showPercent]="false" [valueText]="s.pct + ' % von ' + money(s.target, 'EUR') + ' gespart'" />
+                <small class="muted">Aus {{ savings().length === 1 ? 'deinem Sparziel „' + savings()[0].title + '“' : 'deinen ' + savings().length + ' verknüpften Sparzielen' }} in Finanzen</small>
+              } @else {
+                <p class="muted">Kein Sparziel verknüpft. In der Reise unter „Gehört zu dieser Reise“ kannst du eines aus Finanzen verbinden.</p>
+              }
+            </div>
+          </section>
+        </div>
       }
-    </ul>
-  </section>
+    }
+    @case ('flights') {
+      @if (nextFlights().length) {
+        <section class="th-section" aria-labelledby="th-fl-h">
+          <div class="th-section__head">
+            <h2 id="th-fl-h">Nächste Flüge</h2>
+            <a class="link" [routerLink]="base + '/fluege'">Alle Flüge <app-icon name="arrow" aria-hidden="true" /></a>
+          </div>
+          @for (f of nextFlights(); track f.id) {
+            <app-flight-card [flight]="f" [showTrip]="true" />
+          }
+        </section>
+      }
+    }
+    @case ('lists') {
+      @if (checklists().length) {
+        <section class="card" aria-labelledby="th-lists-h">
+          <div class="card-head">
+            <h2 id="th-lists-h">Offen bei weiteren Reisen</h2>
+          </div>
+          <ul class="th-rows">
+            @for (row of checklists(); track row.trip.id) {
+              <li>
+                <button type="button" class="th-row" (click)="open.emit({ id: row.trip.id, tab: row.tasks ? 'planung' : 'packliste' })">
+                  <span class="th-row__icon" aria-hidden="true"><app-icon name="check-circle" /></span>
+                  <span class="th-row__text"><b>{{ row.trip.title }}</b><small>{{ range(row.trip) }} · {{ checklistText(row) }}</small></span>
+                  <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+    @case ('ideas') {
+      @if (ideaList().length) {
+        <section class="card" aria-labelledby="th-ideas-h">
+          <div class="card-head">
+            <h2 id="th-ideas-h">Gemerkte Ideen</h2>
+            <a class="link" [routerLink]="base + '/entdecken'">Alle Ideen <app-icon name="arrow" aria-hidden="true" /></a>
+          </div>
+          <ul class="th-rows">
+            @for (idea of ideaList(); track idea.id) {
+              <li>
+                <a class="th-row" [routerLink]="base + '/entdecken'">
+                  <span class="th-row__icon" aria-hidden="true"><app-icon [name]="ideaMeta[idea.kind].icon" /></span>
+                  <span class="th-row__text"><b>{{ idea.title }}</b><small>{{ ideaMeta[idea.kind].label }} · {{ ideaWhere(idea) }}</small></span>
+                  <app-icon class="th-row__go" name="arrow" aria-hidden="true" />
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  }
 }
 
 <nav class="th-quick" aria-label="Schnellzugriff">

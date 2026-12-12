@@ -1,4 +1,6 @@
+import { isRecurring, repeatLabel } from '../shared/recurrence-logic';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
+import { StateBlock } from '../../../shared/ui/data/state-block';
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
 import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
 import { Component, computed, inject, output, signal } from '@angular/core';
@@ -6,19 +8,20 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { AutoLinksApi, HouseholdAbsence } from '../../../shared/features/connections/auto-links-api.service';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
 import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
-import { HaushaltOverviewDto, Id, MemberLoadDto, TaskDto, TaskRoom, UpcomingDeadlineDto } from '../data/household-api.service';
+import { HaushaltOverviewDto, Id, MemberLoadDto, TaskDto, UpcomingDeadlineDto } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
-import { recurrenceLabel, relativeDay, todayIso } from '../shared/household-logic';
+import { relativeDay, todayIso } from '../shared/household-logic';
 import { PRIORITY_LABEL, durationLabel, room } from '../shared/tasks-logic';
 import { RoomState, doneToday, dueNow, fairness, minutesLabel, roomStates } from '../shared/home-logic';
 import type { ZuhauseSection } from '../shared/home-logic';
 import { UPCOMING_DAYS, formatDate, fromNow } from '../shared/contracts-logic';
 import { DEMO_MODE } from '../../../core/demo-context';
+import { HouseholdPeople } from '../shared/household-people.service';
 import { GuideService } from '../../../core/onboarding/guide.service';
 import { GuideStep, StartGuide } from '../../../shared/features/start-guide/start-guide';
 
-/** Die vier Reiter im Haushalt. */
-export type HaushaltTabKey = 'heute' | 'aufgaben' | 'einkaufen' | 'zuhause';
+/** Die fünf Unterseiten im Haushalt (Home Phase 03, docs/home/HOME_NAVIGATION_STRUCTURE.md). */
+export type HaushaltTabKey = 'uebersicht' | 'aufgaben' | 'einkaufen' | 'vorraete' | 'inventar';
 /** Was der leere Zustand anlegen lässt. */
 export type HaushaltCreate = 'aufgabe' | 'einkauf' | 'geraet' | 'vertrag';
 
@@ -26,11 +29,13 @@ const DEADLINE_ICON: Record<UpcomingDeadlineDto['art'], IconName> = {
   wartung: 'clock',
   garantie: 'check-circle',
   kuendigung: 'finance',
+  laufzeit: 'calendar',
 };
 const DEADLINE_LABEL: Record<UpcomingDeadlineDto['art'], string> = {
   wartung: 'Wartung',
   garantie: 'Garantie endet',
   kuendigung: 'Kündigungsfrist',
+  laufzeit: 'Laufzeitende eintragen',
 };
 
 /**
@@ -44,12 +49,14 @@ const DEADLINE_LABEL: Record<UpcomingDeadlineDto['art'], string> = {
 @Component({
   selector: 'app-uebersicht-tab',
   standalone: true,
-  imports: [DoneToggle, ErrorNoticeDirective, AppIcon, LinkHints, StartGuide],
+  imports: [StateBlock, DoneToggle, ErrorNoticeDirective, AppIcon, LinkHints, StartGuide],
   templateUrl: './today-tab.html',
   styleUrls: ['../shared/household-common.scss', './today-tab.scss', './today-hero.scss'],
 })
 export class UebersichtTab {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
+  /** Kind-Konten sehen keine Verträge (Kosten) – dann auch keinen Zugang dorthin. */
+  protected readonly people = inject(HouseholdPeople);
   // Startleitfaden (21.11.2026): Schritte aus echten Daten (GuideService), nie in der Demo
   protected readonly guide = inject(GuideService);
   private readonly demoMode = inject(DEMO_MODE);
@@ -68,7 +75,8 @@ export class UebersichtTab {
   readonly openZuhause = output<ZuhauseSection>();
   readonly create = output<HaushaltCreate>();
   /** Raum-Karte angetippt: Aufgaben dieses Raums zeigen. */
-  readonly openRoom = output<Exclude<TaskRoom, ''>>();
+  /** RoomInfo.key des Raums (tasks-logic.room). */
+  readonly openRoom = output<string>();
 
   protected readonly overview = signal<HaushaltOverviewDto | null>(null);
   protected readonly loadError = signal(false);
@@ -114,7 +122,7 @@ export class UebersichtTab {
   protected readonly rooms = computed<RoomState[]>(() => roomStates(this.tasks()).slice(0, 6));
   protected readonly fair = computed(() => fairness(this.members()));
   protected readonly durationLabel = durationLabel;
-  protected readonly roomLabel = (value: TaskDto['room']) => room(value)?.label ?? '';
+  protected readonly roomLabel = (task: TaskDto) => room(task)?.label ?? '';
 
   constructor() {
     this.load();
@@ -153,7 +161,7 @@ export class UebersichtTab {
   }
 
   protected repeatLabel(task: TaskDto): string {
-    return task.recurrence_days || task.recurrence_months ? recurrenceLabel(task.recurrence_days, task.recurrence_months) : '';
+    return isRecurring(task) ? repeatLabel(task) : '';
   }
 
   protected openDeadline(deadline: UpcomingDeadlineDto): void {

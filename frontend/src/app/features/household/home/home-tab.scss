@@ -108,37 +108,10 @@ small {
   gap: 10px;
   margin-bottom: 8px;
 }
+// Suche: globales app-search-field (Home Phase 03), hier nur die Breite neben dem Statusfilter
 .search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   flex: 1 1 200px;
   min-width: 0;
-  height: var(--control-height);
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-muted);
-}
-.search:focus-within {
-  border-color: var(--text-link);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-.search app-icon {
-  width: 18px;
-  height: 18px;
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-body);
-  outline: none;
 }
 .filters__status {
   flex: 0 0 170px;
@@ -670,6 +643,7 @@ small {
 .att-household {
   --att-accent: var(--household-accent);
   --att-soft: var(--household-soft);
+  --att-fill: var(--household-fill);
   --att-on: var(--household-on);
 }
 

@@ -96,7 +96,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('Dublettenprüfung: gleiche Buchung am selben Tag – Hinweis, „Daten prüfen“ führt zurück, „Trotzdem speichern“ legt an', async ({ page }) => {
   await page.goto('/demo/reisen?trip=2&tab=buchungen');
   const list = page.locator('app-trip-bookings');
-  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen']);
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'VRN → MUC', 'MUC → DUS', 'Malcesine → Limone', 'Mietwagen']);
   await list.getByRole('button', { name: 'Buchung', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Mietwagen' }).click();
@@ -118,7 +118,7 @@ test('Dublettenprüfung: gleiche Buchung am selben Tag – Hinweis, „Daten pr�
   await expect(alert).toBeVisible();
   await dialog.getByRole('button', { name: 'Trotzdem speichern' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen', 'mietwagen']);
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'VRN → MUC', 'MUC → DUS', 'Malcesine → Limone', 'Mietwagen', 'mietwagen']);
   await noOverflow(page);
 });
 

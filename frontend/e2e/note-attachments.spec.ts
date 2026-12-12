@@ -13,39 +13,37 @@ test.beforeEach(async ({ page }) => {
 
 for (const width of [390, 1440]) {
   test(`a note takes photos and PDFs, shows a preview and can drop them again (${width}px)`, async ({ page }) => {
+    // Planner Phase 07: Anhänge gibt es, sobald die Notiz gespeichert ist; sie werden sofort hochgeladen (Autosave)
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/demo/organisation?tab=notes');
-    await page.getByRole('button', { name: /Notiz erstellen/ }).first().click();
-    const dialog = page.getByRole('dialog');
-    await dialog.locator('#note-title').fill('Waschmaschine');
-    await dialog.getByLabel('Foto oder PDF anhängen').setInputFiles([
+    await page.getByRole('button', { name: 'Neue Notiz', exact: true }).first().click();
+    await expect(page.getByLabel('Titel', { exact: true })).toBeFocused();
+    await page.keyboard.type('Waschmaschine');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Typenschild und Anleitung');
+    await expect(page.locator('.npane__state')).toHaveText(/Gespeichert \d/);
+    await page.getByLabel('Foto oder PDF anhängen').setInputFiles([
       { name: 'typenschild.png', mimeType: 'image/png', buffer: PNG },
       { name: 'anleitung.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') },
       { name: 'notiz.txt', mimeType: 'text/plain', buffer: Buffer.from('x') },
     ]);
-    await expect(dialog.locator('.na__tile')).toHaveCount(2);
-    await expect(dialog.getByRole('alert')).toContainText('„notiz.txt“: nur Fotos (JPG, PNG, WebP) und PDF.');
-    await expect(dialog).toContainText('Wird beim Speichern übernommen.');
-    // Erst messen, wenn der Dialog fertig eingeblendet ist (180 ms): sonst sieht axe Mischfarben der Einblendung.
+    const pane = page.locator('.npane');
+    await expect(pane.locator('.na__tile')).toHaveCount(2);
+    await expect(pane.getByRole('alert')).toContainText('„notiz.txt“: nur Fotos (JPG, PNG, WebP) und PDF.');
     await page.waitForFunction(() =>
       document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
     );
-    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([]);
-    await dialog.getByRole('button', { name: 'Speichern' }).click();
-    await expect(dialog).toHaveCount(0);
+    expect((await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([]);
 
-    const card = page.locator('.note', { hasText: 'Waschmaschine' });
-    await expect(card).toContainText('2 Anhänge');
-    await expect(card.locator('img')).toHaveCount(1);
+    if (width < 900) await page.getByRole('button', { name: 'Notizen', exact: true }).click();
+    const row = page.locator('.nrow', { hasText: 'Waschmaschine' });
+    await expect(row).toContainText('2 Anhänge');
 
-    // Entfernen wirkt erst beim Speichern; „Abbrechen“ verwirft
-    await card.locator('.note__main').click();
-    await dialog.getByRole('button', { name: 'anleitung.pdf entfernen' }).click();
-    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
-    await expect(card).toContainText('2 Anhänge');
-    await card.locator('.note__main').click();
-    await dialog.getByRole('button', { name: 'anleitung.pdf entfernen' }).click();
-    await dialog.getByRole('button', { name: 'Speichern' }).click();
-    await expect(card).toContainText('1 Anhang');
+    // Entfernen wirkt sofort und bleibt
+    await row.locator('.nrow__main').click();
+    await pane.getByRole('button', { name: 'anleitung.pdf entfernen' }).click();
+    await expect(pane.locator('.na__tile')).toHaveCount(1);
+    if (width < 900) await page.getByRole('button', { name: 'Notizen', exact: true }).click();
+    await expect(row).toContainText('1 Anhang');
   });
 }

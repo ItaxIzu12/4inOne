@@ -33,8 +33,8 @@ Dunkelwerte und alle weiteren Rollen (Deaktiviert, Fokus, Zustände, Ebenen, Bew
   `npm run check:brand`) – nur Logo, Farbpunkte, Dekor, nie Text (2,2–4,4:1 auf Weiß).
 - Bereiche — **Akzente, keine Flächenfüller** (Symbol, kleiner Aktiv-Indikator, kleine Statusinfo), abgedunkelt aus
   den Logo-Farben: Finanzen `--finance-accent #0e7957` · Haushalt `--household-accent #955e28` · Organisation
-  `--organization-accent #6a59cc` · Reisen `--travel-accent #126f9c` (seit 30.11.2026 Travel Editorial; ≥ 4,5:1 auf Weiß, Ivory und Papier; `--*-fill`
-  gleich, weißer Text darauf ≥ 5,3:1); je `--*-soft` als helle Fläche (`#e3f4ee` · `#fef3e8` · `#efecfc` · `#e8f5fc`,
+  `--organization-accent #5843c6` (seit 08.12.2026 Planner-Farbwelt) · Reisen `--travel-accent #126f9c` (seit 30.11.2026 Travel Editorial; ≥ 4,5:1 auf Weiß, Ivory und Papier; `--*-fill`
+  gleich, weißer Text darauf ≥ 5,3:1); je `--*-soft` als helle Fläche (`#e3f4ee` · `#fef3e8` · `#f0edff` · `#e8f5fc`,
   Akzent darauf ≥ 4,6:1). Dunkelmodus: `#5cc79c` · `#f2a35c` · `#a99bf2` · `#6cc0ea` (≥ 6,3:1 auf den Karten).
 - Status überall gleich: `--success #1e7a4d`, `--warning #8a5a00`, `--error #b3261e` (= `--danger`), `--info #245fb0`,
   je mit `--*-soft`. Status nie nur über Farbe (immer Text dazu). Badges sparsam, nur für echten Status.
@@ -97,7 +97,7 @@ Abstand — nie nur über Farbe.
   schnitt das Panel ab und nichts ließ sich scrollen), das Schließen-Kreuz bleibt stehen; `flush`-Dialoge (Formulare,
   „Kalender teilen“) bringen eigenen Innenabstand und eigenen Scrollbereich mit.
 - Anhänge (31.10.2026): gemeinsamer Baustein `shared/features/attachments/attachment-field.*` (`app-attachment-field`, Eingaben
-  `attachments`, `load`, `privacy`; `commit(upload, remove)`, `reset()`; Farbe über `--att-accent/--att-soft/--att-on`,
+  `attachments`, `load`, `privacy`; `commit(upload, remove)`, `reset()`; Farbe über `--att-accent/--att-soft/--att-fill/--att-on` (gefüllte Flächen wie das Badge „neu“ auf `--att-fill`, seit 08.12.2026 — der Accent ist im Dunkelmodus hell und nur Schriftfarbe),
   Standard Organisation, Haushalt `.att-household`), `shared/features/attachments/file-thumb.ts` (lädt private Bilder als Blob, Objekt-URL; CSP `img-src blob:` in
   `deploy/nginx/snippets/4inone-security-headers.conf`). Backend: `PersonalFile.note`, Upload `files/` mit `note=<id>`,
   nur JPG/PNG/WebP/PDF, max. 10 je Notiz; Fotos werden mit Pillow ohne EXIF neu gespeichert (`files.clean_image`).
@@ -183,7 +183,7 @@ im Produktions-Build), Prüfung `e2e/design-catalog.spec.ts` (axe hell/dunkel, 3
 | `app-segmented` | `shared/ui/data/segmented.ts` | Segment-Umschalter (Sage-Spur `--surface-pressed`, gewählt `--state-selected-bg` + `--elevation-1` + 600): Filter, Zeitraum, Art einer Transaktion. `radiogroup`, Pfeile/Pos1/Ende, `fullWidth`; wischbar, wenn zu schmal. |
 | `app-search-field` | `shared/ui/data/search-field.ts` | Suchfeld 44 px mit Lupe, Beschriftung für Bildschirmleser, Löschen-Knopf (44 px, „Suche leeren“), Escape leert; 15 px Rechner, 16 px Handy. |
 | `app-state-block` | `shared/ui/data/state-block.ts` | Laden (Skelettzeilen, `role="status"` + `aria-busy`) · Leer (dezente Orbit-Linie aus `shared/ui/brand/orbit.ts`, einfarbig 30 % in Bereichsfarbe, Titel, ein Satz, höchstens eine Aktion) · Fehler (`role="alert"`, „Erneut versuchen“). |
-| `app-area-tabs` | `shared/ui/data/area-tabs.ts` | Lokale Bereichsnavigation: Reiter 46 px, 16/400, aktiv 600 mit Unterstrich `--area-accent`; ≤ 1024 px ohne Symbole, Handy 44 px/13 px; `tablist` mit ← → Pos1 Ende, IDs für das `tabpanel`. **Noch nicht in den Bereichen eingesetzt:** jeder Bereich trägt eine eigene Kopie der Reiter-Stile (z. B. `features/finance/shared/finance-blocks.scss`); die Umstellung aller vier ist ein eigener Schritt. |
+| `app-area-tabs` | `shared/ui/data/area-tabs.ts` | Lokale Bereichsnavigation: Reiter 46 px, 16/400, aktiv 600 mit Unterstrich `--area-accent`; ≤ 1024 px ohne Symbole, Handy 44 px/13 px; `tablist` mit ← → Pos1 Ende, IDs für das `tabpanel`. **Seit 09.12.2026 in allen vier Bereichen** (`class="domain-tabs"` für den Abstand aus `domain-layout.scss`); optionale Kurzbeschriftung `short` am Handy; ≤ 760 px füllen die Reiter die Breite, ≤ 420 px enger, ≤ 360 px 12 px Schrift, sonst wischbar – der gewählte Reiter rückt in der Leiste ins Bild. Trennlinie unter der Leiste als innerer Schatten (seit 11.12.2026, Planner Phase 10): der Unterstrich 2,5 px liegt darüber und wird von `overflow-x` nicht mehr abgeschnitten. |
 | `app-fin-transaction-list` | `features/finance/shared/ui/transaction-list.ts` | Transaktionen nach Tagen (Heute/Gestern/Morgen, sonst „Mi., 25. Nov.“) mit Tagessumme (Ausgaben − Erstattungen, ohne Einnahmen und Geplantes); Zeile: Symbol 40 px mit Kategorie-Farbpunkt, Titel, Meta, Betrag mit Vorzeichen (Ausgabe −, Einnahme/Erstattung + in `--success`); „Geplant“ ruhiger mit Uhr, „Erstattung“ als Wort; `selectable` macht Zeilen zu Knöpfen. |
 
 Bestehende Bausteine, die zum Finance Design System gehören und unverändert bleiben: Dialog/Bottom Sheet `app-modal`
@@ -1394,7 +1394,7 @@ Handy zwei). Darunter Tagesliste und die einzelne Kontextkarte. Dadurch bleiben 
   Einblenden nur per `translateY` (nie Transparenz).
 - **Kalender** (`org-calendar.*`): `.week__ev` mit Kategorie-Tönung und 3-px-Kante; `.legend` (8-px-Punkte, 13 px) nur
   bei ≥ 2 Kategorien im Zeitraum; `.cell__dots` (bis 3 Punkte à 6 px, je Kategorie) im Monat am Handy und im
-  Tagesstreifen. Handy-Start: Woche.
+  Tagesstreifen. Handy-Start: seit Planner Phase 05 **Tag** (vorher Woche), am Rechner Woche im Zeitraster.
 - **Aufgaben** (`org-tasks.*`, `groupTaskList()` in `organization-logic.ts`): Segment `.group-by` (38 px, weißer
   aktiver Knopf) „Nach Tag · Nach Projekt“, gemerkt unter `4io-org-aufgaben-gruppe` (try/catch); Gruppenkopf `.group-h`
   13 px Versalien mit Anzahl, Überfällig rot `#a12323`. Erledigt-Moment: Haken `tick` 240 ms, Zeile `settle`, nach
@@ -1918,3 +1918,428 @@ Keine neuen Tokens. Grundlage: `docs/travel/TRAVEL_APP_SHELL.md`, `TRAVEL_NAVIGA
   ersetzt die Fußknöpfe durch den Satz und **Verwerfen** (weich, Papierkorb) · **Weiter bearbeiten** (Hauptknopf,
   Fokus); neues Eingabe-Signal `discardGuard` für Hinweis-Zustände („Daten prüfen“). Ohne Schalter unverändert.
 
+
+## Reisen: Übersicht nach Reisestatus (05.12.2026)
+
+Fachlich `docs/travel/TRAVEL_OVERVIEW.md`. `features/travel/home/travel-home.*`:
+
+- Bausteine als `@for` über `homeSections(mode)` mit `@switch`; Abstände unverändert (`:host` Raster, 16 px).
+- `.th-grid--money-first`: unterwegs steht „Budget & Sparen“ per `order: -1` vor „Vorbereitung“ (DOM-Reihenfolge
+  bleibt, Bildschirmleser lesen Vorbereitung zuerst. Das ist bewusst so, weil beide gleichrangig nebeneinander stehen).
+- „Anstehende Buchungen“: Karte mit `.th-rows`/`.th-row` wie Hinweise und Ideen, Symbol aus `BOOKING_META`, Zustände
+  `.th-tag` (600, `--text-primary`) und `.th-tag--warn` (`--warning`), immer als Text.
+- `.th-none__drafts`: Link unter dem Text der Karte „Gerade ist keine Reise geplant“.
+- Keine neuen Tokens, Symbole oder Bilder. Geprüft: `e2e/reisen.spec.ts` (axe), Browser 390/1440 px hell/dunkel.
+
+## Reisen: Reisebudget (05.12.2026)
+
+Fachlich `docs/travel/TRAVEL_BUDGET.md`. `features/travel/budget/trip-budget.*`:
+
+- **„Gebucht, noch nicht erfasst“** (`.card`, `data-testid="budget-open"`): `.open-lead` (Meta, muted), Liste `.open`
+  mit Zeilen wie `.exp` (56 px, Trennlinie `--line`), wiederverwendet `.exp__icon`/`.exp__title`/`.exp__amount`.
+  Rechts `.open__adopt` (`.soft`, Name für Screenreader „Als Ausgabe übernehmen: Titel“); unter 560 px bricht die Zeile
+  um und der Knopf nimmt die volle Breite. Höchstens 5 Zeilen, dann „Alle n anzeigen“ (`.link.more`).
+- **Prognose** `.outlook`: eine Zeile unter der Rechnung mit Trennlinie oben, Meta-Größe, Betrag 700 in
+  `--text-primary`, „über Budget“ in `.late` (Farbe nie allein: steht in Worten). Kein vierter KPI.
+- **Pro Reisetag:** `.calc` (Meta, muted). Ausgabenzeile: Herkunft „aus Buchung“/„aus dem Programm“ in der Unterzeile.
+- Ausgaben-Dialog: Hinweis zur Quelle als `p.muted.small` über dem ersten Feld.
+- Keine neuen Tokens, Symbole oder Bilder. Geprüft: `e2e/reisen-budget.spec.ts` (axe, 390/1440 px), Browser hell/dunkel.
+
+## Reisen: Budget & Finanzen (08.12.2026)
+
+Fachlich `docs/travel/TRAVEL_BUDGET_SYSTEM.md`, `TRAVEL_FINANCE_INTEGRATION.md`, `TRAVEL_CURRENCY_RULES.md`. Erweitert
+„Reisebudget“ oben; vorhandene Bausteine, keine neuen Tokens, Symbole oder Bilder.
+
+- **Kategorien:** neue Chips „Flüge“ (Symbol `travel`, Farbe `--travel-graphic`) und „Versicherung“ (`umbrella`,
+  `--household-accent`) – vorhandene Tokens, Reihenfolge `BUDGET_ORDER`.
+- **Erstattung in der Ausgabenliste:** Zeile wie `.exp`, Betrag mit „+ “ davor und `.is-refund` (`--success`; Kontrast
+  5,3 : 1 hell, 8,9 : 1 dunkel), Unterzeile „Erstattung zu „…“ · … hat erhalten“. Die Original-Ausgabe zeigt
+  „davon … erstattet“. Farbe nie allein: „+“ und „Erstattung“ stehen in Worten.
+- **Kursquelle** unter dem Betrag fremder Währungen: „eigener Kurs vom …“ bzw. „EZB-Kurs vom …“ (Meta, muted).
+- **KPI-Zusatz** `data-testid="budget-refunds"`: „Ausgegeben nach Erstattungen: … zurückbekommen.“ als `.calc`-Zeile
+  (beide KPI-Varianten), nur wenn es Erstattungen gibt.
+- **Karte „Sparen für diese Reise“** (`data-testid="budget-savings"`, `.card`, Symbol `piggy`): je verbundenem Sparziel
+  `.savings__line` (Titel, „x von y“) mit `app-progress-meter`; leer ein `p.muted` mit Hinweis auf „Gehört zu dieser
+  Reise“.
+- **Ausgaben-Dialog:** `app-segmented` „Art“ (Ausgabe/Erstattung, volle Breite, Radiogruppe) nur bei neuen Einträgen
+  ohne Quelle; „Erstattung zu“ (`app-select`, optional); bei Bezug Währung gesperrt (über das Form-Control) und
+  „Kategorie wie die Ausgabe: …“ (`p.muted.small`) statt der Chips; Beschriftungen „Erhalten am/von“. Bei fremder
+  Währung Feld „Eigener Kurs in <Reisewährung>“ (`#expense-rate`, optional, Hinweis „1 JPY = … EUR. Leer =
+  EZB-Referenzkurs.“, ohne `inputmode="decimal"`).
+- **Buchungs-Dialog:** „Stornokosten (optional)“ (`#booking-fee`, `inputmode="decimal"`) erscheint nur bei Status
+  „Storniert“; „Gebucht, noch nicht erfasst“ zeigt dann „Stornokosten: <Titel>“.
+- Geprüft: `e2e/reisen-budget.spec.ts` (axe, 390/1440 px), Browser hell/dunkel, 390 px ohne horizontales Scrollen.
+
+## Reisen: Travel Hub (08.12.2026)
+
+Fachlich `docs/travel/TRAVEL_DASHBOARD.md`, Regeln `TRAVEL_DASHBOARD_PRIORITY_RULES.md`. `features/travel/home/travel-home.*`,
+nur vorhandene Tokens und Bausteine:
+
+- **Auswahl** `.th-choose` (`nav`, Name „Reise für die Übersicht wählen“): Chips `.th-choose__item` (44 px,
+  `--border-control`, Pille; gedrückt `aria-pressed` mit `--blue` + `--blue-soft`, Titel in `--text-link-hover`),
+  Titel 600 + Meta-Zeile („in 12 Tagen“), unsichtbares Komma (`.sr-only`) für Screenreader. Am Handy waagerecht
+  scrollbar (`min-width: 0`, Liste `position: relative`). Darunter die Regel in Worten (`.th-choose__rule`, Meta).
+- **Bordkarte** `app-trip-pass` bekommt `label`: „Ausgewählt“ statt „Als Nächstes“, wenn die Wahl von der Regel
+  abweicht. Eigenes Titelbild als flacher Streifen `.th-hero__cover` (21:6, `--radius-lg`) darüber, nur mit
+  `has_cover`. Kein Hero.
+- **Fehlerhinweis** `.th-failed`: eine Zeile, `--surface-sunken`, Rahmen `--border-subtle`, Symbol `info`, Text
+  „Nicht alles ließ sich laden (…)“ und Link „Erneut versuchen“ (`role="status"`).
+- **Heute unterwegs** `.th-today`: Liste wie „Heute unterwegs“ im Reise-Detail (Zeit-Spalte 76 px, Trennlinie
+  `--border-subtle`), „Heute Nacht“ mit `bed`. Daneben `app-boarding-passes` im `.th-grid` (unter 860 px untereinander).
+- **Entwürfe planen:** `.th-row` mit `edit`, zweite Meta-Zeile `.th-row__open` („Noch zu entscheiden: …“).
+- **Rückblick** `.th-review`: Reise als Link `.th-review__trip` (Titel in `--font-display`, `--fs-section`), Fakten
+  `.th-review__facts` (`dl`, Meta-Beschriftung), „über dem Budget“ wie `.th-money__warn`, Historie „Davor“ als
+  `.th-row` mit `map-pin`.
+- Leerzustand: Text je Zustand, Aktionen „Reise erstellen“ (primär) und „Idee merken“ (sekundär).
+- Geprüft: `e2e/reisen-dashboard.spec.ts` (axe hell/dunkel, 390/1440 px), Browser hell/dunkel, 390 px.
+
+## Reisen: Dokumente & Checklisten (05.12.2026)
+
+Fachlich `docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md`, `TRAVEL_CHECKLIST_SYSTEM.md`, `TRAVEL_CHECKLIST_TEMPLATES.md`.
+
+- **Suche und Filter** (`library/documents-page.*`): `<search class="lib-filter">` als umbrechende Zeile. `.lib-filter__search`
+  (Lupe 16 px, Rahmen `--border-control`, 44 px, Fokus wie die Schnelleingabe: `--blue` + 3-px-Schein `--blue-soft`),
+  `.lib-filter__cat` (`app-select`, bis 220 px), Status-Chips `.chips` wie Packliste/Aufgaben (gedrückt `--blue-soft`,
+  `--text-link-hover`, 600). `.lib-filter__count` (Meta, „Filter zurücksetzen“ als Link), `.lib-empty` ohne Treffer.
+- **Dokumentliste:** zusätzlicher Symbolknopf „Herunterladen“ (`download`, gleiche Form wie Bearbeiten), eigene Notiz
+  `.dl__note--own` einzeilig mit Auslassung.
+- **Dokument-Editor:** „Erinnern“ (`app-select`) nur mit „Gültig bis“; `.doc-file__name` mit Link „Datei entfernen“,
+  danach `.doc-file__name--removed` („wird beim Speichern gelöscht“, Link „Behalten“). Neue Arten mit Symbolen `train`
+  (Transportbuchung) und `ticket` (Reservierung).
+- **Vorlagen:** `.tpl-head` (h3 + Link „Neue Vorlage“ mit `plus`), je Vorlage Links Bearbeiten · Duplizieren · Löschen
+  (`--error`). `shared/template-editor/` (`app-template-editor`): `app-modal-form` mit Icon `clipboard`, `.tpl-note`
+  (Info-Hinweis), `fieldset.tpl-rows` mit `ol` und `.tpl-row` als Raster (Name · Kategorie · Menge · Entfernen 44 px;
+  Vorbereitung: Name · „Tage vorher“ · Entfernen); unter 520 px Name über die ganze Breite.
+- **Planung:** `.task-progress` (Meta „n von m erledigt“, `.bar` 6 px, `role="progressbar"` mit Wert) über der Liste.
+- Keine neuen Tokens, keine neuen Symbole, keine Bilder. Geprüft: `e2e/reisen.spec.ts` (axe), Browser-Vorschau
+  390/1440 px hell/dunkel.
+
+## Reisen: Original-Bordkarten importieren (05.12.2026)
+
+Fachlich `docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md`, Ablauf `TRAVEL_DOCUMENT_IMPORT_FLOW.md`.
+
+- `features/travel/shared/boarding/boarding-import.*` (`app-boarding-import`): `app-modal-form` mit Icon `ticket`, Titel
+  „Bordkarte prüfen“ bzw. „Original von Hand zuordnen“. `.bpi__file` (Dateizeile mit `file-text`), `.bpi__note`
+  (Meta-Text), `.bpi__warn`/`.bpi__flag` (Warnfläche `--warning-soft`/`--warning`), je Segment `fieldset.bpi__seg`
+  (Legende „Flug 1 von 2 · DUS → MUC“, weggelassen `.is-off` auf `--surface-sunken`), `.bpi__check` (Checkbox 20 px,
+  Zeile 44 px), `.bpi__grid` (`repeat(auto-fill, minmax(150px, 1fr))`), `.bpi__field.is-uncertain` (3-px-Randstrich
+  `--warning`, dazu der Text unter dem Feld – nie nur Farbe), `.bpi__error` (`--danger`). Ohne `FormArray` (je Segment
+  ein `FormGroup`), damit kein zusätzlicher Forms-Code ins Start-Bundle wandert.
+- `boarding-passes.*`: `.bp__status` (Stand in Worten, offen = keinem Flug zugeordnet in `--warning`), `.bp__old`
+  (`<details>` „Frühere Versionen“, Zeilen `.bp__item--old` mit Symbol `archive`, 0,8 Deckkraft).
+- `boarding-pass-view.*`: `.bpv__replaced` (Warnfläche), Codefläche ohne Code mit Text statt Canvas.
+  `boarding-pass-more.*` (`app-boarding-pass-more`, nur mit Netz, auf `/offline` aus): `.bpv__original` (Kachel mit
+  Knopf `.bpv__ghost` „Original öffnen“ `external` / „In Wallet öffnen“ `download`), `.bpv__small`, `.bpv__assign`
+  (`<details>`, natives `select.bpv__select` 44 px wie bei den Kalender-Rollen).
+- Keine neuen Tokens, keine neuen Symbole. Geprüft: `e2e/boarding-pass.spec.ts`, `e2e-fullstack/bordkarte.spec.ts`,
+  Browser-Vorschau 390/1440 px hell/dunkel.
+
+## Reisen: Flight Management – Flugkarte, Verbindungen, Check-in (05.12.2026)
+
+Verbindlich: `docs/travel/TRAVEL_FLIGHT_UX.md`. Ersetzt die Flugkarte aus Stufe 3 (Abschnitt weiter unten bleibt als
+Historie). Keine neuen Tokens, keine neue Bibliothek.
+
+- **Flugkarte:** Kopfzeile „XY 1234 · Beispiel-Airline“ (fett, `--fs-secondary`), rechts Abschnitt als Umriss-Pille
+  (`--border-strong`, `--radius-pill`, Caption), Status-Pille, „Nur ich“. Strecke dreispaltig: Code (Display 28–36 px),
+  Uhrzeit tabellarisch (`--fs-body`, 600) mit Zonenkürzel in Caption-Größe, Tag in Caption; Mitte Dauer (Caption,
+  sekundär), gestrichelte Linie mit Flugzeug-Symbol, „+1 Tag“ (Caption, primär, 600). Angaben nur wenn vorhanden
+  (kein „fehlt/folgt“ mehr). **Check-in-Leiste** auf `--surface-pressed` mit Radius `--radius-md`; geöffnet/eingecheckt
+  in `--success`; Umrissknopf „Als eingecheckt markieren“ (44 px) bzw. leiser „Zurücknehmen“. Fuß: „Selbst eingetragen
+  · kein Live-Status“ (Caption, sekundär). Stornierte Flüge: Codes durchgestrichen, Strecke 60 % Deckkraft.
+- **Verbindungen** auf der Seite „Flüge & Bordkarten“: Überschrift in Großbuchstaben (Caption, 700, Sperrung 0,04 em,
+  sekundär), zwischen Segmenten „Umstieg in **MUC** · 1 Std. 10 Min.“ an einer 2-px-Strichlinie (`--border-strong`).
+- **Flugarchiv-Kennzahlen:** `dl` mit Flüge · Flugzeit · Flughäfen (Werte in Display-Schrift, `--fs-subsection`).
+- **Formular:** Felder Abschnitt (`app-select`), Gepäck, „Woher stammt die Frist?“, Kontrollkästchen „Ich bin schon
+  eingecheckt“ (44 px Zeile, `accent-color: --travel-fill`), Wahl bei doppelter Ortszeit (`app-select`).
+
+## Reisen: Entdecken als persönliche Sammlung (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_DISCOVERY_UX.md`.
+
+- **Werkzeugleiste** wie Meine Reisen: `app-search-field`, `app-segmented` (Alle · Favoriten · In Reisen),
+  `app-select` (Art); darunter eine waagerecht scrollbare Chip-Zeile `.dc-chip` (Pill, `--border-subtle`, 44 px,
+  gewählt = `--travel-accent`-Rand + `--travel-soft`), Tags als leisere Variante `.dc-chip--tag`.
+- **Sammlungen:** Überschrift „Favoriten“ (Herz in `--travel-accent`), dann „Weitere Ideen“; mit Filter Anzahl +
+  „Filter zurücksetzen“ als Link.
+- **Karte:** Favoriten-Knopf `.dc-fav` (44 px, rund, auf der Bildfläche; gemerkt = Akzentrand und weiche Fläche, keine
+  Füllung – Symbole bleiben Strichzeichnungen), Tags `.dc-card__tags` (Caption, `--text-secondary`), Herkunft als Links
+  `.dc-card__trip`.
+- **Dubletten-Hinweis** `.dc-conflict`: `--surface-pressed`, Info-Symbol in `--warning`, Text `--text-primary` – Hinweis,
+  keine Fehlerfarbe.
+- In der Reise: „aus Entdecken“ in der Meta-Zeile des Programmpunkts, Buchungskopf `.bk__origin` im Stil von „Nur ich“.
+
+## Reisen: Planung, Unterkünfte, Transport (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_PLANNING_SYSTEM.md`,
+`TRAVEL_ACCOMMODATION_SYSTEM.md`, `TRAVEL_TRANSPORT_SYSTEM.md`.
+
+- **Ablauf:** Einträge ohne Uhrzeit oben im Tag, Zeitspalte „Ohne Uhrzeit“ in `--text-secondary`/`--fs-meta`;
+  daneben 44-px-Knöpfe `chevron-up`/`chevron-down` (am Rand deaktiviert, 35 % Deckkraft). Überschneidung als Zeile
+  unter dem Eintrag: Info-Symbol in `--warning`, Text `--text-primary` 600 – Hinweis, keine Fehlerfarbe.
+- **Buchungsdetail:** Art der Unterkunft als ruhiger Zusatz neben dem Namen (`--text-secondary`, 600); Nächte mit
+  Mond-Symbol; Kontakt als Links (44 px hoch); zugeordnete Dokumente als Chips (Pill, `--border-subtle`, Hover
+  `--surface-pressed`) und Link „+ Dokument“; Fahrten zeigen Spanne · Dauer.
+- **Dialoge:** Programmpunkt mit `.check-row` „Ohne feste Uhrzeit“ (blendet Beginn/Ende aus), Dauer als Hinweis unter
+  „Ende“, Adresse, Reservierung (`app-select`), Kosten + Währung, Notiz als Textfeld. Buchung: „Art der Unterkunft“,
+  Telefon und E-Mail. Dokument: „Gehört zur Buchung“.
+- **Symbol:** `ship` (Fähre) im bestehenden `app-icon`, gleiche Strichsprache; keine zweite Bibliothek.
+
+## Reisen: Reise-Detail › Übersicht (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_TRIP_DETAIL.md`.
+
+- **Titelbild** (nur wenn vorhanden) randlos über der Bordkarte, `app-trip-cover-image` 21 : 8, `--radius-lg`.
+- **„Noch zu klären“**: Karte mit Liste ganzer Zeilen-Knöpfe (min. 56 px): Symbolfeld 40 px auf `--warning-soft` /
+  `--warning`, dringend `--error-soft` / `--error` (wie die Hinweise der Reisen-Übersicht), Titel 600, Detail
+  `--fs-meta`, Pfeil rechts; Hover `--surface-pressed`, Fokus `--focus-ring`.
+- **„Meine Notiz“** (`app-trip-private-note`): Karte mit Schloss-Symbol, Hinweis „Nur für dich sichtbar …“
+  (`--fs-meta`, `--text-secondary`), Text mit Zeilenumbrüchen; Bearbeiten als Textfeld (16 px, Feld-Tokens) mit
+  „Speichern“ (primär) und „Abbrechen“ (sekundär); Bestätigung „Gespeichert“ in `--success-text` mit Haken.
+- **Rückblick**: unter den Links eine Zeile mit Trennlinie – Hinweis + „Ins Archiv“ (`.soft`, Archiv-Symbol) bzw.
+  „Im Archiv seit …“ + „Aus dem Archiv holen“.
+
+## Reisen: Meine Reisen (05.12.2026)
+
+Keine neuen Tokens, keine Markenänderung. Grundlage: `docs/travel/TRAVEL_MY_TRIPS.md`.
+
+- **`app-row-menu`** jetzt global (`shared/ui/data/row-menu.ts`, vorher `features/household/shared/`): „…“-Knopf
+  44 px mit Aktionsmenü (Popover, Pfeiltasten, Escape). Genutzt von Haushalt (Routinen, Verträge, Einkauf) und Reisen
+  (Meine Reisen). Hover/offen jetzt `--surface-pressed` statt eines festen Hellgraus (war im Dunkelmodus zu hell).
+- **Werkzeugleiste Meine Reisen** aus globalen Bausteinen: `app-search-field`, `app-segmented` (Status mit Anzahl,
+  Ansicht Karten/Liste mit Symbolen `grid`/`list`), `app-select` (Sortierung, 13,5 rem). Abstand zur Liste
+  `--space-6`; am Handy bricht sie in Zeilen (Suche · Status wischbar · Sortierung + Ansicht).
+- **Karten mit Status** (Ergebnisliste): dieselbe `.later-card` mit `app-status-label` statt Countdown; abgesagt und
+  archiviert gedämpft (Kalenderblatt grau, Titel `--text-secondary`). Menü oben rechts als eigener Knopf neben dem
+  Öffnen-Knopf (nie verschachtelt). Optionales eigenes Titelbild oben randlos (`app-trip-cover-image` →
+  `app-travel-media`, 16 : 9); auf einem Foto steht der Menüknopf auf `--surface-card` mit `--elevation-1`.
+- **Leer nach Filter:** Karte mit Lupe, „Keine Reise passt zu deiner Auswahl.“ und „Filter zurücksetzen“ (sekundär).
+- **Editor:** „Weitere Orte“ als `app-field` + „Ort hinzufügen“, Orte als Chips auf `--travel-soft` mit 44-px-Knopf
+  „<Ort> entfernen“; „Titelbild“ mit „Foto wählen“ (sekundär), Vorschau max. 22 rem, „Titelbild entfernen“ (Link).
+- **Dialoge:** „Reise duplizieren“ (Optionen als globale `.check-row` mit Hinweis) und „Reise löschen?“ (Hauptknopf
+  „Endgültig löschen“ mit Papierkorb) – beide `app-modal-form`.
+
+## Reisen: Dialoge der Reise-Detailseite als eigene Komponenten (07.12.2026)
+
+Keine sichtbare Änderung, keine neuen Tokens. Sechs Formular-Dialoge liegen jetzt in eigenen Komponenten
+(`trip-expense-editor`, `trip-budget-plan-editor`, `trip-category-plan-editor`, `trip-packing-editor`,
+`trip-task-editor`, `trip-event-editor`), weiterhin `app-modal-form` mit denselben Feldern, Chips und Texten.
+Weil Komponenten-Styles gekapselt sind, liefert `features/travel/shared/trip-editor-fields.scss` die bisher in
+`travel.scss` liegenden Werte für diese Dialoge: `.field-row` (Flex, 12 px, ab 760 px untereinander),
+`.baggage-field__label`, gedämpfte `p`/`small`. Chips weiter aus `trip-dialogs.scss`, `.check-row` global.
+Neue Reisen-Dialoge binden diese Datei ein, statt Feldzeilen erneut zu definieren.
+Betragsfelder: `AmountInput` (Formatieren beim Verlassen, „250000“ → „250.000“) hängt sich über den Selektor
+`input[inputmode="decimal"]` an und wirkt nur, wenn die Komponente die Direktive importiert – jede neue Dialog-Komponente
+mit Betragsfeld nimmt sie in `imports` auf (Unit-Test in `travel.spec.ts` prüft das für die Reisen-Dialoge).
+
+**Teil 2 (08.12.2026), ebenfalls ohne sichtbare Änderung:** Reise anlegen/bearbeiten `shared/trip-editor/`
+(`app-trip-editor`: Live-Bordkarte, vier Schritte, weitere Orte, Titelbild, Überschneidung, Verbindungen),
+Duplizieren `list/trip-duplicate-editor` und Löschen `list/trip-delete-dialog`. Die Regeln, die nur der Reise-Dialog
+brauchte, sind aus `travel.scss`/`travel-late.scss` nach `shared/trip-editor/trip-editor.scss` umgezogen (`.more-toggle`,
+`.more`, `.overlap-warning .small`, Gepäck-Chips `.baggage-*`, `.field-error`). Grundregeln der Seite, die alle drei
+Dialoge brauchen (`h3`, Schrift erben, `button:disabled`, Fokusring 3 px `--accent`, Knopf `.secondary`), stehen mit
+denselben Werten in `shared/trip-dialog-base.scss`. Textknöpfe `class="link"` („archivieren“ in der Lösch-Rückfrage,
+„Titelbild entfernen“) hatten keine Regel und zeigten die graue Standardfläche des Browsers; seit 08.12.2026 wie im
+Dokument-Dialog: ohne Fläche und Rahmen, `--text-link`, 600, unterstrichen, `padding: 0` (im Satz bündig);
+„Titelbild entfernen“ neben „Foto wählen“ mit 44 px Zielfläche.
+
+
+## Planner Phase 03: Premium Design Foundation (09.12.2026)
+
+Ausführlich in `docs/planner/03-design-system.md`; hier die Kurzfassung für das globale System.
+
+- **Planner-Bausteine** (`features/organization/shared/ui/`, Katalog `/designsystem/planner`, nur Entwicklung):
+  `app-planner-task-row` (Haken · Titel + eine Metazeile · Unteraufgaben + Priorität; Zeile und Haken getrennte
+  Knöpfe), `app-planner-event` (`block` mit Kalenderleiste und 12 % Tönung, `chip` für Monatszellen; Name als Satz im
+  Knopf statt `aria-label`), `app-planner-agenda-item` (Zeitspalte · Leiste oder Haken · Titel), `app-planner-priority`
+  (drei Balken + Wort, „Niedrig“ in Listen ausgeblendet), `app-planner-date-selector` (Wochenleiste, ← → / Bild ↑↓),
+  `app-planner-project-card`, `app-planner-note-card`, `app-planner-progress` (`bar`/`ring`, erledigt/gesamt),
+  `app-planner-quick-create` (Enter legt an, keine Texterkennung), `app-planner-filter-bar` (Suche · Segmente · Chips
+  · Zurücksetzen).
+- **Globale Erweiterungen:** `app-confirm-dialog` (neu, `shared/ui/confirm-dialog`, auf `app-modal-form`);
+  `app-modal-form [tone]="'danger'"` (roter Hauptknopf); `app-state-block [shape]` = `lines` (Standard) · `list`
+  (Haken-Kreis + zwei Zeilen) · `cards` (Kartenraster); `app-link-hints [compact]` (je Bereich ein Symbol + Anzahl,
+  Titel im Bildschirmleser-Text und Tooltip).
+- **Tokens:** `--planner-*` (Komponenten, alle auf Semantik), `--button-danger-*`, Kalenderfarben `--calendar-*` mit
+  Dunkelwerten (`docs/DESIGN_TOKENS.md`). `[data-color]` setzt `--cal` jetzt global in `styles.css`; die vier
+  Organisation-Kopien sind entfernt (`.subs__row` nutzt `--cal`).
+- **Fehler behoben:** Gefahr-Knopf „Ja, löschen“ war im Dunkelmodus weiß auf `#f2998f` (≈ 2,2:1) → `--button-danger-bg`.
+- **Organisation › Reiter:** fünf – Übersicht (vorher Heute) · Kalender · Aufgaben · Notizen · Projekte & Ziele. Am
+  Handy wischbar mit normalem Abstand, der gewählte Reiter rückt ins Bild. „Projekte & Ziele“: Karten nur lesbar,
+  Filter, Laden (Kartenskelett) / Leer / Fehler, kein Hauptknopf bis zur Unterseite.
+
+## Bereichs-Reiter auf `app-area-tabs` (09.12.2026)
+
+Finanzen, Haushalt, Organisation und Reisen (in einer Reise) nutzen jetzt den globalen Baustein `app-area-tabs` statt
+je einer eigenen Kopie der Reiter-Stile (freigegeben vom Nutzer). Entfernt: `.tabs*`/`.tab-label--*` in
+`private-finance.scss`, `finance-blocks(-late).scss`, `.subtabs/.subtab` in `household.scss`, `.tabs*` in
+`organization.scss`, `travel.scss`, `travel-late.scss` sowie die Reiter-Regeln in `domain-layout.scss` (dort bleibt nur
+der Abstand 22 px, Handy 10 px). Die eigenen Tastatur-Handler der Seiten entfallen (der Baustein kann ← → Pos1 Ende).
+
+Sichtbare Änderung: am Handy überall die ruhige unterstrichene Leiste in Bereichsfarbe statt der gefüllten
+Pillen-Leiste (Haushalt, Organisation, Reisen) – wie in DESIGN.md › Reiter beschrieben; am Rechner aktiv in
+`--area-accent` statt Tinte (Haushalt, Organisation, Reisen). IDs (`fin-tab-…`, `hh-tab-…`, `org-tab-…`,
+`reisen-tab-…`), Panels und Beschriftungen unverändert. Fünf Reiter passen bei 390 px ohne Wischen (Finanzen,
+Organisation); Reisen (sechs) und 320 px bleiben wischbar.
+
+## Planner Phase 04: Übersicht als Tageszentrale (09.12.2026)
+
+Ausführlich in `docs/planner/04-overview.md`. Organisation › Übersicht (`today/org-today.*`): Kopfkarte (Datum statt
+„Dein Tag“), darunter **Schnell anlegen** (`app-planner-quick-create` mit fünf Arten: Aufgabe · Termin · Notiz ·
+Projekt · Ziel; ab vier Arten am Handy die Arten als eigene Zeile über dem Feld; ⋯ nur für Arten mit Dialog,
+`detailKinds`; nach dem Anlegen eine sichtbare Bestätigung mit „Ansehen“). Dann zwei Spalten (1,25 : 1): **Heute**
+(Agenda, wie die Tageslinie, jetzt mit Herkunft auch an ganztägigen Einträgen) | **Tagesfokus** (höchstens drei,
+`app-planner-task-row`, „x von y erledigt“ + `app-planner-progress` ohne Text, Entfernen-Knopf 44 px, Auswahl als
+eingesunkene Fläche `--surface-sunken`) und **Aufgaben** (Gruppen-Überschriften 13 px/600, „Überfällig“ in
+`--error`). Darunter nachgeordnet drei Spalten mit 16-px-Überschriften: **Demnächst** (Zeitpunkt in Worten +
+Kurzdatum, Herkunft verknüpfter Einträge in Linkfarbe), **Zuletzt bearbeitet**, **Projekte & Ziele** (Zeilen mit
+Fortschrittsbalken statt Karten). Unter 1100 px zwei, unter 960 px eine Spalte. Lade-, Leer- und Fehlerzustände
+über `app-state-block` (Skelett „Liste“). Kein neues Token.
+
+## Planner Phase 05: Persönlicher Kalender (10.12.2026)
+
+Ausführlich in `docs/planner/05-calendar.md`. Organisation › Kalender:
+
+- **Ansichten** Tag · Woche · Monat · Agenda (bestehende Segment-Leiste, vierter Knopf). Am Rechner (> 760 px) Tag und
+  Woche als **Zeitraster** `app-org-time-grid` (`calendar/org-time-grid.*`): Stundenachse 48 px je Stunde
+  (`--fs-caption`, `--text-muted`), Linien `--line`, ganztägige Zeile oben (Chips mit Kategorie-Tönung), Jetzt-Linie in
+  `--accent`, Termine als Blöcke mit Kategorie-Tönung + Kante (`--cat-*`, wie `.week__ev`), Überschneidungen
+  nebeneinander, abgeschnittene Ränder bei Terminen über Mitternacht gestrichelt. Ziehbare Blöcke mit `cursor: grab`,
+  beim Ziehen leicht angehoben. Am Handy Wochenstreifen (44 px) + Tagesagenda, Startansicht Tag.
+- **Filter**: Knopf „Filter“ mit Zähler, darunter Chips (Kategorien mit Farbpunkt, Herkunft) im Stil der bestehenden
+  Filterchips; Leerzustand „Filter blenden alles aus“ mit „Alle wieder zeigen“.
+- **Formular**: Gruppe „Wiederholender Termin – ändern für“ als Radios (`.series-scope`, 44 px Zeilen), Zeitzone hinter
+  Link-Knopf `.tz-toggle` (natives Select wie andere Auswahlfelder), Überschneidungshinweis `.overlap-note` (leise,
+  `--text-muted`, Info-Symbol), Feldfehler `.field-error` in `--error`.
+- **Regel-Editor** `app-org-recurrence-editor`: Zahl + Einheit, Wochentage als runde Umschalter (44 px, gewählt in
+  Organisationsfarbe, `aria-pressed`), Ende als Radios, Zusammenfassung in einer Zeile; Zahlenfelder mit den globalen
+  Eingabe-Tokens.
+- **Erinnerungen** `app-org-reminder-picker`: Chips (mehrfach, `aria-pressed`), darunter ein Hinweis zum Kanal (Push
+  an / aus mit Link zu den Einstellungen / Demo).
+- Kein neues Token, keine neue Bibliothek.
+
+## Planner Phase 06: Persönliche Aufgaben (10.12.2026)
+
+Ausführlich in `docs/planner/06-tasks.md`. Organisation › Aufgaben:
+
+- **Aufbau**: am Rechner links eine Ansichtsspalte `.tnav` (228 px, sticky; Einträge 40 px mit Symbol, Zahl in
+  `--text-muted`, Überfällig in `--error`, aktive Ansicht `--planner-row-selected` + Symbol in Organisationsfarbe,
+  Listen mit Farbpunkt `--calendar-*`), rechts die Liste in einer `.card`. Am Handy (≤ 900 px) werden Ansichten und
+  Listen zu einer wischbaren Zeile runder 44-px-Chips.
+- **Zeilen** bleiben `app-planner-task-row` – keine Karte je Aufgabe. Neu an der Zeile: `extra` (Liste, Wiederholung,
+  Schätzung/eingeplant, Schlagwörter in der Meta-Zeile), `status` (Wort „In Bearbeitung“/„Wiedereröffnet“ in
+  Organisationsfarbe), `selectable`/`selected` (Auswahlkästchen 44 × 44 px ersetzt im Auswahlmodus den Haken) und ein
+  Platz `[ptrActions]` für Aufklappen, Pfeile und Menü.
+- **Schnellerfassung** `.capture`: eine 48-px-Zeile mit Plus in Organisationsfarbe, Fokus als Rand in
+  Organisationsfarbe + weicher Ring `--planner-row-selected`; darunter erkannte Wörter als kleine Marken `.capture__chip`.
+- **Aktionsleiste** `.bulk` (sticky über der Liste, `--surface-sunken`): Zähler, Knöpfe 40 px, Löschen in `--error`.
+- **`app-row-menu`** kann jetzt optional beschriftet sein (`text` + `icon`): dann ein umrandeter Knopf statt „⋯“ –
+  genutzt in der Aktionsleiste. Ohne `text` unverändert.
+- **Formular**: Schlagwörter als `aria-pressed`-Chips (36 px) mit kleinem Eingabefeld „+ Schlagwort“; Details
+  `app-org-task-details` mit Unteraufgaben (44-px-Zeilen, Kästchen in Organisationsfarbe), Zeitblöcken (Uhr-Symbol,
+  „Einplanen“ mit Tag/Beginn/Dauer) und Erledigt-Verlauf.
+- **Kalender**: Zeitblöcke als `.tg__ev.is-block` – helle Fläche `--surface-card`, gepunkteter Rand in Kategoriefarbe,
+  3 px Kante; erledigt halb durchsichtig und durchgestrichen. Bewusst kein Streifenmuster (kein Verlauf).
+- Kein neues Token, keine neue Bibliothek; Ziehen nativ (HTML5), Bewegung nur der bestehende Erledigt-Moment.
+
+## Planner Phase 07: Persönliche Notizen (10.12.2026)
+
+Ausführlich in `docs/planner/07-notes.md`. Organisation › Notizen:
+
+- **Aufbau**: am Rechner drei Spalten – Navigation 200 px (dieselbe `.tnav` wie die Aufgaben, jetzt gemeinsam in
+  `features/organization/shared/planner-nav.scss`), Liste 240–300 px (sticky, eigene Bildlaufleiste), Schreibfläche in
+  einer ruhigen `.npane`-Fläche (`--surface-card`, 1 px `--border-subtle`, `--radius-lg`). Unter 1200 px wird die
+  Navigation zur wischbaren Chip-Zeile; am Handy (≤ 900 px) erst die Liste, dann der Editor im ganzen Bildschirm
+  (`--z-overlay`, „‹ Notizen“ oben). Ohne geöffnete Notiz zeigt die rechte Spalte einen gestrichelten Leerzustand.
+- **Zeilen** statt Zettelwand: Titel (`--fw-semibold`), eine Zeile Vorschau (`--text-secondary`), Meta in
+  `--fs-caption`, Hover `--planner-row-hover`, Auswahl `--planner-row-selected`; Stern 44 × 44 px rechts, sichtbar beim
+  Überfahren oder gesetzt (dann Organisationsfarbe). Keine Karte, kein Schatten, kein Anheben beim Überfahren.
+- **Schreibfläche**: Titel ohne Rahmen in `--fs-section`, Fokus als 2-px-Linie in Organisationsfarbe; Ordner als
+  leise Auswahl mit Ordnersymbol, Schlagwörter als `#`-Pillen (`--planner-row-selected`) mit gestricheltem
+  „+ Schlagwort“. Text mit Lesebreite 70 Zeichen, Zeilenhöhe 1,65; Überschriften `--fs-section`/`--fs-subsection`/
+  `--fs-card-heading`; Links `--text-link` unterstrichen; Checkliste mit 18-px-Kästchen in Organisationsfarbe, erledigt
+  durchgestrichen in `--text-muted`.
+- **Leiste** (`role="toolbar"`): eine schmale Zeile ohne Fläche, Knöpfe 40 px (Handy 44 px), gedrückt =
+  `--planner-row-selected` + Organisationsfarbe, Trenner 1 px. Am Handy fest unten über der Tastatur. Link-Eingabe
+  als Zeile darunter, „Übernehmen“ als gefüllter Knopf.
+- **Status** links oben als leiser Text (`--fs-caption`); beim Speichern ein pulsierender 6-px-Punkt (bei reduzierter
+  Bewegung ruhig). Hinweise (Archiviert, Speicherfehler, Konflikt) als `.nbanner` auf `--surface-sunken`, Warnung mit
+  3-px-Kante, Knöpfe 40 px.
+- **Gefüllte Knöpfe** („Neue Notiz“, „Speichern“, „Übernehmen“) mit dem Paar `--organization-fill` /
+  `--organization-on` – nicht `--organization-accent` mit Weiß (im Dunkeln zu wenig Kontrast).
+- **Neue Symbole** im bestehenden `app-icon` (gleiche Strichsprache, 24er-Raster): `bold`, `italic`, `heading`,
+  `list-ordered`, `list-checks`, `undo`, `redo`. Kein neues Token, keine zweite Symbolbibliothek.
+
+## Planner Phase 08: Projekte & Ziele (11.12.2026)
+
+Ausführlich in `docs/planner/08-projects.md`. Organisation › Projekte & Ziele:
+
+- **Aufbau**: Navigation 200 px (dieselbe `.tnav`, `features/organization/shared/planner-nav.scss`) | Karten
+  (`app-planner-project-card`, jetzt anklickbar, mit „Nächster Schritt“) oder Detail an derselben Stelle. Unter 1200 px
+  Navigation als Chip-Zeile, im Detail ausgeblendet.
+- **Detail**: eine Fläche `--surface-card` mit 1 px `--border-subtle`, `--radius-lg`, Projektfarbe als 3-px-Leiste oben.
+  Leiste oben: „‹ Projekte & Ziele“, Status-Text, Hauptaktion (gefüllt, `--organization-fill`/`--organization-on`),
+  Menü. Kopf: Art + `app-status-label` + Frist in Worten (überfällig `--error`, halbfett), Titel ohne Rahmen
+  (`--fs-section`, Fokuslinie in Organisationsfarbe), Fortschrittsbalken (max. 520 px).
+- **Spalten**: links Beschreibung (Fläche `--surface-sunken` ohne Rand), Meilensteine, Aufgaben; rechts 240–300 px
+  Karten auf `--surface-page` (Eckdaten, Notizen, Verknüpfungen). Unter 1000 px eine Spalte.
+- **Meilensteine**: Zeilen 48 px, runder Haken 20 px in 44-px-Fläche, erledigt gefüllt + durchgestrichen
+  (`--text-muted`); Fälligkeit `--fs-caption`, überfällig `--error`. Menü je Zeile (Bearbeiten, Nach oben/unten, Löschen).
+- **Hinzufügen-Zeile**: gestrichelter 1-px-Rand `--border-subtle`, „+“ und Platzhalter; beim Fokus durchgezogen in
+  Organisationsfarbe; „Hinzufügen“ erscheint erst mit Text.
+- **Farbwahl**: Punkte 20 px (Dialog 22 px) in 40/44-px-Fläche, gewählt mit doppeltem Ring (`--surface-card` + Farbe).
+- **Anlegen-Dialog** (`app-modal-form`): Art als zwei Optionen mit Symbol und Untertitel (gewählt: Rand + Fläche
+  `--planner-row-selected`), Titel als Pflichtfeld mit Meldung am Feld, Beschreibung, Zieldatum, Farbe.
+- Kein neues Token, keine neuen Symbole, keine neue Bibliothek.
+
+## Planner Phase 09: Zeitliche Koordination (11.12.2026)
+
+Ausführlich in `docs/planner/09-time-coordination.md`.
+
+- **Fristen im Kalender** (Zieldatum, Meilenstein): ganztägig, nur lesbar, Klasse `.is-deadline` setzt `--cat` auf
+  `--organization-accent`; Fahne (`flag`, 12 px im Monat/Raster, 14 px in der Agenda) in `--organization-accent` statt
+  Kategoriepunkt. Marke `cal-tag` „Zieldatum · Projekt“ / „Meilenstein · ‹Projekt›“ mit dem Punkt in Projektfarbe.
+- **Herkunft-Filter**: neuer Chip „Projekte & Ziele“ (gleiche `filters__chip`).
+- **Quellen am Projekt**: Projektkarte und Projekt-Block der Übersicht zeigen verknüpfte Reise/Sparziel als
+  `app-link-hints` (Bereichsfarben, höchstens zwei, dann „+n“).
+- Kein neues Token, kein neues Symbol, keine neue Fläche.
+
+## Haushalt V2: Räume & Einstellungen (11.12.2026)
+
+Ausführlich in `docs/home/HOME_DOMAIN_ARCHITECTURE.md` (Daten und Regeln in `docs/home/HOME_DATA_MODEL.md`).
+
+- **Zugang**: Symbolknopf `page-head__settings` (44 px, Rand `--border`, Fläche `--surface`, Symbol `settings`,
+  Name „Räume und Einstellungen“) im Haushalt-Kopf neben `app-household-people`.
+- **Seite** `/haushalt/einrichten`: Rahmen wie `.hh-main` (max. 860 px, eine Spalte), Zurück-Pfeil als `icon-btn`,
+  Abschnitte über `app-segmented`, je Abschnitt eine `card` aus `household-common.scss`.
+- **Zeilen**: 56 px, Raumsymbol 36 px auf `--area-fill`, Name halbfett, darunter Verwendung in Worten
+  (`--fs-meta`), rechts drei `icon-btn` (Umbenennen, Archivieren/Wiederherstellen, Löschen; Löschen beim Zeigen in
+  `--danger`). Umbenennen direkt in der Zeile. Archivierte Einträge gedämpft mit Pille „archiviert“
+  (`--surface-pressed`).
+- **Zustände**: `app-state-block` (Laden als Liste, Fehler mit „Erneut versuchen“, Leer mit Erklärung); Fehler
+  beim Anlegen am Feld, sonst `app-error-notice`; Erfolg über `app-save-feedback`; Löschen über
+  `app-confirm-dialog` (danger) mit dem Server-Grund bei 409.
+- **Auswahlfelder** (`features/household/shared/masterdata-pickers.ts`): `app-room-select` (optional „Alle
+  Räume“), `app-category-select` (je Bereich), `app-storage-location-select` — dünne Hüllen um `app-select`,
+  Beschriftung über `app-field`. Archivierte Werte erscheinen nur, wenn sie gerade gewählt sind („(archiviert)“).
+- Kein neues Token, keine neuen Symbole, keine neue Bibliothek.
+
+## Haushalt – Home-Farbwelt und Navigation (11.12.2026, Home Phase 03)
+
+Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, `HOME_COMPONENT_INVENTORY.md`.
+
+- **Farbwelt** (freigegeben 11.12.2026): Primary `#A85212`, Amber `#F59A42` (Logo, Grafik nur auf Walnut/dunkel),
+  Walnut `#593B2D`, Soft Peach `#FFF0E3`, Warm Canvas `#F8F6F2`, Text `#302722`, Border `#E8E1D9`. Canvas, Text und
+  Linie gelten nur unter `[data-area='household']`; dunkel die globalen Nachtflächen, keine erzwungene helle Fläche.
+  Kontraste in `npm run check:brand`.
+- **Navigation**: `app-area-tabs` mit genau fünf Unterseiten – Übersicht · Aufgaben & Routinen · Einkaufslisten ·
+  Vorräte · Inventar (Kurzformen am Handy). Verträge sind eine Ansicht der Übersicht (`?bereich=vertraege`, Rückweg
+  „← Übersicht“ als Textknopf 44 px); Inventar zeigt die Geräte ohne Umschalter. Vorräte: Karte mit Status „In
+  Vorbereitung“, ohne Aktion. Alte Links (`tab=heute`, `tab=zuhause`, …) leiten weiter.
+- **Bausteine**: Laden/Fehler/Leer im ganzen Haushalt über `app-state-block`, Suche über `app-search-field` (vorher
+  eigene Kopien). Kein neuer Baustein, kein neues Symbol, keine neue Bibliothek.
+- **Aufgaben & Routinen** (Home Phase 04, 12.12.2026, `docs/home/HOME_TASKS_AND_ROUTINES.md`): Ansichts-Chips Heute ·
+  Anstehend · Überfällig · Routinen · Erledigt; Filterzeile `.filters` (je `app-select`, 160–220 px, am Handy volle
+  Breite, Beschriftung über `ariaLabelledby`); Zeilenmenü `app-row-menu` je Aufgabe; Aufklappbereiche `.task__extra`
+  (Verschieben mit `app-date-picker`, Verlauf als ruhige Liste) unter der Zeile; Archiv als eigene Gruppe unter
+  „Erledigt“. Formular: `.weekday-chip` (Wochentage, 44 px, `aria-pressed`, Fokus `--focus-ring`) und Vorschau
+  `.repeat-preview`. Nur bestehende Tokens und Symbole.

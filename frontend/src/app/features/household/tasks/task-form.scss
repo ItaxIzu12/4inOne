@@ -35,3 +35,34 @@
   display: grid;
   gap: 16px;
 }
+
+// Home Phase 04: Wochentage als Umschalter, Vorschau der nächsten Termine
+.weekday-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.weekday-chip {
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.weekday-chip[aria-pressed='true'] {
+  border-color: var(--text-link);
+  background: var(--accent-soft);
+  color: var(--text-link-hover);
+}
+.weekday-chip:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.repeat-preview {
+  margin-top: -4px;
+}

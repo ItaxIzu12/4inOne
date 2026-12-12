@@ -25,9 +25,10 @@
     color: var(--text-secondary);
     font-size: var(--fs-body);
   }
-  // The card has inner padding; the following content gets a separate outer gap.
+  // Reiter: app-area-tabs (global, seit 09.12.2026) mit class="domain-tabs" – hier nur der Abstand zum Kopf; Aussehen,
+  // Wischen am Handy und Tastatur stehen im Baustein (shared/ui/data/area-tabs.ts).
   .domain-sticky > .domain-tabs {
-    margin-bottom: 0;
+    margin: 22px 0 0;
   }
   .domain-page {
     max-width: var(--content-max-width);
@@ -81,47 +82,13 @@
     .domain-heading > button {
       display: none;
     }
-    .domain-tabs {
-      display: flex;
-      flex-wrap: nowrap;
+    .domain-sticky > .domain-tabs {
       margin: 10px 0 0;
-      padding: 4px;
-      gap: 0;
-      min-height: 48px;
-      border-radius: var(--radius-lg);
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .domain-tabs button {
-      flex: 1 0 auto;
-      min-width: 0;
-      min-height: var(--control-height);
-      padding: 0 8px;
-      border-radius: var(--radius-md);
-      font-size: var(--fs-meta); // Reiter mobil in allen Bereichen 13 px
-      white-space: nowrap;
     }
   }
-  // Sehr schmale Handys (bis 360 px): alle Reiter ohne Wischen sichtbar — schmalere Ränder und 12 px Schrift statt
-  // eines abgeschnittenen letzten Reiters. Reicht der Platz trotzdem nicht, bleibt die Leiste wischbar.
   @media (max-width: 360px) {
     .domain-sticky {
       padding: 6px;
-    }
-    .domain-sticky .domain-tabs {
-      padding: 2px;
-    }
-    .domain-sticky .domain-tabs button {
-      flex: 1 1 auto;
-      min-width: max-content;
-      padding: 0 5px;
-      font-size: 12px;
-    }
-  }
-  // 320 px: noch etwas weniger Innenabstand, damit auch „Transaktionen“ ohne Wischen passt (Klickfläche bleibt ≥ 44 px hoch)
-  @media (max-width: 340px) {
-    .domain-sticky .domain-tabs button {
-      padding: 0 2px;
     }
   }
   .domain-page .caption,

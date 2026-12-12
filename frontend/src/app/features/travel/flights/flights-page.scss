@@ -89,3 +89,55 @@
     padding-top: 20px;
   }
 }
+
+// Verbindungen (Flight Management 05.12.2026): Segmente einer Verbindung mit Umstieg dazwischen
+.fl-journey {
+  display: grid;
+  gap: 8px;
+}
+.fl-journey__title {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.fl-layover {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 0 2px 20px;
+  border-left: 2px dashed var(--border-strong);
+  margin-left: 20px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.fl-layover b {
+  color: var(--text-primary);
+}
+.fl-layover app-icon {
+  width: 16px;
+  height: 16px;
+}
+.fl-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin: 8px 0 4px;
+}
+.fl-stats div {
+  display: grid;
+  gap: 2px;
+}
+.fl-stats dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.fl-stats dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-subsection);
+  font-weight: 700;
+}

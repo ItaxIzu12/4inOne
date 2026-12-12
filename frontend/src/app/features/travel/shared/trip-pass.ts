@@ -35,6 +35,8 @@ export class TripPass {
   readonly open = output<number>();
   readonly openTab = output<TripTab>();
 
+  /** Eigene Überschrift für eine kommende Reise, z. B. „Ausgewählt“ im Travel Hub, wenn es nicht die nächste ist */
+  readonly label = input('');
   private readonly today = localDay(new Date());
   protected readonly phase = computed(() => tripPhase(this.trip(), this.today));
   protected readonly kicker = computed(() => {
@@ -42,7 +44,7 @@ export class TripPass {
     if (phase === 'ongoing') return 'Jetzt unterwegs';
     if (phase === 'past') return 'Vergangene Reise';
     if (phase === 'cancelled') return 'Abgesagt';
-    return this.mode() === 'list' ? 'Als Nächstes' : 'Deine Reise';
+    return this.label() || (this.mode() === 'list' ? 'Als Nächstes' : 'Deine Reise');
   });
   protected readonly from = computed(() => placeParts(this.trip().departure));
   protected readonly to = computed(() => placeParts(this.trip().destination || this.trip().title));

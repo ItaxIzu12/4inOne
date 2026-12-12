@@ -25,14 +25,25 @@ export const DEMO_PAIRS: [ConnectionObjectType, ConnectionObjectType, string, st
   ['TRIP', 'CONTRACT', 'RELATED_TO', 'Gehört zusammen'],
   ['TRIP', 'TRANSACTION', 'FUNDED_BY', 'Finanziert durch'],
   ['DEVICE', 'TRANSACTION', 'FUNDED_BY', 'Finanziert durch'],
+  ['PROJECT', 'TRIP', 'RELATED_TO', 'Gehört zusammen'],
+  ['PROJECT', 'SAVINGS_GOAL', 'FUNDED_BY', 'Finanziert durch'],
+  // Planner Phase 07: Notiz ↔ Aufgabe, Termin, Projekt/Ziel, Reise, Gerät, Vertrag
+  ['NOTE', 'TASK', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'CALENDAR_EVENT', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'PROJECT', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'TRIP', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'DEVICE', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'CONTRACT', 'RELATED_TO', 'Gehört zusammen'],
 ];
 const LABEL: Partial<Record<ConnectionObjectType, string>> = {
   TASK: 'Aufgabe', CALENDAR_EVENT: 'Termin', SAVINGS_GOAL: 'Sparziel', HOUSEHOLD_TASK: 'Haushaltsaufgabe', TRIP: 'Reise',
   DEVICE: 'Gerät', CONTRACT: 'Vertrag', TRANSACTION: 'Transaktion', PAYMENT_RULE: 'Wiederkehrende Zahlung',
+  PROJECT: 'Projekt', NOTE: 'Notiz',
 };
 const DOMAIN: Partial<Record<ConnectionObjectType, ConnectedObject['domain']>> = {
   TASK: 'organisation', CALENDAR_EVENT: 'organisation', SAVINGS_GOAL: 'finanzen', HOUSEHOLD_TASK: 'haushalt', TRIP: 'reisen',
   DEVICE: 'haushalt', CONTRACT: 'haushalt', TRANSACTION: 'finanzen', PAYMENT_RULE: 'finanzen',
+  PROJECT: 'organisation', NOTE: 'organisation',
 };
 
 type Ref = { type: ConnectionObjectType; id: string };
@@ -49,6 +60,8 @@ interface DemoLink {
   b: Ref;
   relation: [string, string];
 }
+
+const PROJECT_STATUS: Record<string, string> = { ACTIVE: 'Aktiv', PAUSED: 'Pausiert', COMPLETED: 'Abgeschlossen', CANCELLED: 'Abgebrochen' };
 
 function iso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -81,6 +94,8 @@ export class DemoConnectionsApi {
     { id: 1, a: ref('TRIP', 1), b: ref('CALENDAR_EVENT', 8), relation: ['SCHEDULED_AS', 'Eingeplant als'] },
     { id: 2, a: ref('TRIP', 1), b: ref('HOUSEHOLD_TASK', 'demo-task-1'), relation: ['AFFECTS', 'Betrifft'] },
     { id: 3, a: ref('SAVINGS_GOAL', 3), b: ref('TASK', 8), relation: ['TASK_FOR', 'Aufgabe für'] },
+    // Planner Phase 09: das Projekt „Umzug“ wird vom Sparziel „Wohnung“ bezahlt
+    { id: 4, a: ref('PROJECT', 1), b: ref('SAVINGS_GOAL', 4), relation: ['FUNDED_BY', 'Finanziert durch'] },
   ];
   private dismissed = new Set<string>();
   private suggestionList: { key: string; a: Ref; b: Ref; reason: string }[] = [
@@ -128,6 +143,23 @@ export class DemoConnectionsApi {
         facts: { type: 'TASK', text: t.title, day: t.due_date },
         open: t.status !== 'DONE',
       });
+    }
+    // Planner Phase 09: Projekte und Ziele (ohne archivierte, wie registry.KINDS[PROJECT]) – sonst ließe sich im
+    // Projekt-Detail der Demo nichts verknüpfen
+    for (const p of this.sync(org.projects(), [])) {
+      const parts = [p.kind === 'GOAL' ? 'Ziel' : 'Projekt', PROJECT_STATUS[p.status] ?? p.status];
+      if (p.target_date) parts.push(`bis ${dm(p.target_date)}`);
+      entries.push({
+        obj: { type: 'PROJECT', id: p.id, title: p.title, subtitle: parts.join(' · '), domain: 'organisation' },
+        facts: { type: 'PROJECT', text: p.title, day: p.target_date },
+        open: p.status === 'ACTIVE' || p.status === 'PAUSED',
+      });
+    }
+    for (const n of this.sync(org.notes(), [])) {
+      // Planner Phase 07: nur ein kurzer Name (Titel oder erste Zeile), nie der Inhalt
+      const first = n.body.split('\n').map((l) => l.replace(/^[#\-*\s[\]x]+/, '').replace(/\*\*|\\/g, '').trim()).find(Boolean) ?? 'Notiz';
+      const title = n.title.trim() || (first.length > 60 ? `${first.slice(0, 60)}…` : first);
+      entries.push({ obj: { type: 'NOTE', id: n.id, title, subtitle: 'Notiz', domain: 'organisation' }, facts: { type: 'NOTE', text: title, day: null } });
     }
     for (const g of this.sync(this.injector.get(PrivateFinanceApi).goals(iso(today).slice(0, 7)), [])) {
       entries.push({

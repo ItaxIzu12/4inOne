@@ -98,6 +98,7 @@ export type IconName =
   | 'mountain'
   | 'car'
   | 'bus'
+  | 'ship'
   | 'train'
   | 'ticket'
   | 'luggage'
@@ -114,7 +115,15 @@ export type IconName =
   | 'pill'
   | 'arrow-left'
   | 'mail'
-  | 'send';
+  | 'send'
+  // Notizen-Editor (Planner Phase 07): Formatierung in derselben Strichsprache
+  | 'bold'
+  | 'italic'
+  | 'heading'
+  | 'list-ordered'
+  | 'list-checks'
+  | 'undo'
+  | 'redo';
 @Component({
   selector: 'app-icon',
   standalone: true,
@@ -241,6 +250,13 @@ export class AppIcon {
     'shirt': 'M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3Z',
     'mail': 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm-1 1.5 9 6.5 9-6.5',
     'send': 'M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z',
+    'bold': 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
+    'italic': 'M10 5h8M6 19h8M14 5l-4 14',
+    'heading': 'M6 5v14M18 5v14M6 12h12',
+    'list-ordered': 'M10 6h11M10 12h11M10 18h11M4 5l1-1v5M4 14h2l-2 3h2',
+    'list-checks': 'M13 6h8M13 12h8M13 18h8M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3.5 16.5h3v3h-3z',
+    'undo': 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+    'redo': 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
     'user-plus': 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM3 21a7 7 0 0 1 12.5-4.3M19 14v6m-3-3h6',
     'meat': 'M15.5 3.5c3 1.5 5 5 4 8.5-1.2 4-5.5 6-9.5 5.5l-3.5 3.5a2 2 0 0 1-3-3l3.5-3.5C6.5 10.5 8.5 6 12.5 4c1-.5 2-.7 3-.5Zm-3 6.5a2 2 0 1 0 0 .01',
     'umbrella': 'M12 3a9 9 0 0 0-9 9h18a9 9 0 0 0-9-9Zm0 0v1m0 8v6.5a2.5 2.5 0 0 0 5 0',
@@ -248,6 +264,7 @@ export class AppIcon {
     'archive': 'M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4',
     'mountain': 'M3 20 10 7l4 7 2-3 5 9H3Zm7-13 2.2 4L10 12.5 8 11',
     'car': 'M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2.5h3V16m8 0v2.5h3V16M4 11h16M7.5 13.5h.01m9 0h.01',
+    'ship': 'M4 15.5 5.5 19h13l1.5-3.5L12 13Zm2-1.4V9h12v5.1M9 9V6h6v3M12 6V4M3 21c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1',
     'bus': 'M6 17V6.5A2.5 2.5 0 0 1 8.5 4h7A2.5 2.5 0 0 1 18 6.5V17M6 17h12M6 11h12M8 17v2.5h2.5V17m3 0v2.5H16V17M8.5 14h.01m7 0h.01',
     'train': 'M7 3h10a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2Zm-2 7h14M8.5 13.5h.01m7 0h.01M8 17l-2 4m10-4 2 4',
     'ticket': 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Zm10 0v2m0 2.5v1m0 2.5v2',

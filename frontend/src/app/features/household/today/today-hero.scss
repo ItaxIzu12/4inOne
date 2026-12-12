@@ -159,7 +159,7 @@
     transform 160ms ease;
 }
 .room:hover {
-  border-color: color-mix(in srgb, var(--household-accent, #955e28) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--household-accent, #a85212) 45%, var(--border));
   transform: translateY(-1px);
 }
 .room:focus-visible {
@@ -173,8 +173,8 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
-  background: var(--household-soft, #fef3e8);
-  color: var(--household-accent, #955e28);
+  background: var(--household-soft, #fff0e3);
+  color: var(--household-accent, #a85212);
 }
 .room__icon app-icon {
   width: 20px;
@@ -238,7 +238,7 @@
 
 // ---------- Erledigt-Moment: Kästchen füllt sich mit Haken, Titel wird durchgestrichen, Zeile blendet aus ----------
 .task.is-done .box {
-  border-color: var(--household-accent, #955e28);
+  border-color: var(--household-accent, #a85212);
   background: var(--household-fill);
   opacity: 1;
 }

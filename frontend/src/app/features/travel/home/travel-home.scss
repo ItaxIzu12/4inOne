@@ -30,7 +30,22 @@
   gap: 16px;
   align-items: start;
 }
-// ---------- Zeilen (Hinweise, offene Listen, Ideen) ----------
+// Unterwegs: Budget & Sparen vor der Vorbereitung
+.th-grid--money-first > section:last-child {
+  order: -1;
+}
+.th-none__drafts {
+  margin: 4px 0 0;
+}
+// Kurze Zustände in einer Buchungszeile („jetzt“, „noch nicht gebucht“) – Text, Farbe nur zusätzlich
+.th-tag {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.th-tag--warn {
+  color: var(--warning);
+}
+// ---------- Zeilen (Hinweise, offene Listen, Ideen, Buchungen) ----------
 .th-rows,
 .th-prep {
   display: grid;
@@ -195,6 +210,184 @@
   width: 18px;
   height: 18px;
   color: var(--blue-text);
+}
+// ---------- Travel Hub (08.12.2026, docs/travel/TRAVEL_DASHBOARD.md) ----------
+// Hinweis, wenn eine Angabe fehlt: ruhig, eine Zeile, kein Alarm – der Rest der Seite bleibt nutzbar
+.th-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.th-failed app-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+// Auswahl bei mehreren Reisen: Chips wie die Filter (gedrückt --blue-soft), am Handy waagerecht scrollbar
+.th-choose {
+  min-width: 0; // sonst dehnt die Chip-Leiste die Grid-Spalte über den Bildschirm
+}
+.th-choose ul {
+  position: relative; // hält das unsichtbare Trennzeichen (.sr-only, absolut) im Scrollbereich
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.th-choose__item {
+  display: grid;
+  gap: 0;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.th-choose__item b {
+  font-weight: 600;
+}
+.th-choose__item small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.th-choose__item[aria-pressed='true'] {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.th-choose__item[aria-pressed='true'] b {
+  color: var(--text-link-hover);
+}
+.th-choose__item:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--brand-primary));
+  outline-offset: 2px;
+}
+.th-choose__rule {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--fs-meta);
+}
+// Eigenes Titelbild: flacher Streifen über der Bordkarte – kein Hero, die Bordkarte bleibt das Wichtigste
+.th-hero {
+  display: grid;
+  gap: 12px;
+}
+.th-hero__cover {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+// Unterwegs: heutiger Ablauf wie im Reise-Detail
+.th-today__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.th-today__list li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.th-today__list li:last-child {
+  border-bottom: 0;
+}
+.th-today__time {
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.th-today__list b,
+.th-today__stay b {
+  display: block;
+  color: var(--text-primary);
+}
+.th-today__list small,
+.th-today__stay small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.th-today__stay {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.th-today__stay app-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--blue-text);
+}
+.th-row__open {
+  color: var(--text-secondary);
+}
+// Rückblick: Reise als Link, Fakten als ruhige Liste, ältere Reisen als Zeilen
+.th-review__trip {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.th-review__trip b {
+  font-family: var(--font-display, inherit);
+  font-size: var(--fs-section, 1.25rem);
+  font-weight: 600;
+}
+.th-review__trip small {
+  color: var(--text-secondary);
+}
+.th-review__trip:hover b {
+  color: var(--text-link-hover);
+}
+.th-review__trip:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-color, var(--brand-primary));
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}
+.th-review__facts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.th-review__facts dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.th-review__facts dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.th-review__h {
+  margin: 16px 0 4px;
+  font-size: var(--fs-secondary);
+  color: var(--text-secondary);
 }
 @media (max-width: 860px) {
   .th-grid {

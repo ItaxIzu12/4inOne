@@ -49,8 +49,9 @@ def test_task_validation_and_reopen(client):
     r=client.post(BASE+'tasks/',{'title':'x','due_date':'2026-09-24','due_time':'09:00'},format='json')
     url=f"{BASE}tasks/{r.data['id']}/"
     assert client.patch(url,{'due_date':None},format='json').status_code == 400
-    for status in ['IN_PROGRESS','DONE','OPEN']:
-        assert client.patch(url,{'status':status},format='json').data['status'] == status
+    # Planner Phase 06: „Wieder öffnen“ (OPEN von älteren Clients) ergibt „Wiedereröffnet“
+    for status, expected in [('IN_PROGRESS','IN_PROGRESS'),('DONE','DONE'),('OPEN','REOPENED')]:
+        assert client.patch(url,{'status':status},format='json').data['status'] == expected
     assert client.patch(url,{'due_date':None,'due_time':None},format='json').status_code == 200
 
 
@@ -168,7 +169,7 @@ def test_task_filters_recurrence_and_past_due(client):
     assert PersonalTask.objects.filter(title='Wochenplanung').count() == 1
     assert [t['title'] for t in client.get(BASE+'tasks/?status=DONE').data] == ['Präsentation']
     reopened = client.patch(f"{BASE}tasks/{now.data['id']}/", {'status': 'OPEN'}, format='json')
-    assert reopened.data['status'] == 'OPEN'
+    assert reopened.data['status'] == 'REOPENED'  # Planner Phase 06
     once = client.patch(f"{BASE}tasks/{weekly.data['id']}/", {'recurrence': None}, format='json')
     assert (once.data['recurrence_days'], once.data['repeat']) == (None, None)
     assert client.delete(f"{BASE}tasks/{late.data['id']}/").status_code == 204

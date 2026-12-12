@@ -1,10 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, BookingDuplicateQuery, ChecklistTemplate, ContactOption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft } from './travel-api.service';
+import { Airport, BookingDuplicateQuery, ChecklistTemplate, ChecklistTemplateItem, ContactOption, IdeaAdoptRequest, IdeaAdoptResult, IdeaAdoption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions, TripPrivateNote } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances, localDay } from '../shared/travel-logic';
-import { TRANSITION_MESSAGES, transitionError, tripDays } from '../shared/trip-lifecycle';
+import { TRANSITION_MESSAGES, transitionError, tripDays, tripLifecycle } from '../shared/trip-lifecycle';
 import { BarcodeFormat, BoardingPass, maskedPnr, parseBcbp } from '../shared/boarding-logic';
+import { ImportPreview } from '../shared/boarding-import-logic';
+import { urlError } from '../shared/idea-logic';
 import { DEMO_RATES } from '../../../core/fx/fx.service';
 import { HomeCurrency } from '../../../core/fx/home-currency';
 
@@ -30,11 +32,25 @@ function dateOnly(daysOffset: number): string {
 }
 function demoIdea(data: Partial<TripIdea> & Pick<TripIdea, 'id'>): TripIdea {
   return { kind: 'DESTINATION', title: '', place: '', country: '', category: 'OTHER', custom_category: '', url: '', note: '', season: '',
-    has_image: false, trip: null, shared_household: false, share_image: false, mine: true, owner_name: '', ...data };
+    has_image: false, trip: null, shared_household: false, share_image: false, mine: true, owner_name: '', favorite: false, tags: [], ...data };
+}
+/** Notiz und Link einer Idee für den übernommenen Eintrag (höchstens 500 Zeichen, Link bleibt ganz) – wie das Backend. */
+function adoptionNote(idea: TripIdea): string {
+  const url = idea.url.length < 480 ? idea.url : '';
+  const room = 500 - (url ? url.length + 1 : 0);
+  let note = idea.note.trim();
+  if (note.length > room) note = `${note.slice(0, room - 1).trimEnd()}…`;
+  return [note, url].filter(Boolean).join('\n');
 }
 function demoDocument(data: Partial<TravelDocument> & Pick<TravelDocument, 'id'>): TravelDocument {
   return { trip: null, category: 'OTHER', custom_category: '', title: '', valid_until: null, issuing_country: '', note: '', visibility: 'PRIVATE',
     has_file: false, file_name: '', content_type: '', size: 0, encrypted: false, mine: true, ...data };
+}
+/** Wie backend `_task_row`: Fälligkeit vor/am Reisebeginn wird zu „Tage vorher“. */
+function taskTemplateItem(task: TripTask, trip?: Pick<Trip, 'start_date'>): ChecklistTemplateItem {
+  if (!task.due_date || !trip?.start_date || task.due_date > trip.start_date) return { title: task.title };
+  const days = Math.round((Date.parse(`${trip.start_date}T12:00:00Z`) - Date.parse(`${task.due_date}T12:00:00Z`)) / 86_400_000);
+  return days <= 365 ? { title: task.title, days_before: days } : { title: task.title };
 }
 function demoBooking(data: Partial<TripBooking> & Pick<TripBooking, 'id' | 'trip' | 'kind' | 'start_date'>): TripBooking {
   const b: TripBooking = {
@@ -48,11 +64,13 @@ function demoBooking(data: Partial<TripBooking> & Pick<TripBooking, 'id' | 'trip
 function withInstants(b: TripBooking): TripBooking {
   const zone = b.start_tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const endZone = b.end_tz || zone;
-  return {
-    ...b,
-    starts_at: zonedToIso(b.start_date, b.start_time, zone),
-    ends_at: b.end_date ? zonedToIso(b.end_date, b.end_time, endZone) : null,
-  };
+  const starts_at = zonedToIso(b.start_date, b.start_time, zone, !!b.start_fold);
+  const ends_at = b.end_date ? zonedToIso(b.end_date, b.end_time, endZone, !!b.end_fold) : null;
+  const duration = b.start_time && b.end_time && ends_at ? Math.round((Date.parse(ends_at) - Date.parse(starts_at)) / 60_000) : null;
+  const local = (value: string | null | undefined) => (value ? zonedToIso(value.slice(0, 10), value.slice(11, 16), zone) : null);
+  const checkin = b.kind === 'FLIGHT' && b.checkin_opens_local !== undefined
+    ? { checkin_opens_at: local(b.checkin_opens_local), checkin_closes_at: local(b.checkin_closes_local) } : {};
+  return { ...b, starts_at, ends_at, duration_minutes: duration, ...checkin };
 }
 function at(daysOffset: number, hhmm: string): string {
   const d = new Date();
@@ -64,7 +82,7 @@ function at(daysOffset: number, hhmm: string): string {
 
 type TripBase = Omit<
   Trip,
-  'packing_total' | 'packing_packed' | 'tasks_open' | 'tasks_total' | 'events_count' | 'budget_spent' | 'participants' | 'my_role'
+  'packing_total' | 'packing_packed' | 'tasks_open' | 'tasks_total' | 'tasks_next_due' | 'events_count' | 'budget_spent' | 'participants' | 'my_role'
 >;
 const BLANK: Omit<TripBase, 'id' | 'title' | 'start_date' | 'end_date'> = {
   destination: '',
@@ -219,6 +237,11 @@ export class DemoReisenApi {
     { id: 4, trip: 1, title: 'Reichstagskuppel', kind: 'ACTIVITY', starts_at: at(BERLIN + 1, '14:30'), ends_at: at(BERLIN + 1, '15:30'), location: 'Platz der Republik', note: 'Ausweis mitnehmen' },
     { id: 5, trip: 1, title: 'Check-out', kind: 'STAY', starts_at: at(BERLIN + 2, '11:00'), ends_at: null, location: 'Hotel Central', note: '' },
     { id: 6, trip: 1, title: 'ICE nach Düsseldorf', kind: 'TRANSPORT', starts_at: at(BERLIN + 2, '16:29'), ends_at: at(BERLIN + 2, '20:50'), location: 'Berlin Hbf', note: 'Wagen 3, Platz 21' },
+    // Planung (05.12.2026): zwei Punkte ohne feste Uhrzeit am Samstag, in eigener Reihenfolge
+    { id: 7, trip: 1, title: 'East Side Gallery', kind: 'ACTIVITY', starts_at: at(BERLIN + 1, '12:00'), ends_at: null, location: 'Friedrichshain', note: '',
+      untimed: true, position: 0, address: 'Mühlenstraße', reservation: '', cost_amount: null, cost_currency: '' },
+    { id: 8, trip: 1, title: 'Flohmarkt Mauerpark', kind: 'ACTIVITY', starts_at: at(BERLIN + 1, '12:00'), ends_at: null, location: 'Prenzlauer Berg', note: 'Nur sonntags – vorher prüfen',
+      untimed: true, position: 1, address: '', reservation: '', cost_amount: null, cost_currency: '' },
   ];
   // Buchungen (Reisen V2 Stufe 2) – Beispieldaten für Italien: Hinflug nur für mich (Buchungsnummer gekürzt),
   // Mietwagen für alle. Die alte Unterkunft („Ferienwohnung Limone“) bleibt bewusst als Freitext stehen und lässt sich
@@ -227,13 +250,26 @@ export class DemoReisenApi {
     demoBooking({ id: 1, trip: 2, kind: 'FLIGHT', title: 'Hinflug', status: 'BOOKED', provider: 'Beispiel-Airline', start_date: dateOnly(SUMMER),
       start_time: '07:10', start_tz: 'Europe/Berlin', end_date: dateOnly(SUMMER), end_time: '08:25', end_tz: 'Europe/Rome', from_place: 'DUS',
       to_place: 'VRN', reference_hint: 'X7••••', has_reference: true, visibility: 'PRIVATE', note: 'Beispieldaten',
-      airline: 'Beispiel-Airline', flight_number: 'XY 1234', terminal: '1', gate: '', cabin: 'ECONOMY', seat: '14C' }),
+      airline: 'Beispiel-Airline', flight_number: 'XY 1234', terminal: '1', gate: '', cabin: 'ECONOMY', seat: '14C',
+      flight_leg: 'OUTBOUND', baggage: '1 × 23 kg, Handgepäck 8 kg',
+      checkin_opens_local: `${dateOnly(SUMMER - 1)}T07:10`, checkin_closes_local: `${dateOnly(SUMMER)}T06:30`, checkin_source: 'AIRLINE' }),
+    // Flight Management (05.12.2026): Rückflug über München – zwei Segmente mit Umstieg, Angaben bewusst unvollständig
+    demoBooking({ id: 5, trip: 2, kind: 'FLIGHT', title: '', status: 'BOOKED', start_date: dateOnly(SUMMER + 7), start_time: '17:05',
+      start_tz: 'Europe/Rome', end_date: dateOnly(SUMMER + 7), end_time: '18:10', end_tz: 'Europe/Berlin', from_place: 'VRN',
+      to_place: 'MUC', airline: 'Beispiel-Airline', flight_number: 'XY 4410', visibility: 'PRIVATE', flight_leg: 'RETURN' }),
+    demoBooking({ id: 6, trip: 2, kind: 'FLIGHT', title: '', status: 'PLANNED', start_date: dateOnly(SUMMER + 7), start_time: '19:20',
+      start_tz: 'Europe/Berlin', end_date: dateOnly(SUMMER + 7), end_time: '20:25', end_tz: 'Europe/Berlin', from_place: 'MUC',
+      to_place: 'DUS', airline: 'Beispiel-Airline', flight_number: 'XY 2007', visibility: 'PRIVATE', flight_leg: 'RETURN' }),
     demoBooking({ id: 3, trip: 4, kind: 'FLIGHT', title: '', status: 'CONFIRMED', start_date: dateOnly(-60), start_time: '09:40',
       start_tz: 'Europe/Berlin', end_date: dateOnly(-60), end_time: '11:55', end_tz: 'Europe/Lisbon', from_place: 'DUS', to_place: 'LIS',
       airline: 'Beispiel-Airline', flight_number: 'XY 2210', cabin: 'ECONOMY', visibility: 'PRIVATE' }),
     demoBooking({ id: 2, trip: 2, kind: 'CAR_RENTAL', title: 'Mietwagen', status: 'CONFIRMED', provider: 'Beispiel-Vermietung', start_date: dateOnly(SUMMER),
       start_time: '09:30', start_tz: 'Europe/Rome', end_date: dateOnly(SUMMER + 7), end_time: '18:00', end_tz: 'Europe/Rome',
       from_place: 'Flughafen Verona', to_place: 'Flughafen Verona', cost_amount: '310.00', cost_currency: 'EUR' }),
+    // Planung (05.12.2026): Fähre über den Gardasee mit Ticket als Dokument
+    demoBooking({ id: 4, trip: 2, kind: 'FERRY', title: '', status: 'BOOKED', provider: 'Beispiel-Schifffahrt', start_date: dateOnly(SUMMER + 3),
+      start_time: '10:15', start_tz: 'Europe/Rome', end_date: dateOnly(SUMMER + 3), end_time: '10:45', end_tz: 'Europe/Rome',
+      from_place: 'Malcesine', to_place: 'Limone', cost_amount: '18.40', cost_currency: 'EUR', contact_phone: '+39 000 000000' }),
   ];
   private expenseList: TripExpense[] = [
     { id: 1, trip: 1, title: 'Hotelanzahlung', amount: '200.00', date: dateOnly(-6), category: 'UNTERKUNFT', currency: 'EUR', amount_trip: '200.00', home_currency: 'EUR', amount_home: '200.00', paid_by: 1, paid_by_name: 'Sophie' },
@@ -277,6 +313,7 @@ export class DemoReisenApi {
       packing_packed: packing.filter((p) => p.is_packed).length,
       tasks_open: tasks.filter((t) => t.status === 'OPEN').length,
       tasks_total: tasks.length,
+      tasks_next_due: tasks.filter((t) => t.status === 'OPEN' && t.due_date).map((t) => t.due_date as string).sort()[0] ?? null,
       events_count: events.length,
       budget_spent: expenses.reduce((sum, e) => sum + Number(e.amount_trip ?? 0), 0).toFixed(2),
       participants: this.participantList.filter((p) => p.trip === trip.id),
@@ -382,6 +419,68 @@ export class DemoReisenApi {
     this.participantList = this.participantList.filter((p) => p.trip !== id);
     return of(undefined);
   }
+  // ---------- Meine Reisen: Duplizieren, Archiv, Titelbild – wie reisen/views.py ----------
+  duplicateTrip(id: number, o: TripDuplicateOptions): Observable<Trip> {
+    const source = this.tripList.find((t) => t.id === id);
+    if (!source) return throwError(() => ({ status: 404 }));
+    if (!o.start_date) return throwError(() => ({ status: 400, error: { start_date: ['Bitte ein Startdatum wählen.'] } }));
+    if (o.start_date < localDay(new Date())) {
+      return throwError(() => ({ status: 400, error: { start_date: ['Das Startdatum darf nicht in der Vergangenheit liegen.'] } }));
+    }
+    const shiftDays = Math.round((Date.parse(o.start_date) - Date.parse(source.start_date)) / 86_400_000);
+    const shiftDay = (day: string) => new Date(Date.parse(day) + shiftDays * 86_400_000).toISOString().slice(0, 10);
+    const shiftAt = (at: string) => new Date(Date.parse(at) + shiftDays * 86_400_000).toISOString();
+    const now = new Date().toISOString();
+    const trip: TripBase = {
+      ...BLANK, id: this.nextId++, title: (o.title ?? '').trim() || `${source.title} (Kopie)`, destination: source.destination,
+      departure: source.departure, places: [...(source.places ?? [])], notes: source.notes, start_date: o.start_date,
+      end_date: shiftDay(source.end_date), travel_type: source.travel_type, transport_type: source.transport_type,
+      baggage: [...source.baggage], climate: source.climate, currency: source.currency, timezone: source.timezone ?? '',
+      budget_amount: o.budget ? source.budget_amount : null, created_at: now, updated_at: now,
+    };
+    this.tripList.push(trip);
+    this.participantList.push({ id: this.nextId++, trip: trip.id, user: 1, display_name: 'Sophie', is_self: true, role: 'OWNER', added_at: now });
+    if (o.packing) this.packingList.filter((p) => p.trip === id).forEach((p) => this.packingList.push({ ...p, id: this.nextId++, trip: trip.id, is_packed: false, packed_at: null }));
+    if (o.tasks) this.taskList.filter((t) => t.trip === id).forEach((t) => this.taskList.push({ ...t, id: this.nextId++, trip: trip.id, status: 'OPEN', assignee: null, assignee_name: '', due_date: t.due_date ? shiftDay(t.due_date) : null }));
+    if (o.events) this.eventList.filter((e) => e.trip === id).forEach((e) => this.eventList.push({ ...e, id: this.nextId++, trip: trip.id, local: null, starts_at: shiftAt(e.starts_at), ends_at: e.ends_at ? shiftAt(e.ends_at) : null }));
+    if (o.budget) this.budgetCategoryList.filter((b) => b.trip === id).forEach((b) => this.budgetCategoryList.push({ ...b, id: this.nextId++, trip: trip.id }));
+    return of(this.withSummary(trip));
+  }
+  archiveTrip(id: number, archived: boolean): Observable<Trip> {
+    const trip = this.tripList.find((t) => t.id === id);
+    if (!trip) return throwError(() => ({ status: 404 }));
+    const phase = tripLifecycle(trip, localDay(new Date()));
+    if (archived && phase !== 'completed' && phase !== 'cancelled') {
+      return throwError(() => ({ status: 400, error: { detail: 'Nur abgeschlossene oder abgesagte Reisen kommen ins Archiv.' } }));
+    }
+    Object.assign(trip, { archived, archived_at: archived ? new Date().toISOString() : null });
+    return of(this.withSummary(trip));
+  }
+  // „Meine Notiz“ – in der Demo nur im Speicher, für Berlin mit einem Beispiel
+  private privateNotes = new Map<number, TripPrivateNote>([[1, { text: 'Max hat am Samstag Geburtstag – Geschenk vorher besorgen.', updated_at: at(-1, '21:10') }]]);
+  myNote(tripId: number): Observable<TripPrivateNote> {
+    if (!this.tripList.some((t) => t.id === tripId)) return throwError(() => ({ status: 404 }));
+    return of({ ...(this.privateNotes.get(tripId) ?? { text: '', updated_at: null }) });
+  }
+  saveMyNote(tripId: number, text: string): Observable<TripPrivateNote> {
+    if (!this.tripList.some((t) => t.id === tripId)) return throwError(() => ({ status: 404 }));
+    const clean = text.trim();
+    if (clean.length > 5000) return throwError(() => ({ status: 400, error: { text: ['Höchstens 5000 Zeichen.'] } }));
+    if (clean) this.privateNotes.set(tripId, { text: clean, updated_at: new Date().toISOString() });
+    else this.privateNotes.delete(tripId);
+    return of({ ...(this.privateNotes.get(tripId) ?? { text: '', updated_at: null }) });
+  }
+  /** Die Demo speichert keine Dateien (wie bei den Ideen): ohne Titelbild, Hochladen wird abgelehnt. */
+  tripCover(_id: number): Observable<Blob> {
+    return throwError(() => ({ status: 404 }));
+  }
+  saveTripCover(_id: number, _image: File): Observable<Trip> {
+    return throwError(() => ({ status: 400, error: { image: ['In der Demo werden keine Fotos gespeichert.'] } }));
+  }
+  removeTripCover(id: number): Observable<Trip> {
+    const trip = this.tripList.find((t) => t.id === id);
+    return trip ? of(this.withSummary(trip)) : throwError(() => ({ status: 404 }));
+  }
   checkTripOverlaps(startDate: string, endDate: string, excludeId?: number): Observable<Trip[]> {
     if (!startDate || !endDate) return of([]);
     const overlapping = this.tripList.filter(
@@ -443,13 +542,15 @@ export class DemoReisenApi {
   }
 
   events(tripId: number): Observable<TripEvent[]> {
-    return of(this.eventList.filter((e) => e.trip === tripId).map((e) => ({ ...e, local: eventLocal(e) })));
+    return of(this.eventList.filter((e) => e.trip === tripId).map((e) => ({ ...e, local: eventLocal(e), from_idea: this.eventOrigin.has(e.id) })));
   }
   saveEvent(input: Partial<Omit<TripEvent, 'id'>>, id?: number): Observable<TripEvent> {
     // Ortszeit + Zone → Zeitpunkt (wie backend TripEventSerializer)
     const { starts_local, ends_local, ...data } = input;
     if (data.timezone && starts_local) data.starts_at = zonedToIso(starts_local.slice(0, 10), starts_local.slice(11, 16), data.timezone);
     if (data.timezone && ends_local !== undefined) data.ends_at = ends_local ? zonedToIso(ends_local.slice(0, 10), ends_local.slice(11, 16), data.timezone) : null;
+    if (data.cost_amount != null && !data.cost_currency) return throwError(() => ({ status: 400, error: { cost_currency: ['Bitte gib die Währung an.'] } }));
+    if (data.untimed) data.ends_at = null; // ohne Uhrzeit nie ein Ende (wie das Backend)
     if (id) {
       const index = this.eventList.findIndex((e) => e.id === id);
       if (index === -1) return throwError(() => ({ status: 404 }));
@@ -464,14 +565,28 @@ export class DemoReisenApi {
     const index = this.eventList.findIndex((e) => e.id === id);
     if (index === -1) return throwError(() => ({ status: 404 }));
     this.eventList.splice(index, 1);
+    // Wie das Backend (SET_NULL): die Ausgabe bleibt, nur die Herkunft fällt weg
+    this.expenseList = this.expenseList.map((e) => (e.event === id ? { ...e, event: null } : e));
     return of(undefined);
   }
 
   bookings(tripId: number): Observable<TripBooking[]> {
-    return of(this.bookingList.filter((b) => b.trip === tripId).sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id).map((b) => ({ ...b })));
+    return of(this.bookingList.filter((b) => b.trip === tripId).sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id)
+      .map((b) => ({ ...b, from_idea: this.bookingOrigin.has(b.id) })));
   }
   saveBooking(input: Partial<Omit<TripBooking, 'id'>>, id?: number): Observable<TripBooking> {
-    const { reference, ...data } = input;
+    const { reference, checked_in, ...data } = input;
+    const previous = id ? this.bookingList.find((b) => b.id === id) : undefined;
+    // Wie das Backend: „Eingecheckt“ setzt den Zeitpunkt, Quelle der Frist nie geraten, Flugfelder nur bei Flügen
+    if (checked_in !== undefined) data.checked_in_at = checked_in ? (previous?.checked_in_at ?? new Date().toISOString()) : null;
+    const kind = data.kind ?? previous?.kind;
+    if (kind === 'FLIGHT') {
+      const opens = 'checkin_opens_local' in data ? data.checkin_opens_local : previous?.checkin_opens_local;
+      const closes = 'checkin_closes_local' in data ? data.checkin_closes_local : previous?.checkin_closes_local;
+      data.checkin_source = opens || closes ? (data.checkin_source || previous?.checkin_source || 'OWN') : '';
+    } else if (kind) {
+      Object.assign(data, { flight_leg: '', baggage: '', checkin_source: '', checked_in_at: null });
+    }
     const ref = reference === undefined ? {} : { reference_hint: reference.trim() ? maskedPnr(reference.trim()) : '', has_reference: !!reference.trim() };
     if (id) {
       const index = this.bookingList.findIndex((b) => b.id === id);
@@ -495,7 +610,7 @@ export class DemoReisenApi {
     const found = this.bookingList.filter((b) => {
       if (b.trip !== query.trip || b.kind !== query.kind || b.start_date !== query.start_date) return false;
       if (b.status === 'CANCELLED' || b.id === query.exclude) return false;
-      if (query.kind === 'FLIGHT' && query.flight_number) return norm(b.flight_number) === norm(query.flight_number);
+      if (query.kind === 'FLIGHT' && query.flight_number) return normFlight(b.flight_number) === normFlight(query.flight_number);
       if (title) return b.title.toLowerCase() === title || (b.provider ?? '').toLowerCase() === title;
       return true;
     });
@@ -505,6 +620,7 @@ export class DemoReisenApi {
     const index = this.bookingList.findIndex((b) => b.id === id);
     if (index === -1) return throwError(() => ({ status: 404 }));
     this.bookingList.splice(index, 1);
+    this.expenseList = this.expenseList.map((e) => (e.booking === id ? { ...e, booking: null } : e));
     return of(undefined);
   }
   private references = new Map<number, string>([[1, 'X7K2PQ']]);
@@ -519,7 +635,7 @@ export class DemoReisenApi {
       .filter((b) => b.kind === 'FLIGHT' && (archive ? (b.end_date ?? b.start_date) < today : (b.end_date ?? b.start_date) >= today))
       .sort((a, b) => (archive ? b.starts_at.localeCompare(a.starts_at) : a.starts_at.localeCompare(b.starts_at)))
       .map((b) => ({ ...b, trip_title: this.tripList.find((t) => t.id === b.trip)?.title ?? '',
-        boarding_passes: this.boardingList.filter((p) => demoMatches(p, b)).map((p) => p.id) }));
+        boarding_passes: this.boardingList.filter((p) => this.withMatch(p).booking === b.id).map((p) => p.id) }));
     return of(rows);
   }
   airport(code: string): Observable<Airport> {
@@ -535,23 +651,42 @@ export class DemoReisenApi {
     return of(this.boardingList.map((p) => this.withMatch(p)));
   }
   private withMatch(p: BoardingPass): BoardingPass {
-    const booking = this.bookingList.find((b) => demoMatches(p, b));
+    // Bestätigt gilt die gespeicherte Wahl (wie backend boarding_match.assigned_booking)
+    const booking = p.confirmed ? (this.bookingList.find((b) => b.id === p.booking && b.status !== 'CANCELLED') ?? null) : demoMatch(p, this.bookingList);
     return { ...p, booking: booking?.id ?? null, trip_title: this.tripList.find((t) => t.id === p.trip)?.title ?? '' };
   }
 
-  // ---------- Entdecken (Stufe 5) – Beispielideen ohne Fotos (keine Stock-Bilder; Fotos legt erst die echte App ab) ----------
+  // ---------- Entdecken (Stufe 5, erweitert 05.12.2026) – Beispielideen ohne Fotos (keine Stock-Bilder; Fotos legt erst die
+  // echte App ab). Keine Preise, keine Bewertungen, keine Angebote – nur, was man sich selbst merkt.
   private ideaList: TripIdea[] = [
-    demoIdea({ id: 1, kind: 'DESTINATION', title: 'Madeira', country: 'Portugal', category: 'NATURE', season: 'April bis Juni', note: 'Levada-Wanderungen, Pico do Arieiro zum Sonnenaufgang' }),
-    demoIdea({ id: 2, kind: 'DESTINATION', title: 'Porto', country: 'Portugal', category: 'CITY', season: 'Frühling oder Herbst' }),
+    demoIdea({ id: 1, kind: 'DESTINATION', title: 'Madeira', country: 'Portugal', category: 'NATURE', season: 'April bis Juni', note: 'Levada-Wanderungen, Pico do Arieiro zum Sonnenaufgang',
+      favorite: true, tags: ['Wandern', 'Insel'] }),
+    demoIdea({ id: 2, kind: 'DESTINATION', title: 'Porto', country: 'Portugal', category: 'CITY', season: 'Frühling oder Herbst', tags: ['Wochenende'] }),
     demoIdea({ id: 3, kind: 'SIGHT', title: 'Reichstagskuppel', place: 'Berlin', country: 'Deutschland', category: 'CULTURE', note: 'Vorher online anmelden', trip: 1 }),
-    demoIdea({ id: 4, kind: 'LINK', title: 'Wanderführer Lofoten', category: 'NATURE', url: 'https://example.org/lofoten', note: 'Beispiel-Link' }),
+    demoIdea({ id: 4, kind: 'LINK', title: 'Wanderführer Lofoten', category: 'NATURE', url: 'https://example.org/lofoten', note: 'Beispiel-Link', tags: ['Wandern'] }),
     // E9: von Max im Haushalt geteilt – nur lesen, „Zu meinen Ideen“ legt eine eigene Kopie an
     demoIdea({ id: 5, kind: 'DESTINATION', title: 'Gardasee', country: 'Italien', category: 'RELAX', season: 'September', note: 'Mit dem Rad um den See?',
-      shared_household: true, mine: false, owner_name: 'Max' }),
+      shared_household: true, mine: false, owner_name: 'Max', tags: ['Rad'] }),
+    demoIdea({ id: 6, kind: 'SIGHT', title: 'Pastéis de Belém', place: 'Lissabon', country: 'Portugal', category: 'FOOD', note: 'Morgens hingehen, mittags ist es voll',
+      favorite: true, tags: ['Süßes'] }),
+    demoIdea({ id: 7, kind: 'SIGHT', title: 'Canyoning im Tessin', place: 'Valle Verzasca', country: 'Schweiz', category: 'ADVENTURE', season: 'Juli bis September',
+      note: 'Nur mit Guide – Anbieter vorher selbst prüfen' }),
+    demoIdea({ id: 8, kind: 'STAY', title: 'Agriturismo am Hang', place: 'Toskana', country: 'Italien', category: 'RELAX', custom_category: 'Landleben',
+      note: 'Empfehlung von Lena', tags: ['Rad'] }),
   ];
-  private ideaTrip(i: TripIdea): Pick<TripIdea, 'trip_title' | 'trip_is_draft'> {
+  /** Herkunft (wie TripEvent/TripBooking.source_idea): Programmpunkt bzw. Buchung → Idee */
+  private eventOrigin = new Map<number, number>([[4, 3]]);
+  private bookingOrigin = new Map<number, number>();
+  private ideaTrip(i: TripIdea): Pick<TripIdea, 'trip_title' | 'trip_is_draft' | 'adoptions'> {
     const draft = this.draftList.find((d) => d.id === i.trip);
-    return { trip_title: draft?.title ?? this.tripList.find((t) => t.id === i.trip)?.title ?? '', trip_is_draft: !!draft };
+    const title = (trip: number) => this.tripList.find((t) => t.id === trip)?.title ?? '';
+    const adoptions: IdeaAdoption[] = i.mine === false ? [] : [
+      ...[...this.eventOrigin].filter(([, idea]) => idea === i.id).map(([id]) => this.eventList.find((e) => e.id === id))
+        .filter((e): e is TripEvent => !!e).map((e) => ({ type: 'event' as const, id: e.id, trip: e.trip, trip_title: title(e.trip), title: e.title })),
+      ...[...this.bookingOrigin].filter(([, idea]) => idea === i.id).map(([id]) => this.bookingList.find((b) => b.id === id))
+        .filter((b): b is TripBooking => !!b).map((b) => ({ type: 'stay' as const, id: b.id, trip: b.trip, trip_title: title(b.trip), title: b.title })),
+    ];
+    return { trip_title: draft?.title ?? title(i.trip ?? 0), trip_is_draft: !!draft, adoptions };
   }
   ideas(): Observable<TripIdea[]> {
     return of(this.ideaList.map((i) => ({ ...i, ...this.ideaTrip(i) })));
@@ -562,7 +697,8 @@ export class DemoReisenApi {
   }
   saveIdea(input: Partial<TripIdea>, image: File | null, id?: number): Observable<TripIdea> {
     if (image) return throwError(() => ({ status: 400, error: { image: ['Die Demo hat keinen Server: eigene Fotos legst du erst in der echten App ab.'] } }));
-    if (input.url && !/^https?:\/\//i.test(input.url)) return throwError(() => ({ status: 400, error: { url: ['Bitte eine Adresse mit http:// oder https:// angeben.'] } }));
+    const badUrl = urlError(input.url ?? '');
+    if (badUrl) return throwError(() => ({ status: 400, error: { url: [badUrl] } }));
     const { remove_image, ...data } = input;
     void remove_image;
     const withTitle = (i: TripIdea) => ({ ...i, ...this.ideaTrip(i) });
@@ -580,6 +716,8 @@ export class DemoReisenApi {
   removeIdea(id: number): Observable<void> {
     if (this.ideaList.find((i) => i.id === id)?.mine === false) return throwError(() => ({ status: 403 }));
     this.ideaList = this.ideaList.filter((i) => i.id !== id);
+    // Übernommene Einträge bleiben, nur die Herkunft entfällt (SET_NULL)
+    for (const origin of [this.eventOrigin, this.bookingOrigin]) origin.forEach((idea, key) => { if (idea === id) origin.delete(key); });
     return of(undefined);
   }
   copyIdea(id: number): Observable<TripIdea> {
@@ -588,12 +726,53 @@ export class DemoReisenApi {
     if (found.mine !== false) return throwError(() => ({ status: 400, error: { detail: 'Das ist schon deine Idee.' } }));
     const { id: _id, owner_name: _owner, ...rest } = found;
     void _id; void _owner;
-    const copy = demoIdea({ ...rest, id: this.nextId++, trip: null, has_image: false, shared_household: false, share_image: false, mine: true, owner_name: '' });
+    const copy = demoIdea({ ...rest, id: this.nextId++, trip: null, has_image: false, shared_household: false, share_image: false, mine: true, owner_name: '',
+      favorite: false, adoptions: [] });
     this.ideaList.unshift(copy);
     return of({ ...copy, ...this.ideaTrip(copy) });
   }
   ideaImage(_id: number): Observable<Blob> {
     return throwError(() => ({ status: 404 }));
+  }
+  /** Wie backend TripIdeaViewSet.adopt: nur eigene Ideen, Reise mit Schreibrecht, Dublette → 409 mit `existing`. */
+  adoptIdea(id: number, body: IdeaAdoptRequest): Observable<IdeaAdoptResult> {
+    const idea = this.ideaList.find((i) => i.id === id);
+    if (!idea) return throwError(() => ({ status: 404 }));
+    if (idea.mine === false) return throwError(() => ({ status: 403 }));
+    const conflict = (existing: IdeaAdoption) => throwError(() => ({ status: 409, error: { detail: 'Steht schon in dieser Reise.', existing } }));
+    let created: IdeaAdoption | null = null;
+    if (body.target === 'draft') {
+      if (idea.trip && !body.force) {
+        const draft = this.draftList.find((d) => d.id === idea.trip);
+        return conflict({ type: draft ? 'draft' : 'trip', id: idea.trip, trip: idea.trip, trip_title: this.ideaTrip(idea).trip_title ?? '' });
+      }
+      const where = [idea.place, idea.country].filter((v) => v.trim()).join(', ');
+      const notes = [idea.note, idea.season ? `Reisezeit: ${idea.season}` : '', idea.url].filter((v) => v.trim()).join('\n');
+      this.saveDraft({ title: idea.title, destination: where, notes }).subscribe((d) => (created = { type: 'draft', id: d.id, trip: d.id, trip_title: d.title }));
+    } else {
+      const trip = this.tripList.find((t) => t.id === body.trip && t.status !== 'CANCELLED');
+      if (!trip) return throwError(() => ({ status: 400, error: { trip: ['Reise nicht gefunden oder ohne Recht zum Bearbeiten.'] } }));
+      const same = (title: string) => title.trim().toLowerCase() === idea.title.trim().toLowerCase();
+      if (body.target === 'event') {
+        if (!body.date) return throwError(() => ({ status: 400, error: { date: ['Bitte einen Tag wählen.'] } }));
+        const found = this.eventList.find((e) => e.trip === trip.id && (this.eventOrigin.get(e.id) === id || same(e.title)));
+        if (found && !body.force) return conflict({ type: 'event', id: found.id, trip: trip.id, trip_title: trip.title, title: found.title, from_idea: this.eventOrigin.get(found.id) === id });
+        const untimed = !body.time;
+        const position = untimed ? Math.max(0, ...this.eventList.filter((e) => e.trip === trip.id && e.untimed).map((e) => e.position ?? 0)) + 1 : 0;
+        this.saveEvent({ trip: trip.id, title: idea.title, kind: idea.category === 'FOOD' ? 'FOOD' : 'ACTIVITY', location: idea.place, note: adoptionNote(idea),
+          timezone: trip.timezone || 'Europe/Berlin', starts_local: `${body.date}T${body.time || '12:00'}`, untimed, position })
+          .subscribe((e) => { this.eventOrigin.set(e.id, id); created = { type: 'event', id: e.id, trip: trip.id, trip_title: trip.title }; });
+      } else {
+        const found = this.bookingList.find((b) => b.trip === trip.id && b.kind === 'STAY' && b.status !== 'CANCELLED' && (this.bookingOrigin.get(b.id) === id || same(b.title)));
+        if (found && !body.force) return conflict({ type: 'stay', id: found.id, trip: trip.id, trip_title: trip.title, title: found.title, from_idea: this.bookingOrigin.get(found.id) === id });
+        this.saveBooking({ trip: trip.id, kind: 'STAY', title: idea.title, status: 'PLANNED', visibility: 'TRIP', note: adoptionNote(idea),
+          address: [idea.place, idea.country].filter((v) => v.trim()).join(', '), start_date: trip.start_date ?? '', end_date: trip.end_date ?? '' })
+          .subscribe((b) => { this.bookingOrigin.set(b.id, id); created = { type: 'stay', id: b.id, trip: trip.id, trip_title: trip.title }; });
+      }
+    }
+    if (!created) return throwError(() => ({ status: 400 }));
+    idea.trip = (created as IdeaAdoption).trip;
+    return of({ idea: { ...idea, ...this.ideaTrip(idea) }, created });
   }
 
   // ---------- Dokumente und Vorlagen (Stufe 4) – Beispieldaten, Dateien erst in der echten App ----------
@@ -602,25 +781,32 @@ export class DemoReisenApi {
       note: 'Beispiel: nur Ablaufdatum, kein Scan' }),
     demoDocument({ id: 2, trip: 2, category: 'INSURANCE', title: 'Auslandskrankenversicherung', valid_until: dateOnly(SUMMER + 200) }),
     demoDocument({ id: 3, trip: 1, category: 'HOTEL', title: 'Hotel Central – Bestätigung', visibility: 'TRIP', note: 'Beispiel' }),
+    demoDocument({ id: 4, trip: 2, booking: 4, category: 'BOOKING', title: 'Fährticket Malcesine – Limone', note: 'Beispiel' }),
   ];
   private templateList: ChecklistTemplate[] = [
     { id: 1, kind: 'PACKING', title: 'Städtetrip Winter', items: [{ title: 'Reisepass', category: 'DOKUMENTE' }, { title: 'Warme Jacke', category: 'KLEIDUNG' },
       { title: 'Powerbank', category: 'TECHNIK' }, { title: 'Regenschirm', category: 'UNTERWEGS' }] },
+    { id: 2, kind: 'TASKS', title: 'Fernreise vorbereiten', items: [{ title: 'Impfungen prüfen', days_before: 60 }, { title: 'Reisepass prüfen', days_before: 30 },
+      { title: 'Nachbarn Bescheid geben', days_before: 2 }] },
   ];
   documents(tripId?: number): Observable<TravelDocument[]> {
     const trips = this.tripList;
     return of(this.documentList.filter((d) => (tripId ? d.trip === tripId : d.mine))
       .map((d) => ({ ...d, trip_title: trips.find((t) => t.id === d.trip)?.title ?? '' })));
   }
-  saveDocument(data: Partial<TravelDocument>, file: File | null, id?: number): Observable<TravelDocument> {
+  saveDocument(input: Partial<TravelDocument> & { remove_file?: boolean }, file: File | null, id?: number): Observable<TravelDocument> {
+    const { remove_file, ...data } = input;
     if (file) return throwError(() => ({ status: 400, error: { file: ['Die Demo hat keinen Server: Dateien legst du erst in der echten App ab. Ohne Datei klappt es auch hier.'] } }));
     if (data.visibility === 'TRIP' && (data.category === 'ID' || data.category === 'VISA' || !data.trip)) {
       return throwError(() => ({ status: 400, error: { visibility: ['Ausweis- und Visum-Dokumente und Dokumente ohne Reise bleiben privat.'] } }));
     }
+    // wie das Backend: Erinnerung nur mit Ablaufdatum
+    if (data.remind_days_before && data.valid_until === null) data.remind_days_before = null;
     if (id) {
       const index = this.documentList.findIndex((d) => d.id === id);
       if (index === -1) return throwError(() => ({ status: 404 }));
-      this.documentList[index] = { ...this.documentList[index], ...data };
+      const cleared = remove_file ? { has_file: false, file_name: '', content_type: '', size: 0, encrypted: false } : {};
+      this.documentList[index] = { ...this.documentList[index], ...data, ...cleared };
       return of({ ...this.documentList[index] });
     }
     const created = demoDocument({ id: this.nextId++, title: '', category: 'OTHER', ...data });
@@ -647,7 +833,7 @@ export class DemoReisenApi {
     if (from_trip) {
       rest.items = rest.kind === 'PACKING'
         ? this.packingList.filter((p) => p.trip === from_trip).map((p) => ({ title: p.title, category: p.category, quantity: p.quantity }))
-        : this.taskList.filter((t) => t.trip === from_trip).map((t) => ({ title: t.title }));
+        : this.taskList.filter((t) => t.trip === from_trip).map((t) => taskTemplateItem(t, this.tripList.find((x) => x.id === from_trip)));
     }
     if (!rest.items?.length && !id) return throwError(() => ({ status: 400, error: { items: ['Die Vorlage braucht mindestens einen Eintrag.'] } }));
     if (id) {
@@ -664,6 +850,13 @@ export class DemoReisenApi {
     this.templateList = this.templateList.filter((t) => t.id !== id);
     return of(undefined);
   }
+  duplicateTemplate(id: number): Observable<ChecklistTemplate> {
+    const source = this.templateList.find((t) => t.id === id);
+    if (!source) return throwError(() => ({ status: 404 }));
+    const copy: ChecklistTemplate = { ...source, id: this.nextId++, title: `${source.title.slice(0, 72)} (Kopie)`, items: source.items.map((i) => ({ ...i })) };
+    this.templateList.push(copy);
+    return of({ ...copy, items: copy.items.map((i) => ({ ...i })) });
+  }
 
   convertAccommodation(tripId: number): Observable<TripBooking> {
     const trip = this.tripList.find((t) => t.id === tripId);
@@ -677,49 +870,96 @@ export class DemoReisenApi {
   }
 
   expenses(tripId: number): Observable<TripExpense[]> {
-    return of(this.expenseList.filter((e) => e.trip === tripId).map((e) => ({ ...e })));
+    return of(this.expenseList.filter((e) => e.trip === tripId).map((e) => ({ ...e, refunded: this.refundedOf(e) })));
+  }
+  /** Wie das Backend (TRAVEL_BUDGET_SYSTEM.md § 3): Summe der Erstattungen zu einer Ausgabe; null bei Erstattungen. */
+  private refundedOf(e: TripExpense, without?: number): string | null {
+    if (e.kind === 'REFUND') return null;
+    return this.expenseList.filter((r) => r.refund_of === e.id && r.id !== without).reduce((s, r) => s + Number(r.amount), 0).toFixed(2);
+  }
+  /** Erstattung: Währung/Kategorie der Ausgabe, zusammen höchstens so viel wie bezahlt. */
+  private refundCheck(data: Partial<TripExpense>, id?: number): { error?: Record<string, string[]>; patch?: Partial<TripExpense> } {
+    if (data.kind !== 'REFUND' || data.refund_of == null) return {};
+    const original = this.expenseList.find((e) => e.id === data.refund_of);
+    if (!original || original.kind === 'REFUND') return { error: { refund_of: ['Ausgabe nicht gefunden.'] } };
+    const free = Number(original.amount) - Number(this.refundedOf(original, id));
+    if (Number(data.amount ?? 0) > free + 1e-9) {
+      return { error: { amount: [`Mehr als bezahlt: höchstens noch ${free.toFixed(2).replace('.', ',')} ${original.currency} erstattbar.`] } };
+    }
+    const patch: Partial<TripExpense> = { currency: original.currency, category: original.category };
+    if (!id && data.paid_by === undefined) Object.assign(patch, { paid_by: original.paid_by ?? null, shared_with: original.shared_with ?? [] });
+    return { patch };
   }
   saveExpense(data: Partial<Omit<TripExpense, 'id'>>, id?: number): Observable<TripExpense> {
+    const check = this.refundCheck(data, id);
+    if (check.error) return throwError(() => ({ status: 400, error: check.error }));
+    const { manual_rate: manualRate, ...rest } = { ...data, ...check.patch };
+    const manualSent = 'manual_rate' in data;
     if (id) {
       const index = this.expenseList.findIndex((e) => e.id === id);
       if (index === -1) return throwError(() => ({ status: 404 }));
       const before = this.expenseList[index];
-      const next = this.withPayerName({ ...before, ...data });
-      const changed = next.amount !== before.amount || next.currency !== before.currency;
-      this.expenseList[index] = changed ? { ...next, ...this.snapshot(next) } : next;
-      return of(this.expenseList[index]);
+      const next = this.withPayerName({ ...before, ...rest });
+      const changed = next.amount !== before.amount || next.currency !== before.currency || manualSent;
+      this.expenseList[index] = changed ? { ...next, ...this.snapshot(next, manualRate ?? (manualSent ? null : this.keptRate(before, next))) } : next;
+      return of({ ...this.expenseList[index], refunded: this.refundedOf(this.expenseList[index]) });
+    }
+    // Wie das Backend (Reisebudget 05.12.2026): je Buchung bzw. Programmpunkt höchstens eine Ausgabe
+    if (data.booking != null && this.expenseList.some((e) => e.booking === data.booking)) {
+      return throwError(() => ({ status: 400, error: { booking: ['Diese Buchung ist schon als Ausgabe erfasst.'] } }));
+    }
+    if (data.event != null && this.expenseList.some((e) => e.event === data.event)) {
+      return throwError(() => ({ status: 400, error: { event: ['Dieser Programmpunkt ist schon als Ausgabe erfasst.'] } }));
     }
     const trip = this.tripList.find((t) => t.id === data.trip);
-    const base: TripExpense = { id: this.nextId++, trip: 0, title: '', amount: '0.00', currency: trip?.currency ?? (this.home() as TripExpense['currency']), date: dateOnly(0), category: 'SONSTIGES', ...data };
-    const created = this.withPayerName({ ...base, ...this.snapshot(base) });
+    const base: TripExpense = { id: this.nextId++, trip: 0, title: '', amount: '0.00', booking: null, event: null, kind: 'EXPENSE', refund_of: null, currency: trip?.currency ?? (this.home() as TripExpense['currency']), date: dateOnly(0), category: 'SONSTIGES', ...rest };
+    const created = this.withPayerName({ ...base, ...this.snapshot(base, manualRate ?? null) });
     this.expenseList.push(created);
-    return of(created);
+    return of({ ...created, refunded: this.refundedOf(created) });
+  }
+  /** Eigener Kurs bleibt, wenn sich nur der Betrag ändert (wie das Backend). */
+  private keptRate(before: TripExpense, next: TripExpense): string | null {
+    return before.trip_rate_source === 'MANUAL' && before.currency === next.currency ? (before.rate_to_trip ?? null) : null;
   }
   private withPayerName(e: TripExpense): TripExpense {
     const payer = e.paid_by ? this.participantList.find((p) => p.trip === e.trip && p.user === e.paid_by) : undefined;
     return { ...e, paid_by: payer ? payer.user : null, paid_by_name: payer?.display_name ?? '', shared_with: e.shared_with ?? [] };
   }
   /** Wie das Backend beim Speichern: Wert in Reise- und Heimatwährung (Demo: EUR) zum Beispielkurs. */
-  private snapshot(e: TripExpense): Partial<TripExpense> {
+  private snapshot(e: TripExpense, manualRate: string | null = null): Partial<TripExpense> {
     const home = this.home();
     const rate = DEMO_RATES[home] / DEMO_RATES[e.currency];
+    const trip = this.toTrip(e, manualRate);
+    const tripCurrency = this.tripList.find((t) => t.id === e.trip)?.currency;
+    // Wie das Backend: Heimatwährung = Reisewährung → der eigene Kurs gilt auch für den Vergleichswert
+    if (trip.trip_rate_source === 'MANUAL' && home === tripCurrency) {
+      return { ...trip, home_currency: home, rate_to_home: trip.rate_to_trip, amount_home: trip.amount_trip, rate_date: null };
+    }
     return {
-      ...this.toTrip(e),
+      ...trip,
       home_currency: home,
       rate_to_home: rate ? String(rate) : null,
       amount_home: rate ? (Number(e.amount) * rate).toFixed(2) : null,
       rate_date: e.currency === home ? null : dateOnly(0),
     };
   }
-  private toTrip(e: TripExpense): Partial<TripExpense> {
+  private toTrip(e: TripExpense, manualRate: string | null = null): Partial<TripExpense> {
     const tripCurrency = this.tripList.find((t) => t.id === e.trip)?.currency ?? e.currency;
+    if (manualRate && e.currency !== tripCurrency) {
+      // Eigener Kurs (TRAVEL_CURRENCY_RULES.md § 4): Quelle MANUAL, Datum heute
+      return { rate_to_trip: manualRate, amount_trip: (Number(e.amount) * Number(manualRate)).toFixed(2), trip_rate_source: 'MANUAL', trip_rate_date: dateOnly(0) };
+    }
     const rate = DEMO_RATES[tripCurrency] / DEMO_RATES[e.currency];
-    return { rate_to_trip: rate ? String(rate) : null, amount_trip: rate ? (Number(e.amount) * rate).toFixed(2) : null };
+    // Demo: Beispielkurs, keine EZB-Angabe (sonst stünde fälschlich „EZB-Kurs“ dabei)
+    const source = e.currency === tripCurrency ? 'SAME' : '';
+    return { rate_to_trip: rate ? String(rate) : null, amount_trip: rate ? (Number(e.amount) * rate).toFixed(2) : null, trip_rate_source: source, trip_rate_date: null };
   }
   removeExpense(id: number): Observable<void> {
     const index = this.expenseList.findIndex((e) => e.id === id);
     if (index === -1) return throwError(() => ({ status: 404 }));
     this.expenseList.splice(index, 1);
+    // Wie im Backend (SET_NULL): Erstattungen bleiben, nur der Bezug fällt weg
+    this.expenseList = this.expenseList.map((e) => (e.refund_of === id ? { ...e, refund_of: null } : e));
     return of(undefined);
   }
 
@@ -883,11 +1123,29 @@ export class DemoReisenApi {
     };
     this.boardingList.push(pass);
     const out = this.withMatch(pass);
-    if (!out.booking && pass.from_code && pass.to_code && pass.flight_date) {
+    if (!out.booking && demoCandidates(pass, this.bookingList).length > 1) out.ambiguous = true;
+    if (!out.booking && !out.ambiguous && pass.from_code && pass.to_code && pass.flight_date) {
       out.suggestion = { kind: 'FLIGHT', from_place: pass.from_code, to_place: pass.to_code, start_date: pass.flight_date,
         airline: pass.airline_name, flight_number: pass.flight_number, seat: pass.seat, status: 'BOOKED' };
     }
     return of(out);
+  }
+  /** Die Demo hat keinen Server: Originale (PDF, Wallet-Datei) prüft und speichert erst die echte App. */
+  previewBoardingPass(_tripId: number, _file: File): Observable<ImportPreview> {
+    return throwError(() => ({ status: 400, error: { detail: 'Die Demo hat keinen Server: Original-Bordkarten (PDF, Wallet-Datei) prüft und speichert erst die echte App. In Chrome lässt sich hier ein Screenshot lesen.' } }));
+  }
+  importBoardingPass(): Observable<BoardingPass[]> {
+    return throwError(() => ({ status: 400, error: { detail: 'Die Demo speichert keine Dateien.' } }));
+  }
+  assignBoardingPass(id: number, booking: number | null): Observable<BoardingPass> {
+    const pass = this.boardingList.find((b) => b.id === id);
+    if (!pass) return throwError(() => ({ status: 404 }));
+    pass.confirmed = true;
+    pass.booking = booking;
+    return of({ ...pass, trip_title: this.tripList.find((t) => t.id === pass.trip)?.title ?? '' });
+  }
+  boardingPassOriginal(): Observable<Blob> {
+    return throwError(() => ({ status: 404 }));
   }
   deleteBoardingPass(id: number): Observable<void> {
     const index = this.boardingList.findIndex((b) => b.id === id);
@@ -911,13 +1169,26 @@ function demoBoardingPass(trip: number, flightDate: string | null): BoardingPass
   };
 }
 
-/** Wie backend reisen/boarding_match.py: gleiche Reise, Flugtag und Strecke oder Flugnummer. */
+const normFlight = (v?: string) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z0-9]{2})0+/, '$1');
+
+/** Wie backend reisen/boarding_match.py: gleiche Reise und Flugtag, dann gleiche Flugnummer oder – nur wenn eine Seite
+ * keine hat – gleiche Strecke. Verschiedene Flugnummern passen nie. */
 function demoMatches(p: BoardingPass, b: TripBooking): boolean {
-  if (p.trip !== b.trip || b.kind !== 'FLIGHT') return false;
+  if (p.trip !== b.trip || b.kind !== 'FLIGHT' || b.status === 'CANCELLED') return false;
   if (p.flight_date && p.flight_date !== b.start_date) return false;
-  const norm = (v?: string) => (v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z0-9]{2})0+/, '$1');
-  if (p.flight_number && b.flight_number && norm(p.flight_number) === norm(b.flight_number)) return true;
-  return !!p.from_code && !!p.to_code && norm(p.from_code) === norm(b.from_place) && norm(p.to_code) === norm(b.to_place);
+  if (p.flight_number && b.flight_number) return normFlight(p.flight_number) === normFlight(b.flight_number);
+  return !!p.from_code && !!p.to_code && normFlight(p.from_code) === normFlight(b.from_place) && normFlight(p.to_code) === normFlight(b.to_place);
+}
+/** Die passenden Flüge; Treffer über die Flugnummer gehen vor. */
+function demoCandidates(p: BoardingPass, bookings: TripBooking[]): TripBooking[] {
+  const found = bookings.filter((b) => demoMatches(p, b));
+  const byNumber = found.filter((b) => !!p.flight_number && !!b.flight_number);
+  return byNumber.length ? byNumber : found;
+}
+/** Genau ein Flug – sonst keiner. */
+function demoMatch(p: BoardingPass, bookings: TripBooking[]): TripBooking | null {
+  const found = demoCandidates(p, bookings);
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Kleine Flughafenliste nur für die Demo (die echte App nutzt die lokale Liste im Backend, airportsdata). */
@@ -936,5 +1207,5 @@ function eventLocal(e: TripEvent): TripEvent['local'] {
   if (!e.timezone) return null;
   const start = localParts(e.starts_at, e.timezone);
   const end = e.ends_at ? localParts(e.ends_at, e.timezone) : null;
-  return { start_date: start.date, start_time: start.time, end_date: end?.date ?? null, end_time: end?.time ?? null };
+  return { start_date: start.date, start_time: e.untimed ? null : start.time, end_date: end?.date ?? null, end_time: end?.time ?? null };
 }

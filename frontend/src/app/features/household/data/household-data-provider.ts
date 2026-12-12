@@ -18,7 +18,8 @@ import {
   TaskDto,
   TaskInput,
   TaskWeekStatsDto,
-  TaskStatus,
+  TaskHistoryEntryDto,
+  TaskListStatus,
 } from './household-api.service';
 
 /**
@@ -41,7 +42,7 @@ export interface HaushaltDataProvider {
   completeShopping(amount: number | null, listId?: Id | null): Observable<CompleteShoppingResult>;
 
   getOverview(): Observable<HaushaltOverviewDto>;
-  getTasks(status?: TaskStatus): Observable<TaskDto[]>;
+  getTasks(status?: TaskListStatus): Observable<TaskDto[]>;
   getTaskLoad(): Observable<MemberLoadDto[]>;
   getTaskWeek(): Observable<TaskWeekStatsDto>;
   getRoutineStats(): Observable<RoutineStatsDto>;
@@ -51,6 +52,15 @@ export interface HaushaltDataProvider {
   deleteTask(id: Id): Observable<void>;
   completeTask(id: Id, dueDate?: string | null): Observable<TaskDto>;
   reopenTask(id: Id): Observable<TaskDto>;
+  // Home Phase 04 (docs/home/HOME_TASKS_AND_ROUTINES.md)
+  /** Ein Vorkommen einer Routine auslassen; `dueDate` = der Termin, der übersprungen wird (Idempotenz). */
+  skipTask(id: Id, dueDate?: string | null): Observable<TaskDto>;
+  /** Nur dieses Vorkommen auf einen anderen Tag legen (Kalender-Rhythmus bleibt). */
+  postponeTask(id: Id, dueDate: string): Observable<TaskDto>;
+  /** Letztes Erledigen/Überspringen zurücknehmen; `entryId` = der gemeinte Eintrag (sonst 409). */
+  undoTask(id: Id, entryId?: Id | null): Observable<TaskDto>;
+  getTaskHistory(id: Id): Observable<TaskHistoryEntryDto[]>;
+  setTaskArchived(id: Id, archived: boolean): Observable<TaskDto>;
 
   getFolder(): Observable<FolderEntryDto[]>;
   getFolderEntry(id: Id): Observable<FolderEntryDto>;

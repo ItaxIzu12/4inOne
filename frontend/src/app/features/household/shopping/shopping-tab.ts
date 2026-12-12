@@ -1,4 +1,5 @@
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
+import { StateBlock } from '../../../shared/ui/data/state-block';
 import { HouseholdPeople } from '../shared/household-people.service';
 import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
 import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
@@ -33,7 +34,7 @@ import {
   listIcon,
   splitQuantity,
 } from './shopping-logic';
-import { RowMenu, RowMenuItem } from '../shared/row-menu';
+import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { parseMoneyInput } from '../../../shared/ui/currency/money-input';
 import { AuthService } from '../../../core/auth/auth.service';
 import { DEMO_MODE } from '../../../core/demo-context';
@@ -84,7 +85,7 @@ function formatEuro(value: number): string {
 @Component({
   selector: 'app-einkauf-tab',
   standalone: true,
-  imports: [DoneToggle, ErrorNoticeDirective, AmountInput, DatePipe, DecimalPipe, AppIcon, Field, Modal, ModalForm, AppSelect, RowMenu, ScopeNote],
+  imports: [StateBlock, DoneToggle, ErrorNoticeDirective, AmountInput, DatePipe, DecimalPipe, AppIcon, Field, Modal, ModalForm, AppSelect, RowMenu, ScopeNote],
   templateUrl: './shopping-tab.html',
   styleUrls: ['../shared/household-common.scss', './shopping-tab.scss', './shopping-tiles.scss', './shopping-offline.scss'],
 })

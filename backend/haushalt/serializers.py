@@ -1,3 +1,4 @@
+import copy
 from datetime import timedelta
 from decimal import Decimal
 
@@ -8,8 +9,10 @@ from rest_framework import serializers
 from core.models import HouseholdMembership
 from core.recurrence import add_months
 from finanzen.public import Category
-from haushalt import services
-from haushalt.models import FolderEntry, ItemMemory, Section, ShoppingItem, ShoppingList, Task
+from core import rrule
+from haushalt import recurrence, reminders, services, stammdaten
+from haushalt.models import FolderEntry, HomeCategory, HouseholdRoom, ItemMemory, Section, ShoppingItem, ShoppingList, Task, TaskCompletion
+from haushalt.stammdaten_api import _HouseholdField
 
 # Wie in finanzen/serializers.py: deutlich unter dem technisch Möglichen,
 # fängt Tippfehler (eine Null zu viel) ab.
@@ -30,6 +33,26 @@ def _household(serializer):
     if membership is None:
         raise serializers.ValidationError('Dieses Konto ist noch keinem Haushalt zugeordnet.')
     return membership.household
+
+
+class _RoomRefMixin:
+    """Raum als Verweis (Haushalt V2): schreiben über `room_id` (oder wie bisher `room`), lesen mit Name, Symbol und
+    Archiv-Hinweis. Die Auflösung macht stammdaten.resolve_room."""
+
+    def get_room_archived(self, obj) -> bool:
+        return bool(obj.room_ref_id and obj.room_ref.is_archived)
+
+    def _resolve_room(self, attrs):
+        given = 'room_ref' in attrs
+        if not given and 'room' not in attrs:
+            return
+        current = getattr(self.instance, 'room_ref', None) if self.instance is not None else None
+        try:
+            attrs['room_ref'], attrs['room'] = stammdaten.resolve_room(
+                _household(self), room_id_given=given, room=attrs.get('room_ref'), legacy=attrs.get('room', ''), current=current
+            )
+        except stammdaten.NotAssignable as error:
+            raise serializers.ValidationError({'room_id' if given else 'room': str(error)}) from None
 
 
 def _clean_name(value: str) -> str:
@@ -191,8 +214,12 @@ class _HouseholdMemberField(serializers.PrimaryKeyRelatedField):
         return get_user_model().objects.filter(pk__in=member_ids)
 
 
-class TaskSerializer(serializers.ModelSerializer):
+class TaskSerializer(_RoomRefMixin, serializers.ModelSerializer):
     assigned_to = _HouseholdMemberField(required=False, allow_null=True)
+    room_id = _HouseholdField(HouseholdRoom, source='room_ref', required=False, allow_null=True)
+    room_name = serializers.CharField(source='room_ref.name', read_only=True, default=None)
+    room_icon = serializers.CharField(source='room_ref.icon', read_only=True, default=None)
+    room_archived = serializers.SerializerMethodField()
     rotation_member_ids = _HouseholdMemberField(
         source='rotation_members', many=True, required=False
     )
@@ -204,6 +231,16 @@ class TaskSerializer(serializers.ModelSerializer):
         choices=['daily', 'weekly', 'monthly', 'yearly'], required=False, allow_null=True
     )
     streak = serializers.SerializerMethodField()
+    # Home Phase 04
+    category_id = _HouseholdField(HomeCategory, source='category_ref', required=False, allow_null=True)
+    category_name = serializers.CharField(source='category_ref.name', read_only=True, default=None)
+    category_archived = serializers.SerializerMethodField()
+    archived = serializers.BooleanField(required=False, write_only=True)
+    is_archived = serializers.SerializerMethodField()
+    is_postponed = serializers.SerializerMethodField()
+    next_dates = serializers.SerializerMethodField()
+    last_entry = serializers.SerializerMethodField()
+    reminder_offset_minutes = serializers.ChoiceField(choices=reminders.OFFSETS, required=False, allow_null=True)
 
     class Meta:
         model = Task
@@ -221,6 +258,10 @@ class TaskSerializer(serializers.ModelSerializer):
             'recurrence_months',
             'effort',
             'room',
+            'room_id',
+            'room_name',
+            'room_icon',
+            'room_archived',
             'duration_minutes',
             'priority',
             'rotate',
@@ -232,9 +273,24 @@ class TaskSerializer(serializers.ModelSerializer):
             'last_done_at',
             'last_done_by_name',
             'updated_at',
+            'recurrence_mode',
+            'rrule',
+            'recurrence_start',
+            'series_date',
+            'is_postponed',
+            'next_dates',
+            'category_id',
+            'category_name',
+            'category_archived',
+            'archived',
+            'is_archived',
+            'archived_at',
+            'reminder_offset_minutes',
+            'last_entry',
         ]
         read_only_fields = [
-            'id', 'is_done', 'last_done_at', 'last_done_by_name', 'assigned_to_name', 'is_overdue', 'streak', 'updated_at'
+            'id', 'is_done', 'last_done_at', 'last_done_by_name', 'assigned_to_name', 'is_overdue', 'streak', 'updated_at',
+            'recurrence_start', 'series_date', 'archived_at',
         ]
         extra_kwargs = {'description': {'required': False, 'allow_blank': True}}
 
@@ -249,6 +305,31 @@ class TaskSerializer(serializers.ModelSerializer):
 
     def get_status(self, obj) -> str:
         return 'done' if obj.is_done else 'open'
+
+    def get_category_archived(self, obj) -> bool:
+        return bool(obj.category_ref_id and obj.category_ref.archived_at)
+
+    def get_is_archived(self, obj) -> bool:
+        return obj.archived_at is not None
+
+    def get_is_postponed(self, obj) -> bool:
+        return bool(obj.recurrence_mode == Task.RecurrenceMode.CALENDAR and obj.series_date and obj.due_date and obj.series_date != obj.due_date)
+
+    def get_next_dates(self, obj) -> list[str]:
+        """Die nächsten Termine einer Routine (höchstens fünf), zur Kontrolle im Formular und in der Liste."""
+        if not obj.recurrence_mode or obj.is_done or obj.is_paused:
+            return []
+        dates = recurrence.preview(obj.recurrence_start, obj.rrule, obj.recurrence_days, obj.recurrence_months,
+                                   obj.recurrence_mode, obj.due_date, timezone.localdate() - timedelta(days=366), 5)
+        return [d.isoformat() for d in dates]
+
+    def get_last_entry(self, obj) -> dict | None:
+        """Der jüngste Verlaufseintrag – was „Rückgängig“ zurücknehmen würde."""
+        cached = getattr(obj, 'latest_entries', None)
+        entry = cached[0] if cached else (None if cached is not None else obj.completions.order_by('-done_at', '-id').first())
+        if entry is None:
+            return None
+        return {'id': entry.pk, 'kind': entry.kind, 'done_at': entry.done_at, 'occurrence_date': entry.occurrence_date}
 
     def get_streak(self, obj) -> int | None:
         """Serie einer Routine in ihrem Rhythmus (Tage, Wochen, Monate);
@@ -269,9 +350,26 @@ class TaskSerializer(serializers.ModelSerializer):
         return value
 
     def validate_recurrence_months(self, value):
-        if value is not None and not 1 <= value <= 12:
-            raise serializers.ValidationError('Die Wiederholung muss zwischen 1 und 12 Monaten liegen.')
+        if value is not None and not 1 <= value <= recurrence.MAX_MONTHS:
+            raise serializers.ValidationError(f'Die Wiederholung muss zwischen 1 und {recurrence.MAX_MONTHS} Monaten liegen.')
         return value
+
+    def validate_rrule(self, value):
+        if not value:
+            return ''
+        try:
+            return recurrence.validate_rule(value)
+        except rrule.RuleError as error:
+            raise serializers.ValidationError(str(error)) from None
+
+    def validate_category_id(self, category):
+        if category is not None and category.scope != HomeCategory.Scope.TASK:
+            raise serializers.ValidationError('Diese Kategorie gehört zu einem anderen Bereich.')
+        try:
+            stammdaten.check_assignable(category, getattr(self.instance, 'category_ref', None))
+        except stammdaten.NotAssignable as error:
+            raise serializers.ValidationError(str(error)) from None
+        return category
 
     def validate_recurrence_days(self, value):
         if value is not None and not 1 <= value <= 365:
@@ -283,6 +381,69 @@ class TaskSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Das Datum darf nicht mehr als ein Jahr zurückliegen.')
         return value
 
+    def _resolve_recurrence(self, attrs, current):
+        """Wiederholung festlegen (docs/home/HOME_RECURRENCE_RULES.md § 2):
+        - `recurrence` (einfache Auswahl täglich/wöchentlich/monatlich/jährlich) = „Nach Kalender“ mit Intervall;
+        - `recurrence_mode` + Intervall (recurrence_days ODER recurrence_months) oder – nur Kalender – `rrule`;
+        - leerer Modus = einmalig (Intervalle und Regel werden geleert).
+        Ändert sich die Regel oder (Kalender) das Datum im Formular, beginnt die Serie neu ab diesem Datum."""
+        rule_fields = {'recurrence', 'recurrence_mode', 'rrule', 'recurrence_days', 'recurrence_months'}
+        if not rule_fields & set(attrs) and 'due_date' not in attrs:
+            return
+        if 'recurrence' in attrs:
+            choice = attrs.pop('recurrence')
+            attrs['recurrence_days'] = {'daily': 1, 'weekly': 7}.get(choice)
+            attrs['recurrence_months'] = {'monthly': 1, 'yearly': 12}.get(choice)
+            attrs['rrule'] = ''
+            attrs.setdefault('recurrence_mode', Task.RecurrenceMode.CALENDAR if choice else '')
+        elif attrs.get('recurrence_days'):
+            attrs['recurrence_months'] = None
+            attrs.setdefault('rrule', '')
+        elif attrs.get('recurrence_months'):
+            attrs['recurrence_days'] = None
+            attrs.setdefault('rrule', '')
+        if attrs.get('recurrence_mode') == Task.RecurrenceMode.COMPLETION and 'rrule' not in attrs:
+            attrs['rrule'] = ''
+        if attrs.get('rrule'):
+            attrs['recurrence_days'] = attrs['recurrence_months'] = None
+
+        mode = current('recurrence_mode', '')
+        if 'recurrence_mode' not in attrs and (attrs.get('recurrence_days') or attrs.get('recurrence_months') or attrs.get('rrule')) and not mode:
+            mode = attrs['recurrence_mode'] = Task.RecurrenceMode.CALENDAR  # ältere Clients: Intervall ohne Modus
+        rule = current('rrule', '')
+        days, months = current('recurrence_days'), current('recurrence_months')
+        if not mode:
+            if rule_fields & set(attrs):
+                attrs.update(recurrence_mode='', rrule='', recurrence_days=None, recurrence_months=None,
+                             recurrence_start=None, series_date=None)
+            return
+        if mode == Task.RecurrenceMode.COMPLETION:
+            if rule:
+                raise serializers.ValidationError({'rrule': 'Eigene Kalenderregeln gibt es nur bei „Nach Kalender“.'})
+            if not (days or months):
+                raise serializers.ValidationError({'recurrence_days': 'Bitte angeben, nach wie vielen Tagen oder Monaten es wieder dran ist.'})
+            attrs['rrule'] = ''
+            attrs['recurrence_start'] = attrs['series_date'] = None
+            if current('due_date') is None:
+                attrs['due_date'] = timezone.localdate()
+            return
+        if not (rule or days or months):
+            raise serializers.ValidationError({'recurrence_days': 'Bitte einen Rhythmus wählen.'})
+        if rule:
+            attrs['recurrence_days'], attrs['recurrence_months'] = recurrence.interval_mirror(rule)
+        changed = bool(rule_fields & set(attrs)) or 'due_date' in attrs or self.instance is None
+        if changed:
+            start = current('due_date') or timezone.localdate()
+            attrs['recurrence_start'] = start
+            if rule:
+                first = recurrence.first_on_or_after(start, rule, None, None, start)
+                if first is None:
+                    raise serializers.ValidationError({'rrule': 'Diese Regel ergibt in den nächsten Jahren keinen Termin.'})
+                attrs['recurrence_start'] = attrs['due_date'] = first
+            else:
+                attrs['due_date'] = start
+            attrs['series_date'] = attrs['due_date']
+
     def validate(self, attrs):
         def current(field, default=None):
             if field in attrs:
@@ -293,43 +454,37 @@ class TaskSerializer(serializers.ModelSerializer):
                 return getattr(self.instance, field)
             return default
 
-        # Die einfache Auswahl (täglich/wöchentlich/monatlich/jährlich) setzt genau eines
-        # der beiden Intervallfelder; ein direkt gesetztes Intervall löscht das
-        # andere, damit nie beide gelten.
-        if 'recurrence' in attrs:
-            choice = attrs.pop('recurrence')
-            attrs['recurrence_days'] = {'daily': 1, 'weekly': 7}.get(choice)
-            attrs['recurrence_months'] = {'monthly': 1, 'yearly': 12}.get(choice)
-        elif attrs.get('recurrence_days'):
-            attrs['recurrence_months'] = None
-        elif attrs.get('recurrence_months'):
-            attrs['recurrence_days'] = None
+        self._resolve_room(attrs)
 
-        recurrence = current('recurrence_days') or current('recurrence_months')
+        self._resolve_recurrence(attrs, current)
+        recurrence_on = bool(current('recurrence_mode', ''))
         rotate = current('rotate', False)
         rotation = current('rotation_members', [])
 
-        if current('is_paused', False) and not recurrence:
+        if current('is_paused', False) and not recurrence_on:
             raise serializers.ValidationError({'is_paused': 'Pausieren geht nur bei wiederkehrenden Aufgaben.'})
-        if (
-            attrs.get('is_paused') is False
-            and self.instance is not None
-            and self.instance.is_paused
-            and 'due_date' not in attrs
-            and self.instance.due_date is not None
-            and self.instance.due_date < timezone.localdate()
-        ):
-            # Fortsetzen nach einer Pause: ab heute weiter, nicht als
-            # wochenlang überfällige Routine.
-            attrs['due_date'] = timezone.localdate()
+        if attrs.get('is_paused') is False and self.instance is not None and self.instance.is_paused and 'due_date' not in attrs:
+            # Fortsetzen nach einer Pause: nichts nachholen (Kalender: nächster regulärer Termin ab heute, sonst heute)
+            probe = copy.copy(self.instance)
+            for field in ('recurrence_mode', 'rrule', 'recurrence_start', 'recurrence_days', 'recurrence_months'):
+                if field in attrs:
+                    setattr(probe, field, attrs[field])
+            if probe.due_date is None or probe.due_date < timezone.localdate():
+                attrs['due_date'] = services.resume_date(probe)
+                if probe.recurrence_mode == Task.RecurrenceMode.CALENDAR:
+                    attrs['series_date'] = attrs['due_date']
 
-        if recurrence and current('due_date') is None:
-            # Wiederkehrende Aufgaben brauchen einen Startpunkt — ohne Angabe
-            # ist das heute.
-            attrs['due_date'] = timezone.localdate()
+        if current('reminder_offset_minutes') is not None and current('due_date') is None:
+            raise serializers.ValidationError({'reminder_offset_minutes': 'Eine Erinnerung braucht ein Fälligkeitsdatum.'})
+        if 'reminder_offset_minutes' in attrs and attrs['reminder_offset_minutes'] is not None:
+            attrs['reminder_set_by'] = self.context['request'].user
+
+        if 'archived' in attrs:
+            archived = attrs.pop('archived')
+            attrs['archived_at'] = (current('archived_at') or timezone.now()) if archived else None
 
         if rotate:
-            if not recurrence:
+            if not recurrence_on:
                 raise serializers.ValidationError(
                     {'rotate': 'Reihum wechseln geht nur bei wiederkehrenden Aufgaben.'}
                 )
@@ -343,12 +498,25 @@ class TaskSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class TaskHistorySerializer(serializers.ModelSerializer):
+    """Verlauf einer Aufgabe (Home Phase 04): erledigt/übersprungen, von wem, welcher Termin."""
+
+    done_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TaskCompletion
+        fields = ['id', 'kind', 'done_at', 'done_by_name', 'occurrence_date', 'resulting_due_date', 'effort']
+
+    def get_done_by_name(self, obj) -> str | None:
+        return _display_name(obj.done_by) if obj.done_by_id else None
+
+
 # ---------------------------------------------------------------------------
 # Haushaltsordner
 # ---------------------------------------------------------------------------
 
 
-class FolderEntrySerializer(serializers.ModelSerializer):
+class FolderEntrySerializer(_RoomRefMixin, serializers.ModelSerializer):
     """Gerät oder Vertrag. Die Vertragsnummer ist sensibel und steht nur in
     der Detailantwort (und der Antwort auf das eigene Speichern) — nie in
     Listen."""
@@ -360,10 +528,19 @@ class FolderEntrySerializer(serializers.ModelSerializer):
     )
     effective_status = serializers.SerializerMethodField()
     cancellation_deadline = serializers.SerializerMethodField()
+    # Automatisch verlängerter Vertrag nach dem eingetragenen Ende: neue Laufzeit eintragen (services.term_outdated)
+    term_outdated = serializers.SerializerMethodField()
     monthly_equivalent = serializers.SerializerMethodField()
     deadlines = serializers.SerializerMethodField()
     # Fotos/PDF (31.10.2026): nur Metadaten; Inhalt über ordner/{id}/anhaenge/{anhang}/
     attachments = serializers.SerializerMethodField()
+    # Haushalt V2: Raum (nur Geräte) und Kategorie als Verweis; `room` und `category` bleiben als Spiegel.
+    room_id = _HouseholdField(HouseholdRoom, source='room_ref', required=False, allow_null=True)
+    room_name = serializers.CharField(source='room_ref.name', read_only=True, default=None)
+    room_icon = serializers.CharField(source='room_ref.icon', read_only=True, default=None)
+    room_archived = serializers.SerializerMethodField()
+    category_id = _HouseholdField(HomeCategory, source='category_ref', required=False, allow_null=True)
+    category_archived = serializers.SerializerMethodField()
 
     class Meta:
         model = FolderEntry
@@ -384,6 +561,7 @@ class FolderEntrySerializer(serializers.ModelSerializer):
             'notice_period_days',
             'notice_period_months',
             'cancellation_deadline',
+            'term_outdated',
             'auto_renewal',
             'contract_number',
             'reminder_lead_days',
@@ -397,13 +575,19 @@ class FolderEntrySerializer(serializers.ModelSerializer):
             'model',
             'serial_number',
             'room',
+            'room_id',
+            'room_name',
+            'room_icon',
+            'room_archived',
+            'category_id',
+            'category_archived',
             'deadlines',
             'attachments',
             'created_at',
             'updated_at',
         ]
         read_only_fields = [
-            'id', 'effective_status', 'cancellation_deadline', 'monthly_equivalent', 'deadlines', 'created_at', 'updated_at'
+            'id', 'effective_status', 'cancellation_deadline', 'term_outdated', 'monthly_equivalent', 'deadlines', 'created_at', 'updated_at'
         ]
 
     def _viewer(self):
@@ -453,6 +637,9 @@ class FolderEntrySerializer(serializers.ModelSerializer):
             for a in obj.attachments.all()
         ]
 
+    def get_category_archived(self, obj) -> bool:
+        return bool(obj.category_ref_id and obj.category_ref.is_archived)
+
     def get_effective_status(self, obj) -> str:
         if obj.kind == FolderEntry.Kind.CONTRACT:
             return services.contract_status(obj)
@@ -461,6 +648,9 @@ class FolderEntrySerializer(serializers.ModelSerializer):
     def get_cancellation_deadline(self, obj) -> str | None:
         day = services.cancellation_deadline(obj)
         return day.isoformat() if day else None
+
+    def get_term_outdated(self, obj) -> bool:
+        return services.term_outdated(obj)
 
     def get_monthly_equivalent(self, obj) -> str | None:
         value = services.monthly_equivalent(obj)
@@ -548,10 +738,23 @@ class FolderEntrySerializer(serializers.ModelSerializer):
             'model',
             'serial_number',
             'room',
+            'room_ref',
         )
         foreign = device_fields if kind == FolderEntry.Kind.CONTRACT else contract_fields
         for field in foreign:
             attrs.pop(field, None)
+
+        if kind == FolderEntry.Kind.DEVICE:
+            self._resolve_room(attrs)
+        if 'category_ref' in attrs or 'category' in attrs:
+            given = 'category_ref' in attrs
+            try:
+                attrs['category_ref'], attrs['category'] = stammdaten.resolve_category(
+                    _household(self), kind, category_id_given=given, category=attrs.get('category_ref'),
+                    text=attrs.get('category', ''), current=getattr(self.instance, 'category_ref', None),
+                )
+            except stammdaten.NotAssignable as error:
+                raise serializers.ValidationError({'category_id' if given else 'category': str(error)}) from None
 
         if 'status' in attrs:
             allowed = FolderEntry.CONTRACT_STATUSES if kind == FolderEntry.Kind.CONTRACT else FolderEntry.DEVICE_STATUSES

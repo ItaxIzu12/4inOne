@@ -138,9 +138,11 @@
   height: 1em;
 }
 
-/* Anzeigemodus: relative Werte bleiben auch als Kurven, Balken und Diagrammtexte verborgen. */
+/* Anzeigemodus: relative Werte bleiben auch als Kurven, Balken und Diagrammtexte verborgen. Der Datenschutz-Zustand muss
+   jede Layout-Regel schlagen – gekapselte Komponentenregeln wie `.goal-cards .goal__progress { display: block }` sind
+   spezifischer und ließen die Sparziel-Balken sonst sichtbar (12.12.2026). */
 .finance-page.finance-amounts-hidden [data-finance-chart] {
-  display: none;
+  display: none !important;
 }
 
 .finance-page.finance-amounts-hidden .year__bars .bar {

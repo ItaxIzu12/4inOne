@@ -77,6 +77,11 @@ const ALL_ROUTES: Routes = [
         title: brandTitle('Bausteine Finanzen'),
         loadComponent: () => import('./features/design-catalog/finance-catalog').then((m) => m.FinanceCatalog),
         data: { shell: 'bare', hideHeader: true },
+      }, {
+        path: 'designsystem/planner',
+        title: brandTitle('Bausteine Planner'),
+        loadComponent: () => import('./features/design-catalog/planner-catalog').then((m) => m.PlannerCatalog),
+        data: { shell: 'bare', hideHeader: true },
       }]
     : []),
   {

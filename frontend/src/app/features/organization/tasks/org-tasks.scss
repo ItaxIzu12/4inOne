@@ -1,146 +1,265 @@
-// Aufgaben: Ansichts-Chips, schnelles Erfassen, ruhige Liste (keine Tabelle).
-.views {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
+// Aufgaben (Planner Phase 06): Ansichten + Listen links, ruhige Liste rechts. Keine Karte je Aufgabe – Zeilen aus
+// app-planner-task-row, Trennung nur über Abstand und Hover-Fläche. Nur bestehende Tokens.
+.tasks-layout {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: var(--space-5, 20px);
+  align-items: start;
 }
-.view-chip {
+
+// ---- Hauptbereich ----
+.tmain {
+  padding: var(--space-4, 16px) var(--space-3, 12px);
+}
+.tmain__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px) var(--space-3, 12px);
+  padding: 0 var(--space-2, 8px);
+}
+.tmain__head h2 {
+  margin: 0;
+  font-size: var(--fs-section, 1.25rem);
+}
+.tmain__count {
+  color: var(--text-muted);
+  font-size: var(--fs-secondary);
+}
+.tmain__tools {
   display: inline-flex;
-  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 12px);
+  margin-left: auto;
+}
+.tmain__sort {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: var(--control-height); // Filter-Chips überall 44 px (wie Reisen)
-  padding: 0 14px;
+  min-height: 44px;
+  color: var(--text-secondary);
+}
+.tmain__sort app-icon {
+  width: 16px;
+  height: 16px;
+}
+.tmain__sort select {
+  min-height: 36px;
+  padding: 0 8px;
   border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--surface-card);
-  color: var(--text);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+}
+.link-btn[aria-pressed='true'] {
+  border-color: var(--organization-accent);
+  background: var(--planner-row-selected);
+}
+
+// Schnellerfassung: eine Zeile, Plus links, „Hinzufügen“ erst mit Text
+.capture {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: var(--space-3, 12px) 0 0;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+}
+.capture:focus-within {
+  border-color: var(--organization-accent);
+  box-shadow: 0 0 0 3px var(--planner-row-selected);
+}
+.capture > app-icon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--organization-accent);
+}
+.capture input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-body);
+  outline: none;
+}
+.capture__go {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--organization-accent);
+  color: var(--text-on-accent);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.capture__hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin: 6px 10px var(--space-3, 12px);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+.capture__chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--planner-row-selected);
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+
+// Mehrfachauswahl: Leiste über der Liste
+.bulk {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  margin: var(--space-3, 12px) 0 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken, var(--surface-hover));
+}
+.bulk__count {
+  margin-right: auto;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+}
+.bulk__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
   font: inherit;
   font-size: var(--fs-secondary);
   cursor: pointer;
 }
-.view-chip[aria-pressed='true'] {
-  border-color: var(--text-link);
-  background: var(--accent-soft, #f1eefb);
-  color: var(--text-link-hover);
-  font-weight: 600;
+.bulk__btn app-icon {
+  width: 16px;
+  height: 16px;
 }
-.view-chip__count {
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--border-subtle);
-  font-size: var(--fs-caption);
-  font-weight: 700;
-}
-.view-chip__count.is-late {
-  background: var(--error-soft);
+.bulk__btn.is-danger {
   color: var(--error);
 }
-.list {
-  padding: 6px 8px;
-}
-.search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--line);
-}
-.search > app-icon {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  color: var(--text-muted);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-body);
-}
-.search input:focus-visible {
-  outline: none;
-}
-.search:focus-within {
-  border-bottom-color: var(--text-link);
-}
-.tasks {
+
+// ---- Liste ----
+.rows {
+  display: grid;
+  gap: var(--planner-row-gap, 2px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.task {
-  display: flex;
+.rows--nested {
+  margin: 0 0 var(--space-2, 8px);
+}
+.row {
+  border-radius: var(--radius-md);
+}
+.row[draggable='true'] {
+  cursor: grab;
+}
+.row.is-dragging {
+  opacity: 0.5;
+}
+.row__actions {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 60px;
-  padding: 0 4px;
 }
-.task + .task {
-  border-top: 1px solid var(--line);
-}
-.task__main {
+.row__icon {
   display: grid;
-  flex: 1;
-  gap: 3px;
-  min-width: 0;
-  min-height: 52px;
-  padding: 6px 4px;
+  place-items: center;
+  width: 36px;
+  height: 44px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  align-content: center;
+  color: var(--text-secondary);
   cursor: pointer;
 }
-.task__main:hover {
-  background: var(--surface-hover);
+.row__icon app-icon {
+  width: 16px;
+  height: 16px;
 }
-.task__title {
-  font-size: var(--fs-body);
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.row__icon:hover {
+  background: var(--planner-row-hover);
 }
-.task__meta {
+.row__icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.row__icon:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.rename {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px 8px 48px;
+}
+.rename__input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--organization-accent);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--planner-title-size);
+}
+.group-h {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 0;
-  color: var(--text-muted);
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 8px 4px;
+  color: var(--text-secondary);
   font-size: var(--fs-meta);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
-.task__meta span + span::before {
-  padding: 0 6px;
-  content: '·';
-}
-.task__meta .is-high {
-  color: var(--error);
+.group-h span {
+  color: var(--text-muted);
   font-weight: 600;
 }
-.task.is-done .task__title {
-  color: var(--text-muted);
-  text-decoration: line-through;
+.group-h.is-late {
+  color: var(--error);
 }
 .empty {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 32px 12px;
+  padding: var(--space-6, 24px) var(--space-3, 12px);
+  text-align: center;
 }
 .empty h3 {
-  margin: 0;
-  color: var(--text);
+  margin: 0 0 6px;
   font-size: var(--fs-subsection);
 }
 .empty p {
-  margin: 0;
+  margin: 0 0 var(--space-3, 12px);
+}
+.state {
+  padding: 40px 10px;
+  color: var(--text-muted);
+  text-align: center;
 }
 .link-btn {
   display: inline-flex;
@@ -161,73 +280,32 @@
   width: 16px;
   height: 16px;
 }
-.group-by {
-  display: inline-grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  margin: 10px 4px 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--surface-hover);
-}
-.group-by button {
-  min-height: 38px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  cursor: pointer;
-}
-.group-by button[aria-pressed='true'] {
-  background: var(--surface-card);
-  box-shadow: 0 1px 2px rgb(16 24 32 / 0.12);
-  color: var(--text);
-}
-.group-by button:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
-  outline-offset: 1px;
-}
-// Gruppenkopf: Fälligkeit oder Projekt, rechts die Anzahl
-.group-h {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 18px 8px 4px;
-  color: var(--text-secondary);
-  font-size: var(--fs-meta);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.group-h span {
-  color: var(--text-muted);
-  font-weight: 600;
-}
-.group-h.is-late {
+.field-error {
+  margin: 4px 10px 0;
   color: var(--error);
+  font-size: var(--fs-caption);
 }
-.group-by + .group-h,
-.search + .group-h {
-  margin-top: 12px;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
-// Erledigt-Moment: Haken springt ein, die Zeile tritt zurück, dann wird gespeichert
-@media (prefers-reduced-motion: no-preference) {
-  .task.is-ticking {
-    animation: settle 240ms 240ms ease both;
+
+// ---- Handy: Ansichten als wischbare Zeile über der Liste ----
+@media (max-width: 900px) {
+  .tasks-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3, 12px);
+  }
+  .tmain {
+    padding: var(--space-3, 12px) var(--space-1, 4px);
   }
 }
-@keyframes tick {
-  from { transform: scale(0.4); }
-}
-@keyframes settle {
-  to { opacity: 0.4; }
-}
-@media (max-width: 760px) {
-  .list {
-    padding: 4px;
+@media (prefers-reduced-motion: reduce) {
+  .row.is-dragging {
+    opacity: 0.6;
   }
 }

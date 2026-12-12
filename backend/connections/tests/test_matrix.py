@@ -20,7 +20,7 @@ from connections.registry import ALLOWED_PAIRS, KINDS
 from connections.tests.test_auto_links import AUTO, ORDNER, _calendar, _client, _contract, _link, _planned, w  # noqa: F401
 from finanzen.models import PaymentRule, SavingsGoal, Transaction
 from haushalt.models import FolderEntry, Task as HouseholdTask
-from organisation.models import PersonalEvent, PersonalTask
+from organisation.models import PersonalEvent, PersonalNote, PersonalProject, PersonalTask
 from reisen.models import Trip, TripEvent
 
 pytestmark = pytest.mark.django_db
@@ -49,6 +49,10 @@ def _make(world, object_type):
         return Transaction.objects.create(owner=anna, amount=Decimal('42.00'), description='Matrix-Transaktion', datum=today)
     if object_type == T.PAYMENT_RULE:
         return PaymentRule.objects.create(owner=anna, title='Matrix-Zahlung', amount=Decimal('20.00'), anchor_date=today)
+    if object_type == T.PROJECT:
+        return PersonalProject.objects.create(owner=anna, title='Matrix-Projekt')
+    if object_type == T.NOTE:
+        return PersonalNote.objects.create(owner=anna, title='Matrix-Notiz', body='Inhalt')
     raise AssertionError(object_type)
 
 

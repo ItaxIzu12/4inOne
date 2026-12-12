@@ -22,6 +22,10 @@ class ObjectType(models.TextChoices):
     PAYMENT_RULE = 'PAYMENT_RULE', 'Wiederkehrende Zahlung'
     # Vorgesehen, noch in keinem erlaubten Paar.
     BUDGET = 'BUDGET', 'Budget'
+    # Planner Phase 02 (08.12.2026): Projekt oder Ziel aus Organisation (organisation.PersonalProject).
+    PROJECT = 'PROJECT', 'Projekt'
+    # Planner Phase 07 (10.12.2026): private Notiz aus Organisation (organisation.PersonalNote).
+    NOTE = 'NOTE', 'Notiz'
 
 
 class RelationType(models.TextChoices):

@@ -46,8 +46,8 @@ Ladefolge (`angular.json`): `tokens.css` → `styles.css` → Formular-Styles �
 | Bereich | `-brand` (Logo) | `-ink` (Text hell) | `-tint` | `-ink-dark` | `-tint-dark` | `-fill-dark` |
 |---|---|---|---|---|---|---|
 | finance | `#13A274` | `#0E7957` | `#E3F4EE` | `#5CC79C` | `#17302A` | `#1F7A5C` |
-| household | `#F59A42` | `#955E28` | `#FEF3E8` | `#F2A35C` | `#352719` | `#9A5A1F` |
-| organization | `#7864E7` | `#6A59CC` | `#EFECFC` | `#A99BF2` | `#25213D` | `#5B4BC0` |
+| household | `#F59A42` | `#A85212` | `#FFF0E3` | `#F59A42` | `#33251C` | `#A85212` |
+| organization | `#7864E7` | `#5843C6` | `#F0EDFF` | `#A99BF2` | `#25213D` | `#5843C6` |
 | travel | `#2197BE` | `#126F9C` | `#E8F5FC` | `#6CC0EA` | `#163040` | `#126F9C` |
 
 **Travel Editorial (30.11.2026, E1–E2):** zusätzlich `--lk-travel-accent #249BD1` (→ `--travel-graphic`, nur Balken,
@@ -57,6 +57,34 @@ Ringe, Grafik; 3,14:1 auf Weiß), `--lk-travel-cloud #F4F7FA`, `--lk-travel-deep
 #A9BCCB` (8,3:1). Gemessen: Primary 5,56:1 auf Weiß, 5,17 auf Cloud, 5,00 auf Soft Sky; Ink dunkel `#6CC0EA` 8,0:1 auf
 Ozean 850; Weiß auf Fill dunkel 5,56:1; Accent 5,17:1 auf Ozean 850; Sekundärtext `#4F5965` 5,69:1 auf Border-Fläche.
 Die Flächen gelten nur im Reise-Inhalt (`features/travel/shared/travel-editorial-theme.css`, `docs/SECTION_IDENTITY.md`).
+
+**Home-Farbwelt (11.12.2026, Haushalt Phase 03, `docs/home/HOME_DESIGN_SYSTEM.md`):** Ink `#A85212` (vorher `#955E28`),
+Tint `#FFF0E3` (vorher `#FEF3E8`), Ink dunkel = Amber `#F59A42`, Tint dunkel `#33251C`, Fill dunkel `#A85212`; neu
+`--lk-household-deep #593B2D` (Walnut, Kopfkarte), `--lk-household-canvas #F8F6F2`, `--lk-household-text #302722`,
+`--lk-household-border #E8E1D9` → Semantik `--household-graphic`, `--household-deep`, `--household-on-deep(-2)`,
+`--household-on-deep-graphic`, `--household-canvas/-text/-line`. Canvas, Text und Linie lenken nur im Haushalt
+(`[data-area='household']`) `--surface-app`, `--canvas`, `--text-primary`, `--border-default`, `--border` um; dunkel
+gelten Nacht 950 / Nacht 50 / Nacht 650. Das Logo-Element `--lk-household-brand #F59A42` bleibt. Gemessen: Primary
+5,41:1 auf Weiß, 5,01 auf Canvas, 4,85 auf Peach; Weiß auf Walnut 10,06:1; Amber auf Weiß nur 2,19:1 (keine Textfarbe
+auf Hell); Amber 7,08:1 auf Nacht 850 – alle Paare in `npm run check:brand`.
+
+**Planner-Farbwelt (Organisation, 08.12.2026, `docs/planner/02-farbtokens.md`):** `-ink` Primary `#5843C6` (vorher
+`#6A59CC`), `-tint` Lavender `#F0EDFF` (vorher `#EFECFC`), `-fill-dark` = Primary (vorher `#5B4BC0`); neu
+`--lk-organization-accent #7865E9` (→ `--organization-graphic`, nur Grafik; 4,34:1 auf Weiß, 3,88:1 auf Nacht 900) und
+`--lk-organization-deep #30264F` (Deep Iris → `--organization-deep`, Kopfkartenfläche in beiden Modi; Schrift
+`--organization-on-deep` Weiß 13,85:1, `--organization-on-deep-2` Lavender 12,05:1; im Dunkelmodus nur 1,21:1 zur
+Karte → immer mit `--border-subtle`). `-brand #7864E7` bleibt das Logo-Element; `-ink-dark`/`-tint-dark` bleiben
+(gemessen 6,94:1 auf Nacht 900, 6,35:1 auf Tint dunkel). Canvas, Text und Border der Referenz werden nicht übernommen –
+global gelten weiter Ivory, Midnight und die Paper-Linien. Gemessen: Primary 6,92:1 auf Weiß, 6,02:1 auf Lavender, Weiß
+auf Primary 6,92:1, Sekundärtext `#4F5965` 6,19:1 auf Lavender, Nacht 200 auf Deep Iris 6,58:1. `check:brand` rechnet
+alle Paare aus `tokens.css` nach.
+
+**Kalenderfarben (Planner Phase 03, 09.12.2026, `docs/planner/03-design-system.md` § 2.2):** die sechs Datenfarben
+gemeinsamer Kalender jetzt als Primitive `--lk-cal-green|blue|amber|rose|violet|slate` (hell, Werte unverändert) und
+`--lk-cal-*-dark` (neu: `#5fc48d`, `#7fb0f0`, `#e4a54e`, `#f08aab`, `#b4a3f5`, `#9aa8b8`, ≥ 6,4:1 auf Nacht 950–850)
+→ Semantik `--calendar-*` (Dunkelwerte in `theme-dark.css`) → `[data-color] { --cal }` in `styles.css`. Nur Punkt,
+Leiste, Rand – nie Text. Vorher standen die hellen Werte fest in vier Organisation-Stylesheets, dunkel ohne Anpassung.
+Freigegeben am 09.12.2026 (`docs/BRAND_IDENTITY.md` § 12).
 
 **Travel-Semantik (04.12.2026):** im Reise-Inhalt eine eigene semantische Ebene über diesen Primitiven –
 `--travel-bg`, `--travel-surface(-raised/-sunken/-inverse/-inverse-deep)`, `--travel-text(-secondary/-inverse/
@@ -210,6 +238,8 @@ Bewegung erklärt Zustandswechsel, sie schmückt nicht. Keine Dauerbewegung. Bei
 | Chip | `--chip-radius/-bg/-fg` |
 | Dialog | `--dialog-bg/-radius/-shadow` |
 | Navigation | `--nav-item-fg/-fg-active/-bg-active` |
+| Gefahr-Knopf | `--button-danger-bg/-bg-hover/-fg` (Rot 700 in beiden Modi, Weiß 6,54:1; 09.12.2026) |
+| Planner | `--planner-row-*`, `--planner-title-size/-meta-size`, `--planner-priority-high/-medium/-low`, `--planner-event-radius/-tint`, `--planner-today-*`, `--planner-selected-*`, `--planner-progress-track/-fill`, `--planner-deep-*`, `--planner-card-padding` (09.12.2026, alle auf Semantik; Liste in `docs/planner/03-design-system.md` § 2.1) |
 
 **Daten-Bausteine (28.11.2026):** `shared/ui/data/*` nutzen nur die Tokens oben; **keine neuen Tokens oder Primitive**.
 Einzige Ableitung: der Abschnitt „geplant“ in `app-progress-meter` mischt die Bereichsfüllung zu 38 % mit

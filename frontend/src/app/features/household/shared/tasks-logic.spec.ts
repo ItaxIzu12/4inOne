@@ -25,8 +25,11 @@ describe('Aufgaben-Reiter: Anzeigeregeln', () => {
     expect(durationLabel(null)).toBe('');
     expect(initials('Jonas Schneider')).toBe('JS');
     expect(initials('Anna')).toBe('AN');
-    expect(room('kueche')).toMatchObject({ label: 'Küche', icon: 'utensils' });
-    expect(room('')).toBeNull();
+    expect(room({ room: 'kueche' })).toMatchObject({ key: 'kueche', label: 'Küche', icon: 'utensils' });
+    expect(room({ room: '' })).toBeNull();
+    // Haushalt V2: der Stammdaten-Raum zählt (Name nach Umbenennen, eigenes Symbol, eigener Schlüssel)
+    expect(room({ room: 'kueche', room_id: 4, room_name: 'Wohnküche', room_icon: 'utensils' })).toMatchObject({ key: 'id:4', label: 'Wohnküche', icon: 'utensils', order: 0 });
+    expect(room({ room: '', room_id: 12, room_name: 'Hobbykeller', room_icon: 'unbekannt' })).toMatchObject({ key: 'id:12', label: 'Hobbykeller', icon: 'household' });
   });
 
   it('filters by room, person, priority and due status together', () => {
@@ -38,6 +41,7 @@ describe('Aufgaben-Reiter: Anzeigeregeln', () => {
     const ids = (f: Partial<typeof NO_FILTERS>) => filterTasks(tasks, { ...NO_FILTERS, ...f }, today).map((x) => x.id);
     expect(ids({})).toEqual([1, 2, 3]);
     expect(ids({ room: 'kueche' })).toEqual([1]);
+    expect(ids({ room: 'none' })).toEqual([3]);
     expect(ids({ room: 'none' })).toEqual([3]);
     expect(ids({ person: '7' })).toEqual([1, 3]);
     expect(ids({ person: 'none' })).toEqual([2]);

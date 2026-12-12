@@ -23,9 +23,23 @@ export type StateKind = 'loading' | 'empty' | 'error';
   template: `
     @switch (kind()) {
       @case ('loading') {
-        <div class="state__skeleton" role="status" aria-busy="true" [attr.aria-label]="title() || 'Wird geladen …'">
-          @for (row of rowList(); track $index) {
-            <span class="state__bar" [style.width.%]="row"></span>
+        <div class="state__skeleton" [attr.data-shape]="shape()" role="status" aria-busy="true" [attr.aria-label]="title() || 'Wird geladen …'">
+          @switch (shape()) {
+            @case ('list') {
+              @for (row of rowList(); track $index) {
+                <span class="state__row"><span class="state__dot"></span><span class="state__lines"><span class="state__bar" [style.width.%]="row"></span><span class="state__bar state__bar--meta"></span></span></span>
+              }
+            }
+            @case ('cards') {
+              @for (row of rowList(); track $index) {
+                <span class="state__card"><span class="state__bar" [style.width.%]="row"></span><span class="state__bar"></span><span class="state__bar state__bar--meta"></span></span>
+              }
+            }
+            @default {
+              @for (row of rowList(); track $index) {
+                <span class="state__bar" [style.width.%]="row"></span>
+              }
+            }
           }
         </div>
       }
@@ -79,7 +93,15 @@ export type StateKind = 'loading' | 'empty' | 'error';
       display: block; height: 14px; border-radius: var(--radius-sm); background: var(--surface-pressed);
       animation: state-pulse 1.4s var(--ease-standard) infinite alternate;
     }
-    .state__bar:first-child { height: 28px; }
+    .state__skeleton[data-shape='lines'] > .state__bar:first-child { height: 28px; }
+    /* Liste (Aufgaben, Termine): Kreis wie der Haken + Titel + Metazeile, Zeilenhöhe wie die echte Zeile */
+    .state__row { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: 44px; padding: 0 var(--space-3); }
+    .state__dot { width: 20px; height: 20px; border-radius: 50%; background: var(--surface-pressed); animation: state-pulse 1.4s var(--ease-standard) infinite alternate; }
+    .state__lines { display: grid; gap: var(--space-2); }
+    .state__bar--meta { width: 30% !important; height: 10px; }
+    /* Karten (Projekte, Notizen): Raster wie die echten Karten */
+    .state__skeleton[data-shape='cards'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+    .state__card { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--border-width) solid var(--border-subtle); border-radius: var(--card-radius); }
     @keyframes state-pulse { from { opacity: 1; } to { opacity: 0.55; } }
   `,
 })
@@ -90,6 +112,8 @@ export class StateBlock {
   readonly actionLabel = input('');
   /** Anzahl Skelettzeilen (Form des erwarteten Inhalts). */
   readonly rows = input(3);
+  /** Form des Skeletts: Zeilen (Standard), Liste mit Haken-Kreis, Kartenraster (Planner Phase 03). */
+  readonly shape = input<'lines' | 'list' | 'cards'>('lines');
   readonly action = output<void>();
 
   readonly orbit = ORBIT_ELEMENTS;

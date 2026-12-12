@@ -1,3 +1,4 @@
+import { isRecurring, repeatLabel } from '../shared/recurrence-logic';
 import { IconName } from '../../../shared/ui/icons/app-icon';
 import { TaskDto } from '../data/household-api.service';
 import { room } from '../shared/tasks-logic';
@@ -11,7 +12,7 @@ import { distance, routineIcon } from '../shared/overview-logic';
  */
 
 export function isRoutine(task: TaskDto): boolean {
-  return !!(task.recurrence_days || task.recurrence_months);
+  return isRecurring(task);
 }
 
 export type Frequency = 'daily' | 'weekly' | 'monthly' | 'other';
@@ -56,6 +57,11 @@ const FULL = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short', 
 
 /** „Täglich“ / „Wöchentlich · immer Mo.“ / „Monatlich · am 1.“ / „Alle 3 Tage“. */
 export function rhythm(task: TaskDto): { main: string; sub: string } {
+  // Home Phase 04: „Nach Erledigung“ und Wochentagsregeln haben ihre eigene Beschriftung
+  if (task.recurrence_mode === 'erledigung' || task.rrule) {
+    const label = repeatLabel(task);
+    return { main: label.charAt(0).toUpperCase() + label.slice(1), sub: task.is_postponed ? 'verschoben' : '' };
+  }
   const f = frequency(task);
   const date = task.due_date ? parse(task.due_date) : null;
   if (f === 'daily') return { main: 'Täglich', sub: '' };
@@ -122,7 +128,7 @@ export function streakLabel(task: TaskDto): string {
 export function routineIconFor(task: TaskDto): IconName {
   const byTitle = routineIcon(task.title);
   if (byTitle !== 'household') return byTitle;
-  return room(task.room)?.icon ?? 'repeat';
+  return room(task)?.icon ?? 'repeat';
 }
 
 export type RoutineChip = 'alle' | 'daily' | 'weekly' | 'monthly' | 'pausiert' | 'heute' | 'geteilt';

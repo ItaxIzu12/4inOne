@@ -12,8 +12,8 @@ import { CURRENCY_OPTIONS } from '../../../../shared/ui/currency/currencies';
 import { parseMoneyInput } from '../../../../shared/ui/currency/money-input';
 import { SubmissionKey } from '../../../../shared/utils/idempotency';
 import { Airport, BookingKind, BookingStatus, ReisenApi, Trip, TripBooking } from '../../data/travel-api.service';
-import { BOOKING_FIELDS, BOOKING_META, BOOKING_ORDER, BOOKING_STATUS } from '../booking-logic';
-import { deviceZone, timezoneOptions } from '../trip-time';
+import { BOOKING_FIELDS, BOOKING_META, BOOKING_ORDER, BOOKING_STATUS, STAY_TYPES } from '../booking-logic';
+import { LocalTimeKind, deviceZone, localTimeKind, timezoneOptions, zonedToIso } from '../trip-time';
 
 /** Was der Dialog öffnet: eine neue Buchung (Art vorgewählt) oder eine bestehende. */
 export type BookingEditorRequest =
@@ -46,6 +46,7 @@ export class BookingEditor {
   readonly closed = output<void>();
 
   readonly kinds = BOOKING_ORDER.map((value) => ({ value, ...BOOKING_META[value] }));
+  readonly cancelled = computed(() => this.formValue().status === 'CANCELLED');
   readonly statusOptions: SelectOption[] = (Object.keys(BOOKING_STATUS) as BookingStatus[]).map((value) => ({ value, label: BOOKING_STATUS[value].label }));
   readonly zoneOptions = timezoneOptions();
   readonly currencyOptions = CURRENCY_OPTIONS;
@@ -81,6 +82,8 @@ export class BookingEditor {
     free_cancellation_until: [''],
     cost_amount: [''],
     cost_currency: [''],
+    /** Stornokosten (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md § 4): nur bei Status „Storniert“ sichtbar */
+    cancellation_fee: [''],
     note: [''],
     visibility: ['TRIP'],
     // Flug (Reisen V2 Stufe 3)
@@ -94,7 +97,21 @@ export class BookingEditor {
     checkin_opens_time: [''],
     checkin_closes_date: [''],
     checkin_closes_time: [''],
+    // Flight Management (05.12.2026)
+    flight_leg: [''],
+    baggage: [''],
+    checkin_source: [''],
+    checked_in: [false],
+    start_fold: [''],
+    end_fold: [''],
+    // Unterkunft und Kontakt (Planung 05.12.2026)
+    stay_type: [''],
+    contact_phone: [''],
+    contact_email: [''],
   });
+  readonly stayTypeOptions: SelectOption[] = [{ value: '', label: 'Keine Angabe' }, ...STAY_TYPES];
+  /** Kontakt (Telefon, E-Mail) – nicht bei Flug und Zug, dort ist es die Bahn/Airline. */
+  readonly showsContact = computed(() => this.kind() !== 'FLIGHT' && this.kind() !== 'TRAIN');
   readonly cabinOptions: SelectOption[] = [
     { value: '', label: 'Keine Angabe' },
     { value: 'ECONOMY', label: 'Economy' },
@@ -102,11 +119,44 @@ export class BookingEditor {
     { value: 'BUSINESS', label: 'Business' },
     { value: 'FIRST', label: 'First' },
   ];
+  readonly legOptions: SelectOption[] = [
+    { value: '', label: 'Keine Angabe' },
+    { value: 'OUTBOUND', label: 'Hinflug' },
+    { value: 'RETURN', label: 'Rückflug' },
+  ];
+  readonly checkinSourceOptions: SelectOption[] = [
+    { value: 'OWN', label: 'Eigene Erinnerung' },
+    { value: 'AIRLINE', label: 'Laut Airline (Bestätigung, App, Webseite)' },
+  ];
+  /** Ortszeiten an Tagen der Zeitumstellung (TRAVEL_FLIGHT_TIMEZONE_RULES.md § 3): gibt es nicht / gibt es zweimal. */
+  private readonly formValue = signal(this.form.getRawValue());
+  readonly startKind = computed<LocalTimeKind>(() => {
+    const v = this.formValue();
+    return localTimeKind(v.start_date, v.start_time, v.start_tz || this.trip().timezone || deviceZone());
+  });
+  readonly endKind = computed<LocalTimeKind>(() => {
+    const v = this.formValue();
+    if (!this.fields().end || !v.end_date) return { kind: 'ok' };
+    return localTimeKind(v.end_date, v.end_time, v.end_tz || v.start_tz || this.trip().timezone || deviceZone());
+  });
+  readonly hasCheckinDeadline = computed(() => {
+    const v = this.formValue();
+    return this.kind() === 'FLIGHT' && !!((v.checkin_opens_date && v.checkin_opens_time) || (v.checkin_closes_date && v.checkin_closes_time));
+  });
+  foldOptions(kind: LocalTimeKind): SelectOption[] {
+    if (kind.kind !== 'ambiguous') return [];
+    return [
+      { value: '', label: 'Bitte wählen' },
+      { value: 'first', label: `Das erste Mal (${kind.offsets[0]}, noch Sommerzeit)` },
+      { value: 'second', label: `Das zweite Mal (${kind.offsets[1]}, schon Winterzeit)` },
+    ];
+  }
   /** Gefundene Flughäfen zu Abflug/Ziel (lokale Liste); Zeitzone daraus nur als Vorschlag. */
   readonly airportFrom = signal<Airport | null>(null);
   readonly airportTo = signal<Airport | null>(null);
 
   constructor() {
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.formValue.set(this.form.getRawValue()));
     effect(() => {
       const req = this.request();
       if (req) untracked(() => this.reset(req));
@@ -142,6 +192,7 @@ export class BookingEditor {
       free_cancellation_until: b?.free_cancellation_until ?? '',
       cost_amount: b?.cost_amount ? b.cost_amount.replace('.', ',') : '',
       cost_currency: b?.cost_currency || trip.currency,
+      cancellation_fee: b?.cancellation_fee ? b.cancellation_fee.replace('.', ',') : '',
       note: b?.note ?? '',
       visibility: b?.visibility ?? (kind === 'FLIGHT' || kind === 'TRAIN' ? 'PRIVATE' : 'TRIP'),
       airline: b?.airline ?? '',
@@ -154,7 +205,17 @@ export class BookingEditor {
       checkin_opens_time: b?.checkin_opens_local?.slice(11, 16) ?? '',
       checkin_closes_date: b?.checkin_closes_local?.slice(0, 10) ?? '',
       checkin_closes_time: b?.checkin_closes_local?.slice(11, 16) ?? '',
+      stay_type: b?.stay_type ?? '',
+      contact_phone: b?.contact_phone ?? '',
+      contact_email: b?.contact_email ?? '',
+      flight_leg: b?.flight_leg ?? '',
+      baggage: b?.baggage ?? '',
+      checkin_source: b?.checkin_source || 'OWN',
+      checked_in: !!b?.checked_in_at,
+      start_fold: req.booking && localTimeKind(b!.start_date, b!.start_time?.slice(0, 5), b!.start_tz).kind === 'ambiguous' ? (b!.start_fold ? 'second' : 'first') : '',
+      end_fold: req.booking && b!.end_date && localTimeKind(b!.end_date, b!.end_time?.slice(0, 5), b!.end_tz || b!.start_tz).kind === 'ambiguous' ? (b!.end_fold ? 'second' : 'first') : '',
     });
+    this.formValue.set(this.form.getRawValue());
     if (kind === 'FLIGHT') {
       // Vorhandene Codes nachschlagen (Namen zeigen); Zone nur übernehmen, wenn noch keine eigene gesetzt ist
       this.lookupAirport('from', !req.booking);
@@ -220,6 +281,22 @@ export class BookingEditor {
     if (f.endNeedsTime && !v.end_time) out['end_time'] = 'Bitte gib die Uhrzeit an.';
     if (v.end_date && v.start_date && v.end_date < v.start_date) out['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.';
     if (v.cost_amount.trim() && parseMoneyInput(v.cost_amount) === null) out['cost_amount'] = 'Bitte gib einen gültigen Betrag ein.';
+    if (v.status === 'CANCELLED' && v.cancellation_fee.trim() && !(Number(parseMoneyInput(v.cancellation_fee)) > 0))
+      out['cancellation_fee'] = 'Bitte gib einen Betrag größer als 0 ein – oder lass das Feld leer.';
+    if (v.contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contact_email.trim())) out['contact_email'] = 'Bitte gib eine gültige E-Mail-Adresse ein.';
+    if (v.start_date && v.end_date === v.start_date && v.start_time && v.end_time && v.end_time < v.start_time && v.start_tz === (v.end_tz || v.start_tz) && kind === 'STAY')
+      out['end_time'] = 'Der Check-out liegt vor dem Check-in.';
+    const label = kind === 'FLIGHT' ? 'Diese Ortszeit gibt es wegen der Zeitumstellung nicht (die Uhr wird vorgestellt). Bitte prüfe sie.' : 'Diese Uhrzeit gibt es wegen der Zeitumstellung nicht.';
+    if (this.startKind().kind === 'gap') out['start_time'] = label;
+    if (this.endKind().kind === 'gap') out['end_time'] = label;
+    if (this.startKind().kind === 'ambiguous' && !v.start_fold) out['start_fold'] = 'Bitte wähle, welche der beiden Uhrzeiten gemeint ist.';
+    if (this.endKind().kind === 'ambiguous' && !v.end_fold) out['end_fold'] = 'Bitte wähle, welche der beiden Uhrzeiten gemeint ist.';
+    if (kind === 'FLIGHT' && v.start_date && v.end_date && v.start_time && v.end_time) {
+      const zone = v.start_tz || this.trip().timezone || deviceZone();
+      const starts = Date.parse(zonedToIso(v.start_date, v.start_time, zone, v.start_fold === 'second'));
+      const ends = Date.parse(zonedToIso(v.end_date, v.end_time, v.end_tz || zone, v.end_fold === 'second'));
+      if (ends < starts) out['end_time'] = 'Die Ankunft liegt vor dem Abflug – bitte Datum, Uhrzeit und Zeitzone prüfen.';
+    }
     if (kind === 'FLIGHT' && !!v.checkin_opens_date !== !!v.checkin_opens_time) out['checkin_opens'] = 'Bitte Tag und Uhrzeit angeben.';
     if (kind === 'FLIGHT' && !!v.checkin_closes_date !== !!v.checkin_closes_time) out['checkin_closes'] = 'Bitte Tag und Uhrzeit angeben.';
     return out;
@@ -234,6 +311,7 @@ export class BookingEditor {
     const f = this.fields();
     const hasEnd = !!f.end && !!v.end_date;
     const amount = v.cost_amount.trim() ? parseMoneyInput(v.cost_amount) : null;
+    const fee = v.status === 'CANCELLED' && v.cancellation_fee.trim() ? parseMoneyInput(v.cancellation_fee) : null;
     const data: Partial<TripBooking> = {
       trip: this.trip().id,
       kind,
@@ -251,8 +329,15 @@ export class BookingEditor {
       address: kind === 'STAY' || kind === 'ACTIVITY' || kind === 'OTHER' ? v.address.trim() : '',
       free_cancellation_until: kind === 'STAY' && v.free_cancellation_until ? v.free_cancellation_until : null,
       cost_amount: amount === null ? null : amount.toFixed(2),
-      cost_currency: amount === null ? '' : (v.cost_currency as TripBooking['cost_currency']),
+      // Stornokosten nur bei „Storniert“; sie nutzen die Währung der Kosten (auch ohne Kostenbetrag)
+      cancellation_fee: fee === null ? null : fee.toFixed(2),
+      cost_currency: amount === null && fee === null ? '' : (v.cost_currency as TripBooking['cost_currency']),
       note: v.note.trim(),
+      stay_type: kind === 'STAY' ? (v.stay_type as TripBooking['stay_type']) : '',
+      contact_phone: this.showsContact() ? v.contact_phone.trim() : '',
+      contact_email: this.showsContact() ? v.contact_email.trim() : '',
+      start_fold: this.startKind().kind === 'ambiguous' && v.start_fold === 'second',
+      end_fold: this.endKind().kind === 'ambiguous' && v.end_fold === 'second',
     };
     if (kind === 'FLIGHT') {
       Object.assign(data, {
@@ -264,6 +349,10 @@ export class BookingEditor {
         seat: v.seat.trim().toUpperCase(),
         checkin_opens_local: v.checkin_opens_date && v.checkin_opens_time ? `${v.checkin_opens_date}T${v.checkin_opens_time}` : null,
         checkin_closes_local: v.checkin_closes_date && v.checkin_closes_time ? `${v.checkin_closes_date}T${v.checkin_closes_time}` : null,
+        flight_leg: v.flight_leg as TripBooking['flight_leg'],
+        baggage: v.baggage.trim(),
+        checkin_source: this.hasCheckinDeadline() ? (v.checkin_source as TripBooking['checkin_source']) : '',
+        checked_in: v.checked_in,
       });
     }
     if (this.ownsBooking()) {

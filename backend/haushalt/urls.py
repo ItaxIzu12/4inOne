@@ -1,6 +1,8 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from haushalt.stammdaten_api import HomeCategoryViewSet, HomeRoomViewSet, HomeStorageLocationViewSet, HomeUnitViewSet, SettingsView
+
 from haushalt.views import (
     FolderEntryViewSet,
     HaushaltOverviewView,
@@ -18,6 +20,11 @@ router.register('einkauf/listen', ShoppingListViewSet, basename='shopping-list')
 router.register('einkauf/eintraege', ShoppingItemViewSet, basename='shopping-item')
 router.register('aufgaben', TaskViewSet, basename='task')
 router.register('ordner', FolderEntryViewSet, basename='folder-entry')
+# Haushalt V2 – Stammdaten (docs/home/HOME_API_CONTRACT.md)
+router.register('stammdaten/raeume', HomeRoomViewSet, basename='home-room')
+router.register('stammdaten/lagerorte', HomeStorageLocationViewSet, basename='home-storage')
+router.register('stammdaten/kategorien', HomeCategoryViewSet, basename='home-category')
+router.register('stammdaten/einheiten', HomeUnitViewSet, basename='home-unit')
 
 urlpatterns = [
     path('uebersicht/', HaushaltOverviewView.as_view(), name='haushalt-uebersicht'),
@@ -26,5 +33,6 @@ urlpatterns = [
     path('aufgaben/verteilung/', TaskLoadView.as_view(), name='haushalt-aufgaben-verteilung'),
     path('aufgaben/woche/', TaskWeekView.as_view(), name='haushalt-aufgaben-woche'),
     path('aufgaben/routinen/', RoutineStatsView.as_view(), name='haushalt-aufgaben-routinen'),
+    path('stammdaten/einstellungen/', SettingsView.as_view(), name='haushalt-stammdaten-einstellungen'),
     *router.urls,
 ]

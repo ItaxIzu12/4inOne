@@ -48,7 +48,7 @@
           }
           <!-- Leeres submitLabel = nur ansehen (z. B. Termin eines gemeinsamen Kalenders ohne Schreibrecht) -->
           @if (submitLabel()) {
-            <button type="submit" class="mf-btn mf-btn--primary" [disabled]="saving()" [attr.aria-busy]="saving()">
+            <button type="submit" class="mf-btn" [class.mf-btn--primary]="tone() !== 'danger'" [class.mf-btn--danger]="tone() === 'danger'" [disabled]="saving()" [attr.aria-busy]="saving()">
               @if (saving()) {
                 <span class="mf-spinner" aria-hidden="true"></span>
               } @else {
