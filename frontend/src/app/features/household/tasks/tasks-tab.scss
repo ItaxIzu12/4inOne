@@ -60,6 +60,7 @@
 }
 .task {
   display: flex;
+  flex-wrap: wrap; // Home Phase 04: „Verschieben“ und „Verlauf“ klappen unter der Zeile auf
   align-items: center;
   gap: 4px;
   min-height: 60px;
@@ -259,5 +260,58 @@
   }
   .group-by button {
     flex: 1;
+  }
+}
+
+// Home Phase 04: Filter (Raum, Kategorie, Sortierung), Zeilenaktionen, Verschieben, Verlauf, Archiv
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 8px 0;
+}
+.filters__item {
+  flex: 1 1 160px;
+  max-width: 220px;
+}
+.task__extra {
+  flex: 1 0 100%;
+  margin: 0 8px 12px 48px;
+  font-size: var(--fs-secondary);
+}
+.postpone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.postpone__label {
+  color: var(--text-secondary);
+}
+.history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history li,
+.history p {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--text-secondary);
+}
+.history li.is-skipped {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.task.is-archived .task__title {
+  color: var(--text-secondary);
+}
+@media (max-width: 480px) {
+  .filters__item {
+    max-width: none;
+  }
+  .task__extra {
+    margin-left: 8px;
   }
 }

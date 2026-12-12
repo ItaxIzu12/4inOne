@@ -32,17 +32,44 @@
     </app-field>
   </div>
   @if (isEvery()) {
-    <app-field [label]="formRecurrence() === 'every_weeks' ? 'Alle wie viele Wochen?' : 'Alle wie viele Tage?'">
+    <app-field [label]="everyLabel()">
       <input
         id="task-every"
         type="number"
         inputmode="numeric"
         min="1"
-        [attr.max]="formRecurrence() === 'every_weeks' ? 52 : 365"
+        [attr.max]="everyMax()"
         [value]="formEvery()"
         (input)="formEvery.set($any($event.target).value)"
       />
     </app-field>
+  }
+  <!-- Home Phase 04: bestimmte Wochentage (Kalender) und „Nach dem Erledigen“ -->
+  @if (formRecurrence() === 'weekdays') {
+    <fieldset class="field">
+      <legend>An welchen Tagen?</legend>
+      <div class="weekday-chips">
+        @for (d of weekdays; track d.code) {
+          <button type="button" class="weekday-chip" [attr.aria-pressed]="formWeekdays().includes(d.code)" [attr.aria-label]="d.long" (click)="toggleWeekday(d.code)">{{ d.short }}</button>
+        }
+      </div>
+    </fieldset>
+    <app-field label="In welchem Abstand?">
+      <app-select [options]="weekIntervalOptions" [value]="formWeekInterval()" (valueChange)="formWeekInterval.set($event)" />
+    </app-field>
+  }
+  @if (formRecurrence() === 'after_done') {
+    <div class="field-row">
+      <app-field label="Wie lange danach?">
+        <input id="task-after" type="number" inputmode="numeric" min="1" max="365" [value]="formEvery()" (input)="formEvery.set($any($event.target).value)" />
+      </app-field>
+      <app-field label="Einheit">
+        <app-select [options]="afterUnitOptions" [value]="formAfterUnit()" (valueChange)="formAfterUnit.set($any($event))" />
+      </app-field>
+    </div>
+  }
+  @if (preview()) {
+    <p class="field-hint repeat-preview" aria-live="polite">{{ preview() }}</p>
   }
 
 
@@ -95,8 +122,17 @@
       (input)="formDescription.set($any($event.target).value)"
     />
   </app-field>
-  <app-field label="Uhrzeit" [optional]="true">
-    <app-time-picker [clearable]="true" [disabled]="!formDue()" [value]="formTime()" (valueChange)="formTime.set($event)" />
+  <div class="field-row">
+    <app-field label="Uhrzeit" [optional]="true">
+      <app-time-picker [clearable]="true" [disabled]="!formDue()" [value]="formTime()" (valueChange)="formTime.set($event)" />
+    </app-field>
+    <app-field label="Erinnerung" [optional]="true" [hint]="formDue() ? (formTime() ? '' : 'Ohne Uhrzeit gilt 9:00 Uhr.') : 'Braucht ein Datum.'">
+      <app-select [options]="reminderOptions" [disabled]="!formDue()" [value]="formReminder() === null ? '' : '' + formReminder()"
+        (valueChange)="formReminder.set($event === '' ? null : +$event)" />
+    </app-field>
+  </div>
+  <app-field label="Kategorie" [optional]="true">
+    <app-category-select scope="aufgabe" [(value)]="formCategoryId" />
   </app-field>
   <fieldset class="field">
     <legend>Aufwand</legend>

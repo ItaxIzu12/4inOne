@@ -701,5 +701,5 @@ def household_tasks(user):
     household = _household_of(user)
     if household is None or not AutoLink.objects.filter(owner=user, kind=AutoKind.HOUSEHOLD_TASKS, source_id=household.pk, status=AutoStatus.ACTIVE).exists():
         return HouseholdTask.objects.none()
-    return (HouseholdTask.objects.filter(household=household, is_done=False, is_paused=False)
+    return (HouseholdTask.objects.filter(household=household, is_done=False, is_paused=False, archived_at__isnull=True)
             .filter(Q(assigned_to=user) | Q(assigned_to__isnull=True)).order_by('due_date', 'id'))

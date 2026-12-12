@@ -1,3 +1,4 @@
+import { isRecurring, repeatLabel } from '../shared/recurrence-logic';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
 import { StateBlock } from '../../../shared/ui/data/state-block';
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
@@ -9,7 +10,7 @@ import { LinkHints, connectionHints } from '../../../shared/features/connections
 import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
 import { HaushaltOverviewDto, Id, MemberLoadDto, TaskDto, UpcomingDeadlineDto } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
-import { recurrenceLabel, relativeDay, todayIso } from '../shared/household-logic';
+import { relativeDay, todayIso } from '../shared/household-logic';
 import { PRIORITY_LABEL, durationLabel, room } from '../shared/tasks-logic';
 import { RoomState, doneToday, dueNow, fairness, minutesLabel, roomStates } from '../shared/home-logic';
 import type { ZuhauseSection } from '../shared/home-logic';
@@ -160,7 +161,7 @@ export class UebersichtTab {
   }
 
   protected repeatLabel(task: TaskDto): string {
-    return task.recurrence_days || task.recurrence_months ? recurrenceLabel(task.recurrence_days, task.recurrence_months) : '';
+    return isRecurring(task) ? repeatLabel(task) : '';
   }
 
   protected openDeadline(deadline: UpcomingDeadlineDto): void {

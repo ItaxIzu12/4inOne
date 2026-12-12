@@ -12,6 +12,7 @@
 | 01 | Bestandsaufnahme (es gab keinen eigenen Prompt 01; auf Wunsch vom 11.12.2026 nachgeholt) | [01-existing-system-audit.md](01-existing-system-audit.md) |
 | 02 | „Lumiknot Home – Household Domain Architecture“ | [HOME_DOMAIN_ARCHITECTURE.md](HOME_DOMAIN_ARCHITECTURE.md), [HOME_DATA_MODEL.md](HOME_DATA_MODEL.md), [HOME_API_CONTRACT.md](HOME_API_CONTRACT.md) |
 | 03 | „Lumiknot Home – Design System & Navigation Foundation“ | [HOME_DESIGN_SYSTEM.md](HOME_DESIGN_SYSTEM.md), [HOME_NAVIGATION_STRUCTURE.md](HOME_NAVIGATION_STRUCTURE.md), [HOME_COMPONENT_INVENTORY.md](HOME_COMPONENT_INVENTORY.md) |
+| 04 | „Lumiknot Home – Household Tasks & Routine Management“ | [HOME_TASKS_AND_ROUTINES.md](HOME_TASKS_AND_ROUTINES.md) (Stand, Testmatrix), [HOME_RECURRENCE_RULES.md](HOME_RECURRENCE_RULES.md), [HOME_REMINDER_BEHAVIOR.md](HOME_REMINDER_BEHAVIOR.md) |
 
 Haushalt V1 ist eingefroren (`docs/HAUSHALT_V1.md`); Phase 02 ist der Beginn von **Haushalt V2**.
 
@@ -87,3 +88,29 @@ spätere Phase.
 | axe hell, 360–1440 px, alle Unterseiten inkl. Verträge, kein Querscrollen | `haushalt-reiter.spec.ts` |
 | Kontraste der Palette | `npm run check:brand` |
 | Links aus Suche/Verbindungen | `connections` (Backend), `connections-v2`, `connections-demo`, `finance-contracts` |
+
+## Auftrag Phase 04 (Kurzfassung)
+
+Einmalige und wiederkehrende Haushaltsaufgaben vollständig verwalten: anlegen, bearbeiten, archivieren, löschen;
+Raum, Kategorie, Priorität, Fälligkeit, Erinnerung; erledigen und rückgängig; verschieben, überspringen, pausieren;
+Verlauf; eigene Routinen. Zwei Wiederholungsmodelle (nach Kalender, nach Erledigung) mit definiertem Verhalten bei
+Monatsende, Schaltjahr, Zeitzone, Sommerzeit, verpassten Terminen und Mehrfach-Erledigung. Erinnerungen über die
+vorhandene Push-Architektur. Ansichten Heute, Anstehend, Überfällig, Routinen, Erledigt mit Suche, Filtern und
+Sortierung. Tests für alle Regeln, Dokumente HOME_TASKS_AND_ROUTINES / HOME_RECURRENCE_RULES / HOME_REMINDER_BEHAVIOR.
+
+## Entscheidungen des Nutzers zu Phase 04 (12.12.2026)
+
+| Frage | Entscheidung |
+|---|---|
+| Wer bekommt die Erinnerung? | Die zuständige Person (folgt der Rotation); ohne Zuständige, wer die Erinnerung gesetzt hat |
+| Push-Schalter | Neues Thema „Haushalt“ in Profil › Mitteilungen, getrennt von Planner › „Aufgaben“ |
+
+Annahmen ohne Rückfrage (in HOME_RECURRENCE_RULES.md begründet): bestehendes Aufgabenmodell erweitert statt
+ersetzt (eine Zeile je Aufgabe, keine Vorkommen-Datensätze); bestehende Routinen gelten als „Nach Kalender“ (ihr
+bisheriges Verhalten); „Anstehend“ ersetzt „Alle“ als Standardansicht; Kind-Konten dürfen weiter abhaken und
+überspringen; Startkategorien Reinigung, Wäsche, Haushaltsorganisation.
+
+## Stand Phase 04 (12.12.2026)
+
+Siehe [HOME_TASKS_AND_ROUTINES.md](HOME_TASKS_AND_ROUTINES.md) § 5 (Umsetzungsstand) und § 6 (Testmatrix).
+

@@ -69,6 +69,7 @@ def ensure_rooms(household: Household) -> None:
     """Die früheren festen Räume einmal je Haushalt anlegen. Danach entscheidet der Haushalt — ein gelöschter
     Standardraum kommt nicht wieder."""
     settings = HouseholdSettings.objects.select_for_update().filter(household=household).first() or settings_for(household)
+    _seed_task_categories(household, settings)  # Home Phase 04: im selben Schritt, eine schreibende Anfrage
     if settings.rooms_seeded:
         return
     existing = set(HouseholdRoom.objects.filter(household=household).values_list('legacy_key', flat=True))
@@ -83,6 +84,38 @@ def ensure_rooms(household: Household) -> None:
             pass
     settings.rooms_seeded = True
     settings.save(update_fields=['rooms_seeded', 'updated_at'])
+
+
+# Home Phase 04: Schwerpunkte des Auftrags als Startkategorien für Aufgaben; danach entscheidet der Haushalt.
+SEED_TASK_CATEGORIES = ('Reinigung', 'Wäsche', 'Haushaltsorganisation')
+
+
+def ensure_task_categories(household: Household) -> None:
+    """Die Startkategorien für Aufgaben einmal je Haushalt anlegen – gelöschte kommen nicht wieder. Schneller Weg ohne
+    Schreibtransaktion, sobald angelegt (die Liste der Kategorien wird oft gelesen)."""
+    if HouseholdSettings.objects.filter(household=household, task_categories_seeded=True).exists():
+        return
+    with transaction.atomic():
+        settings = HouseholdSettings.objects.select_for_update().filter(household=household).first() or settings_for(household)
+        _seed_task_categories(household, settings)
+
+
+def _seed_task_categories(household: Household, settings: HouseholdSettings) -> None:
+    """Innerhalb einer Transaktion mit gesperrter Einstellungszeile (auch aus ensure_rooms, damit beim ersten Besuch
+    nur eine Anfrage schreibt)."""
+    if settings.task_categories_seeded:
+        return
+    taken = {n.lower() for n in HomeCategory.objects.filter(household=household, scope=HomeCategory.Scope.TASK).values_list('name', flat=True)}
+    for index, name in enumerate(SEED_TASK_CATEGORIES):
+        if name.lower() in taken:
+            continue
+        try:
+            with transaction.atomic():
+                HomeCategory.objects.create(household=household, scope=HomeCategory.Scope.TASK, name=name, sort_order=index)
+        except IntegrityError:
+            pass
+    settings.task_categories_seeded = True
+    settings.save(update_fields=['task_categories_seeded', 'updated_at'])
 
 
 def room_for_legacy_key(household: Household, key: str) -> HouseholdRoom | None:
@@ -152,7 +185,7 @@ def rooms_with_usage(queryset):
 
 
 def categories_with_usage(queryset):
-    return queryset.annotate(used_entries=Count('folder_entries', distinct=True))
+    return queryset.annotate(used_entries=Count('folder_entries', distinct=True), used_tasks=Count('tasks', distinct=True))
 
 
 def usage(item) -> dict[str, int]:
@@ -164,6 +197,8 @@ def usage(item) -> dict[str, int]:
             'storage_locations': StorageLocation.objects.filter(room=item).count(),
         }
     if isinstance(item, HomeCategory):
+        if item.scope == HomeCategory.Scope.TASK:
+            return {'tasks': Task.objects.filter(category_ref=item).count()}
         key = 'contracts' if item.scope == HomeCategory.Scope.CONTRACT else 'devices'
         return {key: FolderEntry.objects.filter(category_ref=item).count()}
     # Lagerorte und Einheiten werden erst von Vorräten/Inventar verwendet (spätere Phase).

@@ -67,4 +67,8 @@ export class HomeMasterDataStore {
   room(id: Id | null | undefined): RoomDto | null {
     return id == null ? null : this.rooms().find((r) => String(r.id) === String(id)) ?? null;
   }
+
+  category(id: Id | null | undefined): HomeCategoryDto | null {
+    return id == null ? null : this.categories().find((c) => String(c.id) === String(id)) ?? null;
+  }
 }

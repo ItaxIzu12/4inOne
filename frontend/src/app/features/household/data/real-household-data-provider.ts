@@ -19,7 +19,8 @@ import {
   TaskDto,
   TaskInput,
   TaskWeekStatsDto,
-  TaskStatus,
+  TaskHistoryEntryDto,
+  TaskListStatus,
 } from './household-api.service';
 import { HaushaltDataProvider } from './household-data-provider';
 
@@ -59,7 +60,7 @@ export class RealHaushaltDataProvider implements HaushaltDataProvider {
   getOverview(): Observable<HaushaltOverviewDto> {
     return this.api.getOverview();
   }
-  getTasks(status: TaskStatus = 'open'): Observable<TaskDto[]> {
+  getTasks(status: TaskListStatus = 'open'): Observable<TaskDto[]> {
     return this.api.getTasks(status);
   }
   getTaskLoad(): Observable<MemberLoadDto[]> {
@@ -88,6 +89,21 @@ export class RealHaushaltDataProvider implements HaushaltDataProvider {
   }
   reopenTask(id: Id): Observable<TaskDto> {
     return this.api.reopenTask(id);
+  }
+  skipTask(id: Id, dueDate?: string | null): Observable<TaskDto> {
+    return this.api.skipTask(id, dueDate);
+  }
+  postponeTask(id: Id, dueDate: string): Observable<TaskDto> {
+    return this.api.postponeTask(id, dueDate);
+  }
+  undoTask(id: Id, entryId?: Id | null): Observable<TaskDto> {
+    return this.api.undoTask(id, entryId);
+  }
+  getTaskHistory(id: Id): Observable<TaskHistoryEntryDto[]> {
+    return this.api.getTaskHistory(id);
+  }
+  setTaskArchived(id: Id, archived: boolean): Observable<TaskDto> {
+    return this.api.setTaskArchived(id, archived);
   }
 
   getFolder(): Observable<FolderEntryDto[]> {

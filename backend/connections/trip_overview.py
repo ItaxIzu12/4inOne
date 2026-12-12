@@ -66,7 +66,7 @@ def _household_items(user, start: date, end: date) -> list[dict]:
         return []
     tasks = (
         HouseholdTask.objects.filter(
-            household=membership.household, is_done=False, is_paused=False, due_date__isnull=False, due_date__lte=end
+            household=membership.household, is_done=False, is_paused=False, archived_at__isnull=True, due_date__isnull=False, due_date__lte=end
         )
         .filter(Q(assigned_to=user) | Q(assigned_to__isnull=True))
         .order_by('due_date', 'id')

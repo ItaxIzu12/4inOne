@@ -89,3 +89,14 @@ Noch ohne Nutzer in der App (Vorräte/Inventar folgen); die Regeln stehen in `ba
   Textspalten bleiben unverändert. Rückwärts: Verweise leeren, Stammdaten löschen.
 - Neue Haushalte bekommen die Räume beim ersten Zugriff (`stammdaten.ensure_rooms`).
 - Getestet: Migrationstest in `backend/haushalt/test_stammdaten.py` (Bestand 0011 → 0013).
+
+## Home Phase 04 – Aufgaben & Routinen (12.12.2026)
+
+`Task`: `recurrence_mode`, `rrule`, `recurrence_start`, `series_date`, `category_ref` (FK `HomeCategory`, RESTRICT),
+`archived_at`, `reminder_offset_minutes`, `reminder_set_by`; Check-Constraints „Regel nur bei Kalender“ und „höchstens
+ein Intervall“; Index für offene Aufgaben. `TaskCompletion`: `kind` (erledigt/uebersprungen), `occurrence_date`,
+`resulting_due_date` und `previous_*` (Vorher-Stand für Rückgängig). `HomeCategory.Scope.TASK = 'aufgabe'`,
+`HouseholdSettings.task_categories_seeded`. `core.UserPreference.push_household`. Migrationen `haushalt 0014/0015`,
+`core 0028`, alle additiv; 0015 setzt bestehende Routinen auf „Nach Kalender“ mit Start = bisherige Fälligkeit und legt
+in jedem bestehenden Haushalt die Startkategorien für Aufgaben an. Neue Haushalte bekommen sie beim Anlegen
+(`haushalt/signals.py`), nie beim Lesen: sonst schreiben beim ersten Besuch mehrere parallele Anfragen.

@@ -84,3 +84,11 @@ POST /api/v1/haushalt/stammdaten/einheiten/
 201 {"id": 7, "name": "Packung", "symbol": "Pkg", "dimension": "MASS", "factor": "500.000", "base_symbol": "g",
      "sort_order": 0, "is_archived": false, "archived_at": null, "usage": {}, "in_use": false, …}
 ```
+
+## Home Phase 04 – Aufgaben & Routinen (12.12.2026)
+
+Neue Felder an `aufgaben/`: `recurrence_mode` ('' | kalender | erledigung), `rrule`, `recurrence_start`, `series_date`,
+`is_postponed`, `next_dates`, `category_id`/`category_name`/`category_archived` (Bereich `aufgabe`), `archived`
+(schreiben) / `is_archived` / `archived_at`, `reminder_offset_minutes`, `last_entry`. Neue Aktionen: `ueberspringen/`,
+`verschieben/`, `rueckgaengig/` (409 bei Konflikt), `verlauf/`; Liste mit `?status=archived`. Push-Thema `household`
+unter `push/preferences/`. Regeln: [HOME_RECURRENCE_RULES.md](HOME_RECURRENCE_RULES.md).

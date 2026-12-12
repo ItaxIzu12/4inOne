@@ -135,6 +135,8 @@ class CategorySerializer(_MasterDataSerializer):
 
     def usage_of(self, instance):
         if hasattr(instance, 'used_entries'):
+            if instance.scope == HomeCategory.Scope.TASK:
+                return {'tasks': instance.used_tasks}
             key = 'contracts' if instance.scope == HomeCategory.Scope.CONTRACT else 'devices'
             return {key: instance.used_entries}
         return super().usage_of(instance)

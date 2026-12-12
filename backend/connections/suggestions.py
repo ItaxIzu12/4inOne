@@ -300,7 +300,7 @@ def _household_consequences(user, trip: Trip, today: date) -> list[Suggestion]:
     ]
     tasks = (
         HouseholdTask.objects.filter(
-            household=household, is_done=False, is_paused=False, due_date__isnull=False, due_date__lte=trip.end_date
+            household=household, is_done=False, is_paused=False, archived_at__isnull=True, due_date__isnull=False, due_date__lte=trip.end_date
         )
         .filter(Q(assigned_to=user) | Q(assigned_to__isnull=True))
         .exclude(pk__in=already)

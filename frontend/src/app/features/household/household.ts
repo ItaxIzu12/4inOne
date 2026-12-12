@@ -9,7 +9,7 @@ import { AppShell } from '../../layout/app-shell';
 import { MembershipChanges } from '../../core/access/membership-changes';
 import { AppIcon } from '../../shared/ui/icons/app-icon';
 import { Feedback, SaveFeedback, feedbackAction, feedbackText } from '../../shared/ui/save-feedback/save-feedback';
-import { AufgabenTab, AufgabenView, AUFGABEN_VIEWS } from './tasks/tasks-tab';
+import { AufgabenTab, AufgabenView, AUFGABEN_VIEWS, DEFAULT_AUFGABEN_VIEW } from './tasks/tasks-tab';
 import { EinkaufTab } from './shopping/shopping-tab';
 import { VorraeteTab } from './supplies/supplies-tab';
 import { OrdnerTab } from './home/home-tab';
@@ -60,7 +60,7 @@ export class Haushalt {
   protected readonly activeTab = signal<HaushaltTab>('uebersicht');
   /** Übersicht › Verträge (statt eines eigenen Reiters). */
   protected readonly contractsOpen = signal(false);
-  protected readonly aufgabenView = signal<AufgabenView>('alle');
+  protected readonly aufgabenView = signal<AufgabenView>(DEFAULT_AUFGABEN_VIEW);
   /** Aus der Übersicht › Räume: Aufgaben nur dieses Raums (leer = alle Räume). */
   protected readonly aufgabenRoom = signal<string>('');
   /** Hauptaktion im Seitenkopf passend zur Unterseite; Übersicht und Vorräte haben keine. */
@@ -102,7 +102,9 @@ export class Haushalt {
       this.activeTab.set(raw as HaushaltTab);
     }
     if (this.activeTab() === 'uebersicht' && bereich === 'vertraege') this.contractsOpen.set(true);
-    const view = params.get('ansicht') as AufgabenView | null;
+    // Home Phase 04: „Alle“ heißt jetzt „Anstehend“ (alte Links mit ?ansicht=alle bleiben gültig)
+    const requested = params.get('ansicht');
+    const view = (requested === 'alle' ? DEFAULT_AUFGABEN_VIEW : requested) as AufgabenView | null;
     if (view && AUFGABEN_VIEWS.includes(view)) this.aufgabenView.set(view);
   }
 
@@ -129,7 +131,7 @@ export class Haushalt {
   /** Raum-Karte in der Übersicht: Aufgaben öffnen, gefiltert auf diesen Raum (alle offenen, nicht nur heute). */
   protected openRoom(room: string): void {
     this.aufgabenRoom.set(room);
-    this.aufgabenView.set('alle');
+    this.aufgabenView.set(DEFAULT_AUFGABEN_VIEW);
     this.selectTab('aufgaben');
   }
 
@@ -137,7 +139,7 @@ export class Haushalt {
   protected createFromToday(what: HaushaltCreate): void {
     if (what === 'einkauf') return this.selectTab('einkaufen');
     if (what === 'aufgabe') {
-      this.aufgabenView.set('alle');
+      this.aufgabenView.set(DEFAULT_AUFGABEN_VIEW);
       this.selectTab('aufgaben');
     } else {
       this.openZuhause(what === 'vertrag' ? 'vertraege' : 'geraete');
@@ -173,7 +175,7 @@ export class Haushalt {
         tab: tab === 'uebersicht' ? null : tab,
         bereich: contracts ? 'vertraege' : null,
         ...(contracts ? {} : { vertrag: null }),
-        ansicht: tab === 'aufgaben' && this.aufgabenView() !== 'alle' ? this.aufgabenView() : null,
+        ansicht: tab === 'aufgaben' && this.aufgabenView() !== DEFAULT_AUFGABEN_VIEW ? this.aufgabenView() : null,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,

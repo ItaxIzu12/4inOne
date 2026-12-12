@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { DemoPrivateFinanceApi } from '../finance/data/demo-private-finance-api';
 import { PrivateFinanceApi } from '../finance/data/private-finance-api.service';
 import { DemoHaushaltDataProvider } from './data/demo-household-data-provider';
+import { plusDays } from './shared/recurrence-logic';
 import { AufgabenTab } from './tasks/tasks-tab';
 import { EinkaufTab } from './shopping/shopping-tab';
 import { Haushalt } from './household';
@@ -136,7 +137,7 @@ describe('Haushalt (Demo)', () => {
       Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-aufgaben-tab .view-chip')).find((c) => text(c).startsWith(label))!;
 
     expect(Array.from(compiled.querySelectorAll('app-aufgaben-tab .view-chip')).map(text)).toEqual([
-      'Alle', 'Heute 2', 'Überfällig 1', 'Routinen 8', 'Erledigt',
+      'Heute 2', 'Anstehend', 'Überfällig 1', 'Routinen 8', 'Erledigt',
     ]);
     chip('Heute').click();
     fixture.detectChanges();
@@ -186,7 +187,8 @@ describe('Haushalt (Demo)', () => {
     trigger.click();
     fixture.detectChanges();
     expect(Array.from(compiled.querySelectorAll('app-modal-form [role="option"]')).map(text)).toEqual([
-      'Einmalig', 'Täglich', 'Wöchentlich', 'Monatlich', 'Jährlich', 'Alle X Tage', 'Alle X Wochen',
+      'Einmalig', 'Täglich', 'Wöchentlich', 'An bestimmten Wochentagen', 'Monatlich', 'Jährlich',
+      'Alle X Tage', 'Alle X Wochen', 'Alle X Monate', 'Nach dem Erledigen …',
     ]);
   });
 
@@ -212,7 +214,7 @@ describe('Haushalt (Demo)', () => {
     (compiled.querySelector('button[aria-label="Winterreifen-Termin vereinbaren wieder öffnen"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(compiled.querySelector('button[aria-label="Winterreifen-Termin vereinbaren wieder öffnen"]')).toBeNull();
-    tab['selectView']('alle');
+    tab['selectView']('anstehend');
     fixture.detectChanges();
     expect(compiled.querySelector('button[aria-label="Winterreifen-Termin vereinbaren als erledigt markieren"]')).not.toBeNull();
   });
@@ -406,6 +408,63 @@ describe('DemoHaushaltDataProvider', () => {
     for (const item of open) await firstValueFrom(haushalt.updateItem(item.id, { is_checked: true }));
     return firstValueFrom(haushalt.completeShopping(amount));
   }
+
+  // Home Phase 04: der Demo-Haushalt verhält sich wie das Backend (haushalt/services.py)
+  it('completing a routine keeps the calendar rhythm and undo restores it exactly', async () => {
+    const { haushalt } = setup();
+    const before = (await firstValueFrom(haushalt.getTasks())).find((t) => t.title === 'Bad putzen')!;
+    const done = await firstValueFrom(haushalt.completeTask(before.id, before.due_date));
+    expect(done.due_date).toBe(plusDays(before.due_date!, 7));
+    expect(done.last_entry?.kind).toBe('erledigt');
+    // Doppelklick: derselbe Termin zählt nicht noch einmal
+    expect((await firstValueFrom(haushalt.completeTask(before.id, before.due_date))).due_date).toBe(done.due_date);
+    const undone = await firstValueFrom(haushalt.undoTask(before.id, done.last_entry!.id));
+    expect([undone.due_date, undone.last_done_at, undone.last_entry]).toEqual([before.due_date, before.last_done_at, null]);
+    await expect(firstValueFrom(haushalt.undoTask(before.id, done.last_entry!.id))).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('skip, postpone, archive and the history work like the API', async () => {
+    const { haushalt } = setup();
+    const trash = (await firstValueFrom(haushalt.getTasks())).find((t) => t.title === 'Müll rausbringen')!;
+    const skipped = await firstValueFrom(haushalt.skipTask(trash.id, trash.due_date));
+    expect(skipped.due_date).toBe(plusDays(trash.due_date!, 7));
+    const later = plusDays(skipped.due_date!, 2);
+    const moved = await firstValueFrom(haushalt.postponeTask(trash.id, later));
+    expect([moved.due_date, moved.series_date, moved.is_postponed]).toEqual([later, skipped.due_date, true]);
+    const completed = await firstValueFrom(haushalt.completeTask(trash.id, later));
+    expect(completed.due_date).toBe(plusDays(skipped.due_date!, 7)); // Rhythmus bleibt trotz Verschieben
+    expect((await firstValueFrom(haushalt.getTaskHistory(trash.id))).map((e) => e.kind)).toEqual(['erledigt', 'uebersprungen']);
+    await firstValueFrom(haushalt.setTaskArchived(trash.id, true));
+    expect((await firstValueFrom(haushalt.getTasks())).some((t) => t.id === trash.id)).toBe(false);
+    expect((await firstValueFrom(haushalt.getTasks('archived'))).map((t) => t.id)).toEqual([trash.id]);
+  });
+
+  it('a completion-based routine counts from the day it was done', async () => {
+    const { haushalt } = setup();
+    const created = await firstValueFrom(
+      haushalt.createTask({
+        title: 'Filter wechseln', description: '', assigned_to: null, due_date: plusDays(todayIso(), -3), due_time: null, effort: 1,
+        room: '', duration_minutes: null, priority: 'mittel', rotate: false, rotation_member_ids: [],
+        recurrence_mode: 'erledigung', recurrence_days: 10, rrule: '', category_id: 'demo-cat-orga',
+      }),
+    );
+    expect([created.recurrence_mode, created.category_name]).toEqual(['erledigung', 'Haushaltsorganisation']);
+    const done = await firstValueFrom(haushalt.completeTask(created.id, created.due_date));
+    expect(done.due_date).toBe(plusDays(todayIso(), 10));
+  });
+
+  it('a weekday rule starts on the first matching day', async () => {
+    const { haushalt } = setup();
+    const created = await firstValueFrom(
+      haushalt.createTask({
+        title: 'Altglas', description: '', assigned_to: null, due_date: '2030-01-01', due_time: null, effort: 1, room: '',
+        duration_minutes: null, priority: 'mittel', rotate: false, rotation_member_ids: [],
+        recurrence_mode: 'kalender', rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SA',
+      }),
+    );
+    expect(created.due_date).toBe('2030-01-05'); // erster Samstag ab dem Datum
+    expect(created.next_dates?.slice(0, 2)).toEqual(['2030-01-05', '2030-01-19']);
+  });
 
   it('the price estimate uses the shopping amounts, never the private booking', async () => {
     const { haushalt, finanzen } = setup();

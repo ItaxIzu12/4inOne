@@ -2337,4 +2337,9 @@ Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, 
   Vorbereitung“, ohne Aktion. Alte Links (`tab=heute`, `tab=zuhause`, …) leiten weiter.
 - **Bausteine**: Laden/Fehler/Leer im ganzen Haushalt über `app-state-block`, Suche über `app-search-field` (vorher
   eigene Kopien). Kein neuer Baustein, kein neues Symbol, keine neue Bibliothek.
-
+- **Aufgaben & Routinen** (Home Phase 04, 12.12.2026, `docs/home/HOME_TASKS_AND_ROUTINES.md`): Ansichts-Chips Heute ·
+  Anstehend · Überfällig · Routinen · Erledigt; Filterzeile `.filters` (je `app-select`, 160–220 px, am Handy volle
+  Breite, Beschriftung über `ariaLabelledby`); Zeilenmenü `app-row-menu` je Aufgabe; Aufklappbereiche `.task__extra`
+  (Verschieben mit `app-date-picker`, Verlauf als ruhige Liste) unter der Zeile; Archiv als eigene Gruppe unter
+  „Erledigt“. Formular: `.weekday-chip` (Wochentage, 44 px, `aria-pressed`, Fokus `--focus-ring`) und Vorschau
+  `.repeat-preview`. Nur bestehende Tokens und Symbole.

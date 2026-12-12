@@ -251,7 +251,7 @@ class _Scope:
         return self._load(ObjectType.DEVICE, lambda qs: qs.order_by('id'))
 
     def household_tasks(self) -> list[HouseholdTask]:
-        return self._load(ObjectType.HOUSEHOLD_TASK, lambda qs: qs.filter(is_done=False, is_paused=False).order_by('due_date', 'id'))
+        return self._load(ObjectType.HOUSEHOLD_TASK, lambda qs: qs.filter(is_done=False, is_paused=False, archived_at__isnull=True).order_by('due_date', 'id'))
 
     def contracts(self) -> list[FolderEntry]:
         return self._load(ObjectType.CONTRACT, lambda qs: qs.exclude(status=FolderEntry.Status.ENDED).order_by('id'))

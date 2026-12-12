@@ -326,6 +326,8 @@ class UserPreference(models.Model):
     push_calendar = models.BooleanField(default=True)
     # Planner Phase 06: Erinnerungen an Aufgaben (organisation/reminder_push.py)
     push_tasks = models.BooleanField(default=True)
+    # Home Phase 04: Erinnerungen an Haushaltsaufgaben (haushalt/reminders.py), getrennt vom Planner-Thema
+    push_household = models.BooleanField(default=True)
     # Planner Phase 05: erster Tag der Kalenderwoche (ISO-Wochentag: 1 = Montag, 6 = Samstag, 7 = Sonntag).
     week_start = models.PositiveSmallIntegerField(choices=WeekStart.choices, default=WeekStart.MONDAY)
     # D41 (04.12.2026): weltweite Ortssuche (Photon/OpenStreetMap) nur mit ausdrücklicher Zustimmung.

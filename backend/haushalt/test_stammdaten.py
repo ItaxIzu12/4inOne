@@ -186,7 +186,9 @@ def test_child_account_reads_but_never_writes_and_sees_no_folder_categories(anna
     child = client_for(kind)
     rooms = child.get(ROOMS)
     assert rooms.status_code == 200 and len(rooms.data) == 9
-    assert [c['name'] for c in child.get(CATEGORIES).data] == ['Konserven']
+    # Home Phase 04: die Startkategorien für Aufgaben sind sichtbar, Vertrags-/Gerätekategorien nicht
+    names = [c['name'] for c in child.get(CATEGORIES).data]
+    assert sorted(names) == sorted(['Konserven', *stammdaten.SEED_TASK_CATEGORIES])
     assert child.post(ROOMS, {'name': 'Spielzimmer'}, format='json').status_code == 403
     assert child.patch(f'{ROOMS}{rooms.data[0]["id"]}/', {'name': 'X'}, format='json').status_code == 403
     assert child.delete(f'{ROOMS}{rooms.data[0]["id"]}/').status_code == 403
@@ -343,5 +345,6 @@ def test_migration_moves_rooms_and_categories_without_losing_text():
     assert strom.category_ref_id == gas.category_ref_id and strom.category_ref.name == 'Energie'
     assert gas.category == 'energie '  # Text bleibt unverändert
     assert FolderEntry.objects.get(name='Handy').category_ref is None
-    assert HomeCategory.objects.filter(household_id=home.pk).count() == 2
+    # ohne die Startkategorien für Aufgaben aus Home Phase 04 (Migration 0015)
+    assert HomeCategory.objects.filter(household_id=home.pk).exclude(scope='aufgabe').count() == 2
     assert StorageLocation.objects.count() == 0 and HomeUnit.objects.count() == 0

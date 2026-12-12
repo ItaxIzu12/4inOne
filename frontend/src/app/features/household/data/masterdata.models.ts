@@ -47,12 +47,13 @@ export interface StorageLocationDto extends MasterDataBase {
   room_name: string | null;
 }
 
-export type CategoryScope = 'vertrag' | 'geraet' | 'vorrat' | 'inventar';
+export type CategoryScope = 'vertrag' | 'geraet' | 'vorrat' | 'inventar' | 'aufgabe';
 export const CATEGORY_SCOPES: { value: CategoryScope; label: string }[] = [
   { value: 'vertrag', label: 'Verträge' },
   { value: 'geraet', label: 'Geräte' },
   { value: 'vorrat', label: 'Vorräte' },
   { value: 'inventar', label: 'Inventar' },
+  { value: 'aufgabe', label: 'Aufgaben' },
 ];
 
 export interface HomeCategoryDto extends MasterDataBase {

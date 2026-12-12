@@ -63,6 +63,10 @@ export class DemoHomeMasterData {
     { ...base('demo-cat-2', 'Telekommunikation', 1), scope: 'vertrag' },
     { ...base('demo-cat-3', 'Versicherung', 2), scope: 'vertrag' },
     { ...base('demo-cat-4', 'Haushaltsgeräte', 0), scope: 'geraet' },
+    // Home Phase 04: Startkategorien für Aufgaben (wie backend stammdaten.SEED_TASK_CATEGORIES)
+    { ...base('demo-cat-reinigung', 'Reinigung', 0), scope: 'aufgabe' },
+    { ...base('demo-cat-waesche', 'Wäsche', 1), scope: 'aufgabe' },
+    { ...base('demo-cat-orga', 'Haushaltsorganisation', 2), scope: 'aufgabe' },
   ];
   units: HomeUnitDto[] = [{ ...base('demo-unit-1', 'Kiste', 0), symbol: 'Ki', dimension: 'COUNT', factor: '6.000', base_symbol: 'Stk.' }];
   settings: Omit<HomeSettingsDto, 'system_units' | 'reminder_lead_choices'> = { default_reminder_lead_days: 14, default_shopping_list_id: null };
