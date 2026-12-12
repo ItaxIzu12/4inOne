@@ -100,3 +100,12 @@ ein Intervall“; Index für offene Aufgaben. `TaskCompletion`: `kind` (erledigt
 `core 0028`, alle additiv; 0015 setzt bestehende Routinen auf „Nach Kalender“ mit Start = bisherige Fälligkeit und legt
 in jedem bestehenden Haushalt die Startkategorien für Aufgaben an. Neue Haushalte bekommen sie beim Anlegen
 (`haushalt/signals.py`), nie beim Lesen: sonst schreiben beim ersten Besuch mehrere parallele Anfragen.
+
+## Home Phase 05 – Einkaufslisten (12.12.2026)
+
+`ShoppingItem`: `amount` (Decimal 12,3), `unit`, `client_id` (eindeutig je Liste, wenn gesetzt). `ShoppingTrip`: `uid`
+(eindeutig), `request_id` (eindeutig je Haushalt, wenn gesetzt), `shopping_list` (SET_NULL) + `list_name`,
+`purchased_on`, `store`; Index (Haushalt, Datum). Neu `ShoppingTripItem` (Momentaufnahme je gekauftem Artikel mit
+`uid`, `planned_quantity`, `source_item_id`), `ShoppingTemplate` + `ShoppingTemplateItem`. Migration `haushalt 0016`,
+additiv; füllt für bestehende Einkäufe `uid`, `purchased_on` und die Momentaufnahme aus `item_names`. Details:
+[HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md) § 3.

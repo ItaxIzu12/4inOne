@@ -10,8 +10,11 @@ from core.models import HouseholdMembership
 from core.recurrence import add_months
 from finanzen.public import Category
 from core import rrule
-from haushalt import recurrence, reminders, services, stammdaten
-from haushalt.models import FolderEntry, HomeCategory, HouseholdRoom, ItemMemory, Section, ShoppingItem, ShoppingList, Task, TaskCompletion
+from haushalt import recurrence, reminders, services, shopping, stammdaten
+from haushalt.models import (
+    FolderEntry, HomeCategory, HouseholdRoom, ItemMemory, Section, ShoppingItem, ShoppingList, ShoppingTemplate,
+    ShoppingTemplateItem, ShoppingTrip, ShoppingTripItem, Task, TaskCompletion,
+)
 from haushalt.stammdaten_api import _HouseholdField
 
 # Wie in finanzen/serializers.py: deutlich unter dem technisch Möglichen,
@@ -67,6 +70,17 @@ def _clean_name(value: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+class _QuantityAmountField(serializers.DecimalField):
+    """Menge (Home Phase 05): nimmt großzügig an, damit haushalt/units.py mit deutscher Meldung prüft (z. B. „höchstens
+    drei Nachkommastellen“), gibt aber wie gespeichert mit drei Nachkommastellen aus."""
+
+    def __init__(self, **kwargs):
+        super().__init__(max_digits=20, decimal_places=6, required=False, allow_null=True, **kwargs)
+
+    def to_representation(self, value):
+        return None if value is None else str(Decimal(value).quantize(Decimal('0.001')))
+
+
 class _HouseholdListField(serializers.PrimaryKeyRelatedField):
     """Eine Einkaufsliste aus dem Haushalt der anfragenden Person — eine
     fremde Listen-ID ist schlicht „nicht gefunden“ (IDOR-Schutz)."""
@@ -118,6 +132,7 @@ class ShoppingItemSerializer(serializers.ModelSerializer):
     section = serializers.ChoiceField(choices=Section.choices, required=False)
     # Optional: ohne Angabe landet ein neuer Eintrag auf der Standardliste.
     shopping_list = _HouseholdListField(required=False)
+    amount = _QuantityAmountField()
     checked_by_name = serializers.SerializerMethodField()
     added_by_name = serializers.SerializerMethodField()
 
@@ -139,9 +154,20 @@ class ShoppingItemSerializer(serializers.ModelSerializer):
             'added_by_name',
             'created_at',
             'updated_at',
+            'amount',
+            'unit',
+            'client_id',
         ]
         read_only_fields = ['id', 'checked_at', 'checked_by_name', 'added_by_name', 'created_at', 'updated_at']
-        extra_kwargs = {'notes': {'required': False, 'allow_blank': True}}
+        extra_kwargs = {
+            'notes': {'required': False, 'allow_blank': True},
+            'quantity': {'required': False, 'allow_blank': True},
+            # Home Phase 05: Menge als Zahl + Einheit; geprüft in validate() (haushalt/shopping.py)
+            'unit': {'required': False, 'allow_blank': True},
+            'client_id': {'required': False, 'allow_null': True},
+        }
+        # Die Eindeutigkeit (Liste, Geräte-ID) prüft perform_create selbst: gleiche ID = derselbe Eintrag, kein Fehler.
+        validators = []
 
     def get_checked_by_name(self, obj) -> str | None:
         return _display_name(obj.checked_by)
@@ -158,11 +184,165 @@ class ShoppingItemSerializer(serializers.ModelSerializer):
     def validate_notes(self, value):
         return value.strip()
 
+    def validate(self, attrs):
+        # Menge (Home Phase 05): Zahl + Einheit oder Text – vereinheitlicht in haushalt/shopping.normalize_quantity.
+        #   amount gesetzt  → Zahl + Einheit (ohne Einheit: bisherige bzw. „Stück“), Text wird daraus gebildet
+        #   amount = null   → nur Text (quantity), Zahl/Einheit werden daraus erkannt oder bleiben leer
+        #   nur quantity    → wie amount = null
+        #   nur unit        → Einheit zur vorhandenen Zahl
+        if {'amount', 'unit', 'quantity'} & attrs.keys():
+            membership = services.membership_for(self.context['request'].user)
+            household = membership.household if membership else None
+            instance = self.instance
+            try:
+                if attrs.get('amount') is not None:
+                    unit = attrs.get('unit', instance.unit if instance is not None else '')
+                    quantity = shopping.normalize_quantity(household, attrs['amount'], unit)
+                elif 'amount' in attrs or 'quantity' in attrs:
+                    quantity = shopping.normalize_quantity(household, None, '', attrs.get('quantity', ''))
+                else:
+                    quantity = shopping.normalize_quantity(
+                        household, instance.amount if instance is not None else None, attrs['unit']
+                    )
+            except shopping.ShoppingError as error:
+                raise serializers.ValidationError({'amount': str(error)}) from None
+            attrs['amount'], attrs['unit'], attrs['quantity'] = quantity.amount, quantity.unit, quantity.text
+        if self.instance is not None:
+            attrs.pop('client_id', None)  # die Geräte-ID gilt nur beim Anlegen
+        return attrs
+
+
+class _TemplateItemSerializer(serializers.ModelSerializer):
+    section = serializers.ChoiceField(choices=Section.choices, required=False)
+    amount = _QuantityAmountField()
+
+    class Meta:
+        model = ShoppingTemplateItem
+        fields = ['id', 'name', 'quantity', 'amount', 'unit', 'section', 'notes']
+        read_only_fields = ['id']
+        extra_kwargs = {
+            'quantity': {'required': False, 'allow_blank': True},
+            'notes': {'required': False, 'allow_blank': True},
+            'unit': {'required': False, 'allow_blank': True},
+        }
+
+    def validate_name(self, value):
+        return _clean_name(value)
+
+
+class ShoppingTemplateSerializer(serializers.ModelSerializer):
+    """Einkaufsvorlage (Home Phase 05). `items` beim Anlegen/Ändern ersetzt alle Artikel der Vorlage."""
+
+    items = _TemplateItemSerializer(many=True, required=False)
+    item_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ShoppingTemplate
+        fields = ['id', 'name', 'items', 'item_count', 'created_at', 'updated_at', 'last_used_at']
+        read_only_fields = ['id', 'item_count', 'created_at', 'updated_at', 'last_used_at']
+
+    def get_item_count(self, obj) -> int:
+        return len(obj.items.all())
+
+    def validate_name(self, value):
+        value = _clean_name(value)
+        membership = services.membership_for(self.context['request'].user)
+        clash = ShoppingTemplate.objects.filter(household=membership.household, name__iexact=value) if membership else None
+        if clash is not None and self.instance is not None:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash is not None and clash.exists():
+            raise serializers.ValidationError('Eine Vorlage mit diesem Namen gibt es schon.')
+        return value
+
+    def validate_items(self, value):
+        if len(value) > shopping.MAX_TEMPLATE_ITEMS:
+            raise serializers.ValidationError(f'Höchstens {shopping.MAX_TEMPLATE_ITEMS} Artikel pro Vorlage.')
+        membership = services.membership_for(self.context['request'].user)
+        cleaned = []
+        for entry in value:
+            try:
+                quantity = shopping.normalize_quantity(
+                    membership.household, entry.get('amount'), entry.get('unit', ''), entry.get('quantity', '')
+                )
+            except shopping.ShoppingError as error:
+                raise serializers.ValidationError(f'„{entry["name"]}“: {error}') from None
+            section = entry.get('section') or services.guess_section(membership.household, entry['name'])
+            cleaned.append({**entry, 'amount': quantity.amount, 'unit': quantity.unit, 'quantity': quantity.text,
+                            'section': section, 'notes': entry.get('notes', '').strip()})
+        return cleaned
+
+    def _write_items(self, template, items):
+        template.items.all().delete()
+        ShoppingTemplateItem.objects.bulk_create(
+            [ShoppingTemplateItem(template=template, sort_order=index, **entry) for index, entry in enumerate(items)]
+        )
+
+    def create(self, validated_data):
+        items = validated_data.pop('items', [])
+        template = ShoppingTemplate.objects.create(**validated_data)
+        self._write_items(template, items)
+        return template
+
+    def update(self, instance, validated_data):
+        items = validated_data.pop('items', None)
+        instance = super().update(instance, validated_data)
+        if items is not None:
+            self._write_items(instance, items)
+        return instance
+
+
+class _TripItemSerializer(serializers.ModelSerializer):
+    amount = _QuantityAmountField(read_only=True)
+
+    class Meta:
+        model = ShoppingTripItem
+        fields = ['uid', 'name', 'quantity', 'amount', 'unit', 'planned_quantity', 'section', 'notes']
+
+
+class ShoppingTripSerializer(serializers.ModelSerializer):
+    """Abgeschlossener Einkauf aus der Historie – unveränderliche Momentaufnahme. Die Buchungs-ID sieht nur, wer
+    eingekauft hat (die Ausgabe liegt in DEREN privaten Finanzen, ADR-001)."""
+
+    items = _TripItemSerializer(many=True, read_only=True)
+    list_id = serializers.IntegerField(source='shopping_list_id', read_only=True)
+    completed_by_name = serializers.SerializerMethodField()
+    transaction_id = serializers.SerializerMethodField()
+    booked = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ShoppingTrip
+        fields = [
+            'id', 'uid', 'list_id', 'list_name', 'purchased_on', 'store', 'amount', 'item_count', 'completed_at',
+            'completed_by_name', 'transaction_id', 'booked', 'items',
+        ]
+        read_only_fields = fields
+
+    def get_completed_by_name(self, obj) -> str | None:
+        return _display_name(obj.completed_by)
+
+    def _own(self, obj) -> bool:
+        request = self.context.get('request')
+        return request is not None and obj.completed_by_id == request.user.pk
+
+    def get_transaction_id(self, obj) -> int | None:
+        return obj.transaction_id if self._own(obj) else None
+
+    def get_booked(self, obj) -> bool:
+        return obj.transaction_id is not None
+
 
 class ItemMemorySerializer(serializers.ModelSerializer):
     class Meta:
         model = ItemMemory
         fields = ['id', 'name', 'section', 'use_count']
+
+
+class _CompleteLineSerializer(serializers.Serializer):
+    item_id = serializers.IntegerField(min_value=1)
+    bought = serializers.BooleanField(default=True)
+    amount = _QuantityAmountField()
+    unit = serializers.CharField(required=False, allow_blank=True, max_length=12)
+    quantity = serializers.CharField(required=False, allow_blank=True, max_length=40)
 
 
 class CompleteShoppingSerializer(serializers.Serializer):
@@ -173,6 +353,24 @@ class CompleteShoppingSerializer(serializers.Serializer):
     )
     # Welche Liste abgeschlossen wird; ohne Angabe die Standardliste.
     shopping_list = _HouseholdListField(required=False, allow_null=True)
+    # Home Phase 05: ausdrücklicher Abschluss (docs/home/HOME_SHOPPING_WORKFLOW.md)
+    lines = _CompleteLineSerializer(many=True, required=False)
+    purchased_on = serializers.DateField(required=False, allow_null=True)
+    store = serializers.CharField(required=False, allow_blank=True, max_length=shopping.MAX_STORE_LENGTH)
+    request_id = serializers.UUIDField(required=False, allow_null=True)
+
+    def validate_lines(self, value):
+        if not value:
+            raise serializers.ValidationError('Bitte mindestens einen Artikel angeben.')
+        if len(value) > services.MAX_OPEN_ITEMS * 2:
+            raise serializers.ValidationError('Zu viele Artikel.')
+        return value
+
+    def validate_purchased_on(self, value):
+        try:
+            return shopping.validate_purchase_date(value)
+        except shopping.ShoppingError as error:
+            raise serializers.ValidationError(str(error)) from None
 
     def validate_amount(self, value):
         if value is None:

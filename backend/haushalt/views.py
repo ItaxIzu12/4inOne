@@ -12,13 +12,18 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
 from core.permissions import HouseholdScopedPermission
-from haushalt import services, stammdaten
-from haushalt.models import FolderAttachment, FolderEntry, Section, ShoppingItem, ShoppingList, Task, TaskCompletion
+from haushalt import services, shopping, stammdaten
+from haushalt.models import (
+    FolderAttachment, FolderEntry, Section, ShoppingItem, ShoppingList, ShoppingTemplate, ShoppingTrip, Task,
+    TaskCompletion,
+)
 from haushalt.serializers import (
     CompleteShoppingSerializer,
+    ShoppingTemplateSerializer,
+    ShoppingTripSerializer,
     FolderEntrySerializer,
     ItemMemorySerializer,
     ShoppingItemSerializer,
@@ -91,6 +96,15 @@ class ShoppingOverviewView(APIView):
                 'price_per_item': str(per_item),
                 'price_from_history': from_history,
                 'can_book_expense': not services.is_child_account(membership),
+                # Home Phase 05: Vorschläge aus der eigenen Einkaufshistorie (ohne KI), Geschäfte, Vorlagen
+                **shopping.purchase_insights(
+                    household, {item.name.strip().lower() for item in items if not item.is_checked}
+                ),
+                'stores': shopping.known_stores(household),
+                'templates': [
+                    {'id': t.id, 'name': t.name, 'item_count': t.item_count}
+                    for t in ShoppingTemplate.objects.filter(household=household).annotate(item_count=Count('items'))
+                ],
             }
         )
 
@@ -150,6 +164,17 @@ class ShoppingListViewSet(_WriteThrottleMixin, ModelViewSet):
             raise ValidationError('Die letzte Einkaufsliste kann nicht gelöscht werden.')
         instance.delete()
 
+    @action(detail=True, methods=['post'], url_path='duplizieren')
+    def duplicate(self, request, pk=None):
+        """Kopie der Liste mit ihren offenen Einträgen (Home Phase 05)."""
+        source = self.get_object()
+        try:
+            copy = shopping.duplicate_list(source, request.user, services.MAX_SHOPPING_LISTS)
+        except shopping.ShoppingError as error:
+            raise ValidationError(str(error)) from error
+        return Response(ShoppingListSerializer(_lists_with_counts(source.household).get(pk=copy.pk)).data,
+                        status=status.HTTP_201_CREATED)
+
 
 class ShoppingItemViewSet(_WriteThrottleMixin, ModelViewSet):
     serializer_class = ShoppingItemSerializer
@@ -167,6 +192,13 @@ class ShoppingItemViewSet(_WriteThrottleMixin, ModelViewSet):
         shopping_list = serializer.validated_data.pop('shopping_list', None) or services.active_shopping_list(
             household
         )
+        client_id = serializer.validated_data.get('client_id')
+        if client_id is not None:
+            # Offline angelegt und erneut übertragen (Antwort ging verloren): denselben Eintrag zurückgeben.
+            known = shopping_list.items.filter(client_id=client_id).first()
+            if known is not None:
+                serializer.instance = known
+                return
         if shopping_list.items.filter(is_checked=False).count() >= services.MAX_OPEN_ITEMS:
             raise ValidationError(f'Maximal {services.MAX_OPEN_ITEMS} offene Einträge pro Liste.')
         name = serializer.validated_data['name']
@@ -177,7 +209,9 @@ class ShoppingItemViewSet(_WriteThrottleMixin, ModelViewSet):
             quantity = serializer.validated_data.get('quantity')
             if quantity:
                 existing.quantity = quantity
-                existing.save(update_fields=['quantity'])
+                existing.amount = serializer.validated_data.get('amount')
+                existing.unit = serializer.validated_data.get('unit', '')
+                existing.save(update_fields=['quantity', 'amount', 'unit'])
             serializer.instance = existing
             services.touch_list(shopping_list)
             return
@@ -202,32 +236,121 @@ class ShoppingItemViewSet(_WriteThrottleMixin, ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='abschliessen')
     def complete(self, request):
-        """Einkauf-zu-Ausgabe-Moment: abgehakte Einträge abschließen und —
-        mit Betrag — als Ausgabe in Finanzen buchen."""
+        """Einkauf ausdrücklich abschließen (Home Phase 05, docs/home/HOME_SHOPPING_WORKFLOW.md): gekaufte Artikel
+        bestätigen, Mengen korrigieren, Nicht-Gekauftes behalten, Datum/Geschäft/Betrag – transaktionssicher und mit
+        `request_id` gegen doppelten Abschluss geschützt (Wiederholung → 200 mit demselben Einkauf)."""
         membership = _require_membership(request)
         serializer = CompleteShoppingSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
-        amount = serializer.validated_data.get('amount')
+        data = serializer.validated_data
+        amount = data.get('amount')
         if amount is not None and services.is_child_account(membership):
             raise PermissionDenied('Kind-Konten können keine Ausgaben buchen.')
+        household = membership.household
+        lines = None
+        if 'lines' in data:
+            lines = []
+            for line in data['lines']:
+                quantity = None
+                if line['bought'] and ({'amount', 'unit', 'quantity'} & line.keys()):
+                    try:
+                        quantity = shopping.normalize_quantity(
+                            household, line.get('amount'), line.get('unit', ''), line.get('quantity', '')
+                        )
+                    except shopping.ShoppingError as error:
+                        raise ValidationError({'lines': str(error)}) from error
+                lines.append(shopping.Line(line['item_id'], line['bought'], quantity))
         try:
-            trip, _ = services.complete_shopping(
-                membership.household,
+            trip, created = shopping.complete_purchase(
+                household,
                 request.user,
-                amount,
-                serializer.validated_data.get('category'),
-                serializer.validated_data.get('shopping_list'),
+                data.get('shopping_list') or services.active_shopping_list(household),
+                lines=lines,
+                purchased_on=data.get('purchased_on'),
+                store=data.get('store', ''),
+                amount=amount,
+                category=data.get('category'),
+                request_id=data.get('request_id'),
             )
-        except ValueError as error:
+        except shopping.ShoppingError as error:
             raise ValidationError(str(error)) from error
-        return Response(
-            {
-                'item_count': trip.item_count,
-                'amount': str(trip.amount) if trip.amount is not None else None,
-                'transaction_id': trip.transaction_id,
-            },
-            status=status.HTTP_201_CREATED,
-        )
+        body = {
+            'item_count': trip.item_count,
+            'amount': str(trip.amount) if trip.amount is not None else None,
+            'transaction_id': trip.transaction_id if trip.completed_by_id == request.user.pk else None,
+            'replayed': not created,
+            'trip': ShoppingTripSerializer(trip, context={'request': request}).data,
+        }
+        return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class ShoppingTemplateViewSet(_WriteThrottleMixin, ModelViewSet):
+    """Einkaufsvorlagen des Haushalts (Home Phase 05): anlegen (auch aus einer Liste), umbenennen, Artikel ersetzen,
+    löschen und auf eine Liste anwenden."""
+
+    serializer_class = ShoppingTemplateSerializer
+    permission_classes = [IsAuthenticated, HouseholdScopedPermission]
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        return ShoppingTemplate.objects.filter(household=active_household(self.request.user)).prefetch_related('items')
+
+    def perform_create(self, serializer):
+        household = _require_membership(self.request).household
+        if ShoppingTemplate.objects.filter(household=household).count() >= shopping.MAX_TEMPLATES:
+            raise ValidationError(f'Maximal {shopping.MAX_TEMPLATES} Vorlagen pro Haushalt.')
+        serializer.save(household=household, created_by=self.request.user)
+
+    @action(detail=False, methods=['post'], url_path='aus-liste')
+    def from_list(self, request):
+        household = _require_membership(request).household
+        shopping_list = services.shopping_list_for(household, request.data.get('shopping_list'))
+        if shopping_list is None or not request.data.get('shopping_list'):
+            raise NotFound('Diese Einkaufsliste gibt es nicht.')
+        name = str(request.data.get('name') or '').strip()
+        if not name or len(name) > 120:
+            raise ValidationError({'name': 'Bitte einen Namen (höchstens 120 Zeichen) eingeben.'})
+        try:
+            template = shopping.template_from_list(shopping_list, name, request.user)
+        except shopping.ShoppingError as error:
+            raise ValidationError(str(error)) from error
+        return Response(self.get_serializer(template).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path='anwenden')
+    def apply(self, request, pk=None):
+        template = self.get_object()
+        household = template.household
+        shopping_list = services.shopping_list_for(household, request.data.get('shopping_list'))
+        if shopping_list is None:
+            raise NotFound('Diese Einkaufsliste gibt es nicht.')
+        if shopping_list.archived:
+            raise ValidationError('Die Liste ist archiviert.')
+        try:
+            added, skipped = shopping.apply_template(template, shopping_list, request.user, services.MAX_OPEN_ITEMS)
+        except shopping.ShoppingError as error:
+            raise ValidationError(str(error)) from error
+        return Response({'added': added, 'skipped': skipped, 'list_id': shopping_list.pk})
+
+
+class ShoppingTripViewSet(ReadOnlyModelViewSet):
+    """Einkaufshistorie (Home Phase 05): abgeschlossene Einkäufe des Haushalts, neueste zuerst, höchstens 100;
+    ?liste=<id> filtert. Nur lesen – eine Momentaufnahme ändert sich nicht."""
+
+    serializer_class = ShoppingTripSerializer
+    permission_classes = [IsAuthenticated, HouseholdScopedPermission]
+    pagination_class = None
+
+    def get_queryset(self):
+        household = active_household(self.request.user)
+        if household is None:
+            return ShoppingTrip.objects.none()
+        list_id = self.request.query_params.get('liste')
+        try:
+            list_id = int(list_id) if list_id else None
+        except ValueError:
+            raise ValidationError({'liste': 'Ungültige Liste.'}) from None
+        queryset = shopping.history(household, list_id)
+        return queryset if self.action != 'list' else queryset[:100]
 
 
 # ---------------------------------------------------------------------------

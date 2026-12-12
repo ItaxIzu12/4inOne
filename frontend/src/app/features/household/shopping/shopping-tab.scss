@@ -399,10 +399,46 @@ small {
   height: 22px;
   color: var(--text-link-hover);
 }
-.mode-hint p {
+.mode-hint__text {
+  display: grid;
   flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.mode-hint__count {
   margin: 0;
   font-size: var(--fs-secondary);
+}
+.mode-hint__bar {
+  display: block;
+  height: 6px;
+}
+// Wieder fällig (aus der eigenen Historie): Uhr-Symbol, gleiche Chip-Form
+.chip--due {
+  border-color: color-mix(in srgb, var(--household-accent) 45%, var(--border));
+}
+.item__notes {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.side-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+}
+.side-card__links .btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.side-card__links app-icon {
+  width: 16px;
+  height: 16px;
 }
 .action-error {
   margin: 12px 0 0;
@@ -565,6 +601,8 @@ small {
   box-shadow: 0 8px 28px rgba(41, 55, 78, 0.25);
 }
 .checkout-bar__count {
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
 .checkout-bar .btn-primary {
@@ -642,53 +680,6 @@ small {
   height: 24px;
 }
 
-// ---------- Abschließen-Dialog ----------
-.amount-box {
-  padding: 20px;
-  border-radius: var(--radius-lg);
-  background: var(--lavender);
-  text-align: center;
-}
-.amount-question {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-body);
-}
-.amount-value {
-  margin: 4px 0 12px;
-  font-size: 38px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-.amount-slider {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.amount-slider input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  accent-color: var(--accent);
-}
-.nudge {
-  background: var(--surface);
-  color: var(--text-link);
-  font-size: var(--fs-metric);
-  font-weight: 700;
-}
-.exact-field {
-  margin-top: 12px;
-  text-align: left;
-}
-.book-btn {
-  width: 100%;
-  min-height: 52px;
-}
-.centered {
-  text-align: center;
-}
 .list-card__main:focus-visible,
 .pen:focus-visible,
 .avatar--add:focus-visible,

@@ -525,6 +525,9 @@ DETAIL_VIEW_COVERAGE = {
     'RecurringDeductionViewSet': 'DETAIL legacy_deduction',
     'TaskViewSet': 'DETAIL household_task + org_task', 'ShoppingListViewSet': 'DETAIL shopping_list',
     'ShoppingItemViewSet': 'DETAIL shopping_item', 'FolderEntryViewSet': 'DETAIL device + contract',
+    # Home Phase 05 (12.12.2026): Vorlagen und Einkaufshistorie – fremder Haushalt 404, anonym 401
+    'ShoppingTemplateViewSet': 'haushalt/test_einkauf_phase05.py::test_foreign_household_cannot_touch_lists_templates_or_history',
+    'ShoppingTripViewSet': 'haushalt/test_einkauf_phase05.py::test_foreign_household_cannot_touch_lists_templates_or_history',
     'HomeRoomViewSet': 'DETAIL home_room', 'HomeStorageLocationViewSet': 'DETAIL home_storage',
     'HomeCategoryViewSet': 'DETAIL home_category', 'HomeUnitViewSet': 'DETAIL home_unit',
     'EventViewSet': 'DETAIL event', 'NoteViewSet': 'DETAIL note', 'FileViewSet': 'DETAIL file + file_content',

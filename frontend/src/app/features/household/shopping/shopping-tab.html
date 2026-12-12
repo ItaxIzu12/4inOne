@@ -5,7 +5,7 @@
     <!-- Offline: letzter Stand vom Gerät; Abhaken wird gemerkt und beim nächsten Netz übertragen -->
     <p class="offline-note" role="status">
       <app-icon name="info" aria-hidden="true" />
-      <span><b>Du bist offline.</b> Stand von {{ since | date: 'HH:mm' }} Uhr. Abhaken wird gespeichert und übertragen, sobald du wieder Netz hast@if (pendingCount()) { ({{ pendingCount() === 1 ? '1 Änderung wartet' : pendingCount() + ' Änderungen warten' }})}. Neue Artikel gehen erst wieder mit Netz.</span>
+      <span><b>Du bist offline.</b> Stand von {{ since | date: 'HH:mm' }} Uhr. Hinzufügen, Ändern und Abhaken werden auf diesem Gerät gespeichert und übertragen, sobald du wieder Netz hast@if (pendingCount()) { ({{ pendingCount() === 1 ? '1 Änderung wartet' : pendingCount() + ' Änderungen warten' }})}. Einkauf abschließen geht erst wieder mit Netz.</span>
     </p>
   }
   <div class="shop">
@@ -94,9 +94,21 @@
       </div>
 
       @if (shoppingMode()) {
+        <!-- Einkaufsmodus: nur, was noch fehlt, sortiert wie im Laden; Fortschritt immer sichtbar -->
         <div class="mode-hint">
           <app-icon name="cart" aria-hidden="true" />
-          <p>Einkaufsmodus: Du siehst nur, was noch fehlt – sortiert wie im Laden. Abgehakte Artikel landen im Wagen.</p>
+          <div class="mode-hint__text">
+            <p class="mode-hint__count" aria-live="polite">
+              @if (openItems().length) {
+                <b>Noch {{ openItems().length }}</b> von {{ items().length }}
+              } @else if (items().length) {
+                <b>Alles im Wagen</b>
+              } @else {
+                Die Liste ist leer
+              }
+            </p>
+            <span class="mode-hint__bar bar" aria-hidden="true"><span [style.width.%]="progress()"></span></span>
+          </div>
           <button type="button" class="btn-link" (click)="toggleMode()">Beenden</button>
         </div>
       } @else {
@@ -111,7 +123,7 @@
               type="text"
               autocomplete="off"
               maxlength="120"
-              placeholder="Artikel hinzufügen, z. B. Milch"
+              placeholder="Artikel hinzufügen, z. B. 2 l Milch"
               [value]="newName()"
               (input)="newName.set($any($event.target).value)"
               (keydown.enter)="submitNew($event)"
@@ -126,11 +138,27 @@
           <button type="button" [attr.aria-pressed]="view() === 'liste'" (click)="setView('liste')"><app-icon name="list" aria-hidden="true" />Liste</button>
           <button type="button" [attr.aria-pressed]="view() === 'kacheln'" (click)="setView('kacheln')"><app-icon name="grid" aria-hidden="true" />Kacheln</button>
         </div>
-        @if (view() === 'liste' && d.suggestions.length > 0) {
+        @if (view() === 'liste' && (insightChips().length || memoryChips().length)) {
+          <!-- Vorschläge aus der eigenen Einkaufshistorie, ohne KI: wieder fällig, oft gekauft, zuletzt gekauft -->
           <div class="suggest">
-            <span class="muted small" id="suggest-label">Oft gekauft:</span>
+            <span class="muted small" id="suggest-label">{{ insightChips().length ? 'Aus deinen Einkäufen:' : 'Oft gekauft:' }}</span>
             <ul class="chips" aria-labelledby="suggest-label">
-              @for (s of d.suggestions.slice(0, 6); track s.id) {
+              @for (c of insightChips(); track c.entry.name) {
+                <li>
+                  <button
+                    type="button"
+                    class="chip"
+                    [class.chip--due]="c.kind === 'due'"
+                    [disabled]="adding()"
+                    [attr.title]="c.kind === 'due' ? dueLabel(c.entry) : null"
+                    [attr.aria-label]="c.entry.name + (c.kind === 'due' ? ', wieder fällig: ' + dueLabel(c.entry) : c.kind === 'frequent' ? ', oft gekauft' : ', zuletzt gekauft') + ' – auf die Liste'"
+                    (click)="addInsight(c.entry)"
+                  >
+                    <app-icon [name]="c.kind === 'due' ? 'clock' : 'plus'" aria-hidden="true" />{{ c.entry.name }}
+                  </button>
+                </li>
+              }
+              @for (s of memoryChips(); track s.id) {
                 <li>
                   <button type="button" class="chip" [disabled]="adding()" (click)="addSuggestion(s)">
                     <app-icon name="plus" aria-hidden="true" />{{ s.name }}
@@ -219,7 +247,7 @@
                 <li class="item" [class.is-done]="item.is_checked" [class.item--big]="shoppingMode()">
                   <app-done-toggle class="check" [done]="item.is_checked"
                     [label]="item.is_checked ? itemLabel(item) + ' zurück auf die Liste' : itemLabel(item) + ' abhaken'" (toggle)="toggle(item)" />
-                  <span class="item__name">{{ item.name }}</span>
+                  <span class="item__name">{{ item.name }}@if (item.notes) {<small class="item__notes">{{ item.notes }}</small>}</span>
                   <span class="item__amount">{{ q.amount }}</span>
                   <span class="item__unit">{{ q.unit }}</span>
                   @if (!shoppingMode()) {
@@ -259,16 +287,41 @@
         </details>
       }
 
-      @if (checkedItems().length > 0) {
+      @if (shoppingMode()) {
+        <!-- Daumenleiste: Abschließen, Rückgängig und schnell hinzufügen – gestapelt unten in Reichweite -->
+        <div class="mode-dock">
+          @if (checkedItems().length > 0) {
+            <ng-container *ngTemplateOutlet="checkoutBar" />
+          }
+          @if (lastChecked(); as last) {
+            <div class="mode-undo" role="status">
+              <span>„{{ last.name }}“ im Wagen</span>
+              <button type="button" class="btn-link" (click)="undoLast()">Rückgängig</button>
+            </div>
+          }
+          <form class="mode-add" (submit)="submitNew($event, 'mode-item-name')">
+            <label class="sr-only" for="mode-item-name">Artikel hinzufügen</label>
+            <input id="mode-item-name" type="text" autocomplete="off" maxlength="120" placeholder="Noch etwas? z. B. Brot" enterkeyhint="done" />
+            <button type="submit" class="mode-add__btn" aria-label="Hinzufügen" [disabled]="adding()"><app-icon name="plus" /></button>
+          </form>
+        </div>
+      }
+
+      @if (!shoppingMode() && checkedItems().length > 0) {
+        <ng-container *ngTemplateOutlet="checkoutBar" />
+      }
+    </section>
+
+    <ng-template #checkoutBar>
         <div class="checkout-bar">
           <span class="checkout-bar__count">
             <span><strong>{{ checkedItems().length }}</strong> im Wagen</span>
-            @if (canBook()) {<small class="checkout-bar__hint"><app-icon name="finance" aria-hidden="true" />wird zur Ausgabe in Finanzen</small>}
+            @if (offlineSince()) {<small class="checkout-bar__hint"><app-icon name="info" aria-hidden="true" />Abschließen mit Netz</small>}
+            @else if (canBook()) {<small class="checkout-bar__hint"><app-icon name="finance" aria-hidden="true" />noch nichts gebucht</small>}
           </span>
           <button type="button" class="btn-primary" aria-label="Einkauf abschließen" (click)="openComplete()"><span class="ck-long">Einkauf abschließen</span><span class="ck-short">Abschließen</span></button>
         </div>
-      }
-    </section>
+    </ng-template>
 
     <!-- Rechte Spalte -->
     <aside class="side">
@@ -281,8 +334,12 @@
           } @else {
             (Startwert {{ pricePerItem() | number: '1.2-2' : 'de' }} € pro Artikel).
           }
-          Die Ausgabe landet in deinen privaten Finanzen.
+          Die Ausgabe landet in deinen privaten Finanzen. Abhaken allein bucht nichts.
         </p>
+        <div class="side-card__links">
+          <button type="button" class="btn-link" [disabled]="!!offlineSince()" (click)="historyOpen.set(true)"><app-icon name="clock" aria-hidden="true" />Einkaufshistorie</button>
+          <button type="button" class="btn-link" [disabled]="!!offlineSince()" (click)="templatesOpen.set(true)"><app-icon name="clipboard" aria-hidden="true" />Vorlagen</button>
+        </div>
       </section>
     </aside>
   </div>
@@ -307,12 +364,23 @@
   </app-field>
   <div class="field-row">
     <app-field label="Menge" [optional]="true">
-      <input id="edit-item-quantity" type="text" maxlength="40" placeholder="z. B. 500 g" [value]="editQuantity()" (input)="editQuantity.set($any($event.target).value)" />
+      <input id="edit-item-amount" type="text" inputmode="decimal" maxlength="12" placeholder="z. B. 1,5" [value]="editAmount()" (input)="editAmount.set($any($event.target).value)" />
     </app-field>
-    <app-field label="Bereich im Laden">
-      <app-select [options]="sectionOptions()" [value]="editSection()" (valueChange)="setEditSection($event)" />
+    <app-field label="Einheit">
+      <app-select [options]="unitOptions()" [value]="editUnit()" [disabled]="!editAmount().trim()" (valueChange)="editUnit.set($any($event))" />
     </app-field>
   </div>
+  @if (!editAmount().trim()) {
+    <app-field label="Oder Menge als Text" [optional]="true">
+      <input id="edit-item-quantity" type="text" maxlength="40" placeholder="z. B. 1 Bund" [value]="editQuantity()" (input)="editQuantity.set($any($event.target).value)" />
+    </app-field>
+  }
+  <app-field label="Bereich im Laden">
+    <app-select [options]="sectionOptions()" [value]="editSection()" (valueChange)="setEditSection($event)" />
+  </app-field>
+  <app-field label="Notiz" [optional]="true">
+    <input id="edit-item-notes" type="text" maxlength="200" placeholder="z. B. die laktosefreie" [value]="editNotes()" (input)="editNotes.set($any($event.target).value)" />
+  </app-field>
   <p class="field-hint">Den Bereich merkt sich Lumiknot für das nächste Mal.</p>
 </app-modal-form>
 
@@ -356,63 +424,26 @@
   }
 </app-modal-form>
 
-<app-modal [dismissOnBackdrop]="false" [open]="completeOpen()" labelledBy="complete-heading" closeLabel="Abschließen abbrechen" (closed)="closeComplete()">
-  <div class="form">
-    <h2 id="complete-heading">Einkauf abschließen</h2>
-    <p class="muted">
-      {{ checkedItems().length }} Artikel im Wagen. Was noch
-      auf der Liste steht, bleibt für das nächste Mal.
-    </p>
+<app-shopping-checkout
+  [open]="completeOpen()"
+  [listId]="currentId()"
+  [items]="checkedItems()"
+  [canBook]="canBook()"
+  [pricePerItem]="pricePerItem()"
+  [stores]="data()?.stores ?? []"
+  [units]="units()"
+  (closed)="closeComplete()"
+  (completed)="onCompleted($event)"
+/>
 
-    @if (canBook()) {
-      <div class="amount-box">
-        <p class="amount-question" id="amount-question">War es ungefähr</p>
-        <p class="amount-value" aria-live="polite">{{ formatEuro(completeAmount()) }}?</p>
-        <div class="amount-slider">
-          <button type="button" class="icon-btn nudge" aria-label="50 Cent weniger" (click)="nudge(-0.5)">−</button>
-          <input
-            type="range"
-            min="0"
-            step="0.5"
-            aria-labelledby="amount-question"
-            [attr.aria-valuetext]="formatEuro(completeAmount())"
-            [max]="completeSliderMax()"
-            [value]="completeAmount()"
-            (input)="setAmountFromSlider($any($event.target).value)"
-          />
-          <button type="button" class="icon-btn nudge" aria-label="50 Cent mehr" (click)="nudge(0.5)">＋</button>
-        </div>
-        <div class="field exact-field">
-          <label for="exact-amount">Genauer Betrag laut Kassenbon</label>
-          <input
-            id="exact-amount"
-            type="text"
-            inputmode="decimal"
-            [value]="exactValue()"
-            (change)="setAmountFromInput($any($event.target).value)"
-          />
-        </div>
-      </div>
-      @if (completeError()) {
-        <p class="field-error" [appErrorNotice]="completeError()">{{ completeError() }}</p>
-      }
-      <button type="button" class="btn-primary book-btn" [disabled]="completeSubmitting()" (click)="complete(true)">
-        @if (completeSubmitting()) {
-          <span class="save-spinner" aria-hidden="true"></span>
-        }
-        {{ formatEuro(completeAmount()) }} als Ausgabe buchen
-      </button>
-      <p class="field-hint centered">Wird in Finanzen unter „Transaktionen“ mit dem heutigen Datum gebucht.</p>
-      <button type="button" class="btn-link" [disabled]="completeSubmitting()" (click)="complete(false)">
-        Ohne Betrag abschließen
-      </button>
-    } @else {
-      @if (completeError()) {
-        <p class="field-error" [appErrorNotice]="completeError()">{{ completeError() }}</p>
-      }
-      <button type="button" class="btn-primary book-btn" [disabled]="completeSubmitting()" (click)="complete(false)">
-        Einkauf abschließen
-      </button>
-    }
-  </div>
-</app-modal>
+<app-shopping-history [open]="historyOpen()" [listId]="currentId()" [listName]="data()?.list?.name ?? ''" (closed)="historyOpen.set(false)" />
+
+<app-shopping-templates
+  [open]="templatesOpen()"
+  [listId]="currentId()"
+  [listName]="data()?.list?.name ?? ''"
+  [listHasItems]="items().length > 0"
+  (closed)="templatesOpen.set(false)"
+  (applied)="onTemplateApplied($event)"
+  (changed)="onTemplatesChanged($event)"
+/>

@@ -1,0 +1,56 @@
+<app-modal [open]="open()" labelledBy="history-heading" closeLabel="Einkaufshistorie schließen" (closed)="closed.emit()">
+  <div class="form history">
+    <h2 id="history-heading">Einkaufshistorie</h2>
+    <div class="history__scope" role="group" aria-label="Welche Einkäufe">
+      <button type="button" [attr.aria-pressed]="!allLists()" (click)="showAll(false)">{{ listName() || 'Diese Liste' }}</button>
+      <button type="button" [attr.aria-pressed]="allLists()" (click)="showAll(true)">Alle Listen</button>
+    </div>
+
+    @if (error()) {
+      <app-state-block kind="error" title="Die Einkaufshistorie konnte nicht geladen werden." (action)="load()" />
+    } @else if (trips(); as list) {
+      @if (list.length === 0) {
+        <p class="muted history__empty">Noch kein abgeschlossener Einkauf. Hake im Laden ab und tippe danach auf „Einkauf abschließen“ – dann steht er hier.</p>
+      } @else {
+        <ul class="trips">
+          @for (trip of list; track trip.id) {
+            @let open = expanded() === trip.id;
+            <li class="trip">
+              <button type="button" class="trip__head" [attr.aria-expanded]="open" [attr.aria-controls]="'trip-' + trip.id" (click)="toggle(trip.id)">
+                <span class="trip__date">{{ (trip.purchased_on ?? trip.completed_at) | date: 'EEE, d. MMM' : undefined : 'de' }}</span>
+                <span class="trip__meta">
+                  {{ trip.item_count }} Artikel@if (trip.store) { · {{ trip.store }}}@if (allLists() && trip.list_name) { · {{ trip.list_name }}}
+                </span>
+                @if (trip.amount) {
+                  <span class="trip__amount">{{ trip.amount | number: '1.2-2' : 'de' }} €</span>
+                }
+                <app-icon class="trip__chevron" [name]="open ? 'chevron-up' : 'chevron-down'" aria-hidden="true" />
+              </button>
+              @if (open) {
+                <div class="trip__body" [id]="'trip-' + trip.id">
+                  <ul class="trip__items">
+                    @for (row of trip.items; track row.uid) {
+                      <li>
+                        <span>{{ row.name }}</span>
+                        <span class="trip__qty">
+                          {{ row.quantity }}
+                          @if (row.planned_quantity) {<small>geplant: {{ row.planned_quantity }}</small>}
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                  <p class="muted small trip__by">
+                    @if (trip.completed_by_name) {Eingekauft von {{ trip.completed_by_name }}}
+                    @if (trip.transaction_id) { · als Ausgabe in deinen Finanzen gebucht}
+                  </p>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      }
+    } @else {
+      <app-state-block kind="loading" shape="list" [rows]="4" title="Einkaufshistorie wird geladen …" />
+    }
+  </div>
+</app-modal>

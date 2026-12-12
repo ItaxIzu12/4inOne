@@ -142,10 +142,10 @@ test('shopping lists: switch, add an item, create a list, archive and restore', 
   await expect(add.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
   await add.getByRole('combobox', { name: 'Bereich im Laden' }).click();
   await page.getByRole('option', { name: 'Haushalt' }).click();
-  await page.getByPlaceholder('Artikel hinzufügen, z. B. Milch').fill('Zahnseide');
+  await page.getByPlaceholder('Artikel hinzufügen, z. B. 2 l Milch').fill('Zahnseide');
   await page.keyboard.press('Enter');
   await expect(page.locator('app-einkauf-tab .item__name', { hasText: 'Zahnseide' })).toBeVisible();
-  await expect(page.getByPlaceholder('Artikel hinzufügen, z. B. Milch')).toHaveValue('');
+  await expect(page.getByPlaceholder('Artikel hinzufügen, z. B. 2 l Milch')).toHaveValue('');
   await expect(page.locator('.list-card.is-active')).toContainText('3 von 10');
 
   await page.locator('.page-head__action').click();
@@ -300,8 +300,8 @@ for (const width of [390, 1440]) {
     await open.first().click();
     await expect(open).toHaveCount(before - 1);
     await expect(page.locator('.tiles--cart .tile__name', { hasText: name })).toBeVisible();
-    // Der Weg zu den Finanzen steht in der Leiste
-    await expect(page.locator('.checkout-bar')).toContainText('wird zur Ausgabe in Finanzen');
+    // Abhaken bucht nichts – das sagt die Leiste (gebucht wird erst beim Abschluss, Home Phase 05)
+    await expect(page.locator('.checkout-bar')).toContainText('noch nichts gebucht');
 
     // Vorschläge zeigen nichts, was schon auf der Liste steht; antippen setzt auf die Liste
     const suggest = page.locator('.tiles--suggest .tile');

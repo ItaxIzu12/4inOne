@@ -1,0 +1,59 @@
+<app-modal [open]="open()" labelledBy="templates-heading" closeLabel="Vorlagen schließen" (closed)="closed.emit()">
+  <div class="form templates">
+    <h2 id="templates-heading">Vorlagen</h2>
+    <p class="muted templates__lead">Für Einkäufe, die immer wiederkommen. „Auf die Liste“ setzt nur, was dort noch fehlt.</p>
+
+    @if (error()) {
+      <p class="field-error" [appErrorNotice]="error()">{{ error() }}</p>
+    }
+
+    @if (loadError()) {
+      <app-state-block kind="error" title="Die Vorlagen konnten nicht geladen werden." (action)="load()" />
+    } @else if (templates(); as rows) {
+      @if (rows.length === 0) {
+        <p class="muted templates__empty">Noch keine Vorlage. Speichere unten die aktuelle Liste als erste.</p>
+      }
+      <ul class="tpl-list">
+        @for (t of rows; track t.id) {
+          <li class="tpl">
+            @if (renaming() === t.id) {
+              <form class="tpl__rename" (submit)="$event.preventDefault(); saveRename(t)">
+                <label class="sr-only" [for]="'tpl-name-' + t.id">Neuer Name für {{ t.name }}</label>
+                <input [id]="'tpl-name-' + t.id" type="text" maxlength="80" [value]="renameValue()" (input)="renameValue.set($any($event.target).value)" />
+                <button type="submit" class="btn-primary" [disabled]="busy()">Speichern</button>
+                <button type="button" class="btn-link" (click)="renaming.set(null)">Abbrechen</button>
+              </form>
+            } @else if (confirmDelete() === t.id) {
+              <div class="tpl__confirm" role="group" [attr.aria-label]="'Vorlage ' + t.name + ' löschen?'">
+                <span>„{{ t.name }}“ löschen? Die Listen bleiben unverändert.</span>
+                <button type="button" class="btn-link btn-danger-link" [disabled]="busy()" (click)="remove(t)">Löschen</button>
+                <button type="button" class="btn-link" (click)="confirmDelete.set(null)">Abbrechen</button>
+              </div>
+            } @else {
+              <span class="tpl__text">
+                <b>{{ t.name }}</b>
+                <small>{{ t.items.length }} Artikel · {{ preview(t) }}</small>
+              </span>
+              <button type="button" class="btn-secondary tpl__apply" [disabled]="busy() || listId() === null" [attr.aria-label]="'Vorlage ' + t.name + ' auf die Liste setzen'" (click)="apply(t)">
+                <app-icon name="plus" aria-hidden="true" />Auf die Liste
+              </button>
+              <app-row-menu [items]="menu" [label]="'Aktionen für Vorlage ' + t.name" (selected)="onMenu(t, $event)" />
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <app-state-block kind="loading" shape="list" [rows]="3" title="Vorlagen werden geladen …" />
+    }
+
+    <form class="tpl-save" (submit)="$event.preventDefault(); saveFromList()">
+      <app-field label="Aktuelle Liste als Vorlage speichern">
+        <input id="template-name" type="text" maxlength="80" placeholder="z. B. Wochenbasis" [value]="newName()" (input)="newName.set($any($event.target).value)" />
+      </app-field>
+      <button type="submit" class="btn-primary" [disabled]="busy() || !listHasItems()">Speichern</button>
+    </form>
+    @if (!listHasItems()) {
+      <p class="field-hint">Die Liste ist leer – trage zuerst etwas ein.</p>
+    }
+  </div>
+</app-modal>

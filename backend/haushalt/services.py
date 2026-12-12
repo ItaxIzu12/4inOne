@@ -272,42 +272,24 @@ def set_item_checked(item: ShoppingItem, checked: bool, user) -> ShoppingItem:
     return item
 
 
-@db_transaction.atomic
 def complete_shopping(
     household: Household,
     user,
     amount: Decimal | None,
     category: Category | None,
     shopping_list: ShoppingList | None = None,
-) -> tuple[ShoppingTrip, list[ShoppingItem]]:
-    """Schließt den Einkauf ab: alle abgehakten Einträge verlassen die Liste,
-    werden als ShoppingTrip festgehalten und — wenn ein Betrag angegeben ist
-    — als Ausgabe in den privaten Finanzen der Person gebucht, die eingekauft
-    hat. Offene Einträge bleiben stehen (das ist, was beim nächsten Mal noch
-    fehlt)."""
-    shopping_list = shopping_list or active_shopping_list(household)
-    checked = list(shopping_list.items.select_for_update().filter(is_checked=True))
-    if not checked:
-        raise ValueError('Es ist noch nichts abgehakt.')
+) -> tuple[ShoppingTrip, list]:
+    """Bisherige Schnittstelle: alle abgehakten Einträge gelten als gekauft. Die Logik (Momentaufnahme, Schutz vor
+    doppeltem Abschluss, Buchung) liegt seit Home Phase 05 in haushalt/shopping.complete_purchase."""
+    from haushalt import shopping
 
-    transaction = None
-    if amount is not None:
-        category_name = None if category is not None else _dominant_category_name(checked)
-        transaction = finanzen.book_shopping_expense(
-            user, amount, [item.name for item in checked], category, category_name
+    try:
+        trip, _ = shopping.complete_purchase(
+            household, user, shopping_list or active_shopping_list(household), amount=amount, category=category
         )
-
-    trip = ShoppingTrip.objects.create(
-        household=household,
-        completed_by=user,
-        item_count=len(checked),
-        item_names=[item.name for item in checked],
-        amount=amount,
-        transaction=transaction,
-    )
-    ShoppingItem.objects.filter(pk__in=[item.pk for item in checked]).delete()
-    touch_list(shopping_list)
-    return trip, checked
+    except shopping.ShoppingError as error:
+        raise ValueError(str(error)) from error
+    return trip, []
 
 
 def _dominant_category_name(items: list[ShoppingItem]) -> str | None:

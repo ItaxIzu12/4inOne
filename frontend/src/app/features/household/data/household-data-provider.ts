@@ -2,7 +2,13 @@ import { AttachmentItem } from '../../../shared/features/attachments/attachment-
 import { InjectionToken } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  ApplyTemplateResult,
+  CompletePurchaseInput,
   CompleteShoppingResult,
+  NewItemInput,
+  ShoppingTemplateDto,
+  ShoppingTemplateItemDto,
+  ShoppingTripDto,
   HaushaltOverviewDto,
   FolderEntryDto,
   FolderEntryInput,
@@ -40,6 +46,18 @@ export interface HaushaltDataProvider {
   deleteItem(id: Id): Observable<void>;
   // amount null = Einkauf ohne Ausgabe abschließen.
   completeShopping(amount: number | null, listId?: Id | null): Observable<CompleteShoppingResult>;
+  // Home Phase 05 (docs/home/HOME_SHOPPING_LISTS.md, HOME_SHOPPING_WORKFLOW.md)
+  createItem(input: NewItemInput): Observable<ShoppingItemDto>;
+  duplicateShoppingList(id: Id): Observable<ShoppingListDto>;
+  /** Ausdrücklicher Einkaufsabschluss; gleiche request_id → derselbe Einkauf (replayed). */
+  completePurchase(input: CompletePurchaseInput): Observable<CompleteShoppingResult>;
+  getTemplates(): Observable<ShoppingTemplateDto[]>;
+  createTemplate(name: string, items: ShoppingTemplateItemDto[]): Observable<ShoppingTemplateDto>;
+  updateTemplate(id: Id, patch: { name?: string; items?: ShoppingTemplateItemDto[] }): Observable<ShoppingTemplateDto>;
+  deleteTemplate(id: Id): Observable<void>;
+  templateFromList(listId: Id, name: string): Observable<ShoppingTemplateDto>;
+  applyTemplate(id: Id, listId: Id): Observable<ApplyTemplateResult>;
+  getPurchases(listId?: Id | null): Observable<ShoppingTripDto[]>;
 
   getOverview(): Observable<HaushaltOverviewDto>;
   getTasks(status?: TaskListStatus): Observable<TaskDto[]>;

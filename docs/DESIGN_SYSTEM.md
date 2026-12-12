@@ -2343,3 +2343,15 @@ Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, 
   (Verschieben mit `app-date-picker`, Verlauf als ruhige Liste) unter der Zeile; Archiv als eigene Gruppe unter
   „Erledigt“. Formular: `.weekday-chip` (Wochentage, 44 px, `aria-pressed`, Fokus `--focus-ring`) und Vorschau
   `.repeat-preview`. Nur bestehende Tokens und Symbole.
+- **Einkaufslisten** (Home Phase 05, 12.12.2026, `docs/home/HOME_SHOPPING_LISTS.md`): drei neue Dialog-Bausteine im
+  Einkauf, alle auf `app-modal` und den Haushalt-Formularstilen: `app-shopping-checkout` (Artikelliste `.lines` mit
+  `app-done-toggle` und Mengenfeld je Zeile, max. 40vh scrollend, `flex-shrink: 0` im scrollenden Dialog; Geschäfts-
+  Chips 36 px; Betragsfeld aus dem bisherigen Dialog übernommen), `app-shopping-history` (Umschalter „Diese Liste ·
+  Alle Listen“ mit `aria-pressed`, aufklappbare Einkäufe `.trip` 56 px) und `app-shopping-templates` (Zeilen `.tpl` mit
+  „Auf die Liste“ 44 px und `app-row-menu`, Umbenennen/Löschen inline). Einkaufsmodus (`shopping-mode.scss`):
+  `.mode-dock` sticky über der Handy-Navigation, stapelt `.checkout-bar` (dann nicht selbst sticky), `.mode-undo`
+  (48 px, Schatten `--shadow-overlay`) und `.mode-add` (Eingabe 48 px, +-Knopf in `--household-accent` mit
+  `--text-on-accent`). Global (`styles.css`): „Nach oben“ am Handy aus, solange `.checkout-bar` oder `.mode-dock` da
+  sind. Chip `.chip--due` (Rand 45 % Haushaltsfarbe). Kein neues Token, kein neues Symbol, keine neue Bibliothek.
+- **Rückmeldung mit Aktion** (12.12.2026): „Rückgängig“ in `app-save-feedback` in `--text-primary` statt
+  `--brand-primary` (im Dunkelmodus war das dunkel auf dunkel, 1,5 : 1).

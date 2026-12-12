@@ -2,6 +2,12 @@ import { AttachmentItem } from '../../../shared/features/attachments/attachment-
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  ApplyTemplateResult,
+  CompletePurchaseInput,
+  NewItemInput,
+  ShoppingTemplateDto,
+  ShoppingTemplateItemDto,
+  ShoppingTripDto,
   CompleteShoppingResult,
   FolderEntryDto,
   FolderEntryInput,
@@ -55,6 +61,46 @@ export class RealHaushaltDataProvider implements HaushaltDataProvider {
   }
   completeShopping(amount: number | null, listId: Id | null = null): Observable<CompleteShoppingResult> {
     return this.api.completeShopping(amount, listId);
+  }
+
+  createItem(input: NewItemInput): Observable<ShoppingItemDto> {
+    return this.api.createItem(input);
+  }
+
+  duplicateShoppingList(id: Id): Observable<ShoppingListDto> {
+    return this.api.duplicateShoppingList(id);
+  }
+
+  completePurchase(input: CompletePurchaseInput): Observable<CompleteShoppingResult> {
+    return this.api.completePurchase(input);
+  }
+
+  getTemplates(): Observable<ShoppingTemplateDto[]> {
+    return this.api.getTemplates();
+  }
+
+  createTemplate(name: string, items: ShoppingTemplateItemDto[]): Observable<ShoppingTemplateDto> {
+    return this.api.createTemplate(name, items);
+  }
+
+  updateTemplate(id: Id, patch: { name?: string; items?: ShoppingTemplateItemDto[] }): Observable<ShoppingTemplateDto> {
+    return this.api.updateTemplate(id, patch);
+  }
+
+  deleteTemplate(id: Id): Observable<void> {
+    return this.api.deleteTemplate(id);
+  }
+
+  templateFromList(listId: Id, name: string): Observable<ShoppingTemplateDto> {
+    return this.api.templateFromList(listId, name);
+  }
+
+  applyTemplate(id: Id, listId: Id): Observable<ApplyTemplateResult> {
+    return this.api.applyTemplate(id, listId);
+  }
+
+  getPurchases(listId: Id | null = null): Observable<ShoppingTripDto[]> {
+    return this.api.getPurchases(listId);
   }
 
   getOverview(): Observable<HaushaltOverviewDto> {

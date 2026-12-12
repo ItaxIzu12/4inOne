@@ -8,6 +8,8 @@ from haushalt.views import (
     HaushaltOverviewView,
     RoutineStatsView,
     ShoppingItemViewSet,
+    ShoppingTemplateViewSet,
+    ShoppingTripViewSet,
     ShoppingListViewSet,
     ShoppingOverviewView,
     TaskLoadView,
@@ -18,6 +20,8 @@ from haushalt.views import (
 router = DefaultRouter()
 router.register('einkauf/listen', ShoppingListViewSet, basename='shopping-list')
 router.register('einkauf/eintraege', ShoppingItemViewSet, basename='shopping-item')
+router.register('einkauf/vorlagen', ShoppingTemplateViewSet, basename='shopping-template')
+router.register('einkauf/einkaeufe', ShoppingTripViewSet, basename='shopping-trip')
 router.register('aufgaben', TaskViewSet, basename='task')
 router.register('ordner', FolderEntryViewSet, basename='folder-entry')
 # Haushalt V2 – Stammdaten (docs/home/HOME_API_CONTRACT.md)

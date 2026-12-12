@@ -44,7 +44,8 @@ from finanzen.models import (
 from monitoring.models import AuthEvent
 from haushalt.models import (
     FolderAttachment, FolderEntry, HomeCategory, HomeUnit, HouseholdRoom, HouseholdSettings, ItemMemory, ShoppingItem,
-    ShoppingList, ShoppingTrip, StorageLocation, Task, TaskCompletion,
+    ShoppingList, ShoppingTemplate, ShoppingTemplateItem, ShoppingTrip, ShoppingTripItem, StorageLocation, Task,
+    TaskCompletion,
 )
 from organisation.models import (
     CalendarEvent, CalendarMember, DailyFocus, CalendarShare, EventException, EventShare, Milestone, NoteFolder, PersonalEvent, PersonalFile,
@@ -229,6 +230,10 @@ class _Export:
             'einkaufsartikel': self.rows(ShoppingItem._base_manager.filter(shopping_list__household__in=households)),
             'artikel_vorschlaege': self.rows(ItemMemory._base_manager.filter(household__in=households)),
             'einkaeufe': self.rows(ShoppingTrip._base_manager.filter(household__in=households)),
+            # Home Phase 05: gekaufte Artikel je Einkauf (Momentaufnahme) und Einkaufsvorlagen
+            'einkauf_artikel': self.rows(ShoppingTripItem._base_manager.filter(trip__household__in=households)),
+            'einkaufsvorlagen': self.rows(ShoppingTemplate._base_manager.filter(household__in=households)),
+            'einkaufsvorlagen_artikel': self.rows(ShoppingTemplateItem._base_manager.filter(template__household__in=households)),
             'aufgaben': self.rows(Task._base_manager.filter(household__in=households)),
             'erledigungen': self.rows(TaskCompletion._base_manager.filter(household__in=households)),
             'ordner': self.rows(FolderEntry._base_manager.filter(household__in=households)),

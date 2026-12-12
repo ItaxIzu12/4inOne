@@ -13,6 +13,7 @@
 | 02 | „Lumiknot Home – Household Domain Architecture“ | [HOME_DOMAIN_ARCHITECTURE.md](HOME_DOMAIN_ARCHITECTURE.md), [HOME_DATA_MODEL.md](HOME_DATA_MODEL.md), [HOME_API_CONTRACT.md](HOME_API_CONTRACT.md) |
 | 03 | „Lumiknot Home – Design System & Navigation Foundation“ | [HOME_DESIGN_SYSTEM.md](HOME_DESIGN_SYSTEM.md), [HOME_NAVIGATION_STRUCTURE.md](HOME_NAVIGATION_STRUCTURE.md), [HOME_COMPONENT_INVENTORY.md](HOME_COMPONENT_INVENTORY.md) |
 | 04 | „Lumiknot Home – Household Tasks & Routine Management“ | [HOME_TASKS_AND_ROUTINES.md](HOME_TASKS_AND_ROUTINES.md) (Stand, Testmatrix), [HOME_RECURRENCE_RULES.md](HOME_RECURRENCE_RULES.md), [HOME_REMINDER_BEHAVIOR.md](HOME_REMINDER_BEHAVIOR.md) |
+| 05 | „Lumiknot Home – Shopping List & Shopping Experience“ | [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md) (Stand, Testmatrix), [HOME_SHOPPING_WORKFLOW.md](HOME_SHOPPING_WORKFLOW.md), [HOME_SHOPPING_OFFLINE_BEHAVIOR.md](HOME_SHOPPING_OFFLINE_BEHAVIOR.md) |
 
 Haushalt V1 ist eingefroren (`docs/HAUSHALT_V1.md`); Phase 02 ist der Beginn von **Haushalt V2**.
 
@@ -114,3 +115,29 @@ bisheriges Verhalten); „Anstehend“ ersetzt „Alle“ als Standardansicht; K
 
 Siehe [HOME_TASKS_AND_ROUTINES.md](HOME_TASKS_AND_ROUTINES.md) § 5 (Umsetzungsstand) und § 6 (Testmatrix).
 
+## Auftrag Phase 05 (Kurzfassung)
+
+Vollständiges Einkaufssystem mit mobiler Bedienung und nachvollziehbarer Historie: mehrere Listen (anlegen,
+bearbeiten, duplizieren, archivieren); Einträge mit Name, Menge, Einheit, Notiz, Bereich; abhaken/zurücknehmen;
+Vorlagen, häufig und zuletzt gekaufte Artikel, Vorschläge aus der eigenen Historie ohne KI; Einkaufsmodus am Handy
+(große Haken, eine Hand, offene zuerst, Fortschritt, schnelles Rückgängig); ausdrücklicher Abschluss (tatsächlich
+Gekauftes, Mengen korrigieren, Rest bleibt, Datum, Geschäft, optional Betrag, Historie). Abhaken erzeugt weder Vorrat
+noch Buchung; Referenzen für Prompt 08 vorbereiten, keine nicht funktionierenden Übernahme-Knöpfe. Offline ohne
+Datenverlust, ohne Doppel, ohne Vermischung von Personen. Transaktionssicherer, wiederholungsfester Abschluss.
+
+## Entscheidungen des Nutzers zu Phase 05 (12.12.2026)
+
+| Frage | Entscheidung |
+|---|---|
+| Betrag beim Abschluss | Buchen bleibt: mit Betrag wie bisher eine private Ausgabe der Person, die abschließt; Abhaken bucht nie |
+| Offline | Auch hinzufügen und bearbeiten: Hinzufügen, Ändern, Entfernen werden je Person mit eindeutiger ID gemerkt; Abschließen bleibt online mit klarem Hinweis |
+
+Annahmen ohne Rückfrage (begründet in den drei Dokumenten): bestehende Einkaufstabellen erweitert statt ersetzt;
+Menge als Zahl + Einheit mit lesbarem Text daneben (alte Freitext-Mengen bleiben gültig); Vorschläge nur aus Einkäufen
+des eigenen Haushalts (Median-Abstand, ab drei Kauftagen „wieder fällig“); Historie zeigt den Betrag allen im Haushalt,
+die Buchung nur der einkaufenden Person; offline gilt „zuletzt Gesetztes gewinnt“; Duplizieren kopiert nur offene
+Einträge.
+
+## Stand Phase 05 (12.12.2026)
+
+Siehe [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md) § 6 (Umsetzungsstand) und § 7 (Testmatrix).

@@ -7,6 +7,7 @@ import { DemoHaushaltDataProvider } from './data/demo-household-data-provider';
 import { plusDays } from './shared/recurrence-logic';
 import { AufgabenTab } from './tasks/tasks-tab';
 import { EinkaufTab } from './shopping/shopping-tab';
+import { ShoppingCheckout } from './shopping/shopping-checkout';
 import { Haushalt } from './household';
 import { HAUSHALT_DATA_PROVIDER } from './data/household-data-provider';
 import { HomeMasterDataApi } from './data/masterdata-api.service';
@@ -284,22 +285,42 @@ describe('Haushalt (Demo)', () => {
     (compiled.querySelector('button[aria-label="Milch, 2 l abhaken"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(text(compiled.querySelector('.checkout-bar__count > span'))).toBe('4 im Wagen');
-    // Der Weg zu den Finanzen steht direkt in der Leiste
-    expect(text(compiled.querySelector('.checkout-bar__hint'))).toBe('wird zur Ausgabe in Finanzen');
+    // Abhaken bucht nichts – erst der ausdrückliche Abschluss
+    expect(text(compiled.querySelector('.checkout-bar__hint'))).toBe('noch nichts gebucht');
+    expect(Number((await firstValueFrom(finanzen.summary())).expenses)).toBe(before);
 
     const tab = fixture.debugElement.query((el) => el.componentInstance instanceof EinkaufTab)
       .componentInstance as EinkaufTab;
     tab['openComplete']();
     fixture.detectChanges();
-    expect(tab['completeAmount']()).toBe(14);
-    tab['nudge'](0.5);
-    tab['complete'](true);
+    const checkout = fixture.debugElement.query((el) => el.componentInstance instanceof ShoppingCheckout)
+      .componentInstance as ShoppingCheckout;
+    expect(checkout['amount']()).toBe(14);
+    // Bananen gab es nicht: bleibt auf der Liste, der Vorschlag passt sich an (3 Artikel)
+    const bananen = checkout['lines']().findIndex((l) => l.item.name === 'Bananen');
+    checkout['toggleLine'](bananen);
+    expect(checkout['amount']()).toBe(10.5);
+    // Milch: andere Menge gekauft
+    checkout['setQuantity'](checkout['lines']().findIndex((l) => l.item.name === 'Milch'), '3 l');
+    checkout['nudge'](0.5);
+    checkout['submit'](true);
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const after = await firstValueFrom(finanzen.summary());
-    expect(Number(after.expenses) - before).toBeCloseTo(14.5);
-    expect(compiled.querySelector('button[aria-label="Bananen, 1 kg abhaken"]')).toBeNull();
-    expect(text(compiled.querySelector('app-save-feedback'))).toContain('14,50');
+    expect(Number(after.expenses) - before).toBeCloseTo(11);
+    expect(compiled.querySelector('button[aria-label="Milch, 2 l abhaken"]')).toBeNull();
+    expect(compiled.querySelector('button[aria-label="Bananen, 1 kg abhaken"]')).not.toBeNull();
+    expect(text(compiled.querySelector('app-save-feedback'))).toContain('11,00');
+
+    // Historie: Momentaufnahme mit bestätigter und geplanter Menge
+    const provider = TestBed.inject(HAUSHALT_DATA_PROVIDER);
+    const [latest] = await firstValueFrom(provider.getPurchases(null));
+    expect(latest.item_count).toBe(3);
+    const milch = latest.items.find((i) => i.name === 'Milch')!;
+    expect(milch.quantity).toBe('3 l');
+    expect(milch.planned_quantity).toBe('2 l');
+    expect(latest.items.some((i) => i.name === 'Bananen')).toBe(false);
   });
 
   it('the tasks tab is a calm list with search, like Organisation', () => {

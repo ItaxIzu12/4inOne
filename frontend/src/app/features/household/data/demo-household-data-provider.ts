@@ -7,6 +7,13 @@ import { DemoHomeMasterData } from './demo-masterdata';
 import { DemoPrivateFinanceApi } from '../../finance/data/demo-private-finance-api';
 import { FinanceTransaction, PrivateFinanceApi } from '../../finance/data/private-finance-api.service';
 import {
+  ApplyTemplateResult,
+  CompletePurchaseInput,
+  NewItemInput,
+  ShoppingTemplateDto,
+  ShoppingTemplateItemDto,
+  ShoppingTripDto,
+  ShoppingTripItemDto,
   HaushaltOverviewDto,
   CompleteShoppingResult,
   FolderEntryDto,
@@ -32,6 +39,7 @@ import {
 } from './household-api.service';
 import { HaushaltDataProvider } from './household-data-provider';
 import { afterCompletion, calendarDates, isRecurring, nextCalendar, plusDays } from '../shared/recurrence-logic';
+import { normalizeQuantity, purchaseInsights } from '../shared/shopping-rules';
 import { SECTIONS, addDaysIso, addMonthsIso, daysUntil, guessSectionDemo, todayIso } from '../shared/household-logic';
 import { UPCOMING_DAYS, cancellationDeadline, computeContractStatus, isRunning, monthlyEquivalent, termOutdated } from '../shared/contracts-logic';
 
@@ -76,8 +84,51 @@ function item(
     added_by_name: 'Sophie',
     created_at: hoursAgo(30),
     updated_at: hoursAgo(30),
+    ...parsedQuantity(quantity),
+    client_id: null,
     ...extra,
   };
+}
+
+/** Zahl + Einheit aus dem Mengentext (wie backend shopping.normalize_quantity bei reinem Text). */
+function parsedQuantity(quantity: string): { amount: string | null; unit: string } {
+  const result = normalizeQuantity(null, '', quantity);
+  return result.ok ? { amount: result.value.amount, unit: result.value.unit } : { amount: null, unit: '' };
+}
+
+function demoError(message: string, field = 'detail'): Observable<never> {
+  return throwError(() => new HttpErrorResponse({ status: 400, error: field === 'detail' ? { detail: message } : { [field]: [message] } }));
+}
+
+const daysAgoIso = (days: number) => addDaysIso(-days);
+
+/** Abgeschlossene Demo-Einkäufe (Home Phase 05): Sophie und Max, damit Historie und Vorschläge etwas zeigen. */
+function demoTrips(): ShoppingTripDto[] {
+  const rows: [number, string, string | null, string, [string, SectionKey, string][]][] = [
+    [3, 'Supermarkt am Platz', '38.60', 'Sophie', [['Milch', 'kuehlregal', '2 l'], ['Brot', 'backwaren', ''], ['Eier', 'kuehlregal', '10 Stk.'], ['Butter', 'kuehlregal', '']]],
+    [9, 'Wochenmarkt', '14.20', 'Max', [['Äpfel', 'obst_gemuese', '1 kg'], ['Milch', 'kuehlregal', '2 l'], ['Käse (Gouda)', 'kuehlregal', '250 g']]],
+    [10, 'Drogerie Kern', null, 'Sophie', [['Zahnpasta', 'drogerie', ''], ['Toilettenpapier', 'haushalt', '']]],
+    [16, 'Supermarkt am Platz', '42.10', 'Sophie', [['Milch', 'kuehlregal', '2 l'], ['Brot', 'backwaren', ''], ['Kaffee', 'vorrat', '500 g'], ['Eier', 'kuehlregal', '10 Stk.']]],
+    [23, 'Supermarkt am Platz', '35.80', 'Max', [['Milch', 'kuehlregal', '2 l'], ['Kaffee', 'vorrat', '500 g'], ['Bananen', 'obst_gemuese', '1 kg']]],
+    [37, 'Supermarkt am Platz', '29.90', 'Sophie', [['Kaffee', 'vorrat', '500 g'], ['Butter', 'kuehlregal', '']]],
+  ];
+  return rows.map(([days, store, amount, by, items], index) => ({
+    id: `demo-trip-${index + 1}`,
+    uid: `demo-trip-uid-${index + 1}`,
+    list_id: store === 'Drogerie Kern' ? 'demo-list-2' : DEFAULT_LIST,
+    list_name: store === 'Drogerie Kern' ? 'Drogerie' : 'Wocheneinkauf',
+    purchased_on: daysAgoIso(days),
+    store,
+    amount,
+    item_count: items.length,
+    completed_at: `${daysAgoIso(days)}T17:30:00Z`,
+    completed_by_name: by,
+    transaction_id: null,
+    booked: amount !== null,
+    items: items.map(([name, section, quantity], line) => ({
+      uid: `demo-trip-${index + 1}-line-${line + 1}`, name, section, quantity, planned_quantity: '', notes: '', ...parsedQuantity(quantity),
+    })),
+  }));
 }
 
 /** Kurzform für die weiteren Demo-Listen. */
@@ -211,6 +262,29 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
   // nur den Betrag des Einkaufs selbst, nie die private Buchung — sonst würden
   // private Korrekturen einer Person den ganzen Haushalt beeinflussen.
   private trips: { amount: number; count: number }[] = [];
+  // Home Phase 05: Historie (neueste zuerst), Vorlagen, bereits abgeschlossene Anfragen (Schutz vor Doppelabschluss)
+  private purchases: ShoppingTripDto[] = demoTrips();
+  private templates: ShoppingTemplateDto[] = [
+    {
+      id: 'demo-template-1', name: 'Wochenbasis', item_count: 5, created_at: hoursAgo(400), updated_at: hoursAgo(400), last_used_at: hoursAgo(72),
+      items: [
+        { name: 'Milch', quantity: '2 l', amount: '2.000', unit: 'l', section: 'kuehlregal', notes: '' },
+        { name: 'Brot', quantity: '', amount: null, unit: '', section: 'backwaren', notes: '' },
+        { name: 'Eier', quantity: '10 Stk.', amount: '10.000', unit: 'stueck', section: 'kuehlregal', notes: '' },
+        { name: 'Butter', quantity: '', amount: null, unit: '', section: 'kuehlregal', notes: '' },
+        { name: 'Äpfel', quantity: '1 kg', amount: '1.000', unit: 'kg', section: 'obst_gemuese', notes: '' },
+      ],
+    },
+    {
+      id: 'demo-template-2', name: 'Grillabend', item_count: 3, created_at: hoursAgo(900), updated_at: hoursAgo(900), last_used_at: null,
+      items: [
+        { name: 'Grillwürstchen', quantity: '12 Stk.', amount: '12.000', unit: 'stueck', section: 'fleisch_fisch', notes: '' },
+        { name: 'Baguette', quantity: '2 Stk.', amount: '2.000', unit: 'stueck', section: 'backwaren', notes: '' },
+        { name: 'Grillkohle', quantity: '', amount: null, unit: '', section: 'sonstiges', notes: '' },
+      ],
+    },
+  ];
+  private completedRequests = new Map<string, ShoppingTripDto>();
 
   private tasks: TaskDto[] = [
     task({ id: 'demo-task-1', title: 'Pflanzen gießen', description: 'Zimmerpflanzen und Balkon', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(-1), is_overdue: true, room: 'wohnzimmer', duration_minutes: 10, priority: 'niedrig', streak: 0 }),
@@ -445,25 +519,48 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
       price_per_item: (totalCount ? totalAmount / totalCount : DEMO_DEFAULT_PRICE).toFixed(2),
       price_from_history: totalCount > 0,
       can_book_expense: true,
+      ...purchaseInsights(
+        this.purchases.flatMap((t) => t.items.map((i) => ({ name: i.name, section: i.section, purchased_on: t.purchased_on ?? todayIso() }))),
+        open,
+        todayIso(),
+      ),
+      stores: [...new Map(this.purchases.filter((t) => t.store).map((t) => [t.store.toLowerCase(), t.store])).values()].slice(0, 10),
+      templates: this.templates.map((t) => ({ id: t.id, name: t.name, item_count: t.items.length })),
     });
   }
 
   addItem(name: string, quantity: string, section: SectionKey | null, listId: Id | null = null, notes = ''): Observable<ShoppingItemDto> {
-    const trimmed = name.trim();
-    const list = listId ?? this.defaultList().id;
+    return this.createItem({ name, quantity, section, shopping_list: listId, notes });
+  }
+
+  /** Wie backend ShoppingItemViewSet.perform_create: Geräte-ID → derselbe Eintrag, gleicher offener Name → Menge
+   * übernehmen, sonst neu (Bereich aus dem Gedächtnis oder geraten). */
+  createItem(input: NewItemInput): Observable<ShoppingItemDto> {
+    const trimmed = input.name.trim();
+    if (!trimmed) return demoError('Bitte einen Namen eingeben.', 'name');
+    const list = input.shopping_list ?? this.defaultList().id;
+    if (input.client_id) {
+      const known = this.items.find((i) => i.shopping_list === list && i.client_id === input.client_id);
+      if (known) return of({ ...known });
+    }
+    const quantity = normalizeQuantity(input.amount ?? null, input.amount ? (input.unit ?? '') : '', input.quantity ?? '');
+    if (!quantity.ok) return demoError(quantity.error, 'amount');
     this.touch(list);
     const existing = this.items.find(
       (i) => i.shopping_list === list && !i.is_checked && i.name.toLowerCase() === trimmed.toLowerCase(),
     );
     if (existing) {
-      if (quantity) existing.quantity = quantity;
+      if (quantity.value.text) Object.assign(existing, { quantity: quantity.value.text, amount: quantity.value.amount, unit: quantity.value.unit });
       return of({ ...existing });
     }
     const known = this.memory.find((m) => m.name.toLowerCase() === trimmed.toLowerCase());
-    const resolved = section ?? known?.section ?? guessSectionDemo(trimmed);
-    const created = item(`demo-item-new-${this.nextId++}`, trimmed, resolved, quantity, {
+    const resolved = input.section ?? known?.section ?? guessSectionDemo(trimmed);
+    const created = item(`demo-item-new-${this.nextId++}`, trimmed, resolved, quantity.value.text, {
       shopping_list: list,
-      notes: notes.trim(),
+      notes: (input.notes ?? '').trim(),
+      amount: quantity.value.amount,
+      unit: quantity.value.unit,
+      client_id: input.client_id ?? null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });
@@ -475,7 +572,17 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
 
   updateItem(id: Id, patch: ShoppingItemPatch): Observable<ShoppingItemDto> {
     const found = this.items.find((i) => i.id === id);
-    if (!found) return throwError(() => new Error('Demo-Eintrag nicht gefunden.'));
+    if (!found) return throwError(() => new HttpErrorResponse({ status: 404, error: { detail: 'Nicht gefunden.' } }));
+    if (patch.amount !== undefined || patch.quantity !== undefined || patch.unit !== undefined) {
+      const quantity =
+        patch.amount != null
+          ? normalizeQuantity(patch.amount, patch.unit ?? found.unit, '')
+          : patch.amount === null || patch.quantity !== undefined
+            ? normalizeQuantity(null, '', patch.quantity ?? '')
+            : normalizeQuantity(found.amount, patch.unit ?? '', '');
+      if (!quantity.ok) return demoError(quantity.error, 'amount');
+      patch = { ...patch, amount: quantity.value.amount, unit: quantity.value.unit, quantity: quantity.value.text };
+    }
     Object.assign(found, patch, { updated_at: new Date().toISOString() });
     this.touch(found.shopping_list);
     if (patch.is_checked !== undefined) {
@@ -499,28 +606,177 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
   completeShopping(amount: number | null, listId: Id | null = null): Observable<CompleteShoppingResult> {
     const list = listId ?? this.defaultList().id;
     const checked = this.items.filter((i) => i.shopping_list === list && i.is_checked);
-    if (checked.length === 0) return throwError(() => new Error('Es ist noch nichts abgehakt.'));
-    this.items = this.items.filter((i) => !checked.includes(i));
-    this.touch(list);
-    const result = (transactionId: Id | null): CompleteShoppingResult => ({
-      item_count: checked.length,
-      amount: amount === null ? null : amount.toFixed(2),
-      transaction_id: transactionId,
+    if (checked.length === 0) return demoError('Es ist noch nichts abgehakt.');
+    return this.completePurchase({
+      shopping_list: list, lines: checked.map((i) => ({ item_id: i.id, bought: true })), purchased_on: todayIso(), store: '', amount, request_id: '',
     });
-    if (amount === null) return of(result(null));
-    this.trips.push({ amount, count: checked.length });
-    // Kategorie „Lebensmittel“ der privaten Demo-Finanzen — wie
-    // finanzen/services.py book_shopping_expense im Backend.
+  }
+
+  // ---------- Home Phase 05: Duplizieren, Abschluss, Vorlagen, Historie ----------
+
+  duplicateShoppingList(id: Id): Observable<ShoppingListDto> {
+    const source = this.lists.find((l) => l.id === id);
+    if (!source) return throwError(() => new HttpErrorResponse({ status: 404, error: { detail: 'Nicht gefunden.' } }));
+    if (this.lists.length >= 20) return demoError('Maximal 20 Einkaufslisten pro Haushalt.');
+    const now = new Date().toISOString();
+    const copy = { ...source, id: `demo-list-new-${this.nextId++}`, name: `${source.name.slice(0, 112)} (Kopie)`, archived: false, created_at: now, updated_at: now, created_by_name: 'Sophie' };
+    this.lists.push(copy);
+    for (const entry of this.items.filter((i) => i.shopping_list === id && !i.is_checked)) {
+      this.items.push({ ...entry, id: `demo-item-new-${this.nextId++}`, shopping_list: copy.id, client_id: null, created_at: now, updated_at: now, added_by_name: 'Sophie' });
+    }
+    return of(this.listDto(copy));
+  }
+
+  /** Wie backend shopping.complete_purchase: gekauft → Momentaufnahme + von der Liste; nicht gekauft → bleibt offen. */
+  completePurchase(input: CompletePurchaseInput): Observable<CompleteShoppingResult> {
+    const replay = input.request_id ? this.completedRequests.get(input.request_id) : undefined;
+    if (replay) return of({ item_count: replay.item_count, amount: replay.amount, transaction_id: replay.transaction_id, replayed: true, trip: replay });
+    const listId = input.shopping_list ?? this.defaultList().id;
+    const list = this.lists.find((l) => l.id === listId);
+    if (!list) return throwError(() => new HttpErrorResponse({ status: 404, error: { detail: 'Nicht gefunden.' } }));
+    if (input.store.trim().length > 80) return demoError('Der Name des Geschäfts ist zu lang (höchstens 80 Zeichen).');
+    if (input.purchased_on > todayIso()) return demoError('Das Einkaufsdatum darf nicht in der Zukunft liegen.');
+    const seen = new Set<Id>();
+    const bought: { entry: ShoppingItemDto; line: (typeof input.lines)[number] }[] = [];
+    const keep: ShoppingItemDto[] = [];
+    for (const line of input.lines) {
+      if (seen.has(line.item_id)) return demoError('Ein Artikel ist doppelt im Abschluss.');
+      seen.add(line.item_id);
+      const entry = this.items.find((i) => i.id === line.item_id && i.shopping_list === listId);
+      if (!entry) return demoError('Ein Artikel steht nicht (mehr) auf dieser Liste. Bitte die Liste neu laden.');
+      if (line.bought) bought.push({ entry, line });
+      else keep.push(entry);
+    }
+    if (!bought.length) return demoError('Es ist noch nichts als gekauft markiert.');
+    const rows: ShoppingTripItemDto[] = [];
+    for (const [index, { entry, line }] of bought.entries()) {
+      let quantity = { amount: entry.amount, unit: entry.unit, text: entry.quantity };
+      if (line.amount !== undefined || line.quantity !== undefined || line.unit !== undefined) {
+        const result = normalizeQuantity(line.amount ?? null, line.amount ? (line.unit ?? '') : '', line.quantity ?? '');
+        if (!result.ok) return demoError(result.error, 'lines');
+        quantity = result.value;
+      }
+      const changed = quantity.text !== entry.quantity || quantity.amount !== entry.amount;
+      rows.push({
+        uid: `demo-line-${this.nextId++}-${index}`, name: entry.name, quantity: quantity.text, amount: quantity.amount, unit: quantity.unit,
+        planned_quantity: changed ? entry.quantity : '', section: entry.section, notes: entry.notes,
+      });
+    }
+    const now = new Date().toISOString();
+    const trip: ShoppingTripDto = {
+      id: `demo-trip-new-${this.nextId++}`, uid: `demo-trip-uid-new-${this.nextId++}`, list_id: listId, list_name: list.name,
+      purchased_on: input.purchased_on, store: input.store.trim(), amount: input.amount === null ? null : input.amount.toFixed(2),
+      item_count: rows.length, completed_at: now, completed_by_name: 'Sophie', transaction_id: null, booked: input.amount !== null, items: rows,
+    };
+    const boughtIds = new Set(bought.map((b) => b.entry.id));
+    this.items = this.items.filter((i) => !boughtIds.has(i.id));
+    for (const entry of keep) Object.assign(entry, { is_checked: false, checked_at: null, checked_by_name: null });
+    this.touch(listId);
+    const finish = (transactionId: Id | null): CompleteShoppingResult => {
+      trip.transaction_id = transactionId;
+      this.purchases.unshift(trip);
+      if (input.request_id) this.completedRequests.set(input.request_id, trip);
+      return { item_count: trip.item_count, amount: trip.amount, transaction_id: transactionId, replayed: false, trip };
+    };
+    if (input.amount === null) return of(finish(null));
+    this.trips.push({ amount: input.amount, count: rows.length });
+    // Kategorie „Lebensmittel“ der privaten Demo-Finanzen — wie finanzen/services.py book_shopping_expense im Backend.
     return this.finanzen
       .save('transactions', {
-        amount: amount.toFixed(2),
+        amount: input.amount.toFixed(2),
         type: 'EXPENSE',
         category: DEMO_GROCERIES_CATEGORY,
-        date: todayIso(),
-        note: `Einkauf (${checked.length} Artikel)`,
+        date: input.purchased_on,
+        note: `Einkauf: ${rows.map((r) => r.name).join(', ')}`.slice(0, 255),
         currency: 'EUR',
       })
-      .pipe(map((transaction) => result((transaction as FinanceTransaction).id)));
+      .pipe(map((transaction) => finish((transaction as FinanceTransaction).id)));
+  }
+
+  getPurchases(listId: Id | null = null): Observable<ShoppingTripDto[]> {
+    const rows = listId === null ? this.purchases : this.purchases.filter((t) => t.list_id === listId);
+    return of(structuredClone(rows.slice(0, 100)));
+  }
+
+  getTemplates(): Observable<ShoppingTemplateDto[]> {
+    return of(structuredClone([...this.templates].sort((a, b) => a.name.localeCompare(b.name, 'de'))));
+  }
+
+  private templateItems(items: ShoppingTemplateItemDto[]): ShoppingTemplateItemDto[] | string {
+    const out: ShoppingTemplateItemDto[] = [];
+    for (const entry of items) {
+      const quantity = normalizeQuantity(entry.amount, entry.amount ? entry.unit : '', entry.quantity ?? '');
+      if (!quantity.ok) return `„${entry.name}“: ${quantity.error}`;
+      out.push({ name: entry.name.trim(), quantity: quantity.value.text, amount: quantity.value.amount, unit: quantity.value.unit,
+        section: entry.section ?? guessSectionDemo(entry.name), notes: (entry.notes ?? '').trim() });
+    }
+    return out;
+  }
+
+  private nameTaken(name: string, except: Id | null = null): boolean {
+    return this.templates.some((t) => t.id !== except && t.name.toLowerCase() === name.trim().toLowerCase());
+  }
+
+  createTemplate(name: string, items: ShoppingTemplateItemDto[]): Observable<ShoppingTemplateDto> {
+    if (!name.trim()) return demoError('Bitte einen Namen eingeben.', 'name');
+    if (this.nameTaken(name)) return demoError('Eine Vorlage mit diesem Namen gibt es schon.', 'name');
+    const cleaned = this.templateItems(items);
+    if (typeof cleaned === 'string') return demoError(cleaned, 'items');
+    const now = new Date().toISOString();
+    const created: ShoppingTemplateDto = { id: `demo-template-new-${this.nextId++}`, name: name.trim(), items: cleaned, item_count: cleaned.length, created_at: now, updated_at: now, last_used_at: null };
+    this.templates.push(created);
+    return of(structuredClone(created));
+  }
+
+  updateTemplate(id: Id, patch: { name?: string; items?: ShoppingTemplateItemDto[] }): Observable<ShoppingTemplateDto> {
+    const found = this.templates.find((t) => t.id === id);
+    if (!found) return throwError(() => new HttpErrorResponse({ status: 404, error: { detail: 'Nicht gefunden.' } }));
+    if (patch.name !== undefined) {
+      if (!patch.name.trim()) return demoError('Bitte einen Namen eingeben.', 'name');
+      if (this.nameTaken(patch.name, id)) return demoError('Eine Vorlage mit diesem Namen gibt es schon.', 'name');
+      found.name = patch.name.trim();
+    }
+    if (patch.items !== undefined) {
+      const cleaned = this.templateItems(patch.items);
+      if (typeof cleaned === 'string') return demoError(cleaned, 'items');
+      found.items = cleaned;
+      found.item_count = cleaned.length;
+    }
+    found.updated_at = new Date().toISOString();
+    return of(structuredClone(found));
+  }
+
+  deleteTemplate(id: Id): Observable<void> {
+    this.templates = this.templates.filter((t) => t.id !== id);
+    return of(undefined);
+  }
+
+  templateFromList(listId: Id, name: string): Observable<ShoppingTemplateDto> {
+    const entries = this.items.filter((i) => i.shopping_list === listId);
+    if (!entries.length) return demoError('Die Liste ist leer – es gibt nichts für eine Vorlage.');
+    return this.createTemplate(name, entries.map((i) => ({ name: i.name, quantity: i.quantity, amount: i.amount, unit: i.unit, section: i.section, notes: i.notes })));
+  }
+
+  applyTemplate(id: Id, listId: Id): Observable<ApplyTemplateResult> {
+    const template = this.templates.find((t) => t.id === id);
+    if (!template) return throwError(() => new HttpErrorResponse({ status: 404, error: { detail: 'Nicht gefunden.' } }));
+    const open = new Set(this.items.filter((i) => i.shopping_list === listId && !i.is_checked).map((i) => i.name.toLowerCase()));
+    let added = 0;
+    let skipped = 0;
+    for (const entry of template.items) {
+      if (open.has(entry.name.toLowerCase())) {
+        skipped++;
+        continue;
+      }
+      this.items.push(item(`demo-item-new-${this.nextId++}`, entry.name, entry.section ?? 'sonstiges', entry.quantity, {
+        shopping_list: listId, notes: entry.notes, amount: entry.amount, unit: entry.unit, created_at: new Date().toISOString(),
+      }));
+      open.add(entry.name.toLowerCase());
+      added++;
+    }
+    template.last_used_at = new Date().toISOString();
+    this.touch(listId);
+    return of({ added, skipped, list_id: listId });
   }
 
   // ---------- Aufgaben ----------

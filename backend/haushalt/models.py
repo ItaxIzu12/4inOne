@@ -99,6 +99,22 @@ class ShoppingItem(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
     notes = models.CharField(max_length=200, blank=True, default='')
+    # Home Phase 05 (docs/home/HOME_SHOPPING_LISTS.md): Menge als Zahl + Einheit (Schlüssel aus haushalt/units.py,
+    # eigene Einheiten „u<id>“). `quantity` bleibt der lesbare Text („2 l“) und wird daraus gebildet; ältere Einträge
+    # mit freiem Text („eine Handvoll“) behalten ihn ohne Zahl.
+    amount = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    unit = models.CharField(max_length=12, blank=True, default='')
+    # Vom Gerät vergebene ID, damit ein offline angelegter Eintrag beim Übertragen nie doppelt entsteht.
+    client_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['shopping_list', 'client_id'],
+                condition=models.Q(client_id__isnull=False),
+                name='haushalt_item_unique_client_id',
+            )
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -152,9 +168,96 @@ class ShoppingTrip(models.Model):
     transaction = models.ForeignKey(
         'finanzen.Transaction', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
     )
+    # Home Phase 05 (docs/home/HOME_SHOPPING_WORKFLOW.md) ------------------------------------------------------------
+    # Stabile Ursprungsreferenz für spätere Übernahmen (Vorräte, Finanzen; Prompt 08) – ändert sich nie.
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    # Schutz vor doppeltem Abschluss: dieselbe Anfrage-ID (vom Gerät) ergibt denselben Einkauf.
+    request_id = models.UUIDField(null=True, blank=True)
+    # Aus welcher Liste – mit Namen als Momentaufnahme, damit die Historie auch nach Umbenennen/Löschen stimmt.
+    shopping_list = models.ForeignKey(
+        ShoppingList, on_delete=models.SET_NULL, null=True, blank=True, related_name='trips'
+    )
+    list_name = models.CharField(max_length=120, blank=True, default='')
+    purchased_on = models.DateField(null=True, blank=True)
+    store = models.CharField(max_length=80, blank=True, default='')
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['household', 'request_id'],
+                condition=models.Q(request_id__isnull=False),
+                name='haushalt_trip_unique_request',
+            )
+        ]
+        indexes = [models.Index(fields=['household', '-completed_at'], name='haushalt_trip_recent_idx')]
 
     def __str__(self) -> str:
         return f'Einkauf {self.completed_at:%Y-%m-%d} ({self.item_count} Artikel)'
+
+
+class ShoppingTripItem(models.Model):
+    """Ein gekaufter Artikel eines abgeschlossenen Einkaufs – eine unveränderliche Momentaufnahme (Name, Menge,
+    Bereich so, wie sie beim Abschluss waren). Spätere Änderungen an der Liste ändern die Historie nicht."""
+
+    trip = models.ForeignKey(ShoppingTrip, on_delete=models.CASCADE, related_name='items')
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    unit = models.CharField(max_length=12, blank=True, default='')
+    quantity = models.CharField(max_length=40, blank=True, default='')
+    # Was auf der Liste stand, falls beim Abschluss eine andere Menge bestätigt wurde.
+    planned_quantity = models.CharField(max_length=40, blank=True, default='')
+    section = models.CharField(max_length=20, choices=Section.choices, default=Section.OTHER)
+    notes = models.CharField(max_length=200, blank=True, default='')
+    # ID des Listeneintrags (der danach von der Liste verschwindet) – nur zur Nachvollziehbarkeit, kein Fremdschlüssel.
+    source_item_id = models.PositiveBigIntegerField(null=True, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ShoppingTemplate(models.Model):
+    """Wiederverwendbare Einkaufsvorlage („Wochenbasis“, „Grillabend“) – fügt ihre Artikel auf Knopfdruck einer
+    Liste hinzu. Gehört dem Haushalt."""
+
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name='shopping_templates')
+    name = models.CharField(max_length=120)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['name', 'id']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'household', name='haushalt_template_unique_name'),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ShoppingTemplateItem(models.Model):
+    template = models.ForeignKey(ShoppingTemplate, on_delete=models.CASCADE, related_name='items')
+    name = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    unit = models.CharField(max_length=12, blank=True, default='')
+    quantity = models.CharField(max_length=40, blank=True, default='')
+    section = models.CharField(max_length=20, choices=Section.choices, default=Section.OTHER)
+    notes = models.CharField(max_length=200, blank=True, default='')
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+
+    def __str__(self) -> str:
+        return self.name
 
 
 class Task(models.Model):

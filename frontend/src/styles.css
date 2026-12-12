@@ -482,8 +482,11 @@ body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top {
   body:has(.mobile-action) app-back-to-top .back-to-top {
     bottom: calc(142px + env(safe-area-inset-bottom, 0px));
   }
-  body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top {
-    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  /* Einkaufen am Handy: „Einkauf abschließen“ und die Daumenleiste des Einkaufsmodus sind die Hauptaktion – „Nach oben“
+     lag am Listenende auf „Abschließen“ (Home Phase 05), also dort ausblenden. */
+  body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top,
+  body:has(app-einkauf-tab .mode-dock) app-back-to-top .back-to-top {
+    display: none;
   }
   /* offene Dialoge und Blätter von unten verdecken nichts mit festen Knöpfen */
   body:has(.detail.is-open) app-back-to-top .back-to-top,

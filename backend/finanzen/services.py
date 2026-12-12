@@ -85,6 +85,7 @@ def book_shopping_expense(
     item_names: list[str],
     category: Category | None = None,
     category_name: str | None = None,
+    datum=None,
 ) -> Transaction:
     """Der Einkauf-zu-Ausgabe-Moment: ein abgeschlossener Einkauf wird eine
     ganz normale Ausgabe von heute in den PRIVATEN Finanzen der Person, die
@@ -119,7 +120,8 @@ def book_shopping_expense(
         amount=amount,
         description=description,
         created_by=user,
-        datum=timezone.localdate(),
+        # Haushalt Phase 05: Einkaufsdatum des Abschlusses (nachgetragene Einkäufe), sonst heute
+        datum=datum or timezone.localdate(),
         # Herkunft sichtbar machen (Finance V1 ↔ Haushalt): der Einkauf bleibt Quelle, Finanzen hält die Buchung
         source=Transaction.Source.SHOPPING,
     )

@@ -92,3 +92,14 @@ Neue Felder an `aufgaben/`: `recurrence_mode` ('' | kalender | erledigung), `rru
 (schreiben) / `is_archived` / `archived_at`, `reminder_offset_minutes`, `last_entry`. Neue Aktionen: `ueberspringen/`,
 `verschieben/`, `rueckgaengig/` (409 bei Konflikt), `verlauf/`; Liste mit `?status=archived`. Push-Thema `household`
 unter `push/preferences/`. Regeln: [HOME_RECURRENCE_RULES.md](HOME_RECURRENCE_RULES.md).
+
+## Home Phase 05 – Einkaufslisten (12.12.2026)
+
+Neue Felder an `einkauf/eintraege/`: `amount` (Decimal-Text, 3 Nachkommastellen), `unit` (`stueck|g|kg|ml|l|u<id>`),
+`client_id` (UUID; gleiche ID auf derselben Liste → 200 mit dem vorhandenen Eintrag). Übersicht `einkauf/`: `recent`,
+`frequent`, `due_again`, `stores`, `templates`. Neue Aktionen: `einkauf/listen/{id}/duplizieren/`,
+`einkauf/vorlagen/` (CRUD) mit `aus-liste/` und `{id}/anwenden/`, `einkauf/einkaeufe/` (Historie, `?liste=`).
+`einkauf/eintraege/abschliessen/` nimmt `lines` (`item_id`, `bought`, optional `amount`/`unit`/`quantity`),
+`purchased_on`, `store`, `request_id` und antwortet 201 mit `trip`, bei bekannter `request_id` 200 mit
+`"replayed": true`. Regeln: [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md),
+[HOME_SHOPPING_WORKFLOW.md](HOME_SHOPPING_WORKFLOW.md).
