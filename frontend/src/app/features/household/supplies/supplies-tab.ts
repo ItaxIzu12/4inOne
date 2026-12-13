@@ -12,9 +12,10 @@ import { PantryApi } from '../data/pantry-api.service';
 import { ExpiryState, PantryBatchDto, PantryOverviewDto, PantryProductDto, StockResult, TakeKind } from '../data/pantry.models';
 import { DISCLAIMER, expiryText, newRequestId } from '../shared/pantry-rules';
 import { SYSTEM_UNITS, ShoppingUnit } from '../shared/shopping-rules';
+import { LowStockCard } from './low-stock-card';
 import { PantryDetail } from './pantry-detail';
 import { PantryProductForm } from './pantry-product-form';
-import { PantryStockDialog, StockMode, pantryErrorText } from './pantry-stock-dialog';
+import { PantryStockDialog, StockMode, pantryErrorText } from '../shared/pantry-stock-dialog';
 
 type View = 'alle' | 'ablauf' | 'knapp' | 'archiv';
 
@@ -31,7 +32,7 @@ const EXPIRY_LABEL: Partial<Record<ExpiryState, string>> = {
  */
 @Component({
   selector: 'app-vorraete-tab',
-  imports: [AppIcon, AppSelect, Modal, PantryDetail, PantryProductForm, PantryStockDialog, SearchField, StateBlock],
+  imports: [AppIcon, AppSelect, LowStockCard, Modal, PantryDetail, PantryProductForm, PantryStockDialog, SearchField, StateBlock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './supplies-tab.html',
   styleUrls: ['../shared/household-common.scss', './supplies-tab.scss'],

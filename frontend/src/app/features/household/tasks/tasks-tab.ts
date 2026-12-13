@@ -19,7 +19,7 @@ import { NO_FILTERS, PRIORITY_LABEL, TaskFilters, dueLabel, durationLabel, filte
 import { HomeMasterDataStore } from '../data/masterdata.store';
 import { TaskGroup, groupTasks } from '../shared/home-logic';
 import { RoutinenTab } from './routines-tab';
-import { TaskForm, TaskFormChange } from './task-form';
+import { TaskForm, TaskFormChange } from '../shared/task-form';
 
 /** Ansichten im Reiter Aufgaben (Home Phase 04): Heute · Anstehend · Überfällig · Routinen · Erledigt.
  * „Anstehend“ ist alles Offene, nach Tag gruppiert (Standard; früher „Alle“ – ?ansicht=alle wird umgeleitet). */

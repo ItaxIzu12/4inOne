@@ -207,6 +207,9 @@
 <!-- Reisen V2 Stufe 7: Reise auf Wunsch offline auf diesem Gerät -->
 <app-trip-offline-card class="ov-offline" [trip]="t" />
 
+<!-- Home Phase 08: Haushaltsaufgaben vor der Abreise aus festen Vorlagen -->
+<app-trip-home-prep [trip]="t" />
+
 <!-- Was aus den anderen Bereichen zu dieser Reise gehört — dieselbe Engine und dieselben Rechte wie im Dialog -->
 <app-connections class="ov-links" objectType="TRIP" [objectId]="t.id" heading="Gehört zu dieser Reise" variant="card" />
 

@@ -4,7 +4,7 @@ import { map, of, switchMap } from 'rxjs';
 import { deviceMaintenance } from '../../../shared/features/connections/auto-link-rules';
 import { AutoLinks } from '../../../shared/features/connections/auto-links';
 import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
-import { HouseholdPeople } from '../shared/household-people.service';
+import { HouseholdPeople } from './household-people.service';
 import { HomeCurrency } from '../../../core/fx/home-currency';
 import { CURRENCY_OPTIONS } from '../../../shared/ui/currency/currencies';
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
@@ -14,9 +14,9 @@ import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { Id } from '../data/household-api.service';
 import { InventoryApi } from '../data/inventory-api.service';
 import { InventoryItem, InventoryItemInput, ItemCondition, ItemType } from '../data/inventory.models';
-import { todayIso } from '../shared/household-logic';
-import { CONDITION_LABEL, ITEM_TYPE_LABEL, inventoryErrorText, parsePrice } from '../shared/inventory-rules';
-import { CategorySelect, RoomSelect } from '../shared/masterdata-pickers';
+import { todayIso } from './household-logic';
+import { CONDITION_LABEL, ITEM_TYPE_LABEL, inventoryErrorText, parsePrice } from './inventory-rules';
+import { CategorySelect, RoomSelect } from './masterdata-pickers';
 
 const TYPE_OPTIONS: SelectOption[] = (Object.keys(ITEM_TYPE_LABEL) as ItemType[]).map((key) => ({ value: key, label: ITEM_TYPE_LABEL[key] }));
 const CONDITION_OPTIONS: SelectOption[] = [
@@ -122,7 +122,7 @@ const STATUS_OPTIONS: SelectOption[] = [
     .item-form__group { display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0; }
     .item-form__group legend { margin-bottom: var(--space-2); padding: 0; font-weight: 700; }
   `,
-  styleUrls: ['../shared/household-common.scss'],
+  styleUrls: ['./household-common.scss'],
 })
 export class InventoryItemForm {
   private readonly api = inject(InventoryApi);

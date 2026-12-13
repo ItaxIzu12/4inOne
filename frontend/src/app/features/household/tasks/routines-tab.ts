@@ -27,7 +27,7 @@ import {
   streakLabel,
 } from './routines-logic';
 import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
-import { TaskForm, TaskFormChange } from './task-form';
+import { TaskForm, TaskFormChange } from '../shared/task-form';
 
 /**
  * Routinen nach Entwurf: vier Kennzahlen (aktiv, heute fällig,

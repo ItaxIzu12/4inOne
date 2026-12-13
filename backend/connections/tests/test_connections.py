@@ -307,7 +307,7 @@ def test_options_list_only_supported_partners(a):
     ]
     # 14.11.2026: Gerät ↔ Haushaltsaufgabe/Aufgabe
     assert sorted(o['type'] for o in client.get(URL + 'options/', {'object_type': 'DEVICE'}).data) == [
-        'HOUSEHOLD_TASK', 'NOTE', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION',
+        'CALENDAR_EVENT', 'HOUSEHOLD_TASK', 'NOTE', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION',
     ]
     assert client.get(URL + 'options/', {'object_type': 'BUDGET'}).data == []
     assert client.get(URL + 'options/', {'object_type': 'NOPE'}).status_code == 400

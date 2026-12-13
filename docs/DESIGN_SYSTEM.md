@@ -2381,5 +2381,30 @@ Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, 
   `inventory-item-form`, `inventory-coverage-form`, `inventory-plan-form` (Vorschau der nächsten Termine wie bei
   Routinen), `inventory-complete-dialog`; während einer offen ist, ist das Detail ausgeblendet. Kein neues Token, kein
   neues Symbol, keine neue Bibliothek.
+- **Verbindungen aus Lumiknot Home** (Home Phase 08, 13.12.2026, `docs/home/HOME_CONNECTION_ENGINE.md`): ein ruhiger
+  Block `.hl` (Rahmen `--border-subtle`, `--radius-md`, Fläche `--surface-card`) mit Titelzeile (Symbol in
+  `--text-link`), Statuszeile `.hl__status` (Haken `--success`, abweichend `--warning`, gelöscht/fehlgeschlagen
+  `--danger`; Betrag fett, Herkunft und Zeitpunkt als `small`), Aktionen `.hl__actions` (vorhandene `btn-primary`,
+  `btn-secondary`, `btn-link`, `btn-danger-link`) und eingeklapptem Verlauf. Eingaben über `app-field`,
+  `app-date-picker`, `app-select`; Vorschläge/Duplikate in `.hl__match` (Fläche `--canvas`, Warnung mit Rand
+  `--warning`). Bausteine: `app-home-finance-link` (Einkauf/Anschaffung „In Finanzen“), `app-purchase-pantry`
+  („In Vorräte“, je Artikel eine Zeile mit Häkchen, Produkt, Menge, Einheit, Lagerort, Haltbarkeit; Ergebnis direkt an der
+  Zeile, fehlgeschlagene mit Kante `--danger`; Raster am Handy einspaltig, Eingaben 16 px), `app-low-stock-card` (Karte
+  „Wird knapp“ über der Vorratsliste: Auswahl, Liste, Automatik-Hinweis), `app-maintenance-planner` („Im Kalender“ je
+  Wartungsplan; Lösen fragt, ob der Termin bleibt), `app-trip-home-prep` (Reise › Übersicht, Karte im Reisestil:
+  `.soft`/`.primary`/`.link`, Häkchen in `--travel-fill`, Hinweis nach Absage mit Kante `--warning`). Erfolg erscheint
+  erst nach der Serverantwort; ohne Zugriff erscheint der Block nicht. Kein neues Token, kein neues Symbol.
+- **Haushaltsübersicht als Dashboard** (Home Phase 09, 13.12.2026, `docs/home/HOME_DASHBOARD.md`): Kopf „Dein Zuhause
+  heute“ wie bisher (`.hero`), darin der Tagesfortschritt `.hero__progress` (Text plus Balken `.hero__bar` als
+  `role="progressbar"`, wie die übrigen Hero-Elemente Weiß auf `--household-fill` mit abgedunkelter Spur aus
+  `color-mix`, kein Balken ohne Aufgaben). Darunter Schnellaktionen
+  `nav.quick` als ruhige Pillen `.quick__btn` (Rahmen `--border-subtle`, Symbol in `--text-link`, am Handy zwei Spalten)
+  und das Raster `.dash` (zwei Spalten, `grid-auto-flow: dense`, `.dash__wide` volle Breite, ab 960 px einspaltig).
+  Karten nutzen `.card` mit `.card__head`; Zeilen `.dash-row` (`--button` als ganze klickbare Zeile, `--check` mit
+  Erledigt-Knopf, `__text` Name fett + `small`, `__date`, `__actions`), Zustandskante `.dash-row__mark--danger/--warning`
+  (Zustand steht immer zusätzlich in Worten), kleine Aktionsknöpfe `.pill`, „Auf der Liste“ als `.dash-ok` (`--success`),
+  Kartenfehler `.dash-error`, veralteter Stand `.dash-stale` (Hinweisfläche, `role="status"`), Vorschau `.dash-preview`.
+  Nur Tokens, kein neues Token, kein neues Symbol (`info` statt eines Warnsymbols), keine Diagramme. Schnelldialog
+  `app-quick-shopping-item` auf `app-modal-form` mit `app-field`/`app-select`.
 - **Rückmeldung mit Aktion** (12.12.2026): „Rückgängig“ in `app-save-feedback` in `--text-primary` statt
   `--brand-primary` (im Dunkelmodus war das dunkel auf dunkel, 1,5 : 1).

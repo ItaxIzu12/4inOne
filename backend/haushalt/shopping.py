@@ -326,6 +326,7 @@ def _complete(household, user, shopping_list, lines, purchased_on, store, amount
         item_names=names,
         amount=amount,
         transaction=transaction,
+        transaction_linked_at=timezone.now() if transaction is not None else None,
         request_id=request_id,
         shopping_list=locked,
         list_name=locked.name,
@@ -347,6 +348,7 @@ def _complete(household, user, shopping_list, lines, purchased_on, store, amount
                 section=item.section,
                 notes=item.notes,
                 source_item_id=item.pk,
+                pantry_product_id=item.pantry_product_id,
                 sort_order=index,
             )
         )

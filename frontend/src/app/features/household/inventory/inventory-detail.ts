@@ -36,6 +36,8 @@ import {
   priceText,
 } from '../shared/inventory-rules';
 import { InventoryCompleteDialog } from './inventory-complete-dialog';
+import { HomeFinanceLink } from '../shared/home-finance-link';
+import { MaintenancePlanner } from './maintenance-planner';
 import { InventoryCoverageForm } from './inventory-coverage-form';
 import { InventoryPlanForm } from './inventory-plan-form';
 
@@ -58,7 +60,7 @@ const ACCEPT = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
  */
 @Component({
   selector: 'app-inventory-detail',
-  imports: [AppIcon, AppSelect, ConnectionsSection, InventoryCompleteDialog, InventoryCoverageForm, InventoryPlanForm, Modal, RowMenu, StateBlock],
+  imports: [AppIcon, AppSelect, ConnectionsSection, HomeFinanceLink, InventoryCompleteDialog, InventoryCoverageForm, InventoryPlanForm, MaintenancePlanner, Modal, RowMenu, StateBlock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inventory-detail.html',
   styleUrls: ['../shared/household-common.scss', '../supplies/pantry-detail.scss', './inventory-detail.scss'],

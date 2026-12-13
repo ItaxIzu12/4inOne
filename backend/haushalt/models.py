@@ -107,7 +107,21 @@ class ShoppingItem(models.Model):
     # Vom Gerät vergebene ID, damit ein offline angelegter Eintrag beim Übertragen nie doppelt entsteht.
     client_id = models.UUIDField(null=True, blank=True)
 
+    # Home Phase 08 (docs/home/HOME_CONNECTION_ENGINE.md § 3): woher der Eintrag kommt und für welches Vorratsprodukt
+    # er steht. Damit verhindert der Vorschlag „Niedriger Vorrat“ doppelte offene Einträge, und der Einkauf weiß später,
+    # in welches Produkt er übernommen werden kann.
+    class Source(models.TextChoices):
+        MANUAL = 'manuell', 'Von Hand'
+        PANTRY = 'vorrat', 'Aus den Vorräten'
+        PANTRY_AUTO = 'vorrat_auto', 'Automatisch aus den Vorräten'
+
+    source = models.CharField(max_length=12, choices=Source.choices, default=Source.MANUAL)
+    pantry_product = models.ForeignKey(
+        'PantryProduct', on_delete=models.SET_NULL, null=True, blank=True, related_name='shopping_items'
+    )
+
     class Meta:
+        indexes = [models.Index(fields=['pantry_product', 'is_checked'], name='haushalt_item_product_idx')]
         constraints = [
             models.UniqueConstraint(
                 fields=['shopping_list', 'client_id'],
@@ -168,6 +182,10 @@ class ShoppingTrip(models.Model):
     transaction = models.ForeignKey(
         'finanzen.Transaction', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
     )
+    # Home Phase 08: wann die Buchung verknüpft wurde und ob sie hier entstand (beim Lösen wird nur eine hier
+    # entstandene Buchung weich gelöscht, eine nur verknüpfte bleibt). Zuständig: connections/home_finance.py.
+    transaction_linked_at = models.DateTimeField(null=True, blank=True)
+    transaction_created_here = models.BooleanField(default=True)
     # Home Phase 05 (docs/home/HOME_SHOPPING_WORKFLOW.md) ------------------------------------------------------------
     # Stabile Ursprungsreferenz für spätere Übernahmen (Vorräte, Finanzen; Prompt 08) – ändert sich nie.
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -187,7 +205,11 @@ class ShoppingTrip(models.Model):
                 fields=['household', 'request_id'],
                 condition=models.Q(request_id__isnull=False),
                 name='haushalt_trip_unique_request',
-            )
+            ),
+            # Home Phase 08: eine Buchung gehört höchstens zu einem Einkauf (nie doppelt zugeordnet)
+            models.UniqueConstraint(
+                fields=['transaction'], condition=models.Q(transaction__isnull=False), name='haushalt_trip_unique_transaction',
+            ),
         ]
         indexes = [models.Index(fields=['household', '-completed_at'], name='haushalt_trip_recent_idx')]
 
@@ -211,6 +233,10 @@ class ShoppingTripItem(models.Model):
     notes = models.CharField(max_length=200, blank=True, default='')
     # ID des Listeneintrags (der danach von der Liste verschwindet) – nur zur Nachvollziehbarkeit, kein Fremdschlüssel.
     source_item_id = models.PositiveBigIntegerField(null=True, blank=True)
+    # Home Phase 08: Vorratsprodukt des Listeneintrags (Vorschlag für die Übernahme in die Vorräte)
+    pantry_product = models.ForeignKey(
+        'PantryProduct', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
     sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
@@ -865,6 +891,11 @@ class HouseholdSettings(models.Model):
     pantry_seeded = models.BooleanField(default=False)
     # Home Phase 06: „bald ablaufend“ = Haltbarkeit endet in höchstens so vielen Tagen (docs/home/HOME_EXPIRATION_RULES.md)
     expiry_warning_days = models.PositiveSmallIntegerField(default=3)
+    # Home Phase 08: „Niedriger Vorrat automatisch auf die Einkaufsliste“ – leer = aus (Standard). Archivierte oder
+    # gelöschte Liste schaltet die Automatik ab (haushalt/pantry_shopping.py).
+    pantry_auto_list = models.ForeignKey(
+        ShoppingList, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
 

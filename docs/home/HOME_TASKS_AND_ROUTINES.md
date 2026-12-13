@@ -9,7 +9,7 @@
 
 | Bedarf | Umsetzung |
 |---|---|
-| Anlegen, Bearbeiten, Löschen | Formular `tasks/task-form.ts` (eines für Aufgaben und Routinen) |
+| Anlegen, Bearbeiten, Löschen | Formular `shared/task-form.ts` (eines für Aufgaben und Routinen; seit Home Phase 09 in `household/shared/`, weil auch die Übersicht es nutzt) |
 | Archivieren / Wiederherstellen | Zeilenmenü; Archiv unter „Erledigt“ |
 | Titel, Beschreibung | wie bisher (Beschreibung unter „Mehr Angaben“) |
 | Raum, Kategorie | Raum aus den Stammdaten; **Kategorie** neu: Bereich `aufgabe`, Startkategorien Reinigung · Wäsche · Haushaltsorganisation (beim Anlegen des Haushalts bzw. per Migration 0015, frei änderbar unter Einstellungen › Stammdaten) |
@@ -55,7 +55,7 @@ Erledigen braucht einen Klick, Rückgängig einen weiteren. Verschieben auf morg
 | Datenquelle echt/Demo (gleiches Verhalten) | `data/real-household-data-provider.ts`, `data/demo-household-data-provider.ts` |
 | Regeln, Beschriftung, Vorschau | `shared/recurrence-logic.ts` |
 | Liste, Ansichten, Filter, Zeilenmenü, Verlauf, Archiv | `tasks/tasks-tab.ts/.html/.scss` |
-| Formular mit Wochentagen, „Nach dem Erledigen“, Vorschau, Kategorie, Erinnerung | `tasks/task-form.ts/.html/.scss` |
+| Formular mit Wochentagen, „Nach dem Erledigen“, Vorschau, Kategorie, Erinnerung | `shared/task-form.ts/.html/.scss` |
 | Push-Schalter „Haushalt“ | `features/profile/push-settings.ts` |
 
 ## 5. Umsetzungsstand

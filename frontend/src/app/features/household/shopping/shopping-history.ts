@@ -5,15 +5,18 @@ import { StateBlock } from '../../../shared/ui/data/state-block';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { Id, ShoppingTripDto } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
+import { HomeFinanceLink } from '../shared/home-finance-link';
+import { PurchasePantry } from './purchase-pantry';
 
 /**
  * Einkaufshistorie (Home Phase 05): abgeschlossene Einkäufe als unveränderliche Momentaufnahme – Name, Menge, Datum,
  * Geschäft bleiben, auch wenn die Liste später umbenannt, geleert oder gelöscht wird. Den Betrag sieht der Haushalt;
- * ob und wo gebucht wurde, gehört zu den privaten Finanzen der Person, die eingekauft hat.
+ * ob und wo gebucht wurde, gehört zu den privaten Finanzen der Person, die eingekauft hat. Home Phase 08: je Einkauf
+ * „In Vorräte“ (Übernahme je Artikel) und „In Finanzen“ (nur für die Person, die eingekauft hat).
  */
 @Component({
   selector: 'app-shopping-history',
-  imports: [AppIcon, DatePipe, DecimalPipe, Modal, StateBlock],
+  imports: [AppIcon, DatePipe, DecimalPipe, HomeFinanceLink, Modal, PurchasePantry, StateBlock],
   templateUrl: './shopping-history.html',
   styleUrls: ['../shared/household-common.scss', './shopping-history.scss'],
 })

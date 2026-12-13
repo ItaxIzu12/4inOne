@@ -9,7 +9,7 @@ import { PantryProductDto } from '../data/pantry.models';
 import { CategorySelect, StorageLocationSelect } from '../shared/masterdata-pickers';
 import { parseAmount, unitFor } from '../shared/pantry-rules';
 import { ShoppingUnit } from '../shared/shopping-rules';
-import { pantryErrorText } from './pantry-stock-dialog';
+import { pantryErrorText } from '../shared/pantry-stock-dialog';
 
 /**
  * Produkt anlegen oder bearbeiten (Home Phase 06): Stammdaten getrennt vom Bestand. Beim Bearbeiten schickt der Dialog

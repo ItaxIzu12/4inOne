@@ -127,6 +127,58 @@ def book_shopping_expense(
     )
 
 
+ASSET_EXPENSE_CATEGORY = 'Haushalt'
+HOME_SOURCES = {Transaction.Source.SHOPPING, Transaction.Source.ASSET}
+
+
+def book_household_expense(
+    user,
+    amount: Decimal,
+    datum,
+    description: str,
+    *,
+    source: str,
+    category: Category | None = None,
+    category_name: str | None = None,
+) -> Transaction:
+    """Eine Ausgabe aus Lumiknot Home (Home Phase 08): ein abgeschlossener Einkauf, der nachträglich gebucht wird, oder
+    die Anschaffung eines Inventargegenstands. Immer in die PRIVATEN Finanzen der buchenden Person, in Euro (ADR-001).
+    Prüft dieselben Grenzen wie die Eingabe in Finanzen. `category` muss vom Aufrufer gegen die Person geprüft sein;
+    sonst `category_name` (bei Bedarf angelegt). Schutz vor doppelten Buchungen liegt beim Aufrufer
+    (connections/home_finance.py)."""
+    from finanzen.category_colors import color_for_name
+    from finanzen.private_api import BOOKING_YEARS_BACK, booking_date_bounds
+
+    if source not in HOME_SOURCES:
+        raise BookingRejected('Unbekannte Herkunft der Buchung.')
+    if amount is None or amount <= 0:
+        raise BookingRejected('Bitte gib einen Betrag größer als 0 an.')
+    if amount > MAX_TRIP_BOOKING:
+        raise BookingRejected('Der Betrag darf höchstens 999.999,99 € betragen.')
+    earliest, latest = booking_date_bounds()
+    if datum < earliest:
+        raise BookingRejected(f'Das Datum darf höchstens {BOOKING_YEARS_BACK} Jahre zurückliegen.')
+    if datum > latest:
+        raise BookingRejected('Das Datum darf höchstens ein Jahr in der Zukunft liegen.')
+    if category is None:
+        name = (category_name or '').strip() or (
+            PRIVATE_SHOPPING_CATEGORY if source == Transaction.Source.SHOPPING else ASSET_EXPENSE_CATEGORY
+        )
+        category, _ = Category.objects.get_or_create(owner=user, name=name[:120], defaults={'color': color_for_name(name)})
+    description = (description or '').strip() or 'Ausgabe'
+    if len(description) > 255:
+        description = description[:254] + '…'
+    return Transaction.objects.create(
+        owner=user, type='EXPENSE', currency='EUR', category=category, amount=amount.quantize(Decimal('0.01')),
+        description=description, created_by=user, datum=datum, source=source,
+    )
+
+
+def own_expense_categories(user):
+    """Eigene Kategorien zur Auswahl beim Buchen aus anderen Bereichen (nur die der Person)."""
+    return Category.objects.filter(owner=user).order_by('name', 'id')
+
+
 def month_bounds(today: date | None = None) -> tuple[date, date]:
     """Erster Tag des laufenden Monats (inklusive) und des Folgemonats
     (exklusive) — Grenzen für Transaction.datum (ein DateField, kein

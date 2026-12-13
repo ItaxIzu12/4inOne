@@ -27,6 +27,10 @@
     </section>
   }
 
+  @if (view() !== 'archiv') {
+    <app-low-stock-card [revision]="d" (saved)="saved.emit($event)" />
+  }
+
   @if (actionError()) {
     <p class="field-error" role="alert">{{ actionError() }}</p>
   }

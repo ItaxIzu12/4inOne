@@ -22,7 +22,7 @@ import {
   sortItems,
 } from '../shared/inventory-rules';
 import { InventoryDetail } from './inventory-detail';
-import { InventoryItemForm } from './inventory-item-form';
+import { InventoryItemForm } from '../shared/inventory-item-form';
 
 /**
  * Haushalt › Inventar (Home Phase 07, docs/home/HOME_INVENTORY_MANAGEMENT.md): langlebige Gegenstände mit Kaufdaten,

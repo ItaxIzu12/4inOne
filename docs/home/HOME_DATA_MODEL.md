@@ -130,3 +130,15 @@ Neu `AssetCoverage` (Garantie/Gewährleistung/eigene Frist; Ende ≥ Beginn; hö
 und `MaintenanceRecord` (Historie; `request_id` je Haushalt eindeutig, Stand vor der Erledigung für die Rücknahme).
 Migrationen `haushalt 0019` (Schema, additiv) und `0020` (alte Gerätefelder → Garantie/Plan, Bilder → Art `bild` und
 Titelbild; wiederholbar, mit Rückweg). Details: [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) § 2.
+
+## Home Phase 08 – Verbindungen (13.12.2026)
+
+Haushalt: `ShoppingItem` + `source` (`manuell`/`vorrat`/`vorrat_auto`) und `pantry_product` (SET_NULL, Index);
+`ShoppingTrip` + `transaction_linked_at`, `transaction_created_here` und eindeutige `transaction` (wenn gesetzt);
+`ShoppingTripItem` + `pantry_product` (Momentaufnahme); `HouseholdSettings.pantry_auto_list` (SET_NULL, leer = aus).
+Migration `haushalt 0021` (additiv; setzt `transaction_linked_at` bestehender gebuchter Einkäufe auf den Abschluss).
+Finanzen: Herkunft `ASSET` („Aus dem Inventar“), Migration `finanzen 0029` (nur Auswahlwerte). Engine (`connections
+0012`): `HomeLinkEvent` (Verlauf ohne Inhalte), `AssetPurchaseBooking` (eindeutig je Person und Gegenstand),
+`MaintenanceEventLink` (eindeutig je Person und Wartungsplan, Status), `TripHomeTask` (eindeutig je Reise, Haushalt
+und Vorlage) – alle ohne Fremdschlüssel in Domänen. Details: [HOME_CONNECTION_ENGINE.md](HOME_CONNECTION_ENGINE.md).
+

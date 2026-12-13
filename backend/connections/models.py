@@ -204,3 +204,124 @@ class TripExpenseBooking(models.Model):
 
     def __str__(self) -> str:
         return f'{self.owner_id}: Ausgabe {self.expense_id} → Buchung {self.transaction_id}'
+
+
+# --------------------------------------------------------------------------- Home Phase 08 (13.12.2026)
+# docs/home/HOME_CONNECTION_ENGINE.md: Lumiknot Home in der Connection Engine. Wie TripExpenseBooking ohne
+# Fremdschlüssel in die Domains; Aufräumen in signals.py. Gibt nie Zugriff.
+
+
+class HomeLinkKind(models.TextChoices):
+    SHOPPING_FINANCE = 'SHOPPING_FINANCE', 'Einkauf → Finanzen'
+    ASSET_FINANCE = 'ASSET_FINANCE', 'Anschaffung → Finanzen'
+    MAINTENANCE_PLANNER = 'MAINTENANCE_PLANNER', 'Wartung → Planner'
+    TRIP_HOME = 'TRIP_HOME', 'Reise → Haushaltsvorbereitung'
+
+
+class HomeLinkAction(models.TextChoices):
+    CREATE = 'CREATE', 'Neu angelegt'
+    LINK = 'LINK', 'Mit Vorhandenem verknüpft'
+    UPDATE = 'UPDATE', 'Nachgezogen'
+    DIVERGED = 'DIVERGED', 'Von Hand geändert – nicht nachgezogen'
+    DONE = 'DONE', 'Erledigt'
+    SOURCE_ARCHIVED = 'SOURCE_ARCHIVED', 'Quelle archiviert'
+    SOURCE_RESTORED = 'SOURCE_RESTORED', 'Quelle wiederhergestellt'
+    SOURCE_GONE = 'SOURCE_GONE', 'Quelle gelöscht'
+    TARGET_GONE = 'TARGET_GONE', 'Ziel gelöscht'
+    UNLINK = 'UNLINK', 'Getrennt'
+    FAILED = 'FAILED', 'Fehlgeschlagen'
+
+
+class HomeLinkEvent(models.Model):
+    """Änderungshistorie der Home-Verbindungen. Wie AutoLinkEvent bewusst OHNE Inhalte (keine Titel, Beträge oder
+    Daten): Art, Quelle, Ziel, Aktion, Person, Zeit. Bleibt nach dem Trennen erhalten."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    kind = models.CharField(max_length=20, choices=HomeLinkKind.choices)
+    source_id = models.PositiveBigIntegerField()
+    target_id = models.PositiveBigIntegerField(null=True, blank=True)
+    action = models.CharField(max_length=16, choices=HomeLinkAction.choices)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-at', '-id']
+        indexes = [models.Index(fields=['kind', 'source_id', 'at'])]
+        constraints = [
+            models.CheckConstraint(condition=Q(kind__in=HomeLinkKind.values), name='home_link_event_kind_valid'),
+            models.CheckConstraint(condition=Q(action__in=HomeLinkAction.values), name='home_link_event_action_valid'),
+        ]
+
+
+class AssetPurchaseBooking(models.Model):
+    """„Die Anschaffung dieses Gegenstands steht in meinen Finanzen als diese Buchung.“ Je Person und Gegenstand
+    höchstens eine. Eine Buchung darf mehrere Gegenstände abdecken (ein Einkauf mit Fernseher und Kabel) – gebucht
+    wird sie trotzdem nur einmal. `created_transaction`: hier entstanden (beim Trennen weich gelöscht) statt nur
+    verknüpft."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    entry_id = models.PositiveBigIntegerField()
+    transaction_id = models.PositiveBigIntegerField()
+    created_transaction = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        indexes = [models.Index(fields=['owner', 'transaction_id'])]
+        constraints = [models.UniqueConstraint(fields=['owner', 'entry_id'], name='unique_asset_purchase_booking')]
+
+
+class MaintenanceEventStatus(models.TextChoices):
+    ACTIVE = 'ACTIVE', 'Wird nachgezogen'
+    DIVERGED = 'DIVERGED', 'Im Kalender von Hand geändert'
+    DONE = 'DONE', 'Wartung erledigt, kein weiterer Termin'
+    SOURCE_ARCHIVED = 'SOURCE_ARCHIVED', 'Wartung oder Gegenstand archiviert'
+    EVENT_DELETED = 'EVENT_DELETED', 'Termin im Kalender gelöscht'
+    FAILED = 'FAILED', 'Nachziehen fehlgeschlagen'
+
+
+class MaintenanceEventLink(models.Model):
+    """„Diese Wartung steht in meinem Kalender als dieser Termin.“ Ein echter Termin im Planner der Person
+    (Nutzerentscheidung 13.12.2026). `synced_due` ist das Datum, das Lumiknot zuletzt eingetragen hat: steht der Termin
+    noch dort, wird er beim Verschieben/Erledigen der Wartung nachgezogen; hat die Person ihn verschoben, bleibt er
+    (DIVERGED) und die Oberfläche bietet „Angleichen“ an. Je Person und Wartungsplan höchstens einer."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    plan_id = models.PositiveBigIntegerField()
+    entry_id = models.PositiveBigIntegerField()
+    event_id = models.PositiveBigIntegerField(null=True, blank=True)
+    synced_due = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=16, choices=MaintenanceEventStatus.choices, default=MaintenanceEventStatus.ACTIVE)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['id']
+        indexes = [models.Index(fields=['plan_id']), models.Index(fields=['event_id'])]
+        constraints = [
+            models.UniqueConstraint(fields=['owner', 'plan_id'], name='unique_maintenance_event_link'),
+            models.CheckConstraint(condition=Q(status__in=MaintenanceEventStatus.values), name='maintenance_event_status_valid'),
+        ]
+
+
+class TripHomeTask(models.Model):
+    """„Für diese Reise steht im Haushalt diese Vorbereitungsaufgabe.“ Je Reise, Haushalt und Vorlage höchstens eine –
+    so entstehen bei Änderungen derselben Reise nie doppelte Aufgaben. `planned_due` ist das zuletzt eingetragene
+    Fälligkeitsdatum: verschiebt sich die Reise und steht die offene Aufgabe noch dort, wird sie nachgezogen."""
+
+    trip_id = models.PositiveBigIntegerField()
+    household_id = models.PositiveBigIntegerField()
+    template = models.CharField(max_length=20)
+    task_id = models.PositiveBigIntegerField()
+    planned_due = models.DateField(null=True, blank=True)
+    # Reisebeginn, zu dem `planned_due` gehört – verschiebt sich die Reise, wandert die Aufgabe um dieselbe Spanne.
+    trip_start = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['id']
+        indexes = [models.Index(fields=['task_id'])]
+        constraints = [
+            models.UniqueConstraint(fields=['trip_id', 'household_id', 'template'], name='unique_trip_home_task'),
+        ]

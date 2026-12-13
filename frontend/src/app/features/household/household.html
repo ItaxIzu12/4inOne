@@ -35,6 +35,8 @@
               (openZuhause)="openZuhause($event)"
               (create)="createFromToday($event)"
               (openRoom)="openRoom($event)"
+              (openShopping)="openShopping($event)"
+              (openItem)="openItem($event)"
             />
           }
         }
@@ -42,7 +44,7 @@
           <app-aufgaben-tab [newRequest]="newTaskRequest()" [view]="aufgabenView()" [(room)]="aufgabenRoom" (viewChange)="setView($event)" (saved)="showSaved($event)" />
         }
         @case ('einkaufen') {
-          <app-einkauf-tab [newRequest]="newTaskRequest()" (saved)="showSaved($event)" />
+          <app-einkauf-tab [newRequest]="newTaskRequest()" [startList]="shopStart()?.listId ?? null" [startShopping]="shopStart()?.shopping ?? false" (saved)="showSaved($event)" />
         }
         @case ('vorraete') {
           <app-vorraete-tab [newRequest]="newTaskRequest()" (saved)="showSaved($event)" />

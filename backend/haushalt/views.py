@@ -671,6 +671,18 @@ class RoutineStatsView(APIView):
         return Response(services.routine_stats(household))
 
 
+class HaushaltDashboardView(APIView):
+    """`dashboard/` (Home Phase 09): die ganze Haushaltsübersicht in einer Antwort, Abschnitte einzeln mit `status`
+    (ok · error · hidden). Regeln und Quellen: haushalt/dashboard.py, docs/home/HOME_DASHBOARD_DATA_SOURCES.md."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from haushalt import dashboard
+
+        return Response(dashboard.build(request, TaskSerializer))
+
+
 class TaskLoadView(APIView):
     """Lastanzeige: wer hat diesen Monat wie viel übernommen — zugleich die
     Mitgliederliste für die Zuweisung im Frontend."""

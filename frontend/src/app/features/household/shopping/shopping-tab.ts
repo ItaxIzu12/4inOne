@@ -112,6 +112,9 @@ export class EinkaufTab {
   readonly saved = output<Feedback>();
   /** Steigt bei jedem „Neue Liste“ im Seitenkopf; > 0 öffnet das Formular. */
   readonly newRequest = input(0);
+  /** Aus der Übersicht (Home Phase 09): diese Liste öffnen und auf Wunsch gleich den Einkaufsmodus starten. */
+  readonly startList = input<Id | null>(null);
+  readonly startShopping = input(false);
 
   protected readonly lists = signal<ShoppingListDto[]>([]);
   protected readonly currentId = signal<Id | null>(null);
@@ -355,6 +358,18 @@ export class EinkaufTab {
     this.load();
     effect(() => {
       if (this.newRequest() > 0) untracked(() => this.openNewList());
+    });
+    // Übersicht → „Einkaufsmodus starten“: vor der ersten Antwort gesetzt, lädt fetch() gleich die richtige Liste
+    effect(() => {
+      const id = this.startList();
+      const shopping = this.startShopping();
+      untracked(() => {
+        if (id !== null && String(id) !== String(this.currentId())) {
+          this.currentId.set(id);
+          if (this.data()) this.loadList(id);
+        }
+        if (shopping && !this.shoppingMode()) this.toggleMode();
+      });
     });
     // Schnellerfassung von der Startseite (?neu=artikel): Fokus ins Feld „Artikel hinzufügen“, sobald die Liste da ist.
     const route = inject(ActivatedRoute);

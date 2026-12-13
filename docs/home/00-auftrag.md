@@ -16,6 +16,8 @@
 | 05 | „Lumiknot Home – Shopping List & Shopping Experience“ | [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md) (Stand, Testmatrix), [HOME_SHOPPING_WORKFLOW.md](HOME_SHOPPING_WORKFLOW.md), [HOME_SHOPPING_OFFLINE_BEHAVIOR.md](HOME_SHOPPING_OFFLINE_BEHAVIOR.md) |
 | 06 | „Lumiknot Home – Pantry & Stock Management“ | [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) (Stand, Testmatrix), [HOME_STOCK_MOVEMENT_RULES.md](HOME_STOCK_MOVEMENT_RULES.md), [HOME_EXPIRATION_RULES.md](HOME_EXPIRATION_RULES.md), [HOME_UNIT_HANDLING.md](HOME_UNIT_HANDLING.md) |
 | 07 | „Lumiknot Home – Asset, Warranty & Maintenance Management“ | [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) (Stand, Testmatrix), [HOME_WARRANTY_MANAGEMENT.md](HOME_WARRANTY_MANAGEMENT.md), [HOME_MAINTENANCE_MANAGEMENT.md](HOME_MAINTENANCE_MANAGEMENT.md), [HOME_DOCUMENT_SECURITY.md](HOME_DOCUMENT_SECURITY.md) |
+| 08 | „Lumiknot Home – Connection Engine Integration“ | [HOME_CONNECTION_ENGINE.md](HOME_CONNECTION_ENGINE.md) (Stand, Blocker), [HOME_CONNECTION_EVENT_CATALOG.md](HOME_CONNECTION_EVENT_CATALOG.md), [HOME_CONNECTION_LIFECYCLE.md](HOME_CONNECTION_LIFECYCLE.md), [HOME_INTEGRATION_TESTS.md](HOME_INTEGRATION_TESTS.md) (Testmatrix) |
+| 09 | „Lumiknot Home – Action-Oriented Household Dashboard“ | [HOME_DASHBOARD.md](HOME_DASHBOARD.md) (Stand, Testmatrix), [HOME_DASHBOARD_DATA_SOURCES.md](HOME_DASHBOARD_DATA_SOURCES.md) |
 
 Haushalt V1 ist eingefroren (`docs/HAUSHALT_V1.md`); Phase 02 ist der Beginn von **Haushalt V2**.
 
@@ -204,3 +206,59 @@ im Detail statt im Anlegeformular dazu; keine Buchung in Finanzen und keine Plan
 ## Stand Phase 07 (13.12.2026)
 
 Siehe [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) § 7 (Umsetzungsstand und Testmatrix).
+
+## Auftrag Phase 08 (Kurzfassung)
+
+Haushaltsfunktionen in die bestehende Connection Engine einbinden, ohne konkurrierende Architektur: Einkauf → Finanzen
+(freiwillig buchen, nie doppelt), Einkauf → Vorräte (freiwillig je Artikel, nie doppelt), niedriger Vorrat →
+Einkaufsliste (Vorschläge, optionale Automatik, keine doppelten offenen Einträge, keine Mengenerhöhung), Anschaffung →
+Finanzen (neu oder verknüpfen, keine Doppelbuchung mit dem Einkauf), Wartung → Planner (verknüpfte Termine, Verschieben,
+Erledigen, Archivieren nachvollziehbar), Reise → Haushaltsvorbereitung (einfache Vorlagen, keine KI, keine Duplikate).
+Interne Bestandsänderungen über den Domänendienst ohne Ereignis-Infrastruktur. Idempotenz, eindeutige Herkunft,
+atomare Transaktionen, Fehler/Wiederholung, Trennung je Person, Zyklenschutz, Verlauf, Freiwilligkeit, kein stilles
+Löschen fremder Daten. Oberfläche mit Status, verknüpftem Datensatz, Zeitpunkt, Fehlern, Wiederholen/Trennen; Erfolg
+erst nach Bestätigung des Backends. Echte bereichsübergreifende Integrationstests und vier Dokumente; Blocker
+dokumentieren statt vortäuschen.
+
+## Entscheidungen des Nutzers zu Phase 08 (13.12.2026)
+
+| Frage | Entscheidung |
+|---|---|
+| Niedriger Vorrat | Vorschläge immer; Automatik als Schalter, **standardmäßig aus**, eine gewählte Liste |
+| Wartung → Planner | **echte Termine** im eigenen Planner (kein abgeleiteter Eintrag), mit Nachziehen und Abweichungsstatus |
+| Reisevorbereitung | **feste Vorlagen** (Müll, Verderbliches, Wäsche, Pflanzen, Fenster) |
+
+Annahmen ohne Rückfrage (begründet in [HOME_CONNECTION_ENGINE.md](HOME_CONNECTION_ENGINE.md) und
+[HOME_CONNECTION_LIFECYCLE.md](HOME_CONNECTION_LIFECYCLE.md)): Buchungen und Termine gehören der handelnden Person
+(ADR-001); nur wer eingekauft hat, bucht den Einkauf; Kinder übernehmen in vorhandene Produkte, legen aber keine an,
+schalten keine Automatik, buchen keine Anschaffung und legen keine Reisevorbereitung an; ein von Hand verschobener
+Termin oder eine von Hand geänderte Aufgabe wird nicht mehr nachgezogen; nach einer Reiseabsage bleiben Aufgaben
+stehen, bis man sie ausdrücklich entfernt; „Zurücknehmen“ legt nur hier angelegte, nicht geteilte Buchungen in den
+Papierkorb. **Blocker:** keine Kontoauswahl – private Finanzen haben keine Konten.
+
+## Stand Phase 08 (13.12.2026)
+
+Siehe [HOME_CONNECTION_ENGINE.md](HOME_CONNECTION_ENGINE.md) § 7 (Blocker) und
+[HOME_INTEGRATION_TESTS.md](HOME_INTEGRATION_TESTS.md) (Testmatrix, Ergebnisse).
+
+## Auftrag Phase 09 (Kurzfassung)
+
+Die Haushaltsübersicht wird zur handlungsorientierten Zentrale: heute fällige und überfällige Aufgaben mit
+Tagesfortschritt und direktem Erledigen, anstehende Routinen, aktive Einkaufslisten mit Einstieg in den Einkaufsmodus,
+knappe/leere/ablaufende Vorräte mit direkten Bestands- und Einkaufsaktionen, Wartungs- und Garantiefristen mit Zugang
+zum Gegenstand, verknüpfte Reisevorbereitungen; Schnellaktionen über die vorhandenen Formulare. Nur echte Daten, keine
+Zierdiagramme; leerer Haushalt mit Einstiegen. Backend-Aggregation ohne N+1, Haushalt, Zeitzone, Archiv und Rechte
+beachtet; Frontend mit Laden, Fehler, Leer und Teilausfall, nie veraltete Daten als aktuell. Zwei Dokumente,
+Umsetzungsstand und Testmatrix.
+
+Annahmen ohne Rückfrage (begründet in [HOME_DASHBOARD.md](HOME_DASHBOARD.md)): Routinen der nächsten **14 Tage**,
+Wartungen in **30 Tagen** (überfällige eingeschlossen), Garantien in **60 Tagen** (wie die Warnschwelle im Inventar);
+Tagesfortschritt = erledigt heute / (erledigt heute + heute fällig + überfällig), ohne Aufgaben kein Balken; die Karte
+zeigt 4 Listen, der Schnelldialog bietet alle; „Vorrat erfassen“ wechselt in den Tab Vorräte (dort das bestehende
+Formular); „Auf die Liste“ ohne vorhandene Liste nimmt die Standardliste, die wie beim Artikel-Eintragen als
+„Wocheneinkauf“ entsteht (kleine Erweiterung von `POST vorraete/einkaufsvorschlaege/`); neue Konten sehen statt des
+Willkommensblocks die bestehende Startanleitung. Keine Migration.
+
+## Stand Phase 09 (13.12.2026)
+
+Siehe [HOME_DASHBOARD.md](HOME_DASHBOARD.md) § 7 (Umsetzungsstand) und § 8 (Testmatrix).

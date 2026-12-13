@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 // nachgebildeter API. Alte V1-Links (heute, zuhause) leiten weiter – geprüft unten.
 
 const VIEWS = [
-  { query: '', component: 'app-uebersicht-tab', ready: 'Heute fällig' },
+  { query: '', component: 'app-uebersicht-tab', ready: 'Dein Zuhause heute' },
   { query: 'tab=aufgaben&ansicht=wiederkehrend', component: 'app-routinen-tab', ready: 'Tägliche Routinen' },
   { query: 'tab=einkaufen', component: 'app-einkauf-tab', ready: 'Wocheneinkauf' },
   { query: 'tab=vorraete', component: 'app-vorraete-tab', ready: 'Im Blick behalten' },
@@ -37,8 +37,8 @@ test('exactly five subpages; old links land on the new ones', async ({ page }) =
     await expect(tablist.getByRole('tab', { name, exact: true })).toBeVisible();
   }
   for (const [old, tab, check, url] of [
-    ['tab=heute', 'uebersicht', 'Heute fällig', null],
-    ['tab=uebersicht', 'uebersicht', 'Heute fällig', /haushalt/],
+    ['tab=heute', 'uebersicht', 'Dein Zuhause heute', null],
+    ['tab=uebersicht', 'uebersicht', 'Dein Zuhause heute', /haushalt/],
     ['tab=routinen', 'aufgaben', 'Tägliche Routinen', /tab=aufgaben/],
     ['tab=einkauf', 'einkaufen', 'Wocheneinkauf', /tab=einkaufen/],
     ['tab=ordner', 'uebersicht', 'Meine Verträge', /bereich=vertraege/],
@@ -59,7 +59,7 @@ test('exactly five subpages; old links land on the new ones', async ({ page }) =
 test('Übersicht › Verträge: card opens the contracts, back returns, no switch Geräte | Verträge', async ({ page }) => {
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
   await page.goto('/demo/haushalt');
-  await page.locator('.today__contracts').getByRole('button', { name: 'Verträge öffnen' }).click();
+  await page.getByRole('region', { name: 'Verträge' }).getByRole('button', { name: 'Verträge öffnen' }).click();
   await expect(page).toHaveURL(/bereich=vertraege/);
   await expect(page.locator('#hh-tab-uebersicht')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.page-head__action')).toHaveText('Vertrag hinzufügen');
@@ -101,19 +101,22 @@ test('subpages work with the keyboard: arrows move, focus follows, URL keeps the
   await expect(page.locator('#hh-tab-inventar')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('Übersicht: due tasks, upcoming deadlines (30 days) and the shopping summary', async ({ page }) => {
+test('Übersicht (Home Phase 09): due tasks, maintenance and warranty deadlines, shopping lists lead to their records', async ({ page }) => {
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
   await page.goto('/demo/haushalt');
   await expect(page.locator('.page-head__action')).toHaveCount(0);
   await expect(page.locator('app-uebersicht-tab .task')).toHaveCount(3);
-  await expect(page.locator('.soon__text b').first()).toHaveText('Geschirrspüler');
-  await page.locator('.soon', { hasText: 'Strom' }).click();
-  await expect(page.locator('#hh-tab-uebersicht')).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/bereich=vertraege/);
+  const inventory = page.getByRole('region', { name: /^Inventar & Wartung/ });
+  await expect(inventory.locator('.dash-row__text b').first()).toHaveText('Sieb und Filter reinigen');
+  await inventory.getByRole('button', { name: /Kaffeemaschine/ }).click();
+  await expect(page.locator('#hh-tab-inventar')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('dialog', { name: 'Kaffeemaschine' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await page.locator('#hh-tab-uebersicht').click();
-  await page.getByRole('button', { name: 'Einkauf öffnen' }).click();
+  await page.getByRole('region', { name: /^Einkaufslisten/ }).getByRole('button', { name: /^Drogerie/ }).click();
   await expect(page.locator('#hh-tab-einkaufen')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('region', { name: 'Drogerie' })).toBeVisible();
 });
 
 test('recurring tasks: pausing via the row menu and filtering paused ones', async ({ page }) => {
@@ -222,6 +225,20 @@ async function signedInEmptyHousehold(page: Page) {
           contracts: 0, contracts_monthly: '0.00', contract_list: [],
         },
       });
+    // Home Phase 09: die Übersicht liest ihr Dashboard
+    if (path.endsWith('/haushalt/dashboard/'))
+      return r.fulfill({
+        json: {
+          today: '2026-12-13', generated_at: '2026-12-13T09:00:00Z', has_household: true, is_child: false,
+          tasks: { status: 'ok', due: [], due_today: 0, overdue: 0, done_today: 0, progress: { done: 0, total: 0 }, minutes: 0, members: [] },
+          rooms: { status: 'ok', rooms: [] },
+          routines: { status: 'ok', upcoming: [], total: 0, days: 14 },
+          shopping: { status: 'ok', lists: [], list_count: 0, open_items: 0, last_used_id: null, last_used_preview: [], default_list_id: null },
+          pantry: { status: 'ok', counts: { verbrauch_ueberschritten: 0, mhd_ueberschritten: 0, leer: 0, bald: 0, niedrig: 0 }, items: [], flagged: 0, products: 0, warn_days: 3, can_manage: true },
+          inventory: { status: 'ok', maintenance: [], overdue: 0, upcoming: 0, coverages: [], coverage_count: 0, items: 0, maintenance_days: 30, coverage_days: 60 },
+          contracts: { status: 'ok', running: 0, expiring: 0 },
+        },
+      });
     return r.fulfill({ json: [] });
   });
 }
@@ -231,7 +248,7 @@ test('an empty household shows “Dein Zuhause im Blick” with ways to start', 
   await page.goto('/haushalt');
   await expect(page.getByRole('heading', { name: 'Dein Zuhause im Blick' })).toBeVisible();
   await expect(page.locator('.welcome__actions button')).toHaveText([
-    'Aufgabe hinzufügen', 'Einkauf planen', 'Gerät hinzufügen', 'Vertrag hinzufügen',
+    'Aufgabe hinzufügen', 'Einkaufsartikel hinzufügen', 'Vorrat erfassen', 'Gegenstand hinzufügen', 'Vertrag hinzufügen',
   ]);
   expect((await new AxeBuilder({ page }).include('app-uebersicht-tab').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Vertrag hinzufügen' }).click();
@@ -247,7 +264,7 @@ for (const width of [390, 1440]) {
     await page.route('http://localhost:8000/api/**', (route) => route.abort());
     await page.goto('/demo/haushalt');
     const hero = page.locator('.hero');
-    await expect(hero.getByRole('heading', { level: 2 })).toHaveText(/^\s*\d+ Aufgaben? heute/);
+    await expect(hero.getByRole('heading', { level: 2 })).toHaveText(/^\s*\d+ Aufgaben? offen/);
     // Verteilung nur bei mehreren Personen — die Demo hat zwei
     await expect(hero.locator('.hero__fair')).toContainText('Diesen Monat erledigt');
     const rooms = page.locator('.rooms .room');
@@ -259,12 +276,13 @@ for (const width of [390, 1440]) {
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
     expect((await new AxeBuilder({ page }).include('app-uebersicht-tab').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
 
-    // Abhaken: Haken und Durchstreichen, danach zählt die Kopfkarte „heute erledigt“
+    // Abhaken: Haken und Durchstreichen, danach zählt der Tagesfortschritt eins weiter (Home Phase 09)
+    const before = Number((await page.locator('#progress-h').innerText()).split(' ')[0]);
     const first = page.locator('app-uebersicht-tab .task').first();
     const title = (await first.locator('.task__name').innerText()).trim();
     await first.locator('.box').click();
     await expect(first).toHaveClass(/is-done/);
-    await expect(hero.locator('.hero__chip', { hasText: 'heute erledigt' })).toBeVisible();
+    await expect(page.locator('#progress-h')).toHaveText(new RegExp(`^${before + 1} von \\d+ erledigt$`));
     await expect(page.locator('app-uebersicht-tab .task__name', { hasText: title })).toHaveCount(0);
 
     // Raum antippen → Aufgaben nur dieses Raums, „Alle Räume zeigen“ hebt den Filter auf

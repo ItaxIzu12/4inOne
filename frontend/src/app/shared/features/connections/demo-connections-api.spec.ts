@@ -16,11 +16,11 @@ function setup(): DemoConnectionsApi {
 }
 
 describe('DemoConnectionsApi (Verknüpfungen in der Demo, Bestand aus den Demo-Bereichen)', () => {
-  it('alle zweiundzwanzig Arten-Paare wie das Backend (Phase 07: + Notiz mit sechs Arten) – auch Projekt ↔ Reise/Sparziel, Gerät ↔ (Haushalts-)Aufgabe, Reise ↔ Vertrag und Transaktionen', async () => {
+  it('alle dreiundzwanzig Arten-Paare wie das Backend (Phase 07: + Notiz mit sechs Arten, Home Phase 08: + Gerät ↔ Termin) – auch Projekt ↔ Reise/Sparziel, Gerät ↔ (Haushalts-)Aufgabe, Reise ↔ Vertrag und Transaktionen', async () => {
     const api = setup();
-    expect(DEMO_PAIRS).toHaveLength(22);
+    expect(DEMO_PAIRS).toHaveLength(23);
     expect((await firstValueFrom(api.options('TRIP'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'CONTRACT', 'HOUSEHOLD_TASK', 'NOTE', 'PROJECT', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
-    expect((await firstValueFrom(api.options('DEVICE'))).map((o) => o.type).sort()).toEqual(['HOUSEHOLD_TASK', 'NOTE', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
+    expect((await firstValueFrom(api.options('DEVICE'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'HOUSEHOLD_TASK', 'NOTE', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
     expect((await firstValueFrom(api.options('TRANSACTION'))).map((o) => o.type).sort()).toEqual(['DEVICE', 'TRIP']);
     expect((await firstValueFrom(api.options('CONTRACT'))).map((o) => o.type).sort()).toEqual(['NOTE', 'TASK', 'TRIP']);
     expect((await firstValueFrom(api.options('NOTE'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'CONTRACT', 'DEVICE', 'PROJECT', 'TASK', 'TRIP']);

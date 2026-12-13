@@ -16,6 +16,7 @@ import { InventarTab } from './inventory/inventory-tab';
 import { OrdnerTab } from './home/home-tab';
 import type { ZuhauseSection } from './shared/home-logic';
 import { HaushaltCreate, HaushaltTabKey, UebersichtTab } from './today/today-tab';
+import type { Id } from './data/household-api.service';
 
 type HaushaltTab = HaushaltTabKey;
 // Home Phase 03 (docs/home/HOME_NAVIGATION_STRUCTURE.md): genau diese fünf Unterseiten.
@@ -117,10 +118,11 @@ export class Haushalt {
 
   protected selectTab(tab: HaushaltTab): void {
     this.newTaskRequest.set(0);
+    this.shopStart.set(null); // „Einkaufsmodus starten“ gilt nur für den einen Weg aus der Übersicht
     if (tab !== 'aufgaben') this.aufgabenRoom.set(''); // Raumfilter gilt nur für den Weg aus der Übersicht
     this.contractsOpen.set(false); // auch erneutes Wählen von „Übersicht“ führt aus den Verträgen zurück
     this.activeTab.set(tab);
-    this.syncUrl();
+    this.syncUrl(true);
   }
 
   /** Aus der Übersicht: Geräte (Inventar) oder Verträge öffnen. */
@@ -138,9 +140,36 @@ export class Haushalt {
     this.selectTab('aufgaben');
   }
 
-  /** Leerer Zustand in der Übersicht: direkt das passende Formular öffnen. */
+  /** Home Phase 09: Liste aus der Übersicht öffnen, auf Wunsch gleich im Einkaufsmodus. */
+  protected readonly shopStart = signal<{ listId: Id; shopping: boolean } | null>(null);
+  protected openShopping(start: { listId: Id; shopping: boolean }): void {
+    this.selectTab('einkaufen');
+    this.shopStart.set(start);
+  }
+
+  /** Home Phase 09: Gegenstand aus der Übersicht – Inventar mit geöffnetem Detail (?gegenstand=, wie aus Push). */
+  protected openItem(entryId: Id): void {
+    this.newTaskRequest.set(0);
+    this.shopStart.set(null);
+    this.aufgabenRoom.set('');
+    this.contractsOpen.set(false);
+    this.activeTab.set('inventar');
+    // Eine Navigation statt syncUrl() + zweiter: zwei gleichzeitige würden sich gegenseitig den Reiter überschreiben
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: 'inventar', bereich: null, vertrag: null, ansicht: null, gegenstand: entryId },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  /** Leerer Zustand und Schnellaktionen in der Übersicht: direkt das passende Formular öffnen. */
   protected createFromToday(what: HaushaltCreate): void {
     if (what === 'einkauf') return this.selectTab('einkaufen');
+    if (what === 'vorrat') {
+      this.selectTab('vorraete');
+      this.newTaskRequest.set(++this.requestSeq);
+      return;
+    }
     if (what === 'aufgabe') {
       this.aufgabenView.set(DEFAULT_AUFGABEN_VIEW);
       this.selectTab('aufgaben');
@@ -169,7 +198,8 @@ export class Haushalt {
   }
 
   /** Unterseite, Verträge und Ansicht in der URL, damit Zurück-Navigation und geteilte Links passen. */
-  private syncUrl(): void {
+  /** `leaveItem`: ein Reiterwechsel schließt ein aus der Übersicht geöffnetes Gegenstand-Detail (?gegenstand=). */
+  private syncUrl(leaveItem = false): void {
     const tab = this.activeTab();
     const contracts = tab === 'uebersicht' && this.contractsOpen();
     void this.router.navigate([], {
@@ -179,6 +209,7 @@ export class Haushalt {
         bereich: contracts ? 'vertraege' : null,
         ...(contracts ? {} : { vertrag: null }),
         ansicht: tab === 'aufgaben' && this.aufgabenView() !== DEFAULT_AUFGABEN_VIEW ? this.aufgabenView() : null,
+        ...(leaveItem ? { gegenstand: null } : {}),
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,

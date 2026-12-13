@@ -395,3 +395,13 @@ spiegelt das (`connection-relevance.ts`, `test_demo_mirror.py`). Projekte stehen
 Kalender sind wie V2 berechnet, nicht gespeichert, liegen aber in Organisation (`GET organisation/deadlines/`), nicht in
 `auto_links.py`: sie haben keine fremde Quelle und nichts zum Pausieren. Doku: `docs/planner/09-time-coordination.md`.
 
+## Lumiknot Home – Home Phase 08 (13.12.2026)
+
+Ein neues Paar: **Gerät ↔ Termin** (`DEVICE` → `CALENDAR_EVENT`, `SCHEDULED_AS` „Eingeplant als“), automatisch angelegt,
+wenn eine Wartung als echter Termin im eigenen Planner steht (Demo-Spiegel `DEMO_PAIRS`). Dazu sechs freiwillige
+Verbindungen aus dem Haushalt – Einkauf → Finanzen, Einkauf → Vorräte, knapp → Einkaufsliste, Anschaffung → Finanzen
+(`AssetPurchaseBooking` nach dem Muster von `TripExpenseBooking`, automatische `FUNDED_BY`-Verbindung), Wartung →
+Planner (`MaintenanceEventLink` mit Status), Reise → Haushaltsvorbereitung (`TripHomeTask`, `AFFECTS`) – mit Verlauf
+ohne Inhalte (`HomeLinkEvent`). Keine Ereignis-Infrastruktur; Nachziehen über `signals.py`. Doku:
+`docs/home/HOME_CONNECTION_ENGINE.md` (+ Ereigniskatalog, Lebenszyklus, Integrationstests).
+

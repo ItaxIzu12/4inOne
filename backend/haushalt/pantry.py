@@ -236,7 +236,13 @@ def _run(household: Household, request_id, work) -> Result:
         return Result(existing, False)
     try:
         with transaction.atomic():
-            return Result(work(), True)
+            operation = work()
+            # Home Phase 08: interne Verbindung „Niedriger Vorrat → Einkaufsliste“ (freiwillige Automatik); direkt im
+            # Dienst statt über Ereignisse, ein Fehler dort bucht den Vorgang nie zurück (pantry_shopping.py).
+            from haushalt import pantry_shopping
+
+            pantry_shopping.after_stock_change(operation.product, operation.created_by, operation)
+            return Result(operation, True)
     except IntegrityError:
         existing = _replayed(household, request_id)
         if existing:

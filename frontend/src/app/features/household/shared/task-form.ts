@@ -1,5 +1,5 @@
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { HouseholdPeople } from '../shared/household-people.service';
+import { HouseholdPeople } from './household-people.service';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { ConnectionsSection } from '../../../shared/features/connections/connections-section';
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
@@ -10,10 +10,10 @@ import { ModalForm } from '../../../shared/ui/form/modal-form';
 import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
 import { Effort, Id, MemberLoadDto, Recurrence, TaskDto, TaskInput, TaskPriority } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
-import { todayIso } from '../shared/household-logic';
-import { PRIORITIES } from '../shared/tasks-logic';
-import { CategorySelect, RoomSelect } from '../shared/masterdata-pickers';
-import { REMINDER_OPTIONS, WEEKDAYS, WeekdayCode, buildWeeklyRule, calendarDates, parseWeeklyRule } from '../shared/recurrence-logic';
+import { todayIso } from './household-logic';
+import { PRIORITIES } from './tasks-logic';
+import { CategorySelect, RoomSelect } from './masterdata-pickers';
+import { REMINDER_OPTIONS, WEEKDAYS, WeekdayCode, buildWeeklyRule, calendarDates, parseWeeklyRule } from './recurrence-logic';
 import { HomeMasterDataStore } from '../data/masterdata.store';
 
 /** Wiederholung im Formular (Home Phase 04, docs/home/HOME_RECURRENCE_RULES.md):
@@ -53,7 +53,7 @@ export interface TaskFormChange {
   standalone: true,
   imports: [AppIcon, ConnectionsSection, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, RoomSelect, CategorySelect, ScopeNote],
   templateUrl: './task-form.html',
-  styleUrls: ['../shared/household-common.scss', './task-form.scss'],
+  styleUrls: ['./household-common.scss', './task-form.scss'],
 })
 export class TaskForm {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);

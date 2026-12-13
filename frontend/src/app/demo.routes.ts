@@ -1,6 +1,9 @@
 import { AutoLinksApi } from './shared/features/connections/auto-links-api.service';
 import { TRAVEL_ROUTE_OPTIONS } from './features/travel/shared/travel-route-options';
 import { DemoAutoLinksApi } from './shared/features/connections/demo-auto-links-api';
+import { DemoHomeLinksApi } from './shared/features/connections/demo-home-links-api';
+import { HomeLinksApi } from './shared/features/connections/home-links-api.service';
+import { DemoHomeDashboardApi, HomeDashboardApi } from './features/household/data/dashboard-api.service';
 import { PlacesService } from './core/places/places.service';
 import { DemoPlacesService } from './core/places/demo-places.service';
 import { Provider } from '@angular/core';
@@ -54,6 +57,8 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: ConnectionsApi, useClass: DemoConnectionsApi },
   // Connection Engine V2 in der Demo: abgeleitete Verbindungen aus den Demo-Daten (nur im Browser)
   { provide: AutoLinksApi, useClass: DemoAutoLinksApi },
+  { provide: HomeLinksApi, useClass: DemoHomeLinksApi },
+  { provide: HomeDashboardApi, useClass: DemoHomeDashboardApi },
 ];
 
 /**

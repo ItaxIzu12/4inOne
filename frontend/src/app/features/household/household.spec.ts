@@ -16,6 +16,7 @@ import { DemoInventoryApi } from './data/demo-inventory';
 import { DemoPantryApi } from './data/demo-pantry';
 import { InventoryApi } from './data/inventory-api.service';
 import { PantryApi } from './data/pantry-api.service';
+import { DemoHomeDashboardApi, HomeDashboardApi } from './data/dashboard-api.service';
 import { daysUntil, todayIso } from './shared/household-logic';
 
 describe('Haushalt (Demo)', () => {
@@ -31,6 +32,7 @@ describe('Haushalt (Demo)', () => {
         { provide: HomeMasterDataApi, useClass: DemoHomeMasterDataApi },
         { provide: PantryApi, useClass: DemoPantryApi },
         { provide: InventoryApi, useClass: DemoInventoryApi },
+        { provide: HomeDashboardApi, useClass: DemoHomeDashboardApi },
       ],
     }).compileComponents();
   });
@@ -59,13 +61,15 @@ describe('Haushalt (Demo)', () => {
     // Heute fällig: erst überfällig, dann heute fällig
     const chips = Array.from(compiled.querySelectorAll('app-uebersicht-tab .task .tag:not(.tag--prio)')).map(text);
     expect(chips).toEqual(['seit gestern überfällig', 'Heute', 'Heute']);
-    expect(text(compiled.querySelector('#due-heading'))).toBe('Heute fällig 3');
-    // Demnächst: Fristen der nächsten 30 Tage, früheste zuerst
-    const soon = Array.from(compiled.querySelectorAll('app-uebersicht-tab .soon__text b')).map(text);
-    expect(soon.slice(0, 3)).toEqual(['Geschirrspüler', 'Strom', 'Heizung']);
-    // Einkauf: Anzahl, einige Artikel, „Einkauf öffnen“
-    expect(compiled.querySelectorAll('app-uebersicht-tab .shop__preview li:not(.shop__more)').length).toBe(4);
-    expect(text(compiled.querySelector('app-uebersicht-tab .shop__open'))).toBe('Einkauf öffnen');
+    expect(text(compiled.querySelector('#due-heading'))).toBe('Heute 3');
+    // Home Phase 09: Inventar & Wartung – anstehende Wartungen zuerst, dann endende Garantien
+    const inventory = Array.from(compiled.querySelectorAll('[aria-labelledby="inv-heading"] .dash-row__text b')).map(text);
+    expect(inventory).toEqual(['Sieb und Filter reinigen', 'Heizungswartung', 'Kaffeemaschine']);
+    // Einkaufslisten: zuletzt verwendete Liste mit Vorschau und „Einkaufsmodus starten“
+    expect(text(compiled.querySelector('app-uebersicht-tab .dash-preview'))).toContain('Brötchen');
+    expect(text(compiled.querySelector('app-uebersicht-tab .dash__action'))).toContain('Einkaufsmodus starten');
+    // Schnellaktionen
+    expect(Array.from(compiled.querySelectorAll('app-uebersicht-tab nav.quick button')).map(text)).toEqual(['Aufgabe', 'Einkaufsartikel', 'Vorrat erfassen', 'Gegenstand']);
   });
 
   it('old links land on the new tabs', async () => {
@@ -230,8 +234,10 @@ describe('Haushalt (Demo)', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
     let compiled = fixture.nativeElement as HTMLElement;
-    // „Heute“ zeigt nur Fälliges: „Müll rausbringen“ (morgen) hat dort kein Kästchen.
-    expect(compiled.querySelector('app-uebersicht-tab button[aria-label*="Müll rausbringen"]')).toBeNull();
+    // „Heute“ zeigt nur Fälliges: „Müll rausbringen“ (morgen) hat dort kein Kästchen – aber unter
+    // „Anstehende Routinen“ lässt es sich schon jetzt erledigen (Home Phase 09).
+    expect(compiled.querySelector('[aria-labelledby="due-heading"] button[aria-label*="Müll rausbringen"]')).toBeNull();
+    expect(compiled.querySelector('[aria-labelledby="routines-heading"] button[aria-label="Müll rausbringen schon jetzt erledigen"]')).not.toBeNull();
 
     openTab(fixture, 'aufgaben');
     compiled = fixture.nativeElement as HTMLElement;
@@ -388,7 +394,7 @@ describe('Haushalt (Demo)', () => {
     expect(compiled.querySelector('app-ordner-tab')).toBeNull();
 
     openTab(fixture, 'uebersicht');
-    (compiled.querySelector<HTMLButtonElement>('.today__contracts .shop__open')!).click();
+    (compiled.querySelector<HTMLButtonElement>('[aria-labelledby="contracts-heading"] .shop__open')!).click();
     fixture.detectChanges();
     expect(compiled.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
     expect(text(compiled.querySelector('.page-head__action'))).toBe('Vertrag hinzufügen');

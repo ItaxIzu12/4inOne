@@ -39,10 +39,11 @@
                       </li>
                     }
                   </ul>
-                  <p class="muted small trip__by">
-                    @if (trip.completed_by_name) {Eingekauft von {{ trip.completed_by_name }}}
-                    @if (trip.transaction_id) { · als Ausgabe in deinen Finanzen gebucht}
-                  </p>
+                  @if (trip.completed_by_name) {
+                    <p class="muted small trip__by">Eingekauft von {{ trip.completed_by_name }}</p>
+                  }
+                  <app-purchase-pantry [tripId]="trip.id" />
+                  <app-home-finance-link kind="purchase" [sourceId]="trip.id" />
                 </div>
               }
             </li>

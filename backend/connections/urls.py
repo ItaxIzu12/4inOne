@@ -2,6 +2,14 @@ from django.urls import path
 
 import core.converters  # noqa: F401 – registriert <id:…>
 
+from connections.home_views import (
+    AssetFinanceView,
+    AssetMaintenancePlannerView,
+    MaintenancePlannerView,
+    ShoppingTripFinanceView,
+    TripHomeView,
+    HomePreparationsView,
+)
 from connections.views import (
     AutoCalendarView,
     AutoHouseholdAbsencesView,
@@ -42,6 +50,13 @@ urlpatterns = [
     path('reisen/<id:trip_id>/sparziel/', TripSavingsView.as_view(), name='trip-savings'),
     path('reisen/<id:trip_id>/finanzen/', TripFinanceStatesView.as_view(), name='trip-finance-states'),
     path('reisen/ausgaben/<id:expense_id>/finanzen/', TripExpenseFinanceView.as_view(), name='trip-expense-finance'),
+    # Home Phase 08: Lumiknot Home in der Connection Engine (docs/home/HOME_CONNECTION_ENGINE.md)
+    path('home/einkaeufe/<id:shopping_trip_id>/finanzen/', ShoppingTripFinanceView.as_view(), name='home-shopping-finance'),
+    path('home/inventar/<id:entry_id>/finanzen/', AssetFinanceView.as_view(), name='home-asset-finance'),
+    path('home/inventar/<id:entry_id>/planner/', AssetMaintenancePlannerView.as_view(), name='home-asset-planner'),
+    path('home/wartungen/<id:plan_id>/planner/', MaintenancePlannerView.as_view(), name='home-maintenance-planner'),
+    path('home/reisen/<id:trip_id>/vorbereitung/', TripHomeView.as_view(), name='home-trip-preparation'),
+    path('home/vorbereitung/', HomePreparationsView.as_view(), name='home-preparations'),
     # Connection Engine V2: abgeleitete Verbindungen (connections/auto_links.py)
     path('auto/', AutoLinkListCreateView.as_view(), name='auto-links'),
     path('auto/calendar/', AutoCalendarView.as_view(), name='auto-links-calendar'),

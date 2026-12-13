@@ -8,7 +8,7 @@ import { Id } from '../data/household-api.service';
 import { PantryApi } from '../data/pantry-api.service';
 import { PantryBatchDto, PantryProductDto, StockOperationDto, TakeKind } from '../data/pantry.models';
 import { DISCLAIMER, EXPIRY_ADVICE, expiryText } from '../shared/pantry-rules';
-import { StockMode } from './pantry-stock-dialog';
+import { StockMode } from '../shared/pantry-stock-dialog';
 
 export interface StockRequest {
   product: PantryProductDto;

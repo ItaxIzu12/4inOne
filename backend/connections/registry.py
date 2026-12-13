@@ -260,6 +260,8 @@ ALLOWED_PAIRS: dict[tuple[str, str], tuple[str, ...]] = {
     # Finance V1 (29.11.2026): Reisekosten und Erstattungen einer Reise, Kauf einer Anschaffung (Gerät).
     (ObjectType.TRIP, ObjectType.TRANSACTION): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
     (ObjectType.DEVICE, ObjectType.TRANSACTION): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
+    # Home Phase 08 (13.12.2026): Wartung → Planner legt einen echten Termin an und verbindet ihn mit dem Gegenstand.
+    (ObjectType.DEVICE, ObjectType.CALENDAR_EVENT): (RelationType.SCHEDULED_AS, RelationType.RELATED_TO),
     # Planner Phase 02 (08.12.2026): Ein Projekt/Ziel verweist auf seine Reise oder sein Sparziel – Eigentum bleibt dort.
     (ObjectType.PROJECT, ObjectType.TRIP): (RelationType.RELATED_TO,),
     (ObjectType.PROJECT, ObjectType.SAVINGS_GOAL): (RelationType.FUNDED_BY, RelationType.RELATED_TO),

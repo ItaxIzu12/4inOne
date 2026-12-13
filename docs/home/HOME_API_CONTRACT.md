@@ -126,3 +126,22 @@ blendet Archiviertes aus, `?archiviert=1` zeigt nur Archiviertes. Anhänge haben
 `inventar/wartungsnachweise/` (`?gegenstand=`; DELETE = Rücknahme). Fremde Gegenstand-IDs 404, Kind-Konten 403.
 Details: [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) § 4, [HOME_MAINTENANCE_MANAGEMENT.md](HOME_MAINTENANCE_MANAGEMENT.md),
 [HOME_DOCUMENT_SECURITY.md](HOME_DOCUMENT_SECURITY.md).
+
+## Home Phase 08 – Verbindungen (13.12.2026)
+
+Haushalt: `einkauf/einkaeufe/{id}/vorraete/` (GET Stand je Artikel, POST Übernahme je Zeile mit Ergebnis
+`added/already/failed`), `einkauf/einkaeufe/{id}/vorraete/{item}/` (DELETE = Storno), `vorraete/einkaufsvorschlaege/`
+(GET Vorschläge/Listen/Automatik, POST eintragen mit Ergebnis `added/on_list/not_low/not_found/failed`),
+`vorraete/einkaufsautomatik/` (PUT, nur Erwachsene). Engine: `connections/home/einkaeufe/{id}/finanzen/`,
+`…/inventar/{id}/finanzen/` (409 `already_booked`, `transaction_taken`, `possible_duplicate` mit `candidates`),
+`…/inventar/{id}/planner/`, `…/wartungen/{id}/planner/` (POST, PATCH `align`, DELETE `?termin_loeschen=1`),
+`…/reisen/{id}/vorbereitung/` (GET, POST `templates`, DELETE `?vorlage=`). Fremde IDs 404. Vollständig:
+[HOME_CONNECTION_ENGINE.md](HOME_CONNECTION_ENGINE.md) § 5.
+
+## Home Phase 09 – Übersicht (13.12.2026)
+
+Haushalt: `dashboard/` (GET, alle Karten in einer Antwort; je Abschnitt `status: ok|error|hidden`, Kinder ohne
+Inventar/Verträge, ohne Haushalt `has_household: false`). `vorraete/einkaufsvorschlaege/` (POST) nimmt ohne `list` die
+Standardliste und legt „Wocheneinkauf“ an, wenn es keine gibt. Engine: `connections/home/vorbereitung/` (GET
+`{trips: [{trip_id, title, start_date, open, done, next_due, next_title}]}`, höchstens 3, nur sichtbare Reisen).
+Felder und Abfragen: [HOME_DASHBOARD_DATA_SOURCES.md](HOME_DASHBOARD_DATA_SOURCES.md).

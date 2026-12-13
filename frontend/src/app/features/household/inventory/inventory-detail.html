@@ -56,6 +56,7 @@
               <p class="muted">Noch keine Angaben. Trag Hersteller, Modell und Kaufdaten ein.</p>
             }
             @if (i.notes) {<p class="detail__desc inv__notes">{{ i.notes }}</p>}
+            <app-home-finance-link kind="asset" [sourceId]="i.id" />
             <app-connections objectType="DEVICE" [objectId]="i.id" />
           }
 
@@ -128,6 +129,8 @@
                 </ul>
               }
             }
+
+            <app-maintenance-planner [entryId]="i.id" [plans]="plans()" />
 
             <h3 class="detail__sub">Verlauf @if (records().length) {<span class="detail__count">{{ records().length }}</span>}</h3>
             @if (records().length) {

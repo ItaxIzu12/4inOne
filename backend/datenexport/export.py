@@ -31,7 +31,10 @@ from django.db.models import FileField, Q
 from django.utils import timezone
 from django_otp import devices_for_user
 
-from connections.models import AutoLink, AutoLinkEvent, Connection, SuggestionDismissal, TripExpenseBooking
+from connections.models import (
+    AssetPurchaseBooking, AutoLink, AutoLinkEvent, Connection, HomeLinkEvent, MaintenanceEventLink, SuggestionDismissal,
+    TripExpenseBooking, TripHomeTask,
+)
 from core.households import own_household
 from core.models import (
     BetaFeedback, Contact, ContactInvite, SocialAccount, Household, HouseholdMembership, Invitation, Notification, OnboardingProfile,
@@ -326,6 +329,11 @@ class _Export:
             'automatische_verbindungen_verlauf': self.rows(AutoLinkEvent._base_manager.filter(owner=user)),
             'reiseausgaben_in_finanzen': self.rows(TripExpenseBooking._base_manager.filter(owner=user)),
             'ausgeblendete_vorschlaege': self.rows(SuggestionDismissal._base_manager.filter(user=user)),
+            # Home Phase 08: Anschaffungen in Finanzen, Wartungstermine im Planner, Reisevorbereitung, Verlauf
+            'anschaffungen_in_finanzen': self.rows(AssetPurchaseBooking._base_manager.filter(owner=user)),
+            'wartungen_im_kalender': self.rows(MaintenanceEventLink._base_manager.filter(owner=user)),
+            'reisevorbereitung_zuhause': self.rows(TripHomeTask._base_manager.filter(created_by=user)),
+            'home_verbindungen_verlauf': self.rows(HomeLinkEvent._base_manager.filter(owner=user)),
         })
 
         return {

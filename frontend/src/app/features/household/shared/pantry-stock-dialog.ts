@@ -8,9 +8,9 @@ import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Id } from '../data/household-api.service';
 import { PantryApi } from '../data/pantry-api.service';
 import { EXPIRY_KINDS, ExpiryKind, PantryBatchDto, PantryProductDto, StockResult, TakeKind } from '../data/pantry.models';
-import { StorageLocationSelect } from '../shared/masterdata-pickers';
-import { compatibleUnits, expiryText, EXPIRY_ADVICE, newRequestId, toBase, unitFor } from '../shared/pantry-rules';
-import { ShoppingUnit } from '../shared/shopping-rules';
+import { StorageLocationSelect } from './masterdata-pickers';
+import { compatibleUnits, expiryText, EXPIRY_ADVICE, newRequestId, toBase, unitFor } from './pantry-rules';
+import { ShoppingUnit } from './shopping-rules';
 
 export type StockMode = 'add' | 'take' | 'correct' | 'move' | 'expiry';
 
@@ -43,7 +43,7 @@ export function pantryErrorText(error: unknown): string {
   imports: [AppDatePicker, AppIcon, AppSelect, Field, ModalForm, StorageLocationSelect],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pantry-stock-dialog.html',
-  styleUrls: ['../shared/household-common.scss', './pantry-stock-dialog.scss'],
+  styleUrls: ['./household-common.scss', './pantry-stock-dialog.scss'],
 })
 export class PantryStockDialog {
   private readonly api = inject(PantryApi);
