@@ -12,6 +12,8 @@ const USAGE_WORDS: Record<keyof MasterDataUsage, [string, string]> = {
   devices: ['Gerät', 'Geräte'],
   contracts: ['Vertrag', 'Verträge'],
   storage_locations: ['Lagerort', 'Lagerorte'],
+  products: ['Vorratsprodukt', 'Vorratsprodukte'],
+  batches: ['Vorratscharge', 'Vorratschargen'],
 };
 
 /** „2 Aufgaben · 1 Gerät“; leer, wenn nichts darauf verweist. */

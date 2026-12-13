@@ -1,0 +1,129 @@
+// Produktdetail (Home Phase 06): Kopf mit Gesamtmenge, Chargen als ruhige Liste, Verlauf als Zeitleiste.
+.detail {
+  gap: var(--space-4);
+}
+.detail__head {
+  display: grid;
+  gap: 4px;
+}
+.detail__head h2,
+.detail__head p {
+  margin: 0;
+}
+.detail__total {
+  font-size: 18px;
+}
+.detail__desc {
+  color: var(--text-primary);
+}
+.detail__actions,
+.detail__manage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.detail__actions app-icon,
+.detail__manage app-icon {
+  width: 18px;
+  height: 18px;
+}
+.detail__sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-label);
+}
+.detail__count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-pressed);
+  font-size: 12px;
+  text-align: center;
+}
+.detail__note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.advice {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+}
+.advice app-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+.advice--danger {
+  background: var(--danger-soft);
+}
+.advice--warn {
+  background: var(--warning-soft);
+}
+.batches,
+.ops {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.batch,
+.op {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.batch:first-child,
+.op:first-child {
+  border-top: 0;
+}
+.batch__main,
+.op__main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.batch__amount {
+  font-weight: 700;
+}
+.batch__meta,
+.op__meta {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.batch.is-warn .batch__expiry {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.batch.is-danger .batch__expiry {
+  color: var(--danger);
+  font-weight: 700;
+}
+.batch__next {
+  color: var(--household-accent);
+  font-weight: 600;
+}
+.batch__note,
+.op__note {
+  font-size: var(--fs-meta);
+  font-style: italic;
+}
+.op.is-reversed .op__title {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+.op__undo {
+  flex: 0 0 auto;
+  min-height: var(--control-height);
+}

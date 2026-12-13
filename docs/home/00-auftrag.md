@@ -14,6 +14,7 @@
 | 03 | „Lumiknot Home – Design System & Navigation Foundation“ | [HOME_DESIGN_SYSTEM.md](HOME_DESIGN_SYSTEM.md), [HOME_NAVIGATION_STRUCTURE.md](HOME_NAVIGATION_STRUCTURE.md), [HOME_COMPONENT_INVENTORY.md](HOME_COMPONENT_INVENTORY.md) |
 | 04 | „Lumiknot Home – Household Tasks & Routine Management“ | [HOME_TASKS_AND_ROUTINES.md](HOME_TASKS_AND_ROUTINES.md) (Stand, Testmatrix), [HOME_RECURRENCE_RULES.md](HOME_RECURRENCE_RULES.md), [HOME_REMINDER_BEHAVIOR.md](HOME_REMINDER_BEHAVIOR.md) |
 | 05 | „Lumiknot Home – Shopping List & Shopping Experience“ | [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md) (Stand, Testmatrix), [HOME_SHOPPING_WORKFLOW.md](HOME_SHOPPING_WORKFLOW.md), [HOME_SHOPPING_OFFLINE_BEHAVIOR.md](HOME_SHOPPING_OFFLINE_BEHAVIOR.md) |
+| 06 | „Lumiknot Home – Pantry & Stock Management“ | [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) (Stand, Testmatrix), [HOME_STOCK_MOVEMENT_RULES.md](HOME_STOCK_MOVEMENT_RULES.md), [HOME_EXPIRATION_RULES.md](HOME_EXPIRATION_RULES.md), [HOME_UNIT_HANDLING.md](HOME_UNIT_HANDLING.md) |
 
 Haushalt V1 ist eingefroren (`docs/HAUSHALT_V1.md`); Phase 02 ist der Beginn von **Haushalt V2**.
 
@@ -141,3 +142,32 @@ Einträge.
 ## Stand Phase 05 (12.12.2026)
 
 Siehe [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md) § 6 (Umsetzungsstand) und § 7 (Testmatrix).
+
+## Auftrag Phase 06 (Kurzfassung)
+
+Vollständige Verwaltung von Lebensmitteln und Haushaltsverbrauchsprodukten: Produktstammdaten getrennt vom Bestand
+(Name, Kategorie, Standardeinheit, Beschreibung, Mindestbestand, bevorzugter Lagerort, Archiv); Lagerorte
+Kühlschrank, Gefrierfach, Vorratsschrank, Badezimmer und eigene; mehrere Chargen je Produkt mit Menge, Lagerort und
+Ablaufdatum, Gesamtmenge daraus; Umrechnung nur innerhalb einer Größe; Bewegungen Zugang, Verbrauch, Entsorgung,
+Bestandskorrektur, Umlagerung mit Zeit, Menge, Art und Ursprung; nie negativ, kein stiller Verlust bei gleichzeitigen
+Änderungen, abgeschlossene Bewegungen nachvollziehbar; MHD, Verbrauchsdatum, unbekannt; Hinweise bald ablaufend,
+abgelaufen, niedrig, leer ohne Sicherheitsgarantie; Vorschlag früheste Haltbarkeit, nachvollziehbare Handauswahl.
+Frontend mit Übersicht, Suche, Filtern, Chargendetails, Schnellverbrauch, Hinzufügen, Korrigieren, Umlagern, Warnungen,
+Historie; Einkaufsintegration vorbereiten; Tests inklusive Gleichzeitigkeit, doppelter Anfragen und Isolation.
+
+## Entscheidungen des Nutzers zu Phase 06 (12.12.2026)
+
+| Frage | Entscheidung |
+|---|---|
+| Hinweise | Nur in der App: keine Push-Mitteilung, kein täglicher Job |
+| Kind-Konten | Verbrauchen und Zugang erfassen, eigene davon zurücknehmen; Produkte, Korrektur, Entsorgung, Umlagerung nur Erwachsene |
+
+Annahmen ohne Rückfrage (begründet in den vier Dokumenten): Mengen in Basiseinheiten (Stück, g, ml) mit sechs
+Nachkommastellen; Gesamtmenge nie gespeichert, sondern Summe der Chargen; Rücknahme als Gegenvorgang statt Löschen;
+Korrektur nur auf dem gelesenen Stand (409 sonst); Warnfenster 3 Tage als Haushaltseinstellung; gleiche Chargen
+(Ort, Haltbarkeit, ohne Notiz) werden beim Zugang zusammengeführt; Startwerte einmal je Haushalt, gelöschte kommen
+nicht wieder; „Auf die Einkaufsliste“ als einziger Einkaufsweg, die Übernahme gekaufter Artikel kommt mit Prompt 08.
+
+## Stand Phase 06 (12.12.2026)
+
+Siehe [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) § 7 (Umsetzungsstand und Testmatrix).

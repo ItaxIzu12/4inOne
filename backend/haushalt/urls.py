@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from haushalt.pantry_api import PantryBatchViewSet, PantryOverviewView, PantryProductViewSet, StockOperationViewSet
 from haushalt.stammdaten_api import HomeCategoryViewSet, HomeRoomViewSet, HomeStorageLocationViewSet, HomeUnitViewSet, SettingsView
 
 from haushalt.views import (
@@ -29,10 +30,15 @@ router.register('stammdaten/raeume', HomeRoomViewSet, basename='home-room')
 router.register('stammdaten/lagerorte', HomeStorageLocationViewSet, basename='home-storage')
 router.register('stammdaten/kategorien', HomeCategoryViewSet, basename='home-category')
 router.register('stammdaten/einheiten', HomeUnitViewSet, basename='home-unit')
+# Home Phase 06 – Vorräte (docs/home/HOME_PANTRY_MANAGEMENT.md)
+router.register('vorraete/produkte', PantryProductViewSet, basename='pantry-product')
+router.register('vorraete/chargen', PantryBatchViewSet, basename='pantry-batch')
+router.register('vorraete/vorgaenge', StockOperationViewSet, basename='stock-operation')
 
 urlpatterns = [
     path('uebersicht/', HaushaltOverviewView.as_view(), name='haushalt-uebersicht'),
     path('einkauf/', ShoppingOverviewView.as_view(), name='haushalt-einkauf'),
+    path('vorraete/', PantryOverviewView.as_view(), name='haushalt-vorraete'),
     # Vor den Router-URLs, sonst hält der Router "verteilung" für eine ID.
     path('aufgaben/verteilung/', TaskLoadView.as_view(), name='haushalt-aufgaben-verteilung'),
     path('aufgaben/woche/', TaskWeekView.as_view(), name='haushalt-aufgaben-woche'),

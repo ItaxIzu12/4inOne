@@ -27,7 +27,8 @@ def test_rooms_are_seeded_once_with_the_former_fixed_rooms(anna, household, clie
     client = client_for(anna)
     rooms = client.get(ROOMS).data
     assert [r['name'] for r in rooms] == [name for _, name, _ in stammdaten.SEED_ROOMS]
-    assert rooms[0]['legacy_key'] == 'kueche' and rooms[0]['usage'] == {'tasks': 0, 'devices': 0, 'storage_locations': 0}
+    # Home Phase 06: Kühlschrank, Gefrierfach und Vorratsschrank liegen von Anfang an in der Küche
+    assert rooms[0]['legacy_key'] == 'kueche' and rooms[0]['usage'] == {'tasks': 0, 'devices': 0, 'storage_locations': 3}
     # Ein gelöschter Standardraum kommt nicht wieder
     flur = next(r for r in rooms if r['legacy_key'] == 'flur')
     assert client.delete(f'{ROOMS}{flur["id"]}/').status_code == 204
@@ -146,11 +147,12 @@ def test_storage_location_lives_in_a_room_and_blocks_deleting_it(anna, household
     client = client_for(anna)
     client.get(ROOMS)
     kitchen = HouseholdRoom.objects.get(household=household, legacy_key='kueche')
-    shelf = client.post(STORAGE, {'name': 'Vorratsschrank', 'room_id': kitchen.pk}, format='json')
+    # Home Phase 06: drei Start-Lagerorte liegen schon in der Küche
+    shelf = client.post(STORAGE, {'name': 'Kellerregal', 'room_id': kitchen.pk}, format='json')
     assert shelf.status_code == 201 and shelf.data['room_name'] == 'Küche'
-    assert client.delete(f'{ROOMS}{kitchen.pk}/').data['usage']['storage_locations'] == 1
+    assert client.delete(f'{ROOMS}{kitchen.pk}/').data['usage']['storage_locations'] == 4
     client.patch(f'{ROOMS}{kitchen.pk}/', {'archived': True}, format='json')
-    assert client.post(STORAGE, {'name': 'Kühlschrank', 'room_id': kitchen.pk}, format='json').status_code == 400
+    assert client.post(STORAGE, {'name': 'Weinregal', 'room_id': kitchen.pk}, format='json').status_code == 400
     assert client.delete(f'{STORAGE}{shelf.data["id"]}/').status_code == 204
 
 
@@ -188,7 +190,8 @@ def test_child_account_reads_but_never_writes_and_sees_no_folder_categories(anna
     assert rooms.status_code == 200 and len(rooms.data) == 9
     # Home Phase 04: die Startkategorien für Aufgaben sind sichtbar, Vertrags-/Gerätekategorien nicht
     names = [c['name'] for c in child.get(CATEGORIES).data]
-    assert sorted(names) == sorted(['Konserven', *stammdaten.SEED_TASK_CATEGORIES])
+    # Home Phase 06: dazu die Vorratskategorien („Konserven“ gibt es dort schon und wird nicht doppelt angelegt)
+    assert sorted(names) == sorted({'Konserven', *stammdaten.SEED_TASK_CATEGORIES, *stammdaten.SEED_SUPPLY_CATEGORIES})
     assert child.post(ROOMS, {'name': 'Spielzimmer'}, format='json').status_code == 403
     assert child.patch(f'{ROOMS}{rooms.data[0]["id"]}/', {'name': 'X'}, format='json').status_code == 403
     assert child.delete(f'{ROOMS}{rooms.data[0]["id"]}/').status_code == 403
@@ -345,6 +348,8 @@ def test_migration_moves_rooms_and_categories_without_losing_text():
     assert strom.category_ref_id == gas.category_ref_id and strom.category_ref.name == 'Energie'
     assert gas.category == 'energie '  # Text bleibt unverändert
     assert FolderEntry.objects.get(name='Handy').category_ref is None
-    # ohne die Startkategorien für Aufgaben aus Home Phase 04 (Migration 0015)
-    assert HomeCategory.objects.filter(household_id=home.pk).exclude(scope='aufgabe').count() == 2
-    assert StorageLocation.objects.count() == 0 and HomeUnit.objects.count() == 0
+    # ohne die Startkategorien für Aufgaben (Home Phase 04, Migration 0015) und Vorräte (Home Phase 06, Migration 0018)
+    assert HomeCategory.objects.filter(household_id=home.pk).exclude(scope__in=['aufgabe', 'vorrat']).count() == 2
+    # Migration 0018: die vier Start-Lagerorte je Haushalt, keine eigenen Einheiten
+    assert StorageLocation.objects.filter(household_id=home.pk).count() == len(stammdaten.SEED_STORAGE)
+    assert HomeUnit.objects.count() == 0

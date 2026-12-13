@@ -12,6 +12,8 @@ import { Haushalt } from './household';
 import { HAUSHALT_DATA_PROVIDER } from './data/household-data-provider';
 import { HomeMasterDataApi } from './data/masterdata-api.service';
 import { DemoHomeMasterDataApi } from './data/demo-masterdata';
+import { DemoPantryApi } from './data/demo-pantry';
+import { PantryApi } from './data/pantry-api.service';
 import { daysUntil, todayIso } from './shared/household-logic';
 
 describe('Haushalt (Demo)', () => {
@@ -25,6 +27,7 @@ describe('Haushalt (Demo)', () => {
         { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
         { provide: HAUSHALT_DATA_PROVIDER, useClass: DemoHaushaltDataProvider },
         { provide: HomeMasterDataApi, useClass: DemoHomeMasterDataApi },
+        { provide: PantryApi, useClass: DemoPantryApi },
       ],
     }).compileComponents();
   });
@@ -92,14 +95,14 @@ describe('Haushalt (Demo)', () => {
     expect(fixture.nativeElement.querySelector('.section-switch')).toBeNull();
   });
 
-  it('Vorräte is marked as in preparation and offers no actions', () => {
+  it('Vorräte (Home Phase 06) lists the stock with hints and offers „Vorrat hinzufügen“', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
     openTab(fixture, 'vorraete');
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(text(compiled.querySelector('app-vorraete-tab'))).toContain('In Vorbereitung');
-    expect(compiled.querySelector('app-vorraete-tab button')).toBeNull();
-    expect(compiled.querySelector('.page-head__action')).toBeNull();
+    expect(text(compiled.querySelector('app-vorraete-tab'))).toContain('Im Blick behalten');
+    expect(text(compiled.querySelector('app-vorraete-tab'))).toContain('Hackfleisch');
+    expect(text(compiled.querySelector('.page-head__action'))).toContain('Vorrat hinzufügen');
   });
 
   it('completing a recurring task on “Heute” moves it on but keeps it open', () => {

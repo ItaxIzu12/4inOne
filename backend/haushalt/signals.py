@@ -23,4 +23,5 @@ def seed_task_categories(sender, instance, created, raw=False, **kwargs):
         from . import stammdaten
 
         stammdaten.ensure_task_categories(instance)
+        stammdaten.ensure_pantry_defaults(instance)  # Home Phase 06: Start-Lagerorte und Vorratskategorien
 

@@ -103,3 +103,13 @@ Neue Felder an `einkauf/eintraege/`: `amount` (Decimal-Text, 3 Nachkommastellen)
 `purchased_on`, `store`, `request_id` und antwortet 201 mit `trip`, bei bekannter `request_id` 200 mit
 `"replayed": true`. Regeln: [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md),
 [HOME_SHOPPING_WORKFLOW.md](HOME_SHOPPING_WORKFLOW.md).
+
+## Home Phase 06 – Vorräte (12.12.2026)
+
+Neu unter `vorraete/`: Übersicht `vorraete/` (`products`, `hints`, `warn_days`, `can_manage`, `today`,
+`?archiviert=1`), `vorraete/produkte/` (CRUD; PATCH mit `version`, 409 mit `current`; DELETE mit Verlauf 409
+`in_use`) mit `zugang/`, `entnehmen/`, `verlauf/`; `vorraete/chargen/{id}/` (PATCH Haltbarkeit/Notiz) mit
+`korrigieren/` (`expected`) und `umlagern/`; `vorraete/vorgaenge/` (`?produkt=`) mit `zuruecknehmen/`. Vorgänge
+antworten 201 `{operation, replayed: false, product}`, bei bekannter `request_id` (UUID) 200 mit `replayed: true`.
+Stammdaten: `usage` kennt `products`/`batches`; `stammdaten/einstellungen/` hat `expiry_warning_days` (0–30).
+Vollständige Tabelle: [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) § 4.

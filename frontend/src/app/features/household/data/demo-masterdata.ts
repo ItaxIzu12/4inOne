@@ -57,6 +57,10 @@ export class DemoHomeMasterData {
   storage: StorageLocationDto[] = [
     { ...base('demo-storage-1', 'Vorratsschrank', 0), room_id: 'demo-room-kueche', room_name: 'Küche' },
     { ...base('demo-storage-2', 'Kellerregal', 1), room_id: null, room_name: null },
+    // Home Phase 06: Start-Lagerorte (wie backend stammdaten.SEED_STORAGE)
+    { ...base('demo-storage-kuehlschrank', 'Kühlschrank', 2), room_id: 'demo-room-kueche', room_name: 'Küche' },
+    { ...base('demo-storage-gefrierfach', 'Gefrierfach', 3), room_id: 'demo-room-kueche', room_name: 'Küche' },
+    { ...base('demo-storage-bad', 'Badezimmer', 4), room_id: 'demo-room-bad', room_name: 'Badezimmer' },
   ];
   categories: HomeCategoryDto[] = [
     { ...base('demo-cat-1', 'Energie', 0), scope: 'vertrag' },
@@ -67,11 +71,17 @@ export class DemoHomeMasterData {
     { ...base('demo-cat-reinigung', 'Reinigung', 0), scope: 'aufgabe' },
     { ...base('demo-cat-waesche', 'Wäsche', 1), scope: 'aufgabe' },
     { ...base('demo-cat-orga', 'Haushaltsorganisation', 2), scope: 'aufgabe' },
+    // Home Phase 06: Vorratskategorien (wie backend stammdaten.SEED_SUPPLY_CATEGORIES)
+    ...['Milchprodukte', 'Obst & Gemüse', 'Trockenwaren', 'Konserven', 'Getränke', 'Tiefkühlkost', 'Drogerie & Hygiene', 'Putz- & Waschmittel'].map(
+      (name, i) => ({ ...base(`demo-cat-vorrat-${i}`, name, i), scope: 'vorrat' as const }),
+    ),
   ];
   units: HomeUnitDto[] = [{ ...base('demo-unit-1', 'Kiste', 0), symbol: 'Ki', dimension: 'COUNT', factor: '6.000', base_symbol: 'Stk.' }];
   settings: Omit<HomeSettingsDto, 'system_units' | 'reminder_lead_choices'> = { default_reminder_lead_days: 14, default_shopping_list_id: null };
   /** Vom Demo-Haushalt gesetzt: wie oft ein Raum / eine Kategorie verwendet wird. */
   usageOf: (kind: 'room' | 'category', id: Id) => MasterDataUsage = () => ({});
+  /** Home Phase 06: vom Demo-Vorrat gesetzt – wie oft ein Lagerort / eine Einheit / eine Kategorie verwendet wird. */
+  pantryUsageOf: (kind: 'storage' | 'unit' | 'category', id: Id) => MasterDataUsage = () => ({});
 
   nextId(prefix: string): string {
     return `demo-${prefix}-new-${++this.seq}`;
@@ -97,20 +107,27 @@ export class DemoHomeMasterData {
   }
 }
 
+type UsageKind = 'room' | 'category' | 'storage' | 'unit';
+
 /** Demo-Ersatz für HomeMasterDataApi — dieselben Regeln wie backend haushalt/stammdaten.py. */
 @Injectable()
 export class DemoHomeMasterDataApi extends HomeMasterDataApi {
   private readonly store = inject(DemoHomeMasterData);
 
-  private list<T extends MasterDataItem>(items: T[], filter: ArchiveFilter, kind?: 'room' | 'category'): Observable<T[]> {
+  private list<T extends MasterDataItem>(items: T[], filter: ArchiveFilter, kind?: UsageKind): Observable<T[]> {
     const shown = items
       .filter((i) => (filter === 'alle' ? true : filter === 'archiviert' ? i.is_archived : !i.is_archived))
       .map((i) => this.withUsage(i, kind))
       .sort((a, b) => a.sort_order - b.sort_order);
     return of(shown.map((i) => ({ ...i })));
   }
-  private withUsage<T extends MasterDataItem>(item: T, kind?: 'room' | 'category'): T {
-    const usage = kind ? this.store.usageOf(kind, item.id) : {};
+  private withUsage<T extends MasterDataItem>(item: T, kind?: UsageKind): T {
+    const usage: MasterDataUsage = kind === 'room' || kind === 'category' ? { ...this.store.usageOf(kind, item.id) } : {};
+    if (kind === 'storage' || kind === 'unit' || kind === 'category') {
+      for (const [key, n] of Object.entries(this.store.pantryUsageOf(kind, item.id))) {
+        if (n) usage[key as keyof MasterDataUsage] = n;
+      }
+    }
     if (kind === 'room') usage.storage_locations = this.store.storage.filter((s) => String(s.room_id) === String(item.id)).length;
     return { ...item, usage, in_use: Object.values(usage).some((n) => !!n) };
   }
@@ -128,7 +145,7 @@ export class DemoHomeMasterDataApi extends HomeMasterDataApi {
     item.updated_at = now();
     return item;
   }
-  private remove<T extends MasterDataItem>(items: T[], id: Id, kind?: 'room' | 'category'): Observable<void> {
+  private remove<T extends MasterDataItem>(items: T[], id: Id, kind?: UsageKind): Observable<void> {
     const item = items.find((i) => String(i.id) === String(id));
     if (!item) return apiError(404, { detail: 'Nicht gefunden.' });
     const withUsage = this.withUsage(item, kind);
@@ -165,7 +182,7 @@ export class DemoHomeMasterDataApi extends HomeMasterDataApi {
   }
 
   override storageLocations(filter: ArchiveFilter = 'aktiv'): Observable<StorageLocationDto[]> {
-    return this.list(this.store.storage, filter);
+    return this.list(this.store.storage, filter, 'storage');
   }
   private checkRoom(roomId: Id | null | undefined, current?: Id | null): Observable<never> | null {
     if (roomId == null) return null;
@@ -200,7 +217,7 @@ export class DemoHomeMasterDataApi extends HomeMasterDataApi {
     return of({ ...this.applyCommon(item, input) });
   }
   override deleteStorageLocation(id: Id): Observable<void> {
-    return this.remove(this.store.storage, id);
+    return this.remove(this.store.storage, id, 'storage');
   }
 
   override categories(filter: ArchiveFilter = 'aktiv', scope?: CategoryScope): Observable<HomeCategoryDto[]> {
@@ -230,7 +247,7 @@ export class DemoHomeMasterDataApi extends HomeMasterDataApi {
   }
 
   override units(filter: ArchiveFilter = 'aktiv'): Observable<HomeUnitDto[]> {
-    return this.list(this.store.units, filter);
+    return this.list(this.store.units, filter, 'unit');
   }
   override createUnit(input: UnitInput): Observable<HomeUnitDto> {
     if (!input.name?.trim()) return apiError(400, { name: ['Bitte einen Namen eingeben.'] });
@@ -257,7 +274,7 @@ export class DemoHomeMasterDataApi extends HomeMasterDataApi {
     return of({ ...this.applyCommon(item, input) });
   }
   override deleteUnit(id: Id): Observable<void> {
-    return this.remove(this.store.units, id);
+    return this.remove(this.store.units, id, 'unit');
   }
 
   override settings(): Observable<HomeSettingsDto> {

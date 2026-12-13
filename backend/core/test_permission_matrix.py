@@ -528,6 +528,10 @@ DETAIL_VIEW_COVERAGE = {
     # Home Phase 05 (12.12.2026): Vorlagen und Einkaufshistorie – fremder Haushalt 404, anonym 401
     'ShoppingTemplateViewSet': 'haushalt/test_einkauf_phase05.py::test_foreign_household_cannot_touch_lists_templates_or_history',
     'ShoppingTripViewSet': 'haushalt/test_einkauf_phase05.py::test_foreign_household_cannot_touch_lists_templates_or_history',
+    # Home Phase 06 (12.12.2026): Vorräte – fremder Haushalt 404, Kind-Konten eingeschränkt
+    'PantryProductViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
+    'PantryBatchViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
+    'StockOperationViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
     'HomeRoomViewSet': 'DETAIL home_room', 'HomeStorageLocationViewSet': 'DETAIL home_storage',
     'HomeCategoryViewSet': 'DETAIL home_category', 'HomeUnitViewSet': 'DETAIL home_unit',
     'EventViewSet': 'DETAIL event', 'NoteViewSet': 'DETAIL note', 'FileViewSet': 'DETAIL file + file_content',

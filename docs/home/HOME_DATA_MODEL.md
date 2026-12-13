@@ -65,7 +65,8 @@ Haushalts zu (Django löscht dann Verweise und Stammdaten in einem Zug).
 
 ## 4. Mengen und Einheiten
 
-Noch ohne Nutzer in der App (Vorräte/Inventar folgen); die Regeln stehen in `backend/haushalt/units.py`:
+Genutzt von Einkauf (Phase 05) und Vorräten (Phase 06, [HOME_UNIT_HANDLING.md](HOME_UNIT_HANDLING.md)); die Regeln stehen in
+`backend/haushalt/units.py`:
 
 - **Standardeinheiten** (im Code, nicht in der Datenbank): Stück (`COUNT`, Basis), Gramm (`MASS`, Basis),
   Kilogramm (1000 g), Milliliter (`VOLUME`, Basis), Liter (1000 ml).
@@ -109,3 +110,12 @@ in jedem bestehenden Haushalt die Startkategorien für Aufgaben an. Neue Haushal
 `uid`, `planned_quantity`, `source_item_id`), `ShoppingTemplate` + `ShoppingTemplateItem`. Migration `haushalt 0016`,
 additiv; füllt für bestehende Einkäufe `uid`, `purchased_on` und die Momentaufnahme aus `item_names`. Details:
 [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md) § 3.
+
+## Home Phase 06 – Vorräte (12.12.2026)
+
+Neu `PantryProduct` (Stammdaten eines Vorratsprodukts, Name je Haushalt eindeutig, `version`), `PantryBatch` (Menge in
+Basiseinheit Decimal 18,6 ≥ 0, Haltbarkeitsart + Datum konsistent per Check-Constraint), `StockOperation` (Vorgang;
+`request_id` und `origin_type`+`origin_ref` je Haushalt eindeutig, `reverses` 1:1) und `StockMovement` (Bewegung je
+Charge, Charge PROTECT). `HouseholdSettings`: `pantry_seeded`, `expiry_warning_days`. Migrationen `haushalt 0017`
+(Schema, additiv) und `0018` (Start-Lagerorte und Vorratskategorien für bestehende Haushalte, rückwärts ohne Wirkung).
+Details: [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) § 2.

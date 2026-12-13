@@ -45,6 +45,7 @@ from monitoring.models import AuthEvent
 from haushalt.models import (
     FolderAttachment, FolderEntry, HomeCategory, HomeUnit, HouseholdRoom, HouseholdSettings, ItemMemory, ShoppingItem,
     ShoppingList, ShoppingTemplate, ShoppingTemplateItem, ShoppingTrip, ShoppingTripItem, StorageLocation, Task,
+    PantryBatch, PantryProduct, StockMovement, StockOperation,
     TaskCompletion,
 )
 from organisation.models import (
@@ -244,6 +245,11 @@ class _Export:
             'lagerorte': self.rows(StorageLocation._base_manager.filter(household__in=households)),
             'kategorien': self.rows(HomeCategory._base_manager.filter(household__in=households)),
             'einheiten': self.rows(HomeUnit._base_manager.filter(household__in=households)),
+            # Home Phase 06 – Vorräte
+            'vorrat_produkte': self.rows(PantryProduct._base_manager.filter(household__in=households)),
+            'vorrat_chargen': self.rows(PantryBatch._base_manager.filter(product__household__in=households)),
+            'vorrat_vorgaenge': self.rows(StockOperation._base_manager.filter(household__in=households)),
+            'vorrat_bewegungen': self.rows(StockMovement._base_manager.filter(operation__household__in=households)),
         })
 
         organisation = self.section('Organisation', {
@@ -335,7 +341,7 @@ konto.json          Profil, Einstellungen, Kontakte, Einladungen, Benachrichtigu
                     (inkl. Sicherheitsprotokoll mit gekürzter IP-Adresse)
 finanzen.json       private Finanzen: Kategorien, Transaktionen (auch gelöschte, Feld deleted_at), Budgets, Sparziele,
                     wiederkehrende Zahlungen, Belege (Dateien unter dateien/finanzen/)
-haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Ordner (Verträge, Geräte), Räume, Lagerorte, Kategorien, Einheiten
+haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Vorräte, Ordner (Verträge, Geräte), Räume, Lagerorte, Kategorien, Einheiten
 organisation.json   Termine, Kalender, Aufgaben, Notizen, Dateien, Listen, Schlagwörter, Projekte, Erinnerungen
 reisen.json         Reisen, die du angelegt hast oder an denen du teilnimmst
 verknuepfungen.json Verbindungen zwischen Einträgen und ausgeblendete Vorschläge

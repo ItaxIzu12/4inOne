@@ -63,7 +63,7 @@ export class Haushalt {
   protected readonly aufgabenView = signal<AufgabenView>(DEFAULT_AUFGABEN_VIEW);
   /** Aus der Übersicht › Räume: Aufgaben nur dieses Raums (leer = alle Räume). */
   protected readonly aufgabenRoom = signal<string>('');
-  /** Hauptaktion im Seitenkopf passend zur Unterseite; Übersicht und Vorräte haben keine. */
+  /** Hauptaktion im Seitenkopf passend zur Unterseite; die Übersicht hat keine. */
   protected readonly headAction = computed(() => {
     switch (this.activeTab()) {
       case 'aufgaben':
@@ -72,6 +72,8 @@ export class Haushalt {
         return 'Liste erstellen';
       case 'inventar':
         return 'Gerät hinzufügen';
+      case 'vorraete':
+        return 'Vorrat hinzufügen';
       case 'uebersicht':
         return this.contractsOpen() ? 'Vertrag hinzufügen' : '';
       default:

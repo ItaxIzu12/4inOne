@@ -2333,7 +2333,7 @@ Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, 
   Kontraste in `npm run check:brand`.
 - **Navigation**: `app-area-tabs` mit genau fünf Unterseiten – Übersicht · Aufgaben & Routinen · Einkaufslisten ·
   Vorräte · Inventar (Kurzformen am Handy). Verträge sind eine Ansicht der Übersicht (`?bereich=vertraege`, Rückweg
-  „← Übersicht“ als Textknopf 44 px); Inventar zeigt die Geräte ohne Umschalter. Vorräte: Karte mit Status „In
+  „← Übersicht“ als Textknopf 44 px); Inventar zeigt die Geräte ohne Umschalter. Vorräte (bis Phase 06): Karte mit Status „In
   Vorbereitung“, ohne Aktion. Alte Links (`tab=heute`, `tab=zuhause`, …) leiten weiter.
 - **Bausteine**: Laden/Fehler/Leer im ganzen Haushalt über `app-state-block`, Suche über `app-search-field` (vorher
   eigene Kopien). Kein neuer Baustein, kein neues Symbol, keine neue Bibliothek.
@@ -2353,5 +2353,19 @@ Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, 
   (48 px, Schatten `--shadow-overlay`) und `.mode-add` (Eingabe 48 px, +-Knopf in `--household-accent` mit
   `--text-on-accent`). Global (`styles.css`): „Nach oben“ am Handy aus, solange `.checkout-bar` oder `.mode-dock` da
   sind. Chip `.chip--due` (Rand 45 % Haushaltsfarbe). Kein neues Token, kein neues Symbol, keine neue Bibliothek.
+- **Vorräte** (Home Phase 06, 12.12.2026, `docs/home/HOME_PANTRY_MANAGEMENT.md`): ersetzt die Karte „In
+  Vorbereitung“. Ansichts-Chips Alle · Läuft ab · Wenig da · Archiv (wie Aufgaben, 44 px, Zähler); Karte „Im Blick
+  behalten“ mit einzeiligen Hinweis-Knöpfen `.hint` (≥ 44 px, linke Kante 4 px: `--danger` für überschrittenes
+  Verbrauchsdatum auf `--danger-soft`, `--warning` für MHD/bald auf `--warning-soft`, neutral auf
+  `--surface-pressed`) und darunter immer der Haftungssatz (12 px, `--text-secondary`). Werkzeugzeile mit
+  `app-search-field` und zwei `app-select` (Lagerort, Kategorie). Produktzeile `.product` (Name fett, Gesamtmenge,
+  Lagerorte, nächste Haltbarkeit; Abzeichen `.badge`/`--warn`/`--danger`) und Pillenknopf `.quick` „Verbrauchen“
+  (44 px; am Handy nur Symbol, Text bleibt für Screenreader). Neue Dialoge auf `app-modal`/`app-modal-form`:
+  `app-pantry-detail` (Chargen `.batch` mit `app-row-menu`, „als Nächstes“ in `--household-accent`, Verlauf `.op` mit
+  „Zurücknehmen“, Zurückgenommenes durchgestrichen), `app-pantry-stock-dialog` (ein Dialog für Zugang, Verbrauch/
+  Entsorgung, Korrektur, Umlagerung, Haltbarkeit; Chargenwahl `.choice` 52 px als Radioliste, Warnung `.advice` in
+  den Statusflächen, Haltbarkeitsart als Pillen `role="radio"`; Entsorgen mit `tone="danger"`),
+  `app-pantry-product-form`. Während ein Aktionsdialog offen ist, ist das Detail ausgeblendet (nie zwei Dialoge
+  übereinander). Kein neues Token, kein neues Symbol, keine neue Bibliothek.
 - **Rückmeldung mit Aktion** (12.12.2026): „Rückgängig“ in `app-save-feedback` in `--text-primary` statt
   `--brand-primary` (im Dunkelmodus war das dunkel auf dunkel, 1,5 : 1).

@@ -1,0 +1,160 @@
+<div class="views" role="group" aria-label="Vorräte anzeigen">
+  @for (v of views(); track v.key) {
+    <button type="button" class="view-chip" [id]="'pantry-view-' + v.key" [attr.aria-pressed]="view() === v.key" (click)="setView(v.key)">
+      {{ v.label }}
+      @if (v.count) {<span class="view-chip__count">{{ v.count }}</span>}
+    </button>
+  }
+</div>
+
+@if (loadError()) {
+  <app-state-block kind="error" title="Die Vorräte konnten nicht geladen werden." (action)="load()" />
+} @else if (data(); as d) {
+  @if (hints().length) {
+    <section class="card hints" aria-labelledby="pantry-hints-h">
+      <h2 id="pantry-hints-h" class="hints__title"><app-icon name="bell" aria-hidden="true" />Im Blick behalten</h2>
+      <ul class="hints__list">
+        @for (h of hints(); track h.key) {
+          <li class="hint" [class.hint--danger]="h.tone === 'danger'" [class.hint--warn]="h.tone === 'warn'">
+            <button type="button" class="hint__btn" (click)="setView(h.view)">
+              <span class="hint__label">{{ h.label }}</span>
+              <span class="hint__names">{{ h.names.join(', ') }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="hints__note">{{ disclaimer }}</p>
+    </section>
+  }
+
+  @if (actionError()) {
+    <p class="field-error" role="alert">{{ actionError() }}</p>
+  }
+
+  <section class="list pantry" aria-labelledby="pantry-h">
+    <h2 id="pantry-h" class="sr-only">{{ view() === 'archiv' ? 'Archivierte Produkte' : 'Vorräte' }}</h2>
+    <div class="tools">
+      <app-search-field class="tools__search" label="Vorräte durchsuchen" placeholder="Vorräte durchsuchen …" [(value)]="search" />
+      <span id="pantry-loc-l" class="sr-only">Lagerort</span>
+      <app-select class="tools__filter" ariaLabelledby="pantry-loc-l" [options]="locationOptions()" [value]="location()" (valueChange)="location.set($event)" />
+      <span id="pantry-cat-l" class="sr-only">Kategorie</span>
+      <app-select class="tools__filter" ariaLabelledby="pantry-cat-l" [options]="categoryOptions()" [value]="category()" (valueChange)="category.set($event)" />
+      @if (filtered()) {
+        <button type="button" class="btn-link" (click)="clearFilters()">Filter zurücksetzen</button>
+      }
+    </div>
+
+    @if (products().length === 0) {
+      @if (d.products.length === 0 && view() === 'alle') {
+        <app-state-block
+          kind="empty"
+          title="Noch keine Vorräte"
+          text="Trag ein, was zu Hause ist – mit Lagerort und Haltbarkeit. Dann siehst du hier, was bald abläuft und was knapp wird."
+          [actionLabel]="'Vorrat hinzufügen'"
+          (action)="startAdd()"
+        />
+      } @else {
+        <p class="empty muted">
+          {{ view() === 'archiv' ? 'Keine archivierten Produkte.' : view() === 'ablauf' && !filtered() ? 'Nichts läuft bald ab.' : view() === 'knapp' && !filtered() ? 'Nichts ist knapp.' : 'Nichts gefunden.' }}
+        </p>
+      }
+    } @else {
+      <ul class="products">
+        @for (p of products(); track p.id) {
+          <li class="product" [class.is-empty]="p.stock_state === 'leer'">
+            <button type="button" class="product__main" (click)="openDetail(p)">
+              <span class="product__name">{{ p.name }}</span>
+              <span class="product__meta">
+                <b class="product__total">{{ p.total_text }}</b>
+                @if (p.locations.length) {<span>{{ p.locations.join(', ') }}</span>}
+                @if (p.next_expiry && !expiryLabel(p)) {<span>{{ nextExpiry(p) }}</span>}
+              </span>
+              @if (expiryLabel(p) || p.stock_state !== 'ok') {
+                <span class="product__badges">
+                  @if (expiryLabel(p)) {
+                    <span class="badge" [class.badge--danger]="p.expiry_state === 'verbrauch_ueberschritten'" [class.badge--warn]="p.expiry_state !== 'verbrauch_ueberschritten'">
+                      {{ expiryLabel(p) }}
+                    </span>
+                  }
+                  @if (p.stock_state === 'leer') {<span class="badge">Aufgebraucht</span>}
+                  @if (p.stock_state === 'niedrig') {<span class="badge">Wird knapp</span>}
+                </span>
+              }
+            </button>
+            @if (view() !== 'archiv') {
+              @if (p.batch_count > 0) {
+                <button type="button" class="quick" (click)="quickTake(p)" [attr.aria-label]="p.name + ' verbrauchen'">
+                  <app-icon name="check" aria-hidden="true" /><span class="quick__text">Verbrauchen</span>
+                </button>
+              } @else {
+                <button type="button" class="quick" (click)="openStock(p, 'add')" [attr.aria-label]="p.name + ' hinzufügen'">
+                  <app-icon name="plus" aria-hidden="true" /><span class="quick__text">Hinzufügen</span>
+                </button>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+} @else {
+  <app-state-block kind="loading" shape="list" [rows]="5" title="Vorräte werden geladen …" />
+}
+
+<app-pantry-detail
+  [open]="detailId() !== null && !stockOpen() && !formOpen()"
+  [product]="detail()"
+  [canManage]="canManage()"
+  [today]="today()"
+  (closed)="closeDetail()"
+  (stock)="openStock($event.product, $event.mode, $event.batch, $event.kind)"
+  (edit)="openForm($event)"
+  (archive)="setArchived($event.product, $event.archived)"
+  (shop)="toShoppingList($event)"
+  (reversed)="reverse($event)"
+/>
+
+<app-pantry-stock-dialog
+  [open]="stockOpen()"
+  [mode]="stockMode()"
+  [product]="stockProduct()"
+  [batch]="stockBatch()"
+  [takeKind]="stockKind()"
+  [canManage]="canManage()"
+  [units]="units()"
+  [today]="today()"
+  (closed)="stockOpen.set(false)"
+  (done)="stockDone($event)"
+/>
+
+<app-pantry-product-form
+  [open]="formOpen()"
+  [product]="formProduct()"
+  [units]="units()"
+  (closed)="formClosed()"
+  (saved)="formSaved($event)"
+  (deleted)="formDeleted($event)"
+/>
+
+<app-modal [open]="pickOpen()" labelledBy="pantry-pick-h" closeLabel="Auswahl schließen" (closed)="pickOpen.set(false)">
+  <div class="form pick">
+    <h2 id="pantry-pick-h">Vorrat hinzufügen</h2>
+    <app-search-field label="Produkt suchen" placeholder="Produkt suchen …" [(value)]="pickQuery" />
+    <ul class="pick__list">
+      @for (p of pickList(); track p.id) {
+        <li>
+          <button type="button" class="pick__item" (click)="pickProduct(p)">
+            <span>{{ p.name }}</span><small>{{ p.total_text }}</small>
+          </button>
+        </li>
+      } @empty {
+        <li class="muted pick__none">Kein Produkt „{{ pickQuery() }}“.</li>
+      }
+    </ul>
+    @if (canManage()) {
+      <button type="button" class="btn-secondary" (click)="newProductFromPick()"><app-icon name="plus" aria-hidden="true" />Neues Produkt anlegen</button>
+    } @else {
+      <p class="muted small">Neue Produkte legen Erwachsene im Haushalt an.</p>
+    }
+  </div>
+</app-modal>

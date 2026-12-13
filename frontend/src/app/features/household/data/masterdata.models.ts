@@ -7,7 +7,7 @@ import { Id } from '../data/household-api.service';
  */
 
 /** Wer auf einen Eintrag verweist — Schlüssel wie die API (`usage`). */
-export type MasterDataUsage = Partial<Record<'tasks' | 'devices' | 'contracts' | 'storage_locations', number>>;
+export type MasterDataUsage = Partial<Record<'tasks' | 'devices' | 'contracts' | 'storage_locations' | 'products' | 'batches', number>>;
 
 interface MasterDataBase {
   id: Id;

@@ -137,6 +137,10 @@ class CategorySerializer(_MasterDataSerializer):
         if hasattr(instance, 'used_entries'):
             if instance.scope == HomeCategory.Scope.TASK:
                 return {'tasks': instance.used_tasks}
+            if instance.scope == HomeCategory.Scope.SUPPLY:
+                return {'products': instance.used_products}
+            if instance.scope == HomeCategory.Scope.INVENTORY:
+                return {}
             key = 'contracts' if instance.scope == HomeCategory.Scope.CONTRACT else 'devices'
             return {key: instance.used_entries}
         return super().usage_of(instance)
@@ -294,8 +298,13 @@ class SettingsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = HouseholdSettings
-        fields = ['default_reminder_lead_days', 'default_shopping_list_id', 'updated_at']
+        fields = ['default_reminder_lead_days', 'default_shopping_list_id', 'expiry_warning_days', 'updated_at']
         read_only_fields = ['updated_at']
+
+    def validate_expiry_warning_days(self, value):
+        if not 0 <= value <= 30:
+            raise serializers.ValidationError('„Bald ablaufend“ gilt 0 bis 30 Tage vorher.')
+        return value
 
     def validate_default_reminder_lead_days(self, value):
         if value not in services.REMINDER_LEAD_CHOICES:

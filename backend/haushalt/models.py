@@ -691,4 +691,174 @@ class HouseholdSettings(models.Model):
     rooms_seeded = models.BooleanField(default=False)
     # Home Phase 04: Standard-Kategorien für Aufgaben einmal angelegt (stammdaten.ensure_task_categories)
     task_categories_seeded = models.BooleanField(default=False)
+    # Home Phase 06: Start-Lagerorte und Vorratskategorien einmal angelegt (stammdaten.ensure_pantry_defaults)
+    pantry_seeded = models.BooleanField(default=False)
+    # Home Phase 06: „bald ablaufend“ = Haltbarkeit endet in höchstens so vielen Tagen (docs/home/HOME_EXPIRATION_RULES.md)
+    expiry_warning_days = models.PositiveSmallIntegerField(default=3)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+# ---------------------------------------------------------------------------
+# Home Phase 06 – Vorräte (docs/home/HOME_PANTRY_MANAGEMENT.md, HOME_STOCK_MOVEMENT_RULES.md)
+# ---------------------------------------------------------------------------
+
+
+class PantryProduct(models.Model):
+    """Produkt-Stammdaten („Milch“): was es ist, nicht wie viel da ist. Der Bestand steckt in den Chargen
+    (`PantryBatch`) und wird immer aus ihnen berechnet. `unit` ist die Standardeinheit (Schlüssel wie beim Einkauf:
+    stueck|g|kg|ml|l|u<id>); Chargen dürfen jede Einheit derselben Größe nutzen. `version` steigt bei jeder Änderung
+    der Stammdaten – wer mit einem älteren Stand speichert, bekommt 409 statt still überschrieben zu werden."""
+
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name='pantry_products')
+    name = models.CharField(max_length=80)
+    category = models.ForeignKey(
+        HomeCategory, on_delete=models.RESTRICT, null=True, blank=True, related_name='pantry_products'
+    )
+    unit = models.CharField(max_length=12, default='stueck')
+    description = models.CharField(max_length=500, blank=True, default='')
+    # Mindestbestand in der Standardeinheit; leer = keine Grenze
+    min_stock = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    preferred_location = models.ForeignKey(
+        StorageLocation, on_delete=models.RESTRICT, null=True, blank=True, related_name='preferred_for_products'
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name', 'id']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'household', name='haushalt_pantry_product_unique_name'),
+            models.CheckConstraint(
+                condition=models.Q(min_stock__isnull=True) | models.Q(min_stock__gte=0),
+                name='haushalt_pantry_min_stock_not_negative',
+            ),
+        ]
+        indexes = [models.Index(fields=['household', 'archived_at'], name='haushalt_pantry_active_idx')]
+
+    @property
+    def is_archived(self) -> bool:
+        return self.archived_at is not None
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class PantryBatch(models.Model):
+    """Eine Bestandsposition (Charge): eine Menge eines Produkts an einem Lagerort mit einer Haltbarkeit („Milch,
+    1 l, Kühlschrank, MHD 10.12.“). Die Menge steht in Basiseinheiten (Stück, g, ml) mit sechs Nachkommastellen,
+    damit Umrechnungen nie runden müssen, und ist immer die Summe der Bewegungen dieser Charge. Aufgebrauchte
+    Chargen bleiben für die Historie (`emptied_at`) und werden in der Übersicht ausgeblendet."""
+
+    class Expiry(models.TextChoices):
+        BEST_BEFORE = 'mhd', 'Mindesthaltbarkeitsdatum'
+        USE_BY = 'verbrauch', 'Verbrauchsdatum'
+        NONE = 'keine', 'Unbekannt oder nicht relevant'
+
+    product = models.ForeignKey(PantryProduct, on_delete=models.PROTECT, related_name='batches')
+    location = models.ForeignKey(
+        StorageLocation, on_delete=models.RESTRICT, null=True, blank=True, related_name='pantry_batches'
+    )
+    quantity = models.DecimalField(max_digits=18, decimal_places=6)
+    # Einheit, in der die Charge erfasst wurde (Anzeige „2 l“ statt „2000 ml“)
+    unit = models.CharField(max_length=12)
+    expiry_kind = models.CharField(max_length=10, choices=Expiry.choices, default=Expiry.NONE)
+    expiry_date = models.DateField(null=True, blank=True)
+    note = models.CharField(max_length=200, blank=True, default='')
+    emptied_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = [models.F('expiry_date').asc(nulls_last=True), 'created_at', 'id']
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gte=0), name='haushalt_pantry_batch_not_negative'),
+            models.CheckConstraint(
+                condition=models.Q(expiry_kind='keine', expiry_date__isnull=True)
+                | (~models.Q(expiry_kind='keine') & models.Q(expiry_date__isnull=False)),
+                name='haushalt_pantry_batch_expiry_consistent',
+            ),
+        ]
+        indexes = [models.Index(fields=['product', 'emptied_at'], name='haushalt_pantry_batch_open_idx')]
+
+    def __str__(self) -> str:
+        return f'{self.product} ({self.quantity})'
+
+
+class StockOperation(models.Model):
+    """Ein Vorgang, wie ihn eine Person ausgelöst hat (eine Anfrage): Zugang, Verbrauch, Entsorgung, Korrektur,
+    Umlagerung oder das Zurücknehmen eines Vorgangs. Er fasst die Bewegungen zusammen (ein Verbrauch kann mehrere
+    Chargen treffen, eine Umlagerung bucht aus und ein). `request_id` vom Gerät macht ihn wiederholungsfest;
+    `origin_type`/`origin_ref` halten den Ursprung fest (z. B. später ein gekaufter Artikel aus dem Einkauf)."""
+
+    class Kind(models.TextChoices):
+        ADD = 'zugang', 'Zugang'
+        CONSUME = 'verbrauch', 'Verbrauch'
+        DISCARD = 'entsorgung', 'Entsorgung'
+        CORRECT = 'korrektur', 'Bestandskorrektur'
+        MOVE = 'umlagerung', 'Umlagerung'
+        REVERSAL = 'storno', 'Zurückgenommen'
+
+    class Origin(models.TextChoices):
+        MANUAL = 'manuell', 'Von Hand'
+        SHOPPING = 'einkauf', 'Einkauf'
+
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name='stock_operations')
+    product = models.ForeignKey(PantryProduct, on_delete=models.PROTECT, related_name='operations')
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    request_id = models.UUIDField(null=True, blank=True)
+    origin_type = models.CharField(max_length=10, choices=Origin.choices, default=Origin.MANUAL)
+    origin_ref = models.CharField(max_length=64, blank=True, default='')
+    # Bei Verbrauch/Entsorgung: Charge von Hand gewählt statt Vorschlag (früheste Haltbarkeit zuerst)
+    manual_choice = models.BooleanField(default=False)
+    note = models.CharField(max_length=200, blank=True, default='')
+    reverses = models.OneToOneField(
+        'self', on_delete=models.PROTECT, null=True, blank=True, related_name='reversed_by'
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+    created_by_name = models.CharField(max_length=150, blank=True, default='')
+    occurred_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-occurred_at', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['household', 'request_id'],
+                condition=models.Q(request_id__isnull=False),
+                name='haushalt_stock_op_unique_request',
+            ),
+            models.UniqueConstraint(
+                fields=['household', 'origin_type', 'origin_ref'],
+                condition=~models.Q(origin_ref=''),
+                name='haushalt_stock_op_unique_origin',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['household', '-occurred_at'], name='haushalt_stock_op_recent_idx'),
+            models.Index(fields=['product', '-occurred_at'], name='haushalt_stock_op_product_idx'),
+        ]
+
+
+class StockMovement(models.Model):
+    """Eine Bestandsänderung genau einer Charge, mit Vorzeichen in Basiseinheiten (+ Zugang, − Verbrauch). Wird nie
+    geändert oder gelöscht: Fehler korrigiert man mit einem neuen Vorgang. Lagerort und eingegebene Menge sind als
+    Momentaufnahme gespeichert, damit der Verlauf auch nach Umbenennen oder Umlagern stimmt."""
+
+    operation = models.ForeignKey(StockOperation, on_delete=models.CASCADE, related_name='movements')
+    batch = models.ForeignKey(PantryBatch, on_delete=models.PROTECT, related_name='movements')
+    delta = models.DecimalField(max_digits=18, decimal_places=6)
+    # Menge so, wie sie eingegeben wurde (Betrag ohne Vorzeichen) und in welcher Einheit
+    amount = models.DecimalField(max_digits=18, decimal_places=6)
+    unit = models.CharField(max_length=12)
+    location_name = models.CharField(max_length=60, blank=True, default='')
+    quantity_after = models.DecimalField(max_digits=18, decimal_places=6)
+
+    class Meta:
+        ordering = ['id']

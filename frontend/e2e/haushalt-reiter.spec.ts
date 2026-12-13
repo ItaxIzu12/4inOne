@@ -9,7 +9,7 @@ const VIEWS = [
   { query: '', component: 'app-uebersicht-tab', ready: 'Heute fällig' },
   { query: 'tab=aufgaben&ansicht=wiederkehrend', component: 'app-routinen-tab', ready: 'Tägliche Routinen' },
   { query: 'tab=einkaufen', component: 'app-einkauf-tab', ready: 'Wocheneinkauf' },
-  { query: 'tab=vorraete', component: 'app-vorraete-tab', ready: 'In Vorbereitung' },
+  { query: 'tab=vorraete', component: 'app-vorraete-tab', ready: 'Im Blick behalten' },
   { query: 'tab=inventar', component: 'app-ordner-tab', ready: 'Meine Geräte' },
   { query: 'bereich=vertraege', component: 'app-ordner-tab', ready: 'Meine Verträge' },
 ];
@@ -73,13 +73,13 @@ test('Übersicht › Verträge: card opens the contracts, back returns, no switc
   await expect(page.locator('.section-switch')).toHaveCount(0);
 });
 
-test('Vorräte is marked as in preparation and offers nothing that looks available', async ({ page }) => {
+test('Vorräte (Home Phase 06) shows the stock and has its own main action', async ({ page }) => {
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
   await page.goto('/demo/haushalt?tab=vorraete');
   const panel = page.locator('app-vorraete-tab');
-  await expect(panel).toContainText('In Vorbereitung');
-  await expect(panel.getByRole('button')).toHaveCount(0);
-  await expect(page.locator('.page-head__action')).toHaveCount(0);
+  await expect(panel).toContainText('Im Blick behalten');
+  await expect(panel.locator('.product').first()).toBeVisible();
+  await expect(page.locator('.page-head__action')).toHaveText('Vorrat hinzufügen');
 });
 
 test('subpages work with the keyboard: arrows move, focus follows, URL keeps the deep link', async ({ page }) => {
