@@ -48,7 +48,7 @@
           <app-vorraete-tab [newRequest]="newTaskRequest()" (saved)="showSaved($event)" />
         }
         @case ('inventar') {
-          <app-ordner-tab [newRequest]="newTaskRequest()" section="geraete" [fixedSection]="true" (sectionChange)="setSection($event)" (saved)="showSaved($event)" />
+          <app-inventar-tab [newRequest]="newTaskRequest()" (saved)="showSaved($event)" />
         }
       }
       }

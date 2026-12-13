@@ -121,11 +121,11 @@ test('4 · Haushalt: Aufgabe anlegen und erledigen, Einkauf, Gerät, Vertrag', a
   await expect(p.locator('app-start-guide')).toHaveCount(0); // Aufgabe + Einkauf = eingerichtet
   // Home Phase 03: Geräte stehen unter „Inventar“, Verträge erreicht man über die Übersicht
   await p.getByRole('tab', { name: 'Inventar' }).click();
-  await p.getByRole('button', { name: 'Gerät hinzufügen' }).first().click();
-  const device = p.getByRole('dialog', { name: 'Neues Gerät' });
+  await p.getByRole('button', { name: 'Gegenstand hinzufügen' }).first().click();
+  const device = p.getByRole('dialog', { name: 'Neuer Gegenstand' });
   await device.getByLabel('Name', { exact: true }).fill('Waschmaschine');
   await device.getByLabel('Hersteller (optional)').fill('Bosch');
-  await device.getByRole('button', { name: 'Speichern' }).click();
+  await device.getByRole('button', { name: 'Anlegen' }).click();
   await expect(device).toHaveCount(0);
   await expect(p.getByText('Waschmaschine').first()).toBeVisible();
 

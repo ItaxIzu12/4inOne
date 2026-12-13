@@ -27,7 +27,7 @@ for (const width of [390, 1440]) {
     await page.keyboard.press('Escape');
 
     await page.getByRole('tab', { name: 'Inventar' }).click();
-    await page.getByRole('button', { name: /Gerät hinzufügen/ }).first().click();
+    await page.getByRole('button', { name: /Gegenstand hinzufügen/ }).first().click();
     await expect(page.getByRole('dialog')).toContainText('Sehen alle Erwachsenen im Haushalt: du und Max.');
   });
 }

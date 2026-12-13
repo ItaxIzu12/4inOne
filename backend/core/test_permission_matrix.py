@@ -532,6 +532,10 @@ DETAIL_VIEW_COVERAGE = {
     'PantryProductViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
     'PantryBatchViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
     'StockOperationViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
+    # Home Phase 07 (13.12.2026): Inventar – fremder Haushalt 404, Kind-Konten 403
+    'CoverageViewSet': 'haushalt/test_inventar_phase07.py::test_foreign_household_and_children_cannot_reach_inventory',
+    'MaintenancePlanViewSet': 'haushalt/test_inventar_phase07.py::test_foreign_household_and_children_cannot_reach_inventory',
+    'MaintenanceRecordViewSet': 'haushalt/test_inventar_phase07.py::test_foreign_household_and_children_cannot_reach_inventory',
     'HomeRoomViewSet': 'DETAIL home_room', 'HomeStorageLocationViewSet': 'DETAIL home_storage',
     'HomeCategoryViewSet': 'DETAIL home_category', 'HomeUnitViewSet': 'DETAIL home_unit',
     'EventViewSet': 'DETAIL event', 'NoteViewSet': 'DETAIL note', 'FileViewSet': 'DETAIL file + file_content',

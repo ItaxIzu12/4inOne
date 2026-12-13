@@ -791,16 +791,11 @@ def folder_deadlines(entry: FolderEntry, today: date | None = None) -> list[dict
             label = 'Kündigen bis' if has_notice_period(entry) else 'Vertrag endet'
             deadlines.append({'art': 'kuendigung', 'datum': day, 'titel': f'{label}: {entry.name}'})
     else:
-        if entry.status == FolderEntry.Status.RETIRED:
-            return deadlines
-        if entry.warranty_end_date is not None:
-            deadlines.append(
-                {'art': 'garantie', 'datum': entry.warranty_end_date, 'titel': f'Garantie endet: {entry.name}'}
-            )
-        if entry.maintenance_due_date is not None:
-            deadlines.append(
-                {'art': 'wartung', 'datum': entry.maintenance_due_date, 'titel': f'Wartung: {entry.name}'}
-            )
+        # Home Phase 07: Garantien/Gewährleistung und Wartungspläne (haushalt/inventory.py); archivierte und außer
+        # Betrieb gesetzte Gegenstände haben keine Fristen mehr.
+        from . import inventory
+
+        deadlines.extend(inventory.deadlines(entry))
     return deadlines
 
 
@@ -814,7 +809,8 @@ def upcoming_deadlines(household: Household, today: date | None = None, days: in
     today = today or timezone.localdate()
     horizon = today + timedelta(days=days)
     result = []
-    for entry in FolderEntry.objects.filter(household=household):
+    entries = FolderEntry.objects.filter(household=household).prefetch_related('coverages', 'maintenance_plans')
+    for entry in entries:
         for deadline in folder_deadlines(entry, today):
             if today <= deadline['datum'] <= horizon:
                 result.append(
@@ -845,9 +841,20 @@ def first_maintenance(base: date, interval_months: int) -> date:
     return day
 
 
-def complete_maintenance(entry: FolderEntry) -> FolderEntry:
+def complete_maintenance(entry: FolderEntry, user=None) -> FolderEntry:
     """Wartung erledigt: nächster Termin = heute + Intervall. Ohne Intervall
-    entfällt der nächste Termin."""
+    entfällt der nächste Termin. Seit Home Phase 07: hat das Gerät Wartungspläne, wird der früheste offene erledigt
+    (mit Historieneintrag)."""
+    from . import inventory
+    from .models import MaintenancePlan
+
+    plan = (MaintenancePlan.objects.filter(entry=entry, archived_at__isnull=True, next_due__isnull=False)
+            .order_by('next_due', 'id').first())
+    if plan is not None:
+        inventory.complete(plan.pk, entry.household_id, user, done_on=timezone.localdate(), cost=None, currency='',
+                           performed_by='', note='', request_id=None)
+        entry.refresh_from_db()
+        return entry
     today = timezone.localdate()
     entry.last_maintenance = today
     if entry.maintenance_interval_months:

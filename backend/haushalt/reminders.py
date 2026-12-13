@@ -29,7 +29,7 @@ from core.models import HouseholdMembership, PushDelivery, PushSubscription, Use
 from core.push_delivery import deliver
 
 from . import recurrence
-from .models import Task
+from .models import FolderEntry, MaintenancePlan, Task
 
 WINDOW = timedelta(minutes=30)
 TOPIC_FIELD = 'push_household'
@@ -101,9 +101,59 @@ def due_reminders(now: datetime) -> list[DueReminder]:
                                f'/haushalt?tab=aufgaben&aufgabe={task.pk}'))
     if not out:
         return []
+    return _reachable(out)
+
+
+def _reachable(out: list[DueReminder]) -> list[DueReminder]:
+    """Nur Personen mit mindestens einem Gerät und eingeschaltetem Thema „Haushalt“."""
+    if not out:
+        return []
     with_devices = set(PushSubscription.objects.filter(user_id__in={d.user_id for d in out}).values_list('user_id', flat=True))
     muted = set(UserPreference.objects.filter(user_id__in=with_devices, **{TOPIC_FIELD: False}).values_list('user_id', flat=True))
     return [d for d in out if d.user_id in with_devices and d.user_id not in muted]
+
+
+MAX_MAINTENANCE_LEAD_DAYS = 60
+
+
+def maintenance_moment(plan: MaintenancePlan) -> datetime | None:
+    """Home Phase 07: Wartung um 09:00 am Fälligkeitstag minus Vorlauf in Tagen (docs/home/HOME_MAINTENANCE_MANAGEMENT.md)."""
+    if plan.reminder_days is None or plan.next_due is None:
+        return None
+    return datetime.combine(plan.next_due - timedelta(days=plan.reminder_days), DEFAULT_TIME).replace(tzinfo=recurrence.zone())
+
+
+def maintenance_reminders(now: datetime) -> list[DueReminder]:
+    """Wartungen erinnern alle Erwachsenen des Haushalts (der Ordner ist für Kind-Konten gesperrt), genau einmal je
+    Person und Termin (`hhw:<Plan>:<Zeitpunkt>`). Archivierte Pläne, archivierte oder außer Betrieb gesetzte
+    Gegenstände erinnern nicht."""
+    since = now - WINDOW
+    tz = recurrence.zone()
+    today = now.astimezone(tz).date()
+    lower = (since - timedelta(days=1)).astimezone(tz).date()
+    upper = (now + timedelta(days=MAX_MAINTENANCE_LEAD_DAYS + 1)).astimezone(tz).date()
+    plans = list(
+        MaintenancePlan.objects.filter(
+            reminder_days__isnull=False, next_due__range=(lower, upper), archived_at__isnull=True,
+            entry__archived_at__isnull=True, entry__kind=FolderEntry.Kind.DEVICE,
+        ).exclude(entry__status=FolderEntry.Status.RETIRED).select_related('entry')
+    )
+    if not plans:
+        return []
+    adults: dict[int, list[int]] = {}
+    for household_id, user_id in (HouseholdMembership.objects.filter(household_id__in={p.entry.household_id for p in plans})
+                                  .exclude(role=HouseholdMembership.Role.CHILD_ACCOUNT).values_list('household_id', 'user_id')):
+        adults.setdefault(household_id, []).append(user_id)
+    out: list[DueReminder] = []
+    for plan in plans:
+        at = maintenance_moment(plan)
+        if at is None or not (since < at <= now):
+            continue
+        body = f'{plan.entry.name} · fällig {_when(plan.next_due, today)}'
+        for user_id in adults.get(plan.entry.household_id, []):
+            out.append(DueReminder(plan.pk, user_id, f'hhw:{plan.pk}:{int(at.timestamp())}', plan.title, body,
+                                   f'/haushalt?tab=inventar&gegenstand={plan.entry_id}'))
+    return _reachable(out)
 
 
 def send_due(now: datetime | None = None, dry_run: bool = False) -> dict:
@@ -111,7 +161,7 @@ def send_due(now: datetime | None = None, dry_run: bool = False) -> dict:
     stats = {'due': 0, 'sent': 0, 'skipped': 0, 'failed': 0}
     if not webpush.enabled():
         return stats
-    for due in due_reminders(now):
+    for due in [*due_reminders(now), *maintenance_reminders(now)]:
         stats['due'] += 1
         if dry_run:
             stats['sent'] += 1
@@ -122,7 +172,7 @@ def send_due(now: datetime | None = None, dry_run: bool = False) -> dict:
         except IntegrityError:
             stats['skipped'] += 1  # schon verschickt (auch bei gleichzeitigem Lauf)
             continue
-        payload = webpush.notification_payload(due.title, due.body, due.url, f'hh:{due.task_id}')
+        payload = webpush.notification_payload(due.title, due.body, due.url, due.key.rsplit(':', 1)[0])
         results = [deliver(sub, payload) for sub in PushSubscription.objects.filter(user_id=due.user_id)]
         stats['sent' if any(results) else 'failed'] += 1
     return stats

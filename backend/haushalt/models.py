@@ -526,6 +526,40 @@ class FolderEntry(models.Model):
         'HomeCategory', on_delete=models.RESTRICT, null=True, blank=True, related_name='folder_entries'
     )
 
+    # --- Home Phase 07: Inventar (docs/home/HOME_INVENTORY_MANAGEMENT.md) ---
+    # Ein „Gerät“ ist seitdem jeder langlebige Gegenstand. `warranty_end_date` und die Wartungsfelder oben sind
+    # Spiegel der neuen Tabellen (inventory.sync_mirrors) – Heute, Verbindungen und die alte API lesen sie weiter.
+    class ItemType(models.TextChoices):
+        FURNITURE = 'moebel', 'Möbel'
+        APPLIANCE = 'haushaltsgeraet', 'Haushaltsgerät'
+        ELECTRONICS = 'elektronik', 'Elektronik'
+        OTHER = 'sonstiges', 'Sonstiges'
+
+    class Condition(models.TextChoices):
+        NEW = 'neu', 'Neu'
+        GOOD = 'gut', 'Gut'
+        USED = 'gebraucht', 'Gebrauchsspuren'
+        DEFECT = 'defekt', 'Defekt'
+
+    item_type = models.CharField(max_length=16, choices=ItemType.choices, default=ItemType.APPLIANCE)
+    purchase_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    purchase_currency = models.CharField(max_length=3, blank=True, default='')
+    retailer = models.CharField(max_length=120, blank=True, default='')
+    condition = models.CharField(max_length=10, choices=Condition.choices, blank=True, default='')
+    archived_at = models.DateTimeField(null=True, blank=True)
+    cover = models.ForeignKey(
+        'FolderAttachment', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(purchase_price__isnull=True) | models.Q(purchase_price__gte=0),
+                name='haushalt_entry_price_not_negative',
+            ),
+        ]
+        indexes = [models.Index(fields=['household', 'kind', 'archived_at'], name='haushalt_entry_inventory_idx')]
+
     def __str__(self) -> str:
         return f'{self.get_kind_display()}: {self.name}'
 
@@ -548,6 +582,15 @@ class FolderAttachment(models.Model):
     Ordner). Anhängen darf, wer den Eintrag bearbeiten darf; löschen nur, wer hochgeladen hat, und Haushalts-Admins.
     Prüfung, Neukodierung ohne Fotodaten und Grenzen: core/files.py."""
 
+    class DocType(models.TextChoices):
+        INVOICE = 'rechnung', 'Rechnung'
+        RECEIPT = 'kaufbeleg', 'Kaufbeleg'
+        MANUAL = 'anleitung', 'Bedienungsanleitung'
+        WARRANTY = 'garantie', 'Garantiedokument'
+        MAINTENANCE = 'wartung', 'Wartungsnachweis'
+        PHOTO = 'bild', 'Produktbild'
+        OTHER = 'sonstiges', 'Sonstiges'
+
     entry = models.ForeignKey(FolderEntry, on_delete=models.CASCADE, related_name='attachments')
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     file = models.FileField(storage=_private_storage, upload_to=folder_file_path, max_length=200)
@@ -555,9 +598,136 @@ class FolderAttachment(models.Model):
     content_type = models.CharField(max_length=100)
     size = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
+    # Home Phase 07: Art des Dokuments und optionale Zuordnung zu einer Garantie oder einem Wartungsnachweis
+    doc_type = models.CharField(max_length=10, choices=DocType.choices, default=DocType.OTHER)
+    coverage = models.ForeignKey('AssetCoverage', on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
+    maintenance_record = models.ForeignKey(
+        'MaintenanceRecord', on_delete=models.SET_NULL, null=True, blank=True, related_name='documents'
+    )
 
     class Meta:
         ordering = ['id']
+
+
+# ---------------------------------------------------------------------------
+# Home Phase 07 – Garantie, Gewährleistung, Wartung (docs/home/HOME_WARRANTY_MANAGEMENT.md,
+# HOME_MAINTENANCE_MANAGEMENT.md)
+# ---------------------------------------------------------------------------
+
+
+class AssetCoverage(models.Model):
+    """Eine Frist zu einem Gegenstand: freiwillige Herstellergarantie, gesetzliche Gewährleistung (wie die Person sie
+    einträgt – Lumiknot rechnet keine Fristen nach Land oder Kaufart aus) oder eine eigene Frist."""
+
+    class Kind(models.TextChoices):
+        GUARANTEE = 'garantie', 'Herstellergarantie'
+        STATUTORY = 'gewaehrleistung', 'Gesetzliche Gewährleistung'
+        CUSTOM = 'eigene', 'Eigene Frist'
+
+    entry = models.ForeignKey(FolderEntry, on_delete=models.CASCADE, related_name='coverages')
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    title = models.CharField(max_length=80, blank=True, default='')
+    provider = models.CharField(max_length=120, blank=True, default='')
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField()
+    terms = models.TextField(max_length=2000, blank=True, default='')
+    # Aus dem früheren Feld warranty_end_date übernommen (Migration 0019 / alte API) – wird von dort weiter gepflegt
+    legacy = models.BooleanField(default=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['end_date', 'id']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(start_date__isnull=True) | models.Q(end_date__gte=models.F('start_date')),
+                name='haushalt_coverage_end_after_start',
+            ),
+            models.UniqueConstraint(fields=['entry'], condition=models.Q(legacy=True), name='haushalt_coverage_one_legacy'),
+        ]
+
+
+class MaintenancePlan(models.Model):
+    """Eine Wartung eines Gegenstands (Filter wechseln, Entkalken, Heizungswartung). Einmalig oder wiederkehrend nach
+    den Regeln aus Home Phase 04 (haushalt/recurrence.py): „Nach Kalender“ (feste Termine ab `start_date`) oder „Nach
+    Erledigung“ (Erledigungstag + Intervall)."""
+
+    class Mode(models.TextChoices):
+        ONCE = 'einmalig', 'Einmalig'
+        CALENDAR = 'kalender', 'Nach Kalender'
+        COMPLETION = 'erledigung', 'Nach Erledigung'
+
+    entry = models.ForeignKey(FolderEntry, on_delete=models.CASCADE, related_name='maintenance_plans')
+    title = models.CharField(max_length=80)
+    mode = models.CharField(max_length=10, choices=Mode.choices, default=Mode.COMPLETION)
+    interval_days = models.PositiveSmallIntegerField(null=True, blank=True)
+    interval_months = models.PositiveSmallIntegerField(null=True, blank=True)
+    start_date = models.DateField(null=True, blank=True)
+    next_due = models.DateField(null=True, blank=True)
+    last_done = models.DateField(null=True, blank=True)
+    # Push-Erinnerung so viele Tage vor der Fälligkeit (Thema „Haushalt“); None = keine
+    reminder_days = models.PositiveSmallIntegerField(null=True, blank=True)
+    notes = models.TextField(max_length=1000, blank=True, default='')
+    archived_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    legacy = models.BooleanField(default=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['next_due', 'id']
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(mode='einmalig', interval_days__isnull=True, interval_months__isnull=True)
+                    | (~models.Q(mode='einmalig') & (
+                        models.Q(interval_days__isnull=False, interval_months__isnull=True)
+                        | models.Q(interval_days__isnull=True, interval_months__isnull=False)
+                    ))
+                ),
+                name='haushalt_maintenance_interval_matches_mode',
+            ),
+            models.UniqueConstraint(fields=['entry'], condition=models.Q(legacy=True), name='haushalt_maintenance_one_legacy'),
+        ]
+        indexes = [models.Index(fields=['next_due'], name='haushalt_maintenance_due_idx')]
+
+
+class MaintenanceRecord(models.Model):
+    """Eine erledigte Wartung (Historie). Hält den Stand des Plans davor fest, damit „Rückgängig“ ihn genau
+    wiederherstellt. Kosten sind privat wie Beträge im Haushaltsordner (nur wer sie erfasst hat)."""
+
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    household = models.ForeignKey(Household, on_delete=models.CASCADE, related_name='+')
+    entry = models.ForeignKey(FolderEntry, on_delete=models.CASCADE, related_name='maintenance_records')
+    plan = models.ForeignKey(MaintenancePlan, on_delete=models.SET_NULL, null=True, blank=True, related_name='records')
+    plan_title = models.CharField(max_length=80)
+    done_on = models.DateField()
+    due_date = models.DateField(null=True, blank=True)
+    cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, blank=True, default='')
+    performed_by = models.CharField(max_length=120, blank=True, default='')
+    note = models.TextField(max_length=1000, blank=True, default='')
+    request_id = models.UUIDField(null=True, blank=True)
+    previous_next_due = models.DateField(null=True, blank=True)
+    previous_last_done = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_by_name = models.CharField(max_length=150, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-done_on', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['household', 'request_id'], condition=models.Q(request_id__isnull=False),
+                name='haushalt_maintenance_record_request_unique',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(cost__isnull=True) | models.Q(cost__gte=0), name='haushalt_maintenance_cost_not_negative'
+            ),
+        ]
+        indexes = [models.Index(fields=['entry', '-done_on'], name='haushalt_maint_record_idx')]
 
 
 # ---------------------------------------------------------------------------

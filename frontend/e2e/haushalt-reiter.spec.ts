@@ -10,7 +10,7 @@ const VIEWS = [
   { query: 'tab=aufgaben&ansicht=wiederkehrend', component: 'app-routinen-tab', ready: 'Tägliche Routinen' },
   { query: 'tab=einkaufen', component: 'app-einkauf-tab', ready: 'Wocheneinkauf' },
   { query: 'tab=vorraete', component: 'app-vorraete-tab', ready: 'Im Blick behalten' },
-  { query: 'tab=inventar', component: 'app-ordner-tab', ready: 'Meine Geräte' },
+  { query: 'tab=inventar', component: 'app-inventar-tab', ready: 'Im Blick behalten' },
   { query: 'bereich=vertraege', component: 'app-ordner-tab', ready: 'Meine Verträge' },
 ];
 
@@ -42,8 +42,8 @@ test('exactly five subpages; old links land on the new ones', async ({ page }) =
     ['tab=routinen', 'aufgaben', 'Tägliche Routinen', /tab=aufgaben/],
     ['tab=einkauf', 'einkaufen', 'Wocheneinkauf', /tab=einkaufen/],
     ['tab=ordner', 'uebersicht', 'Meine Verträge', /bereich=vertraege/],
-    ['tab=zuhause', 'inventar', 'Meine Geräte', /tab=inventar/],
-    ['tab=zuhause&bereich=geraete', 'inventar', 'Meine Geräte', /tab=inventar/],
+    ['tab=zuhause', 'inventar', 'Im Blick behalten', /tab=inventar/],
+    ['tab=zuhause&bereich=geraete', 'inventar', 'Im Blick behalten', /tab=inventar/],
     ['tab=zuhause&bereich=vertraege', 'uebersicht', 'Meine Verträge', /bereich=vertraege/],
   ] as const) {
     await page.goto(`/demo/haushalt?${old}`);
@@ -67,9 +67,9 @@ test('Übersicht › Verträge: card opens the contracts, back returns, no switc
   await page.getByRole('button', { name: 'Übersicht', exact: true }).click();
   await expect(page).not.toHaveURL(/bereich=/);
   await expect(page.locator('app-uebersicht-tab')).toBeVisible();
-  // Inventar: Geräte, eigener Hauptknopf, kein Umschalter
+  // Inventar (Home Phase 07): Gegenstände, eigener Hauptknopf, kein Umschalter
   await page.locator('#hh-tab-inventar').click();
-  await expect(page.locator('.page-head__action')).toHaveText('Gerät hinzufügen');
+  await expect(page.locator('.page-head__action')).toHaveText('Gegenstand hinzufügen');
   await expect(page.locator('.section-switch')).toHaveCount(0);
 });
 
@@ -189,21 +189,18 @@ test('contracts: the end may not lie before the start', async ({ page }) => {
   await expect(page.locator('.row__name b', { hasText: 'Fitnessstudio' })).toBeVisible();
 });
 
-test('devices: retire a device and delete it after confirming', async ({ page }) => {
+test('inventory: delete an item only after confirming (Home Phase 07)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
   await page.goto('/demo/haushalt?tab=inventar');
-  await expect(page.locator('.page-head__action')).toHaveText('Gerät hinzufügen');
-  await page.locator('.row__main', { hasText: 'Backofen' }).click();
-  await page.getByRole('button', { name: 'Außer Betrieb setzen' }).click();
-  await expect(page.locator('.detail .pill')).toHaveText('Außer Betrieb');
-  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
-  await page.getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.locator('.page-head__action')).toHaveText('Gegenstand hinzufügen');
+  await page.locator('.item__main', { hasText: 'Backofen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: 'Gegenstand löschen' }).click();
   // Erst nach der Bestätigung wird gelöscht
-  await expect(page.locator('.row__name b', { hasText: 'Backofen' })).toBeVisible();
   await expect(page.getByText('Wirklich löschen?')).toBeVisible();
   await page.getByRole('button', { name: 'Ja, löschen' }).click();
-  await expect(page.locator('.row__name b', { hasText: 'Backofen' })).toHaveCount(0);
+  await expect(page.locator('.item .product__name', { hasText: 'Backofen' })).toHaveCount(0);
 });
 
 async function signedInEmptyHousehold(page: Page) {
@@ -320,30 +317,11 @@ for (const width of [390, 1440]) {
   });
 }
 
-// Zuhause: „Als Nächstes“ mit großem Datum, Kennzahlen als Filter-Chips, Geräte nach Raum (Außer Betrieb zuletzt)
+// Verträge: „Als Nächstes“ mit Kündigungsfristen (Geräte zeigt seit Home Phase 07 das Inventar, e2e/haushalt-inventar-phase07.spec.ts)
 for (const width of [390, 1440]) {
-  test(`Zuhause: next deadlines, filter chips and devices by room at ${width}px`, async ({ page }) => {
+  test(`Verträge: next deadlines fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route('http://localhost:8000/api/**', (route) => route.abort());
-    await page.goto('/demo/haushalt?tab=inventar');
-    const next = page.locator('.next__item');
-    await expect(next.first()).toBeVisible();
-    expect(await next.count()).toBeLessThanOrEqual(4);
-    await expect(next.first()).toContainText(/(Wartung|Garantie endet).*\(am \d\d\.\d\d\.\d{4}\)/);
-    // Antippen wählt den Eintrag aus
-    const name = (await next.nth(1).locator('.next__label').innerText()).trim();
-    await next.nth(1).click();
-    if (width >= 761) await expect(page.locator('#zuhause-detail-heading')).toHaveText(name);
-    else await expect(page.locator('.detail.is-open #zuhause-detail-heading')).toHaveText(name);
-    await page.keyboard.press('Escape');
-
-    const heads = page.locator('.room-head');
-    await expect(heads.first()).toContainText('Küche');
-    await expect(heads.last()).toContainText('Außer Betrieb');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-    expect((await new AxeBuilder({ page }).include('app-ordner-tab').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
-
     // Verträge: Kündigungsfristen in der Zeitleiste, lange Namen gekürzt statt übergelaufen
     await page.goto('/demo/haushalt?bereich=vertraege');
     await expect(page.locator('.next__item').first()).toContainText(/Kündigen bis/);

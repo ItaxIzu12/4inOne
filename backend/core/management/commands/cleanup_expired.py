@@ -52,3 +52,8 @@ class Command(BaseCommand):
                 if count and not dry_run:
                     queryset.delete()
                 self.stdout.write(f'{label}: {count}{" (nur gezählt)" if dry_run else ""}')
+        # Dateien ohne Datensatz (core/registry.py › ORPHAN_FILES) – erst nach dem Löschen oben, damit auch Dateien
+        # gerade entfernter Einträge dabei sind, die beim Commit nicht gelöscht werden konnten
+        for orphan_files in registry.hooks(registry.ORPHAN_FILES):
+            for label, count in orphan_files(dry_run).items():
+                self.stdout.write(f'{label}: {count}{" (nur gezählt)" if dry_run else ""}')

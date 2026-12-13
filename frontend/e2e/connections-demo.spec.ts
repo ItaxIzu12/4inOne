@@ -54,9 +54,8 @@ test('auch Haushaltsaufgaben und Geräte zeigen ihre Verknüpfungen in der Demo;
   // Gerät: Verknüpfen bietet genau die Arten aus dem Backend; keins der Demo-Sparziele passt zur Waschmaschine
   await page.goto('/demo/haushalt?tab=inventar');
   await page.getByRole('button', { name: /^Waschmaschine/ }).first().click();
-  const dialog = page.getByRole('dialog');
-  if (!(await dialog.count())) await page.getByRole('button', { name: 'Bearbeiten' }).last().click();
-  const deviceLinks = page.getByRole('dialog').locator('app-connections');
+  // Home Phase 07: Verknüpfungen stehen im Inventar-Detail unter „Überblick“
+  const deviceLinks = page.getByRole('dialog', { name: 'Waschmaschine' }).locator('app-connections');
   await deviceLinks.getByRole('button', { name: /^\+? ?Verknüpfen$/ }).click();
   await expect(deviceLinks.locator('.wizard .choice')).toHaveText(['Sparziel', 'Haushaltsaufgabe', 'Aufgabe', 'Transaktion', 'Notiz']);
   await deviceLinks.getByRole('button', { name: 'Sparziel' }).click();

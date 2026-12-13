@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
 from core.permissions import HouseholdScopedPermission
-from haushalt import services, shopping, stammdaten
+from haushalt import inventory, services, shopping, stammdaten
 from haushalt.models import (
     FolderAttachment, FolderEntry, Section, ShoppingItem, ShoppingList, ShoppingTemplate, ShoppingTrip, Task,
     TaskCompletion,
@@ -687,6 +687,42 @@ class TaskLoadView(APIView):
 # ---------------------------------------------------------------------------
 
 
+def _attachment_data(attachment: FolderAttachment, user, can_delete: bool) -> dict:
+    return {
+        'id': attachment.id, 'name': attachment.name, 'content_type': attachment.content_type, 'size': attachment.size,
+        'can_delete': can_delete, 'doc_type': attachment.doc_type, 'coverage_id': attachment.coverage_id,
+        'record_id': attachment.maintenance_record_id,
+        'created_at': attachment.created_at.isoformat() if attachment.created_at else None,
+    }
+
+
+def _document_meta(entry: FolderEntry, data, partial: bool = False) -> dict:
+    """Home Phase 07: Dokumentart und Zuordnung prüfen – Garantie und Wartungsnachweis nur desselben Gegenstands."""
+    from .models import AssetCoverage, MaintenanceRecord
+
+    out = {}
+    if 'doc_type' in data or not partial:
+        doc_type = str(data.get('doc_type') or FolderAttachment.DocType.OTHER)
+        if doc_type not in FolderAttachment.DocType.values:
+            raise ValidationError({'doc_type': 'Diese Dokumentart gibt es nicht.'})
+        out['doc_type'] = doc_type
+    for field, model, attr in (('coverage_id', AssetCoverage, 'coverage'), ('record_id', MaintenanceRecord, 'maintenance_record')):
+        if field not in data:
+            continue
+        raw = data.get(field)
+        if raw in (None, '', 'null'):
+            out[attr] = None
+            continue
+        try:
+            target = model.objects.filter(pk=int(raw), entry=entry).first()
+        except (TypeError, ValueError):
+            target = None
+        if target is None:
+            raise ValidationError({field: 'Gehört nicht zu diesem Gegenstand.'})
+        out[attr] = target
+    return out
+
+
 class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
     serializer_class = FolderEntrySerializer
     permission_classes = [IsAuthenticated, NoChildAccount, HouseholdScopedPermission]
@@ -698,10 +734,16 @@ class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
     def get_queryset(self):
         return (
             FolderEntry.objects.select_related('household', 'room_ref', 'category_ref')
-            .prefetch_related('attachments')
-            .filter(household=active_household(self.request.user))
+            .prefetch_related('attachments', 'coverages', 'maintenance_plans')
+            .filter(household=active_household(self.request.user), **self._archive_filter())
             .order_by('kind', 'name')
         )
+
+    def _archive_filter(self) -> dict:
+        """Home Phase 07: archivierte Gegenstände nur mit `?archiviert=1` in der Liste (einzeln immer erreichbar)."""
+        if self.action != 'list':
+            return {}
+        return {'archived_at__isnull': self.request.query_params.get('archiviert') != '1'}
 
     def perform_create(self, serializer):
         household = _require_membership(self.request).household
@@ -729,29 +771,52 @@ class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
             content_type, name, content = file_rules.prepare_upload(upload, file_rules.NOTE_TYPES)
         except file_rules.UploadRejected as error:
             raise ValidationError({'file': str(error)})
+        doc = _document_meta(entry, request.data)
+        limit = inventory.MAX_DOCUMENTS if entry.kind == FolderEntry.Kind.DEVICE else services.MAX_FOLDER_ATTACHMENTS
         with transaction.atomic():
             # Sperre auf den Eintrag: gleichzeitige Uploads überschreiten die Grenzen nicht
             entry = FolderEntry.objects.select_for_update().get(pk=entry.pk)
-            if entry.attachments.count() >= services.MAX_FOLDER_ATTACHMENTS:
-                raise ValidationError({'file': f'An einen Eintrag passen höchstens {services.MAX_FOLDER_ATTACHMENTS} Dateien.'})
+            if entry.attachments.count() >= limit:
+                raise ValidationError({'file': f'An einen Eintrag passen höchstens {limit} Dateien.'})
             used = FolderAttachment.objects.filter(entry__household_id=entry.household_id).aggregate(total=Sum('size'))['total'] or 0
             if used + content.size > services.FOLDER_FILES_QUOTA:
                 raise ValidationError({'file': 'Der Speicherplatz des Haushalts (500 MB) reicht dafür nicht mehr.'})
-            attachment = FolderAttachment(entry=entry, uploaded_by=request.user, name=name, content_type=content_type, size=content.size)
+            attachment = FolderAttachment(entry=entry, uploaded_by=request.user, name=name, content_type=content_type,
+                                          size=content.size, **doc)
             attachment.file.save('upload', content, save=False)
-            attachment.save()
-        return Response(
-            {'id': attachment.id, 'name': attachment.name, 'content_type': attachment.content_type, 'size': attachment.size, 'can_delete': True},
-            status=status.HTTP_201_CREATED,
-        )
+            # Scheitert die Transaktion danach, fällt die Datei sofort wieder weg (sonst später die Waisensuche)
+            stored = (attachment.file.storage, attachment.file.name)
+            try:
+                attachment.save()
+            except Exception:
+                inventory.remove_file(*stored)
+                raise
+            if doc.get('doc_type') == FolderAttachment.DocType.PHOTO and entry.cover_id is None and content_type.startswith('image/'):
+                FolderEntry.objects.filter(pk=entry.pk).update(cover=attachment)
+        return Response(_attachment_data(attachment, request.user, can_delete=True), status=status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=['get', 'delete'], url_path=r'anhaenge/(?P<attachment_id>[0-9]+)')
+    @action(detail=True, methods=['get', 'delete', 'patch'], url_path=r'anhaenge/(?P<attachment_id>[0-9]+)')
     def attachment(self, request, pk=None, attachment_id=None):
-        """Inhalt ansehen (Mitglieder) oder löschen (hochladende Person oder Haushalts-Admin)."""
+        """Inhalt ansehen (Mitglieder), Art/Name/Zuordnung ändern (Mitglieder) oder löschen (hochladende Person oder
+        Haushalts-Admin). Der Inhalt kommt nie über eine öffentliche URL – nur über diesen Endpunkt mit Rechteprüfung."""
         entry = self.get_object()
         attachment = entry.attachments.filter(pk=attachment_id).first()
         if attachment is None:
             raise NotFound()
+        if request.method == 'PATCH':
+            changes = _document_meta(entry, request.data, partial=True)
+            if 'name' in request.data:
+                from core import files as file_rules
+
+                clean = file_rules.clean_name(str(request.data['name']))
+                if not clean:
+                    raise ValidationError({'name': 'Bitte einen Namen angeben.'})
+                changes['name'] = clean[:160]
+            for field, value in changes.items():
+                setattr(attachment, field, value)
+            attachment.save(update_fields=list(changes) or None)
+            admin = services.is_household_admin(entry.household_id, request.user)
+            return Response(_attachment_data(attachment, request.user, can_delete=admin or attachment.uploaded_by_id == request.user.pk))
         if request.method == 'DELETE':
             if attachment.uploaded_by_id != request.user.pk and not services.is_household_admin(entry.household_id, request.user):
                 raise PermissionDenied('Dieses Bild kann nur die Person löschen, die es hochgeladen hat, oder ein Admin.')
@@ -769,4 +834,4 @@ class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
         entry = self.get_object()
         if entry.kind != FolderEntry.Kind.DEVICE:
             raise ValidationError('Nur Geräte haben Wartungstermine.')
-        return Response(self.get_serializer(services.complete_maintenance(entry)).data)
+        return Response(self.get_serializer(services.complete_maintenance(entry, request.user)).data)

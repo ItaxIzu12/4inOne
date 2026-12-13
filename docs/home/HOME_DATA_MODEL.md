@@ -119,3 +119,14 @@ Basiseinheit Decimal 18,6 ≥ 0, Haltbarkeitsart + Datum konsistent per Check-Co
 Charge, Charge PROTECT). `HouseholdSettings`: `pantry_seeded`, `expiry_warning_days`. Migrationen `haushalt 0017`
 (Schema, additiv) und `0018` (Start-Lagerorte und Vorratskategorien für bestehende Haushalte, rückwärts ohne Wirkung).
 Details: [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) § 2.
+
+## Home Phase 07 – Inventar (13.12.2026)
+
+`FolderEntry` (Art `geraet`) erweitert um `item_type`, `purchase_price` Decimal 10,2 (≥ 0 per Check-Constraint),
+`purchase_currency`, `retailer`, `condition`, `archived_at`, `cover` (FK auf `FolderAttachment`, SET_NULL); alte
+Garantie-/Wartungsfelder bleiben als Spiegel. `FolderAttachment` erweitert um `doc_type`, `coverage`, `maintenance_record`.
+Neu `AssetCoverage` (Garantie/Gewährleistung/eigene Frist; Ende ≥ Beginn; höchstens eine `legacy` je Gegenstand),
+`MaintenancePlan` (Art und Intervall konsistent per Check-Constraint, `version`, höchstens ein `legacy` je Gegenstand)
+und `MaintenanceRecord` (Historie; `request_id` je Haushalt eindeutig, Stand vor der Erledigung für die Rücknahme).
+Migrationen `haushalt 0019` (Schema, additiv) und `0020` (alte Gerätefelder → Garantie/Plan, Bilder → Art `bild` und
+Titelbild; wiederholbar, mit Rückweg). Details: [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) § 2.

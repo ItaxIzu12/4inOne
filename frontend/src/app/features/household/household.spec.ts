@@ -12,7 +12,9 @@ import { Haushalt } from './household';
 import { HAUSHALT_DATA_PROVIDER } from './data/household-data-provider';
 import { HomeMasterDataApi } from './data/masterdata-api.service';
 import { DemoHomeMasterDataApi } from './data/demo-masterdata';
+import { DemoInventoryApi } from './data/demo-inventory';
 import { DemoPantryApi } from './data/demo-pantry';
+import { InventoryApi } from './data/inventory-api.service';
 import { PantryApi } from './data/pantry-api.service';
 import { daysUntil, todayIso } from './shared/household-logic';
 
@@ -28,6 +30,7 @@ describe('Haushalt (Demo)', () => {
         { provide: HAUSHALT_DATA_PROVIDER, useClass: DemoHaushaltDataProvider },
         { provide: HomeMasterDataApi, useClass: DemoHomeMasterDataApi },
         { provide: PantryApi, useClass: DemoPantryApi },
+        { provide: InventoryApi, useClass: DemoInventoryApi },
       ],
     }).compileComponents();
   });
@@ -369,20 +372,20 @@ describe('Haushalt (Demo)', () => {
     expect(text(row.querySelector('.task__meta'))).not.toContain('Überfällig');
   });
 
-  it('Inventar shows the devices; contracts open from the overview', () => {
+  it('Inventar shows the items (Home Phase 07); contracts open from the overview', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
     openTab(fixture, 'inventar');
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(text(compiled.querySelector('.page-head__action'))).toBe('Gerät hinzufügen');
-    expect(Array.from(compiled.querySelectorAll('app-ordner-tab .stat__value')).map(text)).toEqual(['7', '1', '2', '0']);
-    // Außer Betrieb gesetzte Geräte stehen am Ende
-    const devices = Array.from(compiled.querySelectorAll('app-ordner-tab .row__name b')).map(text);
-    expect(devices.at(-1)).toBe('Alter Trockner');
-    expect(devices).not.toContain('Strom');
-
-    expect(compiled.querySelector('app-ordner-tab .section-switch')).toBeNull();
+    expect(text(compiled.querySelector('.page-head__action'))).toBe('Gegenstand hinzufügen');
+    // Was Aufmerksamkeit braucht zuerst (Wartung bald fällig, Garantie endet), dann nach Name; archiviert fehlt
+    const items = Array.from(compiled.querySelectorAll('app-inventar-tab .item .product__name')).map(text);
+    expect(items.slice(0, 2)).toEqual(['Geschirrspüler', 'Kaffeemaschine']);
+    expect(items).toContain('Waschmaschine');
+    expect(items).not.toContain('Alter Trockner');
+    expect(items).not.toContain('Strom');
+    expect(compiled.querySelector('app-ordner-tab')).toBeNull();
 
     openTab(fixture, 'uebersicht');
     (compiled.querySelector<HTMLButtonElement>('.today__contracts .shop__open')!).click();
@@ -403,18 +406,21 @@ describe('Haushalt (Demo)', () => {
     expect(Array.from(compiled.querySelectorAll('app-ordner-tab .row__name b')).map(text)).toEqual(['Streaming']);
   });
 
-  it('a device can be retired and loses its deadlines', () => {
+  it('an item can be archived and comes back from the archive', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
     openTab(fixture, 'inventar');
     const compiled = fixture.nativeElement as HTMLElement;
-    const heizung = Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-ordner-tab .row__main')).find((r) => text(r).includes('Heizung'))!;
+    const heizung = Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-inventar-tab .item__main')).find((r) => text(r).includes('Heizung'))!;
     heizung.click();
     fixture.detectChanges();
-    (Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-ordner-tab .detail__actions button')).find((b) => text(b) === 'Außer Betrieb setzen')!).click();
+    (Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-inventory-detail .detail__manage button')).find((b) => text(b) === 'Archivieren')!).click();
     fixture.detectChanges();
-    expect(text(compiled.querySelector('app-ordner-tab .detail .pill'))).toBe('Außer Betrieb');
-    expect(text(compiled.querySelector('app-save-feedback'))).toContain('außer Betrieb gesetzt');
+    expect(text(compiled.querySelector('app-save-feedback'))).toContain('„Heizung“ archiviert');
+    expect(Array.from(compiled.querySelectorAll('app-inventar-tab .item .product__name')).map(text)).not.toContain('Heizung');
+    (compiled.querySelector<HTMLButtonElement>('#inv-view-archiv')!).click();
+    fixture.detectChanges();
+    expect(Array.from(compiled.querySelectorAll('app-inventar-tab .item .product__name')).map(text)).toEqual(['Alter Trockner', 'Heizung']);
   });
 });
 

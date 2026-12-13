@@ -113,3 +113,16 @@ Neu unter `vorraete/`: Übersicht `vorraete/` (`products`, `hints`, `warn_days`,
 antworten 201 `{operation, replayed: false, product}`, bei bekannter `request_id` (UUID) 200 mit `replayed: true`.
 Stammdaten: `usage` kennt `products`/`batches`; `stammdaten/einstellungen/` hat `expiry_warning_days` (0–30).
 Vollständige Tabelle: [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) § 4.
+
+## Home Phase 07 – Inventar (13.12.2026)
+
+`ordner/` (Art `geraet`) hat zusätzlich `item_type`, `purchase_price` (privat, sonst `null`), `purchase_currency`,
+`retailer`, `condition`, `archived` (schreiben), `is_archived`, `archived_at`, `cover_id` und die Zusammenfassung
+`inventory` (`next_maintenance`, `maintenance_count`, `coverage`, `coverage_count`, `document_count`); die Liste
+blendet Archiviertes aus, `?archiviert=1` zeigt nur Archiviertes. Anhänge haben `doc_type`, `coverage_id`,
+`record_id`, `created_at` und `PATCH`. Neu: `inventar/` (anstehende Wartungen 30 Tage, endende Fristen 60 Tage),
+`inventar/fristen/` (`?gegenstand=`, CRUD), `inventar/wartungen/` (`?gegenstand=`, `?anstehend=`; PATCH mit
+`version`, 409 mit `current`; DELETE mit Historie 409) mit `erledigt/` (201, bei bekannter `request_id` 200),
+`inventar/wartungsnachweise/` (`?gegenstand=`; DELETE = Rücknahme). Fremde Gegenstand-IDs 404, Kind-Konten 403.
+Details: [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) § 4, [HOME_MAINTENANCE_MANAGEMENT.md](HOME_MAINTENANCE_MANAGEMENT.md),
+[HOME_DOCUMENT_SECURITY.md](HOME_DOCUMENT_SECURITY.md).

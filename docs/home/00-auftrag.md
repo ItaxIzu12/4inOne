@@ -15,6 +15,7 @@
 | 04 | „Lumiknot Home – Household Tasks & Routine Management“ | [HOME_TASKS_AND_ROUTINES.md](HOME_TASKS_AND_ROUTINES.md) (Stand, Testmatrix), [HOME_RECURRENCE_RULES.md](HOME_RECURRENCE_RULES.md), [HOME_REMINDER_BEHAVIOR.md](HOME_REMINDER_BEHAVIOR.md) |
 | 05 | „Lumiknot Home – Shopping List & Shopping Experience“ | [HOME_SHOPPING_LISTS.md](HOME_SHOPPING_LISTS.md) (Stand, Testmatrix), [HOME_SHOPPING_WORKFLOW.md](HOME_SHOPPING_WORKFLOW.md), [HOME_SHOPPING_OFFLINE_BEHAVIOR.md](HOME_SHOPPING_OFFLINE_BEHAVIOR.md) |
 | 06 | „Lumiknot Home – Pantry & Stock Management“ | [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) (Stand, Testmatrix), [HOME_STOCK_MOVEMENT_RULES.md](HOME_STOCK_MOVEMENT_RULES.md), [HOME_EXPIRATION_RULES.md](HOME_EXPIRATION_RULES.md), [HOME_UNIT_HANDLING.md](HOME_UNIT_HANDLING.md) |
+| 07 | „Lumiknot Home – Asset, Warranty & Maintenance Management“ | [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) (Stand, Testmatrix), [HOME_WARRANTY_MANAGEMENT.md](HOME_WARRANTY_MANAGEMENT.md), [HOME_MAINTENANCE_MANAGEMENT.md](HOME_MAINTENANCE_MANAGEMENT.md), [HOME_DOCUMENT_SECURITY.md](HOME_DOCUMENT_SECURITY.md) |
 
 Haushalt V1 ist eingefroren (`docs/HAUSHALT_V1.md`); Phase 02 ist der Beginn von **Haushalt V2**.
 
@@ -171,3 +172,35 @@ nicht wieder; „Auf die Einkaufsliste“ als einziger Einkaufsweg, die Übernah
 ## Stand Phase 06 (12.12.2026)
 
 Siehe [HOME_PANTRY_MANAGEMENT.md](HOME_PANTRY_MANAGEMENT.md) § 7 (Umsetzungsstand und Testmatrix).
+
+## Auftrag Phase 07 (Kurzfassung)
+
+Vollständige Verwaltung langlebiger Haushaltsgegenstände: Gegenstände anlegen, bearbeiten, archivieren mit Name,
+Kategorie, Raum, Hersteller, Modell, optionaler Seriennummer, Kaufdatum, Kaufpreis und Währung, Händler, Zustand,
+Notiz und Produktbild; Arten Möbel, Haushaltsgeräte, Elektronik, eigene. Herstellergarantie, gesetzliche
+Gewährleistung und eigene Fristen getrennt mit Bedingungen und Dokumenten, bald endende anzeigen, keine pauschalen
+Rechtsaussagen und keine fest eingebauten gesetzlichen Fristen. Dokumente (Rechnung, Kaufbeleg, Anleitung,
+Garantieunterlage, Wartungsnachweis, Produktbild) mit Typ- und Größenprüfung, sicheren Namen, Zugriff je Objekt,
+geschütztem Laden, sicherer Ablage, Aufräumen verwaister Dateien, keinem direkten URL-Zugriff, Backup/Restore.
+Wartung je Gegenstand einmalig oder wiederkehrend mit letzter und nächster Fälligkeit, Erinnerung, Historie, Kosten,
+Notizen und Dokumenten auf Basis der Wiederholungslogik aus Phase 04; Planner und Finanzen vorbereiten. Frontend mit
+Übersicht, Suche/Filter, Detail, Dokumenten, Garantie, Wartungshistorie, anstehenden Wartungen und Archiv ohne neue
+Hauptnavigation; Tests und vier Dokumente.
+
+## Entscheidungen des Nutzers zu Phase 07 (13.12.2026)
+
+| Frage | Entscheidung |
+|---|---|
+| Wartung | Eigene Wartungspläne am Gegenstand (mehrere je Gegenstand, je mit Historie, Kosten, Notiz, Nachweis; einmalig, nach Kalender, nach Erledigung); anstehende Wartungen im Inventar und in der Übersicht, nicht in der Aufgabenliste |
+| Erinnerung | Push für Wartungen über den Schalter „Haushalt“, mit Vorlauf, genau einmal je Termin, an Erwachsene; Garantie-Enden nur in der App |
+
+Annahmen ohne Rückfrage (begründet in den vier Dokumenten): Gegenstand bleibt ein `FolderEntry` der Art `geraet`
+(Verknüpfungen, Export, „Heute“ bleiben gültig), alte Gerätefelder als Spiegel; Kaufpreis und Wartungskosten privat
+für die erfassende Person wie alle Beträge im Ordner; Kind-Konten sehen das Inventar nicht (wie bisher Geräte);
+Hinweisfenster 60 Tage für Garantien und 14 Tage für Wartungen (Liste) bzw. 30 Tage („Im Blick behalten“);
+Obergrenzen 20 Fristen, 20 Pläne, 30 Dokumente je Gegenstand; Löschen eines Plans nur ohne Historie; Dokumente kommen
+im Detail statt im Anlegeformular dazu; keine Buchung in Finanzen und keine Planner-Aufgabe (folgt mit Connections).
+
+## Stand Phase 07 (13.12.2026)
+
+Siehe [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) § 7 (Umsetzungsstand und Testmatrix).

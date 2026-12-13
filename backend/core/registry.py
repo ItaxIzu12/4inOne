@@ -75,6 +75,12 @@ class CleanupRules(Protocol):
     def __call__(self, now: datetime) -> dict[str, Any]: ...
 
 
+class OrphanFiles(Protocol):
+    """Dateien im privaten Speicher ohne Datensatz entfernen (bzw. bei `dry_run` nur zählen): {Beschriftung: Anzahl}."""
+
+    def __call__(self, dry_run: bool) -> dict[str, int]: ...
+
+
 class MemberRemoved(Protocol):
     """Vor dem Entfernen einer Person aus einem Haushalt, in derselben Transaktion."""
 
@@ -92,6 +98,7 @@ GUIDE_STEPS = 'guide_steps'
 PLACE_SOURCES = 'place_sources'
 CONTACT_SHARING = 'contact_sharing'
 CLEANUP_RULES = 'cleanup_rules'
+ORPHAN_FILES = 'orphan_files'
 MEMBER_REMOVED = 'member_removed'
 PLANNED_EXPENSES = 'planned_expenses'
 CONTRACT_SOURCES = 'contract_sources'
@@ -120,6 +127,7 @@ SIGNATURES: dict[str, type[Protocol]] = {
     PLACE_SOURCES: PlaceSource,
     CONTACT_SHARING: ContactSharing,
     CLEANUP_RULES: CleanupRules,
+    ORPHAN_FILES: OrphanFiles,
     MEMBER_REMOVED: MemberRemoved,
     PLANNED_EXPENSES: PlannedExpenses,
     CONTRACT_SOURCES: ContractSources,

@@ -12,6 +12,7 @@ from finanzen.public import Category
 from core import rrule
 from haushalt import recurrence, reminders, services, shopping, stammdaten
 from haushalt.models import (
+    FolderAttachment,
     FolderEntry, HomeCategory, HouseholdRoom, ItemMemory, Section, ShoppingItem, ShoppingList, ShoppingTemplate,
     ShoppingTemplateItem, ShoppingTrip, ShoppingTripItem, Task, TaskCompletion,
 )
@@ -739,6 +740,11 @@ class FolderEntrySerializer(_RoomRefMixin, serializers.ModelSerializer):
     room_archived = serializers.SerializerMethodField()
     category_id = _HouseholdField(HomeCategory, source='category_ref', required=False, allow_null=True)
     category_archived = serializers.SerializerMethodField()
+    # Home Phase 07: Inventar (docs/home/HOME_INVENTORY_MANAGEMENT.md)
+    archived = serializers.BooleanField(write_only=True, required=False)
+    is_archived = serializers.SerializerMethodField()
+    cover_id = serializers.IntegerField(required=False, allow_null=True)
+    inventory = serializers.SerializerMethodField()
 
     class Meta:
         model = FolderEntry
@@ -781,12 +787,73 @@ class FolderEntrySerializer(_RoomRefMixin, serializers.ModelSerializer):
             'category_archived',
             'deadlines',
             'attachments',
+            'item_type',
+            'purchase_price',
+            'purchase_currency',
+            'retailer',
+            'condition',
+            'archived',
+            'is_archived',
+            'archived_at',
+            'cover_id',
+            'inventory',
             'created_at',
             'updated_at',
         ]
         read_only_fields = [
-            'id', 'effective_status', 'cancellation_deadline', 'term_outdated', 'monthly_equivalent', 'deadlines', 'created_at', 'updated_at'
+            'id', 'effective_status', 'cancellation_deadline', 'term_outdated', 'monthly_equivalent', 'deadlines', 'created_at',
+            'updated_at', 'archived_at',
         ]
+
+    LEGACY_FIELDS = ('warranty_end_date', 'maintenance_interval_months', 'maintenance_due_date', 'last_maintenance')
+
+    def create(self, validated_data):
+        archived = validated_data.pop('archived', None)
+        if archived:
+            validated_data['archived_at'] = timezone.now()
+        entry = super().create(validated_data)
+        self._after_save(entry, validated_data)
+        return entry
+
+    def _after_save(self, entry, validated_data):
+        from . import inventory
+
+        legacy = {field: getattr(entry, field) for field in self.LEGACY_FIELDS if field in validated_data}
+        if legacy:
+            inventory.apply_legacy(entry, legacy, self._viewer())
+            entry.refresh_from_db()
+
+    def get_is_archived(self, obj) -> bool:
+        return obj.archived_at is not None
+
+    def get_inventory(self, obj) -> dict | None:
+        """Kurzfassung für Liste und Detail: nächste Wartung, Garantiestand, Zahl der Dokumente."""
+        if obj.kind != FolderEntry.Kind.DEVICE:
+            return None
+        from . import inventory
+
+        today = timezone.localdate()
+        plans = [p for p in obj.maintenance_plans.all() if p.archived_at is None and p.next_due is not None]
+        plans.sort(key=lambda p: (p.next_due, p.pk))
+        coverages = list(obj.coverages.all())
+        running = [c for c in coverages if c.end_date >= today]
+        running.sort(key=lambda c: c.end_date)
+        documents = list(obj.attachments.all())
+        return {
+            'next_maintenance': (
+                {'id': plans[0].pk, 'title': plans[0].title, 'date': plans[0].next_due.isoformat(),
+                 'state': inventory.maintenance_state(plans[0], today)} if plans else None
+            ),
+            'maintenance_count': len(plans),
+            'coverage': (
+                {'kind': running[0].kind, 'end_date': running[0].end_date.isoformat(),
+                 'state': inventory.coverage_state(running[0], today)} if running else
+                ({'kind': coverages[-1].kind, 'end_date': max(c.end_date for c in coverages).isoformat(), 'state': 'abgelaufen'}
+                 if coverages else None)
+            ),
+            'coverage_count': len(coverages),
+            'document_count': len(documents),
+        }
 
     def _viewer(self):
         request = self.context.get('request')
@@ -810,14 +877,23 @@ class FolderEntrySerializer(_RoomRefMixin, serializers.ModelSerializer):
             data['cost'] = None
             data['monthly_equivalent'] = None
             data['next_cost'] = data['next_cost_from'] = None
+            data['purchase_price'] = None  # Home Phase 07: Kaufpreis privat wie alle Beträge im Ordner
+        if instance.kind != FolderEntry.Kind.DEVICE:
+            for field in ('item_type', 'purchase_price', 'purchase_currency', 'retailer', 'condition', 'cover_id', 'inventory'):
+                data.pop(field, None)
         return data
 
     def update(self, instance, validated_data):
         # Wer den Betrag nicht sehen darf, kann ihn auch nicht überschreiben (er bleibt unverändert).
         if not services.can_see_cost(instance, self._viewer()):
-            for field in ('cost', 'next_cost', 'next_cost_from'):
+            for field in ('cost', 'next_cost', 'next_cost_from', 'purchase_price', 'purchase_currency'):
                 validated_data.pop(field, None)
-        return super().update(instance, validated_data)
+        archived = validated_data.pop('archived', None)
+        if archived is not None:
+            validated_data['archived_at'] = (instance.archived_at or timezone.now()) if archived else None
+        entry = super().update(instance, validated_data)
+        self._after_save(entry, validated_data)
+        return entry
 
     def get_attachments(self, obj) -> list[dict]:
         viewer = self._viewer()
@@ -831,6 +907,9 @@ class FolderEntrySerializer(_RoomRefMixin, serializers.ModelSerializer):
                 'id': a.id, 'name': a.name, 'content_type': a.content_type, 'size': a.size,
                 # Löschen: wer hochgeladen hat, und Haushalts-Admins (FolderEntryViewSet.attachment)
                 'can_delete': admin or (viewer is not None and a.uploaded_by_id == viewer.pk),
+                # Home Phase 07: Dokumentart und Zuordnung
+                'doc_type': a.doc_type, 'coverage_id': a.coverage_id, 'record_id': a.maintenance_record_id,
+                'created_at': a.created_at.isoformat() if a.created_at else None,
             }
             for a in obj.attachments.all()
         ]
@@ -929,6 +1008,13 @@ class FolderEntrySerializer(_RoomRefMixin, serializers.ModelSerializer):
         )
         device_fields = (
             'purchase_date',
+            'item_type',
+            'purchase_price',
+            'purchase_currency',
+            'retailer',
+            'condition',
+            'archived',
+            'cover_id',
             'warranty_end_date',
             'maintenance_interval_months',
             'maintenance_due_date',
@@ -986,6 +1072,28 @@ class FolderEntrySerializer(_RoomRefMixin, serializers.ModelSerializer):
             if start and end and end < start:
                 raise serializers.ValidationError({'end_date': 'Das Vertragsende darf nicht vor dem Beginn liegen.'})
         if kind == FolderEntry.Kind.DEVICE:
+            from . import inventory
+
+            try:
+                if 'purchase_price' in attrs:
+                    attrs['purchase_price'] = inventory.validate_price(attrs['purchase_price'])
+                if 'purchase_currency' in attrs:
+                    attrs['purchase_currency'] = inventory.validate_currency(attrs['purchase_currency'])
+                if 'purchase_date' in attrs:
+                    inventory.validate_past_day(attrs['purchase_date'], 'purchase_date', 'Das Kaufdatum')
+            except inventory.InventoryError as error:
+                raise serializers.ValidationError({error.field: error.message}) from None
+            if current('purchase_price') is not None and not current('purchase_currency'):
+                attrs['purchase_currency'] = 'EUR'
+            if attrs.get('cover_id') is not None:
+                cover = FolderAttachment.objects.filter(
+                    pk=attrs['cover_id'], entry=self.instance, content_type__startswith='image/'
+                ).first() if self.instance is not None else None
+                if cover is None:
+                    raise serializers.ValidationError({'cover_id': 'Als Produktbild geht nur ein Foto dieses Gegenstands.'})
+            for field in ('retailer',):
+                if field in attrs:
+                    attrs[field] = attrs[field].strip()
             interval = current('maintenance_interval_months')
             last = current('last_maintenance')
             changed = self.instance is None or any(

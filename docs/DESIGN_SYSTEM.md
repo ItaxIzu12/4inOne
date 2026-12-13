@@ -2367,5 +2367,19 @@ Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, 
   den Statusflächen, Haltbarkeitsart als Pillen `role="radio"`; Entsorgen mit `tone="danger"`),
   `app-pantry-product-form`. Während ein Aktionsdialog offen ist, ist das Detail ausgeblendet (nie zwei Dialoge
   übereinander). Kein neues Token, kein neues Symbol, keine neue Bibliothek.
+- **Inventar** (Home Phase 07, 13.12.2026, `docs/home/HOME_INVENTORY_MANAGEMENT.md`): ersetzt die Geräteansicht des
+  Reiters Inventar (Verträge bleiben im Ordner). Gleiches Muster wie Vorräte und deren Stylesheets
+  (`inventory-tab` nutzt `supplies/supplies-tab.scss`, `inventory-detail` `supplies/pantry-detail.scss`, nur Ergänzungen
+  im eigenen SCSS): Ansichts-Chips Alle · Wartung fällig · Garantie läuft ab · Archiv; Karte „Im Blick behalten“ mit
+  `.hint`-Knöpfen (überfällig `--danger`, bald `--warning`); Werkzeugzeile mit `app-search-field` und `app-select` (Art,
+  Raum); Zeile `.item` mit Art-Symbol (vorhandene Symbole `sofa`, `washer`, `monitor`, `package`), Name, Raum ·
+  Hersteller · Modell und einer Zeile für nächste Wartung bzw. endende Garantie. Detail `app-inventory-detail` auf
+  `app-modal` mit Produktbild (aus dem geschützten Download als Objekt-URL), Reitern Überblick · Garantie · Wartung ·
+  Dokumente (`role="tablist"`, Zähler, 44 px; die Reiterzeile darf in der Flex-Spalte nicht schrumpfen), Zeilen `.inv__row`
+  mit `app-row-menu`, Pillenknopf „Erledigt“, Historie mit Kosten und Nachweisen, Dokumentzeilen mit `app-select` für die
+  Art; Garantie-Reiter immer mit dem Satz, dass Lumiknot keine gesetzlichen Fristen ausrechnet. Dialoge
+  `inventory-item-form`, `inventory-coverage-form`, `inventory-plan-form` (Vorschau der nächsten Termine wie bei
+  Routinen), `inventory-complete-dialog`; während einer offen ist, ist das Detail ausgeblendet. Kein neues Token, kein
+  neues Symbol, keine neue Bibliothek.
 - **Rückmeldung mit Aktion** (12.12.2026): „Rückgängig“ in `app-save-feedback` in `--text-primary` statt
   `--brand-primary` (im Dunkelmodus war das dunkel auf dunkel, 1,5 : 1).

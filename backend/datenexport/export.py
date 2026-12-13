@@ -46,6 +46,7 @@ from haushalt.models import (
     FolderAttachment, FolderEntry, HomeCategory, HomeUnit, HouseholdRoom, HouseholdSettings, ItemMemory, ShoppingItem,
     ShoppingList, ShoppingTemplate, ShoppingTemplateItem, ShoppingTrip, ShoppingTripItem, StorageLocation, Task,
     PantryBatch, PantryProduct, StockMovement, StockOperation,
+    AssetCoverage, MaintenancePlan, MaintenanceRecord,
     TaskCompletion,
 )
 from organisation.models import (
@@ -250,6 +251,14 @@ class _Export:
             'vorrat_chargen': self.rows(PantryBatch._base_manager.filter(product__household__in=households)),
             'vorrat_vorgaenge': self.rows(StockOperation._base_manager.filter(household__in=households)),
             'vorrat_bewegungen': self.rows(StockMovement._base_manager.filter(operation__household__in=households)),
+            # Home Phase 07 – Inventar: Fristen, Wartungspläne, Wartungshistorie (Kosten anderer bleiben privat)
+            'inventar_fristen': self.rows(AssetCoverage._base_manager.filter(entry__household__in=households)),
+            'inventar_wartungen': self.rows(MaintenancePlan._base_manager.filter(entry__household__in=households)),
+            'inventar_wartungsnachweise': [
+                *self.rows(MaintenanceRecord._base_manager.filter(household__in=households, created_by=user)),
+                *self.rows(MaintenanceRecord._base_manager.filter(household__in=households).exclude(created_by=user),
+                           exclude=('cost', 'currency')),
+            ],
         })
 
         organisation = self.section('Organisation', {
@@ -341,7 +350,7 @@ konto.json          Profil, Einstellungen, Kontakte, Einladungen, Benachrichtigu
                     (inkl. Sicherheitsprotokoll mit gekürzter IP-Adresse)
 finanzen.json       private Finanzen: Kategorien, Transaktionen (auch gelöschte, Feld deleted_at), Budgets, Sparziele,
                     wiederkehrende Zahlungen, Belege (Dateien unter dateien/finanzen/)
-haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Vorräte, Ordner (Verträge, Geräte), Räume, Lagerorte, Kategorien, Einheiten
+haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Vorräte, Ordner (Verträge, Inventar mit Fristen und Wartungen), Räume, Lagerorte, Kategorien, Einheiten
 organisation.json   Termine, Kalender, Aufgaben, Notizen, Dateien, Listen, Schlagwörter, Projekte, Erinnerungen
 reisen.json         Reisen, die du angelegt hast oder an denen du teilnimmst
 verknuepfungen.json Verbindungen zwischen Einträgen und ausgeblendete Vorschläge

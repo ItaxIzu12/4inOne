@@ -12,6 +12,7 @@ import { Feedback, SaveFeedback, feedbackAction, feedbackText } from '../../shar
 import { AufgabenTab, AufgabenView, AUFGABEN_VIEWS, DEFAULT_AUFGABEN_VIEW } from './tasks/tasks-tab';
 import { EinkaufTab } from './shopping/shopping-tab';
 import { VorraeteTab } from './supplies/supplies-tab';
+import { InventarTab } from './inventory/inventory-tab';
 import { OrdnerTab } from './home/home-tab';
 import type { ZuhauseSection } from './shared/home-logic';
 import { HaushaltCreate, HaushaltTabKey, UebersichtTab } from './today/today-tab';
@@ -44,7 +45,7 @@ const LEGACY_TABS: Record<string, { tab: HaushaltTab; contracts?: boolean; view?
 @Component({
   selector: 'app-haushalt',
   standalone: true,
-  imports: [AreaTabs, MobileAction, AppShell, AppIcon, SaveFeedback, EinkaufTab, AufgabenTab, OrdnerTab, UebersichtTab, VorraeteTab, HouseholdPeopleButton, RouterLink],
+  imports: [AreaTabs, MobileAction, AppShell, AppIcon, SaveFeedback, EinkaufTab, AufgabenTab, OrdnerTab, UebersichtTab, VorraeteTab, InventarTab, HouseholdPeopleButton, RouterLink],
   // Wer ist im Haushalt: ein Stand für Kopf-Avatare und die Dialoge der Reiter
   // HomeMasterDataStore: Räume und Kategorien für die Auswahlfelder der Reiter (Haushalt V2)
   providers: [HouseholdPeople, HomeMasterDataStore],
@@ -71,7 +72,7 @@ export class Haushalt {
       case 'einkaufen':
         return 'Liste erstellen';
       case 'inventar':
-        return 'Gerät hinzufügen';
+        return 'Gegenstand hinzufügen';
       case 'vorraete':
         return 'Vorrat hinzufügen';
       case 'uebersicht':

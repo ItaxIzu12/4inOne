@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from haushalt.inventory_api import CoverageViewSet, InventoryOverviewView, MaintenancePlanViewSet, MaintenanceRecordViewSet
 from haushalt.pantry_api import PantryBatchViewSet, PantryOverviewView, PantryProductViewSet, StockOperationViewSet
 from haushalt.stammdaten_api import HomeCategoryViewSet, HomeRoomViewSet, HomeStorageLocationViewSet, HomeUnitViewSet, SettingsView
 
@@ -34,11 +35,16 @@ router.register('stammdaten/einheiten', HomeUnitViewSet, basename='home-unit')
 router.register('vorraete/produkte', PantryProductViewSet, basename='pantry-product')
 router.register('vorraete/chargen', PantryBatchViewSet, basename='pantry-batch')
 router.register('vorraete/vorgaenge', StockOperationViewSet, basename='stock-operation')
+# Home Phase 07: Inventar (Gegenstände und Dokumente weiter unter ordner/)
+router.register('inventar/fristen', CoverageViewSet, basename='inventory-coverage')
+router.register('inventar/wartungen', MaintenancePlanViewSet, basename='inventory-maintenance')
+router.register('inventar/wartungsnachweise', MaintenanceRecordViewSet, basename='inventory-maintenance-record')
 
 urlpatterns = [
     path('uebersicht/', HaushaltOverviewView.as_view(), name='haushalt-uebersicht'),
     path('einkauf/', ShoppingOverviewView.as_view(), name='haushalt-einkauf'),
     path('vorraete/', PantryOverviewView.as_view(), name='haushalt-vorraete'),
+    path('inventar/', InventoryOverviewView.as_view(), name='haushalt-inventar'),
     # Vor den Router-URLs, sonst hält der Router "verteilung" für eine ID.
     path('aufgaben/verteilung/', TaskLoadView.as_view(), name='haushalt-aufgaben-verteilung'),
     path('aufgaben/woche/', TaskWeekView.as_view(), name='haushalt-aufgaben-woche'),

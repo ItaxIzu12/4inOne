@@ -15,6 +15,7 @@ EXPECTED = {
     registry.PLACE_SOURCES: ['organisation.core_hooks', 'reisen.core_hooks'],
     registry.CONTACT_SHARING: ['reisen.core_hooks', 'organisation.core_hooks', 'organisation.core_hooks'],
     registry.CLEANUP_RULES: ['reisen.core_hooks'],
+    registry.ORPHAN_FILES: ['haushalt.core_hooks'],
     registry.MEMBER_REMOVED: ['haushalt.core_hooks'],
     registry.PLANNED_EXPENSES: ['connections.apps', 'connections.apps'],
     registry.CONTRACT_SOURCES: ['haushalt.core_hooks'],

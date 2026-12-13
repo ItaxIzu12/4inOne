@@ -21,7 +21,9 @@ import { DemoHaushaltDataProvider } from './features/household/data/demo-househo
 import { HAUSHALT_DATA_PROVIDER } from './features/household/data/household-data-provider';
 import { HomeMasterDataApi } from './features/household/data/masterdata-api.service';
 import { DemoHomeMasterDataApi } from './features/household/data/demo-masterdata';
+import { DemoInventoryApi } from './features/household/data/demo-inventory';
 import { DemoPantryApi } from './features/household/data/demo-pantry';
+import { InventoryApi } from './features/household/data/inventory-api.service';
 import { PantryApi } from './features/household/data/pantry-api.service';
 import { DemoOrganisationApi } from './features/organization/data/demo-organization-api';
 import { OrganisationApi } from './features/organization/data/organization-api.service';
@@ -36,6 +38,7 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: HomeMasterDataApi, useClass: DemoHomeMasterDataApi },
   // Home Phase 06: Vorräte der Demo im Speicher (Chargen, Bewegungen, Rücknahme wie das Backend)
   { provide: PantryApi, useClass: DemoPantryApi },
+  { provide: InventoryApi, useClass: DemoInventoryApi },
   { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
   { provide: OrganisationApi, useClass: DemoOrganisationApi },
   { provide: ReisenApi, useClass: DemoReisenApi },

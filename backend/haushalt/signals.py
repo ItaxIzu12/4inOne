@@ -14,7 +14,10 @@ from .models import FolderAttachment
 def remove_folder_file(sender, instance, using, **kwargs):
     if instance.file.name:
         storage, name = instance.file.storage, instance.file.name
-        transaction.on_commit(lambda: storage.delete(name), using=using)
+        from .inventory import remove_file
+
+        # Erst nach dem Commit: scheitert das Löschen in der Datenbank, bleibt die Datei erhalten
+        transaction.on_commit(lambda: remove_file(storage, name), using=using)
 
 
 @receiver(post_save, sender=Household)
