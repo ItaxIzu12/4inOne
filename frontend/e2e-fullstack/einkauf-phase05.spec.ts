@@ -106,10 +106,14 @@ test('Einkauf: offline bearbeiten, einmal übertragen, teilweise abschließen, H
   await page.getByRole('button', { name: 'Einkauf abschließen' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: /Kaffee: gekauft/ }).click();
+  // Erst weiter, wenn der neue Vorschlag (1 statt 2 Artikel) gerendert ist – sonst kann das verspätete Rendern unter
+  // CI-Last den gleich getippten Betrag mit 3,50 überschreiben (Rendern ohne Zone.js geschieht zeitversetzt)
+  await expect(dialog.locator('#exact-amount')).toHaveValue('3,50');
   await dialog.getByLabel('Gekaufte Menge Milch').fill('3 l');
   await dialog.locator('#checkout-store').fill('Markt am Eck');
   await dialog.locator('#exact-amount').fill('4,80');
   await dialog.locator('#exact-amount').blur();
+  await expect(dialog.locator('#exact-amount')).toHaveValue('4,80');
   const done = page.waitForResponse((r) => r.url().endsWith('/abschliessen/'));
   await dialog.getByRole('button', { name: '4,80 € als Ausgabe buchen' }).click();
   const response = await done;
