@@ -9,6 +9,23 @@ function iso(offsetDays: number): string {
   d.setDate(d.getDate() + offsetDays);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+// Demo-Reisen liegen an festen Kalendertagen (demo-travel-api.ts: Berlin in 12 Tagen, Ski ab dem nächsten 6. Feb.,
+// Sommer ab dem nächsten 11. Juli, je mindestens 30 Tage voraus). Neue Testreisen weichen ihnen aus, sonst erscheint je
+// nach Tag im Jahr der Überschneidungsdialog (CI-Fehler am 14.12.2026: Japan iso(200–209) traf den 11. Juli).
+function daysToNext(month: number, day: number, min = 30): number {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let target = new Date(now.getFullYear(), month - 1, day);
+  while ((target.getTime() - today.getTime()) / 86_400_000 < min) target = new Date(target.getFullYear() + 1, month - 1, day);
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
+}
+function freeDays(from: number, nights: number): [string, string] {
+  const taken: [number, number][] = [[12, 14], [daysToNext(2, 6), daysToNext(2, 6) + 5], [daysToNext(7, 11), daysToNext(7, 11) + 14]];
+  for (let start = from; ; start++) {
+    const end = start + nights;
+    if (taken.every(([a, b]) => end < a - 1 || start > b + 1)) return [iso(start), iso(end)];
+  }
+}
 async function axe(page: Page) {
   // Erst prüfen, wenn Einblend-Animationen fertig sind (sonst misst axe Zwischenfarben).
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
@@ -121,9 +138,10 @@ test('Überschneidung wird erklärt; „Daten prüfen“ führt zurück, „Trot
 
 test('Wetter am Ziel: nach Reisemonat vorgeschlagen, Wintersport → Schnee, eigene Wahl bleibt — und prägt die Vorschläge', async ({ page }) => {
   await openDemo(page);
-  await createTrip(page, 'Bergwoche', 'Arlberg', iso(60), iso(64));
+  const [from, to] = freeDays(60, 4);
+  await createTrip(page, 'Bergwoche', 'Arlberg', from, to);
   await page.getByRole('button', { name: /Weitere Angaben/ }).click();
-  const month = Number(iso(60).slice(5, 7));
+  const month = Number(from.slice(5, 7));
   const expected = month >= 6 && month <= 8 ? 'Warm' : month >= 11 || month <= 2 ? 'Kalt' : 'Mild';
   const weather = page.getByLabel(/^Wetter am Ziel/);
   await expect(weather).toContainText(expected);
@@ -156,7 +174,7 @@ test('Wetter am Ziel: nach Reisemonat vorgeschlagen, Wintersport → Schnee, eig
 
 test('Gepäck ist kombinierbar: Handgepäck und Aufgabegepäck, bleibt beim Bearbeiten erhalten und prägt die Vorschläge', async ({ page }) => {
   await openDemo(page);
-  await createTrip(page, 'Mallorca', 'Palma, Spanien', iso(40), iso(47));
+  await createTrip(page, 'Mallorca', 'Palma, Spanien', ...freeDays(40, 7));
   await page.getByRole('button', { name: /Weitere Angaben/ }).click();
   const group = page.getByRole('group', { name: /Gepäck/ });
   await expect(group.getByRole('button')).toHaveText(['Handgepäck', 'Aufgabegepäck', 'Gepäck im Auto']);
@@ -324,7 +342,7 @@ test('Budget-Kategorie: Zeile antippen, Betrag ändern und Planung wieder entfer
 
 test('Japan: Reisewährung aus dem Ziel, Ausgaben in Yen und Euro, ohne Budget nur „Bisher ausgegeben“', async ({ page }) => {
   await openDemo(page);
-  await createTrip(page, 'Japanreise', 'Tokio, Japan', iso(200), iso(209));
+  await createTrip(page, 'Japanreise', 'Tokio, Japan', ...freeDays(200, 9));
   await submit(page);
   await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
   await tab(page, 'Budget');
