@@ -954,7 +954,7 @@ test('Abwesenheit im Haushalt (Stufe 6): erst nach Einschalten, nur Name und Zei
   await expect(dialog).toBeHidden();
   // Ohne Neuladen in den Haushalt (die Demo hält Änderungen nur im Speicher)
   await page.locator('a:visible[href="/demo/haushalt"]').first().click();
-  const away = page.locator('.today__away');
+  const away = page.getByRole('region', { name: 'Unterwegs' });
   await expect(away.getByRole('heading', { name: 'Unterwegs' })).toBeVisible();
   await expect(away).toContainText('Sophie (Du)');
   await expect(away).not.toContainText('Berlin');
