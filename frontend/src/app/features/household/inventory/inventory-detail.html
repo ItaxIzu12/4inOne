@@ -23,7 +23,7 @@
 
       <div class="inv__tabs" role="tablist" aria-label="Bereiche des Gegenstands">
         @for (s of sections; track s.key) {
-          <button type="button" role="tab" class="inv__tab" [id]="'inv-tab-' + s.key" [attr.aria-selected]="section() === s.key" aria-controls="inv-section" (click)="section.set(s.key)">
+          <button type="button" role="tab" class="inv__tab" [id]="'inv-tab-' + s.key" [attr.aria-selected]="section() === s.key" aria-controls="inv-section" (click)="section.set(s.key); $any($event.currentTarget).scrollIntoView({ block: 'nearest', inline: 'nearest' })">
             {{ s.label }}@if (counts()[s.key]) {<span class="detail__count">{{ counts()[s.key] }}</span>}
           </button>
         }

@@ -35,7 +35,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap; // 320 px: der Link rutscht unter die Überschrift statt aus der Karte (Home Phase 10)
+  gap: 4px 12px;
   min-height: 44px;
   margin-bottom: 6px;
 }
@@ -351,11 +352,14 @@ ul {
   .card {
     padding: 16px;
   }
+  // Fälligkeit und Priorität unter den Titel: daneben blieb bei 320 px kaum Platz, „Pflanzen gießen“ brach
+  // Buchstabe für Buchstabe um (Home Phase 10). Die Fälligkeit steht weiter in Worten, nicht nur als Farbe.
   .task {
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-columns: 22px minmax(0, 1fr);
     row-gap: 4px;
     padding: 8px 0;
   }
+  .task .tag,
   .task .tag--prio {
     grid-column: 2;
     justify-self: start;

@@ -168,6 +168,13 @@
     padding-inline: 16px;
   }
 }
+/* Sehr schmal (320 px): die Mitglieder-Kreise weichen dem Titel – der Kopf bleibt so hoch wie in den anderen Bereichen,
+   wer im Haushalt ist, steht weiter in den Dialogen („Sehen alle im Haushalt …“) (Home Phase 10). */
+@media (max-width: 360px) {
+  .page-head app-household-people {
+    display: none;
+  }
+}
 
 /* Seitenkopf am Rechner wie in Finanzen und Organisation: gleiche Icon-, Titel- und Button-Größe, damit beim Wechseln
    der Bereiche nichts springt (Titel und Button stehen auf derselben Höhe). */

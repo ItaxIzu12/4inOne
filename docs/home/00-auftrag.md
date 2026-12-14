@@ -18,6 +18,7 @@
 | 07 | „Lumiknot Home – Asset, Warranty & Maintenance Management“ | [HOME_INVENTORY_MANAGEMENT.md](HOME_INVENTORY_MANAGEMENT.md) (Stand, Testmatrix), [HOME_WARRANTY_MANAGEMENT.md](HOME_WARRANTY_MANAGEMENT.md), [HOME_MAINTENANCE_MANAGEMENT.md](HOME_MAINTENANCE_MANAGEMENT.md), [HOME_DOCUMENT_SECURITY.md](HOME_DOCUMENT_SECURITY.md) |
 | 08 | „Lumiknot Home – Connection Engine Integration“ | [HOME_CONNECTION_ENGINE.md](HOME_CONNECTION_ENGINE.md) (Stand, Blocker), [HOME_CONNECTION_EVENT_CATALOG.md](HOME_CONNECTION_EVENT_CATALOG.md), [HOME_CONNECTION_LIFECYCLE.md](HOME_CONNECTION_LIFECYCLE.md), [HOME_INTEGRATION_TESTS.md](HOME_INTEGRATION_TESTS.md) (Testmatrix) |
 | 09 | „Lumiknot Home – Action-Oriented Household Dashboard“ | [HOME_DASHBOARD.md](HOME_DASHBOARD.md) (Stand, Testmatrix), [HOME_DASHBOARD_DATA_SOURCES.md](HOME_DASHBOARD_DATA_SOURCES.md) |
+| 10 | „Lumiknot Home – Responsive Design & Accessibility Audit“ | [HOME_RESPONSIVE_AUDIT.md](HOME_RESPONSIVE_AUDIT.md) (Größen, Testmatrix), [HOME_ACCESSIBILITY_AUDIT.md](HOME_ACCESSIBILITY_AUDIT.md), [HOME_USABILITY_REPORT.md](HOME_USABILITY_REPORT.md) |
 
 Haushalt V1 ist eingefroren (`docs/HAUSHALT_V1.md`); Phase 02 ist der Beginn von **Haushalt V2**.
 
@@ -262,3 +263,23 @@ Willkommensblocks die bestehende Startanleitung. Keine Migration.
 ## Stand Phase 09 (13.12.2026)
 
 Siehe [HOME_DASHBOARD.md](HOME_DASHBOARD.md) § 7 (Umsetzungsstand) und § 8 (Testmatrix).
+
+## Auftrag Phase 10 (Kurzfassung)
+
+Alle Haushaltsfunktionen für Rechner, Tablet und Handy optimieren und für wenig technikerfahrene und ältere Menschen
+verständlich machen: fünf Unterseiten mit Details, Dialogen, Formularen, Filtern, Suche, Dokumenten, Verbindungen,
+Bestätigungen und Einkaufsmodus; Breiten 320–1920 px, Hoch-/Querformat, Zoom, Bildschirmtastatur. Barrierefreiheit
+nach WCAG 2.2 AA (Kontrast, Schrift, Semantik, Namen, Tastatur, Fokus, Dialoge, Fehler, Status, Bewegung,
+Zielgrößen, Status nicht nur über Farbe). Globales Designsystem und Home-Identität behalten, keine Parallelkomponenten.
+Abläufe Ende-zu-Ende prüfen, automatische und manuelle Prüfungen, reproduzierbare Bildschirmfotos; drei Dokumente.
+
+Annahmen ohne Rückfrage: Prüfung im Demo-Haushalt (gleiche Komponenten wie mit Konto); Ziel AA, nicht AAA (Flächen
+24–44 px bleiben dokumentiert); Bildschirmtastatur und Zoom über niedrige Fenster und schmale Breiten angenähert;
+Routinen bekommen „Auf morgen verschieben“/„Eine Woche später“ im Zeilenmenü über den vorhandenen Endpunkt
+`verschieben/` (gleiche Regel wie in der Aufgabenliste). Keine Migration, kein Backend-Eingriff.
+
+## Stand Phase 10 (14.12.2026)
+
+Siehe [HOME_RESPONSIVE_AUDIT.md](HOME_RESPONSIVE_AUDIT.md) § 3–5, [HOME_ACCESSIBILITY_AUDIT.md](HOME_ACCESSIBILITY_AUDIT.md)
+§ 2–5 und [HOME_USABILITY_REPORT.md](HOME_USABILITY_REPORT.md) § 1–4. Nur Chromium automatisiert; kein Screenreader-
+und kein Gerätetest.

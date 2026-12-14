@@ -54,7 +54,7 @@
 .quick__btn:focus-visible,
 .pill:focus-visible,
 .dash-row--button:focus-visible {
-  outline: 3px solid var(--focus-ring);
+  outline: var(--focus-ring); // Token ist schon „Breite Stil Farbe“ (vorher ungültig, kein Ring – Home Phase 10)
   outline-offset: 2px;
 }
 

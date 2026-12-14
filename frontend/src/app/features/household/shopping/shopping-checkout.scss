@@ -51,6 +51,13 @@
   font-size: var(--fs-meta);
   text-align: right;
 }
+/* Handy und Touch: 16 px, sonst zoomt iOS beim Antippen der Menge (Home Phase 10) */
+@media (max-width: 640px), (pointer: coarse) {
+  .line__qty {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
 .line__qty:focus-visible,
 .store-chip:focus-visible {
   outline: 3px solid var(--accent);

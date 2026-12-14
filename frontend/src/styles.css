@@ -477,6 +477,12 @@ button[aria-busy='true'] { cursor:progress; }
 body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top {
   bottom: 96px;
 }
+/* Tastatur (WCAG 2.4.11): fokussierte Zeilen scrollen über die feste Leiste „Einkauf abschließen“ bzw. die Daumenleiste
+   des Einkaufsmodus statt darunter zu verschwinden (Home Phase 10). */
+html:has(app-einkauf-tab .checkout-bar),
+html:has(app-einkauf-tab .mode-dock) {
+  scroll-padding-bottom: 112px;
+}
 @media (max-width: 760px) {
   /* über dem festen Hauptknopf unten (shared/ui/mobile-action) */
   body:has(.mobile-action) app-back-to-top .back-to-top {

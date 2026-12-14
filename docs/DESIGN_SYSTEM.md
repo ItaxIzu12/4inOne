@@ -2406,5 +2406,14 @@ Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, 
   Kartenfehler `.dash-error`, veralteter Stand `.dash-stale` (Hinweisfläche, `role="status"`), Vorschau `.dash-preview`.
   Nur Tokens, kein neues Token, kein neues Symbol (`info` statt eines Warnsymbols), keine Diagramme. Schnelldialog
   `app-quick-shopping-item` auf `app-modal-form` mit `app-field`/`app-select`.
+- **Haushalt responsiv und barrierearm** (Home Phase 10, 14.12.2026, `docs/home/HOME_RESPONSIVE_AUDIT.md`,
+  `HOME_ACCESSIBILITY_AUDIT.md`): Eingaben haben 16 px Schrift bis 640 px **und auf jedem Touch-Gerät**
+  (`(pointer: coarse)` in `form-controls.css`, `app-search-field`, globale Suche), damit iPad und große Handys beim
+  Antippen nicht zoomen. Fokusring nur als `outline: var(--focus-ring)` – das Token enthält Breite, Stil und Farbe
+  (`3px solid var(--focus-ring)` ist ungültig und zeigt keinen Ring). Eingabezeilen mit eingebettetem Feld zeigen den
+  Systemring per `:focus-within` an der Zeile. Abhak-Knopf und Zeilenmenü behalten in Rastern 44-px-Spalten, auch am
+  Handy. Solange eine feste Leiste unten steht (Einkauf abschließen, Einkaufsmodus), gilt `scroll-padding-bottom: 112px`
+  (WCAG 2.4.11). Übersicht „Heute“ bis 560 px: Fälligkeit unter dem Titel; Haushaltskopf bis 360 px ohne
+  Mitglieder-Kreise; gewählter Reiter in Detail-Dialogen scrollt ins Bild. Kein neues Token, kein neues Symbol.
 - **Rückmeldung mit Aktion** (12.12.2026): „Rückgängig“ in `app-save-feedback` in `--text-primary` statt
   `--brand-primary` (im Dunkelmodus war das dunkel auf dunkel, 1,5 : 1).

@@ -6,7 +6,7 @@ import { AppSelect } from '../../../shared/ui/form/select';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Id, MemberLoadDto, RoutineStatsDto, TaskDto } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
-import { relativeDay } from '../shared/household-logic';
+import { addDaysIso, relativeDay, todayIso } from '../shared/household-logic';
 import { avatarTone, initials, notYetCompletable, room } from '../shared/tasks-logic';
 import {
   Frequency,
@@ -146,15 +146,44 @@ export class RoutinenTab {
         icon: 'check',
         disabled: task.is_paused || this.notYetDue(task),
       },
-      { key: 'edit', label: 'Bearbeiten', icon: 'edit' },
+      // Verschieben direkt hier wie in der Aufgabenliste (Home Phase 10: vorher nur über „Bearbeiten“ und das Datum)
+      ...(task.is_paused
+        ? []
+        : [
+            { key: 'tomorrow', label: 'Auf morgen verschieben', icon: 'calendar' as const },
+            { key: 'week', label: 'Eine Woche später', icon: 'calendar' as const },
+          ]),
+      { key: 'edit', label: 'Bearbeiten (anderer Tag, Rhythmus …)', icon: 'edit' },
       { key: 'pause', label: task.is_paused ? 'Fortsetzen' : 'Pausieren', icon: 'repeat' },
     ];
   }
 
   protected onMenu(task: TaskDto, key: string): void {
     if (key === 'done') this.complete(task);
-    else if (key === 'edit') this.taskForm().openEdit(task);
+    else if (key === 'tomorrow') this.postpone(task, addDaysIso(1));
+    else if (key === 'week') {
+      const from = task.due_date && task.due_date > todayIso() ? new Date(`${task.due_date}T12:00:00`) : new Date();
+      this.postpone(task, addDaysIso(7, from));
+    } else if (key === 'edit') this.taskForm().openEdit(task);
     else if (key === 'pause') this.togglePaused(task);
+  }
+
+  /** Nur diesen Termin verschieben (die Serie läuft danach im gewohnten Rhythmus weiter) – Meldung erst nach der Antwort. */
+  private postpone(task: TaskDto, day: string): void {
+    if (this.busy() !== null) return;
+    this.busy.set(task.id);
+    this.actionError.set(null);
+    this.provider.postponeTask(task.id, day).subscribe({
+      next: (updated) => {
+        this.busy.set(null);
+        this.replace(updated);
+        this.saved.emit(`„${task.title}“ verschoben auf ${relativeDay(day)}.`);
+      },
+      error: () => {
+        this.busy.set(null);
+        this.actionError.set(`„${task.title}“ konnte nicht verschoben werden.`);
+      },
+    });
   }
 
   protected whoLabel(task: TaskDto): string {

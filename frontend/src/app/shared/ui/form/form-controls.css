@@ -46,7 +46,8 @@ app-field [aria-invalid='true'] {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 640px) {
+/* Touch-Geräte (auch iPad mit 768/1024 px) wie Handys: unter 16 px zoomt iOS (Home Phase 10). */
+@media (max-width: 640px), (pointer: coarse) {
   app-field input:not([type='checkbox']):not([type='radio']):not([type='range']),
   app-field select,
   app-field textarea {

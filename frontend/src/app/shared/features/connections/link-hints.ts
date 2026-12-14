@@ -130,7 +130,8 @@ export function connectionHints(
     /* Langer Titel bricht um statt abgeschnitten zu werden — man soll lesen können, wohin der Eintrag gehört */
     .hint__t {
       min-width: 0;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word; /* erst an Leerzeichen, nur notfalls im Wort (vorher „Wochenend-e“) */
+      hyphens: auto;
     }
     .hint app-icon {
       flex: 0 0 13px;
