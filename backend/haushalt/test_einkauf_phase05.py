@@ -450,6 +450,33 @@ def test_item_with_same_client_id_is_created_only_once(anna, client_for):
     assert ShoppingItem.objects.filter(shopping_list_id=list_id).count() == 1
 
 
+def test_simultaneous_retries_of_one_offline_item_return_the_same_entry(anna, client_for):
+    """Zwei Übertragungen desselben Offline-Eintrags gleichzeitig: die zweite sah den ersten noch nicht und scheitert am
+    eindeutigen Index – sie bekommt den vorhandenen Eintrag statt eines Serverfehlers (gefunden in CI am 14.12.2026)."""
+    from django.db.models import QuerySet
+
+    client = client_for(anna)
+    list_id = _list(client)
+    client_id = str(uuid.uuid4())
+    first = _add(client, list_id, 'Milch', client_id=client_id)
+    _check(client, first['id'])  # abgehakt: auch die Namensprüfung findet ihn nicht mehr
+    real_first = QuerySet.first
+    calls = {'n': 0}
+
+    def first_as_if_not_yet_committed(qs):
+        if 'client_id' in str(qs.query):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                return None
+        return real_first(qs)
+
+    with mock.patch.object(QuerySet, 'first', first_as_if_not_yet_committed):
+        r = client.post(ITEMS, {'name': 'Milch', 'shopping_list': list_id, 'client_id': client_id}, format='json')
+    assert r.status_code in (200, 201), r.data
+    assert r.data['id'] == first['id']
+    assert ShoppingItem.objects.filter(shopping_list_id=list_id).count() == 1
+
+
 def test_client_id_cannot_be_changed_later(anna, client_for):
     client = client_for(anna)
     list_id = _list(client)

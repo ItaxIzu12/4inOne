@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Prefetch, Q, Sum
 from django.http import FileResponse
 from django.utils import timezone
@@ -216,7 +216,17 @@ class ShoppingItemViewSet(_WriteThrottleMixin, ModelViewSet):
             services.touch_list(shopping_list)
             return
         section = serializer.validated_data.get('section') or services.guess_section(household, name)
-        serializer.save(shopping_list=shopping_list, added_by=self.request.user, section=section)
+        try:
+            with transaction.atomic():
+                serializer.save(shopping_list=shopping_list, added_by=self.request.user, section=section)
+        except IntegrityError:
+            # Zwei gleichzeitige Übertragungen desselben Offline-Eintrags (z. B. „online“ zweimal kurz hintereinander):
+            # beide sahen ihn noch nicht, die zweite scheitert am eindeutigen Index – sie bekommt den ersten Eintrag.
+            known = shopping_list.items.filter(client_id=client_id).first() if client_id is not None else None
+            if known is None:
+                raise
+            serializer.instance = known
+            return
         services.remember_item(household, name, section)
         services.touch_list(shopping_list)
 
