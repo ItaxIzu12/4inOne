@@ -19,6 +19,7 @@
 | 08 | „Lumiknot Home – Connection Engine Integration“ | [HOME_CONNECTION_ENGINE.md](HOME_CONNECTION_ENGINE.md) (Stand, Blocker), [HOME_CONNECTION_EVENT_CATALOG.md](HOME_CONNECTION_EVENT_CATALOG.md), [HOME_CONNECTION_LIFECYCLE.md](HOME_CONNECTION_LIFECYCLE.md), [HOME_INTEGRATION_TESTS.md](HOME_INTEGRATION_TESTS.md) (Testmatrix) |
 | 09 | „Lumiknot Home – Action-Oriented Household Dashboard“ | [HOME_DASHBOARD.md](HOME_DASHBOARD.md) (Stand, Testmatrix), [HOME_DASHBOARD_DATA_SOURCES.md](HOME_DASHBOARD_DATA_SOURCES.md) |
 | 10 | „Lumiknot Home – Responsive Design & Accessibility Audit“ | [HOME_RESPONSIVE_AUDIT.md](HOME_RESPONSIVE_AUDIT.md) (Größen, Testmatrix), [HOME_ACCESSIBILITY_AUDIT.md](HOME_ACCESSIBILITY_AUDIT.md), [HOME_USABILITY_REPORT.md](HOME_USABILITY_REPORT.md) |
+| 11 | „Lumiknot Home – Final Edition, Quality Assurance & Production Readiness“ | [HOME_FINAL_AUDIT.md](HOME_FINAL_AUDIT.md) (Abnahme), [HOME_TEST_REPORT.md](HOME_TEST_REPORT.md), [HOME_TEST_MATRIX.md](HOME_TEST_MATRIX.md), [HOME_SECURITY_REPORT.md](HOME_SECURITY_REPORT.md), [HOME_PRODUCTION_READINESS.md](HOME_PRODUCTION_READINESS.md), [HOME_IMPLEMENTATION_STATUS.md](HOME_IMPLEMENTATION_STATUS.md), [HOME_KNOWN_LIMITATIONS.md](HOME_KNOWN_LIMITATIONS.md), [HOME_USER_GUIDE.md](HOME_USER_GUIDE.md), [HOME_FUTURE_ROADMAP.md](HOME_FUTURE_ROADMAP.md), [HOME_CHANGELOG.md](HOME_CHANGELOG.md) |
 
 Haushalt V1 ist eingefroren (`docs/HAUSHALT_V1.md`); Phase 02 ist der Beginn von **Haushalt V2**.
 
@@ -283,3 +284,21 @@ Routinen bekommen „Auf morgen verschieben“/„Eine Woche später“ im Zeile
 Siehe [HOME_RESPONSIVE_AUDIT.md](HOME_RESPONSIVE_AUDIT.md) § 3–5, [HOME_ACCESSIBILITY_AUDIT.md](HOME_ACCESSIBILITY_AUDIT.md)
 § 2–5 und [HOME_USABILITY_REPORT.md](HOME_USABILITY_REPORT.md) § 1–4. Nur Chromium automatisiert; kein Screenreader-
 und kein Gerätetest.
+
+## Auftrag Phase 11 (Kurzfassung)
+
+Kritische, unabhängige Abschlussprüfung der gesamten Haushaltssektion für einen stabilen, dokumentierten V1-Stand:
+Funktionsaudit (funktionslose Knöpfe, fehlende API, Persistenz, Duplikate, Mock-Daten, stille Fehler, Regressionen),
+verbindliche Use Cases A–H als reproduzierbare Tests, Backend-, Frontend-, Sicherheits- und Datenschutzprüfung,
+Docker/Self-Hosting mit Backup und Wiederherstellung nur isoliert, alle Suites, Demo-Daten, zehn Abschlussdokumente,
+Zukunftsliste ohne Umsetzung, Abnahme je Kernfunktion (PASS/FAIL/PARTIAL/BLOCKED/NOT TESTED) ohne pauschale Fertigmeldung.
+
+Annahmen ohne Rückfrage: Die genannten Dokumente `HOME_MASTER_SPECIFICATION`, `…_ROADMAP`, `…_DEFINITION_OF_DONE`
+gab es nicht – Maßstab sind die Phasenaufträge; Use Case F startet einen echten Serverprozess mit eigener SQLite-Datei
+im Temp-Ordner neu; Backup/Restore in zwei Wegwerf-Containern mit dem lokal vorhandenen `postgres:16-alpine`, ohne
+`age`; `css-what` als Minor-Sicherheitsupdate (nur Lockfile). Keine Fachlogik geändert, keine Migration.
+
+## Stand Phase 11 (14.12.2026)
+
+Siehe [HOME_FINAL_AUDIT.md](HOME_FINAL_AUDIT.md) § 4–6: Kernfunktionen 1–19 PASS, responsiv/Barrierefreiheit und
+Backup PARTIAL, Betrieb auf dem Heimserver NOT TESTED; keine kritischen oder hohen offenen Risiken.
