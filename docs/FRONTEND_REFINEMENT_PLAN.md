@@ -1,6 +1,6 @@
 # Lumiknot Finanzen: Plan für das Premium Frontend Refinement
 
-Stand 29.11.2026 · Status: **freigegeben am 29.11.2026 mit E1–E5 wie empfohlen.** Umsetzung stufenweise, Freigabe je Stufe. Grundlage: `docs/FRONTEND_CURRENT_STATE.md`,
+Ursprünglicher Plan 29.11.2026; Umsetzungsabgleich 15.12.2026 · Status: **freigegeben am 29.11.2026 mit E1–E5 wie empfohlen.** Umsetzung stufenweise, Freigabe je Stufe. Grundlage: `docs/FRONTEND_CURRENT_STATE.md`,
 `docs/FRONTEND_DESIGN_AUDIT.md`. Designziel: Financial Confidence, Quiet Luxury, Connected Living.
 
 ## 0. Unverändert bleibt
@@ -9,7 +9,7 @@ Finanzfunktionen, Backend, Datenmodelle, REST-API, Rechenregeln (FCS), Connectio
 das Lumiknot-Logo (`<app-brand>`, Finanz-Element `#13A274`), Schriften, Symbolfamilie, Bewegungsgrundsätze. Jeder
 Schritt ändert nur Darstellung (Templates, SCSS, Tokens) und wird mit der vollen Testsuite abgeschlossen.
 
-## 1. Entscheidungen, die du treffen musst (Markenfreigabe, `BRAND_GOVERNANCE.md` § 5)
+## 1. Historische Entscheidungen (bereits freigegeben) (Markenfreigabe, `BRAND_GOVERNANCE.md` § 5)
 
 | # | Frage | Empfehlung | Alternative |
 |---|---|---|---|
@@ -96,3 +96,18 @@ Stufe 1 (nach deiner Freigabe des Plans) → E1–E5 entscheiden → Stufe 2 →
 | 1.4 Erfassen | Betrag zuerst mit Fokus, darunter die Art | erreicht |
 
 Tests: `e2e/finance-ux-audit.spec.ts` (Stufe-1-Fälle), volle Suite siehe `docs/IMPLEMENTATION_PROGRESS.md`.
+
+### Umsetzungsabgleich 15.12.2026
+
+Stufe 2 ist implementiert, nicht mehr nur vorgeschlagen. Maßgeblich für die Beschreibung des tatsächlichen Codes
+ist `FRONTEND_CURRENT_STATE.md`; die Tabellen oben bleiben als ursprünglicher Plan erhalten. Die implementierte
+Tablet-Leiste ist 80 statt vorgeschlagener 72 px breit. Aktionen im dunklen Finanzbereich verwenden den bestehenden
+Akzent `#5CC79C` statt `#7FFE8B`; Kopfkarte und Radien wurden in späteren Commits verändert.
+Verlauf und Radien widersprechen weiterhin den flachen Markenregeln; dieser Abgleich genehmigt keine Ausnahme.
+
+Teile von Stufe 3 sind vorhanden (Listenpriorität, gemeinsame Budgetkopfkarte, Sparbuch-Sprung). Eine vollständige
+Umsetzung aller vorgeschlagenen Menüs, Zusammenlegungen und Bewegungen wird nicht behauptet. Keine neue Phase gestartet.
+Die alten Qualitätsziele bleiben Ziele: insbesondere ≤ 280 px ist kein nachgewiesener aktueller Wert.
+Der vorhandene iPhone-Regressionsfall prüft ≤ 400 px in der Monatsmitte; der Monatsrückblick ist dabei bewusst ausgeschlossen.
+
+Bereits enthaltene Korrekturen und aktuelle Tests: `docs/audits/FINANCE_ALIGNMENT_2026-12-15.md`.

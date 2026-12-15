@@ -1161,7 +1161,7 @@ Freigegeben mit E1–E5 (`docs/FRONTEND_REFINEMENT_PLAN.md` § 1, `docs/BRAND_ID
 der Tabelle unten (Ausnahme in `docs/SECTION_IDENTITY.md`). Hell bleibt Grün Akzent. Werte aus der Referenz gemessen
 (`docs/FRONTEND_DESIGN_AUDIT.md` § 2), flach: keine Verläufe, kein Glas, kein Leuchten.
 
-| Token (Bereich, nur `[data-area='finance']`, dunkel) | Wert | Einsatz | Kontrast |
+| Ursprünglich vorgeschlagener Token (keine aktuelle Implementierungsliste) | Wert | Einsatz | Kontrast |
 |---|---|---|---|
 | `--finance-canvas` | `#0B180D` | Grund des Finanz-Inhalts | — |
 | `--finance-raised` | `#132515` | Blatt, Steuerflächen, Umschalter-Spur | — |
@@ -1180,12 +1180,26 @@ Hellmodus: Struktur gleich (gefüllte Kopfkarte, Pillen, Zeilenkarten), Text-Akz
 Mint nur als Fläche mit Schrift `#04210B`, nie als Text (1,28 : 1 auf Weiß). Radien bleiben 8 · 12 · 16.
 Richtungsblatt: `docs/audits/finanzen-frontend-2026-11-29/richtung-evergreen-iphone.jpg`.
 
-**Aktueller Stand (29.11.2026):** Die vorstehende Tabelle dokumentiert die ursprüngliche Freigabe.
+**Code-Abgleich (15.12.2026):** Die vorstehende Tabelle dokumentiert den ursprünglichen Entwurf, nicht die heutigen CSS-Namen oder sämtliche aktuellen Werte.
 Die Finanz-Komponententokens verwenden im Dunkelmodus den bestehenden Textakzent `--lk-finance-ink-dark`
 für Aktionen, Links und Fortschritt. Die Kopfkarte nutzt einen Verlauf innerhalb der dunklen Waldgrünflächen
 mit heller Schrift, einer feinen Oberkante und neutralem Schatten. Inhaltskarten verwenden die gehobene
 Evergreen-Fläche, neutralen Schatten und 20 px Radius. Die Kopfkarte hat 24 px Radius. Im Hellmodus bleibt
 die Kopfkarte flach getönt. Die Radien gelten in beiden Modi.
+
+Die Umsetzung liegt in `frontend/src/app/features/finance/shared/finance-evergreen-theme.css` und ist auf
+`.finance-page`, `app-finance-editor`, `app-finance-import-dialog` und `app-category-manager` begrenzt.
+Sie setzt vorhandene semantische Tokens, keine Reihe implementierter `--finance-canvas`-Tokens voraus.
+`--finance-fill` verwendet dunkel `--lk-finance-ink-dark` (`#5CC79C`), `--finance-on` verwendet `--lk-evergreen-950`;
+der Textakzent ist eine Mischung aus 78 % Finance-Akzent und heller Primärschrift.
+Die obige Beschreibung von Verlauf, Schatten und Radien ist eine Bestandsaufnahme: Insbesondere Verlauf und
+20-/24-px-Radien stehen im Widerspruch zu `AGENTS.md` § 6 und der ursprünglichen flachen Richtung. Dieser
+Dokumentationsabgleich erteilt keine neue Ausnahme und verändert die aktuelle Oberfläche nicht.
+
+Bereits vorhandene Korrekturen (11.–12.12.2026): Der Startleitfaden verwendet bereichsspezifische On-Tokens;
+das Sprungziel des Sparbuchs erzeugt keinen zweiten gleichnamigen Bereich; ausgeblendete Finance-Diagrammteile
+bleiben auch gegenüber spezifischeren Komponentenregeln verborgen. Der Standardmodus ist dunkel;
+Tests für helle Farben wählen den Hellmodus ausdrücklich. Testnachweis: `docs/audits/FINANCE_ALIGNMENT_2026-12-15.md`.
 
 Der Finanz-Reiterkopf steht auf der Bereichsfläche. Titel und Hauptaktion folgen der Ansicht. Auf kleinen Bildschirmen
 bilden der Titel und fünf sichtbare Textreiter eine kompakte Navigation. Die Hauptaktion bleibt am unteren Rand
