@@ -3,12 +3,13 @@ import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { StatusLabel } from '../../../../shared/ui/data/status-label';
 import { LinkHints } from '../../../../shared/features/connections/link-hints';
 import { ConnectedObject } from '../../../../shared/features/connections/connections-api.service';
-import { PlannerProgress } from './planner-progress';
+import { PlannerProgress, ProgressMeasure } from './planner-progress';
 
 export type PlannerProjectKind = 'PROJECT' | 'GOAL';
-export type PlannerProjectStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+export type PlannerProjectStatus = 'PLANNED' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 
 const STATUS: Record<PlannerProjectStatus, { text: string; tone: 'neutral' | 'success' | 'warning' | 'info' }> = {
+  PLANNED: { text: 'Geplant', tone: 'neutral' },
   ACTIVE: { text: 'Aktiv', tone: 'info' },
   PAUSED: { text: 'Pausiert', tone: 'warning' },
   COMPLETED: { text: 'Abgeschlossen', tone: 'success' },
@@ -45,14 +46,17 @@ const STATUS: Record<PlannerProjectStatus, { text: string; tone: 'neutral' | 'su
       @if (description()) {
         <p class="ppc__desc">{{ description() }}</p>
       }
-      <app-planner-progress [done]="done()" [total]="total()" [label]="'Fortschritt ' + title()" [unit]="unit()" />
-      @if (target() || next()) {
+      <app-planner-progress [done]="done()" [total]="total()" [label]="'Fortschritt ' + title()" [unit]="unit()" [measure]="measure()" />
+      @if (target() || next() || goal()) {
         <dl class="ppc__facts">
           @if (target()) {
             <div [class.is-late]="late()"><dt>Ziel</dt><dd class="num">@if (late()) {<strong>Überfällig · </strong>}{{ target() }}</dd></div>
           }
           @if (next()) {
             <div><dt>Nächster Schritt</dt><dd>{{ next() }}</dd></div>
+          }
+          @if (goal()) {
+            <div><dt>Für Ziel</dt><dd>{{ goal() }}</dd></div>
           }
         </dl>
       }
@@ -101,6 +105,10 @@ export class PlannerProjectCard {
   readonly total = input(0);
   /** „Meilensteinen“ oder „Aufgaben“ – woraus der Fortschritt zählt. */
   readonly unit = input('Meilensteinen');
+  /** Eigene Fortschrittsanzeige (Gewicht, Messwert, Schätzung); null = Zählung done/total. */
+  readonly measure = input<ProgressMeasure | null>(null);
+  /** Titel des Ziels, dem das Projekt dient. */
+  readonly goal = input('');
   /** Zieldatum als fertiger Text. */
   readonly target = input('');
   readonly late = input(false);

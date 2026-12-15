@@ -405,3 +405,11 @@ Planner (`MaintenanceEventLink` mit Status), Reise → Haushaltsvorbereitung (`T
 ohne Inhalte (`HomeLinkEvent`). Keine Ereignis-Infrastruktur; Nachziehen über `signals.py`. Doku:
 `docs/home/HOME_CONNECTION_ENGINE.md` (+ Ereigniskatalog, Lebenszyklus, Integrationstests).
 
+## Projekte & Ziele – Termine und Haushaltsaufgaben (Planner Phase 08, Ausbau, 14.12.2026)
+
+Zwei neue Paare (jetzt 25): **Projekt ↔ Termin** (`RELATED_TO`, „relevante Termine“ eines Vorhabens) und
+**Projekt ↔ Haushaltsaufgabe** (`RELATED_TO`, z. B. Wartungsaufgaben eines Haushaltsprojekts). Termin und
+Haushaltsaufgabe bleiben in ihrem Bereich, das Projekt verweist nur darauf; Rechte und Sichtbarkeit wie bei allen Paaren
+(`tests/test_matrix.py` prüft beide automatisch, `test_demo_mirror.py` die Demo). Keine Vorschlagsregel („passt dazu“)
+für die neuen Paare. Doku: `docs/planner/08-projects.md` § 9.
+

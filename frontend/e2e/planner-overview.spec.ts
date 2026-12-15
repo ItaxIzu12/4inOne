@@ -64,7 +64,7 @@ test.describe('Übersicht in der Demo', () => {
     await field.fill('Mehr lesen');
     await field.press('Enter');
     await expect(page.locator('.ov-quick__done')).toContainText('Ziel „Mehr lesen“ angelegt');
-    await expect(page.locator('section[aria-labelledby="proj-h"] .count')).toHaveText('4');
+    await expect(page.locator('section[aria-labelledby="proj-h"] .count')).toHaveText('5'); // vier aktive in der Demo + das neue
     await quick.getByRole('radio', { name: 'Notiz' }).click();
     await expect(field).toHaveAttribute('placeholder', /Notiz/);
     await field.fill('Ideen für Weihnachten');

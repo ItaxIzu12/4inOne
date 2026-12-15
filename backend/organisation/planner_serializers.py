@@ -125,11 +125,16 @@ class MilestoneSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Milestone
-        fields = ['id', 'project_id', 'title', 'due_date', 'done', 'done_at', 'position', 'version', 'created_at', 'updated_at']
+        fields = ['id', 'project_id', 'title', 'due_date', 'done', 'done_at', 'weight', 'position', 'version', 'created_at', 'updated_at']
         read_only_fields = ['id', 'done_at', 'version', 'created_at', 'updated_at']
 
     def validate_title(self, value):
         return _clean(value)
+
+    def validate_weight(self, value):
+        if not 1 <= value <= Milestone.MAX_WEIGHT:
+            raise serializers.ValidationError(f'Gewicht von 1 bis {Milestone.MAX_WEIGHT}.')
+        return value
 
     def validate(self, attrs):
         if self.instance is not None and 'project' in attrs and attrs['project'] != self.instance.project:
@@ -153,14 +158,22 @@ class MilestoneSerializer(serializers.ModelSerializer):
 class ProjectSerializer(serializers.ModelSerializer):
     progress = serializers.SerializerMethodField()
     next_milestone = serializers.SerializerMethodField()
+    # Planner Phase 08 (Ausbau): ein Projekt kann einem eigenen Ziel dienen; fremde oder archivierte Ziele gibt es nicht
+    goal_id = OwnedRelatedField(PersonalProject, source='goal', active_only=True, required=False, allow_null=True)
+    goal_title = serializers.CharField(source='goal.title', read_only=True, default=None)
+    metric_start = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, allow_null=True, coerce_to_string=False)
+    metric_target = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, allow_null=True, coerce_to_string=False)
+    metric_current = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, allow_null=True, coerce_to_string=False)
 
     class Meta:
         model = PersonalProject
         fields = [
-            'id', 'kind', 'title', 'description', 'status', 'start_date', 'target_date', 'completed_at', 'color',
-            'position', 'archived_at', 'progress', 'next_milestone', 'version', 'created_at', 'updated_at',
+            'id', 'kind', 'title', 'description', 'motivation', 'success_criteria', 'status', 'start_date', 'target_date',
+            'completed_at', 'color', 'position', 'archived_at', 'goal_id', 'goal_title', 'progress_mode', 'metric_unit',
+            'metric_start', 'metric_target', 'metric_current', 'manual_progress', 'manual_progress_at', 'progress',
+            'next_milestone', 'version', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'completed_at', 'archived_at', 'version', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'completed_at', 'archived_at', 'manual_progress_at', 'version', 'created_at', 'updated_at']
 
     def get_progress(self, obj) -> dict:
         return services.project_progress(obj)
@@ -180,14 +193,50 @@ class ProjectSerializer(serializers.ModelSerializer):
         target = attrs.get('target_date', getattr(self.instance, 'target_date', None))
         if start and target and target < start:
             raise serializers.ValidationError({'target_date': 'Das Zieldatum liegt vor dem Start.'})
+        self._validate_goal(attrs)
+        self._validate_progress(attrs)
         if 'status' in attrs:
-            current = self.instance.status if self.instance else PersonalProject.Status.ACTIVE
-            services.check_transition(services.PROJECT_TRANSITIONS, current, attrs['status'])
+            if self.instance is None:
+                # Neu angelegt wird geplant oder aktiv – fertig oder abgebrochen ergibt beim Anlegen keinen Sinn
+                if attrs['status'] not in (PersonalProject.Status.PLANNED, PersonalProject.Status.ACTIVE):
+                    raise serializers.ValidationError({'status': 'Neu angelegt wird ein Vorhaben geplant oder aktiv.'})
+            else:
+                services.check_transition(services.PROJECT_TRANSITIONS, self.instance.status, attrs['status'])
             if attrs['status'] == PersonalProject.Status.COMPLETED:
                 attrs['completed_at'] = getattr(self.instance, 'completed_at', None) or timezone.now()
             else:
                 attrs['completed_at'] = None
         return attrs
+
+    def _validate_goal(self, attrs):
+        kind = attrs.get('kind', getattr(self.instance, 'kind', PersonalProject.Kind.PROJECT))
+        goal = attrs.get('goal', getattr(self.instance, 'goal', None))
+        if goal is None:
+            return
+        if kind != PersonalProject.Kind.PROJECT:
+            raise serializers.ValidationError({'goal_id': 'Nur ein Projekt kann einem Ziel dienen.'})
+        if goal.kind != PersonalProject.Kind.GOAL:
+            raise serializers.ValidationError({'goal_id': 'Zuordnen lässt sich nur ein Ziel.'})
+        if self.instance is not None and goal.pk == self.instance.pk:
+            raise serializers.ValidationError({'goal_id': 'Ein Vorhaben kann sich nicht selbst zugeordnet sein.'})
+
+    def _validate_progress(self, attrs):
+        if self.instance is not None and attrs.get('kind') == PersonalProject.Kind.PROJECT \
+                and self.instance.kind == PersonalProject.Kind.GOAL and self.instance.projects.exists():
+            raise serializers.ValidationError({'kind': 'Diesem Ziel sind Projekte zugeordnet. Löse sie zuerst.'})
+        if 'manual_progress' in attrs:
+            value = attrs['manual_progress']
+            if value is not None and value > 100:
+                raise serializers.ValidationError({'manual_progress': 'Höchstens 100 %.'})
+            # Der selbst eingeschätzte Wert trägt seinen Zeitpunkt – so bleibt sichtbar, wie aktuell er ist
+            attrs['manual_progress_at'] = timezone.now() if value is not None else None
+        unit = attrs.get('metric_unit')
+        if unit is not None:
+            attrs['metric_unit'] = unit.strip()
+        start = attrs.get('metric_start', getattr(self.instance, 'metric_start', None))
+        target = attrs.get('metric_target', getattr(self.instance, 'metric_target', None))
+        if target is not None and start is not None and target == start:
+            raise serializers.ValidationError({'metric_target': 'Zielwert und Startwert sind gleich – so lässt sich kein Fortschritt messen.'})
 
 
 class ReminderSerializer(serializers.ModelSerializer):

@@ -2291,6 +2291,25 @@ Ausführlich in `docs/planner/08-projects.md`. Organisation › Projekte & Ziele
   `--planner-row-selected`), Titel als Pflichtfeld mit Meldung am Feld, Beschreibung, Zieldatum, Farbe.
 - Kein neues Token, keine neuen Symbole, keine neue Bibliothek.
 
+
+### Ausbau: Ziele und Fortschritt (14.12.2026)
+
+Ausführlich in `docs/planner/08-projects.md` § 9.
+
+- **`app-planner-progress`** hat zusätzlich `measure` (`{ percent, short, spoken }`): fertige Prozentzahl mit eigenem
+  Text für gewichtete Meilensteine („40 %“), Messwert („2.250 / 6.000 €“) und Schätzung („40 % · geschätzt“).
+  `percent = null` heißt „nicht messbar“: leerer Balken, kein `aria-valuenow`, Text sagt, was fehlt. Ohne `measure`
+  unverändert erledigt/gesamt.
+- **Projektkarte**: Status „Geplant“ (neutral), Zeile „Für Ziel …“ in den Eckdaten der Karte.
+- **Detail**: Abschnitt „Fortschritt messen“ – `app-select` (200–280 px) mit Erklärung daneben; Messwert als vier Felder
+  (Start, Aktuell, Ziel, Einheit; Handy zwei Spalten), Schätzung als ein Feld (max. 220 px). Unter dem Kopf-Balken
+  „Selbst eingeschätzt am … – nicht berechnet“ mit Stift-Symbol (`--text-secondary`). Bei Zielen Motivation und
+  Erfolgskriterien als zwei Textflächen nebeneinander (unter 720 px untereinander). Gewicht am Meilenstein als Marke
+  „×n“ (1 px `--border-subtle`, `--radius-sm`, `--fs-caption`), im Bearbeiten ein Zahlenfeld 72 px. Rechte Spalte:
+  „Dient dem Ziel“ (`app-select`) bei Projekten, Karte „Projekte zu diesem Ziel“ bei Zielen (gleiche Zeilen wie Notizen).
+- **Anlegen-Dialog**: Option „Erst geplant“ als `.check-row`.
+- Kein neues Token, kein neues Symbol (`calendar` für „Geplant“, `edit` für die Schätzung).
+
 ## Planner Phase 09: Zeitliche Koordination (11.12.2026)
 
 Ausführlich in `docs/planner/09-time-coordination.md`.

@@ -25,10 +25,10 @@ const milestone = (page: Page, title: string) => page.locator('.ms__row', { hasT
 
 test('Ansichten, Detail, Meilensteine abhaken, anlegen, bearbeiten und umsortieren', async ({ page }) => {
   await openDemo(page);
-  await expect(cards(page)).toHaveCount(4); // Aktiv: drei aktive + ein pausiertes
-  await expect(page.locator('.tnav__item', { hasText: 'Ziele' })).toContainText('2');
+  await expect(cards(page)).toHaveCount(5); // Aktiv: vier aktive + ein pausiertes (das geplante steht unter „Geplant“)
+  await expect(page.locator('.tnav__item', { hasText: 'Ziele' })).toContainText('3');
   await page.locator('.tnav__item', { hasText: 'Ziele' }).click();
-  await expect(cards(page)).toHaveCount(2);
+  await expect(cards(page)).toHaveCount(3);
   await page.locator('.tnav__item', { hasText: 'Alle' }).click();
   await page.getByRole('searchbox', { name: 'Projekte durchsuchen' }).fill('steuer');
   await expect(cards(page)).toHaveCount(1);
@@ -322,6 +322,49 @@ test('Handy (390 px): Ansichten als Zeile, Detail ohne Querscrollen, kein zweite
   await expect(page.getByRole('button', { name: 'Projekte & Ziele', exact: true })).toBeInViewport();
 });
 
+test('Ziele und Fortschritt: Messwert, eigene Einschätzung, Geplant beginnen, Projekt dient einem Ziel', async ({ page }) => {
+  await openDemo(page);
+  // Messwert: Weg vom Start zum Ziel, als Text und für Bildschirmleser
+  const notgroschen = page.locator('[data-project="6"]');
+  await expect(notgroschen).toContainText('2.250 / 6.000 €');
+  await openProject(page, 'Notgroschen aufbauen');
+  await expect(progress(page)).toHaveAttribute('aria-valuetext', '2.250 von 6.000 € erreicht, 38 Prozent');
+  await expect(page.locator('#pd-motivation')).toHaveValue(/Waschmaschine/);
+  const current = page.locator('#pd-metric-metric_current');
+  await current.fill('3.000');
+  await current.press('Enter');
+  await expect(progress(page)).toHaveAttribute('aria-valuetext', '3.000 von 6.000 € erreicht, 50 Prozent');
+  await current.fill('viel');
+  await current.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Bitte eine Zahl eintragen');
+
+  // Eigene Einschätzung ist gekennzeichnet, nie als berechnet
+  await page.locator('[aria-labelledby="pd-mode-l"]').first().click();
+  await page.getByRole('option', { name: 'Selbst eingeschätzt' }).click();
+  await expect(page.locator('.pd__head')).toContainText('Noch nicht eingeschätzt');
+  await page.locator('#pd-metric-manual').fill('30');
+  await page.locator('#pd-metric-manual').press('Enter');
+  await expect(page.locator('.pd__manual')).toContainText('Selbst eingeschätzt am 10. Dez. 2026 – nicht berechnet');
+  await expect(progress(page)).toHaveAttribute('aria-valuetext', 'Selbst eingeschätzt: 30 Prozent');
+
+  // Geplant: eigene Ansicht, „Beginnen“ macht es aktiv; das Projekt dient dem Ziel „Halbmarathon laufen“
+  await page.getByRole('button', { name: 'Projekte & Ziele', exact: true }).click();
+  await page.locator('.tnav__item', { hasText: 'Geplant' }).click();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page).first()).toContainText('Für Ziel');
+  await expect(cards(page).first()).toContainText('Halbmarathon laufen');
+  await openProject(page, 'Laufschuhe aussuchen');
+  await page.locator('.pd__primary', { hasText: 'Beginnen' }).click();
+  await expect(page.locator('.pd__kind')).toContainText('Aktiv');
+  await page.getByRole('button', { name: 'Projekte & Ziele', exact: true }).click();
+  await page.locator('.tnav__item', { hasText: 'Alle' }).click();
+  await openProject(page, 'Halbmarathon laufen');
+  const linked = page.locator('[aria-labelledby="pd-goal-projects-h"] .pd__note', { hasText: 'Laufschuhe aussuchen' });
+  await expect(linked).toBeVisible();
+  await linked.click();
+  await expect(detailTitle(page)).toHaveValue('Laufschuhe aussuchen');
+});
+
 for (const width of [390, 1440]) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`Projekte passen und sind barrierefrei bei ${width}px (${scheme})`, async ({ page }) => {
@@ -333,6 +376,12 @@ for (const width of [390, 1440]) {
       let result = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(result.violations).toEqual([]);
       await openProject(page, 'Umzug vorbereiten');
+      result = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(result.violations).toEqual([]);
+      // Ziel mit Messwert, Motivation, Erfolgskriterien (Ausbau 14.12.2026)
+      await page.getByRole('button', { name: 'Projekte & Ziele', exact: true }).click();
+      await openProject(page, 'Notgroschen aufbauen');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       result = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(result.violations).toEqual([]);
     });

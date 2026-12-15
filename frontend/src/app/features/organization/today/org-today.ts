@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { AutoLinksApi, DerivedCalendarItem } from '../../../shared/features/connections/auto-links-api.service';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
-import { projectSources } from '../shared/project-logic';
+import { ProgressInfo, progressOf, projectSources } from '../shared/project-logic';
 import { StateBlock } from '../../../shared/ui/data/state-block';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { DailyFocusEntry, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, PlannerDeadline, PlannerProject } from '../data/organization-api.service';
@@ -391,11 +391,9 @@ export class OrgToday implements OnInit {
     if (day === addDays(this.today(), -1)) return 'gestern';
     return shortDay(day);
   }
-  protected projectProgress(p: PlannerProject): { done: number; total: number; unit: string } {
-    const pr = p.progress;
-    return pr.milestone_count
-      ? { done: pr.milestones_done, total: pr.milestone_count, unit: 'Meilensteinen' }
-      : { done: pr.tasks_done, total: pr.task_count, unit: 'Aufgaben' };
+  /** Fortschritt nach der Art des Vorhabens (Planner Phase 08, Ausbau) – dieselbe Regel wie Liste und Detail. */
+  protected projectProgress(p: PlannerProject): ProgressInfo {
+    return progressOf(p);
   }
 }
 

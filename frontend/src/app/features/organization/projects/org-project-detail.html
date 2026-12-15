@@ -5,7 +5,7 @@
     <span class="pd__state" role="status" aria-live="polite">{{ saving() || projectSaving() ? 'Speichert …' : '' }}</span>
     @if (!archived() && nextStatus().includes(primaryStatus())) {
       <button type="button" class="pd__primary" [disabled]="projectSaving()" (click)="setStatus(primaryStatus())">
-        <app-icon [name]="primaryStatus() === 'COMPLETED' ? 'check-circle' : 'repeat'" aria-hidden="true" />{{ primaryStatus() === 'COMPLETED' ? 'Abschließen' : 'Wieder aufnehmen' }}
+        <app-icon [name]="primaryStatus() === 'COMPLETED' ? 'check-circle' : 'repeat'" aria-hidden="true" />{{ primaryLabel() }}
       </button>
     }
     <app-row-menu [items]="menu()" [label]="'Weitere Aktionen für ' + p.title" (selected)="menuPick($event)" />
@@ -34,9 +34,12 @@
     <input id="pd-title" class="pd__title" maxlength="120" autocomplete="off" [readOnly]="archived()" [value]="titleDraft()"
       (input)="titleDraft.set($any($event.target).value)" (blur)="saveTitle()" (keydown)="titleKey($event)" />
     <div class="pd__progress">
-      <app-planner-progress [done]="progress().done" [total]="progress().total" [label]="'Fortschritt ' + p.title" [unit]="progress().unit" />
-      @if (!progress().total) {
-        <p class="pd__hint">Fortschritt zählt, sobald es Meilensteine oder Aufgaben gibt.</p>
+      <app-planner-progress [done]="progress().done" [total]="progress().total" [label]="'Fortschritt ' + p.title" [unit]="progress().unit"
+        [measure]="progress().measure" />
+      @if (progress().percent === null) {
+        <p class="pd__hint">{{ progress().missing }}</p>
+      } @else if (progress().manual) {
+        <p class="pd__hint pd__manual"><app-icon name="edit" aria-hidden="true" />Selbst eingeschätzt@if (manualAt()) { am {{ manualAt() }}} – nicht berechnet</p>
       }
     </div>
   </header>
@@ -50,10 +53,60 @@
           (input)="descDraft.set($any($event.target).value)" (blur)="saveDescription()"></textarea>
       </div>
 
+      @if (p.kind === 'GOAL') {
+        <div class="pd__section pd__pair">
+          <div>
+            <h2 id="pd-motivation-h" class="pd__h">Motivation</h2>
+            <textarea id="pd-motivation" aria-labelledby="pd-motivation-h" class="pd__desc" rows="2" maxlength="2000" [readOnly]="archived()"
+              [placeholder]="archived() ? '' : 'Warum ist dir das wichtig?'" [value]="motivationDraft()"
+              (input)="motivationDraft.set($any($event.target).value)" (blur)="saveText('motivation')"></textarea>
+          </div>
+          <div>
+            <h2 id="pd-criteria-h" class="pd__h">Erfolgskriterien</h2>
+            <textarea id="pd-criteria" aria-labelledby="pd-criteria-h" class="pd__desc" rows="2" maxlength="2000" [readOnly]="archived()"
+              [placeholder]="archived() ? '' : 'Woran merkst du, dass du es erreicht hast?'" [value]="criteriaDraft()"
+              (input)="criteriaDraft.set($any($event.target).value)" (blur)="saveText('success_criteria')"></textarea>
+          </div>
+        </div>
+      }
+
+      <!-- Fortschritt: genau eine Quelle (Planner Phase 08, Ausbau) -->
+      <section class="pd__section" aria-labelledby="pd-mode-h">
+        <h2 id="pd-mode-h" class="pd__h">Fortschritt messen</h2>
+        <div class="pd__mode">
+          <span class="sr-only" id="pd-mode-l">Fortschritt zählt nach</span>
+          <app-select [options]="modeOptions" [value]="mode()" ariaLabelledby="pd-mode-l" [disabled]="readonly()" (valueChange)="setMode($event)" />
+          <p class="pd__muted">{{ modeHint() }}</p>
+        </div>
+        @if (mode() === 'METRIC') {
+          <div class="pd__metric">
+            @for (f of metricFields; track f.key) {
+              <label class="pd__field">
+                <span class="pd__label">{{ f.label }}</span>
+                <input class="pd__input num" [id]="'pd-metric-' + f.key" autocomplete="off" [attr.inputmode]="f.key === 'metric_unit' ? null : 'decimal'"
+                  [attr.maxlength]="f.key === 'metric_unit' ? 20 : 16" [readOnly]="readonly()" [placeholder]="f.key === 'metric_unit' ? 'z. B. km' : ''"
+                  [value]="metricDraft()[f.key]" (input)="setMetricDraft(f.key, $any($event.target).value)" (blur)="saveMetric(f.key)"
+                  (keydown.enter)="$any($event.target).blur()" />
+              </label>
+            }
+          </div>
+        } @else if (mode() === 'MANUAL') {
+          <label class="pd__field pd__estimate">
+            <span class="pd__label">Eingeschätzter Stand in %</span>
+            <input id="pd-metric-manual" class="pd__input num" inputmode="numeric" maxlength="3" autocomplete="off" [readOnly]="readonly()"
+              [value]="metricDraft().manual_progress" (input)="setMetricDraft('manual_progress', $any($event.target).value)"
+              (blur)="saveMetric('manual_progress')" (keydown.enter)="$any($event.target).blur()" />
+          </label>
+        }
+        @if (metricError()) {
+          <p class="pd__error" role="alert">{{ metricError() }}</p>
+        }
+      </section>
+
       <!-- Meilensteine -->
       <section class="pd__section" aria-labelledby="pd-ms-h">
         <h2 id="pd-ms-h" class="pd__h">Meilensteine
-          @if (milestones().length) {<span class="pd__count num">{{ progress().unit === 'Meilensteinen' ? progress().done + ' von ' + progress().total : milestones().length }}</span>}
+          @if (milestones().length) {<span class="pd__count num">{{ progress().unit === 'Meilensteinen' ? progress().done + ' von ' + progress().total : mode() === 'WEIGHTED' ? progress().done + ' von ' + progress().total + ' Gewicht' : milestones().length }}</span>}
         </h2>
         @switch (milestonesState()) {
           @case ('loading') {
@@ -76,6 +129,11 @@
                         <span class="sr-only" [id]="'ms-due-l-' + m.id">Fällig am</span>
                         <app-date-picker class="ms__date" mode="date" [clearable]="true" placeholder="Fällig am"
                           [ariaLabelledby]="'ms-due-l-' + m.id" [value]="editDue()" (valueChange)="editDue.set($event)" />
+                        @if (mode() === 'WEIGHTED') {
+                          <label class="ms__weight-edit"><span>Gewicht</span>
+                            <input class="pd__input num" type="number" min="1" max="10" step="1" [value]="editWeight()" (input)="editWeight.set($any($event.target).value)" />
+                          </label>
+                        }
                         <button type="submit" class="pd__fill" [disabled]="saving()">Speichern</button>
                         <button type="button" class="pd__soft" (click)="editingMilestone.set(null)">Abbrechen</button>
                       </form>
@@ -85,6 +143,9 @@
                         <span class="ms__box" aria-hidden="true">@if (m.done) {<app-icon name="check" />}</span>
                       </button>
                       <span class="ms__title">{{ m.title }}</span>
+                      @if (mode() === 'WEIGHTED') {
+                        <span class="ms__weight num" [attr.aria-label]="'Gewicht ' + (m.weight ?? 1)">×{{ m.weight ?? 1 }}</span>
+                      }
                       @if (m.due_date) {
                         <span class="ms__due num" [class.is-late]="!m.done && m.due_date < today">{{ targetText(m.due_date) }}</span>
                       }
@@ -98,7 +159,7 @@
             } @else if (archived()) {
               <p class="pd__muted">Keine Meilensteine.</p>
             } @else {
-              <p class="pd__muted">Teile {{ p.kind === 'GOAL' ? 'das Ziel' : 'das Projekt' }} in Etappen – der Fortschritt zählt dann nach Meilensteinen.</p>
+              <p class="pd__muted">Teile {{ p.kind === 'GOAL' ? 'das Ziel' : 'das Projekt' }} in Etappen.@if (mode() === 'MILESTONES' || mode() === 'WEIGHTED') { Der Fortschritt zählt dann nach Meilensteinen.}</p>
             }
             @if (!archived()) {
               <form class="pd__add" (submit)="addMilestone($event)">
@@ -144,7 +205,7 @@
             }
           </ul>
         } @else {
-          <p class="pd__muted">Noch keine Aufgaben. {{ milestones().length ? '' : 'Ohne Meilensteine zählt der Fortschritt nach erledigten Aufgaben.' }}</p>
+          <p class="pd__muted">Noch keine Aufgaben.</p>
         }
         @if (!archived()) {
           <form class="pd__add" (submit)="addTask($event)">
@@ -183,10 +244,33 @@
               [attr.aria-label]="c.label" [title]="c.label" (click)="setColor(c.value)"></button>
           }
         </div>
+        @if (p.kind === 'PROJECT') {
+          <div class="pd__field">
+            <span class="pd__label" id="pd-goal-l">Dient dem Ziel</span>
+            <app-select [options]="goalOptions()" [value]="p.goal_id ? '' + p.goal_id : ''" ariaLabelledby="pd-goal-l" [disabled]="readonly()"
+              (valueChange)="setGoal($event)" />
+          </div>
+        }
         @if (p.completed_at) {
           <p class="pd__muted">Abgeschlossen am {{ targetText(p.completed_at.slice(0, 10)) }}</p>
         }
       </section>
+
+      @if (p.kind === 'GOAL') {
+        <section class="pd__card" aria-labelledby="pd-goal-projects-h">
+          <h2 id="pd-goal-projects-h" class="pd__h">Projekte zu diesem Ziel</h2>
+          @if (goalProjects().length) {
+            <ul class="pd__notes" role="list">
+              @for (gp of goalProjects(); track gp.id) {
+                <li><button type="button" class="pd__note" (click)="openProject.emit(gp)"><app-icon name="folder" aria-hidden="true" /><span>{{ gp.title }}</span>
+                  <small class="pd__muted">{{ statusText[gp.status] }}</small></button></li>
+              }
+            </ul>
+          } @else {
+            <p class="pd__muted">Ein Ziel kann allein stehen. Ein Projekt ordnest du in seinen Eckdaten diesem Ziel zu.</p>
+          }
+        </section>
+      }
 
       <section class="pd__card" aria-labelledby="pd-notes-h">
         <div class="pd__hrow">

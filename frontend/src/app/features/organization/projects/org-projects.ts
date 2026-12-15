@@ -101,6 +101,7 @@ export class OrgProjects {
   protected readonly createDesc = signal('');
   protected readonly createTarget = signal('');
   protected readonly createColor = signal<CalendarColor>('violet');
+  protected readonly createPlanned = signal(false);
   protected readonly createError = signal('');
   protected readonly createTitleError = signal('');
   protected readonly createBusy = signal(false);
@@ -187,7 +188,8 @@ export class OrgProjects {
 
   protected detailChanged(change: ProjectChange): void {
     if (change.removed) {
-      this.projects.update((list) => list.filter((p) => p.id !== change.removed));
+      // Gelöschtes Ziel: zugeordnete Projekte bleiben, nur ohne Ziel (Server: SET_NULL)
+      this.projects.update((list) => list.filter((p) => p.id !== change.removed).map((p) => (p.goal_id === change.removed ? { ...p, goal_id: null, goal_title: null } : p)));
       this.archived.update((list) => list?.filter((p) => p.id !== change.removed) ?? null);
       return;
     }
@@ -266,6 +268,7 @@ export class OrgProjects {
     this.createTitle.set(title);
     this.createDesc.set('');
     this.createTarget.set('');
+    this.createPlanned.set(false);
     this.createColor.set(kind === 'GOAL' ? 'green' : 'violet');
     this.createError.set('');
     this.createTitleError.set('');
@@ -283,14 +286,18 @@ export class OrgProjects {
     this.createBusy.set(true);
     this.createError.set('');
     this.api
-      .createProject({ kind: this.createKind(), title, description: this.createDesc().trim(), target_date: this.createTarget() || null, color: this.createColor() })
+      .createProject({
+        kind: this.createKind(), title, description: this.createDesc().trim(), target_date: this.createTarget() || null, color: this.createColor(),
+        status: this.createPlanned() ? 'PLANNED' : 'ACTIVE',
+      })
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (created) => {
           this.createBusy.set(false);
           this.creating.set(false);
           this.projects.update((list) => [...list, created]);
-          if (this.view() === 'archive' || this.view() === 'done') this.setView('active');
+          if (created.status === 'PLANNED' && (this.view() === 'active' || this.view() === 'done' || this.view() === 'archive')) this.setView('planned');
+          else if (this.view() === 'archive' || this.view() === 'done' || this.view() === 'planned') this.setView('active');
           this.feedback.emit(`${created.kind === 'GOAL' ? 'Ziel' : 'Projekt'} „${created.title}“ angelegt.`);
           this.open(created);
         },

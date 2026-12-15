@@ -1,15 +1,17 @@
 // Projekte & Ziele (Planner Phase 08): reine Regeln ohne Angular – Filter, Fortschritt, Fristen, Statuswechsel,
 // Reihenfolge. Der Server zählt den Fortschritt genauso (organisation/services.py › project_progress); hier wird er
 // für das geöffnete Projekt aus den geladenen Meilensteinen und Aufgaben sofort nachgerechnet.
-import type { Milestone, PersonalEvent, PersonalTask, PlannerDeadline, PlannerProject, ProjectStatus } from '../data/organization-api.service';
+import type { Milestone, PersonalEvent, PersonalTask, PlannerDeadline, PlannerProject, ProgressMode, ProjectStatus } from '../data/organization-api.service';
+import type { ProgressMeasure } from './ui/planner-progress';
 import { MONTH_ABBR, parse } from '../../../shared/ui/form/date-utils';
 import type { IconName } from '../../../shared/ui/icons/app-icon';
 import type { ConnectedObject } from '../../../shared/features/connections/connections-api.service';
 
-export type ProjectView = 'active' | 'all' | 'PROJECT' | 'GOAL' | 'done' | 'archive';
+export type ProjectView = 'active' | 'planned' | 'all' | 'PROJECT' | 'GOAL' | 'done' | 'archive';
 
 export const PROJECT_VIEWS: { key: ProjectView; label: string; icon: IconName }[] = [
   { key: 'active', label: 'Aktiv', icon: 'trend-up' },
+  { key: 'planned', label: 'Geplant', icon: 'calendar' },
   { key: 'all', label: 'Alle', icon: 'list' },
   { key: 'PROJECT', label: 'Projekte', icon: 'folder' },
   { key: 'GOAL', label: 'Ziele', icon: 'flag' },
@@ -18,6 +20,7 @@ export const PROJECT_VIEWS: { key: ProjectView; label: string; icon: IconName }[
 ];
 
 export const STATUS_TEXT: Record<ProjectStatus, string> = {
+  PLANNED: 'Geplant',
   ACTIVE: 'Aktiv',
   PAUSED: 'Pausiert',
   COMPLETED: 'Abgeschlossen',
@@ -26,16 +29,17 @@ export const STATUS_TEXT: Record<ProjectStatus, string> = {
 
 /** Erlaubte Wechsel wie services.PROJECT_TRANSITIONS im Server. */
 export const PROJECT_TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
-  ACTIVE: ['PAUSED', 'COMPLETED', 'CANCELLED'],
+  PLANNED: ['ACTIVE', 'CANCELLED'],
+  ACTIVE: ['PLANNED', 'PAUSED', 'COMPLETED', 'CANCELLED'],
   PAUSED: ['ACTIVE', 'COMPLETED', 'CANCELLED'],
   COMPLETED: ['ACTIVE'],
-  CANCELLED: ['ACTIVE'],
+  CANCELLED: ['ACTIVE', 'PLANNED'],
 };
 
 /** Beschriftung der Aktion, die zu `to` führt (aus Sicht des aktuellen Status). */
 export function statusActionLabel(from: ProjectStatus, to: ProjectStatus): string {
-  if (to === 'ACTIVE') return from === 'PAUSED' ? 'Fortsetzen' : 'Wieder aufnehmen';
-  return { PAUSED: 'Pausieren', COMPLETED: 'Abschließen', CANCELLED: 'Abbrechen' }[to];
+  if (to === 'ACTIVE') return from === 'PAUSED' ? 'Fortsetzen' : from === 'PLANNED' ? 'Beginnen' : 'Wieder aufnehmen';
+  return { PLANNED: 'Auf später verschieben', PAUSED: 'Pausieren', COMPLETED: 'Abschließen', CANCELLED: 'Abbrechen' }[to];
 }
 
 /** „12. Dez. 2026“ */
@@ -51,6 +55,7 @@ function dayNumber(iso: string): number {
 
 /** Zieldatum überschritten – nur bei laufenden (aktiv/pausiert) Projekten. */
 export function isLate(p: Pick<PlannerProject, 'status' | 'target_date'>, today: string): boolean {
+  // Geplante (noch nicht begonnen) und fertige zählen nicht als überfällig
   return (p.status === 'ACTIVE' || p.status === 'PAUSED') && !!p.target_date && p.target_date < today;
 }
 
@@ -65,7 +70,7 @@ export function deadlineText(p: Pick<PlannerProject, 'status' | 'target_date'>, 
   return `noch ${diff} Tage`;
 }
 
-const RANK: Record<ProjectStatus, number> = { ACTIVE: 0, PAUSED: 1, COMPLETED: 2, CANCELLED: 3 };
+const RANK: Record<ProjectStatus, number> = { ACTIVE: 0, PAUSED: 1, PLANNED: 2, COMPLETED: 3, CANCELLED: 4 };
 
 /** Ansicht + Suche in Titel und Beschreibung. Laufende vor Pausierten vor Fertigen, dann gespeicherte Reihenfolge. */
 export function filterProjects(list: readonly PlannerProject[], view: ProjectView, query: string): PlannerProject[] {
@@ -74,6 +79,8 @@ export function filterProjects(list: readonly PlannerProject[], view: ProjectVie
     switch (view) {
       case 'active':
         return p.status === 'ACTIVE' || p.status === 'PAUSED';
+      case 'planned':
+        return p.status === 'PLANNED';
       case 'done':
         return p.status === 'COMPLETED' || p.status === 'CANCELLED';
       case 'PROJECT':
@@ -92,6 +99,7 @@ export function filterProjects(list: readonly PlannerProject[], view: ProjectVie
 export function viewCounts(list: readonly PlannerProject[]): Record<Exclude<ProjectView, 'archive'>, number> {
   return {
     active: list.filter((p) => p.status === 'ACTIVE' || p.status === 'PAUSED').length,
+    planned: list.filter((p) => p.status === 'PLANNED').length,
     all: list.length,
     PROJECT: list.filter((p) => p.kind === 'PROJECT').length,
     GOAL: list.filter((p) => p.kind === 'GOAL').length,
@@ -99,30 +107,121 @@ export function viewCounts(list: readonly PlannerProject[]): Record<Exclude<Proj
   };
 }
 
+// ---------- Fortschritt (Planner Phase 08, Ausbau) ----------
+// Genau eine Quelle je Projekt/Ziel (`progress_mode`), wie services.project_progress im Server. Ohne passende Grundlage
+// gibt es keine Prozentzahl, sondern einen Hinweis, was fehlt. Beispiele: docs/planner/08-projects.md › Fortschritt.
+
+export const PROGRESS_MODES: { key: ProgressMode; label: string; hint: string }[] = [
+  { key: 'MILESTONES', label: 'Erledigte Meilensteine', hint: 'Jeder Meilenstein zählt gleich.' },
+  { key: 'WEIGHTED', label: 'Gewichtete Meilensteine', hint: 'Große Etappen zählen mehr (Gewicht 1–10).' },
+  { key: 'METRIC', label: 'Messwert', hint: 'Weg vom Start- zum Zielwert, z. B. Kilometer oder Euro.' },
+  { key: 'TASKS', label: 'Erledigte Aufgaben', hint: 'Hauptaufgaben des Vorhabens, ohne archivierte.' },
+  { key: 'MANUAL', label: 'Selbst eingeschätzt', hint: 'Du trägst den Stand selbst ein – er ist so gekennzeichnet.' },
+];
+
 export interface ProgressInfo {
+  basis: ProgressMode;
   done: number;
   total: number;
-  unit: 'Meilensteinen' | 'Aufgaben';
+  unit: string;
   percent: number | null;
+  /** Für app-planner-progress: eigener Text bei Gewicht, Messwert und Schätzung (null = Zählung erledigt/gesamt). */
+  measure: ProgressMeasure | null;
+  /** Selbst eingeschätzt – nie als berechnet ausgeben. */
+  manual: boolean;
+  /** Was fehlt, wenn es keine Prozentzahl gibt. */
+  missing: string;
+}
+
+type ProgressSource = Pick<PlannerProject, 'progress_mode' | 'metric_unit' | 'metric_start' | 'metric_target' | 'metric_current' | 'manual_progress'>;
+
+/** „13,1“ – Messwerte deutsch, höchstens zwei Nachkommastellen. */
+export function metricText(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '';
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toLocaleString('de-DE', { maximumFractionDigits: 2 }) : '';
+}
+
+/** Messwert in Prozent wie im Server: Weg vom Start (fehlt = 0) zum Ziel, auch abwärts; 0–100; null ohne Ziel/aktuellen Wert. */
+export function metricPercent(p: ProgressSource): number | null {
+  const start = p.metric_start === null || p.metric_start === undefined ? 0 : Number(p.metric_start);
+  if (p.metric_target === null || p.metric_target === undefined || p.metric_current === null || p.metric_current === undefined) return null;
+  const target = Number(p.metric_target);
+  const current = Number(p.metric_current);
+  if (target === start) return null;
+  return Math.max(0, Math.min(100, Math.round(((current - start) / (target - start)) * 100)));
+}
+
+const MISSING: Record<ProgressMode, string> = {
+  MILESTONES: 'Fortschritt zählt, sobald es Meilensteine gibt.',
+  WEIGHTED: 'Fortschritt zählt, sobald es Meilensteine gibt.',
+  METRIC: 'Noch nicht messbar – Zielwert und aktuellen Wert eintragen.',
+  TASKS: 'Fortschritt zählt, sobald dem Vorhaben Aufgaben zugeordnet sind.',
+  MANUAL: 'Noch nicht eingeschätzt.',
+};
+
+function buildInfo(basis: ProgressMode, counts: { md: number; mt: number; wd: number; wt: number; td: number; tt: number }, p: ProgressSource): ProgressInfo {
+  const pct = (done: number, total: number): number | null => (total ? Math.round((done * 100) / total) : null);
+  const base = { basis, manual: basis === 'MANUAL', missing: MISSING[basis] };
+  switch (basis) {
+    case 'TASKS':
+      return { ...base, done: counts.td, total: counts.tt, unit: 'Aufgaben', percent: pct(counts.td, counts.tt), measure: null };
+    case 'WEIGHTED': {
+      const percent = pct(counts.wd, counts.wt);
+      return {
+        ...base, done: counts.wd, total: counts.wt, unit: 'Gewichtspunkten', percent,
+        measure: percent === null ? null : { percent, short: `${percent} %`, spoken: `${counts.wd} von ${counts.wt} Gewichtspunkten erledigt, ${percent} Prozent` },
+      };
+    }
+    case 'METRIC': {
+      const percent = metricPercent(p);
+      const unit = p.metric_unit ? ` ${p.metric_unit}` : '';
+      const current = metricText(p.metric_current);
+      const target = metricText(p.metric_target);
+      return {
+        ...base, done: 0, total: 0, unit: p.metric_unit ?? '', percent,
+        measure: { percent, short: percent === null ? 'nicht messbar' : `${current} / ${target}${unit}`,
+          spoken: percent === null ? MISSING.METRIC : `${current} von ${target}${unit} erreicht, ${percent} Prozent` },
+      };
+    }
+    case 'MANUAL': {
+      const percent = p.manual_progress ?? null;
+      return {
+        ...base, done: 0, total: 0, unit: '', percent,
+        measure: { percent, short: percent === null ? 'nicht eingeschätzt' : `${percent} % · geschätzt`,
+          spoken: percent === null ? MISSING.MANUAL : `Selbst eingeschätzt: ${percent} Prozent` },
+      };
+    }
+    default:
+      return { ...base, done: counts.md, total: counts.mt, unit: 'Meilensteinen', percent: pct(counts.md, counts.mt), measure: null };
+  }
 }
 
 /** Fortschritt aus der Server-Zählung (Liste, Übersicht). */
-export function progressOf(p: Pick<PlannerProject, 'progress'>): ProgressInfo {
+export function progressOf(p: Pick<PlannerProject, 'progress'> & Partial<ProgressSource>): ProgressInfo {
   const pr = p.progress;
-  return pr.milestone_count
-    ? { done: pr.milestones_done, total: pr.milestone_count, unit: 'Meilensteinen', percent: pr.progress }
-    : { done: pr.tasks_done, total: pr.task_count, unit: 'Aufgaben', percent: pr.progress };
+  const basis = pr.basis ?? p.progress_mode ?? 'MILESTONES';
+  const info = buildInfo(basis, {
+    md: pr.milestones_done, mt: pr.milestone_count, wd: pr.weight_done ?? pr.milestones_done, wt: pr.weight_total ?? pr.milestone_count,
+    td: pr.tasks_done, tt: pr.task_count,
+  }, p);
+  // Die Prozentzahl des Servers gilt (gleiche Regel); lokal nur für Texte
+  return info.measure ? { ...info, percent: pr.progress, measure: { ...info.measure, percent: pr.progress } } : { ...info, percent: pr.progress };
 }
 
-/** Dieselbe Regel lokal: Meilensteine, wenn es welche gibt, sonst Hauptaufgaben ohne Archivierte. */
-export function progressFrom(milestones: readonly Pick<Milestone, 'done'>[], tasks: readonly Pick<PersonalTask, 'status' | 'parent_id' | 'archived_at'>[]): ProgressInfo {
-  if (milestones.length) {
-    const done = milestones.filter((m) => m.done).length;
-    return { done, total: milestones.length, unit: 'Meilensteinen', percent: Math.round((done * 100) / milestones.length) };
-  }
+/** Dieselbe Regel lokal für das geöffnete Projekt: sofort nach Abhaken, Gewicht oder Messwert. */
+export function progressFrom(
+  project: ProgressSource,
+  milestones: readonly Pick<Milestone, 'done' | 'weight'>[],
+  tasks: readonly Pick<PersonalTask, 'status' | 'parent_id' | 'archived_at'>[],
+): ProgressInfo {
   const main = tasks.filter((t) => !t.parent_id && !t.archived_at);
-  const done = main.filter((t) => t.status === 'DONE').length;
-  return { done, total: main.length, unit: 'Aufgaben', percent: main.length ? Math.round((done * 100) / main.length) : null };
+  const doneMs = milestones.filter((m) => m.done);
+  const weight = (list: readonly Pick<Milestone, 'weight'>[]): number => list.reduce((sum, m) => sum + (m.weight ?? 1), 0);
+  return buildInfo(project.progress_mode ?? 'MILESTONES', {
+    md: doneMs.length, mt: milestones.length, wd: weight(doneMs), wt: weight(milestones),
+    td: main.filter((t) => t.status === 'DONE').length, tt: main.length,
+  }, project);
 }
 
 /** Aufgaben eines Projekts: offene zuerst (Fälligkeit, dann Priorität), erledigte danach. Nur Hauptaufgaben. */

@@ -598,6 +598,61 @@
   outline-offset: -2px;
 }
 
+// ---- Ziel & Fortschritt (Planner Phase 08, Ausbau) ----
+.pd__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4, 16px);
+}
+.pd__mode {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+.pd__mode .pd__muted {
+  margin: 0;
+}
+.pd__metric {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3, 12px);
+  margin-top: var(--space-3, 12px);
+}
+.pd__estimate {
+  max-width: 220px;
+  margin-top: var(--space-3, 12px);
+}
+.pd__manual {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+.pd__manual app-icon {
+  width: 14px;
+  height: 14px;
+}
+.ms__weight {
+  padding: 0 6px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
+.ms__weight-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.ms__weight-edit .pd__input {
+  flex: 0 0 72px;
+  width: 72px;
+}
+
 @media (max-width: 1000px) {
   .pd__grid {
     grid-template-columns: minmax(0, 1fr);
@@ -609,6 +664,13 @@
   }
 }
 @media (max-width: 720px) {
+  .pd__pair,
+  .pd__mode {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pd__metric {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .pd {
     padding: var(--space-3, 12px) var(--space-4, 16px) var(--space-5, 20px);
     border-radius: var(--radius-md);

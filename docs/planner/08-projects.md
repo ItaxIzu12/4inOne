@@ -119,3 +119,105 @@ Alle Läufe auf Testdatenbanken bzw. gegen Demo und nachgebaute Server – keine
 
 Gefunden und behoben beim Abschluss: schnelle Folgeänderungen gingen verloren (jetzt Warteschlange, § 2),
 „Rückgängig“ nach Archivieren lief im schon geschlossenen Detail (jetzt in der Liste).
+
+## 9. Ausbau: Ziele und Fortschritt (14.12.2026)
+
+Auftrag „Phase 08: Personal Projects & Goals“ (ausführliche Fassung). Abgleich mit dem Stand vom 11.12.: Projekte,
+Meilensteine, Aufgaben, Notizen, Archiv und Verknüpfungen zu Reise/Sparziel waren da. Neu sind die fachliche Trennung
+Ziel/Projekt mit Zuordnung, Motivation und Erfolgskriterien, wählbare Fortschrittsarten (Gewicht, Messwert,
+Aufgaben, Schätzung), „Nicht messbar“ statt künstlicher Prozentzahl, der Status „Geplant“ und zwei neue
+Verknüpfungen. Persönlich und leicht bleibt es: keine Kanban-Boards, kein Gantt, keine Ressourcen.
+
+**Annahmen** (ohne Rückfrage, weil der Auftrag sie vorgibt oder sie Bestehendes erhalten):
+
+- Archivieren bleibt eine eigene Aktion (`archived_at`), kein sechster Statuswert – so behält ein archiviertes Vorhaben
+  seinen letzten Status und „Wiederherstellen“ bringt es genau dorthin zurück. In der Oberfläche heißt es „Archiv“.
+- „Abgebrochen“ bleibt als Status (der Auftrag nennt Beispiele, keine abschließende Liste).
+- Ein Projekt dient höchstens **einem** Ziel (`goal`); Ziele dienen keinem Ziel. Aufgaben und Meilensteine hängen wie
+  bisher direkt am Projekt oder Ziel.
+- Der Fortschritt eines Ziels zählt **nicht** den Fortschritt seiner Projekte mit – sonst würden Meilensteine doppelt
+  gewichtet. Ein Ziel misst eigene Kriterien (Meilensteine, Messwert oder Schätzung).
+- Bestehende Projekte, die bisher nach Aufgaben zählten (keine Meilensteine, aber Aufgaben), stehen nach der Migration auf
+  „Erledigte Aufgaben“ – ihre Anzeige ändert sich nicht.
+
+### 9.1 Datenmodell (Migration `organisation/0016_project_goals_progress`)
+
+| Feld | Bedeutung |
+| --- | --- |
+| `PersonalProject.status` | zusätzlich `PLANNED` („Geplant“ = noch nicht begonnen) |
+| `motivation`, `success_criteria` | Text (je höchstens 2 000 Zeichen); im Detail nur bei Zielen sichtbar |
+| `progress_mode` | `MILESTONES` (Standard) · `WEIGHTED` · `METRIC` · `TASKS` · `MANUAL` |
+| `metric_unit`, `metric_start`, `metric_target`, `metric_current` | Messwert (Dezimal, 2 Stellen); Start fehlt = 0; Ziel = Start wird abgelehnt |
+| `manual_progress`, `manual_progress_at` | Schätzung 0–100 (Datenbank-Constraint) und Zeitpunkt, vom Server gesetzt |
+| `goal` | eigenes, nicht archiviertes Ziel; `SET_NULL` beim Löschen des Ziels |
+| `Milestone.weight` | 1–10, Standard 1; zählt nur bei `WEIGHTED` |
+
+API: dieselben Endpunkte (`projects/`, `milestones/`), zusätzliche Felder plus `goal_id`, `goal_title` und im
+`progress`-Objekt `basis`, `weight_total`, `weight_done`, `manual_at`. Fremde oder archivierte Ziele verhalten sich wie
+nicht vorhanden (400 am Feld), fremde Projekte bleiben 404.
+
+### 9.2 Fortschritt – Regeln und Beispiele
+
+Immer **genau eine Quelle** (`organisation/services.py › project_progress`, gespiegelt in
+`shared/project-logic.ts › progressFrom/progressOf` und in der Demo). Ohne passende Grundlage: `progress = null` –
+leerer Balken, kein Prozentwert für Bildschirmleser, ein Satz, was fehlt. Nie 0 % als Ersatz.
+
+| Art | Rechnung | Beispiel | Ergebnis |
+| --- | --- | --- | --- |
+| Erledigte Meilensteine | erledigte ÷ alle | „Umzug“: 2 von 5 Meilensteinen erledigt | **40 %** – egal, wie viele Aufgaben erledigt sind |
+| Gewichtete Meilensteine | Gewicht der erledigten ÷ Gesamtgewicht | Angebote (1, erledigt), Umbau (6), Abnahme (3, erledigt) | 4 ÷ 10 = **40 %** (ungewichtet wären es 67 %) |
+| Messwert, aufwärts | (aktuell − Start) ÷ (Ziel − Start) | Notgroschen 0 → 6 000 €, jetzt 2 250 € | **38 %** |
+| Messwert, abwärts | dieselbe Formel | 80 kg → 72 kg, jetzt 76 kg | (76 − 80) ÷ (72 − 80) = **50 %** |
+| Messwert, Grenzen | begrenzt auf 0–100 | 0 → 10 km, jetzt 12 km · 10 → 20, jetzt 5 | **100 %** · **0 %** |
+| Erledigte Aufgaben | erledigte Hauptaufgaben ÷ alle Hauptaufgaben (ohne Unteraufgaben, ohne archivierte) | 1 von 2 erledigt; eine wird wieder geöffnet | 50 % → **0 %** |
+| Selbst eingeschätzt | gespeicherter Wert | „Spanisch A2“: 40 | **40 % · geschätzt**, „Selbst eingeschätzt am … – nicht berechnet“ |
+| ohne Grundlage | – | Meilensteine gewählt, aber keine; Messwert ohne Ziel oder ohne aktuellen Wert; Aufgaben gewählt, aber keine; Schätzung leer | **nicht messbar** + Hinweis |
+
+Aufgaben zählen nur, wenn „Erledigte Aufgaben“ gewählt ist. Wechselt man die Art, bleibt alles andere gespeichert
+(Messwert, Schätzung, Gewichte) und zählt wieder, sobald man zurückwechselt.
+
+### 9.3 Status und Übergänge
+
+| von → | Geplant | Aktiv | Pausiert | Abgeschlossen | Abgebrochen |
+| --- | --- | --- | --- | --- | --- |
+| Geplant | – | ja („Beginnen“) | – | – | ja |
+| Aktiv | ja („Auf später verschieben“) | – | ja | ja | ja |
+| Pausiert | – | ja („Fortsetzen“) | – | ja | ja |
+| Abgeschlossen | – | ja („Wieder aufnehmen“) | – | – | – |
+| Abgebrochen | ja | ja | – | – | – |
+
+- Neu angelegt wird **geplant** oder **aktiv** (Dialog: „Erst geplant“), nie gleich fertig.
+- Abschließen setzt `completed_at`, Wiederaufnehmen löscht es; Meilensteine und Schätzung bleiben unverändert.
+- Ein erreichtes oder überschrittenes Zieldatum schließt **nie** ab – auch nicht bei 100 % (Test
+  `test_passing_the_target_date_never_completes_a_goal`). Überfällig gilt nur für Aktiv und Pausiert.
+- Fristen im Kalender (Phase 09) kommen weiter nur von aktiven Vorhaben; geplante noch nicht.
+- Archivieren geht aus jedem Status, macht nur lesbar und entfernt aus allen Ansichten außer „Archiv“.
+
+### 9.4 Oberfläche
+
+- Ansicht **Geplant** zwischen Aktiv und Alle; Reihenfolge: aktiv, pausiert, geplant, abgeschlossen, abgebrochen.
+- Karte: Fortschritt nach Art („2.250 / 6.000 €“, „40 % · geschätzt“, „nicht messbar“), Zeile „Für Ziel …“.
+- Detail: „Fortschritt messen“ (Art mit Erklärung; Messwert-Felder oder Schätzung), bei Zielen Motivation und
+  Erfolgskriterien, Gewicht „×n“ an Meilensteinen (nur bei gewichteter Art, im Bearbeiten 1–10), „Dient dem Ziel“ in
+  den Eckdaten, Karte „Projekte zu diesem Ziel“ (öffnet das Projekt). Zahlen deutsch („3.000,50“), Unsinn wird am Feld
+  abgelehnt. Übersicht: dieselbe Fortschrittsanzeige im Block „Projekte & Ziele“.
+
+### 9.5 Verknüpfungen
+
+Neu: Projekt ↔ **Termin** („relevante Termine“) und Projekt ↔ **Haushaltsaufgabe** (z. B. Wartung eines
+Haushaltsprojekts), beide `RELATED_TO` über die Connection Engine (`docs/CONNECTION_ENGINE.md`). Weiter: Reise,
+Sparziel (z. B. Ziel „Notgroschen“ ↔ Sparziel), Notiz. Der ursprüngliche Bereich bleibt Eigentümer; das Projekt
+verweist nur. Lernziele laufen über Meilensteine oder einen Messwert (z. B. Lektionen, Vokabeln).
+
+### 9.6 Tests (14.12.2026)
+
+| Ebene | Datei | Inhalt |
+| --- | --- | --- |
+| Backend | `organisation/test_planner_goals.py` (38) | Anlegen mit Motivation/Kriterien/Messwert, nur geplant/aktiv beim Anlegen, keine Doppelzählung, Gewichte (Rechnung + 1–10), Messwert (7 Fälle inkl. abwärts, Grenzen, fehlend), Ziel = Start abgelehnt, „nicht messbar“ für alle fünf Arten, Aufgaben nur auf Wahl + Wiedereröffnung, Schätzung (Grenze, Zeitpunkt, leeren), Migration erhält Aufgaben-Fortschritt, 10 Statusübergänge, Zieldatum schließt nie ab, Wiederaufnehmen, Ziel-Zuordnung (fremd, archiviert, kein Ziel, sich selbst, Ziel→Ziel, Ziel mit Projekten nicht umwandeln, Löschen löst), Ziel zählt Projekte nicht, Archiv nur lesbar, Projekt ↔ Termin, Isolation |
+| Backend | `connections/tests/test_matrix.py` | die zwei neuen Paare automatisch (anlegen beidseitig, fremd abgelehnt) |
+| Unit | `shared/project-logic.spec.ts` | Ansicht Geplant, eine Quelle, Gewicht, Messwert (auch abwärts, Grenzen), Schätzung gekennzeichnet, Server-Wert gilt, Übergänge |
+| Unit | `projects/org-projects.spec.ts` (+4) | Motivation/Kriterien speichern, Projekte eines Ziels öffnen, Messwert deutsch/ungültig, „Noch nicht messbar“ ohne `aria-valuenow`, Schätzung gekennzeichnet, Gewicht-Marken, „Beginnen“ |
+| E2E | `e2e/planner-projects.spec.ts` (+1, axe erweitert) | Messwert ändern und ablehnen, Art auf Schätzung, Geplant-Ansicht, Beginnen, Projekt dient Ziel; axe zusätzlich am Ziel-Detail (390/1440, hell/dunkel) |
+
+Nebenbei behoben: `e2e/planner-calendar.spec.ts` klickte dienstags um 15 Uhr auf den Demo-Zeitblock von heute
+(datumsabhängig rot) – der Test nimmt jetzt einen anderen Tag.

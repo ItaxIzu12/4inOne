@@ -44,6 +44,7 @@ import {
 } from './organization-api.service';
 import { expandEvents, localDay } from '../shared/organization-logic';
 import { TASK_TRANSITIONS, isActive } from '../shared/task-logic';
+import { PROJECT_TRANSITIONS, metricPercent } from '../shared/project-logic';
 import { NOTE_MAX_LENGTH, noteMarkdown, noteText } from '../shared/note-format';
 import { EventImportRow } from '../calendar/org-import';
 
@@ -154,13 +155,26 @@ export class DemoOrganisationApi {
     { id: 2, name: 'Zuhause', archived_at: null, version: 1 },
   ];
 
-  // Projekte & Ziele (Planner Phase 08): Fortschritt wird wie im Server gezählt (Meilensteine, sonst Hauptaufgaben)
+  // Projekte & Ziele (Planner Phase 08): Fortschritt wird wie im Server gezählt – genau eine Quelle je Vorhaben
+  // (`progress_mode`); seit dem Ausbau mit Messwert, Schätzung, Gewicht, „Geplant“ und Projekt → Ziel
   private projectList: PlannerProject[] = [
     { ...this.seedProject(1, 'PROJECT', 'Umzug vorbereiten', 'Kartons, Ummelden, Übergabe der alten Wohnung.', 'violet', dateOnly(20)), start_date: dateOnly(-14) },
-    this.seedProject(2, 'GOAL', 'Halbmarathon laufen', 'Dreimal pro Woche trainieren, im Frühjahr starten.', 'green', dateOnly(90)),
-    this.seedProject(3, 'PROJECT', 'Steuererklärung 2025', '', 'amber', dateOnly(-3)),
-    { ...this.seedProject(4, 'GOAL', 'Spanisch A2', 'Pausiert bis nach dem Umzug.', 'blue', null), status: 'PAUSED' },
+    {
+      ...this.seedProject(2, 'GOAL', 'Halbmarathon laufen', 'Dreimal pro Woche trainieren, im Frühjahr starten.', 'green', dateOnly(90)),
+      motivation: 'Fitter werden und einmal mit Jonas über die Ziellinie laufen.', success_criteria: '21,1 km am Stück in unter 2:15 Stunden.',
+    },
+    { ...this.seedProject(3, 'PROJECT', 'Steuererklärung 2025', '', 'amber', dateOnly(-3)), progress_mode: 'TASKS' },
+    {
+      ...this.seedProject(4, 'GOAL', 'Spanisch A2', 'Pausiert bis nach dem Umzug.', 'blue', null), status: 'PAUSED',
+      progress_mode: 'MANUAL', manual_progress: 40, manual_progress_at: hoursAgo(240),
+    },
     { ...this.seedProject(5, 'PROJECT', 'Fahrrad verkaufen', '', 'slate', null), archived_at: hoursAgo(200) },
+    {
+      ...this.seedProject(6, 'GOAL', 'Notgroschen aufbauen', 'Drei Monatsausgaben als Rücklage.', 'rose', dateOnly(240)),
+      progress_mode: 'METRIC', metric_unit: '€', metric_start: 0, metric_target: 6000, metric_current: 2250,
+      motivation: 'Ruhig bleiben, wenn die Waschmaschine kaputtgeht.', success_criteria: '6.000 € auf dem Tagesgeldkonto.',
+    },
+    { ...this.seedProject(7, 'PROJECT', 'Laufschuhe aussuchen', 'Zwei Paar anprobieren, beim Lauftreff fragen.', 'green', null), status: 'PLANNED', goal_id: 2, goal_title: 'Halbmarathon laufen' },
   ];
   private milestoneList: Milestone[] = [
     this.milestone(1, 1, 'Wohnung gefunden', 0, null, true),
@@ -174,7 +188,7 @@ export class DemoOrganisationApi {
     this.milestone(9, 2, '21 km im Training', 3, dateOnly(80)),
   ];
   private milestone(id: number, project: number, title: string, position: number, due: string | null, done = false): Milestone {
-    return { id, project_id: project, title, due_date: due, done, done_at: done ? hoursAgo(100 - id) : null, position, version: 1 };
+    return { id, project_id: project, title, due_date: due, done, done_at: done ? hoursAgo(100 - id) : null, weight: 1, position, version: 1 };
   }
 
   // Tagesfokus (Planner Phase 04): heute zwei von drei Plätzen belegt – wie im Server höchstens drei je Tag
@@ -214,6 +228,7 @@ export class DemoOrganisationApi {
     if (!title) return throwError(() => ({ status: 400, error: { title: ['Dieses Feld darf nicht leer sein.'] } }));
     const project: PlannerProject = {
       ...this.seedProject(this.nextId++, data.kind, title, data.description ?? '', data.color ?? 'violet', data.target_date ?? null),
+      status: data.status === 'PLANNED' ? 'PLANNED' : 'ACTIVE',
       position: Math.max(0, ...this.projectList.map((p) => p.position)) + 1,
       created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     };
@@ -227,7 +242,9 @@ export class DemoOrganisationApi {
   private seedProject(id: number, kind: ProjectKind, title: string, description: string, color: CalendarColor, target: string | null): PlannerProject {
     return {
       id, kind, title, description, status: 'ACTIVE', start_date: null, target_date: target, completed_at: null, color,
-      position: id, archived_at: null, progress: { milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null },
+      position: id, archived_at: null, motivation: '', success_criteria: '', goal_id: null, goal_title: null, progress_mode: 'MILESTONES',
+      metric_unit: '', metric_start: null, metric_target: null, metric_current: null, manual_progress: null, manual_progress_at: null,
+      progress: { basis: 'MILESTONES', milestone_count: 0, milestones_done: 0, task_count: 0, tasks_done: 0, progress: null },
       next_milestone: null, version: 1, created_at: hoursAgo(300 - id), updated_at: hoursAgo(id * 5),
     };
   }
@@ -237,11 +254,24 @@ export class DemoOrganisationApi {
     const tasks = this.taskList.filter((t) => t.project_id === p.id && !t.parent_id && !t.archived_at);
     const milestonesDone = milestones.filter((m) => m.done).length;
     const tasksDone = tasks.filter((t) => t.status === 'DONE').length;
-    const [total, done] = milestones.length ? [milestones.length, milestonesDone] : [tasks.length, tasksDone];
+    const weightTotal = milestones.reduce((sum, m) => sum + (m.weight ?? 1), 0);
+    const weightDone = milestones.filter((m) => m.done).reduce((sum, m) => sum + (m.weight ?? 1), 0);
+    const pct = (d: number, t: number): number | null => (t ? Math.round((d * 100) / t) : null);
+    const basis = p.progress_mode ?? 'MILESTONES';
+    const progress = basis === 'WEIGHTED' ? pct(weightDone, weightTotal)
+      : basis === 'METRIC' ? metricPercent(p)
+      : basis === 'TASKS' ? pct(tasksDone, tasks.length)
+      : basis === 'MANUAL' ? p.manual_progress ?? null
+      : pct(milestonesDone, milestones.length);
     const next = milestones.find((m) => !m.done);
+    const goal = p.goal_id ? this.projectList.find((x) => x.id === p.goal_id) : undefined;
     return {
       ...p,
-      progress: { milestone_count: milestones.length, milestones_done: milestonesDone, task_count: tasks.length, tasks_done: tasksDone, progress: total ? Math.round((done * 100) / total) : null },
+      goal_title: goal?.title ?? null,
+      progress: {
+        basis, milestone_count: milestones.length, milestones_done: milestonesDone, weight_total: weightTotal, weight_done: weightDone,
+        task_count: tasks.length, tasks_done: tasksDone, progress, manual_at: basis === 'MANUAL' ? p.manual_progress_at ?? null : null,
+      },
       next_milestone: next ? { id: next.id, title: next.title, due_date: next.due_date } : null,
     };
   }
@@ -258,9 +288,26 @@ export class DemoOrganisationApi {
     if ('title' in changes && !changes.title?.trim()) return throwError(() => ({ status: 400, error: { title: ['Dieses Feld darf nicht leer sein.'] } }));
     const next = { ...current, ...changes, version: current.version + 1, updated_at: new Date().toISOString() };
     if (next.start_date && next.target_date && next.target_date < next.start_date) return throwError(() => ({ status: 400, error: { target_date: ['Das Zieldatum liegt vor dem Start.'] } }));
+    // Wie planner_serializers.ProjectSerializer: Ziel-Zuordnung, Messwert, Schätzung (Planner Phase 08, Ausbau)
+    if (next.goal_id) {
+      const goal = this.projectList.find((x) => x.id === next.goal_id && !x.archived_at);
+      if (next.kind !== 'PROJECT') return throwError(() => ({ status: 400, error: { goal_id: ['Nur ein Projekt kann einem Ziel dienen.'] } }));
+      if (!goal || goal.kind !== 'GOAL' || goal.id === id) return throwError(() => ({ status: 400, error: { goal_id: ['Zuordnen lässt sich nur ein Ziel.'] } }));
+    }
+    if (current.kind === 'GOAL' && next.kind === 'PROJECT' && this.projectList.some((x) => x.goal_id === id)) {
+      return throwError(() => ({ status: 400, error: { kind: ['Diesem Ziel sind Projekte zugeordnet. Löse sie zuerst.'] } }));
+    }
+    if ('manual_progress' in changes) {
+      if (changes.manual_progress !== null && changes.manual_progress !== undefined && (changes.manual_progress < 0 || changes.manual_progress > 100)) {
+        return throwError(() => ({ status: 400, error: { manual_progress: ['Höchstens 100 %.'] } }));
+      }
+      next.manual_progress_at = changes.manual_progress === null ? null : new Date().toISOString();
+    }
+    if (next.metric_target !== null && next.metric_target !== undefined && next.metric_start !== null && next.metric_start !== undefined && Number(next.metric_target) === Number(next.metric_start)) {
+      return throwError(() => ({ status: 400, error: { metric_target: ['Zielwert und Startwert sind gleich – so lässt sich kein Fortschritt messen.'] } }));
+    }
     if (changes.status && changes.status !== current.status) {
-      const allowed: Record<string, string[]> = { ACTIVE: ['PAUSED', 'COMPLETED', 'CANCELLED'], PAUSED: ['ACTIVE', 'COMPLETED', 'CANCELLED'], COMPLETED: ['ACTIVE'], CANCELLED: ['ACTIVE'] };
-      if (!allowed[current.status].includes(changes.status)) return throwError(() => ({ status: 400, error: { status: ['Dieser Statuswechsel geht nicht direkt.'] } }));
+      if (!PROJECT_TRANSITIONS[current.status].includes(changes.status)) return throwError(() => ({ status: 400, error: { status: ['Dieser Statuswechsel geht nicht direkt.'] } }));
       next.completed_at = changes.status === 'COMPLETED' ? new Date().toISOString() : null;
     }
     this.projectList = this.projectList.map((p) => (p.id === id ? next : p));
@@ -285,7 +332,7 @@ export class DemoOrganisationApi {
   }
   deleteProject(id: number): Observable<void> {
     // wie im Server: Meilensteine gehen mit, Aufgaben und Notizen bleiben ohne Projekt
-    this.projectList = this.projectList.filter((p) => p.id !== id);
+    this.projectList = this.projectList.filter((p) => p.id !== id).map((p) => (p.goal_id === id ? { ...p, goal_id: null, goal_title: null } : p));
     this.milestoneList = this.milestoneList.filter((m) => m.project_id !== id);
     this.taskList = this.taskList.map((t) => (t.project_id === id ? { ...t, project_id: null, project: '' } : t));
     this.noteList = this.noteList.map((n) => (n.project_id === id ? { ...n, project_id: null } : n));
@@ -307,6 +354,7 @@ export class DemoOrganisationApi {
       if (blocked) return blocked;
       if (data.version !== undefined && data.version !== current.version) return throwError(() => ({ status: 409, error: { detail: 'Inzwischen woanders geändert.', current_version: current.version } }));
       if ('title' in data && !data.title?.trim()) return throwError(() => ({ status: 400, error: { title: ['Dieses Feld darf nicht leer sein.'] } }));
+      if (data.weight !== undefined && (data.weight < 1 || data.weight > 10)) return throwError(() => ({ status: 400, error: { weight: ['Gewicht von 1 bis 10.'] } }));
       const { version: _v, ...changes } = data;
       const next: Milestone = { ...current, ...changes, version: current.version + 1 };
       if ('done' in data) next.done_at = data.done ? current.done_at ?? new Date().toISOString() : null;

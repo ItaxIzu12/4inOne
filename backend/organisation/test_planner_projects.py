@@ -52,7 +52,7 @@ def test_next_milestone_is_the_first_open_one_in_order(anna):
 
 
 def test_progress_counts_main_tasks_without_milestones(anna):
-    project = _project(anna)
+    project = _project(anna, progress_mode='TASKS')
     parent = PersonalTask.objects.create(owner=anna, title='Packen', project_ref=project, status='DONE')
     PersonalTask.objects.create(owner=anna, title='Teil', project_ref=project, parent=parent)  # Unteraufgabe zählt nicht
     PersonalTask.objects.create(owner=anna, title='Ummelden', project_ref=project)

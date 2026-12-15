@@ -287,17 +287,28 @@ class NoteFolder(models.Model):
 
 class PersonalProject(models.Model):
     """Projekt oder Ziel (ein Modell, Art über `kind`) – privat. Geldziele bleiben finanzen.SavingsGoal und werden nur
-    über die Connection Engine verknüpft. Fortschritt = Meilensteine, sonst Aufgaben (organisation/services.py)."""
+    über die Connection Engine verknüpft. Projekt = organisiertes Vorhaben, Ziel = angestrebtes Ergebnis; ein Projekt
+    kann einem Ziel dienen (`goal`), muss aber nicht. Fortschritt nach der gewählten Art `progress_mode` – genau eine
+    Quelle, nie gemischt (organisation/services.py › project_progress, docs/planner/08-projects.md › Fortschritt)."""
 
     class Kind(models.TextChoices):
         PROJECT = 'PROJECT', 'Projekt'
         GOAL = 'GOAL', 'Ziel'
 
     class Status(models.TextChoices):
+        PLANNED = 'PLANNED', 'Geplant'
         ACTIVE = 'ACTIVE', 'Aktiv'
         PAUSED = 'PAUSED', 'Pausiert'
         COMPLETED = 'COMPLETED', 'Abgeschlossen'
         CANCELLED = 'CANCELLED', 'Abgebrochen'
+
+    class ProgressMode(models.TextChoices):
+        """Woraus der Fortschritt kommt – immer genau eine Quelle (keine Doppelzählung von Aufgaben und Meilensteinen)."""
+        MILESTONES = 'MILESTONES', 'Erledigte Meilensteine'
+        WEIGHTED = 'WEIGHTED', 'Gewichtete Meilensteine'
+        METRIC = 'METRIC', 'Messwert'
+        TASKS = 'TASKS', 'Erledigte Aufgaben'
+        MANUAL = 'MANUAL', 'Selbst eingeschätzt'
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='planner_projects')
     kind = models.CharField(max_length=7, choices=Kind.choices, default=Kind.PROJECT)
@@ -310,6 +321,17 @@ class PersonalProject(models.Model):
     color = models.CharField(max_length=8, choices=CalendarColor.choices, default=CalendarColor.VIOLET)
     position = models.PositiveIntegerField(default=0)
     archived_at = models.DateTimeField(null=True, blank=True)
+    # Planner Phase 08 (Ausbau 14.12.2026): Ziele mit Motivation und messbaren Kriterien, Fortschrittsart, Ziel-Zuordnung
+    motivation = models.TextField(blank=True, max_length=2000)
+    success_criteria = models.TextField(blank=True, max_length=2000)
+    progress_mode = models.CharField(max_length=10, choices=ProgressMode.choices, default=ProgressMode.MILESTONES)
+    metric_unit = models.CharField(max_length=20, blank=True)
+    metric_start = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    metric_target = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    metric_current = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    manual_progress = models.PositiveSmallIntegerField(null=True, blank=True)
+    manual_progress_at = models.DateTimeField(null=True, blank=True)
+    goal = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='projects')
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -326,6 +348,10 @@ class PersonalProject(models.Model):
                 condition=models.Q(status='COMPLETED', completed_at__isnull=False) | (~models.Q(status='COMPLETED') & models.Q(completed_at__isnull=True)),
                 name='project_completed_at_matches_status',
             ),
+            models.CheckConstraint(
+                condition=models.Q(manual_progress__isnull=True) | models.Q(manual_progress__lte=100),
+                name='project_manual_progress_max_100',
+            ),
         ]
 
 
@@ -333,9 +359,13 @@ class Milestone(models.Model):
     """Meilenstein eines Projekts oder Ziels. Gehört über das Projekt der Person; wird mit dem Projekt gelöscht."""
 
     project = models.ForeignKey(PersonalProject, on_delete=models.CASCADE, related_name='milestones')
+    MAX_WEIGHT = 10
+
     title = models.CharField(max_length=120)
     due_date = models.DateField(null=True, blank=True)
     done_at = models.DateTimeField(null=True, blank=True)
+    # Planner Phase 08 (Ausbau): Gewicht 1–10, zählt nur bei progress_mode=WEIGHTED
+    weight = models.PositiveSmallIntegerField(default=1)
     position = models.PositiveIntegerField(default=0)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)

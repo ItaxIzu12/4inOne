@@ -311,8 +311,8 @@
                 @if (projectSources(p.id).length) {
                   <app-link-hints class="proj__links" [items]="projectSources(p.id)" [max]="2" />
                 }
-                @if (pr.total) {
-                  <app-planner-progress [done]="pr.done" [total]="pr.total" [label]="p.title" [unit]="pr.unit" />
+                @if (pr.total || pr.measure) {
+                  <app-planner-progress [done]="pr.done" [total]="pr.total" [label]="p.title" [unit]="pr.unit" [measure]="pr.measure" />
                 } @else {
                   <small class="muted">Noch keine Schritte geplant</small>
                 }

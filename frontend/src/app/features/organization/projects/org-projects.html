@@ -17,7 +17,8 @@
 
     <div class="pmain">
       @if (selected(); as p) {
-        <app-org-project-detail [project]="p" [tasks]="tasks()" [notes]="notes()" [busy]="busy()"
+        <app-org-project-detail [project]="p" [tasks]="tasks()" [notes]="notes()" [projects]="projects()" [busy]="busy()"
+          (openProject)="open($event)"
           (back)="close()" (changed)="detailChanged($event)" (openTask)="openTask.emit($event)" (toggleTask)="toggleTask.emit($event)"
           (tasksChanged)="tasksChanged.emit($event)" (openNote)="openNote.emit($event)" (newNote)="newNote.emit($event)" (feedback)="feedback.emit($event)"
           (archivedDone)="onArchived($event)" (completed)="onCompleted($event)" (unassigned)="onUnassigned($event)" />
@@ -47,7 +48,8 @@
               @let pr = progress(p);
               <li [attr.data-project]="p.id">
                 <app-planner-project-card [title]="p.title" [kind]="p.kind" [status]="p.status" [description]="p.description"
-                  [color]="p.color" [done]="pr.done" [total]="pr.total" [unit]="pr.unit" [target]="target(p)" [late]="late(p)" [next]="next(p)"
+                  [color]="p.color" [done]="pr.done" [total]="pr.total" [unit]="pr.unit" [measure]="pr.measure" [target]="target(p)" [late]="late(p)" [next]="next(p)"
+                  [goal]="p.kind === 'PROJECT' ? (p.goal_title ?? '') : ''"
                   [links]="sources(p.id)" (open)="open(p)" />
               </li>
             }
@@ -79,6 +81,10 @@
     <p id="pc-title-error" class="pc__error" [attr.role]="createTitleError() ? 'alert' : null">{{ createTitleError() }}</p>
     <label class="pc__label" for="pc-desc">Beschreibung <span class="pc__opt">optional</span></label>
     <textarea id="pc-desc" class="pc__input" rows="2" maxlength="5000" [value]="createDesc()" (input)="createDesc.set($any($event.target).value)"></textarea>
+    <label class="check-row">
+      <input type="checkbox" [checked]="createPlanned()" (change)="createPlanned.set($any($event.target).checked)" />
+      <span>Erst geplant<small>Noch nicht begonnen – „Beginnen“ setzt es später auf Aktiv.</small></span>
+    </label>
     <span class="pc__label" id="pc-target-l">Zieldatum <span class="pc__opt">optional</span></span>
     <app-date-picker mode="date" [clearable]="true" placeholder="Kein Zieldatum" ariaLabelledby="pc-target-l" [value]="createTarget()" (valueChange)="createTarget.set($event)" />
     <p class="pc__label" id="pc-color-l">Farbe</p>

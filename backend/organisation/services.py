@@ -348,10 +348,14 @@ TASK_TRANSITIONS = {
 }
 
 PROJECT_TRANSITIONS = {
-    PersonalProject.Status.ACTIVE: {PersonalProject.Status.PAUSED, PersonalProject.Status.COMPLETED, PersonalProject.Status.CANCELLED},
+    # Planner Phase 08 (Ausbau): „Geplant“ = noch nicht begonnen. Ein Zieldatum schließt nie selbst ab – Abschließen ist
+    # immer eine Entscheidung der Person. Archivieren ist kein Status, sondern eine eigene Aktion aus jedem Status
+    # (`archived_at`, nur lesbar bis „Wiederherstellen“). Doku: docs/planner/08-projects.md › Status.
+    PersonalProject.Status.PLANNED: {PersonalProject.Status.ACTIVE, PersonalProject.Status.CANCELLED},
+    PersonalProject.Status.ACTIVE: {PersonalProject.Status.PLANNED, PersonalProject.Status.PAUSED, PersonalProject.Status.COMPLETED, PersonalProject.Status.CANCELLED},
     PersonalProject.Status.PAUSED: {PersonalProject.Status.ACTIVE, PersonalProject.Status.COMPLETED, PersonalProject.Status.CANCELLED},
     PersonalProject.Status.COMPLETED: {PersonalProject.Status.ACTIVE},
-    PersonalProject.Status.CANCELLED: {PersonalProject.Status.ACTIVE},
+    PersonalProject.Status.CANCELLED: {PersonalProject.Status.ACTIVE, PersonalProject.Status.PLANNED},
 }
 
 
@@ -361,18 +365,46 @@ def check_transition(table: dict, current: str, new: str) -> None:
         raise serializers.ValidationError({'status': f'Vom Status „{labels.get(current, current)}“ geht es nicht direkt zu „{labels.get(new, new)}“.'})
 
 
+def _metric_percent(project: PersonalProject) -> int | None:
+    """Messwert: Weg vom Startwert zum Zielwert (auch abwärts, z. B. 80 → 72 kg). Ohne Ziel, ohne aktuellen Wert oder
+    wenn Start = Ziel: kein Fortschritt. Begrenzt auf 0–100."""
+    start = project.metric_start if project.metric_start is not None else 0
+    target, current = project.metric_target, project.metric_current
+    if target is None or current is None or target == start:
+        return None
+    share = (current - start) / (target - start)
+    return max(0, min(100, round(share * 100)))
+
+
 def project_progress(project: PersonalProject) -> dict:
-    """Fortschritt: Meilensteine, wenn es welche gibt, sonst Hauptaufgaben (ohne Archivierte). Nur gezählt, nie
-    gespeichert – so kann er nicht veralten."""
+    """Fortschritt nach der gewählten Art – genau eine Quelle, nie Meilensteine und Aufgaben zusammen. Ohne passende
+    Grundlage `progress = None` (die Oberfläche zeigt „noch nicht messbar“ statt einer erfundenen Zahl). Nur gezählt,
+    nie gespeichert – so kann er nicht veralten; nur der selbst eingeschätzte Wert ist gespeichert und als solcher
+    gekennzeichnet (`basis = MANUAL`). Beispiele: docs/planner/08-projects.md › Fortschritt."""
+    Mode = PersonalProject.ProgressMode
     milestones = list(project.milestones.all())
     tasks = [t for t in project.tasks.all() if t.parent_id is None and t.archived_at is None]
-    done_milestones = sum(1 for m in milestones if m.done_at)
+    done_milestones = [m for m in milestones if m.done_at]
     done_tasks = sum(1 for t in tasks if t.status == PersonalTask.Status.DONE)  # archivierte sind oben schon raus
-    total, done = (len(milestones), done_milestones) if milestones else (len(tasks), done_tasks)
+    total_weight = sum(m.weight for m in milestones)
+    done_weight = sum(m.weight for m in done_milestones)
+    mode = project.progress_mode
+    if mode == Mode.WEIGHTED:
+        progress = round(done_weight * 100 / total_weight) if total_weight else None
+    elif mode == Mode.METRIC:
+        progress = _metric_percent(project)
+    elif mode == Mode.TASKS:
+        progress = round(done_tasks * 100 / len(tasks)) if tasks else None
+    elif mode == Mode.MANUAL:
+        progress = project.manual_progress
+    else:
+        progress = round(len(done_milestones) * 100 / len(milestones)) if milestones else None
     return {
-        'milestone_count': len(milestones), 'milestones_done': done_milestones,
+        'basis': mode, 'progress': progress,
+        'milestone_count': len(milestones), 'milestones_done': len(done_milestones),
+        'weight_total': total_weight, 'weight_done': done_weight,
         'task_count': len(tasks), 'tasks_done': done_tasks,
-        'progress': round(done * 100 / total) if total else None,
+        'manual_at': project.manual_progress_at.isoformat() if mode == Mode.MANUAL and project.manual_progress_at else None,
     }
 
 

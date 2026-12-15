@@ -5,15 +5,18 @@ import { ConfirmDialog } from '../../../shared/ui/confirm-dialog/confirm-dialog'
 import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { StatusLabel } from '../../../shared/ui/data/status-label';
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
+import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
 import { CALENDAR_COLORS } from '../shared/planner-colors';
-import { CalendarColor, Milestone, OrganisationApi, PersonalNote, PersonalTask, PlannerProject, ProjectChanges, ProjectStatus } from '../data/organization-api.service';
+import {
+  CalendarColor, Milestone, OrganisationApi, PersonalNote, PersonalTask, PlannerProject, ProgressMode, ProjectChanges, ProjectStatus,
+} from '../data/organization-api.service';
 import { localDay, noteTitle, taskDue } from '../shared/organization-logic';
 import {
-  PROJECT_TRANSITIONS, STATUS_TEXT, assignableTasks, deadlineText, isLate, moveId, progressFrom, projectTasks, serverMessage,
-  statusActionLabel, targetText,
+  PROGRESS_MODES, PROJECT_TRANSITIONS, STATUS_TEXT, assignableTasks, deadlineText, isLate, metricText, moveId, progressFrom, projectTasks,
+  serverMessage, statusActionLabel, targetText,
 } from '../shared/project-logic';
 import { PlannerProgress } from '../shared/ui/planner-progress';
 import { PlannerTaskRow } from '../shared/ui/planner-task-row';
@@ -25,7 +28,18 @@ export interface ProjectChange {
   removed?: number;
 }
 
+type MetricField = 'metric_start' | 'metric_target' | 'metric_current';
+
+/** „13,1“ oder „13.1“ → 13.1; leer → null; Unsinn → undefined (Meldung am Feld). */
+export function parseMetric(text: string): number | null | undefined {
+  const clean = text.trim().replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+  if (!clean) return null;
+  const n = Number(clean);
+  return Number.isFinite(n) && Math.abs(n) < 1e10 ? Math.round(n * 100) / 100 : undefined;
+}
+
 const STATUS_TONE: Record<ProjectStatus, 'neutral' | 'success' | 'warning' | 'info'> = {
+  PLANNED: 'neutral',
   ACTIVE: 'info',
   PAUSED: 'warning',
   COMPLETED: 'success',
@@ -41,7 +55,7 @@ const STATUS_TONE: Record<ProjectStatus, 'neutral' | 'success' | 'warning' | 'in
 @Component({
   selector: 'app-org-project-detail',
   standalone: true,
-  imports: [AppIcon, AppDatePicker, ConfirmDialog, ConnectionsSection, Modal, PlannerProgress, PlannerTaskRow, RowMenu, StatusLabel],
+  imports: [AppIcon, AppDatePicker, AppSelect, ConfirmDialog, ConnectionsSection, Modal, PlannerProgress, PlannerTaskRow, RowMenu, StatusLabel],
   templateUrl: './org-project-detail.html',
   styleUrl: './org-project-detail.scss',
 })
@@ -52,6 +66,8 @@ export class OrgProjectDetail {
   readonly project = input.required<PlannerProject>();
   readonly tasks = input<PersonalTask[]>([]);
   readonly notes = input<PersonalNote[]>([]);
+  /** Alle geladenen Projekte und Ziele – für die Zuordnung Projekt → Ziel und die Projekte eines Ziels. */
+  readonly projects = input<PlannerProject[]>([]);
   readonly busy = input(false);
 
   readonly back = output<void>();
@@ -61,6 +77,7 @@ export class OrgProjectDetail {
   readonly tasksChanged = output<TasksChanged>();
   readonly openNote = output<PersonalNote>();
   readonly newNote = output<number>();
+  readonly openProject = output<PlannerProject>();
   readonly feedback = output<Feedback>();
   /** Aktionen mit „Rückgängig“ führt die Liste aus: sie lebt länger als das Detail (Zurück vor dem Klick auf Rückgängig). */
   readonly archivedDone = output<PlannerProject>();
@@ -79,6 +96,19 @@ export class OrgProjectDetail {
   protected readonly error = signal('');
   protected readonly titleDraft = signal('');
   protected readonly descDraft = signal('');
+  protected readonly motivationDraft = signal('');
+  protected readonly criteriaDraft = signal('');
+  protected readonly metricDraft = signal<Record<MetricField | 'metric_unit' | 'manual_progress', string>>({
+    metric_unit: '', metric_start: '', metric_target: '', metric_current: '', manual_progress: '',
+  });
+  protected readonly metricError = signal('');
+  protected readonly metricFields: { key: MetricField | 'metric_unit'; label: string }[] = [
+    { key: 'metric_start', label: 'Startwert' }, { key: 'metric_current', label: 'Aktuell' },
+    { key: 'metric_target', label: 'Zielwert' }, { key: 'metric_unit', label: 'Einheit' },
+  ];
+  protected readonly modeOptions: SelectOption[] = PROGRESS_MODES.map((m) => ({ value: m.key, label: m.label }));
+  protected readonly modeHint = computed(() => PROGRESS_MODES.find((m) => m.key === this.mode())?.hint ?? '');
+  protected readonly editWeight = signal('1');
 
   // Meilensteine
   protected readonly milestones = signal<Milestone[]>([]);
@@ -105,7 +135,22 @@ export class OrgProjectDetail {
   protected readonly openTaskCount = computed(() => this.ownTasks().filter((t) => t.status !== 'DONE').length);
   protected readonly ownNotes = computed(() => this.notes().filter((n) => n.project_id === this.project().id));
   protected readonly candidates = computed(() => assignableTasks(this.tasks(), this.assignQuery()));
-  protected readonly progress = computed(() => progressFrom(this.milestones(), this.ownTasks()));
+  protected readonly mode = computed<ProgressMode>(() => this.project().progress_mode ?? 'MILESTONES');
+  protected readonly progress = computed(() => progressFrom(this.project(), this.milestones(), this.ownTasks()));
+  /** Ziele, denen dieses Projekt dienen kann (eigene, nicht archiviert). */
+  protected readonly goalOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'Keinem Ziel' },
+    ...this.projects().filter((x) => x.kind === 'GOAL' && !x.archived_at && x.id !== this.project().id).map((g) => ({ value: String(g.id), label: g.title })),
+    // Ein inzwischen archiviertes Ziel bleibt sichtbar zugeordnet, bis man es ändert
+    ...(this.project().goal_id && !this.projects().some((x) => x.id === this.project().goal_id && !x.archived_at)
+      ? [{ value: String(this.project().goal_id), label: `${this.project().goal_title ?? 'Ziel'} (archiviert)` }] : []),
+  ]);
+  /** Projekte, die diesem Ziel dienen. */
+  protected readonly goalProjects = computed(() => this.projects().filter((x) => x.goal_id === this.project().id && !x.archived_at));
+  protected readonly manualAt = computed(() => {
+    const at = this.project().manual_progress_at;
+    return at ? targetText(localDay(new Date(at))) : '';
+  });
   protected readonly late = computed(() => isLate(this.project(), this.today));
   protected readonly deadline = computed(() => deadlineText(this.project(), this.today));
   protected readonly kindLabel = computed(() => (this.project().kind === 'GOAL' ? 'Ziel' : 'Projekt'));
@@ -113,6 +158,7 @@ export class OrgProjectDetail {
   protected readonly nextStatus = computed(() => PROJECT_TRANSITIONS[this.project().status]);
   /** Hauptaktion im Kopf: Abschließen bei laufenden, Wieder aufnehmen bei fertigen Projekten. */
   protected readonly primaryStatus = computed<ProjectStatus>(() => (this.nextStatus().includes('COMPLETED') ? 'COMPLETED' : 'ACTIVE'));
+  protected readonly primaryLabel = computed(() => statusActionLabel(this.project().status, this.primaryStatus()));
   protected readonly menu = computed<RowMenuItem[]>(() => {
     if (this.archived()) {
       return [
@@ -124,7 +170,7 @@ export class OrgProjectDetail {
     return [
       ...this.nextStatus()
         .filter((s) => s !== this.primaryStatus())
-        .map((s) => ({ key: `status:${s}`, label: statusActionLabel(status, s), icon: (s === 'PAUSED' ? 'clock' : s === 'CANCELLED' ? 'close' : 'repeat') as RowMenuItem['icon'] })),
+        .map((s) => ({ key: `status:${s}`, label: statusActionLabel(status, s), icon: (s === 'PAUSED' ? 'clock' : s === 'CANCELLED' ? 'close' : s === 'PLANNED' ? 'calendar' : 'repeat') as RowMenuItem['icon'] })),
       { key: 'kind', label: this.project().kind === 'GOAL' ? 'In ein Projekt umwandeln' : 'In ein Ziel umwandeln', icon: this.project().kind === 'GOAL' ? 'folder' : 'flag' },
       { key: 'archive', label: 'Archivieren', icon: 'archive' },
       { key: 'delete', label: `${this.kindLabel()} löschen`, icon: 'trash', danger: true },
@@ -141,6 +187,9 @@ export class OrgProjectDetail {
         const typing = document.activeElement?.id;
         if (p.id !== loadedId || typing !== 'pd-title') this.titleDraft.set(p.title);
         if (p.id !== loadedId || typing !== 'pd-desc') this.descDraft.set(p.description);
+        if (p.id !== loadedId || typing !== 'pd-motivation') this.motivationDraft.set(p.motivation ?? '');
+        if (p.id !== loadedId || typing !== 'pd-criteria') this.criteriaDraft.set(p.success_criteria ?? '');
+        if (p.id !== loadedId || !typing?.startsWith('pd-metric')) this.syncMetricDraft(p);
         if (p.id !== loadedId) {
           loadedId = p.id;
           this.error.set('');
@@ -175,6 +224,51 @@ export class OrgProjectDetail {
     const description = this.descDraft().trim();
     if (description !== this.project().description) this.patch({ description });
   }
+  protected saveText(field: 'motivation' | 'success_criteria'): void {
+    const value = (field === 'motivation' ? this.motivationDraft() : this.criteriaDraft()).trim();
+    if (value !== (this.project()[field] ?? '')) this.patch({ [field]: value });
+  }
+  protected setMode(mode: string): void {
+    if (mode !== this.mode()) this.patch({ progress_mode: mode as ProgressMode }, () => this.feedback.emit(`Fortschritt zählt jetzt nach „${PROGRESS_MODES.find((m) => m.key === mode)?.label}“.`));
+  }
+  protected setGoal(value: string): void {
+    const goal = value ? Number(value) : null;
+    if (goal !== (this.project().goal_id ?? null)) this.patch({ goal_id: goal });
+  }
+  protected setMetricDraft(field: MetricField | 'metric_unit' | 'manual_progress', value: string): void {
+    this.metricDraft.update((d) => ({ ...d, [field]: value }));
+  }
+  /** Messwert oder Schätzung speichern (beim Verlassen des Felds). */
+  protected saveMetric(field: MetricField | 'metric_unit' | 'manual_progress'): void {
+    const p = this.project();
+    const text = this.metricDraft()[field];
+    this.metricError.set('');
+    if (field === 'metric_unit') {
+      if (text.trim() !== (p.metric_unit ?? '')) this.patch({ metric_unit: text.trim() });
+      return;
+    }
+    const value = parseMetric(text);
+    if (value === undefined) {
+      this.metricError.set('Bitte eine Zahl eintragen, z. B. 12,5.');
+      return;
+    }
+    if (field === 'manual_progress') {
+      if (value !== null && (value < 0 || value > 100 || !Number.isInteger(value))) {
+        this.metricError.set('Eine ganze Zahl von 0 bis 100.');
+        return;
+      }
+      if (value !== (p.manual_progress ?? null)) this.patch({ manual_progress: value });
+      return;
+    }
+    const current = p[field] === null || p[field] === undefined ? null : Number(p[field]);
+    if (value !== current) this.patch({ [field]: value });
+  }
+  private syncMetricDraft(p: PlannerProject): void {
+    this.metricDraft.set({
+      metric_unit: p.metric_unit ?? '', metric_start: metricText(p.metric_start), metric_target: metricText(p.metric_target),
+      metric_current: metricText(p.metric_current), manual_progress: p.manual_progress === null || p.manual_progress === undefined ? '' : String(p.manual_progress),
+    });
+  }
   protected setDate(field: 'start_date' | 'target_date', value: string): void {
     const next = value || null;
     if (next !== this.project()[field]) this.patch({ [field]: next });
@@ -192,7 +286,10 @@ export class OrgProjectDetail {
   }
   protected menuPick(key: string): void {
     if (key.startsWith('status:')) return this.setStatus(key.slice(7) as ProjectStatus);
-    if (key === 'kind') return this.patch({ kind: this.project().kind === 'GOAL' ? 'PROJECT' : 'GOAL' });
+    if (key === 'kind') {
+      // Ein Ziel dient keinem Ziel – beim Umwandeln wird die Zuordnung gelöst
+      return this.project().kind === 'GOAL' ? this.patch({ kind: 'PROJECT' }) : this.patch({ kind: 'GOAL', goal_id: null });
+    }
     if (key === 'archive') return this.archive();
     if (key === 'restore') return this.restore();
     if (key === 'delete') this.confirmDelete.set(true);
@@ -338,6 +435,7 @@ export class OrgProjectDetail {
     this.editingMilestone.set(m.id);
     this.editTitle.set(m.title);
     this.editDue.set(m.due_date ?? '');
+    this.editWeight.set(String(m.weight ?? 1));
     this.milestoneError.set('');
     setTimeout(() => document.getElementById(`ms-edit-${m.id}`)?.focus());
   }
@@ -349,9 +447,14 @@ export class OrgProjectDetail {
       return;
     }
     const due = this.editDue() || null;
-    if (title === m.title && due === m.due_date) return this.editingMilestone.set(null);
+    const weight = Number(this.editWeight());
+    if (!Number.isInteger(weight) || weight < 1 || weight > 10) {
+      this.milestoneError.set('Gewicht von 1 bis 10.');
+      return;
+    }
+    if (title === m.title && due === m.due_date && weight === (m.weight ?? 1)) return this.editingMilestone.set(null);
     this.saving.set(true);
-    this.api.saveMilestone({ title, due_date: due, version: m.version }, m.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.saveMilestone({ title, due_date: due, weight, version: m.version }, m.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (saved) => {
         this.saving.set(false);
         this.editingMilestone.set(null);

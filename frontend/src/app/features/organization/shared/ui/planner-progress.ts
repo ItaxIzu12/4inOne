@@ -6,6 +6,14 @@ export function plannerPercent(done: number, total: number): number {
   return Math.max(0, Math.min(100, Math.floor((done / total) * 100)));
 }
 
+/** Eigene Anzeige statt „erledigt/gesamt“ (Planner Phase 08, Ausbau): Gewicht, Messwert, Schätzung. `percent = null`
+ *  heißt „nicht messbar“ – leerer Balken ohne Wert, nie eine erfundene Zahl. */
+export interface ProgressMeasure {
+  percent: number | null;
+  short: string;
+  spoken: string;
+}
+
 /**
  * Fortschritt eines Projekts, Ziels oder einer Aufgabe mit Unteraufgaben (Planner Phase 03). `bar` für Karten und
  * Listen, `ring` für enge Stellen (Kopfkarte, Zeile). Zählt erledigt/gesamt – kein Limit wie app-progress-meter
@@ -19,7 +27,7 @@ export function plannerPercent(done: number, total: number): number {
   host: { class: 'planner-progress', '[attr.data-variant]': 'variant()', '[class.is-complete]': 'complete()' },
   template: `
     <div class="pg" role="progressbar" [attr.aria-label]="label()" aria-valuemin="0" aria-valuemax="100"
-      [attr.aria-valuenow]="percent()" [attr.aria-valuetext]="valueText()">
+      [attr.aria-valuenow]="measured() ? percent() : null" [attr.aria-valuetext]="valueText()">
       @if (variant() === 'ring') {
         <svg class="pg__ring" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
           <circle class="pg__track" cx="18" cy="18" r="15.5" />
@@ -62,11 +70,25 @@ export class PlannerProgress {
   readonly showText = input(true);
   /** Einheit im Bildschirmleser-Text, z. B. „Meilensteinen“ → „3 von 5 Meilensteinen erledigt“. */
   readonly unit = input('');
+  /** Statt done/total: fertige Prozentzahl mit eigenem Text (gewichtete Meilensteine, Messwert, selbst eingeschätzt). */
+  readonly measure = input<ProgressMeasure | null>(null);
 
-  readonly percent = computed(() => plannerPercent(this.done(), this.total()));
-  readonly complete = computed(() => this.total() > 0 && this.done() >= this.total());
-  readonly shortText = computed(() => (this.total() ? `${this.done()}/${this.total()}` : '–'));
+  readonly measured = computed(() => {
+    const m = this.measure();
+    return m ? m.percent !== null : this.total() > 0;
+  });
+  readonly percent = computed(() => {
+    const m = this.measure();
+    return m ? Math.max(0, Math.min(100, m.percent ?? 0)) : plannerPercent(this.done(), this.total());
+  });
+  readonly complete = computed(() => {
+    const m = this.measure();
+    return m ? m.percent === 100 : this.total() > 0 && this.done() >= this.total();
+  });
+  readonly shortText = computed(() => this.measure()?.short ?? (this.total() ? `${this.done()}/${this.total()}` : '–'));
   readonly valueText = computed(() => {
+    const m = this.measure();
+    if (m) return m.spoken;
     if (!this.total()) return 'Noch nichts geplant';
     const unit = this.unit() ? ` ${this.unit()}` : '';
     return `${this.done()} von ${this.total()}${unit} erledigt, ${this.percent()} Prozent`;

@@ -265,6 +265,10 @@ ALLOWED_PAIRS: dict[tuple[str, str], tuple[str, ...]] = {
     # Planner Phase 02 (08.12.2026): Ein Projekt/Ziel verweist auf seine Reise oder sein Sparziel – Eigentum bleibt dort.
     (ObjectType.PROJECT, ObjectType.TRIP): (RelationType.RELATED_TO,),
     (ObjectType.PROJECT, ObjectType.SAVINGS_GOAL): (RelationType.FUNDED_BY, RelationType.RELATED_TO),
+    # Planner Phase 08 (Ausbau 14.12.2026): relevante Termine eines Vorhabens und Haushaltsaufgaben (z. B. Wartungen) eines
+    # Haushaltsprojekts. Termin und Haushaltsaufgabe bleiben in ihrem Bereich; das Projekt verweist nur darauf.
+    (ObjectType.PROJECT, ObjectType.CALENDAR_EVENT): (RelationType.RELATED_TO,),
+    (ObjectType.PROJECT, ObjectType.HOUSEHOLD_TASK): (RelationType.RELATED_TO,),
     # Planner Phase 07: eine Notiz gehört zu Aufgabe, Termin, Projekt/Ziel, Reise, Gerät oder Vertrag.
     (ObjectType.NOTE, ObjectType.TASK): (RelationType.RELATED_TO,),
     (ObjectType.NOTE, ObjectType.CALENDAR_EVENT): (RelationType.RELATED_TO,),

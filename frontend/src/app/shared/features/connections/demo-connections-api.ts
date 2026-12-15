@@ -29,6 +29,9 @@ export const DEMO_PAIRS: [ConnectionObjectType, ConnectionObjectType, string, st
   ['DEVICE', 'CALENDAR_EVENT', 'SCHEDULED_AS', 'Eingeplant als'],
   ['PROJECT', 'TRIP', 'RELATED_TO', 'Gehört zusammen'],
   ['PROJECT', 'SAVINGS_GOAL', 'FUNDED_BY', 'Finanziert durch'],
+  // Planner Phase 08 (Ausbau): relevante Termine und Haushaltsaufgaben (Wartung) eines Vorhabens
+  ['PROJECT', 'CALENDAR_EVENT', 'RELATED_TO', 'Gehört zusammen'],
+  ['PROJECT', 'HOUSEHOLD_TASK', 'RELATED_TO', 'Gehört zusammen'],
   // Planner Phase 07: Notiz ↔ Aufgabe, Termin, Projekt/Ziel, Reise, Gerät, Vertrag
   ['NOTE', 'TASK', 'RELATED_TO', 'Gehört zusammen'],
   ['NOTE', 'CALENDAR_EVENT', 'RELATED_TO', 'Gehört zusammen'],

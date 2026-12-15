@@ -36,7 +36,7 @@ describe('OrgProjects', () => {
     const { fixture, el } = create({
       projects: () => of([
         project(1, { title: 'Umzug', target_date: '2000-01-01', next_milestone: { id: 3, title: 'Firma buchen', due_date: null }, progress: { milestone_count: 5, milestones_done: 2, task_count: 8, tasks_done: 7, progress: 40 } }),
-        project(2, { title: 'Steuer', progress: { milestone_count: 0, milestones_done: 0, task_count: 4, tasks_done: 3, progress: 75 } }),
+        project(2, { title: 'Steuer', progress_mode: 'TASKS', progress: { basis: 'TASKS', milestone_count: 0, milestones_done: 0, task_count: 4, tasks_done: 3, progress: 75 } }),
       ]),
     });
     const bars = el.querySelectorAll('[role="progressbar"]');
@@ -95,7 +95,7 @@ describe('OrgProjects', () => {
     title.dispatchEvent(new Event('input'));
     form.requestSubmit();
     fixture.detectChanges();
-    expect(created).toEqual([{ kind: 'GOAL', title: 'Halbmarathon', description: '', target_date: null, color: 'green' }]);
+    expect(created).toEqual([{ kind: 'GOAL', title: 'Halbmarathon', description: '', target_date: null, color: 'green', status: 'ACTIVE' }]);
     expect((el.querySelector('#pd-title') as HTMLInputElement).value).toBe('Halbmarathon');
   });
 
@@ -220,5 +220,86 @@ describe('OrgProjectDetail via OrgProjects', () => {
     first.complete();
     fixture.detectChanges();
     expect(calls[1]).toEqual({ description: 'Text', color: 'green', version: 2 });
+  });
+  // ---------- Ziele und Fortschritt (Planner Phase 08, Ausbau 14.12.2026) ----------
+
+  function openFrom(api: Partial<OrganisationApi>, list: PlannerProject[], id: number) {
+    TestBed.configureTestingModule({
+      providers: [{ provide: OrganisationApi, useValue: { projects: () => of(list), project: (x: number) => of(list.find((p) => p.id === x)!), milestones: () => of([]), ...api } }],
+    });
+    localStorage.setItem('4io-org-projekte-ansicht', 'all');
+    const fixture = TestBed.createComponent(OrgProjects);
+    fixture.componentRef.setInput('tasks', []);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector(`[data-project="${id}"] .ppc__open`) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+  const blurWith = (el: HTMLElement, selector: string, value: string) => {
+    const input = el.querySelector(selector) as HTMLInputElement | HTMLTextAreaElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+  };
+
+  it('goal: motivation and success criteria are saved; its projects are listed and open', () => {
+    const goal = project(2, { kind: 'GOAL', title: 'Halbmarathon', motivation: '', success_criteria: '' });
+    const child = project(3, { title: 'Trainingsplan', goal_id: 2, goal_title: 'Halbmarathon' });
+    const calls: unknown[] = [];
+    const { fixture, el } = openFrom({ updateProject: (_id, data) => (calls.push(data), of({ ...goal, ...data, version: 2 } as PlannerProject)) }, [goal, child], 2);
+    blurWith(el, '#pd-motivation', 'Gesünder leben');
+    fixture.detectChanges();
+    blurWith(el, '#pd-criteria', '21,1 km unter 2:15 h');
+    fixture.detectChanges();
+    expect(calls).toEqual([{ motivation: 'Gesünder leben', version: 1 }, { success_criteria: '21,1 km unter 2:15 h', version: 2 }]);
+    const linked = [...el.querySelectorAll('[aria-labelledby="pd-goal-projects-h"] .pd__note')];
+    expect(linked.map((b) => b.textContent)).toEqual([expect.stringContaining('Trainingsplan')]);
+    (linked[0] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect((el.querySelector('#pd-title') as HTMLInputElement).value).toBe('Trainingsplan');
+  });
+
+  it('measurable value: German numbers are saved, nonsense is refused at the field, progress shows the way to the target', () => {
+    const goal = project(2, { kind: 'GOAL', title: 'Notgroschen', progress_mode: 'METRIC', metric_unit: '€', metric_start: 0, metric_target: 6000, metric_current: 1500 });
+    const calls: unknown[] = [];
+    const { fixture, el } = openFrom({ updateProject: (_id, data) => (calls.push(data), of({ ...goal, ...data, version: 2 } as PlannerProject)) }, [goal], 2);
+    expect(el.querySelector('.pd [role=progressbar]')!.getAttribute('aria-valuetext')).toBe('1.500 von 6.000 € erreicht, 25 Prozent');
+    blurWith(el, '#pd-metric-metric_current', 'viel');
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Bitte eine Zahl eintragen');
+    expect(calls).toEqual([]);
+    blurWith(el, '#pd-metric-metric_current', '3.000,50');
+    fixture.detectChanges();
+    expect(calls).toEqual([{ metric_current: 3000.5, version: 1 }]);
+  });
+
+  it('progress without criteria shows what is missing instead of a number; manual values are marked', () => {
+    const empty = project(1, { kind: 'GOAL', progress_mode: 'METRIC' });
+    const first = openFrom({}, [empty], 1);
+    const bar = first.el.querySelector('.pd [role=progressbar]')!;
+    expect(bar.getAttribute('aria-valuenow')).toBeNull();
+    expect(first.el.querySelector('.pd__head')!.textContent).toContain('Noch nicht messbar');
+    TestBed.resetTestingModule();
+    const estimated = project(1, { kind: 'GOAL', progress_mode: 'MANUAL', manual_progress: 40, manual_progress_at: '2026-12-01T10:00:00Z' });
+    const second = openFrom({}, [estimated], 1);
+    expect(second.el.querySelector('.pd__manual')!.textContent).toContain('Selbst eingeschätzt am 1. Dez. 2026 – nicht berechnet');
+    expect(second.el.querySelector('.pd [role=progressbar]')!.getAttribute('aria-valuetext')).toBe('Selbst eingeschätzt: 40 Prozent');
+  });
+
+  it('weighted milestones show their weight; a planned project starts with „Beginnen“ and can serve a goal', () => {
+    const goal = project(2, { kind: 'GOAL', title: 'Fit werden' });
+    const planned = project(1, { status: 'PLANNED', progress_mode: 'WEIGHTED' });
+    const calls: unknown[] = [];
+    const { fixture, el } = openFrom({
+      milestones: () => of([milestone(1, { done: true, weight: 1 }), milestone(2, { weight: 3 })]),
+      updateProject: (_id, data) => (calls.push(data), of({ ...planned, ...data, version: 2 } as PlannerProject)),
+    }, [planned, goal], 1);
+    expect([...el.querySelectorAll('.ms__weight')].map((w) => w.textContent?.trim())).toEqual(['×1', '×3']);
+    expect(el.querySelector('.pd [role=progressbar]')!.getAttribute('aria-valuetext')).toBe('1 von 4 Gewichtspunkten erledigt, 25 Prozent');
+    const primary = el.querySelector('.pd__primary') as HTMLButtonElement;
+    expect(primary.textContent).toContain('Beginnen');
+    primary.click();
+    fixture.detectChanges();
+    expect(calls[0]).toEqual({ status: 'ACTIVE', version: 1 });
   });
 });

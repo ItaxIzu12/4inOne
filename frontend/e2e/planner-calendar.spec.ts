@@ -24,7 +24,8 @@ test('Woche am Rechner: Zeitachse, Klick in eine Viertelstunde legt dort einen T
   await weekView(page);
   await expect(page.locator('.tg__axis span').nth(9)).toHaveText('09:00');
   await expect(page.locator('.tg__day')).toHaveCount(7);
-  const column = page.locator('.tg__col').nth(1);
+  // Nicht der heutige Tag: dort liegt der Demo-Zeitblock 14:00–15:30 (sonst trifft der Klick dienstags den Block)
+  const column = page.locator('.tg__col:not(.is-today)').nth(1);
   const slots = column.locator('.tg__slots');
   const box = (await slots.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 15 * 48 + 4); // 15:00

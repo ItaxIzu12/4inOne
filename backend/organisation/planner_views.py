@@ -74,7 +74,7 @@ class ProjectViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
     ordering_fields = ['position', 'target_date', 'title', 'created_at', 'updated_at']
 
     def get_queryset(self):
-        queryset = super().get_queryset().prefetch_related(
+        queryset = super().get_queryset().select_related('goal').prefetch_related(
             'milestones', Prefetch('tasks', queryset=PersonalTask.objects.only('id', 'project_ref_id', 'parent_id', 'status', 'archived_at')),
         )
         if self.action != 'list':

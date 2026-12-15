@@ -265,13 +265,22 @@ export interface NoteFolder {
 /** Projekt oder Ziel (GET /organisation/projects/, Planner Phase 02). Fortschritt zählt der Server: Meilensteine,
  * sonst Hauptaufgaben; `progress` ist null, solange nichts geplant ist. */
 export type ProjectKind = 'PROJECT' | 'GOAL';
-export type ProjectStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+export type ProjectStatus = 'PLANNED' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+/** Woraus der Fortschritt kommt – immer genau eine Quelle (Planner Phase 08, Ausbau; services.project_progress). */
+export type ProgressMode = 'MILESTONES' | 'WEIGHTED' | 'METRIC' | 'TASKS' | 'MANUAL';
 export interface ProjectProgress {
+  /** Fortschrittsart, nach der gezählt wurde (ältere Server-Stände ohne Feld: Meilensteine). */
+  basis?: ProgressMode;
   milestone_count: number;
   milestones_done: number;
+  weight_total?: number;
+  weight_done?: number;
   task_count: number;
   tasks_done: number;
+  /** null = ohne passende Grundlage nicht messbar – nie eine erfundene Zahl. */
   progress: number | null;
+  /** Nur bei MANUAL: wann der Wert zuletzt selbst eingeschätzt wurde. */
+  manual_at?: string | null;
 }
 export interface PlannerProject {
   id: number;
@@ -285,6 +294,18 @@ export interface PlannerProject {
   color: CalendarColor;
   position: number;
   archived_at: string | null;
+  /** Planner Phase 08 (Ausbau): Ziele mit Motivation, Erfolgskriterien und Messwert; Projekte dienen optional einem Ziel. */
+  motivation?: string;
+  success_criteria?: string;
+  goal_id?: number | null;
+  goal_title?: string | null;
+  progress_mode?: ProgressMode;
+  metric_unit?: string;
+  metric_start?: number | null;
+  metric_target?: number | null;
+  metric_current?: number | null;
+  manual_progress?: number | null;
+  manual_progress_at?: string | null;
   progress: ProjectProgress;
   /** Planner Phase 08: erster offener Meilenstein in der gespeicherten Reihenfolge, sonst null. */
   next_milestone?: { id: number; title: string; due_date: string | null } | null;
@@ -314,12 +335,15 @@ export interface Milestone {
   due_date: string | null;
   done: boolean;
   done_at: string | null;
+  /** Gewicht 1–10; zählt nur bei der Fortschrittsart „Gewichtete Meilensteine“. */
+  weight?: number;
   position: number;
   version: number;
 }
-export type MilestoneInput = Partial<Pick<Milestone, 'project_id' | 'title' | 'due_date' | 'done' | 'position' | 'version'>>;
+export type MilestoneInput = Partial<Pick<Milestone, 'project_id' | 'title' | 'due_date' | 'done' | 'weight' | 'position' | 'version'>>;
 /** Bearbeiten im Projekt-Detail (Planner Phase 08); `version` schützt vor Überschreiben. */
-export type ProjectChanges = Partial<Pick<PlannerProject, 'kind' | 'title' | 'description' | 'status' | 'start_date' | 'target_date' | 'color' | 'position' | 'version'>>;
+export type ProjectChanges = Partial<Pick<PlannerProject, 'kind' | 'title' | 'description' | 'status' | 'start_date' | 'target_date' | 'color' | 'position' | 'version'
+  | 'motivation' | 'success_criteria' | 'goal_id' | 'progress_mode' | 'metric_unit' | 'metric_start' | 'metric_target' | 'metric_current' | 'manual_progress'>>;
 /** Tagesfokus (Planner Phase 04): höchstens drei Aufgaben je Tag – nur ein Verweis, Status kommt aus der Aufgabe. */
 export interface DailyFocusEntry {
   id: number;
@@ -329,7 +353,7 @@ export interface DailyFocusEntry {
   created_at: string;
 }
 /** Neues Projekt oder Ziel aus „Schnell anlegen“: Titel reicht, alles Weitere später im Reiter Projekte & Ziele. */
-export type ProjectInput = Pick<PlannerProject, 'kind' | 'title'> & Partial<Pick<PlannerProject, 'description' | 'target_date' | 'color'>>;
+export type ProjectInput = Pick<PlannerProject, 'kind' | 'title'> & Partial<Pick<PlannerProject, 'description' | 'target_date' | 'color' | 'status' | 'motivation' | 'goal_id' | 'progress_mode'>>;
 export interface TodayItem {
   kind: 'event' | 'task';
   id: number;
