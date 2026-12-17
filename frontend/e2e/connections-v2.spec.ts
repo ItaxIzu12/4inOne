@@ -136,5 +136,7 @@ test('derived calendar entries are read-only and open their source', async ({ pa
   }
   await expect(row.first()).toContainText('Aus Haushalt › Gerät');
   await row.first().click();
+  // Planner Phase 09: erst die Herkunft, dann in die Quelle
+  await page.getByRole('dialog').getByRole('button', { name: 'In Haushalt öffnen' }).click();
   await expect(page).toHaveURL(/\/demo\/haushalt\?.*entry=demo-folder-2/);
 });

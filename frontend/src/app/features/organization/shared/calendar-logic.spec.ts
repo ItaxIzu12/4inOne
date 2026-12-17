@@ -1,6 +1,6 @@
 import { PersonalEvent } from '../data/organization-api.service';
 import {
-  applyFilters, canDrag, deadlinesLast, defaultDraft, describeRule, draftError, draftToRule, eventOrigin, isoToZoned, layoutDay, monthDays, overlapping,
+  AREA_INFO, applyFilters, areaOf, canDrag, deadlinesLast, defaultDraft, describeRule, draftError, draftToRule, eventOrigin, isoToZoned, layoutDay, monthDays, overlapping,
   reminderLabel, ruleToDraft, snapMinutes, weekDays, weekStartDay, weekdayLabels, zonedToIso,
 } from './calendar-logic';
 import { expandEvents } from './organization-logic';
@@ -136,7 +136,7 @@ describe('Planner Phase 05: Filter', () => {
       ev(3, '2026-12-09T09:00', null, { derived: { kind: 'CONTRACT', source_type: 'c', source_id: 1, domain: 'finanzen' } }),
       ev(4, '2026-12-09T09:00', null, { subscription: 2 }),
     ];
-    expect(list.map(eventOrigin)).toEqual(['own', 'shared', 'areas', 'subscriptions']);
+    expect(list.map(eventOrigin)).toEqual(['own', 'shared', 'finance', 'subscriptions']);
     // Planner Phase 09: Fristen aus Projekte & Ziele bilden eine eigene Herkunft
     const due = ev(5, '2026-12-09T00:00', null, { deadline: { kind: 'MILESTONE', project_id: 1, milestone_id: 3 } });
     expect(eventOrigin(due)).toBe('projects');
@@ -144,7 +144,17 @@ describe('Planner Phase 05: Filter', () => {
     // Monatszelle: Termine vor Fristen, sonst unverändert
     expect(deadlinesLast([due, list[0], list[1]]).map((e) => e.id)).toEqual([1, 2, 5]);
     expect(applyFilters(list, { hiddenCategories: ['sport'], hiddenOrigins: [] }).map((e) => e.id)).toEqual([2, 3, 4]);
-    expect(applyFilters(list, { hiddenCategories: [], hiddenOrigins: ['areas', 'subscriptions'] }).map((e) => e.id)).toEqual([1, 2]);
+    expect(applyFilters(list, { hiddenCategories: [], hiddenOrigins: ['finance', 'subscriptions'] }).map((e) => e.id)).toEqual([1, 2]);
+  });
+
+  it('Planner Phase 09: separates linked entries by area, so one area can be hidden alone', () => {
+    const fin = ev(1, '2026-12-09T09:00', null, { derived: { kind: 'PAYMENT_CALENDAR', source_type: 'PAYMENT_RULE', source_id: 1, domain: 'finanzen' } });
+    const home = ev(2, '2026-12-09T09:00', null, { derived: { kind: 'DEVICE_MAINTENANCE', source_type: 'DEVICE', source_id: 2, domain: 'haushalt' } });
+    const trip = ev(3, '2026-12-09T09:00', null, { derived: { kind: 'TRIP_CALENDAR', source_type: 'TRIP', source_id: 3, domain: 'reisen' } });
+    expect([fin, home, trip].map(eventOrigin)).toEqual(['finance', 'home', 'travel']);
+    expect([fin, home, trip, ev(4, '2026-12-09T09:00', null)].map(areaOf)).toEqual(['finanzen', 'haushalt', 'reisen', null]);
+    expect(applyFilters([fin, home, trip], { hiddenCategories: [], hiddenOrigins: ['travel'] }).map((e) => e.id)).toEqual([1, 2]);
+    expect(AREA_INFO.reisen).toEqual({ name: 'Reisen', icon: 'travel', origin: 'travel' });
   });
 });
 

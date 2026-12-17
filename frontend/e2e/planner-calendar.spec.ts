@@ -117,9 +117,10 @@ test('Agenda, Datumssprung und Filter nach Kategorie und Herkunft', async ({ pag
   expect(all).toBeGreaterThan(3);
 
   await page.getByRole('button', { name: 'Filter' }).click();
-  await page.locator('.filters__chip', { hasText: 'Aus Bereichen' }).click();
+  // Planner Phase 09: Einträge aus Bereichen sind nach Finanzen, Haushalt und Reisen getrennt filterbar
+  for (const area of ['Aus Finanzen', 'Aus Haushalt', 'Aus Reisen']) await page.locator('.filters__chip', { hasText: area }).click();
   await page.locator('.filters__chip', { hasText: 'Abos' }).click();
-  await expect(page.getByRole('button', { name: /Filter.*2 aktiv/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Filter.*4 aktiv/ })).toBeVisible();
   const filtered = await page.locator('.agenda__row').count();
   expect(filtered).toBeLessThan(all);
   await page.getByRole('button', { name: 'Alle wieder zeigen' }).click();

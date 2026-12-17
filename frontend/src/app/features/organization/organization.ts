@@ -36,6 +36,7 @@ import { derivedLabel } from './shared/org-overview-logic';
 import { CalendarView, OrgCalendar } from './calendar/org-calendar';
 import { CalendarFilter, OrgCalendars } from './calendar/org-calendars';
 import { OrgDaySheet } from './calendar/org-day-sheet';
+import { OrgSourceSheet } from './calendar/org-source-sheet';
 import { OrgTasks } from './tasks/org-tasks';
 import type { NoteRequest, NotesChanged } from './notes/org-notes';
 // Planner Phase 10: der Notizbereich (mit dem TipTap-Editor) lädt erst, wenn der Reiter offen ist (@defer im Template)
@@ -114,7 +115,7 @@ function apiFieldError(error: unknown, field: string): string {
   standalone: true,
   imports: [AreaTabs, 
     MobileAction, ErrorNoticeDirective, AppShell, AppIcon, ConnectionsSection, Field, ModalForm, ReactiveFormsModule,
-    AppSelect, AppDatePicker, AppTimePicker, OrgCalendar, OrgRecurrenceEditor, OrgReminderPicker, OrgCalendars, OrgDaySheet, PlaceInput, OrgHouseholdTasks, OrgTasks, OrgTaskDetails, OrgNotes, OrgProjects, OrgToday, ScopeNote, OrgImportDialog, OrgSubscriptions, SaveFeedback, StartGuide,
+    AppSelect, AppDatePicker, AppTimePicker, OrgCalendar, OrgRecurrenceEditor, OrgReminderPicker, OrgCalendars, OrgDaySheet, OrgSourceSheet, PlaceInput, OrgHouseholdTasks, OrgTasks, OrgTaskDetails, OrgNotes, OrgProjects, OrgToday, ScopeNote, OrgImportDialog, OrgSubscriptions, SaveFeedback, StartGuide,
   ],
   templateUrl: './organization.html',
   styleUrl: './organization.scss',
@@ -220,6 +221,11 @@ export class Organisation {
     }
   }
   readonly derivedEvents = signal<PersonalEvent[]>([]);
+  /** Planner Phase 09: im eigenen Kalender ausgeblendete Einträge aus Bereichen (Filter › Ausgeblendet). */
+  readonly hiddenDerived = signal<DerivedCalendarItem[]>([]);
+  /** Planner Phase 09: Herkunftsdialog eines verknüpften Eintrags (null = zu). */
+  readonly sourceEvent = signal<PersonalEvent | null>(null);
+  readonly sourceBusy = signal(false);
   /** O3: Termine aus abonnierten Kalendern – nur lesbar, gehören zu „Alle“ und „Nur meine“. */
   readonly subscribedEvents = signal<PersonalEvent[]>([]);
   /** Planner Phase 06: Zeitblöcke von Aufgaben im geladenen Zeitraum, als eigene Kalendereinträge. */
@@ -513,12 +519,17 @@ export class Organisation {
   }
   loadEvents(range: DayRange) {
     this.range = range;
-    this.autoLinks.calendar(range.start, range.end).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.autoLinks.calendar(range.start, range.end, true).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (items) => {
+        if (this.range !== range) return;
         // Einträge ohne gültiges Datum überspringen statt die ganze Liste abzubrechen (toISOString wirft sonst)
-        if (this.range === range) this.derivedEvents.set(items.flatMap((item, i) => derivedEvent(item, i) ?? []));
+        this.derivedEvents.set(items.flatMap((item, i) => (item.hidden ? [] : derivedEvent(item, i) ?? [])));
+        this.hiddenDerived.set(items.filter((item) => item.hidden));
       },
-      error: () => this.derivedEvents.set([]),
+      error: () => {
+        this.derivedEvents.set([]);
+        this.hiddenDerived.set([]);
+      },
     });
     // Planner Phase 09: Fristen der Projekte im selben Zeitraum – ein Zusatz; ohne sie bleibt der Kalender nutzbar
     this.api.deadlines(range).pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -619,6 +630,42 @@ export class Organisation {
     const link = linkFor({ type: item.source_type, id: item.source_id } as Parameters<typeof linkFor>[0]);
     const query = item.kind === 'TRIP_ITINERARY' ? { ...link.query, tab: 'ablauf' } : link.query;
     void this.router.navigate(this.demo ? ['/demo' + link.path[0]] : link.path, { queryParams: query });
+  }
+
+  /** Planner Phase 09: aus dem Herkunftsdialog in die Quelle. */
+  openSourceOf(e: PersonalEvent) {
+    this.sourceEvent.set(null);
+    if (e.derived) this.openDerived(e.derived as Pick<DerivedCalendarItem, 'kind' | 'source_type' | 'source_id'>);
+  }
+  /** Nur im eigenen Kalender ausblenden – die Quelle (Zahlung, Vertrag, Buchung …) bleibt unverändert. */
+  hideDerived(e: PersonalEvent) {
+    const key = e.derived?.key;
+    const day = e.derived?.date;
+    if (!key || !day) return;
+    this.sourceBusy.set(true);
+    this.autoLinks.hide(key, day).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: () => {
+        this.sourceBusy.set(false);
+        this.sourceEvent.set(null);
+        this.notice.set('Im Kalender ausgeblendet. Wieder zeigen: Filter › Ausgeblendet.');
+        if (this.range) this.loadEvents(this.range);
+      },
+      error: () => {
+        this.sourceBusy.set(false);
+        this.sourceEvent.set(null);
+        this.notice.set('Der Eintrag ist nicht mehr da – der Kalender wurde neu geladen.');
+        if (this.range) this.loadEvents(this.range);
+      },
+    });
+  }
+  unhideDerived(key: string) {
+    this.autoLinks.unhide(key).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: () => {
+        this.notice.set('Wird wieder im Kalender gezeigt.');
+        if (this.range) this.loadEvents(this.range);
+      },
+      error: () => this.notice.set('Das hat nicht geklappt. Bitte versuche es noch einmal.'),
+    });
   }
 
   /** „Heute“ braucht nur die Termine dieses Tages (der Kalender lädt seinen Zeitraum selbst, sobald er erscheint). */
@@ -822,8 +869,8 @@ export class Organisation {
     if (item && 'deadline' in item && item.deadline) return this.openProject(item.deadline.project_id);
     // Abgeleiteter Eintrag: zur Quelle (Vertrag, Gerät, Reise, Sparziel) — dort wird er geändert, nicht hier
     if (item && 'derived' in item && item.derived) {
-      // Programmpunkt einer Reise: direkt in den Reiter „Ablauf“ (openDerived)
-      this.openDerived(item.derived as Pick<DerivedCalendarItem, 'kind' | 'source_type' | 'source_id'>);
+      // Planner Phase 09: erst die Herkunft zeigen (Bereich, Ortszeit), dann in die Quelle oder nur hier ausblenden
+      this.sourceEvent.set(item);
       return;
     }
     this.dateLocked.set(false);
@@ -1188,7 +1235,7 @@ function derivedEvent(item: DerivedCalendarItem, index: number): PersonalEvent |
       id: -1 - index, title: item.title, starts_at: begins.toISOString(), ends_at: until && !Number.isNaN(until.getTime()) ? until.toISOString() : null,
       all_day: false, recurrence: '', location: item.location ?? '', description: '', category: 'sonstiges', calendar: null,
       calendar_name: derivedLabel(item), calendar_color: 'slate', created_by: '', can_edit: false,
-      derived: { kind: item.kind, source_type: item.source_type, source_id: item.source_id, domain: item.domain },
+      derived: derivedRef(item),
     };
   }
   const start = new Date(`${item.date}T00:00`);
@@ -1199,7 +1246,14 @@ function derivedEvent(item: DerivedCalendarItem, index: number): PersonalEvent |
     id: -1 - index, title: item.title, starts_at: start.toISOString(), ends_at: end ? end.toISOString() : null, all_day: true,
     recurrence: '', location: item.location ?? '', description: '', category: 'sonstiges', calendar: null,
     calendar_name: derivedLabel(item), calendar_color: 'slate', created_by: '', can_edit: false,
-    derived: { kind: item.kind, source_type: item.source_type, source_id: item.source_id, domain: item.domain },
+    derived: derivedRef(item),
+  };
+}
+
+function derivedRef(item: DerivedCalendarItem): NonNullable<PersonalEvent['derived']> {
+  return {
+    kind: item.kind, source_type: item.source_type, source_id: item.source_id, domain: item.domain,
+    key: item.key, date: item.date, timezone: item.timezone ?? '', context: item.context ?? '',
   };
 }
 

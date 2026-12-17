@@ -1,6 +1,7 @@
 <app-save-feedback [message]="notice()" [stamp]="noticeStamp()" [actionLabel]="noticeAction()?.actionLabel ?? ''" (action)="runNoticeAction()" (dismissed)="dismissNotice()" />
 <app-org-import-dialog [open]="importOpen()" (closed)="importOpen.set(false)" (imported)="onImported($event)" />
 <app-org-subscriptions [open]="subscriptionsOpen()" (closed)="subscriptionsOpen.set(false)" (changed)="onSubscriptionsChanged()" />
+<app-org-source-sheet [event]="sourceEvent()" [busy]="sourceBusy()" (openSource)="openSourceOf($event)" (hide)="hideDerived($event)" (closed)="sourceEvent.set(null)" />
 <app-shell
   ><main id="main-content" class="organisation-page domain-page" tabindex="-1">
     <div class="domain-sticky">
@@ -79,6 +80,8 @@
           (addEventOnDay)="openOnDay($event)"
           (addEventAt)="openAt($event)"
           (moveEvent)="moveEvent($event)"
+          [hiddenItems]="hiddenDerived()"
+          (unhide)="unhideDerived($event)"
         />
         <app-org-day-sheet [day]="daySheet()" [events]="visibleEvents()" (openEvent)="fromSheetOpen($event)" (add)="fromSheetAdd($event)" (closed)="daySheet.set(null)" />
         <p class="cal-import">

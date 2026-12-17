@@ -242,14 +242,29 @@ export function canDrag(e: PersonalEvent): boolean {
 // Filter: Kategorie und Herkunft
 // ---------------------------------------------------------------------------
 
-export type EventOrigin = 'own' | 'shared' | 'projects' | 'areas' | 'subscriptions';
+/** Planner Phase 09: „Aus Bereichen“ ist nach Bereich getrennt filterbar (Finanzen, Haushalt, Reisen). */
+export type EventOrigin = 'own' | 'shared' | 'projects' | 'finance' | 'home' | 'travel' | 'subscriptions';
 export const ORIGIN_OPTIONS: { value: EventOrigin; label: string }[] = [
   { value: 'own', label: 'Eigene' },
   { value: 'shared', label: 'Gemeinsam & geteilt' },
   { value: 'projects', label: 'Projekte & Ziele' },
-  { value: 'areas', label: 'Aus Bereichen' },
+  { value: 'finance', label: 'Aus Finanzen' },
+  { value: 'home', label: 'Aus Haushalt' },
+  { value: 'travel', label: 'Aus Reisen' },
   { value: 'subscriptions', label: 'Abos' },
 ];
+
+/** Bereich eines verknüpften Eintrags: Name, Symbol und Herkunft im Filter – Farbe nie allein (immer mit Text/Symbol). */
+export type AreaDomain = 'finanzen' | 'haushalt' | 'reisen';
+export const AREA_INFO: Record<AreaDomain, { name: string; icon: 'finance' | 'household' | 'travel'; origin: EventOrigin }> = {
+  finanzen: { name: 'Finanzen', icon: 'finance', origin: 'finance' },
+  haushalt: { name: 'Haushalt', icon: 'household', origin: 'home' },
+  reisen: { name: 'Reisen', icon: 'travel', origin: 'travel' },
+};
+export function areaOf(e: PersonalEvent): AreaDomain | null {
+  const domain = e.derived?.domain;
+  return domain === 'finanzen' || domain === 'haushalt' || domain === 'reisen' ? domain : null;
+}
 
 /** Planner Phase 09: In der Monatszelle (zwei Plätze) stehen Termine vor Fristen aus Projekte & Ziele – eine Frist
  *  soll kein Treffen hinter „+1 weitere“ schieben. Sonst bleibt die Reihenfolge (stabil). */
@@ -259,7 +274,7 @@ export function deadlinesLast(events: readonly PersonalEvent[]): PersonalEvent[]
 
 export function eventOrigin(e: PersonalEvent): EventOrigin {
   if (e.deadline) return 'projects';
-  if (e.derived) return 'areas';
+  if (e.derived) return AREA_INFO[areaOf(e) ?? 'haushalt'].origin;
   if (e.subscription) return 'subscriptions';
   if (e.calendar || e.shared_by) return 'shared';
   return 'own';

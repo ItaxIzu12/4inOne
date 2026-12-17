@@ -413,3 +413,14 @@ Haushaltsaufgabe bleiben in ihrem Bereich, das Projekt verweist nur darauf; Rech
 (`tests/test_matrix.py` prüft beide automatisch, `test_demo_mirror.py` die Demo). Keine Vorschlagsregel („passt dazu“)
 für die neuen Paare. Doku: `docs/planner/08-projects.md` § 9.
 
+
+## Cross-Domain im Planner – Planner Phase 09 (17.12.2026)
+
+Keine zweite Engine, keine neuen Paare (bleibt 25), keine neue Art abgeleiteter Verbindung. Erweitert wurde
+`auto_links.py`: Vertragsverlängerung (`contract-renew`), Garantieende (`warranty`), Ablauf und Erinnerung von
+Reisedokumenten (`document`, `document-remind`), Tag in Ortszeit plus `timezone` je Eintrag (Buchungen,
+Programmpunkte; `reisen/booking_moments.place_day`). Neu: **Ausblenden** einzelner abgeleiteter Einträge im eigenen
+Kalender (`HiddenDerivedItem`, Migration `0013`; `GET auto/calendar/?hidden=1`, `POST/DELETE auto/hidden/`) – Quelle
+und Verbindung bleiben – und die **Konsistenzprüfung** `manage.py check_connections [--fix]` (`consistency.py`:
+Verbindungen, abgeleitete Verbindungen und Ausgeblendetes ohne Quelle, Wartungstermine ohne Termin). Datenverantwortung,
+Ereignisflüsse, Referenzmodell und Grenzen: `docs/planner/09-cross-domain.md`.

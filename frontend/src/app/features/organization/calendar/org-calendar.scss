@@ -254,6 +254,28 @@
 .ev--quiet .ev__icon {
   color: transparent;
 }
+// Planner Phase 09: verknüpfte Einträge aus Finanzen und Haushalt in ihrer Bereichsfarbe, immer mit Bereichs-Symbol
+// (Farbe nie allein); Reisen behalten .is-trip.
+.is-area-finanzen {
+  --cat: var(--finance-accent);
+}
+.is-area-haushalt {
+  --cat: var(--household-accent);
+}
+.is-area-finanzen .ev__icon,
+.agenda__flag.is-area-finanzen,
+.hidden-list__icon.is-area-finanzen {
+  color: var(--finance-accent);
+}
+.is-area-haushalt .ev__icon,
+.agenda__flag.is-area-haushalt,
+.hidden-list__icon.is-area-haushalt {
+  color: var(--household-accent);
+}
+.agenda__flag.is-trip,
+.hidden-list__icon.is-trip {
+  color: var(--travel-accent);
+}
 // Reisebalken in der Woche: Titel so breit wie der Balken (Reiseart und Ziel stehen in der Agenda daneben)
 .week__ev.week__ev--start {
   z-index: 2;
@@ -397,6 +419,44 @@
 }
 .filters > .link-btn {
   justify-self: start;
+}
+// Planner Phase 09: „Ausgeblendet“ – eine ruhige Liste, kein neues Muster
+.filters__group--hidden {
+  align-items: flex-start;
+}
+.hidden-list {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hidden-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.hidden-list__icon {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+}
+.hidden-list__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.hidden-list__text b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hidden-list__text small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
 }
 
 // ---------- Woche und Tag ----------

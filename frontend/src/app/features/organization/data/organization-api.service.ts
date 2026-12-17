@@ -47,7 +47,11 @@ export interface PersonalEvent {
   shared_by?: number | null;
   /** Abgeleitet (Connection Engine V2): kein eigener Termin, sondern aus Vertrag/Gerät/Reise/Sparziel berechnet —
    * nur lesbar, Klick öffnet die Quelle. */
-  derived?: { kind: string; source_type: string; source_id: number; domain: string };
+  derived?: {
+    kind: string; source_type: string; source_id: number; domain: string;
+    /** Planner Phase 09: stabiler Schlüssel (zum Ausblenden), Tag, Ortszone und Zusammenhang für den Herkunftsdialog */
+    key?: string; date?: string; timezone?: string; context?: string;
+  };
   /** O3: Termin aus einem abonnierten Kalender (nur lesbar, Änderungen nur in der Quelle). */
   subscription?: number;
   /** Planner Phase 06: eingeplante Arbeitszeit einer Aufgabe (Zeitblock) – verschiebbar, Klick öffnet die Aufgabe. */

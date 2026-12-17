@@ -3,9 +3,10 @@ import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
 import { DayRange, PersonalEvent } from '../data/organization-api.service';
+import { DerivedCalendarItem } from '../../../shared/features/connections/auto-links-api.service';
 import {
-  CalendarFilters, EventOrigin, NO_FILTERS, ORIGIN_OPTIONS, WeekStart, applyFilters, deadlinesLast, describeRule, filterCount, monthDays,
-  weekDays, weekdayLabels,
+  AREA_INFO, AreaDomain, CalendarFilters, EventOrigin, NO_FILTERS, ORIGIN_OPTIONS, WeekStart, applyFilters, deadlinesLast, describeRule, filterCount, monthDays,
+  areaOf, weekDays, weekdayLabels,
 } from '../shared/calendar-logic';
 import { CalendarDay, EVENT_CATEGORIES, SpanPart, spanPart, dayWord, endTime, eventCategory, eventsOn, localDay, longDay, startTime, timeRange } from '../shared/organization-logic';
 import { EventMove, OrgTimeGrid } from './org-time-grid';
@@ -45,6 +46,9 @@ export class OrgCalendar {
   /** Filter nach Kategorie und Herkunft (ausgeblendete Werte). */
   readonly filters = model<CalendarFilters>(NO_FILTERS);
   readonly openEvent = output<PersonalEvent>();
+  /** Planner Phase 09: ausgeblendete Einträge aus Bereichen im geladenen Zeitraum (Filter › Ausgeblendet). */
+  readonly hiddenItems = input<DerivedCalendarItem[]>([]);
+  readonly unhide = output<string>();
   readonly addEvent = output<string>();
   /** Monatsansicht: Klick auf einen Tag legt direkt einen Termin an diesem Tag an. */
   readonly addEventOnDay = output<string>();
@@ -290,6 +294,22 @@ export class OrgCalendar {
   /** Planner Phase 09: Frist aus Projekte & Ziele – Fahnen-Symbol, Klick öffnet das Projekt. */
   protected isDeadline(e: PersonalEvent): boolean {
     return !!e.deadline;
+  }
+  protected readonly areaInfo = AREA_INFO;
+  /** Planner Phase 09: Bereich eines verknüpften Eintrags (Finanzen, Haushalt, Reisen) – Farbe UND Symbol. */
+  protected area(e: PersonalEvent): AreaDomain | null {
+    return areaOf(e);
+  }
+  protected areaClass(e: PersonalEvent): string {
+    const a = areaOf(e);
+    return a ? this.areaClassOf(a) : '';
+  }
+  protected areaClassOf(a: AreaDomain): string {
+    return a === 'reisen' ? ' is-trip' : ` is-area-${a}`;
+  }
+  protected hiddenDate(day: string): string {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
   }
   /** Gehört zu einer Reise (Zeitraum oder Programm) – Reisefarbe und Reise-Symbol. */
   protected isTrip(e: PersonalEvent): boolean {

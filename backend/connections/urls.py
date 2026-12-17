@@ -12,6 +12,7 @@ from connections.home_views import (
 )
 from connections.views import (
     AutoCalendarView,
+    AutoHiddenView,
     AutoHouseholdAbsencesView,
     AutoHouseholdTasksView,
     AutoLinkDetailView,
@@ -60,6 +61,7 @@ urlpatterns = [
     # Connection Engine V2: abgeleitete Verbindungen (connections/auto_links.py)
     path('auto/', AutoLinkListCreateView.as_view(), name='auto-links'),
     path('auto/calendar/', AutoCalendarView.as_view(), name='auto-links-calendar'),
+    path('auto/hidden/', AutoHiddenView.as_view(), name='auto-links-hidden'),
     path('auto/household-absences/', AutoHouseholdAbsencesView.as_view(), name='auto-links-household-absences'),
     path('auto/household-tasks/', AutoHouseholdTasksView.as_view(), name='auto-links-household-tasks'),
     path('auto/<int:pk>/', AutoLinkDetailView.as_view(), name='auto-link-detail'),

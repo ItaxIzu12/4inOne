@@ -2324,6 +2324,23 @@ Ausführlich in `docs/planner/08-projects.md` § 9.
 - **Anlegen-Dialog**: Option „Erst geplant“ als `.check-row`.
 - Kein neues Token, kein neues Symbol (`calendar` für „Geplant“, `edit` für die Schätzung).
 
+## Planner Phase 09: Cross-Domain (17.12.2026)
+
+Ausführlich in `docs/planner/09-cross-domain.md`.
+
+- **Bereichsmarke an verknüpften Einträgen**: Monatschip und Agenda zeigen statt des Kategoriepunkts das
+  Bereichssymbol (`finance`, `household`, `travel`; 12 px im Monat, 14 px in der Agenda). Farbe über `--cat` bzw.
+  `color`: `.is-area-finanzen` → `--finance-accent`, `.is-area-haushalt` → `--household-accent`, Reisen bleiben
+  `.is-trip` → `--travel-accent`. Die Textmarke `cal-tag` („Aus Haushalt › Vertrag“) bleibt – Farbe nie allein.
+- **Herkunftsdialog** `app-org-source-sheet` (`calendar/org-source-sheet.scss`), Aufbau wie das Tagesblatt: Kopf mit
+  Symbolfläche 44 px (`--‹bereich›-soft`, Symbol `--‹bereich›-accent`), Marke in `--fs-meta`/600, Titel `--fs-title`;
+  Faktenliste `dl` mit 72-px-Spalte (Wann, Am Ort, Wo, Quelle); Hinweis in `--text-secondary`; Aktionen `.primary`
+  „In ‹Bereich› öffnen“ (Pfeil) und `.secondary` „Im Kalender ausblenden“ (`eye-off`), umbrechend.
+- **Filter**: Herkunftschips „Aus Finanzen“, „Aus Haushalt“, „Aus Reisen“ (statt „Aus Bereichen“); Gruppe
+  „Ausgeblendet (n)“ als Liste (Symbol 14 px in Bereichsfarbe, Titel einzeilig gekürzt, darunter Tag · Bereich in
+  `--fs-meta`, rechts `link-btn` „Wieder zeigen“ mit Titel im zugänglichen Namen).
+- Kein neues Token, kein neues Symbol, keine neue Fläche.
+
 ## Planner Phase 09: Zeitliche Koordination (11.12.2026)
 
 Ausführlich in `docs/planner/09-time-coordination.md`.

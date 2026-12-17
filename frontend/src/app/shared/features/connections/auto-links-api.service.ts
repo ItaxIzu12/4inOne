@@ -38,6 +38,10 @@ export interface DerivedCalendarItem {
   source_type: AutoSourceType;
   source_id: number;
   domain: 'haushalt' | 'reisen' | 'finanzen';
+  /** Planner Phase 09: IANA-Zone des Ortes (Buchungen, Programmpunkte) – leer = keine Angabe */
+  timezone?: string;
+  /** Planner Phase 09: im eigenen Kalender ausgeblendet (nur mit `includeHidden`) – die Quelle bleibt unverändert */
+  hidden?: boolean;
 }
 
 export interface LinkedHouseholdTask {
@@ -75,8 +79,16 @@ export class AutoLinksApi {
   unlink(linkId: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/${linkId}/`);
   }
-  calendar(start: string, end: string): Observable<DerivedCalendarItem[]> {
-    return this.http.get<DerivedCalendarItem[]>(`${this.base}/calendar/`, { params: { start, end } });
+  calendar(start: string, end: string, includeHidden = false): Observable<DerivedCalendarItem[]> {
+    const params: Record<string, string> = includeHidden ? { start, end, hidden: '1' } : { start, end };
+    return this.http.get<DerivedCalendarItem[]>(`${this.base}/calendar/`, { params });
+  }
+  /** Planner Phase 09: nur im eigenen Kalender ausblenden – Quelle und Verbindung bleiben. Idempotent. */
+  hide(key: string, date: string): Observable<{ key: string; hidden: true }> {
+    return this.http.post<{ key: string; hidden: true }>(`${this.base}/hidden/`, { key, date });
+  }
+  unhide(key: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/hidden/`, { params: { key } });
   }
   householdTasks(): Observable<{ household_id: number | null; tasks: LinkedHouseholdTask[] }> {
     return this.http.get<{ household_id: number | null; tasks: LinkedHouseholdTask[] }>(`${this.base}/household-tasks/`);

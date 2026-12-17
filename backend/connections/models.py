@@ -178,6 +178,24 @@ class AutoLinkEvent(models.Model):
         indexes = [models.Index(fields=['owner', 'at'])]
 
 
+class HiddenDerivedItem(models.Model):
+    """Planner Phase 09 (Cross-Domain, 17.12.2026): „Diesen abgeleiteten Eintrag in MEINEM Kalender nicht zeigen.“
+    Blendet nur die Anzeige aus – die Quelle (Zahlung, Vertrag, Buchung …) bleibt unverändert, die Verbindung aktiv.
+    `key` ist der stabile Schlüssel des Eintrags (z. B. `booking-in:42`, `payment:7:2026-12-01`); `source_type` und
+    `source_id` stammen aus dem berechneten Eintrag (nie aus der Anfrage) und dienen nur dem Aufräumen. Keine Inhalte."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    key = models.CharField(max_length=80)
+    source_type = models.CharField(max_length=20)
+    source_id = models.PositiveBigIntegerField()
+    hidden_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-hidden_at', '-id']
+        indexes = [models.Index(fields=['owner', 'source_type', 'source_id'])]
+        constraints = [models.UniqueConstraint(fields=['owner', 'key'], name='unique_hidden_derived_item')]
+
+
 # --------------------------------------------------------------------------- Reisen V2 E11 (03.12.2026, D36)
 
 

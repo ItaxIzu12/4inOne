@@ -1,5 +1,7 @@
 # Planner Phase 09 – Zeitliche Koordination
 
+> Fortsetzung am 17.12.2026: `09-cross-domain.md` (Finanzen, Haushalt und Reisen im Planner, Ausblenden, Konsistenzprüfung).
+
 Stand 11.12.2026. Grundlage: `01-bestandsanalyse.md` § 5 Zeile 10 („Projekt ↔ Reise/Sparziel verknüpfen, Quellen in
 Übersicht – über Connection Engine, keine Duplikate“), `08-projects.md` (Projekte & Ziele), `04-overview.md` (Übersicht),
 `05-calendar.md` (Kalender), `docs/CONNECTION_ENGINE.md` (Paare, „passt dazu“).
