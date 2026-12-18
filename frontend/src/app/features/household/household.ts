@@ -4,6 +4,9 @@ import { HouseholdPeople } from './shared/household-people.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
+import { HOUSEHOLD_SUBPAGES } from './shared/household-subpages';
 import { HomeMasterDataStore } from './data/masterdata.store';
 import { AppShell } from '../../layout/app-shell';
 import { MembershipChanges } from '../../core/access/membership-changes';
@@ -20,13 +23,7 @@ import type { Id } from './data/household-api.service';
 
 type HaushaltTab = HaushaltTabKey;
 // Home Phase 03 (docs/home/HOME_NAVIGATION_STRUCTURE.md): genau diese fünf Unterseiten.
-const TABS: AreaTab<HaushaltTab>[] = [
-  { key: 'uebersicht', label: 'Übersicht', icon: 'home' },
-  { key: 'aufgaben', label: 'Aufgaben & Routinen', short: 'Aufgaben', icon: 'clipboard' },
-  { key: 'einkaufen', label: 'Einkaufslisten', short: 'Einkauf', icon: 'cart' },
-  { key: 'vorraete', label: 'Vorräte', icon: 'fridge' },
-  { key: 'inventar', label: 'Inventar', icon: 'package' },
-];
+const TABS = HOUSEHOLD_SUBPAGES;
 const TAB_KEYS = TABS.map((tab) => tab.key);
 
 /** Ältere Links landen auf der passenden Unterseite: V1-Reiter (heute, zuhause) und noch ältere Namen. */
@@ -88,6 +85,11 @@ export class Haushalt {
   private requestSeq = 0;
 
   constructor() {
+    // Reiterwechsel über die Adresse, während Haushalt offen ist (Untermenü der Seitenleiste, Zurück-Taste)
+    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed()).subscribe((q) => {
+      const next = q.get('tab') as HaushaltTab | null;
+      if (next && next !== this.activeTab() && TAB_KEYS.includes(next)) this.selectTab(next);
+    });
     const params = this.route.snapshot.queryParamMap;
     const raw = params.get('tab');
     const bereich = params.get('bereich');

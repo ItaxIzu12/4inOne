@@ -118,4 +118,57 @@ describe('AppShell', () => {
       http.expectNone('http://localhost:8000/api/v1/feedback/');
     });
   });
+
+  describe('Untermenü und schmale Seitenleiste (18.12.2026)', () => {
+    afterEach(() => localStorage.removeItem('4io-seitenleiste'));
+
+    it('lists the sub-pages of each area next to it, as real links to the matching tab', async () => {
+      const fixture = await renderAt('/demo/haushalt?tab=vorraete', new FakeAuthService());
+      const el = fixture.nativeElement as HTMLElement;
+      const menu = (domain: string) => el.querySelector(`.flyout[data-domain="${domain}"]`)!;
+      const links = (domain: string) => Array.from(menu(domain).querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
+
+      expect(links('finance')).toContainEqual(['Budgets', '/demo/finanzen?tab=budgets']);
+      expect(links('household')).toContainEqual(['Vorräte', '/demo/haushalt?tab=vorraete']);
+      expect(links('calendar')).toContainEqual(['Kalender', '/demo/organisation?tab=calendar']);
+      expect(links('travel')).toContainEqual(['Flüge & Bordkarten', '/demo/reisen/fluege']);
+      // die geöffnete Unterseite ist markiert, sonst keine
+      expect(menu('household').querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Vorräte');
+      expect(menu('finance').querySelector('[aria-current="page"]')).toBeNull();
+      expect(menu('household').getAttribute('aria-label')).toBe('Haushalt: Unterseiten');
+    });
+
+    it('marks the first sub-page as current when the area is open without ?tab', async () => {
+      const fixture = await renderAt('/finanzen', new FakeAuthService());
+      const current = (fixture.nativeElement as HTMLElement).querySelector('.flyout[data-domain="finance"] [aria-current="page"]');
+      expect(current?.textContent?.trim()).toBe('Übersicht');
+    });
+
+    it('remembers the chosen sidebar width on this device', async () => {
+      const fixture = await renderAt('/demo', new FakeAuthService());
+      const el = fixture.nativeElement as HTMLElement;
+      const shell = () => el.querySelector('.shell')!;
+      const button = () => el.querySelector<HTMLButtonElement>('.rail-toggle')!;
+      const startedRail = shell().classList.contains('is-rail');
+
+      button().click();
+      fixture.detectChanges();
+      expect(shell().classList.contains('is-rail')).toBe(!startedRail);
+      expect(localStorage.getItem('4io-seitenleiste')).toBe(startedRail ? 'wide' : 'rail');
+      expect(button().textContent).toContain(startedRail ? 'einklappen' : 'ausklappen');
+    });
+
+    it('Escape closes the open sub-menu and returns focus to the area', async () => {
+      const fixture = await renderAt('/demo', new FakeAuthService());
+      const el = fixture.nativeElement as HTMLElement;
+      const item = el.querySelector<HTMLElement>('.nav-item.has-menu')!;
+      const inner = item.querySelector<HTMLAnchorElement>('.flyout a')!;
+      inner.focus();
+      inner.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(el.querySelector('.sidebar nav')?.classList.contains('flyouts-off')).toBe(true);
+      expect(document.activeElement).toBe(item.querySelector(':scope > a'));
+    });
+  });
 });

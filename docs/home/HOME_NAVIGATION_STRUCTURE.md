@@ -29,6 +29,9 @@ gewählten Reiter erkennbar und wird nicht als zweite Überschrift wiederholt.
 **Warum Reiter statt Unterpunkten in der Seitenleiste (Figma 7-2):** Alle vier Bereiche nutzen seit 09.12.2026 das
 globale Muster `app-area-tabs` (`docs/DESIGN_SYSTEM.md`). Unterpunkte nur für Haushalt würden die globale Seitenleiste
 und die mobile Navigation aufbrechen. Die Reihenfolge und Namen aus dem Entwurf sind übernommen.
+**Nachtrag 18.12.2026:** Die Reiter bleiben. Zusätzlich zeigt die Seitenleiste am Rechner für **alle vier** Bereiche
+gleich ein Untermenü beim Darüberfahren oder mit der Tastatur (`layout/app-shell-nav.scss`); Quelle ist dieselbe Liste
+(`features/household/shared/household-subpages.ts`), nichts bricht aus dem globalen Muster aus.
 
 **Warum Verträge unter Übersicht:** Verträge waren in V1 Teil von „Zuhause“; Inventar ist für Dinge, Verträge sind
 keine. Ein eigener sechster Reiter war nicht beauftragt. Die Karte „Verträge“ in der Übersicht führt hinein; für

@@ -252,6 +252,20 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 
 ### Referenz und Migrationsstand
 
+- **Seitenleiste schmal am Laptop, Untermenü je Bereich (18.12.2026, `layout/app-shell-nav.scss`):** Bis 1599 px ist
+  die Leiste schmal (80 px, nur Symbole, Namen für Screenreader) – am Laptop rund 200 px mehr Inhalt; ab 1600 px breit.
+  Knopf unten in der Leiste „Seitenleiste ausklappen/einklappen“, Wahl je Gerät (`localStorage` `4io-seitenleiste`);
+  761–1100 px immer schmal (Tablet, E4), am Handy unverändert die Tableiste. **Untermenü:** Finanzen, Haushalt,
+  Organisation und Reisen zeigen beim Darüberfahren (150 ms verzögert, Brücke für den Mausweg) oder bei Tastaturfokus
+  ihre Unterseiten rechts neben der Leiste – Karte `--surface-card`, Rand `--border-default`, Radius 16, Titel in der
+  Bereichsfarbe, Einträge 36 px mit 16-px-Symbol, aktive Unterseite in `--*-soft`/`--*-accent`. Escape schließt und gibt
+  den Fokus an den Bereich zurück (WCAG 1.4.13). Ein Klick (Bereich oder Unterseite) schließt es ebenfalls; am
+  angeklickten Symbol öffnet es erst wieder, wenn die Maus es verlassen hat. Ein Klick auf das Symbol führt wie bisher zur Übersicht; die Reiter auf
+  den Seiten bleiben. Quelle der Einträge: `features/<bereich>/shared/*-subpages.ts` (dieselben Listen wie die Reiter);
+  Finanzen, Haushalt und Organisation wechseln jetzt den Reiter, wenn sich `?tab=` ändert (auch Zurück-Taste).
+  Reisen zeigt bei schmaler Leiste die Reiterleiste `app-travel-subnav` auch am Rechner (`:host-context(.shell.is-wide)`
+  blendet sie nur bei breiter Leiste aus, wo das Untermenü eingerückt steht).
+  Die festgeheftete Leiste liegt auf Ebene 45 (über Kopfzeile 40, unter Dialogen 90). Kein Glas, kein Weichzeichner.
 - **Punktraster entfernt (18.12.2026, Unslop):** Anmeldung (Tinten-Band links, Formularseite, mobile Fläche) und
   Startübersicht des neuen Kontos ohne `radial-gradient`-Punktraster; die Flächen bleiben (`--brand-primary`,
   `--surface-app`). Dazu im Anmelde-Band die doppelte Aussage „Privat, bis du etwas teilst.“ aus der Einleitung

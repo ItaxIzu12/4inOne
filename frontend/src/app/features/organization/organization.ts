@@ -10,7 +10,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, forkJoin, map, of, skip, switchMap } from 'rxjs';
+import { ORGANIZATION_SUBPAGES, type OrgTab } from './shared/organization-subpages';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppShell } from '../../layout/app-shell';
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
@@ -60,17 +61,11 @@ const hhmm = (iso: string) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-export type OrgTab = 'today' | 'calendar' | 'tasks' | 'notes' | 'projects';
+export type { OrgTab };
 // Organisation (31.10.2026): „Heute“ zuerst — der Tag als eine Linie aus Terminen, Aufgaben und freier Zeit.
 // Planner Phase 03 (09.12.2026): fünf Unterseiten – „Heute“ heißt „Übersicht“ (Schlüssel bleibt `today`, alte Links
 // ?tab= gelten weiter), neu „Projekte & Ziele“ (?tab=projects).
-const TABS: { key: OrgTab; label: string; icon: IconName }[] = [
-  { key: 'today', label: 'Übersicht', icon: 'clock' },
-  { key: 'calendar', label: 'Kalender', icon: 'calendar' },
-  { key: 'tasks', label: 'Aufgaben', icon: 'check-circle' },
-  { key: 'notes', label: 'Notizen', icon: 'file-text' },
-  { key: 'projects', label: 'Projekte & Ziele', icon: 'flag' },
-];
+const TABS = ORGANIZATION_SUBPAGES;
 const TAB_KEYS = TABS.map((t) => t.key);
 const HEAD_ACTIONS: Record<OrgTab, string> = {
   today: 'Termin hinzufügen',
@@ -481,6 +476,11 @@ export class Organisation {
       error: () => this.reminderChannel.set(null),
     });
     if (this.tab() === 'today') this.loadToday();
+    // Reiterwechsel über die Adresse, während Organisation offen ist (Untermenü der Seitenleiste, Zurück-Taste)
+    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed(this.destroy)).subscribe((q) => {
+      const next = q.get('tab') as OrgTab | null;
+      if (next && next !== this.tab() && TAB_KEYS.includes(next)) this.selectTab(next);
+    });
     // Wechsel auf ein anderes Objekt derselben Seite (z. B. Aufgabe → verknüpfter Termin)
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
       if (this.loaded) this.openFromQuery();

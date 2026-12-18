@@ -28,6 +28,9 @@ Lumiknot (globale Navigation: Start · Finanzen · Haushalt · Organisation · R
 Die Liste steht genau einmal im Code: `TRAVEL_SUBPAGES` in `features/travel/shared/travel-subnav.ts`. Seitenleiste
 (Desktop) und Reiterleiste (Tablet/Handy) lesen beide daraus; ein Unit-Test sichert die fünf Einträge und ihre
 Reihenfolge (`travel-subnav.spec.ts`).
+Seit 18.12.2026 erscheint die Liste in der schmalen Seitenleiste (Laptop, bis 1599 px) als Untermenü beim Darüberfahren,
+dazu steht die Reiterleiste unter dem Titel wie am Tablet; eingerückt unter „Reisen“ steht sie nur bei breiter Leiste
+(dann ohne Reiterleiste). In einer Reise gibt es keine Reiterleiste, der Pfad zeigt „Reisen › Meine Reisen“.
 
 **Nicht global:** Unterkünfte, Aktivitäten, Transport, Notizen und Reisebudget gehören zu einer einzelnen Reise und
 stehen dort als Reiter bzw. Abschnitt (Notizen: Übersicht der Reise). Es gibt keine Menüpunkte und keine Adressen wie

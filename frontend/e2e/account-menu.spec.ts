@@ -22,7 +22,7 @@ test('the profile button opens an account menu with name, email and the account 
   await signedIn(page);
   await page.goto('/');
   // erst wenn das Dashboard steht: unter / kommt zuerst die vorgerenderte Landingpage, die App lädt einmal neu
-  await expect(page.getByRole('heading', { level: 1, name: /Mira/ })).toBeVisible();
+  await expect(page.locator('main.dashboard h1')).toBeVisible(); // Titel ist der Tag, keine Begrüßung (Unslop 18.12.)
   const trigger = page.getByRole('button', { name: 'Kontomenü' });
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.click();

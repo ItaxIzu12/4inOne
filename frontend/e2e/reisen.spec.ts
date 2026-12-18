@@ -954,8 +954,8 @@ test('Übersicht: Aufgabe aus einer Vorlage mit Termin vor Reisebeginn erscheint
   await dialog.getByRole('button', { name: /Aufgaben? übernehmen/ }).click();
   await expect(dialog).toHaveCount(0);
 
-  // Innerhalb der App wechseln – Neuladen setzt die Demo zurück
-  await page.locator('a:visible', { hasText: 'Übersicht' }).first().click();
+  // Innerhalb der App wechseln – Neuladen setzt die Demo zurück (in einer Reise führt der Pfad zurück zur Übersicht)
+  await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Reisen', exact: true }).click();
   const attention = page.locator('app-travel-home .th-attention');
   await expect(attention).toContainText('Aufgabe überfällig');
   await attention.locator('.th-row', { hasText: 'Aufgabe überfällig' }).click();

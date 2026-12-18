@@ -5,7 +5,8 @@ import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
 import { afterNextRender, forwardRef, Injector, Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, of, skip } from 'rxjs';
+import { FINANCE_SUBPAGES } from './shared/finance-subpages';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppShell } from '../../layout/app-shell';
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
@@ -31,13 +32,7 @@ import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 // Bisherige Exporte bleiben über diese Datei erreichbar
 export type { FinanceTab, ListRow, TransactionKind } from './finance-context';
-const FINANCE_TABS: readonly { key: FinanceTab; label: string; short?: string; icon: IconName }[] = [
-  { key: 'overview', label: 'Übersicht', icon: 'home' },
-  { key: 'transactions', label: 'Transaktionen', icon: 'list' },
-  { key: 'contracts', label: 'Verträge & Abos', short: 'Verträge', icon: 'file-text' },
-  { key: 'budgets', label: 'Budgets', icon: 'bars' },
-  { key: 'goals', label: 'Sparziele', icon: 'piggy' },
-];
+const FINANCE_TABS = FINANCE_SUBPAGES;
 /** Ausgeblendete Monatsrückblicke („JJJJ-MM“) aus dem Browser — leer, wenn der Speicher nicht verfügbar ist. */
 function readHiddenReviews(): string[] {
   try {
@@ -504,6 +499,11 @@ export class PrivateFinance {
       this.selectTab(linkedTab as FinanceTab | LegacyTab);
     const linkedKind = this.route.snapshot.queryParamMap.get('art');
     if (linkedTab === 'transactions' && TRANSACTION_KINDS.some((k) => k.key === linkedKind)) this.selectKind(linkedKind as TransactionKind);
+    // Reiterwechsel über die Adresse, während Finanzen offen ist (Untermenü der Seitenleiste, Zurück-Taste)
+    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed(this.destroy)).subscribe((q) => {
+      const next = q.get('tab');
+      if (next !== this.tab() && FINANCE_TABS.some((t) => t.key === next)) this.selectTab(next as FinanceTab);
+    });
     this.load();
     // Ändert sich etwas im Dialog, gilt die Warnung nicht mehr.
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
