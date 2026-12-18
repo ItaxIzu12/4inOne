@@ -155,7 +155,7 @@ test('landing: honest story in order, one hero action, real links, no invented c
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.');
   const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
-  const order = ['Vier Apps wissen', 'Probier aus', 'Jeder Bereich hat', 'Privat ist', 'Häufige Fragen', 'Fang mit einem Bereich an'];
+  const order = ['Vier Apps wissen', 'Probier aus', 'Jeder Bereich hat', 'Privat, bis du', 'Häufige Fragen', 'Fang mit einem Bereich an'];
   expect(order.map((t) => headings.findIndex((h) => h.replace(/\s+/g, ' ').includes(t)))).toEqual([...order.keys()]);
   // Keine erfundenen Behauptungen: keine Stimmen, Sterne, Nutzerzahlen, Preise, KI
   await expect(page.locator('main')).not.toContainText(/KI|Testimonial|Bewertung|Tausende|kostenlos|gratis|Bank-level|automatisch gebucht/);
