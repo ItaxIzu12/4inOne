@@ -146,8 +146,15 @@
   white-space: nowrap;
 }
 button.pass__chip {
+  position: relative;
   min-height: 36px;
   cursor: pointer;
+}
+// Optisch 36 px, Klickfläche unsichtbar 44 px (Abstand zwischen den Chips 8 px; Responsive-Audit 18.12.2026).
+button.pass__chip::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 button.pass__chip:hover {
   background: var(--travel-hero-deep, var(--travel-fill-deeper));

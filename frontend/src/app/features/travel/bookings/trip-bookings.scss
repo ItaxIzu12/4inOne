@@ -198,13 +198,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 8px 12px;
   margin-top: 4px;
 }
 .bk__docs .link {
   min-height: 44px;
 }
 .bk__doc {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -217,6 +218,13 @@
   font: inherit;
   font-size: var(--fs-meta);
   cursor: pointer;
+}
+// Original direkt aus der Buchung öffnen (unterwegs): optisch 36 px, Klickfläche unsichtbar 44 px
+// (Responsive-Audit 18.12.2026, docs/travel/TRAVEL_MOBILE_UX.md § 3).
+.bk__doc::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0; // −5 ab der Innenkante des 1-px-Rahmens = 4 px über dem Rand → 44 px
 }
 .bk__doc:hover {
   background: var(--surface-pressed);

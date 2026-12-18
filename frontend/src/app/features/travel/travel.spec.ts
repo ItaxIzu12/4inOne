@@ -373,7 +373,7 @@ describe('Reisen V1 (Demo)', () => {
   it('Planung: participants are listed with roles and a privacy note; the owner invites people in a dialog', async () => {
     const { fixture, root } = await open('/?trip=1&tab=planung');
     expect(Array.from(root.querySelectorAll('app-trip-planning .people__name')).map(text)).toEqual(['Sophie (Du)', 'Max']);
-    expect(text(root.querySelector('app-trip-planning .privacy'))).toContain('nie deine Finanzen');
+    expect(text(root.querySelector('app-trip-planning .privacy'))).toContain('nicht deine Finanzen');
     button(root, 'Verwalten').click();
     const page = await settle(fixture);
     expect(text(page.querySelector('#participants-heading'))).toBe('Teilnehmer – Berlin Wochenende');

@@ -45,6 +45,11 @@
 }
 .demo-banner { color: var(--text-secondary); background: var(--surface-sunken); box-shadow: none; }
 .sidebar { background: var(--surface-card); border-color: var(--border-subtle); }
+// Niedrige Fenster (Handy quer ab 761 px Breite, Browser-Zoom, Laptop mit Untermenü): die festgeheftete Leiste ist
+// dann kürzer als ihr Inhalt. Ohne eigenes Scrollen waren „Reisen“ und „Personen & Gruppen“ bei 844 × 390 nicht
+// erreichbar (Responsive-Audit 18.12.2026, docs/travel/TRAVEL_RESPONSIVE_AUDIT.md § 3). Tooltips sind `title`, nichts
+// ragt heraus, das abgeschnitten würde.
+.sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 
 // ---------------------------------------------------------------------------

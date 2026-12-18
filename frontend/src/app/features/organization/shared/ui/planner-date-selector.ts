@@ -77,7 +77,7 @@ export function mondayOf(iso: string): string {
       transition: background-color var(--motion-fast) var(--ease-standard);
     }
     .pds__day:hover { background: var(--surface-hover); }
-    .pds__wd { font-size: var(--fs-caption); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .pds__wd { font-size: var(--fs-caption); color: var(--text-secondary); }
     .pds__num { font-size: var(--fs-card-heading); font-weight: var(--fw-semibold); line-height: 1.2; }
     .pds__mark { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
     .pds__mark.is-on { background: var(--text-secondary); }

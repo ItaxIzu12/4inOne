@@ -116,8 +116,8 @@
 }
 .batch__note,
 .op__note {
+  color: var(--text-secondary);
   font-size: var(--fs-meta);
-  font-style: italic;
 }
 .op.is-reversed .op__title {
   color: var(--text-secondary);

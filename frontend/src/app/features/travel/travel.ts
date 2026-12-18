@@ -181,6 +181,7 @@ export class Reisen {
   readonly trips = this.store.trips;
   readonly loading = this.store.loading;
   readonly error = this.store.error;
+  readonly noConnection = this.store.noConnection;
   readonly selectedTrip = this.store.selectedTrip;
   readonly missingTrip = this.store.missingTrip;
   /** Schreiben darf, wer die Reise angelegt hat oder als Besitzer/Bearbeiter mitreist. */

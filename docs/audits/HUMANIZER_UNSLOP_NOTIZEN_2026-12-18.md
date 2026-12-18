@@ -125,3 +125,7 @@ Nach jedem Schritt: betroffene Unit-, Playwright- und axe-Tests, Browser hell/du
 **18.12.2026 – Texte 1a–1e umgesetzt**, außer den drei Fundstellen in `travel/travel.ts:450, 452` und
 `travel/travel.html:312`: Diese Dateien hatte eine andere Sitzung gerade offen; sie folgen, sobald deren Arbeit
 committet ist. Die Gestaltungspunkte (Abschnitt 2 und 3, Schritte 2–5) sind offen.
+
+**18.12.2026 – Schritt 2 umgesetzt:** 15 Großbuchstaben-Labels, 3× Kursiv. Hover-Vergrößerung war keine (Seitenpunkt in
+`area-deck`), Notizen-Puls nur beim Speichern – beide unverändert. Offen: `trip-bookings.scss` (Reisen-Sitzung),
+Schritte 3–5.

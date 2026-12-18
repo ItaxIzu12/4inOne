@@ -53,6 +53,11 @@
     } @else if (error()) {
       <div class="state">
         <p [appErrorNotice]="error()">{{ error() }}</p>
+        @if (noConnection()) {
+          <!-- Unterwegs ohne Netz: was offline genommen wurde, liegt auf dem Gerät (keine Garantie für den Rest) -->
+          <p>Reisen, Dokumente und Bordkarten, die du offline genommen hast, sind auf diesem Gerät gespeichert.</p>
+          <a class="secondary" routerLink="/offline">Offline-Kopien öffnen</a>
+        }
         <button class="secondary" (click)="load()">Erneut versuchen</button>
       </div>
     } @else if (missingTrip()) {

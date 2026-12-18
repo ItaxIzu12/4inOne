@@ -50,6 +50,16 @@ describe('TripStore', () => {
     expect(store.loading()).toBe(false);
   });
 
+  it('ohne Netz (Status 0) sagt die Meldung das und merkt sich den Offline-Fall; nach Erfolg ist er weg', () => {
+    vi.spyOn(api, 'trips').mockReturnValueOnce(throwError(() => ({ status: 0 })));
+    store.load();
+    expect(store.error()).toBe('Keine Verbindung. Deine Reisen lassen sich gerade nicht laden.');
+    expect(store.noConnection()).toBe(true);
+    store.load();
+    expect(store.noConnection()).toBe(false);
+    expect(store.error()).toBe('');
+  });
+
   it('die geöffnete Reise lädt ihre Listen genau einmal; leises Neuladen der Liste lädt sie nicht erneut', () => {
     const packing = vi.spyOn(api, 'packingItems');
     store.load();

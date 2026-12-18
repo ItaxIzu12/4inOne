@@ -252,6 +252,13 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 
 ### Referenz und Migrationsstand
 
+- **Labels ohne Großbuchstaben, keine Kursive (18.12.2026, Unslop Schritt 2):** 15 kleine Abschnitts-Labels
+  (Planer-Navigation, Aufgaben-Gruppen, Einstellungen, Personen, Reisen-Übersicht/Planung/Budget/Ablauf/Flüge/
+  Entdecken, Zeitauswahl, Globale Suche, Wochentage im Datumsstreifen) in Satzschreibung ohne Sperrung; drei Kursiv-
+  Stellen entfernt (Verlauf „übersprungen“, Vorrats-Notizen jetzt `--text-secondary`, offene Flugzeit). **Bewusst
+  behalten:** Großbuchstaben auf der Bordkarte (wie auf dem echten Ticket); `trip-bookings.scss` folgt, sobald die
+  laufende Reisen-Arbeit committet ist. Geprüft und unverändert: der Punkt in `area-deck` (Seitenanzeige, kein Hover,
+  Bauteil derzeit ungenutzt) und der Notizen-Puls (nur während des Speicherns, `docs/MOTION_GUIDELINES.md`).
 - **Texte nach Humanizer (18.12.2026, `docs/audits/HUMANIZER_UNSLOP_NOTIZEN_2026-12-18.md` › 1a–1e):** Gedankenstriche
   als Allzweck-Verbinder an den sichtbarsten Stellen aufgelöst (Organisation-Untertitel „Termine, Aufgaben und Notizen,
   privat für dich“, Onboarding, Login, Haushalt-Start, Einkauf, Reisen-Planung und -Entdecken, Ortssuche);

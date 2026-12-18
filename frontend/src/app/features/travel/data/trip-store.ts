@@ -32,6 +32,8 @@ export class TripStore {
   readonly trips = signal<Trip[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
+  /** Laden scheiterte ohne Netz (Status 0 bzw. Gerät offline): Hinweis auf die Offline-Kopien (/offline). */
+  readonly noConnection = signal(false);
 
   // ---------- Geöffnete Reise ----------
   /** Aus ?trip= — null zeigt die Liste bzw. die Übersicht. */
@@ -70,6 +72,7 @@ export class TripStore {
   load(loaded?: (trips: Trip[]) => void): void {
     this.loading.set(true);
     this.error.set('');
+    this.noConnection.set(false);
     this.api
       .trips()
       .pipe(takeUntilDestroyed(this.destroy))
@@ -79,9 +82,15 @@ export class TripStore {
           this.loading.set(false);
           loaded?.(trips);
         },
-        error: () => {
+        error: (e: { status?: number } | null) => {
           this.loading.set(false);
-          this.error.set('Deine Reisen konnten nicht geladen werden. Bitte versuche es erneut.');
+          const offline = e?.status === 0 || (typeof navigator !== 'undefined' && navigator.onLine === false);
+          this.noConnection.set(offline);
+          this.error.set(
+            offline
+              ? 'Keine Verbindung. Deine Reisen lassen sich gerade nicht laden.'
+              : 'Deine Reisen konnten nicht geladen werden. Bitte versuche es erneut.',
+          );
         },
       });
   }
