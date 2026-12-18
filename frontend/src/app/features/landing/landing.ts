@@ -112,7 +112,7 @@ export class Landing {
         { title: 'Sparziele mit Fortschritt', text: 'Für die neue Waschmaschine oder den nächsten Urlaub.' },
         { title: 'Kontoauszug importieren', text: 'Als Datei, mit Vorschau vor dem Speichern. Ohne Bankverbindung.' },
       ],
-      shot: { name: 'finanzen', desk: [320, 100, 820], phone: [350, 340, 620, 290], alt: 'Finanzen in der Demo: noch verfügbar im Oktober 662,30 €, etwa 66 € pro Tag, darunter Einnahmen, Ausgaben, Gespartes und die Ausgabenkurve.' },
+      shot: { name: 'finanzen', desk: [320, 100, 1090], phone: [350, 340, 620, 290], alt: 'Finanzen in der Demo: im Budget übrig 662,30 €, etwa 66 € pro Tag, darunter Einnahmen, Ausgaben und Gespartes, daneben anstehende Zahlungen und die letzten Transaktionen.' },
     },
     {
       ...areaIdentity('household'),
@@ -124,7 +124,7 @@ export class Landing {
         { title: 'Gemeinsame Einkaufsliste', text: 'Alle im Haushalt sehen dieselbe Liste.' },
         { title: 'Geräte und Verträge', text: 'Garantien, Wartungen und Kündigungsfristen rechtzeitig im Blick.' },
       ],
-      shot: { name: 'haushalt', desk: [320, 100, 800], phone: [336, 250, 580, 180], alt: 'Haushalt in der Demo: 3 Aufgaben heute mit etwa 45 Minuten, darunter die Räume nach Dringlichkeit und die heute fälligen Aufgaben.' },
+      shot: { name: 'haushalt', desk: [320, 100, 1090], phone: [340, 256, 600, 216], alt: 'Haushalt in der Demo: 3 Aufgaben offen, etwa 45 Minuten, 2 von 5 erledigt, darunter die Aufgaben für heute wie Pflanzen gießen und Bad putzen.' },
     },
     {
       ...areaIdentity('organization'),
@@ -148,7 +148,7 @@ export class Landing {
         { title: 'Packliste', text: 'Zum Abhaken, mit Stand: 12 von 24 gepackt.' },
         { title: 'Budget und Mitreisende', text: 'Teile genau diese Reise mit den Menschen, die mitfahren.' },
       ],
-      shot: { name: 'reisen', desk: [320, 100, 1090], phone: [330, 232, 700, 240], alt: 'Reisen in der Demo: die Wochenendreise von Düsseldorf nach Berlin als Bordkarte, in 12 Tagen, mit 4 offenen Aufgaben und 12 von 24 gepackten Sachen, danach Davos und Gardasee.' },
+      shot: { name: 'reisen', desk: [320, 100, 1090], phone: [340, 305, 880, 232], alt: 'Reisen in der Demo: die Wochenendreise von Düsseldorf nach Berlin als Bordkarte, in 12 Tagen, mit 4 offenen Aufgaben und 12 von 24 gepackten Sachen, daneben die Reisen in die Schweiz und nach Italien.' },
     },
   ];
 

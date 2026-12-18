@@ -258,6 +258,9 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   „Mit deinem Lumiknot-Konto“, „Alles bereit, …“ → „Dein Konto ist eingerichtet“, „gute Reise!“, „Danke!“, „alles im
   Griff“, fünfmal „auf einen Blick“; Rubriken „Fortschritt“, „Passt in deine freie Zeit“, „Vorschlag“; Landing-H1
   „Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.“; Beispielnamen Max und Lena statt Alex und Ben.
+  Landing-Screenshots (`public/images/landing`, 1440 × 900 in 1×/2×, Handy 390 × 844 in 2×, hell, Demo-Uhr 22.10.2026
+  08:30) neu aufgenommen; Ausschnitte für Finanzen und Haushalt am Rechner auf volle Inhaltsbreite (1090), am Handy
+  für Haushalt und Reisen neu gesetzt, Bildbeschreibungen an den heutigen Inhalt angepasst.
 - **Brand Governance (28.11.2026, `docs/BRAND_GOVERNANCE.md`):** jedes Marken- und Designthema hat genau ein
   verbindliches Dokument; Freigabestufen A–D, Anti-Generic-Regeln, Architekturgrenzen. Bild- und Iconsprache neu in
   `docs/BRAND_GUIDELINES.md`; veraltete Abschnitte hier (alte Bereichsfarben, Material-Symbols-Regel, 15–20 % 3D)

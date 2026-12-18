@@ -112,5 +112,5 @@ Alles verfeinert Bestehendes (`docs/BRAND_GOVERNANCE.md` Stufe A/B); keine Ident
 
 **18.12.2026 – Text (Empfehlung 1) umgesetzt:** alle Fundstellen der Tabelle „Text“ außer den Gedankenstrichen und
 den Punkten in übrigen Kurzzeilen (bewusst nicht pauschal). Zusätzlich blendet die Kopfzeile auf der Startseite ihr
-Datum aus, weil der Tag jetzt der Seitentitel ist. **Offen:** Landing-Screenshots (`public/images/landing`) zeigen noch
-„Guten Morgen, Sophie!“ und müssen neu aufgenommen werden; Empfehlungen 2–7.
+Datum aus, weil der Tag jetzt der Seitentitel ist. Landing-Screenshots am selben Tag neu aufgenommen (Ausschnitte und
+Bildbeschreibungen angepasst). **Offen:** Empfehlungen 2–7.
