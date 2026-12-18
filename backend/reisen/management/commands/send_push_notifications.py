@@ -11,6 +11,7 @@ from django.core.management.base import BaseCommand
 from haushalt.public import send_due_household_reminders as send_household_due
 from organisation.public import send_due_calendar_reminders as send_calendar_due
 from reisen.push_reminders import send_due
+from reisen.reminders import deliver_inapp
 
 
 class Command(BaseCommand):
@@ -20,9 +21,14 @@ class Command(BaseCommand):
         parser.add_argument('--dry-run', action='store_true', help='Nur zählen, nichts senden und nichts vermerken.')
 
     def handle(self, *args, **options):
+        inapp = deliver_inapp(dry_run=options['dry_run'])  # Travel R1: Glocke, auch ohne Push
         stats = send_due(dry_run=options['dry_run'])
         calendar = send_calendar_due(dry_run=options['dry_run'])
         household = send_household_due(dry_run=options['dry_run'])
+        self.stdout.write(
+            f"Glocke (Reisen): {inapp['due']} fällig, {inapp['created']} zugestellt, {inapp['skipped']} schon zugestellt"
+            + (' (Probelauf)' if options['dry_run'] else '')
+        )
         self.stdout.write(
             f"Haushalt: {household['due']} fällig, {household['sent']} gesendet, {household['skipped']} schon verschickt, "
             f"{household['failed']} fehlgeschlagen" + (' (Probelauf)' if options['dry_run'] else '')

@@ -20,6 +20,7 @@ EXPECTED = {
     registry.PLANNED_EXPENSES: ['connections.apps', 'connections.apps'],
     registry.CONTRACT_SOURCES: ['haushalt.core_hooks'],
     registry.TRIP_SOURCES: ['reisen.core_hooks'],
+    registry.REMINDER_NOTICES: ['reisen.reminders'],  # Travel R1
 }
 
 

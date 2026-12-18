@@ -1,16 +1,19 @@
 import { Component, ElementRef, HostListener, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { acceptedMessage, ContactInviteInfo, Invitation, InvitationsService } from '../../core/invitations/invitations.service';
-import { AppIcon } from '../../shared/ui/icons/app-icon';
+import { acceptedMessage, ContactInviteInfo, Invitation, InvitationsService, ReminderInfo } from '../../core/invitations/invitations.service';
+import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
 import { devLinkPath } from '../../shared/utils/dev-link';
 import { timeAgo } from '../../shared/utils/time-ago';
 
 /**
- * Glocke in der Kopfzeile: offene Einladungen mit Annehmen/Ablehnen. Liest dieselbe Quelle wie Startseite und
+ * Glocke in der Kopfzeile: offene Einladungen mit Annehmen/Ablehnen, fällige Reise-Erinnerungen (Travel R1) und
+ * Annahme-Meldungen. Liest dieselbe Quelle wie Startseite und
  * Personen & Gruppen (InvitationsService). Lädt beim Erscheinen der Kopfzeile und beim Öffnen — kein Polling.
  * Am Rechner ein Popover unter der Glocke, am Handy eine Fläche über die volle Breite unter der Kopfzeile.
  */
+const REMINDER_ICONS = ['ticket', 'travel', 'train', 'luggage'] as const satisfies readonly IconName[];
+
 @Component({
   selector: 'app-notification-bell',
   standalone: true,
@@ -36,6 +39,7 @@ export class NotificationBell {
 
   protected readonly items = computed(() => (this.demo() ? [] : this.store.pending()));
   protected readonly accepted = computed(() => (this.demo() ? [] : this.store.accepted()));
+  protected readonly reminders = computed(() => (this.demo() ? [] : this.store.reminders()));
   protected readonly unread = computed(() => (this.demo() ? 0 : this.store.unread()));
   protected readonly label = computed(() => {
     const count = this.unread();
@@ -85,6 +89,11 @@ export class NotificationBell {
   }
 
   protected readonly acceptedText = acceptedMessage;
+
+  /** Symbol vom Backend nur aus der bekannten Auswahl übernehmen, sonst die Glocke. */
+  protected reminderIcon(reminder: ReminderInfo): IconName {
+    return (REMINDER_ICONS as readonly string[]).includes(reminder.icon) ? (reminder.icon as IconName) : 'bell';
+  }
 
   protected answerContact(invite: ContactInviteInfo, accept: boolean): void {
     this.store.answerContact(invite, accept).subscribe();

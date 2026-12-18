@@ -919,6 +919,12 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   `--text-secondary` statt Pille, Überfällig weiter als dezente Marke mit Text, „Hoch“ als kleine Marke; Zeilen
   60 px. Bewusst ohne Kennzahlenzeile und ohne Zuhause-Kachel (kein Mehrwert gegenüber den sichtbaren Karten).
 
+- **Glocke: Reise-Erinnerungen (Travel R1, 18.12.2026):** `layout/notification-bell` zeigt Einträge der Art
+  `REMINDER` (`InvitationsService.reminders()`) im Abschnitt „Erinnerungen“: `.bell-item--reminder` mit
+  `.bell-item__icon[data-scope='TRIP']` (bestehende Reise-Tönung), Symbol aus fester Auswahl (`ticket`, `travel`,
+  `train`, `luggage`, sonst `bell`), Text „**Titel** Text“, Meta mit `<time datetime>` und Fälligkeit in Ortszeit,
+  „verspätet zugestellt“ als Text (keine Marke), Link `.bell-next` „Zur Reise“ (44 px). Kein neues CSS, keine neuen
+  Tokens; Fußzeile „Alle Einladungen …“ nur bei Einladungen/Annahmen. Demo: leer wie bisher (kein Konto).
 - **Rückmeldung an Einladende (11.10.2026):** Annahmen erscheinen in der Glocke unter „Neu“ (Symbol
   `check-circle` auf `--success-soft`, z. B. „Lena hat deine Einladung angenommen. Ihr seid jetzt verbunden.“,
   „Ben ist jetzt bei „Berlin“ dabei.“) mit nächstem Schritt als Textlink („Etwas teilen“, „Zum Haushalt“, „Zur

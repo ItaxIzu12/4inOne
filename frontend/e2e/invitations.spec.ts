@@ -275,3 +275,40 @@ test('Einladende Person: Annahme als Erfolg mit nächstem Schritt, Ablehnung nur
   await expect(invites).toContainText('Nicht angenommen');
   await expect(invites).toContainText('An Mia · Reise · Nicht angenommen');
 });
+
+test('Reise-Erinnerungen (Travel R1): eigener Abschnitt mit Fälligkeit in Ortszeit, Link zur Reise, verspätet markiert', async ({ page }) => {
+  const reminder = (id: number, topic: string, title: string, text: string, label: string, icon: string, late = false) => ({
+    id, kind: 'REMINDER', created_at: minutesAgo(id),
+    reminder: { topic, title, text, due_at: minutesAgo(id), due_label: label, icon, link: '/reisen/meine-reisen',
+      query: { trip: 9, tab: 'buchungen' }, late },
+  });
+  const state: State = {
+    received: [], sent: [], unread: true, calls: [],
+    accepted: [
+      reminder(2, 'CHECKIN', 'Online-Check-in ist offen', 'Flug VRN → MUC · LH 1234 am 17.07. um 18:05 Uhr Ortszeit VRN.', 'fällig 16.07., 18:05 Ortszeit VRN', 'ticket'),
+      reminder(200, 'DEPARTURE', 'Zug in 3 Stunden', 'Zug Köln → Berlin um 09:12 Uhr Ortszeit Köln.', 'fällig 17.07., 06:12 Ortszeit Köln', 'train', true),
+    ],
+  };
+  await mockApi(page, state);
+  await page.goto('/');
+  // Startseite zeigt Erinnerungen nicht als Annahme-Meldung
+  await expect(page.getByText('Online-Check-in ist offen')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Benachrichtigungen, 2 ungelesen' }).click();
+  const panel = page.getByRole('dialog', { name: 'Benachrichtigungen' });
+  await expect(panel.getByText('Erinnerungen', { exact: true })).toBeVisible();
+  await expect(panel).toContainText('Online-Check-in ist offen Flug VRN → MUC · LH 1234 am 17.07. um 18:05 Uhr Ortszeit VRN.');
+  await expect(panel).toContainText('Reise · fällig 16.07., 18:05 Ortszeit VRN');
+  await expect(panel).toContainText('fällig 17.07., 06:12 Ortszeit Köln · verspätet zugestellt');
+  await expect(panel).not.toContainText('Keine neuen Benachrichtigungen.');
+  await expect(panel.getByRole('link', { name: 'Alle Einladungen in Personen & Gruppen' })).toHaveCount(0);
+  const links = panel.getByRole('link', { name: 'Zur Reise' });
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute('href', '/reisen/meine-reisen?trip=9&tab=buchungen');
+  await expect.poll(() => state.calls).toContain('read');
+  expect((await new AxeBuilder({ page }).include('.bell-panel').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+
+  await links.first().click();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/reisen\/meine-reisen\?trip=9&tab=buchungen/);
+});

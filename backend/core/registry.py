@@ -103,6 +103,16 @@ MEMBER_REMOVED = 'member_removed'
 PLANNED_EXPENSES = 'planned_expenses'
 CONTRACT_SOURCES = 'contract_sources'
 TRIP_SOURCES = 'trip_sources'
+REMINDER_NOTICES = 'reminder_notices'
+
+
+class ReminderNotices(Protocol):
+    """Glocke (Travel R1): zugestellte Erinnerungen des Bereichs als Einträge zeigen. `rows` = eigene
+    Notification-Zeilen der Art REMINDER mit `area` des Bereichs. Rückgabe {Zeilen-ID: dict} nur für Zeilen, die noch
+    passen (Quelle da, sichtbar, nicht storniert, Zeitpunkt unverändert); dict: topic, title, text, due_at, due_label,
+    icon, link, query."""
+
+    def __call__(self, user: Any, rows: Any) -> dict[int, dict]: ...
 
 
 class TripSources(Protocol):
@@ -132,6 +142,7 @@ SIGNATURES: dict[str, type[Protocol]] = {
     PLANNED_EXPENSES: PlannedExpenses,
     CONTRACT_SOURCES: ContractSources,
     TRIP_SOURCES: TripSources,
+    REMINDER_NOTICES: ReminderNotices,
 }
 HOOKS = tuple(SIGNATURES)
 

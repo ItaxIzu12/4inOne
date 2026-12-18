@@ -183,6 +183,10 @@ class Notification(models.Model):
         # an die einladende Person, wenn angenommen wurde (Ablehnungen werden bewusst nicht gemeldet)
         CONTACT_ACCEPTED = 'CONTACT_ACCEPTED', 'Kontaktanfrage angenommen'
         INVITATION_ACCEPTED = 'INVITATION_ACCEPTED', 'Einladung angenommen'
+        # Travel R1 (18.12.2026, docs/travel/TRAVEL_REMINDER_SYSTEM.md): fällige Erinnerung aus einem Bereich. Kein Text,
+        # nur Verweis und Fälligkeit; den Text baut der Bereich beim Anzeigen aus der Quelle (Anmeldepunkt
+        # `reminder_notices` in core/registry.py) und blendet die Zeile aus, wenn die Quelle nicht mehr passt.
+        REMINDER = 'REMINDER', 'Erinnerung'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
     kind = models.CharField(max_length=32, choices=Kind.choices)
@@ -191,6 +195,14 @@ class Notification(models.Model):
     contact_invite = models.ForeignKey(
         'ContactInvite', on_delete=models.CASCADE, null=True, blank=True, related_name='notifications'
     )
+    # Nur für REMINDER: Schlüssel „<art>:<quelle>:<unix-zeit>“ (je Person höchstens einmal), Bereich, Art, Fälligkeit
+    # und IDs von Reise bzw. Quelle – keine Inhalte.
+    key = models.CharField(max_length=120, blank=True, default='')
+    area = models.CharField(max_length=20, blank=True, default='')
+    topic = models.CharField(max_length=20, blank=True, default='')
+    due_at = models.DateTimeField(null=True, blank=True)
+    ref_id = models.PositiveBigIntegerField(null=True, blank=True)
+    source_id = models.PositiveBigIntegerField(null=True, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -198,6 +210,9 @@ class Notification(models.Model):
         ordering = ['-created_at', '-id']
         indexes = [models.Index(fields=['user', 'read_at'], name='core_notif_user_read_idx')]
         constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'key'], condition=~models.Q(key=''), name='one_notification_per_reminder_key',
+            ),
             models.UniqueConstraint(
                 fields=['user', 'contact_invite'], condition=models.Q(contact_invite__isnull=False),
                 name='one_notification_per_contact_invite',

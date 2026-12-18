@@ -44,6 +44,10 @@ class Reminder:
     url: str
     trip_id: int
     only_user: int | None = None  # „Nur ich“-Buchung: nur diese Person
+    # Travel R1: Fälligkeit und Quelle (Buchung bzw. Reise) für die Glocke (reisen/reminders.py)
+    due_at: datetime | None = None
+    source_id: int | None = None
+    valid_until: datetime | None = None  # bis wann die Glocke sie nach einem Ausfall noch nachholt
 
 
 def _zone(name: str) -> ZoneInfo:
@@ -73,23 +77,25 @@ def _private_to(b: TripBooking) -> int | None:
     return b.created_by_id if b.visibility == TripBooking.Visibility.PRIVATE else None
 
 
-def due_reminders(now: datetime) -> list[Reminder]:
-    since = now - WINDOW
+def due_reminders(now: datetime, window: timedelta = WINDOW) -> list[Reminder]:
+    """Alles, was in (now - window, now] fällig wurde. Push nimmt 30 Minuten, die Glocke einen Tag und filtert dann
+    nach `valid_until` (reisen/reminders.py, TRAVEL_NOTIFICATION_RULES.md § 1 Regel 9)."""
+    since = now - window
     out: list[Reminder] = []
 
     for b in _bookings().filter(kind=TripBooking.Kind.FLIGHT, checked_in_at__isnull=True, checkin_opens_at__gt=since, checkin_opens_at__lte=now):
-        label = ' '.join(x for x in (b.flight_number, route(b)) if x)
+        # R-E5: keine Flugnummer auf dem Sperrbildschirm, nur die Strecke
         out.append(Reminder('CHECKIN', f'checkin:{b.pk}:{int(b.checkin_opens_at.timestamp())}', 'Online-Check-in ist offen',
-                            f'Flug {label} am {b.starts_at.astimezone(_zone(b.start_tz)).strftime("%d.%m.")} um {_clock(b.starts_at, b.start_tz)}.',
-                            _trip_url(b.trip_id, 'buchungen'), b.trip_id, _private_to(b)))
+                            f'Flug {route(b)} am {b.starts_at.astimezone(_zone(b.start_tz)).strftime("%d.%m.")} um {_clock(b.starts_at, b.start_tz)}.',
+                            _trip_url(b.trip_id, 'buchungen'), b.trip_id, _private_to(b), b.checkin_opens_at, b.pk,
+                            b.checkin_closes_at or b.starts_at))
 
     for b in _bookings().filter(kind__in=[TripBooking.Kind.FLIGHT, TripBooking.Kind.TRAIN], start_time__isnull=False,
                                 starts_at__gt=since + DEPARTURE_LEAD, starts_at__lte=now + DEPARTURE_LEAD):
         what = 'Abflug' if b.kind == TripBooking.Kind.FLIGHT else 'Abfahrt'
-        label = ' '.join(x for x in (b.flight_number, route(b)) if x)
         out.append(Reminder('DEPARTURE', f'departure:{b.pk}:{int(b.starts_at.timestamp())}', f'{what} in 3 Stunden',
-                            f'{label} um {_clock(b.starts_at, b.start_tz)} Uhr Ortszeit.', _trip_url(b.trip_id, 'buchungen'),
-                            b.trip_id, _private_to(b)))
+                            f'{route(b)} um {_clock(b.starts_at, b.start_tz)} Uhr Ortszeit.', _trip_url(b.trip_id, 'buchungen'),
+                            b.trip_id, _private_to(b), b.starts_at - DEPARTURE_LEAD, b.pk, b.starts_at))
 
     home = _zone('')
     local_now, local_since = now.astimezone(home), since.astimezone(home)
@@ -99,7 +105,8 @@ def due_reminders(now: datetime) -> list[Reminder]:
         due = datetime.combine(trip.start_date - timedelta(days=1), TRIP_START_HOUR, tzinfo=home)
         if since < due <= now:
             out.append(Reminder('TRIP_START', f'tripstart:{trip.pk}:{trip.start_date.isoformat()}', 'Morgen geht’s los',
-                                f'{trip.title} – ein Blick in Packliste und Ablauf lohnt sich.', _trip_url(trip.pk), trip.pk))
+                                f'{trip.title} – ein Blick in Packliste und Ablauf lohnt sich.', _trip_url(trip.pk), trip.pk,
+                                None, due, trip.pk, datetime.combine(trip.start_date, time(0), tzinfo=home)))
     return out
 
 

@@ -133,5 +133,8 @@ def register() -> None:
     registry.register(registry.GUIDE_STEPS, guide_steps, order=40)
     registry.register(registry.CLEANUP_RULES, cleanup_rules, order=20)
     registry.register(registry.TRIP_SOURCES, trip_sources, order=20)
+    from reisen.reminders import notices
+
+    registry.register(registry.REMINDER_NOTICES, notices, order=20)  # Travel R1: Erinnerungen in der Glocke
     post_delete.connect(revoke_open_invitations(Invitation.Scope.TRIP), sender=Trip, weak=False,
                         dispatch_uid='invitations-trip-deleted')
