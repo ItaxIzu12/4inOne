@@ -424,13 +424,15 @@ test('Kalender: ein mehrtägiger Termin ist ein Balken – ein Klick auf einen m
   await page.goto('/demo/organisation?tab=calendar');
   await page.getByRole('button', { name: 'Monat', exact: true }).click();
   const spans = page.locator('.month .cell:not(.is-outside) .ev--span');
-  // Die Demo-Reise liegt relativ zu heute (ca. 12 Tage voraus) — gegen Monatsende im nächsten Monat
+  const mids = page.locator('.month .cell:not(.is-outside) .ev--mid');
+  // Die Demo-Reise (Berlin, drei Tage) liegt relativ zu heute (ca. 12 Tage voraus) und kann über den Monatswechsel
+  // laufen (z. B. 30.12.–1.1.): der Monat mit dem mittleren Tag zählt, sonst der nächste
   await page.locator('.month').waitFor();
-  if ((await spans.count()) < 3) await page.getByRole('button', { name: 'Nächster Monat' }).click();
-  await expect(spans.first()).toBeVisible();
-  // die Demo-Reise (Berlin) läuft über drei Tage
+  if ((await mids.count()) === 0) await page.getByRole('button', { name: 'Nächster Monat' }).click();
+  await expect(mids.first()).toBeVisible();
+  // Balken über mindestens Anfang/Mitte – den Rest kann der Monatswechsel abschneiden
   const days = await spans.evaluateAll((els) => els.map((e) => e.closest('.cell')!.querySelector('.cell__num')!.textContent!.trim()));
-  expect(days.length).toBeGreaterThanOrEqual(3);
+  expect(days.length).toBeGreaterThanOrEqual(2);
   const middle = page.locator('.month .cell:not(.is-outside)').filter({ has: page.locator('.ev--mid') }).first();
   const number = (await middle.locator('.cell__num').textContent())!.trim();
   await middle.scrollIntoViewIfNeeded();
