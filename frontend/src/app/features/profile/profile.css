@@ -3,7 +3,7 @@
   gap: 20px;
   padding: 22px;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface-card);
 }
 .profile-field {
@@ -72,7 +72,7 @@
   gap: 10px;
   padding: 22px;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface-card);
 }
 .data-export h2 {
@@ -126,7 +126,7 @@
   gap: 10px;
   padding: 22px;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface-card);
 }
 .danger-zone h2 {

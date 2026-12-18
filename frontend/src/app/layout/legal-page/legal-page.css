@@ -54,7 +54,7 @@
   min-width: 0;
   padding: clamp(28px, 5vw, 64px);
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: 16px;
   background: var(--card);
 }
 .legal-page h1 {
@@ -76,7 +76,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 16px 20px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--organisation-tint);
 }
 .legal-warning svg {
@@ -208,7 +208,7 @@
 @media (max-width: 480px) {
   .legal-page {
     padding: 24px 20px 28px;
-    border-radius: 22px;
+    border-radius: 16px;
   }
   .legal-page h1 {
     font-size: 2.1rem;

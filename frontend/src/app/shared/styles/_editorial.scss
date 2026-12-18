@@ -17,7 +17,7 @@
   // Schriften global (styles.css): Manrope für Überschriften, Inter für Text
   --display: var(--font-display, 'Manrope', sans-serif);
   --sans: var(--font-body, 'Inter', sans-serif);
-  --radius: 20px;
+  --radius: 16px;
   --shadow: 0 1px 2px rgb(16 24 32 / 0.05), 0 12px 32px -8px rgb(16 24 32 / 0.14);
   --shadow-lift: 0 2px 4px rgb(16 24 32 / 0.06), 0 24px 48px -12px rgb(16 24 32 / 0.22);
   --gutter: clamp(20px, 4vw, 48px);

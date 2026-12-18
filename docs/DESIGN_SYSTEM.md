@@ -252,6 +252,12 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 
 ### Referenz und Migrationsstand
 
+- **Radien nur noch 8 · 12 · 16 (18.12.2026, Unslop Schritt 4):** 46 Stellen über 16 px auf 16 gesetzt (Karten,
+  Kopfkarten, Seitenleiste, Bottom-Sheets, Einstellungen, Profil, Admin, Rechtsseiten, Landing-Karten, Finanzen
+  `--card-radius`/`--fin-panel-radius`, Editorial `--radius`). Die Kopfkarten behalten ihre engere 8-px-Ecke oben rechts
+  (jetzt 16/8 statt 18–28/8). Verschachtelt: Landing-Rahmen 16 außen, Bild innen 8. **Bewusst behalten:** Handyrahmen
+  auf der Landing (36/30/44, Geräteecken), Bordkarte (Ticket), `area-deck` (ungenutzt). Ältere Einträge unten mit
+  Radius 18–28 gelten damit nicht mehr.
 - **Flächen ohne Verlauf, Glas und Weichzeichner (18.12.2026, Unslop Schritt 3):** Finanzen dunkel: Budgetkarte
   `--fin-panel-bg: var(--finance-soft)` statt 135°-Verlauf, `--fin-panel-shadow` und `--card-shadow` `none` (Tiefe nur
   über Flächenstufe und Haarlinie). Einladungsseite auf `--surface-app` statt Blau→Grün-Verlauf. Kopfzeile deckend

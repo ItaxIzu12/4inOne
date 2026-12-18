@@ -2,7 +2,7 @@
 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
   --card-bg: var(--surface-card);
   --card-border: var(--border-subtle);
-  --card-radius: 20px;
+  --card-radius: 16px;
   --dialog-radius: var(--card-radius);
   --dialog-bg: var(--surface-elevated);
   --field-bg: var(--surface-card);
@@ -13,7 +13,7 @@
   --button-secondary-bg-hover: var(--surface-hover);
   --button-secondary-fg: var(--text-primary);
   --button-secondary-border: var(--border-control);
-  --fin-panel-radius: 24px;
+  --fin-panel-radius: 16px;
   --fin-panel-bg: var(--finance-soft);
   --fin-panel-shadow: var(--card-shadow);
   --fin-stat-bg: var(--surface-card);

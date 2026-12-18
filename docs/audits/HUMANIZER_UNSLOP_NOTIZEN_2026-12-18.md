@@ -133,3 +133,6 @@ Schritte 3–5.
 **18.12.2026 – Schritt 3 umgesetzt:** Finanzen dunkel ohne Verlauf/Glas-Kante/Schatten, Einladung ohne Verlauf,
 Kopfzeile und Dialog ohne `backdrop-filter`. Offen: Punktraster `login.scss:37, 228, 673`,
 `start-overview.scss:13` (Deko, Entscheidung offen); Schritte 4–5.
+
+**18.12.2026 – Schritt 4 umgesetzt:** 46 Radien über 16 px auf 16 (Kopfkarten 16/8), Landing-Bild verschachtelt 8.
+Behalten: Handyrahmen, Bordkarte, `area-deck`. Offen: Schritt 5 (nur mit Freigabe), Punktraster.
