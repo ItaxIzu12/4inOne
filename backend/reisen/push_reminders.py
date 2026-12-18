@@ -6,6 +6,11 @@
 - TRIP_START „Morgen geht's los“ – am Vortag um 18 Uhr in der Zone der Reise (`Trip.timezone`), sonst der Zone des
   ersten Flugs, sonst der des Servers (Travel R2, 18.12.2026).
 
+Travel R3 (18.12.2026) ergänzt Arten nur für die Glocke (Push-Standard „aus“, TRAVEL_NOTIFICATION_RULES.md § 2):
+Hotel-Check-in/-out, Mietwagen abholen/zurückgeben, Programmpunkte (und „Reservierung nötig“), offene
+Vorbereitungsaufgaben und ablaufende Dokumente. Abfahrt gilt jetzt auch für Bus, Fähre und Transfer (1 Stunde vorher,
+Push wie bisher unter DEPARTURE).
+
 Nachholen (Travel R2): Glocke und Push schauen `LOOKBACK` zurück und stellen nur zu, was noch gilt (`valid_until`).
 Kommt eine Erinnerung später als `LATE_AFTER`, nennt der Text die Uhrzeit statt „in 3 Stunden“.
 
@@ -30,7 +35,7 @@ from core.push_delivery import deliver
 
 from . import lifecycle
 from .booking_moments import route
-from .models import Trip, TripBooking, TripParticipant
+from .models import Trip, TripBooking, TripEvent, TripParticipant, TripTask, TravelDocument
 
 WINDOW = timedelta(minutes=30)
 # Travel R2: wie weit ein Lauf zurückschaut; was darin fällig wurde und noch gilt, wird nachgeholt.
@@ -38,9 +43,18 @@ LOOKBACK = timedelta(hours=24)
 # Ab wann eine Zustellung als verspätet gilt (mehr als zwei Läufe zu spät).
 LATE_AFTER = timedelta(minutes=15)
 DEPARTURE_LEAD = timedelta(hours=3)
+# Travel R3: Bus, Fähre, Transfer (Zug bleibt bei 3 Stunden wie bisher)
+SHORT_DEPARTURE_LEAD = timedelta(hours=1)
+SHORT_DEPARTURE_KINDS = ('BUS', 'FERRY', 'TRANSFER')
+STAY_IN_LEAD, STAY_OUT_LEAD = timedelta(hours=3), timedelta(hours=2)
+CAR_LEAD = EVENT_LEAD = timedelta(hours=1)
+STAY_OUT_HOUR, TASK_HOUR, DOCUMENT_HOUR = time(8, 0), time(9, 0), time(9, 0)
+DOCUMENT_DAYS_BEFORE_TRIP = 30
 TRIP_START_HOUR = time(18, 0)
 KEEP_DELIVERIES = timedelta(days=60)
 TOPIC_FIELD = {'CHECKIN': 'push_checkin', 'DEPARTURE': 'push_departure', 'TRIP_START': 'push_trip_start'}
+# Nur diese Themen gehen auch per Push; die R3-Arten stehen in den Regeln auf „Push aus“ (Schalter kommen mit R4).
+PUSH_TOPICS = frozenset(TOPIC_FIELD)
 
 
 @dataclass(frozen=True)
@@ -56,6 +70,8 @@ class Reminder:
     due_at: datetime | None = None
     source_id: int | None = None
     valid_until: datetime | None = None  # bis wann die Glocke sie nach einem Ausfall noch nachholt
+    # Travel R3: Vorbereitungsaufgabe ohne Zuständigkeit – nur, wer die Reise bearbeiten darf
+    editors_only: bool = False
 
 
 def _zone(name: str) -> ZoneInfo:
@@ -89,9 +105,70 @@ def trip_start_due(trip: Trip) -> tuple[datetime, datetime]:
             datetime.combine(trip.start_date, time(0), tzinfo=zone))
 
 
+def departure_lead(b: TripBooking) -> timedelta:
+    return SHORT_DEPARTURE_LEAD if b.kind in SHORT_DEPARTURE_KINDS else DEPARTURE_LEAD
+
+
 def departure_title(b: TripBooking, late: bool) -> str:
     what = 'Abflug' if b.kind == TripBooking.Kind.FLIGHT else 'Abfahrt'
-    return f'{what} um {_clock(b.starts_at, b.start_tz)} Uhr' if late else f'{what} in 3 Stunden'
+    if late:
+        return f'{what} um {_clock(b.starts_at, b.start_tz)} Uhr'
+    return f'{what} in 1 Stunde' if departure_lead(b) == SHORT_DEPARTURE_LEAD else f'{what} in 3 Stunden'
+
+
+def at_local(day, clock: time, zone: ZoneInfo) -> datetime:
+    return datetime.combine(day, clock, tzinfo=zone)
+
+
+def stay_in_due(b: TripBooking) -> tuple[datetime, datetime]:
+    """Hotel-Check-in: mit Uhrzeit 3 Stunden vorher, sonst Vortag 18:00 am Ort; gültig bis Beginn."""
+    if b.start_time:
+        return b.starts_at - STAY_IN_LEAD, b.starts_at
+    zone = _zone(b.start_tz)
+    return at_local(b.start_date - timedelta(days=1), TRIP_START_HOUR, zone), at_local(b.start_date, time(0), zone)
+
+
+def stay_out_due(b: TripBooking) -> tuple[datetime, datetime] | None:
+    """Hotel-Check-out: mit Uhrzeit 2 Stunden vorher, sonst 08:00 am Abreisetag; gültig bis Ende (ohne Uhrzeit:
+    Ende des Abreisetags)."""
+    if not b.end_date:
+        return None
+    if b.end_time and b.ends_at:
+        return b.ends_at - STAY_OUT_LEAD, b.ends_at
+    zone = _zone(b.end_tz or b.start_tz)
+    return at_local(b.end_date, STAY_OUT_HOUR, zone), at_local(b.end_date + timedelta(days=1), time(0), zone)
+
+
+def event_zone(e: TripEvent) -> ZoneInfo:
+    return _zone(e.timezone) if e.timezone else trip_zone(e.trip)
+
+
+def event_reservation_due(e: TripEvent) -> tuple[datetime, datetime]:
+    """„Reservierung nötig“: zusätzlich Vortag 18:00 in der Zone des Programmpunkts; gültig bis Beginn."""
+    day = e.starts_at.astimezone(event_zone(e)).date()
+    return at_local(day - timedelta(days=1), TRIP_START_HOUR, event_zone(e)), e.starts_at
+
+
+def task_due(t: TripTask) -> tuple[datetime, datetime]:
+    """Vorbereitung: zur Fälligkeit, ohne Uhrzeit 09:00 – in der Zone der Reise; gültig bis Ende des Tages."""
+    zone = trip_zone(t.trip)
+    return at_local(t.due_date, t.due_time or TASK_HOUR, zone), at_local(t.due_date + timedelta(days=1), time(0), zone)
+
+
+def document_due(d: TravelDocument) -> tuple[datetime, datetime] | None:
+    """Dokument: `remind_days_before` vor Ablauf, sonst 30 Tage vor Reisebeginn, wenn es vor Reiseende abläuft;
+    09:00 in der Zone des Servers (Zone der Person); gültig bis Reiseende. None = keine Erinnerung."""
+    trip = d.trip
+    if not (d.valid_until and trip and trip.start_date and trip.end_date):
+        return None
+    zone = _zone('')
+    if d.remind_days_before is not None:
+        day = d.valid_until - timedelta(days=d.remind_days_before)
+    elif d.valid_until < trip.end_date:
+        day = trip.start_date - timedelta(days=DOCUMENT_DAYS_BEFORE_TRIP)
+    else:
+        return None
+    return at_local(day, DOCUMENT_HOUR, zone), at_local(trip.end_date + timedelta(days=1), time(0), zone)
 
 
 def _bookings():
@@ -119,12 +196,14 @@ def due_reminders(now: datetime, window: timedelta = WINDOW) -> list[Reminder]:
                             _trip_url(b.trip_id, 'buchungen'), b.trip_id, _private_to(b), b.checkin_opens_at, b.pk,
                             b.checkin_closes_at or b.starts_at))
 
-    for b in _bookings().filter(kind__in=[TripBooking.Kind.FLIGHT, TripBooking.Kind.TRAIN], start_time__isnull=False,
-                                starts_at__gt=since + DEPARTURE_LEAD, starts_at__lte=now + DEPARTURE_LEAD):
-        late = now - (b.starts_at - DEPARTURE_LEAD) > LATE_AFTER
-        out.append(Reminder('DEPARTURE', f'departure:{b.pk}:{int(b.starts_at.timestamp())}', departure_title(b, late),
-                            f'{route(b)} um {_clock(b.starts_at, b.start_tz)} Uhr Ortszeit.', _trip_url(b.trip_id, 'buchungen'),
-                            b.trip_id, _private_to(b), b.starts_at - DEPARTURE_LEAD, b.pk, b.starts_at))
+    for kinds, lead in (((TripBooking.Kind.FLIGHT, TripBooking.Kind.TRAIN), DEPARTURE_LEAD), (SHORT_DEPARTURE_KINDS, SHORT_DEPARTURE_LEAD)):
+        for b in _bookings().filter(kind__in=kinds, start_time__isnull=False, starts_at__gt=since + lead, starts_at__lte=now + lead):
+            late = now - (b.starts_at - lead) > LATE_AFTER
+            out.append(Reminder('DEPARTURE', f'departure:{b.pk}:{int(b.starts_at.timestamp())}', departure_title(b, late),
+                                f'{route(b)} um {_clock(b.starts_at, b.start_tz)} Uhr Ortszeit.', _trip_url(b.trip_id, 'buchungen'),
+                                b.trip_id, _private_to(b), b.starts_at - lead, b.pk, b.starts_at))
+
+    out += _r3_reminders(since, now)
 
     # Zonen liegen bis zu 26 Stunden auseinander: Kandidaten großzügig nach Datum wählen, dann je Reise genau prüfen.
     first, last = since.date(), now.date() + timedelta(days=2)
@@ -138,10 +217,68 @@ def due_reminders(now: datetime, window: timedelta = WINDOW) -> list[Reminder]:
     return out
 
 
-def still_valid(now: datetime, window: timedelta = LOOKBACK) -> tuple[list[Reminder], int]:
-    """Fällige Vorkommen der letzten `window`, die noch gelten, und die Zahl der verfallenen (Regel 9)."""
+def _in(since: datetime, due: datetime, now: datetime) -> bool:
+    return since < due <= now
+
+
+def _r3_reminders(since: datetime, now: datetime) -> list[Reminder]:
+    """Travel R3: Arten nur für die Glocke (Texte baut reisen/reminders.py, deshalb hier leer). Tagesbezogene Arten
+    wählen Kandidaten großzügig nach Datum (Zonen bis 26 Stunden auseinander) und prüfen dann genau."""
+    out: list[Reminder] = []
+    first, last = since.date() - timedelta(days=1), now.date() + timedelta(days=2)
+    booked = (TripBooking.Status.BOOKED, TripBooking.Status.CONFIRMED)
+    stays = _bookings().filter(kind=TripBooking.Kind.STAY, status__in=booked)
+
+    def add(topic, prefix, source, trip_id, due, valid, tab, only=None, editors=False):
+        out.append(Reminder(topic, f'{prefix}:{source}:{int(due.timestamp())}', '', '', _trip_url(trip_id, tab), trip_id,
+                            only, due, source, valid, editors))
+
+    for b in stays.filter(start_date__gte=first, start_date__lte=last):
+        due, valid = stay_in_due(b)
+        if _in(since, due, now):
+            add('STAY_IN', 'stayin', b.pk, b.trip_id, due, valid, 'buchungen', _private_to(b))
+    for b in stays.filter(end_date__gte=first, end_date__lte=last):
+        moment = stay_out_due(b)
+        if moment and _in(since, moment[0], now):
+            add('STAY_OUT', 'stayout', b.pk, b.trip_id, *moment, 'buchungen', _private_to(b))
+
+    cars = _bookings().filter(kind=TripBooking.Kind.CAR_RENTAL)
+    for b in cars.filter(start_time__isnull=False, starts_at__gt=since + CAR_LEAD, starts_at__lte=now + CAR_LEAD):
+        add('CAR_PICKUP', 'carpick', b.pk, b.trip_id, b.starts_at - CAR_LEAD, b.starts_at, 'buchungen', _private_to(b))
+    for b in cars.filter(end_time__isnull=False, ends_at__gt=since + CAR_LEAD, ends_at__lte=now + CAR_LEAD):
+        add('CAR_DROPOFF', 'cardrop', b.pk, b.trip_id, b.ends_at - CAR_LEAD, b.ends_at, 'buchungen', _private_to(b))
+
+    events = TripEvent.objects.filter(trip__status__in=lifecycle.REMINDER_STATUSES, untimed=False).select_related('trip')
+    for e in events.filter(starts_at__gt=since + EVENT_LEAD, starts_at__lte=now + EVENT_LEAD):
+        add('EVENT', 'event', e.pk, e.trip_id, e.starts_at - EVENT_LEAD, e.starts_at, 'ablauf')
+    for e in events.filter(reservation=TripEvent.Reservation.NEEDED, starts_at__gt=since, starts_at__lte=now + timedelta(days=3)):
+        due, valid = event_reservation_due(e)
+        if _in(since, due, now):
+            add('EVENT_RESERVATION', 'eventres', e.pk, e.trip_id, due, valid, 'ablauf')
+
+    tasks = TripTask.objects.filter(trip__status__in=lifecycle.REMINDER_STATUSES, status=TripTask.Status.OPEN,
+                                    due_date__gte=first, due_date__lte=last).select_related('trip')
+    for t in tasks:
+        due, valid = task_due(t)
+        if _in(since, due, now):
+            add('PREP_TASK', 'preptask', t.pk, t.trip_id, due, valid, 'planung', t.assignee_id, t.assignee_id is None)
+
+    docs = TravelDocument.objects.filter(valid_until__isnull=False, trip__status__in=lifecycle.REMINDER_STATUSES,
+                                         trip__start_date__isnull=False, trip__end_date__gte=first).select_related('trip')
+    for d in docs:
+        moment = document_due(d)
+        if moment and _in(since, moment[0], now):
+            add('DOCUMENT', 'document', d.pk, d.trip_id, *moment, 'dokumente', d.owner_id)
+    return out
+
+
+def still_valid(now: datetime, window: timedelta = LOOKBACK, topics: frozenset[str] | None = None) -> tuple[list[Reminder], int]:
+    """Fällige Vorkommen der letzten `window`, die noch gelten, und die Zahl der verfallenen (Regel 9). `topics` grenzt
+    auf bestimmte Arten ein (Push: nur `PUSH_TOPICS`)."""
     valid, expired = [], 0
     for reminder in due_reminders(now, window):
+        if topics is not None and reminder.topic not in topics:
+            continue
         if reminder.valid_until is not None and reminder.valid_until <= now:
             expired += 1
         else:
@@ -170,7 +307,8 @@ def send_due(now: datetime | None = None, dry_run: bool = False) -> dict:
     stats = {'due': 0, 'sent': 0, 'skipped': 0, 'failed': 0, 'expired': 0}
     if not webpush.enabled():
         return stats
-    reminders, stats['expired'] = still_valid(now)
+    # R3-Arten nur in der Glocke (Regeln § 2: Push-Standard „aus“), auch nicht als „verfallen“ gezählt
+    reminders, stats['expired'] = still_valid(now, topics=PUSH_TOPICS)
     for reminder in reminders:
         stats['due'] += 1
         payload = webpush.notification_payload(reminder.title, reminder.body, reminder.url, reminder.key.rsplit(':', 1)[0])

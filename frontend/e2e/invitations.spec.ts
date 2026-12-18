@@ -312,3 +312,33 @@ test('Reise-Erinnerungen (Travel R1): eigener Abschnitt mit Fälligkeit in Ortsz
   await expect(panel).toHaveCount(0);
   await expect(page).toHaveURL(/\/reisen\/meine-reisen\?trip=9&tab=buchungen/);
 });
+
+test('Reise-Erinnerungen (Travel R3): Unterkunft und Dokument mit eigenem Symbol und passendem Reiter', async ({ page }) => {
+  const reminder = (id: number, topic: string, title: string, text: string, label: string, icon: string, tab: string) => ({
+    id, kind: 'REMINDER', created_at: minutesAgo(id),
+    reminder: { topic, title, text, due_at: minutesAgo(id), due_label: label, icon, link: '/reisen/meine-reisen',
+      query: { trip: 9, tab }, late: false },
+  });
+  const state: State = {
+    received: [], sent: [], unread: true, calls: [],
+    accepted: [
+      reminder(3, 'STAY_IN', 'Check-in in der Unterkunft', 'Casa Lisboa am 10.05. um 15:00 Uhr.', 'fällig 10.05., 12:00 Ortszeit Lissabon', 'bed', 'buchungen'),
+      reminder(4, 'DOCUMENT', 'Reisedokument prüfen', 'Reisepass läuft vor dem Ende der Reise ab (gültig bis 12.06.2027).', 'fällig 10.05., 09:00 Uhr', 'file-text', 'dokumente'),
+    ],
+  };
+  await mockApi(page, state);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Benachrichtigungen, 2 ungelesen' }).click();
+  const panel = page.getByRole('dialog', { name: 'Benachrichtigungen' });
+  await expect(panel).toContainText('Check-in in der Unterkunft Casa Lisboa am 10.05. um 15:00 Uhr.');
+  await expect(panel).toContainText('Reisedokument prüfen');
+  const links = panel.getByRole('link', { name: 'Zur Reise' });
+  await expect(links.nth(1)).toHaveAttribute('href', '/reisen/meine-reisen?trip=9&tab=dokumente');
+  // eigenes Symbol statt der Glocke als Ersatz
+  const bellPath = await page.locator('.bell-trigger app-icon path').first().getAttribute('d');
+  const icons = await panel.locator('.bell-item__icon app-icon path').evaluateAll((paths) => paths.map((p) => p.getAttribute('d')));
+  expect(icons).toHaveLength(2);
+  expect(icons.every((d) => d && d !== bellPath)).toBe(true);
+  expect(new Set(icons).size).toBe(2);
+  expect((await new AxeBuilder({ page }).include('.bell-panel').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+});

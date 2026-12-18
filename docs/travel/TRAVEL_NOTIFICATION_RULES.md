@@ -42,7 +42,10 @@ geplant.
 ## 2. Erinnerungsarten
 
 Zeitzone = Zone, in der die tagesbezogene Uhrzeit gilt. Gültigkeit = bis wann die Erinnerung nach einem Ausfall
-noch zugestellt wird.
+noch zugestellt wird. **Seit R3 (18.12.2026) gebaut:** alle Arten außer „Check-in schließt“ (`checkinclose`) und
+„Eigene“ (`custom`, R5). Themen-Namen im Code: `STAY_IN`, `STAY_OUT`, `CAR_PICKUP`, `CAR_DROPOFF`, `EVENT`,
+`EVENT_RESERVATION`, `PREP_TASK`, `DOCUMENT`. Abweichung: Der Zug bleibt bei 3 Stunden Vorlauf wie bisher, nur
+Bus, Fähre und Transfer haben 1 Stunde.
 
 | Art (Schlüssel) | Auslöser | Fällig | Zeitzone | Gültig bis | Empfänger | Standard Glocke / Push |
 |---|---|---|---|---|---|---|

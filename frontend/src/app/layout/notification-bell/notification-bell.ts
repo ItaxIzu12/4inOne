@@ -12,7 +12,8 @@ import { timeAgo } from '../../shared/utils/time-ago';
  * Personen & Gruppen (InvitationsService). Lädt beim Erscheinen der Kopfzeile und beim Öffnen — kein Polling.
  * Am Rechner ein Popover unter der Glocke, am Handy eine Fläche über die volle Breite unter der Kopfzeile.
  */
-const REMINDER_ICONS = ['ticket', 'travel', 'train', 'luggage'] as const satisfies readonly IconName[];
+// Travel R3 (18.12.2026): auch Unterkunft, Mietwagen, Bus, Fähre, Programm, Vorbereitung, Dokument
+const REMINDER_ICONS = ['ticket', 'travel', 'train', 'luggage', 'bed', 'car', 'bus', 'ship', 'calendar', 'list-checks', 'file-text'] as const satisfies readonly IconName[];
 
 @Component({
   selector: 'app-notification-bell',

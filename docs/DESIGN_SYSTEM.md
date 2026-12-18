@@ -979,6 +979,11 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   Familie hinzufügen.“ (Symbol `user-plus` auf `--info-soft`, Meta „Kontakt · vor 2 Minuten“, Annehmen/Ablehnen).
   Unbestätigte Adresse: Hinweisfläche `.bell-verify` (`--info-soft`) mit „Bestätigungs-Mail senden“; auf der
   Startseite dieselbe ruhige Zeile wie die Einladung (`.invite-hint--quiet`, Symbol `mail`, Knopf „Mail senden“).
+- **Glocke: weitere Reise-Erinnerungen (Travel R3, 18.12.2026):** dieselbe Zeile, neue Symbole je Art: `bed`
+  (Unterkunft), `car` (Mietwagen, Transfer), `bus`, `ship` (Fähre), `calendar` (Programmpunkt), `list-checks`
+  (Vorbereitung), `file-text` (Dokument). „Zur Reise“ öffnet den passenden Reiter (`ablauf`, `planung`, `dokumente`,
+  sonst `buchungen`). Erlaubte Symbole in `REMINDER_ICONS` (`notification-bell.ts`), Unbekanntes fällt auf `bell`
+  zurück. Kein neues Token.
   Neue Seite `/email-bestaetigen` im Stil von „Neues Passwort“ (zentrierte Karte, ohne App-Leisten). Lokal ohne
   Mailserver erscheint nach „Mail senden“ „Entwicklungsmodus: …“ mit Link „Jetzt bestätigen“ / „Link öffnen und bestätigen“.
 
