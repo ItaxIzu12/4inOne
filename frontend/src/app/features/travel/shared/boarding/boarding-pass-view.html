@@ -23,10 +23,11 @@
       <span class="num">{{ passDate(p.flight_date) }}</span>
     </header>
     <h2 id="bpv-title" class="pass__route">
-      <span class="pass__place"><b>{{ p.from_code || '–' }}</b><small>{{ p.from_name }}</small></span>
+      <!-- Sichtbar groß die Kürzel; vorgelesen ein ganzer Satz statt „DUSDüsseldorfVRNVerona“ (A11y-Audit 18.12.2026) -->
+      <span class="pass__place" aria-hidden="true"><b>{{ p.from_code || '–' }}</b><small>{{ p.from_name }}</small></span>
       <app-icon name="travel" class="pass__plane" aria-hidden="true" />
-      <span class="pass__place pass__place--to"><b>{{ p.to_code || '–' }}</b><small>{{ p.to_name }}</small></span>
-      <span class="sr-only">{{ ' Bordkarte ' + (p.from_name || p.from_code) + ' nach ' + (p.to_name || p.to_code) }}</span>
+      <span class="pass__place pass__place--to" aria-hidden="true"><b>{{ p.to_code || '–' }}</b><small>{{ p.to_name }}</small></span>
+      <span class="sr-only">{{ 'Bordkarte ' + (p.from_name || p.from_code) + ' nach ' + (p.to_name || p.to_code) }}</span>
     </h2>
     @if (p.boarding_time || p.departure_time || p.gate || p.seat) {
       <dl class="pass__facts">

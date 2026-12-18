@@ -484,6 +484,16 @@ html:has(app-einkauf-tab .mode-dock) {
   scroll-padding-bottom: 112px;
 }
 @media (max-width: 760px) {
+  /* Tastatur (WCAG 2.4.11, Travel-A11y-Audit 18.12.2026): fokussierte Elemente scrollen am Handy zwischen die klebende
+     Kopfzeile (bis 156 px) und die feste Navigation unten (73 px) bzw. den Hauptknopf darüber, statt darunter zu
+     liegen. Die Regeln für Einkaufen oben sind spezifischer und gelten weiter. */
+  html {
+    scroll-padding-top: 168px;
+    scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.mobile-action) {
+    scroll-padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  }
   /* über dem festen Hauptknopf unten (shared/ui/mobile-action) */
   body:has(.mobile-action) app-back-to-top .back-to-top {
     bottom: calc(142px + env(safe-area-inset-bottom, 0px));

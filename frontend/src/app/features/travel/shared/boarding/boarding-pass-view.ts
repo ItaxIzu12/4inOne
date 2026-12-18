@@ -74,6 +74,29 @@ export class BoardingPassView implements AfterViewInit {
     if (event.target instanceof Node && !this.host.nativeElement.contains(event.target)) this.closeButton()?.nativeElement.focus();
   }
 
+  /**
+   * Tab am letzten bzw. Shift+Tab am ersten Bedienelement springt zurück an den Anfang bzw. das Ende (A11y-Audit
+   * 18.12.2026: vorher verließ der Fokus am Ende die Seite in die Browserleiste, `keepFocus` greift dort nicht).
+   */
+  @HostListener('keydown.tab', ['$event'])
+  @HostListener('keydown.shift.tab', ['$event'])
+  cycleFocus(event: Event): void {
+    const items = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const back = (event as KeyboardEvent).shiftKey;
+    if (back && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!back && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   @HostListener('document:keydown.escape')
   close(): void {
     this.closed.emit();

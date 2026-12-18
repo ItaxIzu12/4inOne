@@ -206,7 +206,9 @@ export class RowMenu {
       showPanel(panel);
       positionPanel(this.trigger().nativeElement, panel, 200);
       revealPanel(panel);
-      this.items$()[0]?.focus();
+      // ohne Scrollen: das Panel liegt fest neben dem Knopf; sanftes Scrollen schloss es sonst sofort wieder
+      // (closeOnOutsideScroll), der Fokus fiel auf die Seite (Travel-A11y-Audit 18.12.2026)
+      this.items$()[0]?.focus({ preventScroll: true });
       this.stopScrollWatch = closeOnOutsideScroll(panel, () => this.close(false));
     });
   }
@@ -245,7 +247,7 @@ export class RowMenu {
       : event.key === 'End' ? items.length - 1
       : event.key === 'ArrowDown' ? (index + 1) % items.length
       : (index - 1 + items.length) % items.length;
-    items[next].focus();
+    items[next].focus({ preventScroll: true });
   }
 
   protected onFocusOut(event: FocusEvent): void {
