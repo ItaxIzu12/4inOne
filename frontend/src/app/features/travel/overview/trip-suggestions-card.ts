@@ -18,12 +18,12 @@ function message(err: ApiError, fallback: string): string {
 }
 
 /** Ansicht öffnen statt speichern: welcher Reiter bzw. Bereich. */
-const NAVIGATE_TAB: Partial<Record<SuggestionAction['action'], TripTab>> = { open_packing: 'packliste', open_budget: 'budget' };
+const NAVIGATE_TAB: Partial<Record<SuggestionAction['action'], TripTab>> = { open_packing: 'packliste', open_budget: 'budget', open_bookings: 'buchungen' };
 
 /**
  * „Vorschläge zur Reise“ (Travel TC2, 18.12.2026, docs/travel/TRAVEL_CONNECTION_ENGINE.md § 4): zeigt, was die
  * Connection Engine zu dieser Reise erkennt – Packliste leer, Haushaltsaufgabe fällt in die Reise, Sparziel/Budget,
- * gebuchte Kosten noch nicht erfasst. Erkennen → Erklären → Vorschlagen → die Person entscheidet: jeder Vorschlag
+ * gebuchte Kosten noch nicht erfasst, Check-in noch nicht als Aufgabe (TC3). Erkennen → Erklären → Vorschlagen → die Person entscheidet: jeder Vorschlag
  * nennt seinen Grund, nichts passiert ohne Klick, „Ausblenden“ merkt sich die Ablehnung nur für mich. Das Backend
  * rechnet jeden Vorschlag bei jedem Aufruf neu und liefert nur, was ich sehen und tun darf.
  */
@@ -81,11 +81,12 @@ export class TripSuggestionsCard {
     });
   }
 
-  protected icon(s: SuggestionDto): 'luggage' | 'household' | 'piggy' | 'coins' {
+  protected icon(s: SuggestionDto): 'luggage' | 'household' | 'piggy' | 'coins' | 'ticket' {
     switch (s.kind) {
       case 'TRIP_PACKING': return 'luggage';
       case 'TRIP_HOUSEHOLD_TASK': return 'household';
       case 'TRIP_BOOKING_COST': return 'coins';
+      case 'TRIP_CHECKIN_TASK': return 'ticket';
       default: return 'piggy';
     }
   }

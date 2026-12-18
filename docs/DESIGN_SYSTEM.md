@@ -2496,7 +2496,8 @@ Reiseausgabe. Die Karte gab es bis dahin nicht, die Vorschläge waren im Fronten
 - **Zustände:** ohne Vorschläge keine Karte; Ladefehler mit „Erneut versuchen“; während des Speicherns
   `aria-busy` und „Wird gespeichert …“; Erfolg als `role="status"`, Fehler als `role="alert"` in `--error`. Nach der
   letzten Entscheidung bleibt die Karte mit der Rückmeldung und „Gerade gibt es nichts vorzuschlagen.“ stehen.
-- Ansicht-Aktionen („Im Budget ansehen“, „Packliste öffnen“) speichern nichts, sie wechseln den Reiter.
+- Ansicht-Aktionen („Im Budget ansehen“, „Packliste öffnen“, „Flug ansehen“) speichern nichts, sie wechseln den Reiter.
+- Seit TC3 (18.12.2026) auch „Check-in für … vormerken“ mit Symbol `ticket` und „Als Aufgabe anlegen“; sonst unverändert.
 - Kein neues Token, kein neues Symbol, keine neue Farbe. Geprüft mit axe hell/dunkel bei 390 und 1280 px
   (`e2e/reisen-vorschlaege.spec.ts`).
 

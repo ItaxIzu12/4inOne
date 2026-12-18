@@ -48,4 +48,22 @@ describe('DemoSuggestionsApi', () => {
     }
     throw new Error('Demo ohne gebuchte Kosten');
   });
+
+  it('Check-in eines für alle sichtbaren Flugs: Aufgabe am Öffnungstag in Ortszeit, danach nie wieder (TC3)', async () => {
+    const trips = await firstValueFrom(reisen.trips());
+    const found = [];
+    for (const t of trips) found.push(...(await firstValueFrom(api.forTrip(t.id))).filter((s) => s.kind === 'TRIP_CHECKIN_TASK'));
+    expect(found).toHaveLength(1); // Rückflug VRN → MUC; der Hinflug ist „Nur ich“ und bleibt außen vor
+    const s = found[0];
+    expect(s.title).toBe('Check-in für „VRN → MUC“ vormerken');
+    expect(s.reason).toMatch(/öffnet am \d\d\.\d\d\.\d{4} um 17:05 Uhr \(Ortszeit Abflug\)/);
+
+    const result = await firstValueFrom(api.accept(s.key, 'create_task'));
+    const task = (await firstValueFrom(reisen.tasks(s.trip.id))).find((t) => t.id === result.trip_task_id)!;
+    expect(task).toMatchObject({ title: 'Online-Check-in: VRN → MUC', due_time: '17:05', status: 'OPEN', assignee: 1 });
+    expect(task.note).toBe('Öffnet 17:05 Uhr Ortszeit Abflug · Beispiel-Airline');
+    expect((await firstValueFrom(api.forTrip(s.trip.id))).some((x) => x.key === s.key)).toBe(false);
+    await firstValueFrom(reisen.saveTask({ status: 'DONE' }, task.id));
+    expect((await firstValueFrom(api.forTrip(s.trip.id))).some((x) => x.key === s.key)).toBe(false);
+  });
 });

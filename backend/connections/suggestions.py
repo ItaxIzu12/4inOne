@@ -14,6 +14,8 @@ Erster Ablauf: „Reise planen“. Eine Reise fragt drei Dinge:
 - Ist sie vorbereitet? → leere Packliste kurz vor der Abreise (Reisen).
 - Was kostet sie? → gebuchter Flug oder gebuchte Unterkunft mit Preis, aber
   noch ohne Reiseausgabe (Travel TC2, 18.12.2026): als Reiseausgabe erfassen.
+- Wann ist der Check-in? → Flug mit Check-in-Zeit, noch ohne Check-in-Aufgabe
+  (Travel TC3, 18.12.2026): als Reiseaufgabe anlegen, fällig am Öffnungstag.
 
 Sicherheit (ADR-001):
 
@@ -31,6 +33,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from decimal import ROUND_UP, Decimal
 from types import SimpleNamespace
 
@@ -39,13 +42,13 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 
 from connections import services
-from connections.models import Connection, ObjectType, Origin, SuggestionDismissal
+from connections.models import Connection, ObjectType, Origin, SuggestionDismissal, TripCheckinTask
 from connections.registry import KINDS, _date, _euro
 from finanzen.models import MonthlyBudget, SavingsGoal
 from haushalt import services as haushalt_services
 from haushalt.models import Task as HouseholdTask
 from reisen.lifecycle import OPEN_STATUSES
-from reisen.models import BudgetCategory, Trip, TripBooking, TripExpense, TripParticipant
+from reisen.models import BudgetCategory, Trip, TripBooking, TripExpense, TripParticipant, TripTask
 from reisen.permissions import WRITABLE_ROLES
 
 PACKING_LEAD_DAYS = 7
@@ -442,7 +445,71 @@ def _booking_costs(user, trip: Trip, today: date) -> list[Suggestion]:
     return result
 
 
-RULES = (_packing, _household_consequences, _goal_or_budget, _booking_costs)
+MAX_TASKS_PER_TRIP = 500
+
+
+def _checkin_local(booking: TripBooking):
+    """Öffnung des Check-ins in der Ortszeit des Abflugs (dort zeigt die Airline sie an); ohne gültige Zone in der
+    Zeitzone des Servers."""
+    try:
+        zone = ZoneInfo(booking.start_tz) if booking.start_tz else timezone.get_current_timezone()
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = timezone.get_current_timezone()
+    return booking.checkin_opens_at.astimezone(zone)
+
+
+def _checkin_tasks(user, trip: Trip, today: date) -> list[Suggestion]:
+    """Flug mit Check-in-Zeit, Abflug noch vor uns, noch nicht eingecheckt und noch ohne Check-in-Aufgabe. Nur Flüge,
+    die die ganze Reise sieht: eine Reiseaufgabe sehen alle Mitreisenden, aus einer „Nur ich“-Buchung würde sie die
+    private Strecke verraten. Hat jemand die Aufgabe schon von Hand angelegt (offen, „Check-in“ im Titel, fällig am
+    Öffnungstag), kommt kein Vorschlag."""
+    if trip.status not in ACTIVE_TRIP_STATUSES or not _can_edit_trip_content(user, trip):
+        return []
+    now = timezone.now()
+    bookings = (
+        TripBooking.objects.filter(trip=trip, kind=TripBooking.Kind.FLIGHT, visibility=TripBooking.Visibility.TRIP,
+                                   checkin_opens_at__isnull=False, checked_in_at__isnull=True, starts_at__gt=now)
+        .exclude(status=TripBooking.Status.CANCELLED)
+        .exclude(pk__in=TripCheckinTask.objects.filter(trip_id=trip.pk).values('booking_id'))
+        .order_by('checkin_opens_at', 'id')
+    )
+    result = []
+    for booking in bookings:
+        opens = _checkin_local(booking)
+        if TripTask.objects.filter(trip=trip, status=TripTask.Status.OPEN, due_date=opens.date(),
+                                   title__icontains='check-in').exists():
+            continue
+        label = _booking_label(booking)
+        when = f'am {_date(opens.date())} um {opens:%H:%M} Uhr'
+        already = 'ist schon offen' if booking.checkin_opens_at <= now else f'öffnet {when}'
+        result.append(
+            Suggestion(
+                key=f'trip:{trip.pk}:checkin:{booking.pk}',
+                kind='TRIP_CHECKIN_TASK',
+                title=f'Check-in für „{label}“ vormerken',
+                reason=(
+                    f'Der Online-Check-in {already} (Ortszeit Abflug). Als Reiseaufgabe steht er in der Vorbereitung '
+                    'und am Tag unter „Heute“ – für alle, die mitreisen.'
+                ),
+                trip=trip,
+                priority=2,
+                actions=[
+                    {'action': 'create_task', 'label': 'Als Aufgabe anlegen'},
+                    {'action': 'open_bookings', 'label': 'Flug ansehen', 'navigate': True},
+                ],
+                detail={
+                    'booking_id': booking.pk,
+                    'title': f'Online-Check-in: {label}'[:120],
+                    'due_date': opens.date().isoformat(),
+                    'due_time': opens.strftime('%H:%M'),
+                    'note': (f'Öffnet {opens:%H:%M} Uhr Ortszeit Abflug' + (f' · {booking.airline}' if booking.airline else ''))[:240],
+                },
+            )
+        )
+    return result
+
+
+RULES = (_packing, _household_consequences, _goal_or_budget, _booking_costs, _checkin_tasks)
 
 
 def _compute(user, trip: Trip, today: date) -> list[Suggestion]:
@@ -518,6 +585,8 @@ def accept(user, key: str, action: str, member_id: int | None = None) -> dict:
             return _create_goal(user, suggestion)
         if suggestion.kind == 'TRIP_BOOKING_COST':
             return _create_expense(user, suggestion)
+        if suggestion.kind == 'TRIP_CHECKIN_TASK':
+            return _create_checkin_task(user, suggestion)
         return _resolve_task(user, suggestion, action, member_id)
 
 
@@ -572,6 +641,30 @@ def _create_expense(user, suggestion: Suggestion) -> dict:
         raise SuggestionError(message)
     expense = serializer.save()
     return {'detail': f'„{expense.title}“ ist als Reiseausgabe erfasst.', 'expense_id': expense.pk}
+
+
+def _create_checkin_task(user, suggestion: Suggestion) -> dict:
+    """Reiseaufgabe „Online-Check-in: …“, fällig am Öffnungstag zur Öffnungszeit, zuständig: ich. Über den Serializer
+    von Reisen (Schreibrecht, Zuständigkeit nur für Mitreisende). Die Buchung wird gesperrt und die Zuordnung ist je
+    Buchung eindeutig: zwei gleichzeitige Annahmen ergeben eine Aufgabe, die zweite bekommt eine Meldung."""
+    from reisen.serializers import TripTaskSerializer
+
+    trip, detail = suggestion.trip, suggestion.detail
+    TripBooking.objects.select_for_update().filter(pk=detail['booking_id']).first()
+    if TripCheckinTask.objects.filter(booking_id=detail['booking_id']).exists():
+        raise SuggestionError('Für diesen Flug gibt es schon eine Check-in-Aufgabe.')
+    if TripTask.objects.filter(trip=trip).count() >= MAX_TASKS_PER_TRIP:
+        raise SuggestionError(f'Höchstens {MAX_TASKS_PER_TRIP} Aufgaben je Reise.')
+    serializer = TripTaskSerializer(
+        data={'trip': trip.pk, 'title': detail['title'], 'due_date': detail['due_date'], 'due_time': detail['due_time'],
+              'note': detail['note'], 'assignee': user.pk},
+        context={'request': SimpleNamespace(user=user)},
+    )
+    if not serializer.is_valid():
+        raise SuggestionError('Die Aufgabe ließ sich nicht anlegen. Bitte lege sie in der Vorbereitung von Hand an.')
+    task = serializer.save()
+    TripCheckinTask.objects.create(trip_id=trip.pk, booking_id=detail['booking_id'], task_id=task.pk, created_by=user)
+    return {'detail': f'„{task.title}“ steht jetzt in der Vorbereitung, fällig am {_date(task.due_date)}.', 'trip_task_id': task.pk}
 
 
 def _resolve_task(user, suggestion: Suggestion, action: str, member_id: int | None) -> dict:

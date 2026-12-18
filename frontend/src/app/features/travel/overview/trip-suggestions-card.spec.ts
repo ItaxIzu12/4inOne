@@ -81,6 +81,23 @@ describe('TripSuggestionsCard (TC2)', () => {
     expect(api.accept).not.toHaveBeenCalled();
   });
 
+  it('Check-in (TC3): „Flug ansehen“ öffnet die Buchungen, „Als Aufgabe anlegen“ speichert', () => {
+    const checkin: SuggestionDto = {
+      key: 'trip:1:checkin:5', kind: 'TRIP_CHECKIN_TASK', title: 'Check-in für „LIS → DUS“ vormerken',
+      reason: 'Der Online-Check-in öffnet am 22.01.2027 um 23:30 Uhr (Ortszeit Abflug).', trip: { id: 1, title: 'Lissabon' },
+      actions: [{ action: 'create_task', label: 'Als Aufgabe anlegen' }, { action: 'open_bookings', label: 'Flug ansehen', navigate: true }],
+      detail: {},
+    };
+    api.forTrip.mockReturnValue(of([checkin]));
+    const f = create();
+    const tab = vi.fn();
+    f.componentInstance.openTab.subscribe(tab);
+    button(f, 'Flug ansehen').click();
+    expect(tab).toHaveBeenCalledWith('buchungen');
+    button(f, 'Als Aufgabe anlegen').click();
+    expect(api.accept).toHaveBeenCalledWith('trip:1:checkin:5', 'create_task', undefined);
+  });
+
   it('Übergeben fragt erst nach der Person', () => {
     const f = create();
     button(f, 'Jemand anderes übernimmt').click();

@@ -11,7 +11,9 @@ export type SuggestionKind =
   | 'TRIP_HOUSEHOLD_TASK'
   | 'TRIP_PACKING'
   // Travel TC2 (18.12.2026): gebuchter Flug/gebuchte Unterkunft mit Preis, noch keine Reiseausgabe
-  | 'TRIP_BOOKING_COST';
+  | 'TRIP_BOOKING_COST'
+  // Travel TC3 (18.12.2026): Flug mit Check-in-Zeit, noch keine Check-in-Aufgabe
+  | 'TRIP_CHECKIN_TASK';
 
 export type SuggestionActionKey =
   | 'create_goal'
@@ -21,7 +23,9 @@ export type SuggestionActionKey =
   | 'open_packing'
   | 'open_budget'
   | 'open_finance'
-  | 'create_expense';
+  | 'create_expense'
+  | 'create_task'
+  | 'open_bookings';
 
 export interface SuggestionAction {
   action: SuggestionActionKey;
@@ -59,6 +63,8 @@ export interface SuggestionResult {
   detail: string;
   /** TRIP_BOOKING_COST: die neu erfasste Reiseausgabe */
   expense_id?: number;
+  /** TRIP_CHECKIN_TASK: die neue Reiseaufgabe */
+  trip_task_id?: number;
 }
 
 @Injectable({ providedIn: 'root' })

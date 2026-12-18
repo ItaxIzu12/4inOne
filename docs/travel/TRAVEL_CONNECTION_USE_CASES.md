@@ -36,7 +36,7 @@ Jeder Fall folgt Erkennen → Erklären → Vorschlagen → Nutzer entscheidet.
 | Urlaubstage | **fehlt** | Kein Begriff „Urlaubstag“ in Planner oder Reisen | TC4: abgeleitete Zahl der Werktage im Zeitraum. Feiertage nur nach Entscheidung E3 |
 | Flugzeiten | **vorhanden** | `AutoKind.TRIP_ITINERARY` + `reisen/booking_moments.py`: Abflug/Ankunft, Check-in/Check-out am Tag des Ortes mit IANA-Zone | – |
 | Aktivitäten als Termine | **vorhanden** | `TRIP_ITINERARY`: Programmpunkte mit Uhrzeit (`trip-event:{id}`). Verknüpfungsvorschlag Reise ↔ vorhandener Termin (`rule_trip_event`) | – |
-| Check-in-Erinnerung als Aufgabe | **teilweise** | Abgeleiteter Kalendereintrag „Check-in öffnet: …“ bei Flügen mit `checkin_opens_at`. Eine Aufgabe dazu legt die Person heute von Hand an | TC3: Vorschlag `TRIP_CHECKIN_TASK` → `TripTask` in Reisen, die über „Heute“ und die Erinnerungs-E-Mail erscheint. Eine Aufgabe je Buchung |
+| Check-in-Erinnerung als Aufgabe | **vorhanden** (TC3, 18.12.2026) | Vorschlag `TRIP_CHECKIN_TASK` in „Vorschläge zur Reise“: Flug mit Check-in-Zeit, für die ganze Reise sichtbar, noch nicht eingecheckt, Abflug in der Zukunft → „Als Aufgabe anlegen“ legt eine `TripTask` an („Online-Check-in: VRN → MUC“, fällig am Öffnungstag zur Öffnungszeit in Ortszeit des Abflugs, zuständig: ich). Zuordnung `TripCheckinTask` je Buchung: nie doppelt, auch nicht nach Löschen der Aufgabe. Eine von Hand angelegte offene Aufgabe mit „Check-in“ am Öffnungstag zählt. „Nur ich“-Flüge bekommen keinen Vorschlag (eine Reiseaufgabe sehen alle Mitreisenden) | – |
 | Vorbereitungsaufgaben | **teilweise** | Reiseaufgaben (`TripTask`) erscheinen in „Heute“ und in der Erinnerungs-E-Mail. Paar Reise ↔ Planner-Aufgabe (`TASK_FOR`) mit Vorschlag nach Wortgleichheit (`rule_trip_task`) | Kein Vorschlag für typische Vorbereitung. Möglicher Plan mit TC3: weitere feste Vorlagen (Pass prüfen, Versicherung). Erst nach TC3 entscheiden |
 
 **Rechte:** Abgeleitete Einträge sieht nur, wer die Reise sehen darf und die automatische Verknüpfung selbst
@@ -69,14 +69,14 @@ nur Packliste und gebuchte Kosten (Haushalt und Sparziel brauchen echte Daten).
 | | vorhanden | teilweise | fehlt |
 |---|---|---|---|
 | Finanzen (6) | 6 | 0 | 0 |
-| Organisation (6) | 3 | 2 | 1 (Urlaubstage) |
+| Organisation (6) | 4 | 1 | 1 (Urlaubstage) |
 | Haushalt (5) | 4 | 0 | 1 (Einkauf) |
 
 Empfohlene Reihenfolge (Begründung in `TRAVEL_CONNECTION_ENGINE.md` § 7):
 
 1. ~~TC1~~ gebaut 18.12.2026;
 2. ~~TC2~~ gebaut 18.12.2026 (mit der Karte „Vorschläge zur Reise“);
-3. TC3;
+3. ~~TC3~~ gebaut 18.12.2026;
 4. TC6;
 5. TC7;
 6. TC5;

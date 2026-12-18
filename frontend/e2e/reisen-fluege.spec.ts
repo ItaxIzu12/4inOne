@@ -44,7 +44,8 @@ test('Verbindungen, Flugkarte und Check-in', async ({ page }) => {
   await expect(back.locator('.flight__checkin')).toHaveAttribute('data-state', 'done');
   await expect(back.locator('.flight__checkin')).toContainText('Eingecheckt');
   await back.getByRole('button', { name: 'Zurücknehmen' }).click();
-  await expect(back.locator('.flight__checkin')).toHaveAttribute('data-state', 'none');
+  // seit Travel TC3 hat der Rückflug eine Check-in-Zeit (öffnet am Vortag)
+  await expect(back.locator('.flight__checkin')).toHaveAttribute('data-state', 'upcoming');
 
   // Flugarchiv mit Kennzahlen
   await page.locator('.fl-archive summary').click();

@@ -3,6 +3,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { ReisenApi } from '../../../features/travel/data/travel-api.service';
 import type { BudgetCategory, Trip, TripBooking } from '../../../features/travel/data/travel-api.service';
 import { bookingTitle } from '../../../features/travel/shared/booking-logic';
+import { localParts } from '../../../features/travel/shared/trip-time';
 import { SuggestionActionKey, SuggestionDto, SuggestionResult } from './suggestions-api.service';
 
 /** Wie backend connections/suggestions.py PACKING_LEAD_DAYS. */
@@ -12,19 +13,25 @@ const COST_KINDS: Partial<Record<TripBooking['kind'], BudgetCategory>> = { FLIGH
 function today(): string {
   return new Date().toLocaleDateString('sv-SE');
 }
+function germanDate(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
 function money(amount: string, currency: string): string {
   return `${Number(amount).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
 }
 
 /**
- * Vorschläge zur Reise in der Demo (Travel TC2, 18.12.2026): dieselben Regeln wie das Backend für Packliste und
- * gebuchte Kosten, berechnet aus den Demo-Reisedaten, nur im Browser. Haushalt und Sparziel schlägt die Demo nicht vor
+ * Vorschläge zur Reise in der Demo (Travel TC2/TC3, 18.12.2026): dieselben Regeln wie das Backend für Packliste,
+ * gebuchte Kosten und Check-in-Aufgaben, berechnet aus den Demo-Reisedaten, nur im Browser. Haushalt und Sparziel schlägt die Demo nicht vor
  * (die Regeln brauchen echte Monatsbudgets und Haushaltsmitglieder). „Ausblenden“ gilt bis zum Neuladen.
  */
 @Injectable()
 export class DemoSuggestionsApi {
   private readonly reisen = inject(ReisenApi);
   private readonly dismissed = new Set<string>();
+  /** Wie backend TripCheckinTask: je Flug höchstens einmal angelegt, danach nie wieder vorgeschlagen. */
+  private readonly checkinDone = new Set<number>();
 
   private sync<T>(source: Observable<T>, fallback: T): T {
     let value = fallback;
@@ -65,6 +72,27 @@ export class DemoSuggestionsApi {
         detail: { booking_id: b.id, amount: b.cost_amount, currency: b.cost_currency, category, title: label.slice(0, 120) },
       });
     }
+    const openTasks = this.sync(this.reisen.tasks(trip.id), []).filter((t) => t.status === 'OPEN');
+    const now = Date.now();
+    for (const b of this.sync(this.reisen.bookings(trip.id), [])) {
+      if (b.kind !== 'FLIGHT' || b.visibility !== 'TRIP' || b.status === 'CANCELLED' || !b.checkin_opens_at || b.checked_in_at) continue;
+      if (this.checkinDone.has(b.id) || Date.parse(b.starts_at) <= now) continue;
+      const opens = localParts(b.checkin_opens_at, b.start_tz || Intl.DateTimeFormat().resolvedOptions().timeZone);
+      if (openTasks.some((t) => t.due_date === opens.date && t.title.toLowerCase().includes('check-in'))) continue;
+      const label = bookingTitle(b);
+      const already = Date.parse(b.checkin_opens_at) <= now ? 'ist schon offen' : `öffnet am ${germanDate(opens.date)} um ${opens.time} Uhr`;
+      out.push({
+        key: `trip:${trip.id}:checkin:${b.id}`, kind: 'TRIP_CHECKIN_TASK', trip: ref,
+        title: `Check-in für „${label}“ vormerken`,
+        reason: `Der Online-Check-in ${already} (Ortszeit Abflug). Als Reiseaufgabe steht er in der Vorbereitung und am Tag unter „Heute“ – für alle, die mitreisen.`,
+        actions: [
+          { action: 'create_task', label: 'Als Aufgabe anlegen' },
+          { action: 'open_bookings', label: 'Flug ansehen', navigate: true },
+        ],
+        detail: { booking_id: b.id, title: `Online-Check-in: ${label}`.slice(0, 120), due_date: opens.date, due_time: opens.time,
+          note: `Öffnet ${opens.time} Uhr Ortszeit Abflug${b.airline ? ` · ${b.airline}` : ''}`.slice(0, 240) },
+      });
+    }
     return out.filter((s) => !this.dismissed.has(s.key));
   }
 
@@ -82,8 +110,16 @@ export class DemoSuggestionsApi {
     const s = this.current(key);
     if (!s) return throwError(() => ({ status: 404, error: { detail: 'Dieser Vorschlag gilt nicht mehr.' } }));
     const offered = s.actions.find((a) => a.action === action);
-    if (!offered || offered.navigate || action !== 'create_expense') {
+    if (!offered || offered.navigate || (action !== 'create_expense' && action !== 'create_task')) {
       return throwError(() => ({ status: 400, error: { detail: 'Diese Aktion passt nicht zu diesem Vorschlag.' } }));
+    }
+    if (action === 'create_task') {
+      const t = s.detail as { booking_id: number; title: string; due_date: string; due_time: string; note: string };
+      const task = this.sync(this.reisen.saveTask({ trip: s.trip.id, title: t.title, due_date: t.due_date, due_time: t.due_time,
+        note: t.note, assignee: 1 }), null);
+      if (!task) return throwError(() => ({ status: 400, error: { detail: 'Die Aufgabe ließ sich nicht anlegen.' } }));
+      this.checkinDone.add(t.booking_id);
+      return of({ detail: `„${task.title}“ steht jetzt in der Vorbereitung, fällig am ${germanDate(t.due_date)}.`, trip_task_id: task.id });
     }
     const d = s.detail as { booking_id: number; amount: string; currency: TripBooking['cost_currency']; category: BudgetCategory; title: string };
     const expense = this.sync(

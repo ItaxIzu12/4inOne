@@ -258,7 +258,9 @@ export class DemoReisenApi {
     // Flight Management (05.12.2026): Rückflug über München – zwei Segmente mit Umstieg, Angaben bewusst unvollständig
     demoBooking({ id: 5, trip: 2, kind: 'FLIGHT', title: '', status: 'BOOKED', start_date: dateOnly(SUMMER + 7), start_time: '17:05',
       start_tz: 'Europe/Rome', end_date: dateOnly(SUMMER + 7), end_time: '18:10', end_tz: 'Europe/Berlin', from_place: 'VRN',
-      to_place: 'MUC', airline: 'Beispiel-Airline', flight_number: 'XY 4410', visibility: 'PRIVATE', flight_leg: 'RETURN' }),
+      to_place: 'MUC', airline: 'Beispiel-Airline', flight_number: 'XY 4410', visibility: 'TRIP', flight_leg: 'RETURN',
+      // Travel TC3 (18.12.2026): für alle sichtbar, mit Check-in-Zeit → „Vorschläge zur Reise“ bietet die Check-in-Aufgabe an
+      checkin_opens_local: `${dateOnly(SUMMER + 6)}T17:05`, checkin_source: 'AIRLINE' }),
     demoBooking({ id: 6, trip: 2, kind: 'FLIGHT', title: '', status: 'PLANNED', start_date: dateOnly(SUMMER + 7), start_time: '19:20',
       start_tz: 'Europe/Berlin', end_date: dateOnly(SUMMER + 7), end_time: '20:25', end_tz: 'Europe/Berlin', from_place: 'MUC',
       to_place: 'DUS', airline: 'Beispiel-Airline', flight_number: 'XY 2007', visibility: 'PRIVATE', flight_leg: 'RETURN' }),

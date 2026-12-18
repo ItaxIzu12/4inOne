@@ -343,3 +343,21 @@ class TripHomeTask(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['trip_id', 'household_id', 'template'], name='unique_trip_home_task'),
         ]
+
+
+class TripCheckinTask(models.Model):
+    """„Für diesen Flug steht der Online-Check-in als Reiseaufgabe.“ (Travel TC3, 18.12.2026) Je Buchung höchstens eine
+    – so schlägt die Engine dieselbe Aufgabe nie zweimal vor, auch wenn die Aufgabe später umbenannt, erledigt oder
+    gelöscht wird (gelöscht heißt: die Person will sie nicht). Nur Kennungen, keine Inhalte."""
+
+    trip_id = models.PositiveBigIntegerField()
+    booking_id = models.PositiveBigIntegerField()
+    task_id = models.PositiveBigIntegerField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        indexes = [models.Index(fields=['trip_id'])]
+        constraints = [models.UniqueConstraint(fields=['booking_id'], name='unique_trip_checkin_task')]
+

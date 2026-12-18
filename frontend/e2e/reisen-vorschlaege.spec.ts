@@ -44,6 +44,18 @@ test('„Im Budget ansehen“ öffnet nur den Reiter, „Ausblenden“ entfernt 
   await expect(card(page).getByRole('status')).toContainText('ausgeblendet');
 });
 
+test('Check-in des Rückflugs als Reiseaufgabe vormerken (TC3)', async ({ page }) => {
+  await go(page);
+  const item = card(page).locator('li', { hasText: 'Check-in für „VRN → MUC“ vormerken' });
+  await expect(item).toContainText('um 17:05 Uhr (Ortszeit Abflug)');
+  await item.getByRole('button', { name: 'Als Aufgabe anlegen' }).click();
+  await expect(card(page).getByRole('status')).toContainText('„Online-Check-in: VRN → MUC“ steht jetzt in der Vorbereitung');
+  await expect(card(page).locator('li', { hasText: 'Check-in für' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Vorbereitung' }).click();
+  await expect(page.getByText('Online-Check-in: VRN → MUC').first()).toBeVisible();
+});
+
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [390, 1280]) {
     test(`Vorschläge barrierearm und ohne Querscrollen (${theme}, ${width}px)`, async ({ page }) => {
