@@ -32,10 +32,8 @@
   gap: 32px;
   height: 100dvh;
   padding: 36px clamp(32px, 4vw, 56px) 36px;
-  // feines Punktraster als Struktur statt Foto (Neubau 20.11.2026) — reine CSS-Fläche, kein Bild
+  // ruhige Tinten-Fläche (Punktraster am 18.12.2026 entfernt, Unslop)
   background-color: var(--brand-primary);
-  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 18px 18px;
   color: #fff;
 }
 .aside ::selection {
@@ -225,8 +223,6 @@
   min-height: 100dvh;
   padding: 24px clamp(20px, 4vw, 56px);
   background-color: var(--surface-app);
-  background-image: radial-gradient(var(--border-default) 1px, transparent 1px);
-  background-size: 20px 20px;
 }
 .panel__top {
   display: flex;
@@ -666,12 +662,10 @@ input[aria-invalid='true'] {
   .aside__privacy {
     font-size: 13px;
   }
-  // Handy/Tablet: die ganze Seite liegt auf Deep Forest mit Raster; das Formular kommt als weißes Sheet mit runden
+  // Handy/Tablet: die ganze Seite liegt auf der Tinten-Fläche; das Formular kommt als weißes Sheet mit runden
   // oberen Ecken (wie in einer App) — kein reines Weiß mehr, nichts liegt übereinander
   .auth {
     background-color: var(--brand-primary);
-    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-    background-size: 18px 18px;
   }
   .aside {
     background: transparent;

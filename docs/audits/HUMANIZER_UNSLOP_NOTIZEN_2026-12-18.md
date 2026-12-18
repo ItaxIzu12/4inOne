@@ -141,3 +141,6 @@ Behalten: Handyrahmen, Bordkarte, `area-deck`. Offen: Schritt 5 (nur mit Freigab
 Landing-Hero Text links, Bild rechts). Entscheidung der Produktverantwortung: beides so lassen. Begründung: Die farbige
 Kopfkarte ist der eine starke Moment je Bereich (`SECTION_IDENTITY.md`); der Hero „Text über großem Produktbild“ ist
 kein Slop, die geteilte Variante machte das Produktbild klein. Kein Code geändert.
+
+**18.12.2026 – Punktraster entfernt:** `login.scss` (3×) und `start-overview.scss` (1×). Dabei gefunden und behoben:
+„Privat, bis du etwas teilst.“ stand im Anmelde-Band doppelt (Einleitung und Schloss-Zeile; Folge von 1a–1e).

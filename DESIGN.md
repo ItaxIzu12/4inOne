@@ -24,6 +24,7 @@ Systematisch im Grundgerüst, flexibel im Inhalt. Keine Gradients, Glas, Glow, D
 - Genau ein aktiver Navigationspunkt; Bottom-Navigation am Handy: Start · Finanzen · Haushalt · Organisation · Reisen.
 - Seitenkopf: Titel · Untertitel · Hauptaktion rechts; eine Primary-Aktion je Ansicht.
 - Reiter in allen Bereichen gleich – ein Baustein `app-area-tabs` (seit 09.12.2026): 46 px, 16 px/400, aktiv 600 mit Unterstrich in Bereichsfarbe; Handy 44 px, 13 px, nur Text, füllt die Breite, sonst wischbar (gewählter Reiter rückt ins Bild); Trennlinie als innerer Schatten, damit der Unterstrich voll sichtbar bleibt (11.12.2026). Kopf→Inhalt 16 px (Handy 12).
+- Keine Punktraster als Hintergrund (18.12.2026); Anmeldung und Startübersicht auf ruhiger Fläche. Ältere Angaben „feines Punktraster“ unten sind überholt.
 - Radien nur 8 · 12 · 16 (18.12.2026); Kopfkarten 16 mit 8-px-Ecke; ältere Angaben 18–28 unten sind überholt. Ausnahme: Handyrahmen der Landing, Bordkarte.
 - Keine Verläufe, kein Glas, kein Weichzeichner auf Flächen (18.12.2026); Tiefe im Dunkelmodus über Flächenstufen und Haarlinien.
 - Labels in Satzschreibung ohne Sperrung, keine Kursive (18.12.2026); Ausnahme Bordkarte (Ticket-Optik).

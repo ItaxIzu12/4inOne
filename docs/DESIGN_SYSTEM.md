@@ -252,6 +252,10 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 
 ### Referenz und Migrationsstand
 
+- **Punktraster entfernt (18.12.2026, Unslop):** Anmeldung (Tinten-Band links, Formularseite, mobile Fläche) und
+  Startübersicht des neuen Kontos ohne `radial-gradient`-Punktraster; die Flächen bleiben (`--brand-primary`,
+  `--surface-app`). Dazu im Anmelde-Band die doppelte Aussage „Privat, bis du etwas teilst.“ aus der Einleitung
+  genommen – sie steht schon in der Schloss-Zeile darunter.
 - **Radien nur noch 8 · 12 · 16 (18.12.2026, Unslop Schritt 4):** 46 Stellen über 16 px auf 16 gesetzt (Karten,
   Kopfkarten, Seitenleiste, Bottom-Sheets, Einstellungen, Profil, Admin, Rechtsseiten, Landing-Karten, Finanzen
   `--card-radius`/`--fin-panel-radius`, Editorial `--radius`). Die Kopfkarten behalten ihre engere 8-px-Ecke oben rechts
