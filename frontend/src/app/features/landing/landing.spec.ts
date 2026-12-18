@@ -15,7 +15,7 @@ describe('Landing', () => {
     const { el } = render();
     const ids = Array.from(el.querySelectorAll('main > section')).map((s) => s.id);
     expect(ids).toEqual(['', 'produkt', 'verknuepfen', 'bereiche', 'privat', 'fragen', '']);
-    expect(el.querySelector('h1')?.textContent).toBe('Vier Bereiche für deinen Alltag – und was zusammengehört, ist verbunden.');
+    expect(el.querySelector('h1')?.textContent).toBe('Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.');
     expect(el.querySelector('.hero__lead')?.textContent).toContain('Reisekasse weiß, zu welcher Reise sie');
   });
 
@@ -170,10 +170,10 @@ describe('Landing', () => {
     expect(text).not.toMatch(/Testimonial|Bewertung|Tausende|\d+\s?(k|K)?\+? Nutzer|kostenlos|gratis|€\s?\/\s?Monat|KI\b|Beta|100\s?% sicher/);
   });
 
-  it('says each core message once: "was zusammengehört" only in the headline, no second "Probier aus" heading, one promise per area', () => {
+  it('says each core message once: "verbindet, was dazugehört" only in the headline, no second "Probier aus" heading, one promise per area', () => {
     const { component, el } = render();
     const text = el.querySelector('main')!.textContent!;
-    expect(text.match(/zusammengehört/g)).toHaveLength(1);
+    expect(text.match(/verbindet, was dazugehört/g)).toHaveLength(1);
     expect(Array.from(el.querySelectorAll('h2')).filter((h) => h.textContent!.startsWith('Probier aus'))).toHaveLength(1);
     expect(text.match(/ändert keine Rechte/g)).toHaveLength(1);
     expect(el.querySelector('.panel__promise')).toBeNull();

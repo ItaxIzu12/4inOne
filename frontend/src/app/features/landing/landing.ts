@@ -337,8 +337,8 @@ export class Landing {
   /** Beispiel für Freigaben (so beschriftet) — nach dem echten Rechtemodell: Finanzen nie teilbar. */
   readonly shareExample: { tone: AreaTone; icon: IconName; what: string; who: string; note: string }[] = [
     { tone: 'finance', icon: 'finance', what: 'Finanzen', who: 'Nur du', note: 'Nicht teilbar' },
-    { tone: 'household', icon: 'household', what: 'Haushalt „Zuhause“', who: 'Du und Alex', note: 'Bewusst geteilt' },
-    { tone: 'travel', icon: 'travel', what: 'Reise „Berlin“', who: 'Du und Ben', note: 'Nur diese Reise' },
+    { tone: 'household', icon: 'household', what: 'Haushalt „Zuhause“', who: 'Du und Max', note: 'Bewusst geteilt' },
+    { tone: 'travel', icon: 'travel', what: 'Reise „Berlin“', who: 'Du und Lena', note: 'Nur diese Reise' },
   ];
 
   readonly faq: Question[] = [

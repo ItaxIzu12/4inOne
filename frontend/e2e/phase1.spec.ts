@@ -6,8 +6,8 @@ for (const width of [360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.route('http://localhost:8000/api/**', (route) => route.abort());
     await page.goto('/demo');
-    // Die Begrüßung folgt der Tageszeit (Guten Morgen / Hallo / Guten Abend).
-    await expect(page.getByRole('heading', { name: /^(Guten Morgen|Guten Tag|Guten Abend),? Sophie!$/ })).toBeVisible();
+    // Der Seitentitel ist der Tag (z. B. „Freitag, 18. Dezember“), keine Begrüßung.
+    await expect(page.getByRole('heading', { name: /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width < 761) await expect(page.locator('.mobile-nav')).toBeVisible();
     // Die vier Bereiche erreicht man über die Navigation (am Handy unten) — die Startseite ist kein zweites Menü.

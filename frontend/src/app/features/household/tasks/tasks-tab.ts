@@ -310,7 +310,7 @@ export class AufgabenTab {
     return {
       anstehend: 'Keine offenen Aufgaben. Leg eine Aufgabe an oder richte eine Routine ein.',
       heute: 'Heute ist nichts fällig.',
-      ueberfaellig: 'Nichts überfällig – alles im Griff.',
+      ueberfaellig: 'Nichts überfällig',
       wiederkehrend: '',
       erledigt: 'Noch nichts erledigt.',
     }[this.view()];

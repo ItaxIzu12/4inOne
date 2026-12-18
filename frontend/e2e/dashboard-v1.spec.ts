@@ -11,7 +11,7 @@ async function demo(page: Page, width = 1440) {
   await page.setViewportSize({ width, height: 900 });
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
   await page.goto('/demo');
-  await expect(page.locator('h1')).toContainText('Sophie');
+  await expect(page.locator('.profile-name')).toContainText('Sophie');
 }
 
 test('no second menu: overdue first, the next appointment on the stage, Demnächst, one "Für dich", one budget figure', async ({ page }) => {
@@ -41,7 +41,7 @@ test('no second menu: overdue first, the next appointment on the stage, Demnäch
   await expect(answers).toHaveCount(4);
   await expect(answers.nth(3)).toContainText('12 Tage');
   await expect(answers.nth(3)).toHaveAttribute('href', /\/demo\/reisen\?trip=/);
-  await expect(page.locator('app-dash-progress')).toContainText('Dein Fortschritt');
+  await expect(page.locator('app-dash-progress')).toContainText('Fortschritt');
 
   // Demnächst: nächste Reise als Bordkarte (öffnet die Reise) und nächste Frist, je mit Weg dorthin
   const trip = page.locator('.soon app-trip-pass .pass');
@@ -159,7 +159,7 @@ test('a real account without data gets calm empty states, no demo data, no sugge
   const tripRequests: string[] = [];
   page.on('request', (req) => req.url().includes('/reisen/trips/') && tripRequests.push(req.url()));
   await page.goto('/');
-  await expect(page.locator('h1')).toContainText('Mira');
+  await expect(page.locator('.profile-name')).toContainText('Mira');
   await expect(page.locator('.today')).toContainText('Heute ist nichts Dringendes offen');
   await expect(page.locator('.soon')).toContainText('keine Reise und keine Frist');
   await expect(page.locator('.for-you')).toHaveCount(0);

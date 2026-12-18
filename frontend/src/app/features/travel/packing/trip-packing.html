@@ -41,7 +41,7 @@
     <span class="bar" role="progressbar" aria-label="Packliste" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pct()"><span [style.width.%]="pct()"></span></span>
 
     @if (allPacked()) {
-      <p class="all-packed" role="status"><span aria-hidden="true"><app-icon name="check" /></span>Alles gepackt – gute Reise!</p>
+      <p class="all-packed" role="status"><span aria-hidden="true"><app-icon name="check" /></span>Alles gepackt</p>
     }
 
     @if (canEdit()) {

@@ -50,17 +50,22 @@
             </div>
           }
           <!-- am Handy: kurzes Datum unter dem Logo (am Rechner steht es ausführlich rechts) -->
-          <time class="mobile-date" [attr.datetime]="todayIso">{{ todayShort }}</time>
+          <!-- Startseite: der Tag ist dort der Seitentitel, deshalb hier nicht noch einmal -->
+          @if (!dashboardHeader()) {
+            <time class="mobile-date" [attr.datetime]="todayIso">{{ todayShort }}</time>
+          }
         </div>
       </div>
       <!-- Globale Kopfzeile: Datum auf jeder Seite und die Suche über alle Bereiche (O4, app-global-search). -->
       @if (searchEnabled) {
         <app-global-search [demo]="isDemoRoute()" />
       }
-      <time class="dashboard-date" [attr.datetime]="todayIso">
-        <span class="dashboard-date__icon" aria-hidden="true"><app-icon name="calendar" /></span>
-        <span class="dashboard-date__text"><small>{{ todayWeekday }}</small><b>{{ todayDate }}</b></span>
-      </time>
+      @if (!dashboardHeader()) {
+        <time class="dashboard-date" [attr.datetime]="todayIso">
+          <span class="dashboard-date__icon" aria-hidden="true"><app-icon name="calendar" /></span>
+          <span class="dashboard-date__text"><small>{{ todayWeekday }}</small><b>{{ todayDate }}</b></span>
+        </time>
+      }
       <div class="profile">
         <app-notification-bell [demo]="isDemoRoute()" />
         <div class="account">

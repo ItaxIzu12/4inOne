@@ -9,7 +9,7 @@ storniert, nicht mehr sichtbar oder ihr Zeitpunkt geändert, erscheint die Zeile
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -20,12 +20,9 @@ from . import lifecycle
 from .access import trips_visible_to
 from .booking_moments import route
 from .models import Trip, TripBooking, TripParticipant
+from .push_reminders import DEPARTURE_LEAD, LATE_AFTER, departure_title, still_valid, trip_start_due
 
 AREA = 'reisen'
-# Wie weit ein Lauf zurückschaut. Was darin fällig wurde und noch gilt, holt die Glocke nach.
-LOOKBACK = timedelta(hours=24)
-# Ab wann eine Zeile „verspätet zugestellt“ zeigt (Regel 8): mehr als zwei Läufe zu spät.
-LATE_AFTER = timedelta(minutes=15)
 
 
 def _members(trip_id: int, only_user: int | None) -> set[int]:
@@ -41,17 +38,13 @@ def _members(trip_id: int, only_user: int | None) -> set[int]:
 
 def deliver_inapp(now: datetime | None = None, dry_run: bool = False) -> dict:
     """Fällige Erinnerungen in die Glocke. Doppelte oder gleichzeitige Läufe sind sicher (eindeutiger Schlüssel)."""
-    from .push_reminders import due_reminders
-
     from core.notifications import KEEP_REMINDERS
 
     now = now or timezone.now()
     stats = {'due': 0, 'created': 0, 'skipped': 0, 'expired': 0}
-    for reminder in due_reminders(now, LOOKBACK):
-        # Nachholen nach einem Ausfall: nur, was noch gilt (Regel 9); Verfallenes nur zählen.
-        if reminder.valid_until is not None and reminder.valid_until <= now:
-            stats['expired'] += 1
-            continue
+    # Nachholen nach einem Ausfall: nur, was noch gilt (Regel 9); Verfallenes nur zählen.
+    reminders, stats['expired'] = still_valid(now)
+    for reminder in reminders:
         stats['due'] += 1
         for user_id in _members(reminder.trip_id, reminder.only_user):
             if dry_run:
@@ -85,7 +78,7 @@ def _local(at: datetime, tz_name: str) -> datetime:
 
 def notices(user, rows) -> dict[int, dict]:
     """core/registry.py › reminder_notices: nur Zeilen, die noch zur aktuellen Quelle passen."""
-    from .push_reminders import DEPARTURE_LEAD, TRIP_START_HOUR, _zone
+    from django.conf import settings
 
     rows = [r for r in rows if r.area == AREA]
     if not rows:
@@ -104,14 +97,17 @@ def notices(user, rows) -> dict[int, dict]:
         if trip is None:
             continue
         query = {'trip': trip.pk}
+        late = bool(row.due_at and row.created_at - row.due_at > LATE_AFTER)  # Regel 8: nach einem Ausfall nachgeholt
         if row.topic == 'TRIP_START':
             if row.key != f'tripstart:{trip.pk}:{trip.start_date.isoformat()}':
                 continue
-            due = datetime.combine(trip.start_date - timedelta(days=1), TRIP_START_HOUR, tzinfo=_zone(''))
+            due, _ = trip_start_due(trip)
+            # Zone nur nennen, wenn sie nicht die des Servers (also zu Hause) ist
+            zone = '' if due.tzinfo.key == settings.TIME_ZONE else f' Ortszeit {due.tzinfo.key.split("/")[-1].replace("_", " ")}'
             out[row.pk] = {'topic': row.topic, 'title': 'Morgen geht’s los', 'icon': 'luggage',
                            'text': f'„{trip.title}“ beginnt am {trip.start_date:%d.%m.%Y}. Ein Blick in Packliste und Ablauf lohnt sich.',
-                           'due_at': due.isoformat(), 'due_label': f'fällig {due:%d.%m.}, {due:%H:%M} Uhr',
-                           'link': '/reisen/meine-reisen', 'query': query}
+                           'due_at': due.isoformat(), 'due_label': f'fällig {due:%d.%m.}, {due:%H:%M} Uhr{zone}',
+                           'link': '/reisen/meine-reisen', 'query': query, 'late': late}
             continue
         b = bookings.get(row.source_id)
         if b is None:
@@ -126,19 +122,17 @@ def notices(user, rows) -> dict[int, dict]:
             out[row.pk] = {'topic': row.topic, 'title': 'Online-Check-in ist offen', 'icon': 'ticket',
                            'text': f'Flug {route(b)}{number} am {dep:%d.%m.} um {dep:%H:%M} Uhr {where}.',
                            'due_at': b.checkin_opens_at.isoformat(), 'due_label': f'fällig {due:%d.%m.}, {due:%H:%M} {where}',
-                           'link': '/reisen/meine-reisen', 'query': query}
+                           'link': '/reisen/meine-reisen', 'query': query, 'late': late}
         elif row.topic == 'DEPARTURE':
             if row.key != f'departure:{b.pk}:{_ts(b.starts_at)}':
                 continue
             dep = _local(b.starts_at, b.start_tz)
             due = _local(b.starts_at - DEPARTURE_LEAD, b.start_tz)
             flight = b.kind == TripBooking.Kind.FLIGHT
-            out[row.pk] = {'topic': row.topic, 'title': f'{"Abflug" if flight else "Abfahrt"} in 3 Stunden',
+            out[row.pk] = {'topic': row.topic, 'title': departure_title(b, late),
                            'icon': 'travel' if flight else 'train',
                            'text': f'{"Flug" if flight else "Zug"} {route(b)} um {dep:%H:%M} Uhr {where}.',
                            'due_at': (b.starts_at - DEPARTURE_LEAD).isoformat(),
-                           'due_label': f'fällig {due:%d.%m.}, {due:%H:%M} {where}', 'link': '/reisen/meine-reisen', 'query': query}
-    for row in rows:  # Regel 8: nach einem Ausfall nachgeholt
-        if row.pk in out:
-            out[row.pk]['late'] = bool(row.due_at and row.created_at - row.due_at > LATE_AFTER)
+                           'due_label': f'fällig {due:%d.%m.}, {due:%H:%M} {where}', 'link': '/reisen/meine-reisen',
+                           'query': query, 'late': late}
     return out

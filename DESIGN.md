@@ -24,7 +24,8 @@ Systematisch im Grundgerüst, flexibel im Inhalt. Keine Gradients, Glas, Glow, D
 - Genau ein aktiver Navigationspunkt; Bottom-Navigation am Handy: Start · Finanzen · Haushalt · Organisation · Reisen.
 - Seitenkopf: Titel · Untertitel · Hauptaktion rechts; eine Primary-Aktion je Ansicht.
 - Reiter in allen Bereichen gleich – ein Baustein `app-area-tabs` (seit 09.12.2026): 46 px, 16 px/400, aktiv 600 mit Unterstrich in Bereichsfarbe; Handy 44 px, 13 px, nur Text, füllt die Breite, sonst wischbar (gewählter Reiter rückt ins Bild); Trennlinie als innerer Schatten, damit der Unterstrich voll sichtbar bleibt (11.12.2026). Kopf→Inhalt 16 px (Handy 12).
-- Seitentitel am Handy überall auf derselben Höhe (auch „Guten Morgen“ auf der Startseite: Abstand zur Kopfzeile wie in den Bereichen).
+- Texte ohne KI-Floskeln (18.12.2026, `docs/audits/UNSLOP_AUDIT_2026-12-18.md`): Startseiten-Titel ist der Tag („Freitag, 18. Dezember“) statt „Guten Abend, Sophie!“, das Kopfzeilen-Datum entfällt dort; keine Ausrufezeichen, kein „auf einen Blick“, Rubriken „Fortschritt“, „Passt in deine freie Zeit“, „Vorschlag“; Landing-Überschrift „Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.“, Beispielnamen Max und Lena.
+- Seitentitel am Handy überall auf derselben Höhe (auch der Tagestitel „Freitag, 18. Dezember“ auf der Startseite: Abstand zur Kopfzeile wie in den Bereichen).
 - Formularfelder (Feld, Auswahl, Datum, Uhrzeit) einheitlich 15 px am Rechner, 16 px am Handy.
 - Inaktive Reiter in allen Bereichen `--text-secondary` (kein bereichsgefärbtes Grau); Bereichsfarbe nur aktiv.
 - Karten: Radius 16, Rand `--border-subtle`, Innenabstand 20/22 px (Handy 16), kein Schatten. Kartenüberschrift h2 18 px, h3 16 px.

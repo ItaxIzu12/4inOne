@@ -48,7 +48,7 @@ test('1 · Registrierung und Onboarding mit erster echter Ausgabe', async ({ bro
   await p.getByLabel('Wofür?').fill('Bäckerei');
   await p.locator('.chip').first().click();
   await p.getByRole('button', { name: 'Speichern' }).click();
-  await expect(p.getByRole('heading', { name: /Alles bereit/ })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Dein Konto ist eingerichtet' })).toBeVisible();
   await expect(p.getByText('Bäckerei')).toBeVisible();
   await p.getByRole('button', { name: 'Zu Finanzen' }).click();
   await expect(p).toHaveURL(/\/finanzen/);
@@ -61,7 +61,7 @@ test('2 · Startseite erklärt die vier Bereiche und kennt die erste Ausgabe', a
   await expect(start.getByRole('heading', { name: 'Dein Start mit Lumiknot' })).toBeVisible();
   await expect(start).toContainText('0 von 4 Bereichen eingerichtet');
   await expect(start.locator('.so__row', { hasText: 'Finanzen' })).toContainText('1 von 3 · als Nächstes: Monatsbudget');
-  await expect(p.getByRole('heading', { name: /Sophie/ })).toBeVisible();
+  await expect(p.locator('.profile-name')).toContainText('Sophie');
 });
 
 test('3 · Finanzen: Monatsbudget, Einnahme, Sparziel', async () => {
@@ -257,7 +257,7 @@ test('6 · Reisen: Reise, Packliste, Aufgabe, Budget', async () => {
 test('7 · Startseite nach dem Einrichten: echte Inhalte statt Leitfaden', async () => {
   const p = sophie;
   await p.goto('/');
-  await expect(p.getByRole('heading', { name: 'Guten Tag, Sophie Weber!' }).or(p.getByRole('heading', { name: /Sophie Weber!/ }))).toBeVisible();
+  await expect(p.getByRole('heading', { level: 1, name: /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/ })).toBeVisible();
   await expect(p.locator('app-start-overview')).toHaveCount(0); // alle vier Bereiche eingerichtet
   await expect(p.getByRole('region', { name: 'Finanzen' })).toContainText('787,60', { timeout: 10_000 });
 });

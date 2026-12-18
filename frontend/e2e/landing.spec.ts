@@ -54,7 +54,7 @@ for (const width of [360, 820, 1440]) {
     // mitten im Übergang (zufällig, je nach Timing).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Vier Bereiche für deinen Alltag – und was zusammengehört, ist verbunden.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.' })).toBeVisible();
     await expect(page.locator('app-dashboard')).toHaveCount(0);
     await expect(page.locator('.demo-banner')).toHaveCount(0);
     expect(calls).toEqual([]);
@@ -73,7 +73,8 @@ for (const width of [360, 820, 1440]) {
     await page.locator('.hero').getByRole('link', { name: 'Demo ohne Anmeldung testen' }).click();
     await expect(page).toHaveURL('/demo');
     await expect(page.locator('.demo-banner')).toBeVisible();
-    await expect(page.getByRole('heading', { name: /^(Guten Morgen|Guten Tag|Guten Abend),? Sophie!$/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/ })).toBeVisible();
+    await expect(page.locator('.profile-name')).toContainText('Sophie');
     expect(calls).toEqual([]);
   });
 }
@@ -87,10 +88,12 @@ test('login returns to root, reload restores real dashboard, logout returns to l
   await page.locator('[formControlName="password"]').fill('TestPassword123!');
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { name: /^(Guten Morgen|Guten Tag|Guten Abend),? Mira!$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/ })).toBeVisible();
+  await expect(page.locator('.profile-name')).toContainText('Mira');
   await expect(page.locator('.demo-banner')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: /^(Guten Morgen|Guten Tag|Guten Abend),? Mira!$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/ })).toBeVisible();
+  await expect(page.locator('.profile-name')).toContainText('Mira');
   await page.getByRole('button', { name: 'Kontomenü' }).click();
   await page.getByRole('menuitem', { name: 'Abmelden' }).click();
   await expect(page).toHaveURL('/');
@@ -116,7 +119,8 @@ test('registration routes new accounts to onboarding without app prefix', async 
 test('demo stays isolated for signed-in users and its links stay in demo', async ({ page }) => {
   const calls = await session(page, true);
   await page.goto('/demo');
-  await expect(page.getByRole('heading', { name: /^(Guten Morgen|Guten Tag|Guten Abend),? Sophie!$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/ })).toBeVisible();
+  await expect(page.locator('.profile-name')).toContainText('Sophie');
   await page.getByRole('link', { name: 'Finanzen', exact: true }).first().click();
   await expect(page).toHaveURL('/demo/finanzen');
   await expect(page.locator('.demo-banner')).toBeVisible();
@@ -142,13 +146,14 @@ test('private links require login; legacy bookmarks retain query and fragment', 
   await expect(page).toHaveURL('/finanzen?month=2026-10#budget');
   await page.goto('/app');
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { name: /^(Guten Morgen|Guten Tag|Guten Abend),? Mira!$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/ })).toBeVisible();
+  await expect(page.locator('.profile-name')).toContainText('Mira');
 });
 
 test('landing: honest story in order, one hero action, real links, no invented claims', async ({ page }) => {
   await session(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Vier Bereiche für deinen Alltag – und was zusammengehört, ist verbunden.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.');
   const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
   const order = ['Vier Apps wissen', 'Probier aus', 'Jeder Bereich hat', 'Privat ist', 'Häufige Fragen', 'Fang mit einem Bereich an'];
   expect(order.map((t) => headings.findIndex((h) => h.replace(/\s+/g, ' ').includes(t)))).toEqual([...order.keys()]);

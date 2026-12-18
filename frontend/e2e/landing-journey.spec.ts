@@ -43,7 +43,7 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
       const { privateCalls } = await visitor(page);
       await page.goto('/');
       const h1 = page.getByRole('heading', { level: 1 });
-      await expect(h1).toHaveText('Vier Bereiche für deinen Alltag – und was zusammengehört, ist verbunden.');
+      await expect(h1).toHaveText('Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.');
       // Darunter: die vier Bereiche und ein konkretes Beispiel für „verbunden“ (statt den Kernsatz zu wiederholen)
       const lead = page.locator('.hero__lead');
       await expect(lead).toContainText('Finanzen, Haushalt, Organisation und Reisen');
@@ -84,7 +84,7 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
       await play.getByRole('link', { name: 'In der Demo weitermachen' }).click();
       await expect(page).toHaveURL('/demo');
       await expect(page.locator('.demo-banner')).toBeVisible();
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(Guten Morgen|Guten Tag|Guten Abend),? Sophie!$/);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/);
       expect(privateCalls).toEqual([]);
       expect(errors).toEqual([]);
     });
@@ -283,7 +283,7 @@ test('Sicherheit: Eingaben über die Adresse werden nie als Code ausgeführt, Re
 // schnelle Handys. Kein ausführbares Inline-Skript, sonst blockiert die strenge CSP (deploy/nginx) die Seite.
 test('öffentliche Seiten kommen fertig gerendert, ohne Inline-Skript und ohne persönliche Daten', async ({ request }) => {
   for (const [path, heading] of [
-    ['/', 'Vier Bereiche für deinen Alltag'],
+    ['/', 'Du organisierst etwas einmal'],
     ['/impressum', 'Impressum'],
     ['/datenschutz', 'Datenschutz'],
   ]) {

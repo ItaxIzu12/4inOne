@@ -248,6 +248,7 @@ def test_catch_up_after_outage_delivers_valid_and_counts_expired():
     Notification.objects.update(created_at=NOW)
     shown = _bell(anna)
     assert len(shown) == 1 and shown[0]['reminder']['late'] is True  # „verspätet zugestellt“
+    assert shown[0]['reminder']['title'] == 'Abflug um 10:00 Uhr'  # nicht mehr „in 3 Stunden“ (R2)
 
 
 @pytest.mark.django_db
@@ -293,3 +294,55 @@ def test_command_reports_bell_line(capsys):
         call_command('send_push_notifications')
     out = capsys.readouterr().out
     assert 'Glocke (Reisen): 1 fällig, 1 zugestellt' in out
+
+
+# --------------------------------------------------------------------------- Travel R2: Zone der Reise
+
+
+@pytest.mark.django_db
+def test_trip_start_uses_the_trips_own_zone():
+    anna = _user('anna')
+    _trip(anna, start=datetime(2027, 5, 11).date(), timezone='Asia/Tokyo')
+    due = datetime(2027, 5, 10, 18, 0, tzinfo=ZoneInfo('Asia/Tokyo'))  # 09:00 UTC, 11:00 in Berlin
+    assert reminders.deliver_inapp(due - timedelta(seconds=1))['created'] == 0
+    assert reminders.deliver_inapp(due)['created'] == 1
+    assert Notification.objects.get().due_at == due
+    assert _bell(anna)[0]['reminder']['due_label'] == 'fällig 10.05., 18:00 Uhr Ortszeit Tokyo'
+
+
+@pytest.mark.django_db
+def test_trip_start_falls_back_to_first_flight_zone_then_server():
+    anna = _user('anna')
+    trip = _trip(anna, start=datetime(2027, 5, 11).date())
+    ny = ZoneInfo('America/New_York')
+    _flight(trip, datetime(2027, 5, 11, 9, 0, tzinfo=ny), tz='America/New_York', from_place='JFK')
+    _flight(trip, datetime(2027, 5, 12, 9, 0, tzinfo=UTC), tz='UTC', title='später')
+    due = datetime(2027, 5, 10, 18, 0, tzinfo=ny)
+    assert reminders.deliver_inapp(due - timedelta(minutes=1))['created'] == 0
+    assert reminders.deliver_inapp(due)['created'] == 1
+    assert Notification.objects.get(topic='TRIP_START').due_at == due
+
+    other = _trip(anna, start=datetime(2027, 6, 2).date(), title='Ohne Flug')
+    home = datetime(2027, 6, 1, 18, 0, tzinfo=ZoneInfo('Europe/Berlin'))
+    reminders.deliver_inapp(home)
+    row = Notification.objects.get(topic='TRIP_START', ref_id=other.pk)
+    assert row.due_at == home
+    assert _bell(anna)[0]['reminder']['due_label'] == 'fällig 01.06., 18:00 Uhr'  # Serverzone: keine Ortsangabe
+
+
+@pytest.mark.django_db
+def test_trip_start_across_us_dst_in_trip_zone():
+    anna = _user('anna')
+    _trip(anna, start=datetime(2027, 3, 15).date(), timezone='America/New_York')  # Umstellung USA: 14.03.2027
+    due_utc = datetime(2027, 3, 14, 22, 0, tzinfo=UTC)  # 18:00 EDT (UTC-4), nicht 23:00 wie in EST
+    assert reminders.deliver_inapp(due_utc - timedelta(seconds=1))['created'] == 0
+    assert reminders.deliver_inapp(due_utc)['created'] == 1
+
+
+@pytest.mark.django_db
+def test_trip_start_expires_at_midnight_in_trip_zone():
+    anna = _user('anna')
+    _trip(anna, start=datetime(2027, 5, 11).date(), timezone='Asia/Tokyo')
+    midnight = datetime(2027, 5, 11, 0, 0, tzinfo=ZoneInfo('Asia/Tokyo'))
+    stats = reminders.deliver_inapp(midnight)
+    assert stats['created'] == 0 and stats['expired'] == 1

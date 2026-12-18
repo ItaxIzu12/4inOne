@@ -240,7 +240,7 @@ def test_trip_start_cancelled_and_without_keys(keys, settings):
     settings.VAPID_PRIVATE_KEY = PRIVATE
     with mock.patch('core.webpush.requests.post', return_value=mock.Mock(status_code=201)):
         stats = send_due(now)
-    assert stats == {'due': 1, 'sent': 1, 'skipped': 0, 'failed': 0}
+    assert stats == {'due': 1, 'sent': 1, 'skipped': 0, 'failed': 0, 'expired': 0}
     assert PushDelivery.objects.get().key.startswith(f'tripstart:{trip.pk}:')
 
 
@@ -249,3 +249,34 @@ def test_generate_vapid_keys_command(capsys):
     out = capsys.readouterr().out
     private = next(line.split('=', 1)[1] for line in out.splitlines() if line.startswith('VAPID_PRIVATE_KEY='))
     assert len(webpush.b64url_decode(private)) == 32
+
+
+@pytest.mark.django_db
+def test_push_catches_up_after_outage_with_honest_text(keys):
+    """Travel R2: nach 6 Stunden Pause holt Push nach, was noch gilt; Verfallenes nur gezählt; Text nennt die Uhrzeit."""
+    from reisen.models import Trip, TripBooking, TripParticipant
+    from reisen.push_reminders import send_due
+
+    anna = _user('anna')
+    PushSubscription.objects.create(user=anna, endpoint=FCM, p256dh=UA_PUBLIC, auth=AUTH)
+    now = datetime(2027, 5, 10, 8, 0, tzinfo=dt_timezone.utc)
+    trip = Trip.objects.create(owner=anna, title='Lissabon', start_date=now.date(), end_date=now.date() + timedelta(days=4))
+    TripParticipant.objects.create(trip=trip, user=anna, role=TripParticipant.Role.OWNER)
+
+    def flight(departs, title):
+        return TripBooking.objects.create(
+            trip=trip, kind=TripBooking.Kind.FLIGHT, title=title, from_place='LIS', to_place='FRA', start_date=departs.date(),
+            start_time=departs.time(), start_tz='UTC', starts_at=departs, created_by=anna)
+
+    flight(now + timedelta(hours=1), 'noch gültig')       # fällig vor 2 Stunden
+    flight(now - timedelta(minutes=30), 'abgeflogen')     # verfallen
+    bodies = []
+    with mock.patch('reisen.push_reminders.deliver', side_effect=lambda sub, payload, urgency: bodies.append(payload) or True):
+        stats = send_due(now)
+        again = send_due(now + timedelta(minutes=5))
+    # „Morgen geht's los“ von gestern 18:00 galt bis Mitternacht: verfallen
+    assert stats == {'due': 1, 'sent': 1, 'skipped': 0, 'failed': 0, 'expired': 2}
+    assert again['sent'] == 0 and again['skipped'] == 1
+    assert len(bodies) == 1
+    text = bodies[0].decode()
+    assert 'Abflug um 09:00 Uhr' in text and 'in 3 Stunden' not in text

@@ -39,7 +39,7 @@
       } @else {
         <app-travel-page-header
           [title]="listView ? 'Meine Reisen' : 'Reisen'"
-          [subtitle]="listView ? 'Alle Reisen – bevorstehend, vergangen und abgesagt.' : 'Wohin, wann und was noch fehlt – jede Reise auf einen Blick.'"
+          [subtitle]="listView ? 'Alle Reisen – bevorstehend, vergangen und abgesagt.' : 'Wohin, wann und was noch fehlt'"
         >
           @if (trips().length) {
             <button headerAction class="primary" aria-label="Reise erstellen" (click)="openTripEditor()"><app-icon name="plus" /><span>Reise</span></button>

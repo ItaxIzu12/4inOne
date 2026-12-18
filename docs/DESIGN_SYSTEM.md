@@ -252,6 +252,12 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 
 ### Referenz und Migrationsstand
 
+- **Texte ohne KI-Floskeln (18.12.2026, `docs/audits/UNSLOP_AUDIT_2026-12-18.md` › Text):** Startseiten-Titel = Tag
+  (`Intl.DateTimeFormat`, „Freitag, 18. Dezember“) statt Begrüßung mit Ausrufezeichen; die App-Shell blendet ihr Datum
+  auf der Startseite aus (`dashboardHeader`), damit es nicht doppelt steht. Ersetzt: „Schön, dass du wieder da bist.“ →
+  „Mit deinem Lumiknot-Konto“, „Alles bereit, …“ → „Dein Konto ist eingerichtet“, „gute Reise!“, „Danke!“, „alles im
+  Griff“, fünfmal „auf einen Blick“; Rubriken „Fortschritt“, „Passt in deine freie Zeit“, „Vorschlag“; Landing-H1
+  „Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.“; Beispielnamen Max und Lena statt Alex und Ben.
 - **Brand Governance (28.11.2026, `docs/BRAND_GOVERNANCE.md`):** jedes Marken- und Designthema hat genau ein
   verbindliches Dokument; Freigabestufen A–D, Anti-Generic-Regeln, Architekturgrenzen. Bild- und Iconsprache neu in
   `docs/BRAND_GUIDELINES.md`; veraltete Abschnitte hier (alte Bereichsfarben, Material-Symbols-Regel, 15–20 % 3D)

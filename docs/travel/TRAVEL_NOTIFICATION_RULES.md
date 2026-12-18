@@ -33,7 +33,8 @@ geplant.
    „verspätet zugestellt“.
 9. **Nachholen.** Ein Lauf stellt alles zu, was seit dem letzten Lauf fällig wurde und **noch gilt** (Gültigkeit je
    Art, § 2). Ältere oder nicht mehr gültige Vorkommen verfallen still und werden nur gezählt. Heute (R1): die
-   Glocke schaut 24 Stunden zurück und prüft die Gültigkeit; Push behält bis R2 das 30-Minuten-Fenster.
+   Glocke schaut 24 Stunden zurück und prüft die Gültigkeit; seit R2 (18.12.2026) auch Push. Eine verspätet
+   zugestellte Erinnerung nennt die Uhrzeit („Abflug um 09:00 Uhr“) statt einer Frist („in 3 Stunden“).
 10. **Kanäle.** Die Glocke ist der Standard. Push ist zusätzlich und nur möglich mit eingerichteten VAPID-Schlüsseln,
     mindestens einem Gerät und eingeschaltetem Thema. Lumiknot verspricht keine Push-Zustellung und zeigt im Profil
     an, warum Push auf einem Gerät nicht geht (heute schon für iOS und fehlende Schlüssel).
@@ -45,7 +46,7 @@ noch zugestellt wird.
 
 | Art (Schlüssel) | Auslöser | Fällig | Zeitzone | Gültig bis | Empfänger | Standard Glocke / Push |
 |---|---|---|---|---|---|---|
-| **Abreise** (`tripstart`) | Reise mit Startdatum | Vortag 18:00 (heute: Zone des Servers) | Zone der Reise (`Trip.timezone`), sonst Zone des ersten Abflugs, sonst Server | Reisebeginn 00:00 | alle der Reise | an / an |
+| **Abreise** (`tripstart`) | Reise mit Startdatum | Vortag 18:00 (seit R2) | Zone der Reise (`Trip.timezone`), sonst Zone des ersten Abflugs, sonst Server | Reisebeginn 00:00 | alle der Reise | an / an |
 | **Vorbereitung** (`preptask`) | offene Reiseaufgabe mit `due_date` | mit Uhrzeit: zur Fälligkeit; ohne: 09:00 am Fälligkeitstag | Zone der Reise | Ende des Fälligkeitstags | zuständige Person; ohne Zuständigkeit alle mit Schreibrecht | an / aus |
 | **Check-in** (`checkin`, heute) | Flug mit eingetragenem `checkin_opens_at`, nicht eingecheckt | zur Öffnung | Abflugort (`start_tz`) für die Anzeige | `checkin_closes_at`, sonst Abflug | alle der Reise; „Nur ich“ nur selbst | an / an |
 | **Check-in schließt** (`checkinclose`) | `checkin_closes_at` eingetragen, nicht eingecheckt | 3 Stunden vor Schluss | Abflugort | `checkin_closes_at` | wie Check-in | an / an |

@@ -204,7 +204,7 @@
         <!-- ===================== Fertig ===================== -->
         @case (4) {
           <span class="done__mark" aria-hidden="true"><app-icon name="check" /></span>
-          <h1 id="ob-heading" #heading tabindex="-1">Alles bereit{{ profile.controls.name.value ? ', ' + profile.controls.name.value.trim() : '' }}</h1>
+          <h1 id="ob-heading" #heading tabindex="-1">Dein Konto ist eingerichtet</h1>
           @if (created(); as c) {
             <p class="lead">Dein erster Eintrag ist gespeichert:</p>
             <div class="created" [class]="'created created--' + c.area">

@@ -954,10 +954,8 @@ export class Dashboard {
     if (days === 0) return "Heute geht's los";
     return days === 1 ? 'in 1 Tag' : `in ${days} Tagen`;
   }
-  readonly greeting = (() => {
-    const hour = new Date().getHours();
-    return hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend';
-  })();
+  /** Seitentitel: der Tag („Freitag, 18. Dezember“) statt einer Begrüßung (docs/audits/UNSLOP_AUDIT_2026-12-18.md). */
+  readonly title = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   readonly travelPath = computed(() => (this.live() ? '/reisen' : '/demo/reisen'));
   readonly organisationPath = computed(() =>
     this.live() ? '/organisation' : '/demo/organisation',

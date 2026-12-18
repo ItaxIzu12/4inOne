@@ -93,7 +93,7 @@ export class PrivateFinance {
     if (tab === 'contracts') return 'Laufende Kosten, Fristen und anstehende Zahlungen deiner Verträge.';
     if (tab === 'budgets') return 'Wie viel du ausgeben willst – pro Monat und Kategorie.';
     if (tab === 'goals') return 'Wofür du sparst und wie weit du schon bist.';
-    return 'Was diesen Monat noch übrig ist – auf einen Blick.';
+    return 'Was diesen Monat noch übrig ist';
   });
   /**
    * Die eine Hauptaktion je Reiter (Kopf am Rechner, schwebender Knopf am Handy): Übersicht und Transaktionen →

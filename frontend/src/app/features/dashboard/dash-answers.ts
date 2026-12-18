@@ -14,7 +14,7 @@ import { AreaAnswer } from './dashboard-pulse';
   standalone: true,
   imports: [AppIcon, RouterLink],
   template: `
-    <ul class="answers" aria-label="Deine Bereiche auf einen Blick">
+    <ul class="answers" aria-label="Stand der Bereiche">
       @for (a of answers(); track a.area) {
         <li>
           <a class="answer" [class]="'answer area-' + a.area" [class.is-empty]="a.empty" [routerLink]="a.path" [queryParams]="a.query">
