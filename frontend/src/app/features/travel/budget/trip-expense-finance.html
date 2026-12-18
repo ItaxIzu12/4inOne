@@ -7,7 +7,7 @@
       <p class="muted">Ob deine Ausgaben schon in Finanzen stehen, konnte nicht geladen werden. <button type="button" class="link" (click)="load()">Erneut versuchen</button></p>
     } @else {
       <p class="tef__intro muted">
-        Was du bezahlt hast, kannst du als Ausgabe in Euro übernehmen – oder mit einer Buchung verknüpfen, die schon in Finanzen steht.
+        Was du bezahlt hast, kannst du als Ausgabe in Euro übernehmen, eine erhaltene Erstattung als Erstattung – oder beides mit einer Buchung verknüpfen, die schon in Finanzen steht.
         {{ bookedCount() }} von {{ mine().length }} übernommen.
       </p>
       @if (undoError()) {
@@ -19,9 +19,9 @@
             <span class="exp__title">
               <b>{{ e.title }}</b>
               @if (booking(e); as b) {
-                <small class="tef__done"><app-icon name="check" aria-hidden="true" />{{ euro(b.transaction.amount) }} am {{ shortDate(b.transaction.date) }}{{ b.created_here ? '' : ' · verknüpft' }}</small>
+                <small class="tef__done"><app-icon name="check" aria-hidden="true" />{{ isRefund(e) ? 'Erstattung · ' : '' }}{{ euro(b.transaction.amount) }} am {{ shortDate(b.transaction.date) }}{{ b.created_here ? '' : ' · verknüpft' }}</small>
               } @else {
-                <small>{{ original(e) }} · {{ shortDate(e.date) }}</small>
+                <small>{{ isRefund(e) ? 'Erstattung · ' : '' }}{{ original(e) }} · {{ shortDate(e.date) }}</small>
               }
             </span>
             @if (booking(e)) {
@@ -45,7 +45,7 @@
   icon="finance"
   [formGroup]="form"
   title="In Finanzen übernehmen"
-  submitLabel="Als Ausgabe buchen"
+  [submitLabel]="isRefund(open()) ? 'Als Erstattung buchen' : 'Als Ausgabe buchen'"
   [open]="!!open()"
   [saving]="saving()"
   [error]="error()"
@@ -57,7 +57,7 @@
     @if (detail(); as d) {
       @if (d.suggestions.length) {
         <div class="tef__match">
-          <p class="tef__match-title" id="tef-match">Steht das schon in Finanzen?</p>
+          <p class="tef__match-title" id="tef-match">{{ isRefund(e) ? 'Steht die Erstattung schon in Finanzen?' : 'Steht das schon in Finanzen?' }}</p>
           <ul class="tef__suggestions" aria-labelledby="tef-match">
             @for (tx of d.suggestions; track tx.id) {
               <li>
@@ -81,6 +81,6 @@
     <app-field label="Beschreibung" [optional]="true">
       <input id="tef-description" formControlName="description" maxlength="255" />
     </app-field>
-    <p class="muted small">Kategorie „Reisen“, Herkunft „Aus einer Reise“. Nur du siehst die Buchung.</p>
+    <p class="muted small">{{ bookingNote() }}</p>
   }
 </app-modal-form>

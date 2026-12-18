@@ -256,18 +256,26 @@ export class DemoConnectionsApi {
     const e = this.findExpense(expenseId);
     if (!e) return throwError(() => ({ status: 404 }));
     const euro = e.currency === 'EUR' ? e.amount : e.home_currency === 'EUR' ? e.amount_home : null;
-    return of({ ...this.state(e), expense: e.id, amount_eur: euro ?? null, amount_source: e.currency === 'EUR' ? 'EUR' : euro ? 'SNAPSHOT' : 'NONE',
+    const refundOf = e.kind === 'REFUND' && e.refund_of != null ? this.bookings.get(e.refund_of)?.transaction ?? null : null;
+    return of({ ...this.state(e), expense: e.id, kind: e.kind === 'REFUND' ? 'REFUND' : 'EXPENSE', refund_of: refundOf, amount_eur: euro ?? null, amount_source: e.currency === 'EUR' ? 'EUR' : euro ? 'SNAPSHOT' : 'NONE',
       date: e.date, description: e.title, suggestions: [] });
   }
   bookTripExpense(expenseId: number, body: { amount: string; date: string; description?: string } | { transaction: number }): Observable<TripExpenseBookingState> {
     const e = this.findExpense(expenseId);
     if (!e) return throwError(() => ({ status: 404 }));
-    if (e.paid_by !== 1) return throwError(() => ({ status: 403, error: { detail: 'Nur wer die Ausgabe bezahlt hat, kann sie in die eigenen Finanzen übernehmen.' } }));
+    const refund = e.kind === 'REFUND';
+    if (e.paid_by !== 1) {
+      const detail = refund ? 'Nur wer die Erstattung bekommen hat, kann sie in die eigenen Finanzen übernehmen.' : 'Nur wer die Ausgabe bezahlt hat, kann sie in die eigenen Finanzen übernehmen.';
+      return throwError(() => ({ status: 403, error: { detail } }));
+    }
     if (this.bookings.has(e.id)) return throwError(() => ({ status: 409, error: { detail: 'Diese Ausgabe steht schon in deinen Finanzen.' } }));
     if (!('amount' in body)) return throwError(() => ({ status: 404 }));
     const amount = Number(body.amount);
     if (!(amount > 0) || amount > 999999.99) return throwError(() => ({ status: 400, error: { detail: 'Bitte gib einen Betrag größer als 0 an.' } }));
-    const booking = { transaction: { id: this.nextTx++, amount: amount.toFixed(2), date: body.date, description: body.description || e.title, category: 'Reisen' }, created_here: true };
+    const original = refund && e.refund_of != null ? this.bookings.get(e.refund_of)?.transaction : undefined;
+    const type = refund ? ('REFUND' as const) : ('EXPENSE' as const);
+    const tx = { id: this.nextTx++, amount: amount.toFixed(2), date: body.date, description: body.description || e.title, category: original?.category ?? 'Reisen', type };
+    const booking = { transaction: tx, created_here: true };
     this.bookings.set(e.id, booking);
     return of({ can_book: true, booking });
   }

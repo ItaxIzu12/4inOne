@@ -12,6 +12,11 @@ Doppelt geht nicht:
 Die Buchung bekommt zusätzlich eine Verbindung Reise → Transaktion („Finanziert durch“), damit sie im Reisebudget in
 Finanzen („ausgegeben“) zählt. Weich gelöschte Buchungen gelten als nicht gebucht; die Ausgabe lässt sich dann neu
 übernehmen. Rückgängig machen löscht nur eine hier entstandene Buchung (weich), eine verknüpfte bleibt unverändert.
+
+Erstattungen (Travel TC1, 18.12.2026, docs/travel/TRAVEL_CONNECTION_ENGINE.md § 4): eine Reise-Erstattung wird in
+Finanzen eine Erstattung (`REFUND`), nie eine Ausgabe. Steht die erstattete Reiseausgabe schon in meinen Finanzen,
+bezieht sich die Erstattung auf diese Buchung (Kategorie und Obergrenze wie in Finanzen). Verknüpfen geht nur mit
+einer Buchung derselben Art. Übernehmen darf, wer die Erstattung bekommen hat (Feld „bezahlt von“).
 """
 
 from __future__ import annotations
@@ -25,13 +30,18 @@ from connections import services
 from connections.models import Connection, ObjectType, Origin, RelationType, TripExpenseBooking
 from connections.registry import KINDS
 from core import fx
-from finanzen.public import BookingRejected, Transaction, book_trip_expense
+from finanzen.public import BookingRejected, Transaction, book_trip_expense, book_trip_refund
 from reisen.models import TripExpense
 
 SUGGEST_DAYS = 3
 SUGGEST_TOLERANCE = Decimal('0.03')
 SUGGEST_LIMIT = 5
 ONLY_PAYER = 'Nur wer die Ausgabe bezahlt hat, kann sie in die eigenen Finanzen übernehmen.'
+ONLY_RECEIVER = 'Nur wer die Erstattung bekommen hat, kann sie in die eigenen Finanzen übernehmen.'
+WRONG_KIND = {
+    'EXPENSE': 'Eine Reiseausgabe lässt sich nur mit einer Ausgabe in Finanzen verknüpfen.',
+    'REFUND': 'Eine Erstattung lässt sich nur mit einer Erstattung in Finanzen verknüpfen.',
+}
 
 
 class TripFinanceError(Exception):
@@ -48,8 +58,14 @@ def _visible_trip_ids(user):
     return KINDS[ObjectType.TRIP].visible(user).values('pk')
 
 
+def tx_type(expense: TripExpense) -> str:
+    """Art der Buchung in Finanzen: eine Reise-Erstattung wird eine Erstattung, alles andere eine Ausgabe."""
+    return 'REFUND' if expense.kind == TripExpense.Kind.REFUND else 'EXPENSE'
+
+
 def can_book(user, expense: TripExpense) -> bool:
-    """Wer bezahlt hat; ältere Ausgaben ohne Zahler nur die Person, der die Reise gehört."""
+    """Wer bezahlt hat (bei einer Erstattung: wer sie bekommen hat); ältere Einträge ohne Zahler nur die Person, der
+    die Reise gehört. Die Art entscheidet nicht über das Recht, sondern über die Buchungsart (`tx_type`)."""
     if expense.paid_by_id is not None:
         return expense.paid_by_id == user.pk
     return expense.trip.owner_id == user.pk
@@ -76,6 +92,7 @@ def _tx_dict(tx: Transaction) -> dict:
         'date': tx.datum.isoformat(),
         'description': tx.description,
         'category': tx.category.name if tx.category_id else '',
+        'type': tx.type,
     }
 
 
@@ -88,7 +105,7 @@ def trip_states(user, trip_id: int) -> dict:
     trip = KINDS[ObjectType.TRIP].visible(user).filter(pk=trip_id).first()
     if trip is None:
         raise TripFinanceError(services.OBJECT_NOT_FOUND, 404)
-    expenses = list(TripExpense.objects.filter(trip=trip).only('pk', 'paid_by_id', 'trip_id'))
+    expenses = list(TripExpense.objects.filter(trip=trip).only('pk', 'paid_by_id', 'trip_id', 'kind'))
     for expense in expenses:
         expense.trip = trip
     live = _live_bookings(user, TripExpenseBooking.objects.filter(owner=user, expense_id__in=[e.pk for e in expenses]))
@@ -122,14 +139,15 @@ def _booked_ids(user):
     return TripExpenseBooking.objects.filter(owner=user).values('transaction_id')
 
 
-def suggestions(user, amount: Decimal | None, day: date) -> list[dict]:
-    """Vorhandene eigene Ausgaben, die dieselbe Zahlung sein könnten – und noch keiner Reiseausgabe gehören."""
+def suggestions(user, amount: Decimal | None, day: date, kind: str = 'EXPENSE') -> list[dict]:
+    """Vorhandene eigene Buchungen derselben Art, die dieselbe Zahlung sein könnten – und noch keiner Reiseausgabe
+    gehören."""
     if amount is None or amount <= 0:
         return []
     low, high = amount * (1 - SUGGEST_TOLERANCE), amount * (1 + SUGGEST_TOLERANCE)
     candidates = (
         Transaction.objects.filter(
-            owner=user, type='EXPENSE', currency='EUR', amount__gte=low, amount__lte=high,
+            owner=user, type=kind, currency='EUR', amount__gte=low, amount__lte=high,
             datum__gte=day - timedelta(days=SUGGEST_DAYS), datum__lte=day + timedelta(days=SUGGEST_DAYS),
         )
         .exclude(pk__in=_booked_ids(user))
@@ -140,6 +158,16 @@ def suggestions(user, amount: Decimal | None, day: date) -> list[dict]:
     return [_tx_dict(tx) for tx in ranked[:SUGGEST_LIMIT]]
 
 
+def _original_tx(user, expense: TripExpense) -> Transaction | None:
+    """Bei einer Erstattung: meine noch gültige Buchung der erstatteten Reiseausgabe (sonst None)."""
+    if tx_type(expense) != 'REFUND' or expense.refund_of_id is None:
+        return None
+    record = TripExpenseBooking.objects.filter(owner=user, expense_id=expense.refund_of_id).first()
+    if record is None:
+        return None
+    return Transaction.objects.filter(owner=user, pk=record.transaction_id, type='EXPENSE').select_related('category').first()
+
+
 def expense_state(user, expense_id: int) -> dict:
     """GET reisen/ausgaben/<id>/finanzen/: alles, was der Dialog braucht."""
     expense = _expense(user, expense_id)
@@ -147,15 +175,19 @@ def expense_state(user, expense_id: int) -> dict:
     live = _live_bookings(user, TripExpenseBooking.objects.filter(owner=user, expense_id=expense.pk))
     amount, source = amount_in_eur(expense)
     booking = _booking_dict(*live[expense.pk]) if expense.pk in live else None
+    kind = tx_type(expense)
+    original = _original_tx(user, expense) if allowed else None
     return {
         'expense': expense.pk,
+        'kind': kind,
+        'refund_of': _tx_dict(original) if original is not None else None,
         'can_book': allowed,
         'booking': booking,
         'amount_eur': str(amount) if amount is not None else None,
         'amount_source': source,
         'date': expense.date.isoformat(),
         'description': _description(expense),
-        'suggestions': suggestions(user, amount, expense.date) if allowed and booking is None else [],
+        'suggestions': suggestions(user, amount, expense.date, kind) if allowed and booking is None else [],
     }
 
 
@@ -195,8 +227,9 @@ def book(user, expense_id: int, data: dict) -> tuple[dict, bool]:
     """POST: {amount, date[, description]} legt eine Ausgabe an, {transaction: id} verknüpft eine vorhandene.
     Gibt den Zustand und ob etwas neu entstand zurück; schon gebucht → 409."""
     expense = _expense(user, expense_id)
+    kind = tx_type(expense)
     if not can_book(user, expense):
-        raise TripFinanceError(ONLY_PAYER, 403)
+        raise TripFinanceError(ONLY_RECEIVER if kind == 'REFUND' else ONLY_PAYER, 403)
     link_id = data.get('transaction')
     with transaction.atomic():
         stale = TripExpenseBooking.objects.select_for_update().filter(owner=user, expense_id=expense.pk).first()
@@ -209,16 +242,21 @@ def book(user, expense_id: int, data: dict) -> tuple[dict, bool]:
                 tx_id = int(str(link_id))
             except ValueError:
                 raise TripFinanceError('Ungültige Buchung.') from None
-            tx = Transaction.objects.filter(owner=user, pk=tx_id, type='EXPENSE').first()
+            tx = Transaction.objects.filter(owner=user, pk=tx_id).first()
             if tx is None:
                 raise TripFinanceError(services.OBJECT_NOT_FOUND, 404)
+            if tx.type != kind:
+                raise TripFinanceError(WRONG_KIND[kind])
             created_here = False
         else:
             amount = _parse_amount(data.get('amount'))
             day = _parse_date(data.get('date') or expense.date.isoformat())
             description = str(data.get('description') or _description(expense))
             try:
-                tx = book_trip_expense(user, amount, day, description)
+                if kind == 'REFUND':
+                    tx = book_trip_refund(user, amount, day, description, refund_of=_original_tx(user, expense))
+                else:
+                    tx = book_trip_expense(user, amount, day, description)
             except BookingRejected as exc:
                 raise TripFinanceError(str(exc)) from None
             created_here = True

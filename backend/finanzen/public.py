@@ -5,15 +5,15 @@ darf sich ändern, ohne dass Haushalt, Organisation oder Reisen brechen. Der Arc
 (`core/test_architecture.py`) prüft das.
 
 Heutige Nutzer: Haushalt › Einkauf abschließen (Ausgabe buchen, Kategorie wählen), Haushalt › Lastanzeige (Monat),
-Connections › Reiseausgabe in Finanzen übernehmen (E11), Home Phase 08 › Einkauf und Anschaffung nachträglich buchen.
+Connections › Reiseausgabe oder -erstattung in Finanzen übernehmen (E11, TC1), Home Phase 08 › Einkauf und Anschaffung nachträglich buchen.
 """
 
 from finanzen.models import Category, Transaction
 from finanzen.services import (
     ASSET_EXPENSE_CATEGORY, PRIVATE_SHOPPING_CATEGORY, TRIP_EXPENSE_CATEGORY, BookingRejected, book_household_expense,
-    book_shopping_expense, book_trip_expense, month_bounds, own_expense_categories,
+    book_shopping_expense, book_trip_expense, book_trip_refund, month_bounds, own_expense_categories,
 )
 
 __all__ = ['ASSET_EXPENSE_CATEGORY', 'BookingRejected', 'Category', 'PRIVATE_SHOPPING_CATEGORY', 'TRIP_EXPENSE_CATEGORY',
-           'Transaction', 'book_household_expense', 'book_shopping_expense', 'book_trip_expense', 'month_bounds',
-           'own_expense_categories']
+           'Transaction', 'book_household_expense', 'book_shopping_expense', 'book_trip_expense', 'book_trip_refund',
+           'month_bounds', 'own_expense_categories']

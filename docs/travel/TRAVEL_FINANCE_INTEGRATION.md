@@ -39,9 +39,19 @@ Neu am 08.12.2026 ist nur das Lesen der Sparziele im Budget-Reiter
 - Nur wer bezahlt hat (`paid_by`) kann übernehmen; ältere Ausgaben ohne Zahler nur die Person, der die Reise gehört.
 - Die Übernahme legt zusätzlich die automatische Verbindung Reise → Transaktion („Finanziert durch“) an. Damit zählt
   die Buchung im Finanzen-Reisebudget (R3), und zwar dort einmal.
-- **Erstattungen werden nicht übernommen.** Die Karte „In deine Finanzen“ listet nur Ausgaben (`kind = EXPENSE`).
-  Geld, das zurückkommt, erfasst man in Finanzen als Erstattung (vorhandene Funktion in Finanzen); die Reise zählt ihre
-  Erstattung separat. Weil beide Seiten getrennt bleiben, zählt nichts doppelt.
+- **Erstattungen werden als Erstattung übernommen** (Travel TC1, 18.12.2026, `TRAVEL_CONNECTION_ENGINE.md` § 4). Die
+  Karte „In deine Finanzen“ listet auch Erstattungen, die ich bekommen habe (Feld „bezahlt von“), gekennzeichnet mit
+  „Erstattung ·“. Übernehmen legt in Finanzen eine **Erstattung** an (`Transaction.type = REFUND`, Herkunft „Aus einer
+  Reise“, `finanzen.public.book_trip_refund`), nie eine Ausgabe:
+  - Steht die erstattete Reiseausgabe schon in meinen Finanzen, bezieht sich die Erstattung auf diese Buchung. Sie
+    übernimmt deren Kategorie, und alle Erstattungen zusammen dürfen die Buchung nicht übersteigen (gleiche Regel wie
+    in Finanzen; die Buchung wird dafür gesperrt).
+  - Ohne gebuchte Ausgabe landet sie in der Kategorie „Reisen“.
+  - Verknüpfen geht nur mit einer Buchung derselben Art. Die Vorschläge zeigen nur Erstattungen, für Ausgaben nur
+    Ausgaben.
+  - Im Reisebudget in Finanzen mindert sie „ausgegeben“ (`linked_trip_spending_map`, unverändert).
+  - Wird die Ausgabe in Finanzen später rückgängig gemacht, bleibt die Erstattung stehen und zeigt weiter auf die weich
+    gelöschte Buchung (wie in Finanzen selbst).
 - Weich gelöschte Finanz-Buchungen gelten als nicht übernommen; die Ausgabe lässt sich dann neu übernehmen.
 
 ## 4. Nachvollziehbar und umkehrbar
@@ -57,11 +67,8 @@ Neu am 08.12.2026 ist nur das Lesen der Sparziele im Budget-Reiter
 
 ## 5. Offene Punkte (bewusst, Connections unverändert)
 
-- **E11-Endpunkt nimmt eine Erstattung an:** `POST connections/reisen/ausgaben/<id>/finanzen/` prüft `kind` nicht. Ein
-  direkter API-Aufruf mit der ID einer Erstattung würde in Finanzen eine **Ausgabe** anlegen. Die Oberfläche bietet
-  das nicht an (Filter in `trip-expense-finance.ts`). Behebung in `connections/trip_finance.can_book` (Erstattungen
-  ausschließen), sobald Verbindungen wieder geändert werden dürfen.
-- Kein Übernehmen einer Reise-Erstattung als Finanz-Erstattung (§ 3).
+- ~~E11-Endpunkt nimmt eine Erstattung an und bucht sie als Ausgabe~~ behoben 18.12.2026 (TC1): `trip_finance.tx_type`
+  wählt die Buchungsart, Erstattungen werden `REFUND` (§ 3).
 - Kein Sparen aus der Reise heraus, keine automatische Verbindung neuer Ausgaben mit Sparzielen.
 - Fremdwährung: Finanzen bucht in Euro. Der Dialog schlägt den Euro-Wert aus dem Schnappschuss vor
   (`amount_in_eur`: erst `amount_home`, dann `amount_trip` bei Euro-Reise, sonst heutiger EZB-Kurs;
@@ -72,5 +79,8 @@ Neu am 08.12.2026 ist nur das Lesen der Sparziele im Budget-Reiter
 
 - E11 (vorhanden): `connections/tests/test_trip_finance.py` – nur Zahler, einmal je Ausgabe/Buchung, Rückgängig,
   Sichtbarkeit.
-- Neu: Erstattungen sind in der Karte nicht übernehmbar (Filter `mine`), Sparziel-Karte im Budget-Reiter (Browser-
-  Prüfung im Demo-Modus, leerer Zustand).
+- Sparziel-Karte im Budget-Reiter (Browser-Prüfung im Demo-Modus, leerer Zustand).
+- TC1 (18.12.2026): `connections/tests/test_trip_finance_refund.py` – Erstattung wird `REFUND` (nie Ausgabe), bezieht
+  sich auf die gebuchte Ausgabe (Kategorie, Reisebudget mindert sich), Obergrenze, Verknüpfen nur gleiche Art, nur wer
+  sie bekommen hat, fremde Reise 404, Rückgängig, zweimal → 409; Frontend
+  `features/travel/budget/trip-expense-finance.spec.ts` (Kennzeichnung, Hinweistext, Buchen).

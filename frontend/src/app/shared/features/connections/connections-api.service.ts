@@ -82,6 +82,8 @@ export interface FinanceBookingTx {
   date: string;
   description: string;
   category: string;
+  /** Art in Finanzen (Travel TC1): eine Reise-Erstattung wird eine Erstattung, nie eine Ausgabe */
+  type?: 'EXPENSE' | 'REFUND';
 }
 export interface TripExpenseBookingState {
   can_book: boolean;
@@ -91,11 +93,15 @@ export interface TripExpenseBookingState {
 export type EuroSource = 'EUR' | 'SNAPSHOT' | 'CURRENT' | 'NONE';
 export interface TripExpenseFinance extends TripExpenseBookingState {
   expense: number;
+  /** Buchungsart in Finanzen (Travel TC1) */
+  kind: 'EXPENSE' | 'REFUND';
+  /** Bei einer Erstattung: meine Buchung der erstatteten Reiseausgabe, auf die sie sich bezieht (sonst null) */
+  refund_of: FinanceBookingTx | null;
   amount_eur: string | null;
   amount_source: EuroSource;
   date: string;
   description: string;
-  /** Vorhandene eigene Ausgaben, die dieselbe Zahlung sein könnten (gleicher Betrag ±3 %, ±3 Tage) */
+  /** Vorhandene eigene Buchungen derselben Art, die dieselbe Zahlung sein könnten (gleicher Betrag ±3 %, ±3 Tage) */
   suggestions: FinanceBookingTx[];
 }
 
