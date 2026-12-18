@@ -252,6 +252,12 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 
 ### Referenz und Migrationsstand
 
+- **Flächen ohne Verlauf, Glas und Weichzeichner (18.12.2026, Unslop Schritt 3):** Finanzen dunkel: Budgetkarte
+  `--fin-panel-bg: var(--finance-soft)` statt 135°-Verlauf, `--fin-panel-shadow` und `--card-shadow` `none` (Tiefe nur
+  über Flächenstufe und Haarlinie). Einladungsseite auf `--surface-app` statt Blau→Grün-Verlauf. Kopfzeile deckend
+  (`--canvas`, kein `backdrop-filter`), Dialog-Abdunklung ohne Blur. Verbleibende Verläufe sind funktional (Rasterlinien,
+  Scroll-Ausblendung, Fortschrittsringe, Ticket-Linien); die dezenten Punktraster auf Anmeldung und Startübersicht sind
+  noch offen (eigene Entscheidung).
 - **Labels ohne Großbuchstaben, keine Kursive (18.12.2026, Unslop Schritt 2):** 15 kleine Abschnitts-Labels
   (Planer-Navigation, Aufgaben-Gruppen, Einstellungen, Personen, Reisen-Übersicht/Planung/Budget/Ablauf/Flüge/
   Entdecken, Zeitauswahl, Globale Suche, Wochentage im Datumsstreifen) in Satzschreibung ohne Sperrung; drei Kursiv-
@@ -2535,3 +2541,20 @@ Reiseausgabe. Die Karte gab es bis dahin nicht, die Vorschläge waren im Fronten
 - Kein neues Token, kein neues Symbol, keine neue Farbe. Geprüft mit axe hell/dunkel bei 390 und 1280 px
   (`e2e/reisen-vorschlaege.spec.ts`).
 
+## Reisen: Responsive- und Mobil-Audit (18.12.2026)
+
+Prüfung aller Reisen-Seiten von 320 bis 1920 px, hoch und quer, mit 200 % Text
+(`docs/travel/TRAVEL_RESPONSIVE_AUDIT.md`, `TRAVEL_MOBILE_UX.md`, `TRAVEL_PWA_READINESS.md`). Keine Seite scrollt
+waagerecht. Geändert:
+
+- **Seitenleiste** (`layout/app-shell-late.scss`, global): `overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin`. Bei 844 × 390 lagen „Reisen“ und „Personen & Gruppen“ unterhalb des Fensters und waren
+  nicht erreichbar. Tooltips sind `title`, nichts ragt aus der Leiste heraus, das abgeschnitten würde.
+- **Unsichtbare Klickfläche** für dichte 36-px-Chips: `position: relative` am Knopf, `::before` mit
+  `position: absolute; inset: -4px 0` (mit 1-px-Rahmen `-5px 0`), mindestens 8 px Abstand zwischen den Chips. Genutzt
+  von `button.pass__chip` (`travel/shared/trip-pass.scss`) und `button.bk__doc` (`travel/bookings/trip-bookings.scss`).
+- **Ohne Netz** (`travel.html`, `.state a.secondary` in `travel.scss`): unter der Fehlermeldung ein Satz zu den
+  Offline-Kopien und der Link „Offline-Kopien öffnen“ im Stil der Sekundär-Knöpfe (44 px, Radius `--radius-md`, ohne
+  Unterstrich), daneben „Erneut versuchen“.
+- Kein neues Token, kein neues Symbol, keine neue Farbe. Tests: `e2e/reisen-responsive.spec.ts`,
+  `e2e/reisen-offline.spec.ts` (mit axe).

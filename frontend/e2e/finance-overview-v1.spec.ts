@@ -31,12 +31,15 @@ test('Finanzen startet dunkel und respektiert die gewählte Systemdarstellung', 
   const root = page.locator('html');
   const budgetCard = page.locator('.ov-hero .fin-hero__top');
   await expect(root).toHaveAttribute('data-theme', 'dark');
-  await expect(budgetCard).toHaveCSS('background-image', /^linear-gradient/);
+  // Dunkel ohne Verlauf und Schatten (Unslop 18.12.2026): nur eine Flächenstufe.
+  await expect(budgetCard).toHaveCSS('background-image', 'none');
+  await expect(budgetCard).toHaveCSS('box-shadow', 'none');
+  const darkBg = await budgetCard.evaluate((el) => getComputedStyle(el).backgroundColor);
 
   await page.evaluate(() => localStorage.setItem('4io-darstellung', 'system'));
   await page.reload();
   await expect(root).not.toHaveAttribute('data-theme', /.+/);
-  await expect(budgetCard).toHaveCSS('background-image', 'none');
+  await expect(budgetCard).not.toHaveCSS('background-color', darkBg);
 });
 
 test('zeigt Überschuss, Sparquote, Reserviertes, Rest vom Einkommen, Entwicklung und Anstehendes ohne Kontostand', async ({ page }) => {

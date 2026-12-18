@@ -56,12 +56,10 @@
     --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
     --error: var(--lk-red-300);
     --error-soft: color-mix(in srgb, var(--error) 14%, transparent);
-    --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 8px 24px rgb(0 0 0 / 0.24);
+    --card-shadow: none;
     --mobile-action-shadow: 0 0 0 4px var(--surface-app), 0 8px 24px rgb(0 0 0 / 0.42);
-    --fin-panel-bg: linear-gradient(135deg,
-      color-mix(in srgb, var(--finance-accent) 20%, var(--surface-app)),
-      var(--surface-elevated) 46%, var(--surface-sunken));
-    --fin-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 36px rgb(0 0 0 / 0.30);
+    --fin-panel-bg: var(--finance-soft);
+    --fin-panel-shadow: none;
     --fin-stat-bg: color-mix(in srgb, var(--surface-sunken) 80%, transparent);
     --fin-red: var(--error);
     --color-card-white: var(--lk-evergreen-850);
@@ -107,12 +105,10 @@
   --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
   --error: var(--lk-red-300);
   --error-soft: color-mix(in srgb, var(--error) 14%, transparent);
-  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 8px 24px rgb(0 0 0 / 0.24);
+  --card-shadow: none;
   --mobile-action-shadow: 0 0 0 4px var(--surface-app), 0 8px 24px rgb(0 0 0 / 0.42);
-  --fin-panel-bg: linear-gradient(135deg,
-    color-mix(in srgb, var(--finance-accent) 20%, var(--surface-app)),
-    var(--surface-elevated) 46%, var(--surface-sunken));
-  --fin-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 36px rgb(0 0 0 / 0.30);
+  --fin-panel-bg: var(--finance-soft);
+  --fin-panel-shadow: none;
   --fin-stat-bg: color-mix(in srgb, var(--surface-sunken) 80%, transparent);
   --fin-red: var(--error);
   --color-card-white: var(--lk-evergreen-850);

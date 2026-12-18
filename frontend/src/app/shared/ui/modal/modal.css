@@ -8,7 +8,6 @@
   inset: 0;
   z-index: 90;
   background: rgba(41, 55, 78, 0.45);
-  backdrop-filter: blur(2px);
 }
 
 .modal-panel {

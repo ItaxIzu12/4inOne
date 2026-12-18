@@ -129,3 +129,7 @@ committet ist. Die Gestaltungspunkte (Abschnitt 2 und 3, Schritte 2–5) sind of
 **18.12.2026 – Schritt 2 umgesetzt:** 15 Großbuchstaben-Labels, 3× Kursiv. Hover-Vergrößerung war keine (Seitenpunkt in
 `area-deck`), Notizen-Puls nur beim Speichern – beide unverändert. Offen: `trip-bookings.scss` (Reisen-Sitzung),
 Schritte 3–5.
+
+**18.12.2026 – Schritt 3 umgesetzt:** Finanzen dunkel ohne Verlauf/Glas-Kante/Schatten, Einladung ohne Verlauf,
+Kopfzeile und Dialog ohne `backdrop-filter`. Offen: Punktraster `login.scss:37, 228, 673`,
+`start-overview.scss:13` (Deko, Entscheidung offen); Schritte 4–5.
