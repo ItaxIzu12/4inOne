@@ -162,7 +162,7 @@
 }
 .cell__num.is-today {
   background: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 .cell__events {
   display: grid;
@@ -372,7 +372,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
   font-size: var(--fs-caption);
 }
 .filters {
@@ -410,6 +410,15 @@
   font-size: var(--fs-secondary);
   text-decoration: line-through;
   cursor: pointer;
+}
+/* Planner Phase 10: 36 px sichtbar, 44 px Treffer (wie die Filterleiste der Aufgaben) */
+.filters__chip {
+  position: relative;
+}
+.filters__chip::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 .filters__chip[aria-pressed='true'] {
   border-color: color-mix(in srgb, var(--cat, var(--accent)) 45%, var(--border-subtle));
@@ -484,7 +493,7 @@
 }
 .strip__day b.is-today {
   background: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 // ---------- Agenda ----------

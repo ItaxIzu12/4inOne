@@ -2324,6 +2324,19 @@ Ausführlich in `docs/planner/08-projects.md` § 9.
 - **Anlegen-Dialog**: Option „Erst geplant“ als `.check-row`.
 - Kein neues Token, kein neues Symbol (`calendar` für „Geplant“, `edit` für die Schätzung).
 
+## Planner Phase 10: Responsive & Barrierefreiheit (18.12.2026)
+
+Bericht in `docs/planner/10-responsive-a11y.md`.
+
+- **Bildschirmtastatur (global, `styles.css`)**: bei `(max-width: 760px) and (pointer: coarse)` werden
+  `app-mobile-action`, `app-bottom-nav` und `.mobile-nav` ausgeblendet, solange ein Textfeld, Auswahlfeld oder
+  `contenteditable` den Fokus hat (Checkbox, Radio, Datum, Zeit ausgenommen). Nach dem Tippen sofort wieder da.
+- **Kopfknopf** `.page-heading > .primary` (Organisation): `white-space: nowrap`, `flex-shrink: 0`.
+- **Filterchips im Kalender** `.filters__chip`: 36 px sichtbar, Trefferfläche 44 px über `::after` (`inset: -4px 0`) –
+  dasselbe Muster wie `.pfb__chip`.
+- **Notizen**: `.nlist__tools` bricht um, Suche `flex: 1 1 160px`; `.nlist__new` ≤ 760 px ausgeblendet.
+- Kein neues Token, keine neue Farbe, kein neues Symbol.
+
 ## Planner Phase 09: Cross-Domain (17.12.2026)
 
 Ausführlich in `docs/planner/09-cross-domain.md`.

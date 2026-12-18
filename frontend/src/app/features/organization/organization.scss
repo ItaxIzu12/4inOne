@@ -60,6 +60,11 @@
   cursor: pointer;
   transition: background-color var(--motion-fast) ease-out, border-color var(--motion-fast) ease-out;
 }
+/* Planner Phase 10: der Kopfknopf bricht bei Tablet-Breite (768 px) nicht in zwei Zeilen um */
+.page-heading > .primary {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .primary {
   border: 1px solid var(--accent);
   background: var(--accent);

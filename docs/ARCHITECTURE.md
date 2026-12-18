@@ -43,7 +43,8 @@ Browser (Angular 22, PWA)            ──HTTPS──▶  nginx  ──▶  gun
 systemd-Timer: Backup (pg_dump + Dateien, age-verschlüsselt) · Aufräumen · (GlitchTip separat, optional)
 ```
 
-- **Authentifizierung:** JWT (Access 15 min im Speicher, Refresh als HttpOnly-Cookie mit Rotation und Blacklist),
+- **Authentifizierung:** JWT (Access 15 min im Speicher, Refresh als HttpOnly-Cookie mit Rotation und Blacklist;
+  das unmittelbar vorige Refresh-Token derselben Sitzung erhält 30 s lang noch einmal das aktuelle, `REFRESH_REUSE_GRACE_SECONDS`),
   TOTP-MFA, Google/Apple-Login, `django-axes`, Drosselung je Endpunkt (`RATE_LIMIT_*`).
 - **Autorisierung:** im Backend je Objekt (Haushalt, Reise-Teilnehmer, geteilte Kalender, Ownership nach
   `docs/ADR-001-OWNERSHIP.md`); abgesichert durch `core/test_permission_matrix.py`, das jede Detail-View erfassen muss.

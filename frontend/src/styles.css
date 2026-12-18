@@ -504,6 +504,17 @@ html:has(app-einkauf-tab .mode-dock) {
   }
 }
 
+/* Bildschirmtastatur (Planner Phase 10, 17.12.2026): Solange am Touchgerät ein Textfeld den Fokus hat, verschwinden
+   die feste Hauptaktion und die untere Navigation. Android schiebt feste Leisten sonst über die Tastatur und deckt das
+   Feld und seine Vorschläge zu; nach dem Tippen (Fokus weg) sind beide sofort wieder da. */
+@media (max-width: 760px) and (pointer: coarse) {
+  body:has(input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='range'], [type='color'], [type='file'], [type='date'], [type='time']):focus, textarea:focus, select:focus, [contenteditable='true']:focus) app-mobile-action,
+  body:has(input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='range'], [type='color'], [type='file'], [type='date'], [type='time']):focus, textarea:focus, select:focus, [contenteditable='true']:focus) app-bottom-nav,
+  body:has(input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='range'], [type='color'], [type='file'], [type='date'], [type='time']):focus, textarea:focus, select:focus, [contenteditable='true']:focus) .mobile-nav {
+    display: none;
+  }
+}
+
 /* Inhaltsränder je Gerät (System V3): Desktop 32 · Tablet 24 · Handy 16. Seitentitel am Handy kleiner. */
 @media (max-width: 1024px) {
   :root {

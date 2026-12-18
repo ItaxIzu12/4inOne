@@ -353,6 +353,10 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'UPDATE_LAST_LOGIN': True,
 }
+# Gnadenfrist für das gerade rotierte Refresh-Token (Planner Phase 11, R1): zweimal schnell neu laden darf nicht
+# abmelden. Gilt nur für das unmittelbar vorige Token derselben, noch bestehenden Sitzung und läuft ab der Rotation
+# (wird nicht verlängert). Abmelden, Gerät abmelden und Passwortwechsel beenden sie sofort. 0 = aus.
+REFRESH_REUSE_GRACE_SECONDS = env.int('REFRESH_REUSE_GRACE_SECONDS', default=30)
 
 # Basis-URL der Weboberfläche für Links in E-Mails (Einladungen, später Passwort-Reset).
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:4200').rstrip('/')

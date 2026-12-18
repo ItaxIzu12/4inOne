@@ -127,8 +127,8 @@ Neues Konto mit Startleitfaden: der Kopf entfällt wie bisher (`intro`). Alles a
    Klick ins Detail, Meilenstein-Fristen unter „Demnächst“ und verknüpfte Reise/Sparziel im Projekt-Block gibt es.
 2. **Aufgaben (Phase 06 erledigt, `06-tasks.md`):** Die Tagesagenda zeigt jetzt Zeitblöcke. Unteraufgaben, Listen und
    Schlagwörter erscheinen in der Übersicht weiterhin nicht; „Wichtig, ohne Datum“ nutzt nur Priorität und Status.
-3. **Kalender (Phase 05/06):** Erinnerungen (`Reminder`) werden noch nicht versendet, darum keine Erinnerungsmarke in
-   der Agenda; Serien-Ausnahmen zeigt die Agenda so, wie `events/?start&end` sie liefert.
+3. **Kalender (Phase 05/06):** Erinnerungen (`Reminder`) werden seit Phase 05/06 per Push versendet (Stand Phase 11,
+   `11-release-readiness.md`); eine Erinnerungsmarke in der Agenda gibt es weiterhin nicht; Serien-Ausnahmen zeigt die Agenda so, wie `events/?start&end` sie liefert.
 4. **Notizen (Phase 07 erledigt, `07-notes.md`):** Ordner und Schlagwörter fehlen in „Zuletzt bearbeitet“; archivierte Notizen liefert die
    Liste derzeit nicht mit, also erscheinen sie auch nicht.
 5. **Fokus umsortieren:** nur über Herausnehmen und neu Wählen. Ziehen zum Umsortieren wäre eine eigene Freigabe.

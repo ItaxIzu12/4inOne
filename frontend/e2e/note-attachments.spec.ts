@@ -16,7 +16,7 @@ for (const width of [390, 1440]) {
     // Planner Phase 07: Anhänge gibt es, sobald die Notiz gespeichert ist; sie werden sofort hochgeladen (Autosave)
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/demo/organisation?tab=notes');
-    await page.getByRole('button', { name: 'Neue Notiz', exact: true }).first().click();
+    await page.getByRole('button', { name: /^(Neue Notiz|Notiz erstellen)$/ }).filter({ visible: true }).first().click();
     await expect(page.getByLabel('Titel', { exact: true })).toBeFocused();
     await page.keyboard.type('Waschmaschine');
     await page.keyboard.press('Enter');

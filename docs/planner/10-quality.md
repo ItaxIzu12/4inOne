@@ -1,5 +1,8 @@
 # Planner Phase 10 – Qualität
 
+> Fortsetzung am 18.12.2026: `10-responsive-a11y.md` (Responsive & Barrierefreiheit, sieben Breiten, Bericht).
+> Abschlussprüfung (Phase 11): `11-release-readiness.md`.
+
 Stand 11.12.2026. Grundlage: `01-bestandsanalyse.md` § 5 Zeile 11 („Qualität: Regression (alle Suiten), axe,
 Performance, Demo-Daten, Doku, Release-Notiz“), die Phasen-Dokumente 02–09.
 

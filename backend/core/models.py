@@ -229,6 +229,11 @@ class UserSession(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='login_sessions')
     sid = models.CharField(max_length=32, unique=True)
     current_jti = models.CharField(max_length=64)
+    # Gnadenfrist (Planner Phase 11, R1): das zuletzt ersetzte Refresh-Token und wann es ersetzt wurde. Lädt der Browser
+    # die Seite neu, während die Antwort mit dem neuen Cookie unterwegs ist, kommt das alte Token noch einmal – binnen
+    # REFRESH_REUSE_GRACE_SECONDS gilt es dann als dasselbe Gerät statt als Abmeldung (core/auth_views.RefreshView).
+    previous_jti = models.CharField(max_length=64, blank=True, default='')
+    rotated_at = models.DateTimeField(null=True, blank=True)
     user_agent = models.CharField(max_length=300, blank=True)
     # Mit zweitem Faktor angemeldet? Das Admin-Panel (monitoring/permissions.py) verlangt das für DIESE Sitzung —
     # Sitzungen von vor dem Einschalten der Zwei-Faktor-Anmeldung zählen nicht.

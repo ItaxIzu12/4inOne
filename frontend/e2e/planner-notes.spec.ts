@@ -80,7 +80,7 @@ async function typeAtEnd(page: Page, text: string) {
 
 test('neue Notiz: Formate per Leiste und Kürzel, Autosave, Rundreise über das Speicherformat, Suche', async ({ page }) => {
   await openDemo(page);
-  await page.getByRole('button', { name: 'Neue Notiz', exact: true }).first().click();
+  await page.getByRole('button', { name: /^(Neue Notiz|Notiz erstellen)$/ }).filter({ visible: true }).first().click();
   await expect(page.getByLabel('Titel', { exact: true })).toBeFocused();
   await page.keyboard.type('Wochenende');
   await page.keyboard.press('Enter'); // weiter in den Text

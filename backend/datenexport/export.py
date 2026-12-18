@@ -32,7 +32,8 @@ from django.utils import timezone
 from django_otp import devices_for_user
 
 from connections.models import (
-    AssetPurchaseBooking, AutoLink, AutoLinkEvent, Connection, HomeLinkEvent, MaintenanceEventLink, SuggestionDismissal,
+    AssetPurchaseBooking, AutoLink, AutoLinkEvent, Connection, HiddenDerivedItem, HomeLinkEvent, MaintenanceEventLink,
+    SuggestionDismissal,
     TripExpenseBooking, TripHomeTask,
 )
 from core.households import own_household
@@ -329,6 +330,8 @@ class _Export:
             'automatische_verbindungen_verlauf': self.rows(AutoLinkEvent._base_manager.filter(owner=user)),
             'reiseausgaben_in_finanzen': self.rows(TripExpenseBooking._base_manager.filter(owner=user)),
             'ausgeblendete_vorschlaege': self.rows(SuggestionDismissal._base_manager.filter(user=user)),
+            # Planner Phase 09: im eigenen Kalender ausgeblendete Einträge aus Bereichen (nur Schlüssel und Quellreferenz)
+            'ausgeblendete_kalendereintraege': self.rows(HiddenDerivedItem._base_manager.filter(owner=user)),
             # Home Phase 08: Anschaffungen in Finanzen, Wartungstermine im Planner, Reisevorbereitung, Verlauf
             'anschaffungen_in_finanzen': self.rows(AssetPurchaseBooking._base_manager.filter(owner=user)),
             'wartungen_im_kalender': self.rows(MaintenanceEventLink._base_manager.filter(owner=user)),

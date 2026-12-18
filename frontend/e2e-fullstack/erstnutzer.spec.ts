@@ -168,7 +168,8 @@ test('5 · Organisation: Termin, Aufgabe, Notiz', async () => {
 
   await p.getByRole('tab', { name: 'Notizen', exact: true }).click();
   // Planner Phase 07: Schreibfläche mit Autosave statt Dialog; Favorit statt „Oben anheften“
-  await p.getByRole('button', { name: 'Neue Notiz', exact: true }).first().click();
+  // Phase 10: am Handy steht dieselbe Aktion als fester Knopf „Notiz erstellen“ unten, „Neue Notiz“ ist dort aus
+  await p.getByRole('button', { name: /^(Neue Notiz|Notiz erstellen)$/ }).filter({ visible: true }).first().click();
   await expect(p.getByLabel('Titel', { exact: true })).toBeFocused();
   await p.keyboard.type('Geschenkideen');
   await p.keyboard.press('Enter');
