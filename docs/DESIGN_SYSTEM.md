@@ -2480,3 +2480,23 @@ Verbindlich: `docs/home/HOME_DESIGN_SYSTEM.md`, `HOME_NAVIGATION_STRUCTURE.md`, 
   Mitglieder-Kreise; gewählter Reiter in Detail-Dialogen scrollt ins Bild. Kein neues Token, kein neues Symbol.
 - **Rückmeldung mit Aktion** (12.12.2026): „Rückgängig“ in `app-save-feedback` in `--text-primary` statt
   `--brand-primary` (im Dunkelmodus war das dunkel auf dunkel, 1,5 : 1).
+
+## Reisen: Vorschläge zur Reise (18.12.2026, Travel TC2)
+
+`features/travel/overview/trip-suggestions-card.*` (`app-trip-suggestions-card`) zeigt in Reise › Übersicht, was die
+Connection Engine zu dieser Reise vorschlägt (`backend/connections/suggestions.py`): Packliste leer, Haushaltsaufgabe
+fällt in die Reise, Sparziel oder Budget, und neu gebuchter Flug bzw. gebuchte Unterkunft mit Preis, aber ohne
+Reiseausgabe. Die Karte gab es bis dahin nicht, die Vorschläge waren im Frontend unsichtbar.
+
+- **Aufbau** wie `app-trip-home-prep`: `.card` mit Kopf (`bulb`), ein Satz Erklärung, Liste mit Trennlinie
+  `--line`. Je Zeile Symbol in `--blue` (`luggage`, `household`, `piggy`, `coins`), Titel fett, Grund in
+  `--text-secondary`/`--fs-secondary`, darunter die Aktionen.
+- **Aktionen:** erste Aktion `.soft`, weitere und „Ausblenden“ `.link`; alle mindestens 44 px hoch. „Jemand anderes
+  übernimmt“ zeigt erst eine Auswahl der Person (`select`, beschriftet) mit „Übergeben“/„Abbrechen“.
+- **Zustände:** ohne Vorschläge keine Karte; Ladefehler mit „Erneut versuchen“; während des Speicherns
+  `aria-busy` und „Wird gespeichert …“; Erfolg als `role="status"`, Fehler als `role="alert"` in `--error`. Nach der
+  letzten Entscheidung bleibt die Karte mit der Rückmeldung und „Gerade gibt es nichts vorzuschlagen.“ stehen.
+- Ansicht-Aktionen („Im Budget ansehen“, „Packliste öffnen“) speichern nichts, sie wechseln den Reiter.
+- Kein neues Token, kein neues Symbol, keine neue Farbe. Geprüft mit axe hell/dunkel bei 390 und 1280 px
+  (`e2e/reisen-vorschlaege.spec.ts`).
+

@@ -1,6 +1,12 @@
 # Lumiknot Travel in der Connection Engine
 
-Stand 18.12.2026. **Analyse und Plan.** TC1 ist seit 18.12.2026 gebaut (Nutzerfreigabe), alles andere bleibt Plan. Nutzerentscheidung vom 18.12.2026: erst den Bestand analysieren,
+Stand 18.12.2026. **Analyse und Plan.** TC1 und TC2 sind seit 18.12.2026 gebaut (Nutzerfreigabe), alles andere
+bleibt Plan.
+
+**Korrektur 18.12.2026:** Die Reise-Vorschläge aus `suggestions.py` (Packliste, Haushaltsaufgabe in der Reise,
+Sparziel/Budget) hatten seit Oktober 2026 keine Oberfläche: Das Backend berechnete sie, das Frontend zeigte sie nirgends
+(auch „Heute“ nicht). Die Bewertung „vorhanden“ in der ersten Fassung galt deshalb nur für das Backend. Mit TC2 zeigt
+die Karte „Vorschläge zur Reise“ alle diese Vorschläge wieder (Nutzerentscheidung 18.12.2026). Nutzerentscheidung vom 18.12.2026: erst den Bestand analysieren,
 Lücken bewerten und einen Plan schreiben. `backend/connections/` wird dafür nicht geändert; was gebaut wird,
 entscheidet der Nutzer danach (Abschnitt 7).
 
@@ -66,7 +72,7 @@ neue App, keinen externen Dienst und keine KI. Jede braucht die Freigabe des Nut
 | Kürzel | Erweiterung | Baustein | Neue Typen/Tabellen | Migration |
 |---|---|---|---|---|
 | TC1 | ✅ **gebaut 18.12.2026.** **Erstattung richtig buchen** (O12): `trip_finance.book` bucht eine Reise-Erstattung als `Transaction.type = 'REFUND'` statt als Ausgabe. `can_book` prüft die Art; eine verknüpfte vorhandene Buchung muss zur Art passen | B4 (vorhanden) | keine | nein |
-| TC2 | **Kosten aus Flug und Unterkunft** als Vorschlag `TRIP_BOOKING_COST`: gebucht und nicht storniert, mit Preis, aber noch keiner Ausgabe zugeordnet → „Als Reiseausgabe übernehmen“ (in Reisen, wie die Karte „Gebucht, noch nicht erfasst“) und danach optional „In Finanzen buchen“ (E11) | B2 → bestehende Reise-Funktion + B4 | keine | nein |
+| TC2 | ✅ **gebaut 18.12.2026** (dazu die Karte „Vorschläge zur Reise“ in Reise › Übersicht). **Kosten aus Flug und Unterkunft** als Vorschlag `TRIP_BOOKING_COST`: gebucht und nicht storniert, mit Preis, aber noch keiner Ausgabe zugeordnet → „Als Reiseausgabe übernehmen“ (in Reisen, wie die Karte „Gebucht, noch nicht erfasst“) und danach optional „In Finanzen buchen“ (E11) | B2 → bestehende Reise-Funktion + B4 | keine | nein |
 | TC3 | **Check-in als Reiseaufgabe**: Vorschlag `TRIP_CHECKIN_TASK` für Flüge mit `checkin_opens_at` und noch ohne passende Aufgabe → legt eine `TripTask` in Reisen an (fällig am Öffnungstag). Die Quelle bleibt in Reisen; „Heute“ und die Erinnerungs-E-Mail zeigen Reiseaufgaben schon. Verhindert Doppeltes über einen festen Schlüssel | B2 + B4 | Zuordnung `TripCheckinTask (booking_id)` unique | ja, additiv |
 | TC4 | **Urlaubstage**: abgeleitete Zahl „Werktage im Reisezeitraum“ auf der Reise und im Planner-Eintrag des Zeitraums, berechnet aus Mo–Fr. Feiertage nur nach Nutzerentscheidung (Bundesland, Datenquelle) | B3 (Anzeige in `TRIP_CALENDAR`) | keine | nein |
 | TC5 | **Fehlende Reisesachen auf die Einkaufsliste**: Die Person markiert Packlisten-Punkte als „muss ich kaufen“ und wählt „Auf Einkaufsliste“. Es entsteht je Punkt ein `ShoppingItem` im eigenen Haushalt, abgehakt im Haushalt = in Reisen „gekauft“ | B2 + B4 | `PackingItem.to_buy` (Boolean) in `reisen`; Zuordnung `TripShoppingItem (packing_item_id)` unique; `HomeLinkKind.TRIP_SHOPPING` | ja, additiv (zwei Apps) |

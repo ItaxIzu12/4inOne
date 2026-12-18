@@ -17,8 +17,8 @@ Jeder Fall folgt Erkennen → Erklären → Vorschlagen → Nutzer entscheidet.
 |---|---|---|---|
 | Reisebudget | **vorhanden** | `AutoKind.TRIP_FINANCE`: Budget erscheint als Planwert in Finanzen, nur für die Person, der die Reise gehört, mit Hinweis bei Fremdwährung (`auto_links.trip_planned`). Vorschlag `TRIP_BUDGET` bei fehlendem Budget | – |
 | Sparziel | **vorhanden** | Vorschlag `TRIP_SAVINGS_GOAL` legt ein Sparziel über `SavingsGoalSerializer` an und verknüpft es (`FUNDED_BY`). Bei Fremdwährung `TRIP_SAVINGS_GOAL_MANUAL`. Verknüpfungsvorschlag nach Wortgleichheit (`link_suggestions.rule_trip_goal`). Erinnerung `SAVINGS_REMINDER` | – |
-| Flugkosten | **teilweise** | Preis an der Buchung (`TripBooking.cost_amount`). Reisen zeigt „Gebucht, noch nicht erfasst“ → „Als Ausgabe übernehmen“. Danach bucht E11 die Ausgabe in Finanzen | Kein Hinweis außerhalb des Budget-Tabs. Plan TC2: Vorschlag `TRIP_BOOKING_COST` in den Reise-Vorschlägen |
-| Unterkunftskosten | **teilweise** | wie Flugkosten (dieselbe Buchungstabelle, Art Unterkunft) | TC2 |
+| Flugkosten | **vorhanden** (TC2, 18.12.2026) | Vorschlag `TRIP_BOOKING_COST` in der Karte „Vorschläge zur Reise“ (Reise › Übersicht): gebuchter Flug mit Preis, noch keine Reiseausgabe → „Ich habe bezahlt – erfassen“ legt die Ausgabe in Reisen an (über `TripExpenseSerializer`, bezahlt von mir, heute, Kategorie Flüge, mit Buchung verknüpft). Danach optional „In deine Finanzen“ (E11). Weiterhin auch im Budget unter „Gebucht, noch nicht erfasst“ | – |
+| Unterkunftskosten | **vorhanden** (TC2, 18.12.2026) | wie Flugkosten, Kategorie Unterkunft | – |
 | Ausgaben | **vorhanden** | E11 `trip_finance.book` / `unbook`: je Person und Ausgabe höchstens eine Buchung und umgekehrt. Neu anlegen oder mit vorhandener verknüpfen. Nur wer bezahlt hat. Verbindung `FUNDED_BY` | – |
 | Erstattungen | **vorhanden** (TC1, 18.12.2026) | Karte „In deine Finanzen“ übernimmt eine erhaltene Erstattung als `REFUND`-Buchung, bezogen auf die gebuchte Ausgabe (Kategorie, Obergrenze). Verknüpfen nur mit gleicher Art. Vorher buchte ein direkter API-Aufruf sie als Ausgabe (O12) | – |
 
@@ -59,18 +59,23 @@ eingeschaltet hat. Es gibt keine Kopie, also auch keinen Zugriff über den Kalen
 - Fremder Haushalt → 404.
 - Eine abgesagte oder gelöschte Reise löscht nie Haushaltsdaten.
 
+**Korrektur 18.12.2026:** Die mit „Vorschlag …“ beschriebenen Fälle (Sparziel, Packliste, Haushaltsaufgaben und
+Routinen in der Reise) waren bis TC2 nur im Backend vorhanden: Das Frontend zeigte die Vorschläge nirgends. Seit TC2
+erscheinen sie in Reise › Übersicht in der Karte „Vorschläge zur Reise“ (`app-trip-suggestions-card`). In der Demo
+nur Packliste und gebuchte Kosten (Haushalt und Sparziel brauchen echte Daten).
+
 ## 4. Zusammenfassung
 
 | | vorhanden | teilweise | fehlt |
 |---|---|---|---|
-| Finanzen (6) | 4 | 2 | 0 |
+| Finanzen (6) | 6 | 0 | 0 |
 | Organisation (6) | 3 | 2 | 1 (Urlaubstage) |
 | Haushalt (5) | 4 | 0 | 1 (Einkauf) |
 
 Empfohlene Reihenfolge (Begründung in `TRAVEL_CONNECTION_ENGINE.md` § 7):
 
 1. ~~TC1~~ gebaut 18.12.2026;
-2. TC2;
+2. ~~TC2~~ gebaut 18.12.2026 (mit der Karte „Vorschläge zur Reise“);
 3. TC3;
 4. TC6;
 5. TC7;

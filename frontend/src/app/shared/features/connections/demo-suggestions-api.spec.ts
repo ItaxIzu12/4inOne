@@ -1,0 +1,51 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { DemoReisenApi } from '../../../features/travel/data/demo-travel-api';
+import { ReisenApi } from '../../../features/travel/data/travel-api.service';
+import { DemoSuggestionsApi } from './demo-suggestions-api';
+
+// Travel TC2 in der Demo: gebuchte Kosten werden wie im Backend erkannt, Annehmen erfasst genau eine Ausgabe.
+
+describe('DemoSuggestionsApi', () => {
+  let api: DemoSuggestionsApi;
+  let reisen: ReisenApi;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: ReisenApi, useClass: DemoReisenApi }, DemoSuggestionsApi],
+    });
+    api = TestBed.inject(DemoSuggestionsApi);
+    reisen = TestBed.inject(ReisenApi);
+  });
+
+  it('schlägt gebuchte Kosten ohne Ausgabe vor und erfasst sie genau einmal', async () => {
+    const trips = await firstValueFrom(reisen.trips());
+    const withCost = [];
+    for (const t of trips) withCost.push(...(await firstValueFrom(api.forTrip(t.id))).filter((s) => s.kind === 'TRIP_BOOKING_COST'));
+    expect(withCost.length).toBeGreaterThan(0);
+    const s = withCost[0];
+    expect(s.reason).toMatch(/gebucht und kostet .* steht aber noch nicht in den Reiseausgaben/);
+
+    const result = await firstValueFrom(api.accept(s.key, 'create_expense'));
+    expect(result.detail).toContain('als Reiseausgabe erfasst');
+    const expenses = await firstValueFrom(reisen.expenses(s.trip.id));
+    expect(expenses.filter((e) => e.booking === s.detail['booking_id'])).toHaveLength(1);
+    expect((await firstValueFrom(api.forTrip(s.trip.id))).some((x) => x.key === s.key)).toBe(false);
+    await expect(firstValueFrom(api.accept(s.key, 'create_expense'))).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('Ansicht-Aktionen werden nicht gespeichert, Ausblenden wirkt', async () => {
+    const trips = await firstValueFrom(reisen.trips());
+    for (const t of trips) {
+      const [s] = (await firstValueFrom(api.forTrip(t.id))).filter((x) => x.kind === 'TRIP_BOOKING_COST');
+      if (!s) continue;
+      await expect(firstValueFrom(api.accept(s.key, 'open_budget'))).rejects.toMatchObject({ status: 400 });
+      await firstValueFrom(api.dismiss(s.key));
+      expect((await firstValueFrom(api.forTrip(t.id))).some((x) => x.key === s.key)).toBe(false);
+      return;
+    }
+    throw new Error('Demo ohne gebuchte Kosten');
+  });
+});

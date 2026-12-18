@@ -252,7 +252,9 @@ export class DemoReisenApi {
       to_place: 'VRN', reference_hint: 'X7••••', has_reference: true, visibility: 'PRIVATE', note: 'Beispieldaten',
       airline: 'Beispiel-Airline', flight_number: 'XY 1234', terminal: '1', gate: '', cabin: 'ECONOMY', seat: '14C',
       flight_leg: 'OUTBOUND', baggage: '1 × 23 kg, Handgepäck 8 kg',
-      checkin_opens_local: `${dateOnly(SUMMER - 1)}T07:10`, checkin_closes_local: `${dateOnly(SUMMER)}T06:30`, checkin_source: 'AIRLINE' }),
+      checkin_opens_local: `${dateOnly(SUMMER - 1)}T07:10`, checkin_closes_local: `${dateOnly(SUMMER)}T06:30`, checkin_source: 'AIRLINE',
+      // Travel TC2 (18.12.2026): Preis, aber noch keine Reiseausgabe → „Vorschläge zur Reise“ schlägt das Erfassen vor
+      cost_amount: '189.00', cost_currency: 'EUR' }),
     // Flight Management (05.12.2026): Rückflug über München – zwei Segmente mit Umstieg, Angaben bewusst unvollständig
     demoBooking({ id: 5, trip: 2, kind: 'FLIGHT', title: '', status: 'BOOKED', start_date: dateOnly(SUMMER + 7), start_time: '17:05',
       start_tz: 'Europe/Rome', end_date: dateOnly(SUMMER + 7), end_time: '18:10', end_tz: 'Europe/Berlin', from_place: 'VRN',

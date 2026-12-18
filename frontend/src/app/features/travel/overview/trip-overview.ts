@@ -27,9 +27,10 @@ const NEXT_TASKS = 4;
  */
 import { TripOfflineCard } from '../shared/offline/trip-offline-card';
 import { TripHomePrep } from './trip-home-prep';
+import { TripSuggestionsCard } from './trip-suggestions-card';
 @Component({
   selector: 'app-trip-overview',
-  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripCoverImage, TripHomePrep, TripPass, TripOfflineCard, TripPrivateNote],
+  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripCoverImage, TripHomePrep, TripPass, TripOfflineCard, TripPrivateNote, TripSuggestionsCard],
   templateUrl: './trip-overview.html',
   styleUrls: ['../shared/trip-common.scss', './trip-overview.scss'],
 })
@@ -62,6 +63,8 @@ export class TripOverview {
   /** Beenden, Abschluss zurücknehmen oder wieder aufnehmen – nur wer die Reise verwaltet. */
   readonly action = computed(() => (this.canEdit() && this.trip().my_role === 'OWNER' ? lifecycleAction(this.trip(), this.today) : null));
   readonly changeStatus = output<TripStatus>();
+  /** Ein Vorschlag hat etwas gespeichert (Travel TC2): die Seite lädt die Reise-Daten neu. */
+  readonly suggestionApplied = output<void>();
   readonly events = input<TripEvent[]>([]);
   /** Unterwegs: was heute ansteht (Programm und Buchungen, in Ortszeit). */
   readonly todayEntries = computed(() =>

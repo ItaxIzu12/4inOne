@@ -9,7 +9,9 @@ export type SuggestionKind =
   | 'TRIP_SAVINGS_GOAL_MANUAL'
   | 'TRIP_BUDGET'
   | 'TRIP_HOUSEHOLD_TASK'
-  | 'TRIP_PACKING';
+  | 'TRIP_PACKING'
+  // Travel TC2 (18.12.2026): gebuchter Flug/gebuchte Unterkunft mit Preis, noch keine Reiseausgabe
+  | 'TRIP_BOOKING_COST';
 
 export type SuggestionActionKey =
   | 'create_goal'
@@ -18,7 +20,8 @@ export type SuggestionActionKey =
   | 'link'
   | 'open_packing'
   | 'open_budget'
-  | 'open_finance';
+  | 'open_finance'
+  | 'create_expense';
 
 export interface SuggestionAction {
   action: SuggestionActionKey;
@@ -54,6 +57,8 @@ export interface SuggestionDto {
 
 export interface SuggestionResult {
   detail: string;
+  /** TRIP_BOOKING_COST: die neu erfasste Reiseausgabe */
+  expense_id?: number;
 }
 
 @Injectable({ providedIn: 'root' })

@@ -135,7 +135,7 @@ test('Lebenszyklus: unterwegs „Heute“ und „Reise beenden“, danach Rückb
 
   const overview = page.locator('app-trip-overview');
   await expect(overview.getByRole('heading', { name: 'Heute unterwegs' })).toBeVisible();
-  await expect(overview.getByRole('button', { name: /^Packliste/ })).toHaveCount(0);
+  await expect(overview.locator('button.tile-card', { hasText: 'Packliste' }) /* Kachel; „Vorschläge zur Reise“ darf am Abreisetag noch die Packliste vorschlagen (TC2) */).toHaveCount(0);
   await axe(page);
   await overview.getByRole('button', { name: 'Reise beenden' }).click();
   await expect(overview.getByRole('heading', { name: 'Rückblick' })).toBeVisible();
@@ -148,7 +148,7 @@ test('Lebenszyklus: unterwegs „Heute“ und „Reise beenden“, danach Rückb
   await page.goto('/demo/reisen?trip=4');
   await expect(overview.getByRole('heading', { name: 'Rückblick' })).toBeVisible();
   await expect(overview.getByRole('heading', { name: 'Bis zur Abreise' })).toHaveCount(0);
-  await expect(overview.getByRole('button', { name: /^Packliste/ })).toHaveCount(0);
+  await expect(overview.locator('button.tile-card', { hasText: 'Packliste' })).toHaveCount(0);
   await expect(overview.getByRole('button', { name: 'Abschluss zurücknehmen' })).toHaveCount(0);
   await axe(page);
   await page.setViewportSize({ width: 390, height: 844 });

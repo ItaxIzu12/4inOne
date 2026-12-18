@@ -16,6 +16,8 @@ import { DemoHouseholdApiService } from './core/household/demo-household-api.ser
 import { DemoContactsApiService } from './core/contacts/demo-contacts-api.service';
 import { ConnectionsApi } from './shared/features/connections/connections-api.service';
 import { DemoConnectionsApi } from './shared/features/connections/demo-connections-api';
+import { DemoSuggestionsApi } from './shared/features/connections/demo-suggestions-api';
+import { SuggestionsApi } from './shared/features/connections/suggestions-api.service';
 import { DemoFxService, FxService } from './core/fx/fx.service';
 import { DemoHomeCurrency, HomeCurrency } from './core/fx/home-currency';
 import { DemoPrivateFinanceApi } from './features/finance/data/demo-private-finance-api';
@@ -55,6 +57,8 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: PlacesService, useClass: DemoPlacesService },
   // Verknüpfungen in der Demo: Bestand live aus den Demo-Bereichen, nur im Browser (14.11.2026)
   { provide: ConnectionsApi, useClass: DemoConnectionsApi },
+  // Travel TC2: Vorschläge zur Reise aus den Demo-Reisedaten (Packliste, gebuchte Kosten), nur im Browser
+  { provide: SuggestionsApi, useClass: DemoSuggestionsApi },
   // Connection Engine V2 in der Demo: abgeleitete Verbindungen aus den Demo-Daten (nur im Browser)
   { provide: AutoLinksApi, useClass: DemoAutoLinksApi },
   { provide: HomeLinksApi, useClass: DemoHomeLinksApi },

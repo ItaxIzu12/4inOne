@@ -317,6 +317,11 @@ export class Reisen {
     if (this.listView) void this.router.navigate([], { relativeTo: this.route, queryParams: { trip: null, tab: null } });
     else void this.router.navigate([this.demoMode ? '/demo/reisen/meine-reisen' : '/reisen/meine-reisen']);
   }
+  /** Ein Vorschlag zur Reise hat etwas gespeichert (Travel TC2): Listen der geöffneten Reise neu laden. */
+  reloadTripData(): void {
+    this.store.reloadDetail();
+  }
+
   selectTab(target: TripTab | TripTabButton): void {
     // „Vorbereitung“ öffnet die Aufgaben, solange man nicht schon in Aufgaben oder Packliste ist.
     const tab: TripTab = target === 'vorbereitung' ? (tabButtonFor(this.tab()) === 'vorbereitung' ? this.tab() : 'planung') : target;

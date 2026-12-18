@@ -19,9 +19,10 @@ const open = (page: Page) => budget(page).getByTestId('budget-open');
 for (const width of [390, 1440]) {
   test(`Gebucht, noch nicht erfasst → als Ausgabe übernehmen (${width} px)`, async ({ page }) => {
     await go(page, width);
-    await expect(open(page).locator('li')).toHaveCount(2);
-    await expect(open(page).locator('li').first()).toContainText('Mietwagen');
-    await expect(open(page).locator('li').first()).toContainText('310,00 €');
+    // Hinflug DUS → VRN (189 €, seit Travel TC2 mit Preis) und Mietwagen am selben Tag, die Fähre später
+    await expect(open(page).locator('li')).toHaveCount(3);
+    await expect(open(page).locator('li', { hasText: 'Mietwagen' })).toContainText('310,00 €');
+    await expect(open(page).locator('li', { hasText: 'DUS → VRN' })).toContainText('189,00 €');
     await expect(open(page)).toContainText('Malcesine → Limone');
     await expect(budget(page)).toContainText('pro Reisetag (15 Tage)');
     const outlook = budget(page).getByTestId('budget-outlook');
@@ -39,7 +40,7 @@ for (const width of [390, 1440]) {
     await expect(dialog).toHaveCount(0);
 
     // Aus „offen“ wird „ausgegeben“: Prognose unverändert, Ausgegeben höher, Zeile mit Herkunft
-    await expect(open(page).locator('li')).toHaveCount(1);
+    await expect(open(page).locator('li')).toHaveCount(2);
     await expect(outlook).toHaveText(before ?? '');
     await expect(budget(page).locator('.kpis > div').nth(1).locator('dd').first()).not.toHaveText(spentBefore ?? '');
     await expect(budget(page).locator('.exp li', { hasText: 'Mietwagen' })).toContainText('aus Buchung');
@@ -63,8 +64,7 @@ test('Storniert mit Stornokosten → nur die Gebühr ist offen und wird einmal �
   await expect(dialog).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Budget' }).click();
-  await expect(open(page).locator('li').first()).toContainText('Stornokosten: Mietwagen');
-  await expect(open(page).locator('li').first()).toContainText('45,00 €');
+  await expect(open(page).locator('li', { hasText: 'Stornokosten: Mietwagen' })).toContainText('45,00 €');
   await expect(open(page)).not.toContainText('310,00 €');
   await open(page).getByRole('button', { name: 'Als Ausgabe übernehmen: Stornokosten: Mietwagen' }).click();
   await expect(page.getByRole('dialog').locator('#expense-amount')).toHaveValue('45,00');

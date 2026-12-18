@@ -12,6 +12,8 @@ Erster Ablauf: „Reise planen“. Eine Reise fragt drei Dinge:
 - Was bleibt zu Hause liegen? → Haushaltsaufgaben, die in die Reisezeit
   fallen: verschieben, abgeben oder nur verknüpfen (Haushalt).
 - Ist sie vorbereitet? → leere Packliste kurz vor der Abreise (Reisen).
+- Was kostet sie? → gebuchter Flug oder gebuchte Unterkunft mit Preis, aber
+  noch ohne Reiseausgabe (Travel TC2, 18.12.2026): als Reiseausgabe erfassen.
 
 Sicherheit (ADR-001):
 
@@ -43,7 +45,7 @@ from finanzen.models import MonthlyBudget, SavingsGoal
 from haushalt import services as haushalt_services
 from haushalt.models import Task as HouseholdTask
 from reisen.lifecycle import OPEN_STATUSES
-from reisen.models import Trip, TripParticipant
+from reisen.models import BudgetCategory, Trip, TripBooking, TripExpense, TripParticipant
 from reisen.permissions import WRITABLE_ROLES
 
 PACKING_LEAD_DAYS = 7
@@ -374,7 +376,73 @@ def _packing(user, trip: Trip, today: date) -> list[Suggestion]:
     ]
 
 
-RULES = (_packing, _household_consequences, _goal_or_budget)
+# Travel TC2 (18.12.2026, docs/travel/TRAVEL_CONNECTION_ENGINE.md § 4): nur Flug und Unterkunft, die großen Posten.
+COST_BOOKING_KINDS = {TripBooking.Kind.FLIGHT: BudgetCategory.FLUEGE, TripBooking.Kind.STAY: BudgetCategory.UNTERKUNFT}
+COST_BOOKING_STATUSES = (TripBooking.Status.BOOKED, TripBooking.Status.CONFIRMED)
+MAX_EXPENSES_PER_TRIP = 2000  # wie reisen.views.MAX_ITEMS_PER_TRIP['TripExpense']
+
+
+def _money(amount: Decimal, currency: str) -> str:
+    return f'{amount:,.2f}'.replace(',', ' ').replace('.', ',').replace(' ', '.') + f' {currency}'
+
+
+def _booking_label(booking: TripBooking) -> str:
+    """Wie `bookingTitle` im Frontend (features/travel/shared/booking-logic.ts), damit Vorschlag, Budget und Ausgabe
+    dieselbe Buchung gleich nennen: Unterkunft mit Titel; Flug als Strecke „DUS → VRN“."""
+    title = booking.title.strip()
+    if title and booking.kind != TripBooking.Kind.FLIGHT:
+        return title
+    if booking.from_place and booking.to_place and booking.from_place != booking.to_place:
+        return f'{booking.from_place} → {booking.to_place}'
+    return title or booking.from_place or booking.get_kind_display()
+
+
+def _booking_costs(user, trip: Trip, today: date) -> list[Suggestion]:
+    """Gebuchter Flug oder gebuchte Unterkunft mit Preis, die noch keine Reiseausgabe ist. Nur wer in der Reise
+    schreiben darf und die Buchung sieht („Nur ich“-Buchungen anderer nie). Erfasst wird in Reisen – dieselbe Ausgabe
+    wie „Gebucht, noch nicht erfasst“ im Budget; in die eigenen Finanzen geht sie erst über „In deine Finanzen“."""
+    if trip.status not in ACTIVE_TRIP_STATUSES or not _can_edit_trip_content(user, trip):
+        return []
+    bookings = (
+        TripBooking.objects.filter(trip=trip, kind__in=COST_BOOKING_KINDS, status__in=COST_BOOKING_STATUSES,
+                                   cost_amount__gt=0)
+        .exclude(cost_currency='')
+        .filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=user))
+        .exclude(pk__in=TripExpense.objects.filter(trip=trip, booking__isnull=False).values('booking_id'))
+        .order_by('start_date', 'id')
+    )
+    result = []
+    for booking in bookings:
+        label = _booking_label(booking)
+        what = 'Der Flug' if booking.kind == TripBooking.Kind.FLIGHT else 'Die Unterkunft'
+        result.append(
+            Suggestion(
+                key=f'trip:{trip.pk}:bookingcost:{booking.pk}',
+                kind='TRIP_BOOKING_COST',
+                title=f'„{label}“ als Ausgabe erfassen',
+                reason=(
+                    f'{what} ist gebucht und kostet {_money(booking.cost_amount, booking.cost_currency)}, '
+                    'steht aber noch nicht in den Reiseausgaben. Erfasst zählt sie im Budget und in „Wer schuldet wem“.'
+                ),
+                trip=trip,
+                priority=2,
+                actions=[
+                    {'action': 'create_expense', 'label': 'Ich habe bezahlt – erfassen'},
+                    {'action': 'open_budget', 'label': 'Im Budget ansehen', 'navigate': True},
+                ],
+                detail={
+                    'booking_id': booking.pk,
+                    'amount': str(booking.cost_amount),
+                    'currency': booking.cost_currency,
+                    'category': COST_BOOKING_KINDS[booking.kind],
+                    'title': label[:120],
+                },
+            )
+        )
+    return result
+
+
+RULES = (_packing, _household_consequences, _goal_or_budget, _booking_costs)
 
 
 def _compute(user, trip: Trip, today: date) -> list[Suggestion]:
@@ -448,6 +516,8 @@ def accept(user, key: str, action: str, member_id: int | None = None) -> dict:
     with transaction.atomic():
         if suggestion.kind == 'TRIP_SAVINGS_GOAL':
             return _create_goal(user, suggestion)
+        if suggestion.kind == 'TRIP_BOOKING_COST':
+            return _create_expense(user, suggestion)
         return _resolve_task(user, suggestion, action, member_id)
 
 
@@ -474,6 +544,34 @@ def _create_goal(user, suggestion: Suggestion) -> dict:
     _link(user, suggestion.trip, ObjectType.SAVINGS_GOAL, goal.pk)
     rate = f', {_euro(goal.monthly_amount)} pro Monat' if goal.monthly_amount else ''
     return {'detail': f'Sparziel „{goal.title}“ angelegt{rate}.', 'savings_goal_id': goal.pk}
+
+
+def _create_expense(user, suggestion: Suggestion) -> dict:
+    """Reiseausgabe aus der Buchung, bezahlt von mir, heute (bezahlt wird meist beim Buchen, wie im Budget-Dialog).
+    Über den Serializer von Reisen: dieselben Regeln wie beim Erfassen von Hand (Schreibrecht, Sichtbarkeit der Buchung,
+    je Buchung höchstens eine Ausgabe, Kurs-Schnappschuss). Die Buchung wird gesperrt, damit zwei gleichzeitige
+    Annahmen nicht zwei Ausgaben anlegen; die zweite bekommt „schon erfasst“."""
+    from reisen.serializers import TripExpenseSerializer
+
+    trip, detail = suggestion.trip, suggestion.detail
+    TripBooking.objects.select_for_update().filter(pk=detail['booking_id']).first()
+    if TripExpense.objects.filter(trip=trip).count() >= MAX_EXPENSES_PER_TRIP:
+        raise SuggestionError(f'Höchstens {MAX_EXPENSES_PER_TRIP} Ausgaben je Reise.')
+    serializer = TripExpenseSerializer(
+        data={
+            'trip': trip.pk, 'title': detail['title'], 'amount': detail['amount'], 'currency': detail['currency'],
+            'date': timezone.localdate().isoformat(), 'category': detail['category'], 'kind': TripExpense.Kind.EXPENSE,
+            'paid_by': user.pk, 'booking': detail['booking_id'],
+        },
+        context={'request': SimpleNamespace(user=user)},
+    )
+    if not serializer.is_valid():
+        errors = serializer.errors
+        first = next(iter(errors.values()), [''])
+        message = str(first[0] if isinstance(first, list) else first) or 'Die Ausgabe ließ sich nicht erfassen.'
+        raise SuggestionError(message)
+    expense = serializer.save()
+    return {'detail': f'„{expense.title}“ ist als Reiseausgabe erfasst.', 'expense_id': expense.pk}
 
 
 def _resolve_task(user, suggestion: Suggestion, action: str, member_id: int | None) -> dict:

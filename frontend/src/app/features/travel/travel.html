@@ -125,6 +125,7 @@
               (suggestFlight)="bookingRequest.set({ kind: 'FLIGHT', prefill: $event })"
               [events]="events()"
               (changeStatus)="changeTripStatus(trip, $event)"
+              (suggestionApplied)="reloadTripData()"
             />
           }
           @case ('ablauf') {
