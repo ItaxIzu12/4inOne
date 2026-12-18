@@ -132,7 +132,7 @@ for (const width of [360, 1440]) {
     await expect(rows).toHaveCount(1);
     await page.getByLabel('Aufgaben durchsuchen').fill('');
     await page.getByRole('button', { name: 'Präsentation vorbereiten erledigen' }).click();
-    await expect(page.getByText('Keine offenen Aufgaben – alles erledigt.')).toBeVisible();
+    await expect(page.getByText('Keine offenen Aufgaben', { exact: true })).toBeVisible();
     await views.getByRole('button', { name: /Erledigt/ }).click();
     await page.getByRole('button', { name: 'Präsentation vorbereiten wieder öffnen' }).click();
     await expect(page.getByText('Noch nichts erledigt.')).toBeVisible();

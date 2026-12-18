@@ -515,7 +515,7 @@ test('alle Ansichten passen bei 360, 390, 430, Tablet und Desktop ohne Querscrol
 
 test('Teilnehmer: einladen und verwalten in der Planung, Hinweis zur Privatsphäre', async ({ page }) => {
   await openDemo(page, '/demo/reisen?trip=1&tab=planung');
-  await expect(page.locator('app-trip-planning .privacy')).toContainText('nie deine Finanzen, deinen Haushalt oder deinen Kalender');
+  await expect(page.locator('app-trip-planning .privacy')).toContainText('nicht deine Finanzen, deinen Haushalt oder deinen Kalender');
   await page.getByRole('button', { name: 'Verwalten' }).click();
   await choose(page, 'Person', 'Lena');
   await page.locator('.participants-editor').getByRole('button', { name: 'Einladen' }).click();

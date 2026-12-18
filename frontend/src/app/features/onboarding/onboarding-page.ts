@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { BRAND } from '../../core/brand/brand.config';
+import { BRAND, BrandSection } from '../../core/brand/brand.config';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
@@ -27,11 +27,16 @@ interface AreaInfo {
   first: string;
 }
 
+/** Kurzbeschreibung eines Bereichs aus der Brand-Registry (eine Quelle), ohne Schlusspunkt für die Auswahlzeile. */
+function areaWhat(id: BrandSection): string {
+  return BRAND.areas[id].description.replace(/\.$/, '');
+}
+
 const AREAS: AreaInfo[] = [
-  { key: 'finanzen', label: 'Finanzen', icon: 'finance', what: 'Budget, Ausgaben und Sparziele', first: 'Deine erste Ausgabe' },
-  { key: 'haushalt', label: 'Haushalt', icon: 'household', what: 'Aufgaben, Einkauf und Verträge', first: 'Deine erste Haushaltsaufgabe' },
-  { key: 'organisation', label: 'Organisation', icon: 'calendar', what: 'Termine, To-dos und Notizen', first: 'Dein erstes To-do' },
-  { key: 'reisen', label: 'Reisen', icon: 'travel', what: 'Planung, Packliste und Reisebudget', first: 'Deine erste Reise' },
+  { key: 'finanzen', label: 'Finanzen', icon: 'finance', what: areaWhat('finance'), first: 'Deine erste Ausgabe' },
+  { key: 'haushalt', label: 'Haushalt', icon: 'household', what: areaWhat('household'), first: 'Deine erste Haushaltsaufgabe' },
+  { key: 'organisation', label: 'Organisation', icon: 'calendar', what: areaWhat('organization'), first: 'Dein erstes To-do' },
+  { key: 'reisen', label: 'Reisen', icon: 'travel', what: areaWhat('travel'), first: 'Deine erste Reise' },
 ];
 
 function iso(date: Date): string {

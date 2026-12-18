@@ -57,7 +57,7 @@ describe('Landing', () => {
     const play = el.querySelector('#verknuepfen')!;
     const current = () => play.querySelector('.stepper [aria-current="step"]')?.textContent?.trim();
     expect(Array.from(play.querySelectorAll('.pick')).map((b) => b.textContent?.trim())).toEqual(['Eine Reise', 'Ein Gerät', 'Ein Vertrag']);
-    // 1 · Anlegen: vorher nur eine Vorschau der Titel, ohne Knöpfe und ohne „Das war ein Ausschnitt“
+    // 1 · Anlegen: vorher nur eine Vorschau der Titel, ohne Knöpfe und ohne „Mehr ausprobieren“
     expect(current()).toContain('Anlegen');
     expect(play.querySelectorAll('.preview .sug--preview')).toHaveLength(3);
     expect(play.querySelectorAll('.sug__link, .sug__reason')).toHaveLength(0);
@@ -71,7 +71,7 @@ describe('Landing', () => {
     expect(current()).toContain('Vorschläge');
     expect(play.querySelectorAll('.suggestions ul .sug')).toHaveLength(3);
     expect(play.querySelector('.sug__reason')?.textContent).toContain('„Berlin“');
-    expect(play.querySelector('.sug--skipped')?.textContent).toContain('Die Zeit allein reicht nie');
+    expect(play.querySelector('.sug--skipped')?.textContent).toContain('kein Bezug zur Reise');
     // 3 · Entscheiden: je Vorschlag einzeln, Zustand als Wort
     const [hotel, zug, kasse] = component.scenario().suggestions;
     component.decide(kasse, 'linked');
@@ -85,7 +85,7 @@ describe('Landing', () => {
     // Screenreader: genau eine Statuszeile sagt die Entscheidung kurz an
     expect(play.querySelectorAll('[aria-live], [role="status"]')).toHaveLength(1);
     expect(play.querySelector('[role="status"]')?.textContent).toBe('„Reisekasse Berlin“ verknüpft. Verknüpft mit 1 Eintrag.');
-    expect(play.querySelector('.play__next')?.textContent).toContain('Das war ein Ausschnitt');
+    expect(play.querySelector('.play__next')?.textContent).toContain('Mehr ausprobieren');
     component.decide(zug, 'later');
     component.decide(hotel, 'dismissed');
     fixture.detectChanges();

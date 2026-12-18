@@ -65,7 +65,7 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
       await page.goto('/');
       const play = page.locator('#verknuepfen');
       await play.scrollIntoViewIfNeeded();
-      // Vorher: die Vorschläge sind als Vorschau zu sehen, aber ohne Knöpfe — und kein „Das war ein Ausschnitt“
+      // Vorher: die Vorschläge sind als Vorschau zu sehen, aber ohne Knöpfe — und kein „Mehr ausprobieren“
       await expect(play.locator('.sug--preview')).toHaveCount(3);
       await expect(play.getByRole('button', { name: /^Verknüpfen:/ })).toHaveCount(0);
       await expect(play.locator('.play__next')).toContainText('Lieber gleich die ganze App sehen?');
@@ -73,14 +73,14 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
       await play.getByRole('button', { name: 'Reise anlegen' }).click();
       await expect(play.locator('.suggestions__label').first()).toBeFocused();
       await expect(play.locator('.sug__reason').first()).toContainText('„Berlin“');
-      await expect(play.locator('.sug--skipped')).toContainText('Die Zeit allein reicht nie');
+      await expect(play.locator('.sug--skipped')).toContainText('kein Bezug zur Reise');
       // Verknüpfen: Zähler, Lichtlinie, Name folgt dem Zustand
       await play.getByRole('button', { name: 'Verknüpfen: Reisekasse Berlin' }).click();
       await expect(play.locator('.source__count')).toHaveText('Verknüpft mit 1 Eintrag');
       await expect(play.locator('app-animated-beam svg')).toHaveCount(1);
       await expect(play.getByRole('button', { name: 'Verbindung lösen: Reisekasse Berlin' })).toBeVisible();
-      // Jetzt erst: „Das war ein Ausschnitt“ — und der Weg in die Demo
-      await expect(play.locator('.play__next')).toContainText('Das war ein Ausschnitt.');
+      // Jetzt erst: „Mehr ausprobieren“ — und der Weg in die Demo
+      await expect(play.locator('.play__next')).toContainText('Mehr ausprobieren');
       await play.getByRole('link', { name: 'In der Demo weitermachen' }).click();
       await expect(page).toHaveURL('/demo');
       await expect(page.locator('.demo-banner')).toBeVisible();

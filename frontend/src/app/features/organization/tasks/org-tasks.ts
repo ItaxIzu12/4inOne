@@ -597,11 +597,11 @@ export class OrgTasks {
     const s = this.scope();
     if (s.kind === 'list') return 'Diese Liste ist leer. Schreib oben eine Aufgabe hinein.';
     return {
-      inbox: 'Die Inbox ist leer – alles einsortiert.',
+      inbox: 'Die Inbox ist leer',
       today: 'Heute ist nichts fällig.',
       upcoming: 'Nichts geplant für die nächsten Tage.',
       overdue: 'Nichts überfällig.',
-      all: 'Keine offenen Aufgaben – alles erledigt.',
+      all: 'Keine offenen Aufgaben',
       done: 'Noch nichts erledigt.',
       archive: 'Das Archiv ist leer.',
     }[s.key];

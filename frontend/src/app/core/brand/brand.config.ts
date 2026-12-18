@@ -82,7 +82,7 @@ export const BRAND: BrandConfig = {
   tagline: 'Dein Alltag. Alles verbunden.',
   claim: 'Life, connected.',
   description:
-    'Finanzen, Haushalt, Termine und Reisen an einem Ort. Was zusammengehört, verknüpfst du – und entscheidest selbst, was du teilst.',
+    'Finanzen, Haushalt, Termine und Reisen an einem Ort. Was zusammengehört, verknüpfst du. Was du teilst, entscheidest du.',
   areas: {
     global: {
       id: 'global',
@@ -110,7 +110,7 @@ export const BRAND: BrandConfig = {
       id: 'household',
       label: 'Haushalt',
       brandName: 'Lumiknot Home',
-      description: 'Aufgaben, Einkauf, Geräte und Verträge.',
+      description: 'Aufgaben, Einkauf, Vorräte und Gegenstände.',
       route: 'haushalt',
       logoColor: '#F59A42',
       icon: 'household',
@@ -121,7 +121,7 @@ export const BRAND: BrandConfig = {
       id: 'organization',
       label: 'Organisation',
       brandName: 'Lumiknot Planner',
-      description: 'Termine, Aufgaben und gemeinsame Kalender.',
+      description: 'Termine, Aufgaben und Notizen.',
       route: 'organisation',
       logoColor: '#7864E7',
       icon: 'calendar',

@@ -267,12 +267,12 @@
       </div>
 
       <!-- Der nächste Schritt nach dem Ausprobieren: dasselbe in der ganzen App sehen -->
-      <!-- Der nächste Schritt passt zum Zustand: vor dem Ausprobieren ein Angebot, danach „Das war ein Ausschnitt“ -->
+      <!-- Der nächste Schritt passt zum Zustand: vor dem Ausprobieren ein Angebot, danach „Mehr ausprobieren“ -->
       <div class="play__next" [class.is-quiet]="!anyLinked()">
         @if (anyLinked()) {
           <div>
-            <p class="play__next-title">Das war ein Ausschnitt.</p>
-            <p>In der Demo verknüpfst du Einträge der Beispiel-Sophie und siehst alle vier Bereiche in Aktion, ohne Konto.</p>
+            <p class="play__next-title">Mehr ausprobieren</p>
+            <p>In der Demo verknüpfst du Einträge der Beispiel-Sophie und siehst alle vier Bereiche in Aktion.</p>
           </div>
           <a routerLink="/demo" class="btn btn--light">In der Demo weitermachen</a>
         } @else {
@@ -373,7 +373,7 @@
   <section id="privat" class="section privacy" aria-labelledby="privacy-title">
     <div class="wrap privacy__inner">
       <div class="privacy__head">
-        <h2 id="privacy-title">Privat ist die Grundeinstellung.</h2>
+        <h2 id="privacy-title">Privat, bis du etwas teilst.</h2>
         <p>Teilen ist bei {{ brand }} immer eine eigene Entscheidung, nie ein Nebeneffekt.</p>
         <dl class="facts">
           @for (fact of facts; track fact.title) {
@@ -429,7 +429,7 @@
   <section class="closer" aria-labelledby="closer-title">
     <div class="wrap closer__inner">
       <h2 id="closer-title">Fang mit einem Bereich an und nimm später dazu, was du brauchst.</h2>
-      <p>In der Demo siehst du alle vier Bereiche mit Beispieldaten, ohne Konto. Gespeichert wird dabei nichts.</p>
+      <p>In der Demo siehst du alle vier Bereiche mit Beispieldaten. Gespeichert wird dabei nichts.</p>
       <div class="closer__actions">
         <a routerLink="/demo" class="btn btn--light btn--go">Demo ausprobieren<app-icon name="arrow" aria-hidden="true" /></a>
         @if (!demoOnly) {

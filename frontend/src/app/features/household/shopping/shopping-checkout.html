@@ -1,7 +1,7 @@
 <app-modal [dismissOnBackdrop]="false" [open]="open()" labelledBy="checkout-heading" closeLabel="Abschließen abbrechen" (closed)="close()">
   <div class="form checkout">
     <h2 id="checkout-heading">Einkauf abschließen</h2>
-    <p class="muted checkout__lead">Was hast du wirklich bekommen? Tippe an, was fehlte – es bleibt auf der Liste.</p>
+    <p class="muted checkout__lead">Was hast du wirklich bekommen? Tippe an, was fehlte. Es bleibt auf der Liste.</p>
 
     <ul class="lines" aria-label="Artikel im Wagen">
       @for (line of lines(); track line.item.id; let i = $index) {

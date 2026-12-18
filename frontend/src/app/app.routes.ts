@@ -21,7 +21,7 @@ const ALL_ROUTES: Routes = [
       // Website-Seiten bleiben hell (eigenes Editorial-Design), auch im Dunkelmodus (core/theme/theme.service.ts)
       theme: 'light',
       description:
-        'Finanzen, Haushalt, Termine und Reisen an einem Ort. Was zusammengehört, verknüpfst du – und entscheidest selbst, was du teilst.',
+        BRAND.description,
     },
   },
   {

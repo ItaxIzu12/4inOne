@@ -243,10 +243,10 @@ async function signedInEmptyHousehold(page: Page) {
   });
 }
 
-test('an empty household shows “Dein Zuhause im Blick” with ways to start', async ({ page }) => {
+test('an empty household shows “Dein Haushalt” with ways to start', async ({ page }) => {
   await signedInEmptyHousehold(page);
   await page.goto('/haushalt');
-  await expect(page.getByRole('heading', { name: 'Dein Zuhause im Blick' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dein Haushalt', exact: true })).toBeVisible();
   await expect(page.locator('.welcome__actions button')).toHaveText([
     'Aufgabe hinzufügen', 'Einkaufsartikel hinzufügen', 'Vorrat erfassen', 'Gegenstand hinzufügen', 'Vertrag hinzufügen',
   ]);

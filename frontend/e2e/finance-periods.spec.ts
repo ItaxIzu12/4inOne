@@ -133,7 +133,7 @@ test('another day never says "Heute": labels carry the date, and the month in vi
     await expect(view.locator('.empty')).toContainText(`Am ${label} gab es keine Finanzbewegungen.`);
   }
 
-  // in den Vormonat: „Monat im Blick“ sagt nicht mehr „diesen Monat“
+  // in den Vormonat: „Dieser Monat“ sagt nicht mehr „diesen Monat“
   const target = demoNow();
   target.setDate(0); // letzter Tag des Vormonats
   const iso = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;

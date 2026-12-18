@@ -98,11 +98,11 @@ test('Ausblenden wird im Konto gespeichert; danach kommt der bisherige Leer-Zust
   await page.goto('/haushalt');
   await page.getByRole('button', { name: 'So startest du mit Haushalt ausblenden' }).click();
   await expect(page.locator('app-start-guide')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Dein Zuhause im Blick' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dein Haushalt', exact: true })).toBeVisible();
   expect(puts).toEqual([{ area: 'haushalt', hidden: true }]);
   // anderes Gerät / neu geladen: bleibt weg
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Dein Zuhause im Blick' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dein Haushalt', exact: true })).toBeVisible();
   await expect(page.locator('app-start-guide')).toHaveCount(0);
 });
 

@@ -65,7 +65,7 @@ test('Haushaltsübersicht: leer → Aufgabe → Fortschritt → Vorrat auf die L
 
   // Startanleitung ausblenden → Einstiege der Übersicht; Schnellaktion „Aufgabe hinzufügen“ nutzt das bestehende Formular
   await page.getByRole('button', { name: 'So startest du mit Haushalt ausblenden' }).click();
-  await expect(page.getByRole('heading', { name: 'Dein Zuhause im Blick' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dein Haushalt', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).click();
   const form = page.getByRole('dialog', { name: 'Neue Aufgabe' });
   await form.getByLabel('Was ist zu tun?').fill('Fenster putzen');

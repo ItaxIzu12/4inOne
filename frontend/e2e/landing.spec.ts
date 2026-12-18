@@ -65,7 +65,7 @@ for (const width of [360, 820, 1440]) {
       (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations,
     ).toEqual([]);
     await expect(page.getByText('Starte mit dem Bereich, den du brauchst.')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Privat ist die Grundeinstellung.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Privat, bis du etwas teilst.' })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 700));
     expect(Math.abs((await page.locator('header.head').boundingBox())!.y)).toBeLessThan(2);
     await page.evaluate(() => window.scrollTo(0, 0));

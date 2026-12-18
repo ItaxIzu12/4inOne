@@ -123,7 +123,7 @@ describe('UebersichtTab – Haushaltsübersicht als Dashboard (Home Phase 09)', 
       contracts: { status: 'ok', running: 0, expiring: 0 },
     });
     answer(fixture, empty);
-    expect(text(el.querySelector('#welcome-heading'))).toBe('Dein Zuhause im Blick');
+    expect(text(el.querySelector('#welcome-heading'))).toBe('Dein Haushalt');
     expect([...el.querySelectorAll('.welcome__actions button')].map(text)).toEqual([
       'Aufgabe hinzufügen', 'Einkaufsartikel hinzufügen', 'Vorrat erfassen', 'Gegenstand hinzufügen', 'Vertrag hinzufügen',
     ]);

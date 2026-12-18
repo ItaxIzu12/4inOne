@@ -105,7 +105,7 @@ export class Landing {
     {
       ...areaIdentity('finance'),
       problem: 'Ende des Monats fragst du dich, wohin das Geld gegangen ist.',
-      benefit: 'Du sparst gezielt auf das, was dir wichtig ist, statt am Monatsende zu rätseln.',
+      benefit: 'Du sparst gezielt auf das, was dir wichtig ist.',
       tone: 'finance',
       features: [
         { title: 'Monatsbudget und Kategorien', text: 'Du siehst jeden Tag, was im Monat noch übrig ist.' },
@@ -122,7 +122,7 @@ export class Landing {
       features: [
         { title: 'Routinen mit Zuständigkeit', text: 'Wer gießt die Pflanzen, wer bringt den Müll raus.' },
         { title: 'Gemeinsame Einkaufsliste', text: 'Alle im Haushalt sehen dieselbe Liste.' },
-        { title: 'Geräte und Verträge', text: 'Garantien, Wartungen und Kündigungsfristen rechtzeitig im Blick.' },
+        { title: 'Geräte und Verträge', text: 'Garantien, Wartungen und Kündigungsfristen mit Erinnerung.' },
       ],
       shot: { name: 'haushalt', desk: [320, 100, 1090], phone: [340, 256, 600, 216], alt: 'Haushalt in der Demo: 3 Aufgaben offen, etwa 45 Minuten, 2 von 5 erledigt, darunter die Aufgaben für heute wie Pflanzen gießen und Bad putzen.' },
     },
@@ -168,7 +168,7 @@ export class Landing {
         { key: 'zug', tone: 'organisation', icon: 'calendar', kind: 'Organisation · Termin', title: 'Zug nach Berlin', meta: '3. November, 8:12', reason: 'Der Termin liegt am Anreisetag und nennt „Berlin“.' },
         { key: 'kasse', tone: 'finance', icon: 'piggy', kind: 'Finanzen · Sparziel', title: 'Reisekasse Berlin', meta: '420 von 700 €', reason: 'Das Sparziel nennt „Berlin“ und ist als Reisekasse gedacht.' },
       ],
-      skipped: { tone: 'organisation', icon: 'calendar', kind: 'Organisation · Termin', title: 'Zahnarzt', meta: '3. November, 16:00', reason: 'Gleicher Tag, aber kein Bezug zur Reise. Die Zeit allein reicht nie.' },
+      skipped: { tone: 'organisation', icon: 'calendar', kind: 'Organisation · Termin', title: 'Zahnarzt', meta: '3. November, 16:00', reason: 'Gleicher Tag, aber kein Bezug zur Reise.' },
     },
     {
       key: 'geraet',
@@ -186,7 +186,7 @@ export class Landing {
       suggestions: [
         { key: 'kuendigen', tone: 'organisation', icon: 'check-circle', kind: 'Organisation · Aufgabe', title: 'Stromvertrag kündigen', meta: 'fällig 5. November', reason: 'Die Aufgabe nennt den Vertrag und sagt, was zu tun ist: kündigen.' },
       ],
-      skipped: { tone: 'organisation', icon: 'check-circle', kind: 'Organisation · Aufgabe', title: 'Stadtwerke wegen Wasserzähler anrufen', meta: 'fällig 12. November', reason: 'Nur der Anbieter ist gleich. Das allein reicht nicht.' },
+      skipped: { tone: 'organisation', icon: 'check-circle', kind: 'Organisation · Aufgabe', title: 'Stadtwerke wegen Wasserzähler anrufen', meta: 'fällig 12. November', reason: 'Nur der Anbieter ist gleich.' },
     },
   ];
   /** Zwei konkrete Vorher-Nachher-Beispiele für den Problem-Abschnitt — nur Funktionen, die es gibt. */

@@ -252,6 +252,17 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 
 ### Referenz und Migrationsstand
 
+- **Texte nach Humanizer (18.12.2026, `docs/audits/HUMANIZER_UNSLOP_NOTIZEN_2026-12-18.md` › 1a–1e):** Gedankenstriche
+  als Allzweck-Verbinder an den sichtbarsten Stellen aufgelöst (Organisation-Untertitel „Termine, Aufgaben und Notizen,
+  privat für dich“, Onboarding, Login, Haushalt-Start, Einkauf, Reisen-Planung und -Entdecken, Ortssuche);
+  Leerzustände ohne Bewertungs-Nachsatz („Keine offenen Aufgaben“, „Die Inbox ist leer“); ein Privatsphäre-Satz
+  überall: „Privat, bis du etwas teilst.“; Landing ohne doppeltes „ohne Konto“, „Mehr ausprobieren“ statt „Das war
+  ein Ausschnitt.“; „Dieser Monat“ statt „Monat im Blick“, „Dein Haushalt“ statt „Dein Zuhause im Blick“.
+  Produktbeschreibung (`BRAND.description`, `index.html`, Startseiten-Route aus der Konfiguration): „… Was
+  zusammengehört, verknüpfst du. Was du teilst, entscheidest du.“ Bereichsbeschreibungen der Registry an die Bereiche
+  angepasst (Haushalt „Aufgaben, Einkauf, Vorräte und Gegenstände“, Organisation „Termine, Aufgaben und Notizen“);
+  das Onboarding liest sie jetzt von dort. Offen: drei Reisen-Texte in `travel.ts`/`travel.html` (Datei war gerade in
+  Arbeit einer anderen Sitzung).
 - **Texte ohne KI-Floskeln (18.12.2026, `docs/audits/UNSLOP_AUDIT_2026-12-18.md` › Text):** Startseiten-Titel = Tag
   (`Intl.DateTimeFormat`, „Freitag, 18. Dezember“) statt Begrüßung mit Ausrufezeichen; die App-Shell blendet ihr Datum
   auf der Startseite aus (`dashboardHeader`), damit es nicht doppelt steht. Ersetzt: „Schön, dass du wieder da bist.“ →
