@@ -205,7 +205,7 @@
 </div>
 
 <!-- Travel TC2: was die Connection Engine zu dieser Reise vorschlägt – erklärt, entschieden wird hier -->
-<app-trip-suggestions-card [trip]="t" (openTab)="openTab.emit($event)" (changed)="suggestionApplied.emit()" />
+<app-trip-suggestions-card [trip]="t" (openTab)="openTab.emit($event)" (changed)="suggestionDone()" (openHomePrep)="chooseHomePrep()" />
 
 <!-- Reisen V2 Stufe 7: Reise auf Wunsch offline auf diesem Gerät -->
 <app-trip-offline-card class="ov-offline" [trip]="t" />

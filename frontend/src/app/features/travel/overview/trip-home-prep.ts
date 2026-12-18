@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { AppDatePicker } from '../../../shared/ui/form/date-picker';
 import {
@@ -29,6 +29,7 @@ interface Choice {
 })
 export class TripHomePrep {
   private readonly api = inject(HomeLinksApi);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly trip = input.required<Trip>();
 
@@ -56,6 +57,20 @@ export class TripHomePrep {
       t.status;
       untracked(() => this.load());
     });
+  }
+
+  /** Neu laden, wenn anderswo Vorbereitungsaufgaben entstanden sind (TC6 „Vorschläge zur Reise“). */
+  reload(): void {
+    this.load();
+  }
+
+  /** TC6 „Selbst auswählen“: Auswahl öffnen und die Karte zeigen; der Fokus geht auf die Überschrift. */
+  choose(): void {
+    if (this.state()?.available && this.free().length && !this.editing()) this.start();
+    const heading = this.host.nativeElement.querySelector<HTMLElement>('#thp-h');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    heading?.focus({ preventScroll: true });
   }
 
   protected load(): void {

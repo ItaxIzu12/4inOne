@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { pickDate } from './helpers';
 
 // Travel TC2 (18.12.2026, docs/travel/TRAVEL_CONNECTION_ENGINE.md § 4): „Vorschläge zur Reise“ in Reise › Übersicht.
 // Gebuchter Flug mit Preis, noch keine Ausgabe → erklären, die Person entscheidet. Demo-Daten (DUS → VRN Italien, 189 €).
@@ -54,6 +55,44 @@ test('Check-in des Rückflugs als Reiseaufgabe vormerken (TC3)', async ({ page }
 
   await page.getByRole('tab', { name: 'Vorbereitung' }).click();
   await expect(page.getByText('Online-Check-in: VRN → MUC').first()).toBeVisible();
+});
+
+function iso(offset: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+test('Zuhause vorbereiten sieben Tage vorher: selbst auswählen oder die empfohlenen anlegen (TC6)', async ({ page }) => {
+  await page.route('http://localhost:8000/api/**', (r) => r.abort());
+  // Reise in drei Tagen, drei Tage lang: aus einem Entwurf
+  await page.goto('/demo/reisen/meine-reisen');
+  await page.locator('app-trip-drafts li', { hasText: 'Japan zur Kirschblüte' }).getByRole('button', { name: 'Zeitraum festlegen' }).click();
+  await pickDate(page, page.getByLabel('Erster Tag', { exact: true }), iso(3));
+  await pickDate(page, page.getByLabel('Letzter Tag', { exact: true }), iso(5));
+  await page.locator('app-modal-form form').evaluate((f: HTMLFormElement) => f.requestSubmit());
+  await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
+
+  const item = card(page).locator('li', { hasText: 'Zuhause vor der Abreise vorbereiten' });
+  await expect(item).toContainText('„Japan zur Kirschblüte“ beginnt in 3 Tagen');
+  await expect(item).toContainText('Empfohlen für 3 Tage: Müll entsorgen');
+  await axe(page);
+  await item.scrollIntoViewIfNeeded();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await item.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // „Selbst auswählen“ öffnet die Auswahl der Karte „Zuhause vorbereiten“, gespeichert wird nichts
+  await item.getByRole('button', { name: 'Selbst auswählen' }).click();
+  const prep = page.locator('app-trip-home-prep');
+  await expect(prep.getByRole('heading', { name: 'Zuhause vorbereiten' })).toBeFocused();
+  await expect(prep.getByRole('checkbox', { name: /Müll entsorgen/ })).toBeChecked();
+  await prep.getByRole('button', { name: 'Abbrechen' }).click();
+
+  await item.getByRole('button', { name: '5 empfohlene anlegen' }).click();
+  await expect(card(page).getByRole('status')).toContainText('5 Aufgaben für deinen Haushalt angelegt');
+  await expect(card(page).locator('li', { hasText: 'Zuhause vor der Abreise' })).toHaveCount(0);
+  await expect(prep).toContainText('Fenster schließen');
+  await expect(prep.getByRole('button', { name: 'Aufgaben auswählen' })).toHaveCount(0);
 });
 
 for (const theme of ['light', 'dark'] as const) {

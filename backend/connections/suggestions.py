@@ -16,6 +16,9 @@ Erster Ablauf: „Reise planen“. Eine Reise fragt drei Dinge:
   noch ohne Reiseausgabe (Travel TC2, 18.12.2026): als Reiseausgabe erfassen.
 - Wann ist der Check-in? → Flug mit Check-in-Zeit, noch ohne Check-in-Aufgabe
   (Travel TC3, 18.12.2026): als Reiseaufgabe anlegen, fällig am Öffnungstag.
+- Ist das Zuhause vorbereitet? → sieben Tage vor der Abreise noch keine
+  Vorbereitungsaufgabe im eigenen Haushalt (Travel TC6, 18.12.2026): die
+  empfohlenen Vorlagen aus `trip_home` anlegen oder selbst auswählen.
 
 Sicherheit (ADR-001):
 
@@ -41,8 +44,8 @@ from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from connections import services
-from connections.models import Connection, ObjectType, Origin, SuggestionDismissal, TripCheckinTask
+from connections import services, trip_home
+from connections.models import Connection, ObjectType, Origin, SuggestionDismissal, TripCheckinTask, TripHomeTask
 from connections.registry import KINDS, _date, _euro
 from finanzen.models import MonthlyBudget, SavingsGoal
 from haushalt import services as haushalt_services
@@ -509,7 +512,47 @@ def _checkin_tasks(user, trip: Trip, today: date) -> list[Suggestion]:
     return result
 
 
-RULES = (_packing, _household_consequences, _goal_or_budget, _booking_costs, _checkin_tasks)
+HOME_PREP_LEAD_DAYS = 7
+
+
+def _home_prep(user, trip: Trip, today: date) -> list[Suggestion]:
+    """Sieben Tage vor der Abreise, noch keine Vorbereitungsaufgabe der Reise im eigenen Haushalt. Dieselben Regeln
+    wie die Karte „Zuhause vorbereiten“ (`trip_home`): nur mit Schreibrecht, nur Erwachsene mit Haushalt, nicht
+    abgesagt und noch nicht begonnen. Vorgeschlagen werden die für diese Reisedauer empfohlenen Vorlagen."""
+    if trip.status not in PLANNING_TRIP_STATUSES or trip.start_date is None:
+        return []
+    days = (trip.start_date - today).days
+    if not 0 <= days <= HOME_PREP_LEAD_DAYS or not _can_edit_trip_content(user, trip):
+        return []
+    household_id, problem = trip_home._household(user)
+    if problem or TripHomeTask.objects.filter(trip_id=trip.pk, household_id=household_id).exists():
+        return []
+    trip_days = trip_home._trip_days(trip)
+    templates = [t for t in trip_home.TEMPLATES if trip_days >= t.min_trip_days]
+    when = 'heute' if days == 0 else 'morgen' if days == 1 else f'in {days} Tagen'
+    names = ', '.join(t.title for t in templates)
+    return [
+        Suggestion(
+            key=f'trip:{trip.pk}:homeprep',
+            kind='TRIP_HOME_PREP',
+            title='Zuhause vor der Abreise vorbereiten',
+            reason=(
+                f'„{trip.title}“ beginnt {when}, und für deinen Haushalt ist noch nichts vorbereitet. '
+                f'Empfohlen für {trip_days} {"Tag" if trip_days == 1 else "Tage"}: {names} – '
+                'jeweils als Haushaltsaufgabe, fällig vor der Abreise.'
+            ),
+            trip=trip,
+            priority=1,
+            actions=[
+                {'action': 'create_home_prep', 'label': f'{len(templates)} empfohlene anlegen'},
+                {'action': 'open_home_prep', 'label': 'Selbst auswählen', 'navigate': True},
+            ],
+            detail={'templates': [t.key for t in templates]},
+        )
+    ]
+
+
+RULES = (_packing, _household_consequences, _goal_or_budget, _booking_costs, _checkin_tasks, _home_prep)
 
 
 def _compute(user, trip: Trip, today: date) -> list[Suggestion]:
@@ -587,6 +630,8 @@ def accept(user, key: str, action: str, member_id: int | None = None) -> dict:
             return _create_expense(user, suggestion)
         if suggestion.kind == 'TRIP_CHECKIN_TASK':
             return _create_checkin_task(user, suggestion)
+        if suggestion.kind == 'TRIP_HOME_PREP':
+            return _create_home_prep(user, suggestion)
         return _resolve_task(user, suggestion, action, member_id)
 
 
@@ -665,6 +710,21 @@ def _create_checkin_task(user, suggestion: Suggestion) -> dict:
     task = serializer.save()
     TripCheckinTask.objects.create(trip_id=trip.pk, booking_id=detail['booking_id'], task_id=task.pk, created_by=user)
     return {'detail': f'„{task.title}“ steht jetzt in der Vorbereitung, fällig am {_date(task.due_date)}.', 'trip_task_id': task.pk}
+
+
+def _create_home_prep(user, suggestion: Suggestion) -> dict:
+    """Über `trip_home.create`: dieselben Vorlagen, Fälligkeiten (nie vor heute), Sperren und Zuordnungen wie die Karte
+    „Zuhause vorbereiten“ – je Reise, Haushalt und Vorlage höchstens eine Aufgabe."""
+    try:
+        _state, results = trip_home.create(user, suggestion.trip.pk, [{'key': k} for k in suggestion.detail['templates']])
+    except trip_home.TripHomeError as error:
+        raise SuggestionError(error.message) from None
+    created = [r for r in results if r['status'] == 'created']
+    count = len(created)
+    what = 'Eine Aufgabe' if count == 1 else f'{count} Aufgaben'
+    verb = 'steht' if count == 1 else 'stehen'
+    return {'detail': f'{what} für deinen Haushalt angelegt – sie {verb} auch unter „Zuhause vorbereiten“.',
+            'household_task_ids': [r['task'] for r in created]}
 
 
 def _resolve_task(user, suggestion: Suggestion, action: str, member_id: int | None) -> dict:

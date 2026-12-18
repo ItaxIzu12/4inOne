@@ -23,7 +23,7 @@ const NAVIGATE_TAB: Partial<Record<SuggestionAction['action'], TripTab>> = { ope
 /**
  * „Vorschläge zur Reise“ (Travel TC2, 18.12.2026, docs/travel/TRAVEL_CONNECTION_ENGINE.md § 4): zeigt, was die
  * Connection Engine zu dieser Reise erkennt – Packliste leer, Haushaltsaufgabe fällt in die Reise, Sparziel/Budget,
- * gebuchte Kosten noch nicht erfasst, Check-in noch nicht als Aufgabe (TC3). Erkennen → Erklären → Vorschlagen → die Person entscheidet: jeder Vorschlag
+ * gebuchte Kosten noch nicht erfasst, Check-in noch nicht als Aufgabe (TC3), Zuhause nicht vorbereitet (TC6). Erkennen → Erklären → Vorschlagen → die Person entscheidet: jeder Vorschlag
  * nennt seinen Grund, nichts passiert ohne Klick, „Ausblenden“ merkt sich die Ablehnung nur für mich. Das Backend
  * rechnet jeden Vorschlag bei jedem Aufruf neu und liefert nur, was ich sehen und tun darf.
  */
@@ -43,6 +43,8 @@ export class TripSuggestionsCard {
   readonly openTab = output<TripTab>();
   /** Etwas wurde gespeichert (Ausgabe erfasst, Aufgabe verschoben …): die Seite lädt die Reise-Daten neu. */
   readonly changed = output<void>();
+  /** TC6 „Selbst auswählen“: die Karte „Zuhause vorbereiten“ mit der Auswahl öffnen. */
+  readonly openHomePrep = output<void>();
 
   protected readonly items = signal<SuggestionDto[]>([]);
   protected readonly loaded = signal(false);
@@ -81,12 +83,13 @@ export class TripSuggestionsCard {
     });
   }
 
-  protected icon(s: SuggestionDto): 'luggage' | 'household' | 'piggy' | 'coins' | 'ticket' {
+  protected icon(s: SuggestionDto): 'luggage' | 'household' | 'piggy' | 'coins' | 'ticket' | 'home' {
     switch (s.kind) {
       case 'TRIP_PACKING': return 'luggage';
       case 'TRIP_HOUSEHOLD_TASK': return 'household';
       case 'TRIP_BOOKING_COST': return 'coins';
       case 'TRIP_CHECKIN_TASK': return 'ticket';
+      case 'TRIP_HOME_PREP': return 'home';
       default: return 'piggy';
     }
   }
@@ -96,6 +99,7 @@ export class TripSuggestionsCard {
     if (a.navigate) {
       const tab = NAVIGATE_TAB[a.action];
       if (tab) this.openTab.emit(tab);
+      else if (a.action === 'open_home_prep') this.openHomePrep.emit();
       else if (a.action === 'open_finance') void this.router.navigate([this.financeBase], { queryParams: { tab: 'goals' } });
       return;
     }

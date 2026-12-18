@@ -1,5 +1,5 @@
 import { BoardingPass } from '../shared/boarding-logic';
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, viewChild } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { ConnectionsSection } from '../../../shared/features/connections/connections-section';
 import { TravelDocument, Trip, TripBooking, TripEvent, TripStatus, TripTask } from '../data/travel-api.service';
@@ -65,6 +65,16 @@ export class TripOverview {
   readonly changeStatus = output<TripStatus>();
   /** Ein Vorschlag hat etwas gespeichert (Travel TC2): die Seite lädt die Reise-Daten neu. */
   readonly suggestionApplied = output<void>();
+  private readonly homePrep = viewChild(TripHomePrep);
+
+  /** TC6: ein angenommener Vorschlag kann Vorbereitungsaufgaben angelegt haben – die Karte lädt dann neu. */
+  protected suggestionDone(): void {
+    this.homePrep()?.reload();
+    this.suggestionApplied.emit();
+  }
+  protected chooseHomePrep(): void {
+    this.homePrep()?.choose();
+  }
   readonly events = input<TripEvent[]>([]);
   /** Unterwegs: was heute ansteht (Programm und Buchungen, in Ortszeit). */
   readonly todayEntries = computed(() =>

@@ -47,7 +47,7 @@ eingeschaltet hat. Es gibt keine Kopie, also auch keinen Zugriff über den Kalen
 | Fall | Stand | Heute | Lücke / Plan |
 |---|---|---|---|
 | Einkaufsvorschlag für fehlende Reisesachen | **fehlt** | Vorschlag `TRIP_PACKING` öffnet nur die leere Packliste. Packlisten-Punkte kennen kein „muss gekauft werden“ | TC5: Merkmal `to_buy` am Packlisten-Punkt, Knopf „Auf Einkaufsliste“, Zuordnung `TripShoppingItem` |
-| Zuhause vor der Abreise vorbereiten | **vorhanden** | `trip_home.py`: fünf feste Vorlagen (Müll, Lebensmittel, Wäsche, Pflanzen, Fenster). Fälligkeit relativ zur Abreise. Nie doppelt (`TripHomeTask`). Wandert mit, wenn sich die Reise verschiebt | TC6: zusätzlich ein Vorschlag sieben Tage vor Abreise, solange nichts angelegt ist |
+| Zuhause vor der Abreise vorbereiten | **vorhanden** | `trip_home.py`: fünf feste Vorlagen (Müll, Lebensmittel, Wäsche, Pflanzen, Fenster). Fälligkeit relativ zur Abreise. Nie doppelt (`TripHomeTask`). Wandert mit, wenn sich die Reise verschiebt. Seit TC6 (18.12.2026) zusätzlich Vorschlag `TRIP_HOME_PREP` in „Vorschläge zur Reise“: sieben Tage vor der Abreise, solange für den eigenen Haushalt nichts angelegt ist → „N empfohlene anlegen“ (über `trip_home.create`, Empfehlung nach Reisedauer) oder „Selbst auswählen“ (öffnet die Auswahl der Karte) | – |
 | Abwesenheiten | **vorhanden** | `AutoKind.TRIP_ABSENCE`: Der Haushalt sieht Name und Zeitraum, sonst nichts (`household_absences`) | – |
 | Reisebezogene Haushaltsaufgaben | **vorhanden** | Vorschlag `TRIP_HOUSEHOLD_TASK`: Eine Aufgabe fällt in die Reise → verschieben auf den Tag nach der Rückkehr, an ein anderes Haushaltsmitglied übergeben oder nur merken (`AFFECTS`). Verknüpfungsvorschlag `rule_trip_household_task` | – |
 | Bestehende Routinen | **vorhanden** | Dieselbe Regel prüft wiederkehrende Aufgaben (`occurs_between`, Text „ist alle … dran“). Pausierte Routinen werden ausgelassen | Kein Vorschlag „Routine während der Reise pausieren“. Bewusst offen: Verschieben und Übergeben decken den Fall ab |
@@ -77,7 +77,7 @@ Empfohlene Reihenfolge (Begründung in `TRAVEL_CONNECTION_ENGINE.md` § 7):
 1. ~~TC1~~ gebaut 18.12.2026;
 2. ~~TC2~~ gebaut 18.12.2026 (mit der Karte „Vorschläge zur Reise“);
 3. ~~TC3~~ gebaut 18.12.2026;
-4. TC6;
+4. ~~TC6~~ gebaut 18.12.2026;
 5. TC7;
 6. TC5;
 7. TC4.

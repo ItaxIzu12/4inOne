@@ -2498,6 +2498,7 @@ Reiseausgabe. Die Karte gab es bis dahin nicht, die Vorschläge waren im Fronten
   letzten Entscheidung bleibt die Karte mit der Rückmeldung und „Gerade gibt es nichts vorzuschlagen.“ stehen.
 - Ansicht-Aktionen („Im Budget ansehen“, „Packliste öffnen“, „Flug ansehen“) speichern nichts, sie wechseln den Reiter.
 - Seit TC3 (18.12.2026) auch „Check-in für … vormerken“ mit Symbol `ticket` und „Als Aufgabe anlegen“; sonst unverändert.
+- Seit TC6 (18.12.2026) auch „Zuhause vor der Abreise vorbereiten“ mit Symbol `home`, „N empfohlene anlegen“ und „Selbst auswählen“. Letzteres öffnet die Auswahl in `app-trip-home-prep`, scrollt dorthin und setzt den Fokus auf deren Überschrift (bei reduzierter Bewegung ohne Animation); nach dem Anlegen lädt die Karte neu.
 - Kein neues Token, kein neues Symbol, keine neue Farbe. Geprüft mit axe hell/dunkel bei 390 und 1280 px
   (`e2e/reisen-vorschlaege.spec.ts`).
 

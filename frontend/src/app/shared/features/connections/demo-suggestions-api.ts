@@ -4,10 +4,13 @@ import { ReisenApi } from '../../../features/travel/data/travel-api.service';
 import type { BudgetCategory, Trip, TripBooking } from '../../../features/travel/data/travel-api.service';
 import { bookingTitle } from '../../../features/travel/shared/booking-logic';
 import { localParts } from '../../../features/travel/shared/trip-time';
+import { HomeLinksApi, TripPrepState } from './home-links-api.service';
 import { SuggestionActionKey, SuggestionDto, SuggestionResult } from './suggestions-api.service';
 
 /** Wie backend connections/suggestions.py PACKING_LEAD_DAYS. */
 const PACKING_LEAD_DAYS = 7;
+/** Wie backend connections/suggestions.py HOME_PREP_LEAD_DAYS (Travel TC6). */
+const HOME_PREP_LEAD_DAYS = 7;
 const COST_KINDS: Partial<Record<TripBooking['kind'], BudgetCategory>> = { FLIGHT: 'FLUEGE', STAY: 'UNTERKUNFT' };
 
 function today(): string {
@@ -22,13 +25,14 @@ function money(amount: string, currency: string): string {
 }
 
 /**
- * Vorschläge zur Reise in der Demo (Travel TC2/TC3, 18.12.2026): dieselben Regeln wie das Backend für Packliste,
- * gebuchte Kosten und Check-in-Aufgaben, berechnet aus den Demo-Reisedaten, nur im Browser. Haushalt und Sparziel schlägt die Demo nicht vor
+ * Vorschläge zur Reise in der Demo (Travel TC2/TC3/TC6, 18.12.2026): dieselben Regeln wie das Backend für Packliste,
+ * gebuchte Kosten, Check-in-Aufgaben und „Zuhause vorbereiten“ (über die Demo der Vorbereitung), berechnet aus den Demo-Reisedaten, nur im Browser. Haushalt und Sparziel schlägt die Demo nicht vor
  * (die Regeln brauchen echte Monatsbudgets und Haushaltsmitglieder). „Ausblenden“ gilt bis zum Neuladen.
  */
 @Injectable()
 export class DemoSuggestionsApi {
   private readonly reisen = inject(ReisenApi);
+  private readonly homeLinks = inject(HomeLinksApi);
   private readonly dismissed = new Set<string>();
   /** Wie backend TripCheckinTask: je Flug höchstens einmal angelegt, danach nie wieder vorgeschlagen. */
   private readonly checkinDone = new Set<number>();
@@ -72,6 +76,23 @@ export class DemoSuggestionsApi {
         detail: { booking_id: b.id, amount: b.cost_amount, currency: b.cost_currency, category, title: label.slice(0, 120) },
       });
     }
+    if (days >= 0 && days <= HOME_PREP_LEAD_DAYS) {
+      const prep = this.sync<TripPrepState | null>(this.homeLinks.tripPreparation(trip.id), null);
+      if (prep?.available && !prep.templates.some((t) => t.task)) {
+        const recommended = prep.templates.filter((t) => t.recommended);
+        const when = days === 0 ? 'heute' : days === 1 ? 'morgen' : `in ${days} Tagen`;
+        const length = trip.end_date ? Math.round((Date.parse(`${trip.end_date}T12:00`) - Date.parse(`${trip.start_date}T12:00`)) / 86_400_000) + 1 : 1;
+        out.push({
+          key: `trip:${trip.id}:homeprep`, kind: 'TRIP_HOME_PREP', trip: ref, title: 'Zuhause vor der Abreise vorbereiten',
+          reason: `„${trip.title}“ beginnt ${when}, und für deinen Haushalt ist noch nichts vorbereitet. Empfohlen für ${length} ${length === 1 ? 'Tag' : 'Tage'}: ${recommended.map((t) => t.title).join(', ')} – jeweils als Haushaltsaufgabe, fällig vor der Abreise.`,
+          actions: [
+            { action: 'create_home_prep', label: `${recommended.length} empfohlene anlegen` },
+            { action: 'open_home_prep', label: 'Selbst auswählen', navigate: true },
+          ],
+          detail: { templates: recommended.map((t) => t.key) },
+        });
+      }
+    }
     const openTasks = this.sync(this.reisen.tasks(trip.id), []).filter((t) => t.status === 'OPEN');
     const now = Date.now();
     for (const b of this.sync(this.reisen.bookings(trip.id), [])) {
@@ -110,8 +131,17 @@ export class DemoSuggestionsApi {
     const s = this.current(key);
     if (!s) return throwError(() => ({ status: 404, error: { detail: 'Dieser Vorschlag gilt nicht mehr.' } }));
     const offered = s.actions.find((a) => a.action === action);
-    if (!offered || offered.navigate || (action !== 'create_expense' && action !== 'create_task')) {
+    if (!offered || offered.navigate || !['create_expense', 'create_task', 'create_home_prep'].includes(action)) {
       return throwError(() => ({ status: 400, error: { detail: 'Diese Aktion passt nicht zu diesem Vorschlag.' } }));
+    }
+    if (action === 'create_home_prep') {
+      const keys = (s.detail as { templates: string[] }).templates;
+      const state = this.sync<TripPrepState | null>(this.homeLinks.createTripPreparation(s.trip.id, keys.map((key) => ({ key }))), null);
+      const created = (state?.results ?? []).filter((r) => r.status === 'created');
+      if (!state) return throwError(() => ({ status: 400, error: { detail: 'Die Aufgaben ließen sich nicht anlegen.' } }));
+      const what = created.length === 1 ? 'Eine Aufgabe' : `${created.length} Aufgaben`;
+      return of({ detail: `${what} für deinen Haushalt angelegt – sie ${created.length === 1 ? 'steht' : 'stehen'} auch unter „Zuhause vorbereiten“.`,
+        household_task_ids: created.map((r) => Number(r.task)) });
     }
     if (action === 'create_task') {
       const t = s.detail as { booking_id: number; title: string; due_date: string; due_time: string; note: string };

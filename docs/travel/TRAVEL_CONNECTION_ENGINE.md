@@ -1,7 +1,7 @@
 # Lumiknot Travel in der Connection Engine
 
-Stand 18.12.2026. **Analyse und Plan.** TC1, TC2 und TC3 sind seit 18.12.2026 gebaut (Nutzerfreigabe), alles
-andere bleibt Plan.
+Stand 18.12.2026. **Analyse und Plan.** TC1, TC2, TC3 und TC6 sind seit 18.12.2026 gebaut (Nutzerfreigabe),
+alles andere bleibt Plan.
 
 **Korrektur 18.12.2026:** Die Reise-Vorschläge aus `suggestions.py` (Packliste, Haushaltsaufgabe in der Reise,
 Sparziel/Budget) hatten seit Oktober 2026 keine Oberfläche: Das Backend berechnete sie, das Frontend zeigte sie nirgends
@@ -76,7 +76,7 @@ neue App, keinen externen Dienst und keine KI. Jede braucht die Freigabe des Nut
 | TC3 | ✅ **gebaut 18.12.2026** (nur Flüge, die die ganze Reise sieht; E5 wie empfohlen: Reiseaufgabe). **Check-in als Reiseaufgabe**: Vorschlag `TRIP_CHECKIN_TASK` für Flüge mit `checkin_opens_at` und noch ohne passende Aufgabe → legt eine `TripTask` in Reisen an (fällig am Öffnungstag). Die Quelle bleibt in Reisen; „Heute“ und die Erinnerungs-E-Mail zeigen Reiseaufgaben schon. Verhindert Doppeltes über einen festen Schlüssel | B2 + B4 | Zuordnung `TripCheckinTask (booking_id)` unique | ja, additiv |
 | TC4 | **Urlaubstage**: abgeleitete Zahl „Werktage im Reisezeitraum“ auf der Reise und im Planner-Eintrag des Zeitraums, berechnet aus Mo–Fr. Feiertage nur nach Nutzerentscheidung (Bundesland, Datenquelle) | B3 (Anzeige in `TRIP_CALENDAR`) | keine | nein |
 | TC5 | **Fehlende Reisesachen auf die Einkaufsliste**: Die Person markiert Packlisten-Punkte als „muss ich kaufen“ und wählt „Auf Einkaufsliste“. Es entsteht je Punkt ein `ShoppingItem` im eigenen Haushalt, abgehakt im Haushalt = in Reisen „gekauft“ | B2 + B4 | `PackingItem.to_buy` (Boolean) in `reisen`; Zuordnung `TripShoppingItem (packing_item_id)` unique; `HomeLinkKind.TRIP_SHOPPING` | ja, additiv (zwei Apps) |
-| TC6 | **Reisevorbereitung als Vorschlag**: `trip_home` bietet die Vorlagen heute nur auf der Reise an. Neu ist ein Vorschlag `TRIP_HOME_PREP` sieben Tage vor Abreise, solange keine Vorlage angelegt ist | B2 → bestehendes `trip_home.create` | keine | nein |
+| TC6 | ✅ **gebaut 18.12.2026** (je Person und Haushalt; „Selbst auswählen“ öffnet die Auswahl der Karte „Zuhause vorbereiten“). **Reisevorbereitung als Vorschlag**: `trip_home` bietet die Vorlagen heute nur auf der Reise an. Neu ist ein Vorschlag `TRIP_HOME_PREP` sieben Tage vor Abreise, solange keine Vorlage angelegt ist | B2 → bestehendes `trip_home.create` | keine | nein |
 | TC7 | **Absage einer Reise** sichtbar zu Ende führen: eine Folgenliste „Was hängt an dieser Reise?“ (Buchungen in Finanzen, Vorbereitungsaufgaben, Planner-Aufgaben, Sparziel). Jede Folge hat einen eigenen Knopf; nichts wird still gelöscht | B2 | keine | nein |
 
 Bewusst **nicht** geplant:

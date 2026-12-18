@@ -98,6 +98,22 @@ describe('TripSuggestionsCard (TC2)', () => {
     expect(api.accept).toHaveBeenCalledWith('trip:1:checkin:5', 'create_task', undefined);
   });
 
+  it('Zuhause vorbereiten (TC6): „Selbst auswählen“ speichert nichts, sondern öffnet die Auswahl', () => {
+    const prep: SuggestionDto = {
+      key: 'trip:1:homeprep', kind: 'TRIP_HOME_PREP', title: 'Zuhause vor der Abreise vorbereiten', reason: '„Lissabon“ beginnt in 5 Tagen …',
+      trip: { id: 1, title: 'Lissabon' },
+      actions: [{ action: 'create_home_prep', label: '4 empfohlene anlegen' }, { action: 'open_home_prep', label: 'Selbst auswählen', navigate: true }],
+      detail: { templates: ['muell'] },
+    };
+    api.forTrip.mockReturnValue(of([prep]));
+    const f = create();
+    const open = vi.fn();
+    f.componentInstance.openHomePrep.subscribe(open);
+    button(f, 'Selbst auswählen').click();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(api.accept).not.toHaveBeenCalled();
+  });
+
   it('Übergeben fragt erst nach der Person', () => {
     const f = create();
     button(f, 'Jemand anderes übernimmt').click();

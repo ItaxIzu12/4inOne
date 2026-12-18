@@ -4,17 +4,32 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { DemoReisenApi } from '../../../features/travel/data/demo-travel-api';
 import { ReisenApi } from '../../../features/travel/data/travel-api.service';
+import { of } from 'rxjs';
 import { DemoSuggestionsApi } from './demo-suggestions-api';
+import { HomeLinksApi, TripPrepState } from './home-links-api.service';
 
 // Travel TC2 in der Demo: gebuchte Kosten werden wie im Backend erkannt, Annehmen erfasst genau eine Ausgabe.
 
 describe('DemoSuggestionsApi', () => {
   let api: DemoSuggestionsApi;
   let reisen: ReisenApi;
+  let prepared: string[];
+  const template = (key: string, title: string, recommended: boolean) =>
+    ({ key, title, description: '', days_before: 1, recommended, due: null, task: prepared.includes(key) ? { id: 1 } : null });
+  const homeLinks = {
+    tripPreparation: vi.fn((trip: number) => of({ trip, available: true, problem: '', cancelled: false, open_tasks: 0, history: [],
+      templates: [template('muell', 'Müll entsorgen', true), template('pflanzen', 'Pflanzenversorgung vorbereiten', false)] } as unknown as TripPrepState)),
+    createTripPreparation: vi.fn((trip: number, choices: { key: string }[]) => {
+      prepared.push(...choices.map((c) => c.key));
+      return of({ trip, results: choices.map((c, i) => ({ key: c.key, status: 'created', task: 900 + i })) } as unknown as TripPrepState);
+    }),
+  };
 
   beforeEach(() => {
+    prepared = [];
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: ReisenApi, useClass: DemoReisenApi }, DemoSuggestionsApi],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: ReisenApi, useClass: DemoReisenApi },
+        { provide: HomeLinksApi, useValue: homeLinks }, DemoSuggestionsApi],
     });
     api = TestBed.inject(DemoSuggestionsApi);
     reisen = TestBed.inject(ReisenApi);
@@ -65,5 +80,21 @@ describe('DemoSuggestionsApi', () => {
     expect((await firstValueFrom(api.forTrip(s.trip.id))).some((x) => x.key === s.key)).toBe(false);
     await firstValueFrom(reisen.saveTask({ status: 'DONE' }, task.id));
     expect((await firstValueFrom(api.forTrip(s.trip.id))).some((x) => x.key === s.key)).toBe(false);
+  });
+
+  it('Zuhause vorbereiten (TC6): nur in den sieben Tagen vor der Abreise, legt die empfohlenen Vorlagen an', async () => {
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE');
+    const soon = await firstValueFrom(reisen.saveTrip({ title: 'Ostsee', destination: 'Rostock', start_date: day(3), end_date: day(4), status: 'PLANNED' }));
+    const far = await firstValueFrom(reisen.saveTrip({ title: 'Später', destination: 'Rom', start_date: day(20), end_date: day(22), status: 'PLANNED' }));
+    expect((await firstValueFrom(api.forTrip(far.id))).some((s) => s.kind === 'TRIP_HOME_PREP')).toBe(false);
+    const [s] = (await firstValueFrom(api.forTrip(soon.id))).filter((x) => x.kind === 'TRIP_HOME_PREP');
+    expect(s.reason).toContain('„Ostsee“ beginnt in 3 Tagen');
+    expect(s.reason).toContain('Empfohlen für 2 Tage: Müll entsorgen –');
+    expect(s.actions.map((a) => a.label)).toEqual(['1 empfohlene anlegen', 'Selbst auswählen']);
+
+    const result = await firstValueFrom(api.accept(s.key, 'create_home_prep'));
+    expect(homeLinks.createTripPreparation).toHaveBeenCalledWith(soon.id, [{ key: 'muell' }]);
+    expect(result).toEqual({ detail: 'Eine Aufgabe für deinen Haushalt angelegt – sie steht auch unter „Zuhause vorbereiten“.', household_task_ids: [900] });
+    expect((await firstValueFrom(api.forTrip(soon.id))).some((x) => x.kind === 'TRIP_HOME_PREP')).toBe(false);
   });
 });
