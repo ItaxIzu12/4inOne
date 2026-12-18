@@ -6,6 +6,7 @@ from rest_framework.routers import SimpleRouter
 from .document_views import ChecklistTemplateViewSet, TravelDocumentViewSet
 from .draft_views import TripDraftViewSet
 from .idea_views import TripIdeaViewSet
+from .reminder_views import ReminderSettingsView
 
 from .views import (
     PackingItemViewSet,
@@ -48,5 +49,6 @@ urlpatterns = [
     # Reisen V2 Stufe 3: Flughäfen (lokal) und meine Flüge über alle Reisen
     path('airports/', AirportView.as_view(), name='reisen-airports'),
     path('flights/', FlightListView.as_view(), name='reisen-flights'),
+    path('reminder-settings/', ReminderSettingsView.as_view(), name='reisen-reminder-settings'),
     path('', include(router.urls)),
 ]

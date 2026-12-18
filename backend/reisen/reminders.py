@@ -19,30 +19,16 @@ from django.utils import timezone
 
 from core.models import Notification
 
-from . import lifecycle
+from . import lifecycle, reminder_prefs
 from .access import trips_visible_to
 from .booking_moments import route
-from .models import Trip, TripBooking, TripEvent, TripParticipant, TripTask, TravelDocument
+from .models import TripBooking, TripEvent, TripTask, TravelDocument
 from .push_reminders import (
     CAR_LEAD, EVENT_LEAD, LATE_AFTER, departure_lead, departure_title, document_due, event_reservation_due, event_zone,
     stay_in_due, stay_out_due, still_valid, task_due, trip_start_due,
 )
 
 AREA = 'reisen'
-
-
-def _members(trip_id: int, only_user: int | None, editors_only: bool = False) -> set[int]:
-    trip = Trip.objects.filter(pk=trip_id).only('owner_id').first()
-    if trip is None:
-        return set()
-    people = TripParticipant.objects.filter(trip_id=trip_id, user__isnull=False)
-    if editors_only:  # R3: Aufgabe ohne Zuständigkeit – nur, wer die Reise bearbeiten darf
-        people = people.filter(role__in=(TripParticipant.Role.OWNER, TripParticipant.Role.EDITOR))
-    members = set(people.values_list('user_id', flat=True))
-    members.add(trip.owner_id)
-    if only_user is not None:
-        members &= {only_user}
-    return members
 
 
 def deliver_inapp(now: datetime | None = None, dry_run: bool = False) -> dict:
@@ -55,7 +41,9 @@ def deliver_inapp(now: datetime | None = None, dry_run: bool = False) -> dict:
     reminders, stats['expired'] = still_valid(now)
     for reminder in reminders:
         stats['due'] += 1
-        for user_id in _members(reminder.trip_id, reminder.only_user, reminder.editors_only):
+        members = reminder_prefs.members(reminder.trip_id, reminder.only_user, reminder.editors_only)
+        # R4: wer die Art in der Glocke ausgeschaltet hat, bekommt keine Zeile
+        for user_id in reminder_prefs.allowed(members, reminder.topic, reminder_prefs.INAPP):
             if dry_run:
                 stats['created'] += 1
                 continue

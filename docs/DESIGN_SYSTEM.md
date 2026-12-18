@@ -982,6 +982,16 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   `train`, `luggage`, sonst `bell`), Text „**Titel** Text“, Meta mit `<time datetime>` und Fälligkeit in Ortszeit,
   „verspätet zugestellt“ als Text (keine Marke), Link `.bell-next` „Zur Reise“ (44 px). Kein neues CSS, keine neuen
   Tokens; Fußzeile „Alle Einladungen …“ nur bei Einladungen/Annahmen. Demo: leer wie bisher (kein Konto).
+- **Profil: Reise-Erinnerungen (Travel R4, 18.12.2026):** `features/profile/travel-reminder-settings` – Karte
+  `.data-export.reminders` nach „Push-Mitteilungen“, echte `<table>` (Kopf „Erinnerung / Glocke / Push“, Zeilenkopf
+  `th scope=row` mit Name und `small`-Hinweis), Haken = projektweite runde Checkbox in `.reminders__hit` (44 × 44 px),
+  `aria-label` „<Art> in der Glocke“ / „<Art> als Push“. Trennlinien `--border-subtle`, Spalten 64 px, auf 390 px ohne
+  Überlauf. Die Push-Karte zeigt die drei Reise-Themen nicht mehr (nur Termine, Haushalt). Keine neuen Tokens.
+- **Glocke: weitere Reise-Erinnerungen (Travel R3, 18.12.2026):** dieselbe Zeile, neue Symbole je Art: `bed`
+  (Unterkunft), `car` (Mietwagen, Transfer), `bus`, `ship` (Fähre), `calendar` (Programmpunkt), `list-checks`
+  (Vorbereitung), `file-text` (Dokument). „Zur Reise“ öffnet den passenden Reiter (`ablauf`, `planung`, `dokumente`,
+  sonst `buchungen`). Erlaubte Symbole in `REMINDER_ICONS` (`notification-bell.ts`), Unbekanntes fällt auf `bell`
+  zurück. Kein neues Token.
 - **Rückmeldung an Einladende (11.10.2026):** Annahmen erscheinen in der Glocke unter „Neu“ (Symbol
   `check-circle` auf `--success-soft`, z. B. „Lena hat deine Einladung angenommen. Ihr seid jetzt verbunden.“,
   „Ben ist jetzt bei „Berlin“ dabei.“) mit nächstem Schritt als Textlink („Etwas teilen“, „Zum Haushalt“, „Zur
@@ -993,11 +1003,6 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   Familie hinzufügen.“ (Symbol `user-plus` auf `--info-soft`, Meta „Kontakt · vor 2 Minuten“, Annehmen/Ablehnen).
   Unbestätigte Adresse: Hinweisfläche `.bell-verify` (`--info-soft`) mit „Bestätigungs-Mail senden“; auf der
   Startseite dieselbe ruhige Zeile wie die Einladung (`.invite-hint--quiet`, Symbol `mail`, Knopf „Mail senden“).
-- **Glocke: weitere Reise-Erinnerungen (Travel R3, 18.12.2026):** dieselbe Zeile, neue Symbole je Art: `bed`
-  (Unterkunft), `car` (Mietwagen, Transfer), `bus`, `ship` (Fähre), `calendar` (Programmpunkt), `list-checks`
-  (Vorbereitung), `file-text` (Dokument). „Zur Reise“ öffnet den passenden Reiter (`ablauf`, `planung`, `dokumente`,
-  sonst `buchungen`). Erlaubte Symbole in `REMINDER_ICONS` (`notification-bell.ts`), Unbekanntes fällt auf `bell`
-  zurück. Kein neues Token.
   Neue Seite `/email-bestaetigen` im Stil von „Neues Passwort“ (zentrierte Karte, ohne App-Leisten). Lokal ohne
   Mailserver erscheint nach „Mail senden“ „Entwicklungsmodus: …“ mit Link „Jetzt bestätigen“ / „Link öffnen und bestätigen“.
 

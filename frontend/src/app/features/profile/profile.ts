@@ -12,13 +12,14 @@ import { AppSelect, SelectOption } from '../../shared/ui/form/select';
 import { CURRENCY_OPTIONS } from '../../shared/ui/currency/currencies';
 import { ACCOUNT_DEFAULT_HOME_CURRENCY } from '../../core/fx/home-currency';
 import { PushSettings } from './push-settings';
+import { TravelReminderSettings } from './travel-reminder-settings';
 
 /** Einstellungen → Profil: Name und Heimatwährung sind änderbar, die E-Mail-Adresse nur lesbar (sie ist zugleich der
  * Login und braucht später eine Bestätigung). Die Heimatwährung ist die eine zentrale Einstellung für Umrechnungen. */
 @Component({
   selector: 'app-profil',
   standalone: true,
-  imports: [ErrorNoticeDirective, AppShell, SettingsLayout, FormsModule, Modal, AppSelect, AppIcon, PushSettings],
+  imports: [ErrorNoticeDirective, AppShell, SettingsLayout, FormsModule, Modal, AppSelect, AppIcon, PushSettings, TravelReminderSettings],
   templateUrl: './profile.html',
   styleUrls: ['../settings/settings.css', './profile.css'],
 })

@@ -2,7 +2,8 @@
 
 Hotel-Check-in/-out, Mietwagen, Programmpunkte (auch „Reservierung nötig“), Vorbereitungsaufgaben, Dokumente und
 Abfahrt für Bus, Fähre und Transfer. Geprüft: Fälligkeit in Ortszeit und über die Sommerzeit, Gültigkeit beim
-Nachholen, geänderte Termine, Lebenszyklus, Empfänger und Rechte, und dass die neuen Arten nicht per Push gehen.
+Nachholen, geänderte Termine, Lebenszyklus, Empfänger und Rechte, und dass die neuen Arten standardmäßig nicht per Push
+gehen (seit R4 schaltbar, reisen/test_reminder_settings.py).
 """
 
 from __future__ import annotations
@@ -282,6 +283,7 @@ def test_new_kinds_stay_in_the_bell_only_departure_by_bus_also_as_push(settings)
     with mock.patch('reisen.push_reminders.webpush.enabled', return_value=True), \
             mock.patch('reisen.push_reminders.deliver', side_effect=lambda sub, payload, urgency: bodies.append(payload) or True):
         stats = send_due(datetime(2027, 5, 10, 8, 0, tzinfo=UTC))
-    assert stats == {'due': 1, 'sent': 1, 'skipped': 0, 'failed': 0, 'expired': 0}
+    # R4: alle drei sind fällig, aber Programmpunkt und Unterkunft stehen standardmäßig auf „Push aus“
+    assert stats == {'due': 3, 'sent': 1, 'skipped': 0, 'failed': 0, 'expired': 0}
     text = bodies[0].decode()
     assert 'Abfahrt in 1 Stunde' in text and 'Lissabon → Sintra' in text

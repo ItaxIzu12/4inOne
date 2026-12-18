@@ -26,8 +26,12 @@ geplant.
    Glocken-Einträge zur Reise blendet die Glocke dann aus.
 7. **Abschaltbar.** Jede Art lässt sich je Kanal (Glocke, Push) abschalten. Abgeschaltet heißt: kein Vorkommen für
    diese Person, auch nicht nachträglich, wenn sie später wieder einschaltet. Was beim Einschalten noch gilt,
-   kommt beim nächsten Lauf. Heute (R1): Die Glocke hat noch keinen Schalter (kommt mit R4); die Push-Themen im
-   Profil schalten nur Push ab.
+   kommt beim nächsten Lauf. **Seit R4 (18.12.2026):** Einstellungen › Profil › „Reise-Erinnerungen“ hat je Art
+   einen Haken für Glocke und einen für Push (Standard wie § 2). Abgeschaltet wird beim Zustellen geprüft; schon
+   zugestellte Glocken-Zeilen bleiben stehen. Push für Check-in, Abfahrt und Abreise liegt weiter in den
+   E8-Feldern (`push_checkin`, `push_departure`, `push_trip_start`), alles andere in
+   `UserPreference.travel_reminders`. Push-Texte der neuen Arten nennen nur Art, Reisetitel und Ortszeit (§ 3);
+   Dokumente nur „Ein Reisedokument läuft bald ab“.
 8. **Nachvollziehbar.** Jede Glocken-Zeile zeigt, worauf sie sich bezieht und wann sie fällig war
    („fällig 17.07., 17:05 Ortszeit Verona“). Kommt eine Erinnerung nach einem Ausfall verspätet, steht dort
    „verspätet zugestellt“.
