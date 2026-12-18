@@ -136,3 +136,8 @@ Kopfzeile und Dialog ohne `backdrop-filter`. Offen: Punktraster `login.scss:37, 
 
 **18.12.2026 – Schritt 4 umgesetzt:** 46 Radien über 16 px auf 16 (Kopfkarten 16/8), Landing-Bild verschachtelt 8.
 Behalten: Handyrahmen, Bordkarte, `area-deck`. Offen: Schritt 5 (nur mit Freigabe), Punktraster.
+
+**18.12.2026 – Schritt 5 entschieden: bleibt.** Vorschau im Browser (Haushalt-Kopfkarte weiß mit Akzentband;
+Landing-Hero Text links, Bild rechts). Entscheidung der Produktverantwortung: beides so lassen. Begründung: Die farbige
+Kopfkarte ist der eine starke Moment je Bereich (`SECTION_IDENTITY.md`); der Hero „Text über großem Produktbild“ ist
+kein Slop, die geteilte Variante machte das Produktbild klein. Kein Code geändert.

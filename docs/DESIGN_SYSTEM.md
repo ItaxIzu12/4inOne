@@ -1241,6 +1241,11 @@ Die obige Beschreibung von Verlauf, Schatten und Radien ist eine Bestandsaufnahm
 20-/24-px-Radien stehen im Widerspruch zu `AGENTS.md` § 6 und der ursprünglichen flachen Richtung. Dieser
 Dokumentationsabgleich erteilt keine neue Ausnahme und verändert die aktuelle Oberfläche nicht.
 
+**Bereinigt (18.12.2026, Unslop Schritte 3–4):** Verlauf, Oberkante und Schatten der Kopfkarte sowie die 20-/24-px-Radien
+sind entfernt. Dunkel: Kopfkarte `--fin-panel-bg: var(--finance-soft)`, `--fin-panel-shadow: none`, `--card-shadow: none`;
+Tiefe nur über die Evergreen-Flächenstufen und Haarlinien. `--card-radius` und `--fin-panel-radius` 16 px. Damit gilt
+wieder die freigegebene flache Richtung vom 29.11.2026 (`docs/BRAND_IDENTITY.md` § 12).
+
 Bereits vorhandene Korrekturen (11.–12.12.2026): Der Startleitfaden verwendet bereichsspezifische On-Tokens;
 das Sprungziel des Sparbuchs erzeugt keinen zweiten gleichnamigen Bereich; ausgeblendete Finance-Diagrammteile
 bleiben auch gegenüber spezifischeren Komponentenregeln verborgen. Der Standardmodus ist dunkel;

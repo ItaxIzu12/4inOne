@@ -50,8 +50,8 @@ Bewegung.
 
 **Ausnahme Finance Evergreen (freigegeben 29.11.2026, `docs/BRAND_IDENTITY.md` § 12):** Im Dunkelmodus darf der
 Finanz-**Inhalt** eigene grünstichige Flächen und Haarlinien tragen (Werte in `docs/DESIGN_SYSTEM.md` › Finanzen ›
-Finance Evergreen). Finanzkarten nutzen eigene Komponentenradien, im Dunkelmodus zusätzlich dezente Schatten und
-einen Waldgrünverlauf in der Kopfkarte. Shell, Navigation, Schriften, Fokus und Bausteine bleiben gemeinsam. Kein
+Finance Evergreen). Flach wie freigegeben: kein Verlauf, kein Schatten, Radien der globalen Skala 8 · 12 · 16 (bereinigt
+am 18.12.2026; Verlauf, Schatten und 20-/24-px-Radien waren eine nicht freigegebene Abweichung). Shell, Navigation, Schriften, Fokus und Bausteine bleiben gemeinsam. Kein
 anderer Bereich leitet daraus eigene Flächen ab – außer mit eigener Freigabe (Travel Editorial).
 
 **Ausnahme Travel Editorial (freigegeben 30.11.2026, E1–E3, `docs/BRAND_IDENTITY.md` § 12; Farben und Flächen umgesetzt
