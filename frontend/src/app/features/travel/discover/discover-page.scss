@@ -244,7 +244,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 44px; // O16 (18.12.2026): vorher 32 px
   color: var(--text-link);
   font-size: var(--fs-meta);
   font-weight: 600;

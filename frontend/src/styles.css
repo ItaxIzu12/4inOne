@@ -541,3 +541,15 @@ html:has(app-einkauf-tab .mode-dock) {
 [data-color='rose'] { --cal: var(--calendar-rose); }
 [data-color='violet'] { --cal: var(--calendar-violet); }
 [data-color='slate'] { --cal: var(--calendar-slate); }
+
+/* Wischleisten (`appScrollHint`, shared/ui/directives/scroll-hint.ts; O16, 18.12.2026): weicher Rand von 24 px nur auf
+   der Seite, hinter der noch Inhalt liegt. Maske statt Farbfläche: funktioniert auf jedem Hintergrund, hell und dunkel. */
+[data-scroll-hint][data-more-end]:not([data-more-start]) {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+[data-scroll-hint][data-more-start]:not([data-more-end]) {
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+[data-scroll-hint][data-more-start][data-more-end] {
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}

@@ -59,7 +59,7 @@
 
   <!-- Kategorien auf einen Blick: Ring je Kategorie, antippen springt zur Gruppe -->
   @if (tiles().length > 1) {
-    <ul class="cat-tiles" aria-label="Kategorien">
+    <ul class="cat-tiles" appScrollHint aria-label="Kategorien">
       @for (c of tiles(); track c.category) {
         <li>
           <button type="button" class="cat-tile" [class.is-full]="c.packed === c.total" (click)="jump(c.category)">

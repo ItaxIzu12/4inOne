@@ -1,3 +1,4 @@
+import { ScrollHint } from '../../../shared/ui/directives/scroll-hint';
 import { afterNextRender, Component, computed, ElementRef, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -40,9 +41,9 @@ export function travelSectionFor(url: string): TravelSection | null {
  */
 @Component({
   selector: 'app-travel-subnav',
-  imports: [RouterLink, AppIcon],
+  imports: [RouterLink, AppIcon, ScrollHint],
   template: `
-    <nav class="subnav" aria-label="Reisen">
+    <nav class="subnav" appScrollHint aria-label="Reisen">
       @for (page of pages; track page.path) {
         <a
           [routerLink]="base() + (page.path ? '/' + page.path : '')"

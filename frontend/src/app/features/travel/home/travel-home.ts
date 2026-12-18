@@ -1,3 +1,4 @@
+import { ScrollHint } from '../../../shared/ui/directives/scroll-hint';
 import { ProgressMeter } from '../../../shared/ui/data/progress-meter';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -45,7 +46,7 @@ type Part = 'Flüge' | 'Dokumente' | 'Ideen' | 'Entwürfe' | 'Buchungen' | 'Spar
  */
 @Component({
   selector: 'app-travel-home',
-  imports: [AppIcon, BoardingPasses, FlightCard, ProgressMeter, RouterLink, TripCoverImage, TripPass],
+  imports: [AppIcon, ScrollHint, BoardingPasses, FlightCard, ProgressMeter, RouterLink, TripCoverImage, TripPass],
   templateUrl: './travel-home.html',
   styleUrls: ['../shared/trip-common.scss', './travel-home.scss'],
 })

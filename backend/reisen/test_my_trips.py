@@ -181,11 +181,11 @@ def test_cover_upload_read_quota_and_cleanup(world, settings):
     assert uploaded.json()['has_cover'] is True
     trip.refresh_from_db()
     first_name = trip.cover.name
-    assert first_name.startswith(f'reisen/{world["sophie"].pk}/titelbilder/') and trip.cover_type == 'image/jpeg'
+    assert first_name.startswith(f'reisen/{world["sophie"].pk}/titelbilder/') and trip.cover_type == 'image/webp'
     assert documents.used_bytes(world['sophie']) == trip.cover_size > 0
     # Mitreisende sehen das Bild, dürfen es aber weder ersetzen noch entfernen
     read = api(world['max']).get(url)
-    assert read.status_code == 200 and read['Content-Type'] == 'image/jpeg' and read['X-Content-Type-Options'] == 'nosniff'
+    assert read.status_code == 200 and read['Content-Type'] == 'image/webp' and read['X-Content-Type-Options'] == 'nosniff'
     assert api(world['max']).post(url, {'image': SimpleUploadedFile('x.jpg', _photo())}, format='multipart').status_code == 403
     assert api(world['max']).delete(url).status_code == 403
     # Nur Fotos; voller Speicher lehnt ab
@@ -204,6 +204,31 @@ def test_cover_upload_read_quota_and_cleanup(world, settings):
         removed = client.delete(url)
         assert removed.json()['has_cover'] is False and not storage.exists(second)
     assert documents.used_bytes(world['sophie']) == 0
+
+
+def test_cover_is_shrunk_to_webp_without_metadata(world):
+    """O16 (18.12.2026): große Titelbilder werden auf 1600 px an der langen Seite verkleinert und als WebP ohne
+    Kameradaten gespeichert; kleine bleiben in ihrer Größe, Transparenz bleibt erhalten."""
+    client = api(world['sophie'])
+    trip = world['trip']
+    url = f'{BASE}trips/{trip.pk}/cover/'
+    exif = Image.Exif()
+    exif[0x010F] = 'Kamera'  # Hersteller
+    big = io.BytesIO()
+    Image.new('RGB', (4000, 3000), 'teal').save(big, 'JPEG', quality=95, exif=exif)
+    assert client.post(url, {'image': SimpleUploadedFile('gross.jpg', big.getvalue())}, format='multipart').status_code == 200
+    trip.refresh_from_db()
+    with trip.cover.open('rb') as handle, Image.open(handle) as stored:
+        assert stored.format == 'WEBP' and stored.size == (1600, 1200)
+        assert not stored.getexif() and 'exif' not in stored.info
+    assert trip.cover_type == 'image/webp' and trip.cover_size < len(big.getvalue())
+
+    clear = io.BytesIO()
+    Image.new('RGBA', (300, 200), (0, 0, 0, 0)).save(clear, 'PNG')
+    assert client.post(url, {'image': SimpleUploadedFile('klar.png', clear.getvalue())}, format='multipart').status_code == 200
+    trip.refresh_from_db()
+    with trip.cover.open('rb') as handle, Image.open(handle) as stored:
+        assert stored.size == (300, 200) and stored.mode == 'RGBA'
 
 
 def test_deleting_a_trip_removes_its_cover(world, django_capture_on_commit_callbacks):

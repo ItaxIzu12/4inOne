@@ -1,3 +1,4 @@
+import { ScrollHint } from '../../../shared/ui/directives/scroll-hint';
 import { TravelMedia } from '../shared/travel-media/travel-media';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -35,7 +36,7 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
  */
 @Component({
   selector: 'app-discover-page',
-  imports: [AppShell, AppIcon, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, Segmented, SearchField, RouterLink, NgTemplateOutlet, ReactiveFormsModule, TravelEditorialTheme, TravelPageHeader, MobileAction, TravelMedia],
+  imports: [AppShell, AppIcon, ScrollHint, Field, ModalForm, AppSelect, AppDatePicker, AppTimePicker, Segmented, SearchField, RouterLink, NgTemplateOutlet, ReactiveFormsModule, TravelEditorialTheme, TravelPageHeader, MobileAction, TravelMedia],
   templateUrl: './discover-page.html',
   styleUrls: ['../shared/trip-common.scss', '../trip-dialogs.scss', './discover-page.scss'],
 })

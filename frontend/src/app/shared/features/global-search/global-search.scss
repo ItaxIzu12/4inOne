@@ -32,7 +32,8 @@
 .gs__input {
   flex: 1;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px; // Eingabe deckt den 1-px-Rand mit ab: Klickfläche 44 px, Feld bleibt gleich hoch (O16)
+  margin-block: -1px;
   padding: 0 6px;
   border: 0;
   outline: none;

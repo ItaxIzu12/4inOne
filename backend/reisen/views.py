@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.core.files.base import ContentFile
 from datetime import timedelta
 
 from django.db import transaction
@@ -40,6 +41,9 @@ from .serializers import (
 
 # Titelbilder: dieselben Formate wie die Fotos der Reiseideen
 COVER_TYPES = {'image/png', 'image/jpeg', 'image/webp'}
+# Titelbilder werden nur angezeigt (Kopfkarte, Karten), nie als Original gebraucht: beim Upload auf 1600 px und WebP
+# (O16, Entscheidung 18.12.2026: nur neue Uploads; vorhandene bleiben unverändert).
+COVER_MAX_SIDE = 1600
 
 # Obergrenzen gegen Frontend-Bugs und Missbrauch (Bestandsanalyse 30.11.2026, R5) — weit über normaler Nutzung.
 MAX_TRIPS_PER_OWNER = 1000
@@ -296,6 +300,11 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
                 raise ValidationError({'image': str(error).replace('Fotos (JPG, PNG, WebP) und PDF', 'Fotos (JPG, PNG, WebP)')})
             if content_type not in COVER_TYPES:
                 raise ValidationError({'image': 'Bitte ein Foto (JPG, PNG, WebP) wählen.'})
+            content.seek(0)
+            shrunk = file_rules.shrink_to_webp(content.read(), COVER_MAX_SIDE)
+            if shrunk is None:
+                raise ValidationError({'image': 'Das Bild lässt sich nicht lesen.'})
+            content_type, content = 'image/webp', ContentFile(shrunk)
             if documents.used_bytes(trip.owner) - trip.cover_size + content.size > documents.QUOTA:
                 raise ValidationError({'image': 'Der Speicher in Reisen ist voll (250 MB). Lösche ältere Dateien oder Fotos.'})
             trip.cover.save('titelbild', content, save=False)

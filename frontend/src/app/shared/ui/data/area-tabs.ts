@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input, output } from '@angular/core';
 import { AppIcon, IconName } from '../icons/app-icon';
+import { ScrollHint } from '../directives/scroll-hint';
 
 export interface AreaTab<K extends string = string> {
   readonly key: K;
@@ -19,11 +20,11 @@ export interface AreaTab<K extends string = string> {
 @Component({
   selector: 'app-area-tabs',
   standalone: true,
-  imports: [AppIcon],
+  imports: [AppIcon, ScrollHint],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'area-tabs' },
   template: `
-    <div class="area-tabs__list" role="tablist" [attr.aria-label]="label()" (keydown)="onKeydown($event)">
+    <div class="area-tabs__list" appScrollHint role="tablist" [attr.aria-label]="label()" (keydown)="onKeydown($event)">
       @for (t of tabs(); track t.key) {
         <button type="button" role="tab" [id]="idPrefix() + t.key" [attr.aria-controls]="panelId()"
           [attr.aria-selected]="selected() === t.key" [attr.tabindex]="selected() === t.key ? 0 : -1" (click)="select.emit(t.key)">

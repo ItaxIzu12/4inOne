@@ -91,9 +91,26 @@ stehen die feste untere Leiste und der schwebende Knopf mitten im Bild.
 2. **Textvergrößerung** über die Wurzel-Schriftgröße. Viele Größen in der App sind in px angegeben und wachsen
    deshalb nicht mit. Dass nichts überläuft, kann daran liegen. Die iOS-Einstellung „Größerer Text“ (Dynamic Type)
    wirkt im Browser ohnehin nur eingeschränkt.
-3. **Hülle unter 44 px** (global, nicht Reisen, nicht geändert): Marke oben am Handy 36 px, Profilknopf und
-   Suchfeld 42 px, Eingabefelder 42 px, Umschalter `.seg__option` 38 px in einem 44-px-Rahmen
-   (`shared/ui/data/segmented.ts`). Das sollte eine eigene, App-weite Aufgabe werden.
-4. **Wischleisten** (Reiter, Untermenü, Chips) schneiden Text am Rand hart ab. Der angeschnittene Eintrag zeigt,
-   dass es weitergeht, einen Verlauf oder Pfeil gibt es nicht. Nicht geändert, weil das alle Bereiche betrifft.
+3. ~~Hülle unter 44 px~~ **erledigt mit O16 (18.12.2026, § 6).**
+4. ~~Wischleisten ohne Hinweis~~ **erledigt mit O16 (§ 6):** weicher Rand in den geteilten Bausteinen und in Reisen.
+   Wischleisten in Haushalt, Organisation, Personen und auf der Landingpage haben eigene Stile und noch keinen Rand.
 5. Browser-Zoom nur über die Breite abgedeckt (§ 1), nicht als eigener Zoom-Faktor.
+
+## 6. Nachtrag O16 (18.12.2026)
+
+Freigegeben mit „mach weiter mit O16“. Entscheidungen des Nutzers: weicher Rand an Wischleisten, Titelbilder nur
+bei neuen Uploads verkleinern, Service-Worker-Prefetch bleibt.
+
+| # | Befund | Korrektur |
+|---|---|---|
+| A5 | Kopfzeile am Handy: Marke 36 px, Profilknopf 42 px, globale Suche 42 px | `app-shell-late.scss`: Marke `min-height: 44px`, Kopf-Symbolknöpfe und Profil 44 px; `global-search.scss`: Eingabe 44 px mit `margin-block: -1px` (deckt den Rand, Feld bleibt gleich hoch). Die Glocke hatte schon 44 px. |
+| A6 | Umschalter `.seg__option` 38 px | `segmented.ts`: unsichtbare Klickfläche `::before`, `inset: -3px 0` → 44 px; optisch unverändert. Gilt in allen Bereichen. |
+| A7 | Link zur Quelle auf Entdecken-Karten (`.dc-card__link`) 32 px | `min-height: 44px` |
+| A8 | Wischleisten ohne Hinweis | Direktive `appScrollHint` (`shared/ui/directives/scroll-hint.ts`) setzt `data-more-start`/`data-more-end`; Maske in `styles.css` blendet 24 px nur dort aus, wo noch Inhalt liegt. Eingesetzt in `app-area-tabs` (alle Bereiche), `app-segmented` (alle Bereiche), Reisen-Untermenü, Reiseauswahl der Übersicht, Kategorien und Tags in Entdecken, Kategorien der Packliste. |
+
+Nachgemessen bei 390 px auf allen 12 Seiten: übrig sind nur Kästchen in Planung und Packliste (22–24 px). Sie
+sitzen in einem `label`, das die ganze Zeile klickbar macht, und brauchen deshalb keine Änderung. Gleiches gilt für
+das Suchfeld `app-search-field`: Das Feld ist 42 px hoch, aber die ganze 44-px-Box ist ein `label`.
+
+**iOS-Simulator:** nicht verfügbar, weil Xcode auf dem Rechner fehlt. Die Prüfung von Bildschirmtastatur und Safe
+Area auf iOS bleibt offen (`TRAVEL_MOBILE_UX.md` § 5).

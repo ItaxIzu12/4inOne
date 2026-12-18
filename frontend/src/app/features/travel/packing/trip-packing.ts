@@ -1,3 +1,4 @@
+import { ScrollHint } from '../../../shared/ui/directives/scroll-hint';
 import { TemplateMenu } from '../shared/template-menu';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
@@ -10,7 +11,7 @@ import { PACKING_META, PACKING_ORDER, PackingView, packingGroups, percent } from
  * Fertig-Moment, wenn alles gepackt ist. Kein Inventarsystem. */
 @Component({
   selector: 'app-trip-packing',
-  imports: [TemplateMenu, AppIcon, AppSelect],
+  imports: [TemplateMenu, AppIcon, AppSelect, ScrollHint],
   templateUrl: './trip-packing.html',
   styleUrls: ['../shared/trip-common.scss', './trip-packing.scss'],
 })

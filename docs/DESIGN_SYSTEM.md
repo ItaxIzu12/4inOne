@@ -2573,3 +2573,18 @@ waagerecht. Geändert:
   Unterstrich), daneben „Erneut versuchen“.
 - Kein neues Token, kein neues Symbol, keine neue Farbe. Tests: `e2e/reisen-responsive.spec.ts`,
   `e2e/reisen-offline.spec.ts` (mit axe).
+
+## Wischleisten-Rand und Klickflächen (18.12.2026, O16)
+
+- **`appScrollHint`** (`shared/ui/directives/scroll-hint.ts`): An jede waagerecht scrollende Leiste. Die Direktive
+  setzt `data-scroll-hint` und, solange Inhalt verborgen ist, `data-more-start`/`data-more-end` (2 px Spielraum).
+  Die Maske steht in `styles.css`: 24 px weicher Rand, nur auf der Seite, hinter der noch etwas liegt. Es ist eine
+  `mask-image`, keine Farbfläche, und wirkt deshalb auf jedem Hintergrund und in beiden Modi. Ohne Überlauf erscheint
+  kein Rand. Eingebaut in `app-area-tabs`, `app-segmented` (per `hostDirectives`), das Reisen-Untermenü, die
+  Reiseauswahl der Übersicht, Kategorien und Tags in Entdecken und die Kategorien der Packliste.
+- **Klickflächen 44 px:**
+  - Kopfzeile am Handy (`.mobile-brand`, `.icon-button`, `.profile-button` in `app-shell-late.scss`);
+  - globale Suche (`.gs__input`, 44 px mit `margin-block: -1px`, Feld bleibt gleich hoch);
+  - `app-segmented` (`.seg__option::before`, `inset: -3px 0`, optisch weiter 38 px);
+  - `.dc-card__link`.
+- Kein neues Token, keine neue Farbe, kein neues Symbol.

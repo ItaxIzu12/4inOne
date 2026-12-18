@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, model } from '@angular/core';
 import { AppIcon, IconName } from '../icons/app-icon';
+import { ScrollHint } from '../directives/scroll-hint';
 
 export interface SegmentOption<T extends string = string> {
   readonly value: T;
@@ -14,6 +15,7 @@ export interface SegmentOption<T extends string = string> {
  */
 @Component({
   selector: 'app-segmented',
+  hostDirectives: [ScrollHint],
   standalone: true,
   imports: [AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,11 +42,13 @@ export interface SegmentOption<T extends string = string> {
     :host(.is-full) { display: flex; width: 100%; }
     :host(.is-full) .seg__option { flex: 1 1 0; }
     .seg__option {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 14px;
+      position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 14px;
       border: 0; border-radius: 10px; background: transparent; color: var(--text-secondary); font: inherit;
       font-size: var(--fs-secondary); font-weight: var(--fw-medium); white-space: nowrap; cursor: pointer;
       transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
     }
+    /* Optisch 38 px in der 44-px-Spur, Klickfläche über den Innenabstand auf 44 px (O16, 18.12.2026) */
+    .seg__option::before { content: ''; position: absolute; inset: -3px 0; }
     @media (max-width: 480px) { .seg__option { padding: 0 10px; } }
     .seg__option:hover { color: var(--text-primary); }
     .seg__option[aria-checked='true'] {

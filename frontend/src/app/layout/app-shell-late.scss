@@ -340,9 +340,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   .demo-badge__short {
     display: inline;
   }
+  // Klickflächen der Kopfzeile am Handy 44 px (O16, 18.12.2026; vorher Marke 36, Glocke/Profil 42)
   .mobile-brand {
-    display: block;
+    display: flex;
+    align-items: center;
     width: fit-content;
+    min-height: 44px;
   }
   .mobile-brand app-brand {
     font-size: 22px;
@@ -368,13 +371,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
     border-left: 0;
   }
   .icon-button {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
   }
   .profile-button {
     gap: 4px;
-    min-height: 42px;
-    padding: 2px;
+    min-height: 44px;
+    padding: 3px;
     border-radius: 999px;
   }
   .profile-text,

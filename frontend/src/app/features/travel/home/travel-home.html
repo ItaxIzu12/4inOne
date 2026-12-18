@@ -12,7 +12,7 @@
 @if (choices().length) {
   <!-- Mehrere laufende oder kommende Reisen: selbst wählen; ohne Wahl gilt die Regel (laufend vor kommend) -->
   <nav class="th-choose" aria-label="Reise für die Übersicht wählen">
-    <ul>
+    <ul appScrollHint>
       @for (c of choices(); track c.trip.id) {
         <li>
           <button type="button" class="th-choose__item" [attr.aria-pressed]="trip?.id === c.trip.id" (click)="choose(c.trip.id, c.auto)">

@@ -12,7 +12,7 @@ Reisen, Bordkarten und bestätigte Dokumente. Wir versprechen keinen allgemeinen
 | Punkt | Stand (geprüft im Produktions-Build `dist/frontend/browser/ngsw.json`) |
 |---|---|
 | Registrierung | `app.config.ts`: `provideServiceWorker('ngsw-worker.js')` nur im Produktions-Build, **nicht in der Demo**, nur mit Anmelde-Cookie `4io_signed_in=1`; `registerWhenStable:30000` (stört den ersten Seitenaufbau nicht) |
-| App-Dateien | Gruppe `app`, `prefetch`: 132 Dateien (davon 127 JavaScript, roh etwa 6,3 MB) werden bei der Installation geladen. Danach öffnen sich App und `/offline` auch ohne Netz. |
+| App-Dateien | Gruppe `app`, `prefetch`: 132 Dateien (davon 127 JavaScript, roh etwa 6,3 MB, mit gzip etwa 1,7 MB) werden einmalig bei der Installation geladen. Danach öffnen sich App und `/offline` auch ohne Netz. Bleibt so (Entscheidung 18.12.2026). |
 | Statische Dateien | Gruppe `assets`, `lazy`: Schriften und Bilder (23 Dateien) erst beim ersten Gebrauch |
 | API-Antworten | **keine** `dataGroups`: der Service Worker speichert keine Antwort von `/api/` |
 | Navigation | alle Pfade außer `/api/**`, `/admin/**` und Dateien mit Endung bekommen `index.html` |
@@ -64,16 +64,17 @@ Gemessen mit `npx ng build` am 18.12.2026:
 | Barcode-Bibliothek `bwip-js` | 950,3 kB | 179,5 kB, **nur** beim Öffnen einer Bordkarte |
 
 - Reisen wird erst geladen, wenn jemand den Bereich öffnet.
-- Bilder: `app-travel-media` mit `loading="lazy"`, `decoding="async"`. Die Landing-Bilder sind WebP.
+- Bilder: `app-travel-media` mit `loading="lazy"`, `decoding="async"`. Die Landing-Bilder sind WebP, neue
+  Titelbilder ebenfalls (höchstens 1600 px, § 6).
 
 ## 6. Einschränkungen und Vorschläge (nicht umgesetzt, brauchen Freigabe)
 
-1. **Titelbilder werden nicht verkleinert.** Der Upload prüft Typ und Größe (`core/files.py`), speichert aber das
-   Original. Wegen `no-store` wird es bei jedem Besuch neu geladen. Vorschlag: beim Upload auf etwa 1600 px
-   verkleinern und als WebP speichern. Das ist eine Backend-Änderung.
-2. **Prefetch aller App-Dateien** (6,3 MB roh) bei der Installation des Service Workers. Gut für den Offline-Fall,
-   aber teuer bei knappem Datenvolumen. Alternative: nur Start und `/offline` vorladen, Bereiche `lazy`. Das betrifft
-   die ganze App.
+1. ~~Titelbilder werden nicht verkleinert~~ **erledigt 18.12.2026:** Der Upload entfernt wie bisher die Metadaten
+   und verkleinert neue Titelbilder jetzt auf höchstens 1600 px an der langen Seite, gespeichert als WebP (Qualität 82,
+   Transparenz bleibt). Dafür sorgen `core/files.py` `shrink_to_webp` und `reisen/views.py` `COVER_MAX_SIDE`.
+   Vorhandene Titelbilder bleiben unverändert (Entscheidung des Nutzers). Sie werden erst beim nächsten Ersetzen klein.
+2. **Prefetch aller App-Dateien:** etwa 1,7 MB übertragen, einmalig nach dem Anmelden. Bleibt bewusst so
+   (Entscheidung 18.12.2026), weil sonst `/offline` ohne Netz nicht sicher geht.
 3. **Offline-Kopien sind auf dem Gerät nicht verschlüsselt.** Die App sagt das vor dem Speichern von Ausweis und
    Visum (Entscheidung im Datenschutzkonzept § 7).
 4. **Kein Hintergrund-Abgleich:** Änderungen ohne Netz werden in Reisen nicht zwischengespeichert. Nur die

@@ -70,3 +70,36 @@ test('Handy 390 px: untere Navigation fest, Kopfkarten-Chips und Original-Knopf 
   await doc.scrollIntoViewIfNeeded();
   expect(await hits('button.bk__doc')).toEqual([true, true, 36]);
 });
+
+test('O16: Wischleisten zeigen den weichen Rand nur dort, wo es weitergeht; Kopfzeile und Umschalter 44 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/demo/reisen/meine-reisen');
+  const status = page.getByRole('radiogroup', { name: 'Status' });
+  await expect(status).toHaveAttribute('data-more-end', '');
+  await expect(status).not.toHaveAttribute('data-more-start', '');
+  expect(await status.evaluate((el) => getComputedStyle(el).maskImage)).toContain('linear-gradient');
+  await status.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect(status).toHaveAttribute('data-more-start', '');
+  await expect(status).not.toHaveAttribute('data-more-end', '');
+  // passt die Leiste, gibt es keinen Rand
+  const view = page.getByRole('radiogroup', { name: 'Ansicht' });
+  await expect(view).not.toHaveAttribute('data-more-end', '');
+  expect(await view.evaluate((el) => getComputedStyle(el).maskImage)).toBe('none');
+
+  const height = (selector: string) => page.locator(selector).first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  expect(await height('.mobile-brand')).toBe(44);
+  expect(await height('.profile-button')).toBe(44);
+  expect(await height('.gs__input')).toBe(44);
+  // Umschalter: optisch 38 px, 3 px über/unter dem Rand trifft noch dieselbe Option
+  await status.evaluate((el) => el.scrollTo({ left: 0 }));
+  const option = status.getByRole('radio').first();
+  expect(await option.evaluate((el) => {
+    const r = el.getBoundingClientRect(); const x = r.left + r.width / 2;
+    const hit = (y: number) => { const e = document.elementFromPoint(x, y); return e === el || el.contains(e); };
+    return [Math.round(r.height), hit(r.top - 2), hit(r.bottom + 2)];
+  })).toEqual([38, true, true]);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/demo/reisen?trip=2');
+  await expect(page.getByRole('tablist', { name: 'Bereiche dieser Reise' })).not.toHaveAttribute('data-more-end', '');
+});

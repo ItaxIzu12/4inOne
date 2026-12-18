@@ -44,6 +44,8 @@ Bordkarten-Codes werden erst beim Öffnen erzeugt (`bwip-js` wird nur dann nachg
 - **Ablauf** ist eine Tagesagenda mit Uhrzeit, Symbol und Titel je Eintrag, einspaltig auch bei 320 px.
 - **Reiseübersichten** sind kompakt: Kopfkarte mit Countdown, Ziel, Zeitraum und Personen; darunter nur, was als
   Nächstes ansteht.
+- **Wischleisten zeigen, dass es weitergeht** (seit 18.12.2026): `appScrollHint` an der Leiste; der Rand blendet über
+  24 px aus, nur auf der Seite, hinter der noch etwas liegt. Neue Wischleisten bekommen die Direktive mit.
 - **Keine Überbreite:** Breite Reihen (Filter, Kategorien, Reiseauswahl) wischen innerhalb ihrer Leiste, die Seite
   selbst scrollt nie waagerecht. Abgesichert durch `e2e/reisen-responsive.spec.ts`.
 - **Safe Areas:** `viewport-fit=cover` in `index.html`; untere Leiste, schwebende Aktion und Bottom-Sheets rechnen
@@ -65,4 +67,5 @@ Bordkarten-Codes werden erst beim Öffnen erzeugt (`bwip-js` wird nur dann nachg
   Tastatur liegen. Auf einem echten Gerät prüfen. Eine mögliche Lösung (`interactive-widget=resizes-content` oder
   `visualViewport`) wäre eine Änderung an der globalen Hülle und braucht eine Freigabe.
 - **Echte Geräte** (iOS Safari, Android Chrome) und Querformat mit Notch.
-- Globale Klickflächen unter 44 px und Wischleisten ohne Hinweis: `TRAVEL_RESPONSIVE_AUDIT.md` § 5.
+- ~~Globale Klickflächen unter 44 px und Wischleisten ohne Hinweis~~ erledigt 18.12.2026 (`TRAVEL_RESPONSIVE_AUDIT.md`
+  § 6). Die Prüfung im iOS-Simulator scheiterte am fehlenden Xcode und bleibt offen.
