@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
-import { Airport, BookingDuplicateQuery, ChecklistTemplate, ChecklistTemplateItem, ContactOption, IdeaAdoptRequest, IdeaAdoptResult, IdeaAdoption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions, TripPrivateNote } from './travel-api.service';
+import { Airport, BookingDuplicateQuery, ChecklistTemplate, ChecklistTemplateItem, ContactOption, IdeaAdoptRequest, IdeaAdoptResult, IdeaAdoption, PackingItem, TravelDocument, Trip, TripIdea, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask, TripDraft, TripDuplicateOptions, TripPrivateNote, TripReminder, TripReminderDraft } from './travel-api.service';
 import { localParts, zonedToIso } from '../shared/trip-time';
 import { computeBalances, localDay } from '../shared/travel-logic';
 import { TRANSITION_MESSAGES, transitionError, tripDays, tripLifecycle } from '../shared/trip-lifecycle';
@@ -473,6 +473,37 @@ export class DemoReisenApi {
     if (clean) this.privateNotes.set(tripId, { text: clean, updated_at: new Date().toISOString() });
     else this.privateNotes.delete(tripId);
     return of({ ...(this.privateNotes.get(tripId) ?? { text: '', updated_at: null }) });
+  }
+  /** Travel R5: eigene Erinnerungen – in der Demo eine für Sophie am Vorabend der Berlin-Reise. */
+  private ownReminders: TripReminder[] = [
+    { id: 1, trip: 1, title: 'Bahn-Tickets aufs Handy laden', date: dateOnly(BERLIN - 1), time: '20:00', timezone: 'Europe/Berlin',
+      remind_at: zonedToIso(dateOnly(BERLIN - 1), '20:00', 'Europe/Berlin'), note: '' },
+  ];
+  tripReminders(tripId: number): Observable<TripReminder[]> {
+    if (!this.tripList.some((t) => t.id === tripId)) return throwError(() => ({ status: 404 }));
+    return of(this.ownReminders.filter((r) => r.trip === tripId).sort((a, b) => a.remind_at.localeCompare(b.remind_at)).map((r) => ({ ...r })));
+  }
+  saveTripReminder(data: Partial<TripReminderDraft>, id?: number): Observable<TripReminder> {
+    const current = id ? this.ownReminders.find((r) => r.id === id) : undefined;
+    if (id && !current) return throwError(() => ({ status: 404 }));
+    const trip = this.tripList.find((t) => t.id === (current?.trip ?? data.trip));
+    if (!trip) return throwError(() => ({ status: 404 }));
+    const merged = { ...current, ...data } as TripReminderDraft;
+    const title = (merged.title ?? '').trim();
+    if (!title) return throwError(() => ({ status: 400, error: { title: ['Dieses Feld darf nicht leer sein.'] } }));
+    const zone = merged.timezone || trip.timezone || 'Europe/Berlin';
+    const remindAt = zonedToIso(merged.date, merged.time, zone);
+    if (remindAt !== current?.remind_at && remindAt <= new Date().toISOString()) {
+      return throwError(() => ({ status: 400, error: { time: ['Der Zeitpunkt liegt in der Vergangenheit.'] } }));
+    }
+    const saved: TripReminder = { id: current?.id ?? this.nextId++, trip: trip.id, title, date: merged.date, time: merged.time,
+      timezone: zone, remind_at: remindAt, note: (merged.note ?? '').trim() };
+    this.ownReminders = [...this.ownReminders.filter((r) => r.id !== saved.id), saved];
+    return of({ ...saved });
+  }
+  deleteTripReminder(id: number): Observable<void> {
+    this.ownReminders = this.ownReminders.filter((r) => r.id !== id);
+    return of(undefined);
   }
   /** Die Demo speichert keine Dateien (wie bei den Ideen): ohne Titelbild, Hochladen wird abgelehnt. */
   tripCover(_id: number): Observable<Blob> {

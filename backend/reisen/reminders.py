@@ -8,6 +8,8 @@ storniert, nicht mehr sichtbar oder ihr Zeitpunkt geändert, erscheint die Zeile
 
 Travel R3 (18.12.2026): auch Hotel-Check-in/-out, Mietwagen, Programmpunkte, Vorbereitungsaufgaben und Dokumente,
 Abfahrt auch für Bus, Fähre und Transfer (Regeln in TRAVEL_NOTIFICATION_RULES.md § 2).
+
+Travel R5 (19.12.2026): eigene Erinnerungen (`CUSTOM`, `TripReminder`), nur an die Person selbst.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from core.models import Notification
 from . import lifecycle, reminder_prefs
 from .access import trips_visible_to
 from .booking_moments import route
-from .models import TripBooking, TripEvent, TripTask, TravelDocument
+from .models import TripBooking, TripEvent, TripReminder, TripTask, TravelDocument
 from .push_reminders import (
     CAR_LEAD, EVENT_LEAD, LATE_AFTER, departure_lead, departure_title, document_due, event_reservation_due, event_zone,
     stay_in_due, stay_out_due, still_valid, task_due, trip_start_due,
@@ -115,6 +117,8 @@ def notices(user, rows) -> dict[int, dict]:
                                                        trip_id__in=trips, status=TripTask.Status.OPEN).select_related('trip')}
     docs = {d.pk: d for d in TravelDocument.objects.filter(pk__in={r.source_id for r in rows if r.topic == 'DOCUMENT'},
                                                             trip_id__in=trips, owner=user).select_related('trip')}
+    own = {r.pk: r for r in TripReminder.objects.filter(pk__in={r.source_id for r in rows if r.topic == 'CUSTOM'},
+                                                         trip_id__in=trips, owner=user)}
     out: dict[int, dict] = {}
     for row in rows:
         trip = trips.get(row.ref_id)
@@ -139,6 +143,8 @@ def notices(user, rows) -> dict[int, dict]:
             notice = _task_notice(row, tasks.get(row.source_id))
         elif row.topic == 'DOCUMENT':
             notice = _document_notice(row, docs.get(row.source_id))
+        elif row.topic == 'CUSTOM':
+            notice = _custom_notice(row, own.get(row.source_id))
         else:
             notice = _booking_notice(row, bookings.get(row.source_id), late)
         if notice is not None:
@@ -245,3 +251,16 @@ def _document_notice(row, d: TravelDocument | None) -> dict | None:
     return {'title': 'Reisedokument prüfen', 'icon': 'file-text', 'tab': 'dokumente',
             'text': f'{d.title} {reason} (gültig bis {d.valid_until:%d.%m.%Y}).',
             'due_at': moment[0].isoformat(), 'due_label': f'fällig {moment[0]:%d.%m.}, {moment[0]:%H:%M} Uhr'}
+
+
+def _custom_notice(row, r: TripReminder | None) -> dict | None:
+    """Travel R5: eigene Erinnerung – ihr Titel und die eingetragene Ortszeit; die Notiz steht nur in der Reise."""
+    if r is None or row.key != f'custom:{r.pk}:{_ts(r.remind_at)}':
+        return None
+    local = _local(r.remind_at, r.timezone)
+    from django.conf import settings
+
+    zone = '' if r.timezone in ('', settings.TIME_ZONE) else f' {_zone_word(r.timezone)}'
+    return {'title': 'Deine Reiseerinnerung', 'icon': 'bell', 'tab': 'planung',
+            'text': _sentence(f'{r.title} – {local:%d.%m.} um {local:%H:%M} Uhr{zone}'),
+            'due_at': r.remind_at.isoformat(), 'due_label': f'fällig {local:%d.%m.}, {local:%H:%M} Uhr{zone}'}

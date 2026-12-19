@@ -6,6 +6,7 @@ from rest_framework.routers import SimpleRouter
 from .document_views import ChecklistTemplateViewSet, TravelDocumentViewSet
 from .draft_views import TripDraftViewSet
 from .idea_views import TripIdeaViewSet
+from .own_reminder_views import TripReminderViewSet
 from .reminder_views import ReminderSettingsView
 
 from .views import (
@@ -34,6 +35,7 @@ router.register('expenses', TripExpenseViewSet, basename='reisen-expense')
 router.register('budget-categories', TripBudgetCategoryViewSet, basename='reisen-budget-category')
 router.register('participants', TripParticipantViewSet, basename='reisen-participant')
 router.register('settlements', TripSettlementViewSet, basename='reisen-settlement')
+router.register('trip-reminders', TripReminderViewSet, basename='reisen-trip-reminder')  # Travel R5
 from .boarding_views import (
     BoardingPassDetailView, BoardingPassImportView, BoardingPassListView, BoardingPassOriginalView, BoardingPassPreviewView,
 )

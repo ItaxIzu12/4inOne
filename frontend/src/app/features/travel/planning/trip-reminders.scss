@@ -1,0 +1,75 @@
+// Reise › Vorbereitung › „Meine Erinnerungen“ (Travel R5, 19.12.2026): Zeilen wie die Aufgaben, Text links, Stift rechts.
+:host {
+  display: block;
+}
+.reminders__scope {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.reminders__scope app-icon {
+  width: 14px;
+  height: 14px;
+}
+.reminders__list {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.reminders__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.reminders__item:last-child {
+  border-bottom: 0;
+}
+.reminders__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  padding: 6px 0;
+}
+.reminders__text b {
+  color: var(--text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.reminders__text small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.is-past .reminders__text b {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+// Stift wie bei den Aufgaben (trip-planning.scss): 44 × 44, ruhig, Hover-Fläche.
+.icon-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--surface-hover);
+}
+.icon-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.icon-btn app-icon {
+  width: 18px;
+  height: 18px;
+}

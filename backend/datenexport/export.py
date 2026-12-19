@@ -61,7 +61,7 @@ from organisation.models import (
 from organisation.models import TaskCompletion as PersonalTaskCompletion  # gleichnamig wie Haushalt
 from reisen.models import (
     BoardingPass, BoardingPassFile, ChecklistTemplate, TravelDocument, TripIdea,
-    PackingItem, Trip, TripBooking, TripBudgetCategory, TripPrivateNote, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
+    PackingItem, Trip, TripBooking, TripBudgetCategory, TripPrivateNote, TripReminder, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
 )
 
 User = get_user_model()
@@ -302,6 +302,8 @@ class _Export:
             'teilnehmende': self.rows(TripParticipant._base_manager.filter(trip__in=trips)),
             # Nur die eigenen privaten Notizen – die der anderen sind auch im Export nie sichtbar
             'meine_notizen': self.rows(TripPrivateNote._base_manager.filter(user=user)),
+            # Travel R5: eigene Reiseerinnerungen – nur die eigenen
+            'meine_erinnerungen': self.rows(TripReminder._base_manager.filter(owner=user)),
             'ablauf': self.rows(TripEvent._base_manager.filter(trip__in=trips)),
             # Buchungen: für Mitreisende sichtbare und die eigenen „Nur ich“-Buchungen; die Buchungsnummer nur als Kürzel
             'buchungen': self.rows(

@@ -620,6 +620,31 @@ class TripPrivateNote(models.Model):
         return f'Notiz {self.user_id} @ {self.trip_id}'
 
 
+class TripReminder(models.Model):
+    """Eigene Reiseerinnerung (Travel R5, 19.12.2026, docs/travel/TRAVEL_REMINDER_SYSTEM.md): je Person und Reise, nur
+    für diese Person sichtbar – wie „Meine Notiz“ auch mit Rolle „Ansehen“ anlegbar. Fällig zur eingetragenen Ortszeit
+    (`local_date` + `local_time` in `timezone`, Standard: Zone der Reise); `remind_at` ist derselbe Zeitpunkt in UTC
+    für den 5-Minuten-Lauf. Kein Status: Nach dem Zeitpunkt gilt sie als vorbei."""
+
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='own_reminders')
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trip_reminders')
+    title = models.CharField(max_length=120)
+    local_date = models.DateField()
+    local_time = models.TimeField()
+    timezone = models.CharField(max_length=64, blank=True, default='')
+    remind_at = models.DateTimeField()
+    note = models.CharField(max_length=240, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['remind_at', 'id']
+        indexes = [models.Index(fields=['remind_at']), models.Index(fields=['trip', 'owner'])]
+
+    def __str__(self) -> str:
+        return f'Erinnerung {self.owner_id} @ {self.trip_id}: {self.title}'
+
+
 class BoardingPass(models.Model):
     """Bordkarte (Schritt 1, docs/BORDKARTE_KONZEPT.md): der echte Code der Airline, importiert von der Person selbst.
 

@@ -1012,6 +1012,10 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   Zeile `.bk__address` (Text + Textknopf `.link`, 44 px). Name = sichtbarer Text + versteckt „(Titel der Buchung)“
   (WCAG 2.5.3); Ansage „Adresse von … kopiert.“ über eine `role=status`-Zeile, Fehler als `.field-error` mit
   `role=alert`. Gleiches Muster wie „Kopieren“ auf der Offline-Seite.
+- **Reise › Vorbereitung: „Meine Erinnerungen“ (19.12.2026, R5):** `planning/trip-reminders` – eigene Karte in der
+  Seitenspalte (`.card`, Kopf `bell`, Hinweis mit `lock`), Zeilen `.reminders__item` (min. 52 px, Trennlinie
+  `--border-subtle`, Stift `.icon-btn` 44 × 44 wie bei den Aufgaben), vergangene gedämpft. Dialog über `app-modal-form`
+  mit `app-date-picker`/`app-time-picker`; Rückmeldung über eine `sr-only`-Statuszeile. Nur bestehende Tokens.
 - **Profil: Reise-Erinnerungen (Travel R4, 18.12.2026):** `features/profile/travel-reminder-settings` – Karte
   `.data-export.reminders` nach „Push-Mitteilungen“, echte `<table>` (Kopf „Erinnerung / Glocke / Push“, Zeilenkopf
   `th scope=row` mit Name und `small`-Hinweis), Haken = projektweite runde Checkbox in `.reminders__hit` (44 × 44 px),

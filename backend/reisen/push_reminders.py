@@ -37,7 +37,7 @@ from core.push_delivery import deliver
 from . import lifecycle
 from . import reminder_prefs
 from .booking_moments import route
-from .models import Trip, TripBooking, TripEvent, TripTask, TravelDocument
+from .models import Trip, TripBooking, TripEvent, TripReminder, TripTask, TravelDocument
 
 WINDOW = timedelta(minutes=30)
 # Travel R2: wie weit ein Lauf zurückschaut; was darin fällig wurde und noch gilt, wird nachgeholt.
@@ -53,6 +53,8 @@ CAR_LEAD = EVENT_LEAD = timedelta(hours=1)
 STAY_OUT_HOUR, TASK_HOUR, DOCUMENT_HOUR = time(8, 0), time(9, 0), time(9, 0)
 DOCUMENT_DAYS_BEFORE_TRIP = 30
 TRIP_START_HOUR = time(18, 0)
+# Travel R5: eigene Erinnerungen gelten nach einem Ausfall noch 24 Stunden (Regeln § 2)
+CUSTOM_VALID = timedelta(hours=24)
 KEEP_DELIVERIES = timedelta(days=60)
 # Travel R4: Push je Art schaltbar (reisen/reminder_prefs.py); die R3-Arten stehen standardmäßig auf „Push aus“.
 
@@ -176,6 +178,7 @@ PUSH_TITLE = {
     'CAR_PICKUP': 'Mietwagen abholen', 'CAR_DROPOFF': 'Mietwagen zurückgeben',
     'EVENT': 'Gleich im Programm', 'EVENT_RESERVATION': 'Reservierung noch offen',
     'PREP_TASK': 'Reisevorbereitung fällig', 'DOCUMENT': 'Ein Reisedokument läuft bald ab',
+    'CUSTOM': 'Deine Reiseerinnerung',
 }
 
 
@@ -299,6 +302,13 @@ def _r3_reminders(since: datetime, now: datetime) -> list[Reminder]:
         moment = document_due(d)
         if moment and _in(since, moment[0], now):
             add('DOCUMENT', 'document', d.pk, d.trip_id, *moment, 'dokumente', d.owner_id, trip=d.trip)
+
+    # Travel R5: eigene Erinnerungen, nur an die Person selbst; Push nennt ihren Text nicht (Regeln § 3)
+    own = TripReminder.objects.filter(trip__status__in=lifecycle.REMINDER_STATUSES, remind_at__gt=since,
+                                      remind_at__lte=now).select_related('trip')
+    for r in own:
+        add('CUSTOM', 'custom', r.pk, r.trip_id, r.remind_at, r.remind_at + CUSTOM_VALID, 'planung', r.owner_id,
+            trip=r.trip, at=r.remind_at, tz=r.timezone)
     return out
 
 

@@ -32,7 +32,7 @@ from finanzen.models import Account, Category, MonthlyBudget, PaymentRule, Perio
 from finanzen.models import Category as LegacyCategory
 from haushalt.models import FolderEntry, HomeCategory, HomeUnit, HouseholdRoom, ShoppingItem, ShoppingList, StorageLocation, Task
 from organisation.models import PersonalEvent, PersonalFile, PersonalNote, PersonalTask
-from reisen.models import ChecklistTemplate, PackingItem, TravelDocument, Trip, TripIdea, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from reisen.models import ChecklistTemplate, PackingItem, TravelDocument, Trip, TripIdea, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripReminder, TripSettlement, TripTask
 
 pytestmark = pytest.mark.django_db
 
@@ -140,6 +140,11 @@ def world(tmp_path, monkeypatch):
     # Wer schuldet wem: Begleichungen (Beträge tragen keinen Marker – geprüft wird der Statuscode)
     objs['settlement'] = TripSettlement.objects.create(trip=berlin, from_user=ben, to_user=sophie, amount=Decimal('30'))
     objs['settlement_secret'] = TripSettlement.objects.create(trip=secret, from_user=alex, to_user=sophie, amount=Decimal('30'))
+    # Travel R5: eigene Erinnerung auf der geteilten Reise – nur Sophie, auch Ben (Mitreisender) sieht sie nicht
+    at = now + timedelta(days=9)
+    objs['own_reminder'] = TripReminder.objects.create(trip=berlin, owner=sophie, title=f'{PRIVATE}-Erinnerung', note=f'{PRIVATE}-Notiz',
+                                                       local_date=at.date(), local_time=at.time().replace(microsecond=0),
+                                                       timezone='UTC', remind_at=at.replace(microsecond=0))
     # Verbindungen: geteiltes Gerät ↔ privates Sparziel, geteilte Reise ↔ privates Sparziel
     objs['connection'] = Connection.objects.create(source_type='DEVICE', source_id=device.pk, target_type='SAVINGS_GOAL',
                                                    target_id=goal.pk, relation_type='FUNDED_BY', created_by=sophie)
@@ -197,6 +202,7 @@ DETAIL = {
     'participant': ('/api/v1/reisen/participants/{}/', TRIP),
     'settlement': ('/api/v1/reisen/settlements/{}/', TRIP),
     'settlement_secret': ('/api/v1/reisen/settlements/{}/', PRIVATE),
+    'own_reminder': ('/api/v1/reisen/trip-reminders/{}/', PRIVATE),
 }
 DETAIL_OBJECT = {'file_content': 'file'}  # Inhalt-Endpunkt nutzt dasselbe Objekt wie „file“
 
@@ -548,6 +554,7 @@ DETAIL_VIEW_COVERAGE = {
     'TripDraftViewSet': 'DETAIL draft + reisen/test_drafts.py',
     'TripBudgetCategoryViewSet': 'DETAIL budget_category', 'TripParticipantViewSet': 'DETAIL participant + role test',
     'TripSettlementViewSet': 'DETAIL settlement + settlement_secret + reisen/test_split.py',
+    'TripReminderViewSet': 'DETAIL own_reminder + reisen/test_trip_reminders.py',
     'ConnectionDetailView': 'DETAIL connection + test_connections_never_reveal_a_private_target',
     'ContactDetailView': 'test_contact_rows_belong_to_their_owner',
     'InviteCancelView': 'test_contact_rows_belong_to_their_owner',

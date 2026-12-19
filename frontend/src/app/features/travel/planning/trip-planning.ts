@@ -5,16 +5,18 @@ import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Trip, TripParticipant, TripTask } from '../data/travel-api.service';
 import { TRANSPORT_LABELS, TaskView, dueLabel, filterTasks, initials, localDay, planningTips, taskTimeline, transportIcon, tripPhase } from '../shared/travel-logic';
 import { progressOf } from '../shared/checklist-template-logic';
+import { TripReminders } from './trip-reminders';
 
 const ROLE_LABELS: Record<TripParticipant['role'], string> = { OWNER: 'Besitzer', EDITOR: 'Bearbeiter', VIEWER: 'Betrachter' };
 
 /** Reise › Planung: Aufgaben dieser Reise (Offen / Erledigt / Meine), Teilnehmer, Transport und Unterkunft sowie
- * wenige allgemeine Hinweise. Erinnerungen sind hier einfach Aufgaben mit Datum und Uhrzeit — keine zweite Welt.
+ * wenige allgemeine Hinweise. Gemeinsame Erinnerungen sind Aufgaben mit Datum und Uhrzeit; dazu „Meine Erinnerungen“
+ * nur für mich (Travel R5, `trip-reminders.ts`).
  * Seit 31.10.2026 als Countdown-Linie: Überfällig · Vor der Abreise · [Abreise] · Unterwegs · Nach der Reise · Ohne
  * Datum (Erledigt bleibt eine schlichte Liste). */
 @Component({
   selector: 'app-trip-planning',
-  imports: [TemplateMenu, AppIcon, NgTemplateOutlet],
+  imports: [TemplateMenu, AppIcon, NgTemplateOutlet, TripReminders],
   templateUrl: './trip-planning.html',
   styleUrls: ['../shared/trip-common.scss', './trip-planning.scss'],
 })

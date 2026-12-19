@@ -63,7 +63,7 @@ Bus, Fähre und Transfer haben 1 Stunde.
 | **Mietwagen** (`carpick`, `cardrop`) | Mietwagen mit Uhrzeit | 1 Stunde vor Abholung bzw. Rückgabe | Abhol- bzw. Rückgabeort | Zeitpunkt | wie Buchung | an / aus |
 | **Aktivität** (`event`) | Programmpunkt mit Uhrzeit (`untimed` = nein) | 1 Stunde vorher; „Reservierung nötig“: zusätzlich Vortag 18:00 | Zone des Programmpunkts | Beginn | alle der Reise | an / aus |
 | **Dokument** (`document`) | eigenes Dokument mit `valid_until`, verknüpft mit einer kommenden Reise | `remind_days_before` vor Ablauf, sonst 30 Tage vor Reisebeginn, wenn es vor Reiseende abläuft | Zone der Person (Server) 09:00 | Reiseende | nur Besitzer des Dokuments | an / aus |
-| **Eigene** (`custom`, R5) | `TripReminder` | zum eingetragenen Zeitpunkt | eingetragene Zone (Standard: Zone der Reise) | 24 Stunden danach | nur Besitzer | an / an |
+| **Eigene** (`custom`, R5 ✓ 19.12.2026) | `TripReminder` | zum eingetragenen Zeitpunkt | eingetragene Zone (Standard: Zone der Reise, ohne sie die des Geräts) | 24 Stunden danach | nur Besitzer | an / an |
 
 Vorlaufzeiten sind zuerst feste Standards (Entscheidung R-E1 in `TRAVEL_REMINDER_SYSTEM.md` § 7). Eigene
 Erinnerungen und Dokumente haben ihren Zeitpunkt schon in den Daten.
@@ -77,6 +77,8 @@ Push-Texte erscheinen auf dem Sperrbildschirm und in Benachrichtigungszentralen 
 | Art („Check-in ist offen“, „Abfahrt in 1 Stunde“), Strecke als Kürzel („DUS → VRN“), Ortszeit, Reisetitel | Buchungsnummer, Ticket- oder PNR-Hinweis, Sitzplatz, Gate, Adresse der Unterkunft, Hotelname, Dokumenttitel und -nummer, Namen anderer Mitreisender, Beträge, Notizen |
 
 - **Dokumente** im Push nur als „Ein Reisedokument läuft bald ab“, Details erst in der App nach Anmeldung.
+- **Eigene Erinnerungen** (R5) im Push nur als „Deine Reiseerinnerung“ mit Reisetitel und Ortszeit: Ihr Titel ist
+  freier Text und kann Privates enthalten. Die Glocke zeigt den Titel, die Notiz nur die Reise selbst.
 - **Glocke** zeigt mehr, weil sie nur angemeldet sichtbar ist: Titel der Quelle, Ortszeit, Ort. Notizen und
   Buchungsnummern zeigt sie trotzdem nicht; dafür öffnet sie die Quelle.
 - Die Glocke speichert keinen Text, nur Verweis und Fälligkeit. Löscht jemand die Quelle, verschwindet der Inhalt.

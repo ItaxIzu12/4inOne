@@ -65,7 +65,7 @@ def test_defaults_follow_the_rules_and_need_login():
     anna = _user('anna')
     assert APIClient().get(URL).status_code in (401, 403)
     body = _client(anna).get(URL).json()
-    assert [k['key'] for k in body['kinds']] == ['tripstart', 'checkin', 'departure', 'stayin', 'stayout', 'car', 'event', 'preptask', 'document']
+    assert [k['key'] for k in body['kinds']] == ['tripstart', 'checkin', 'departure', 'stayin', 'stayout', 'car', 'event', 'preptask', 'document', 'custom']
     assert body['settings']['checkin'] == {'inapp': True, 'push': True}
     assert body['settings']['stayin'] == {'inapp': True, 'push': False}
     assert body['settings']['document'] == {'inapp': True, 'push': False}

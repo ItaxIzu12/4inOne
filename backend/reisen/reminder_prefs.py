@@ -28,12 +28,15 @@ KINDS: dict[str, tuple[str, str, bool, bool]] = {
     'event': ('Programmpunkte', '1 Stunde vorher; bei „Reservierung nötig“ auch am Vorabend.', True, False),
     'preptask': ('Reisevorbereitung', 'Offene Aufgaben am Fälligkeitstag, an die zuständige Person.', True, False),
     'document': ('Reisedokumente', 'Wenn ein Dokument vor dem Ende der Reise abläuft. Im Push ohne Details.', True, False),
+    # Travel R5: was die Person sich selbst in Reise › Vorbereitung einträgt; im Push ohne ihren Text
+    'custom': ('Eigene Erinnerungen', 'Zu dem Zeitpunkt, den du in der Reise unter „Vorbereitung“ einträgst.', True, True),
 }
 
 TOPIC_KIND = {
     'TRIP_START': 'tripstart', 'CHECKIN': 'checkin', 'DEPARTURE': 'departure',
     'STAY_IN': 'stayin', 'STAY_OUT': 'stayout', 'CAR_PICKUP': 'car', 'CAR_DROPOFF': 'car',
     'EVENT': 'event', 'EVENT_RESERVATION': 'event', 'PREP_TASK': 'preptask', 'DOCUMENT': 'document',
+    'CUSTOM': 'custom',
 }
 
 # Push dieser Arten steht in den bestehenden Feldern (E8, auch über /push/preferences/ schaltbar)

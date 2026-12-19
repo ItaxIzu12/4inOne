@@ -76,6 +76,19 @@ export interface TripPrivateNote {
   text: string;
   updated_at: string | null;
 }
+/** Eigene Reiseerinnerung (Travel R5, reisen/own_reminder_views.py): nur für mich; Datum und Uhrzeit gelten in `timezone`
+ * (leer gesendet = Zone der Reise), `remind_at` ist derselbe Zeitpunkt in UTC. */
+export interface TripReminder {
+  id: number;
+  trip: number;
+  title: string;
+  date: string;
+  time: string;
+  timezone: string;
+  remind_at: string;
+  note: string;
+}
+export type TripReminderDraft = Pick<TripReminder, 'trip' | 'title' | 'date' | 'time' | 'note'> & { timezone?: string };
 /** Was beim Duplizieren übernommen wird; Buchungen, Ausgaben, Dokumente, Mitreisende und Titelbild nie. */
 export interface TripDuplicateOptions {
   start_date: string;
@@ -490,6 +503,18 @@ export class ReisenApi {
   }
   saveMyNote(tripId: number, text: string) {
     return this.http.put<TripPrivateNote>(`${this.base}/trips/${tripId}/my-note/`, { text });
+  }
+  /** Eigene Erinnerungen einer Reise (Travel R5) – nur die eigenen. */
+  tripReminders(tripId: number) {
+    return this.http.get<TripReminder[]>(`${this.base}/trip-reminders/`, { params: { trip: tripId } });
+  }
+  saveTripReminder(data: Partial<TripReminderDraft>, id?: number) {
+    return id
+      ? this.http.patch<TripReminder>(`${this.base}/trip-reminders/${id}/`, data)
+      : this.http.post<TripReminder>(`${this.base}/trip-reminders/`, data);
+  }
+  deleteTripReminder(id: number) {
+    return this.http.delete<void>(`${this.base}/trip-reminders/${id}/`);
   }
   tripCover(id: number) {
     return this.http.get(`${this.base}/trips/${id}/cover/`, { responseType: 'blob' });
