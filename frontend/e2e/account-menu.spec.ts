@@ -332,3 +332,22 @@ test('the preview (guest) account menu offers only "Anmelden", not "Konto erstel
   await expect(menu.getByRole('menuitem', { name: 'Anmelden' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Konto erstellen' })).toHaveCount(0);
 });
+
+test('Darstellung im Kontomenü: auch in der Demo, sofort wirksam, bleibt nach dem Neuladen (19.12.2026)', async ({ page }) => {
+  await page.goto('/demo/finanzen');
+  await page.getByRole('button', { name: 'Kontomenü' }).click();
+  const menu = page.getByRole('menu', { name: 'Konto' });
+  const theme = menu.getByRole('group', { name: 'Darstellung' });
+  await theme.getByRole('menuitemradio', { name: 'Dunkel' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(theme.getByRole('menuitemradio', { name: 'Dunkel' })).toHaveAttribute('aria-checked', 'true');
+  expect((await new AxeBuilder({ page }).include('.account-menu').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Finanzen' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.getByRole('button', { name: 'Kontomenü' }).click();
+  await menu.getByRole('menuitemradio', { name: 'Hell' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});

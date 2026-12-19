@@ -5,6 +5,13 @@ import { isPlatformBrowser } from '@angular/common';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 const KEY = '4io-darstellung';
+
+/** Die drei Wahlmöglichkeiten, gleich in Profilmenü und Einstellungen (Symbole aus dem App-Symbolsatz). */
+export const THEME_OPTIONS = [
+  { value: 'light', label: 'Hell', icon: 'sun' },
+  { value: 'dark', label: 'Dunkel', icon: 'moon' },
+  { value: 'system', label: 'System', icon: 'monitor' },
+] as const satisfies readonly { value: ThemeChoice; label: string; icon: string }[];
 const DEFAULT_THEME: ThemeChoice = 'dark';
 
 /**

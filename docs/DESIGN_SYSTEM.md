@@ -270,6 +270,11 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   Glocke und Profil bleiben stehen. Am Handy steht das offene Feld als eigene Zeile unter Logo, Glocke und Profil
   (`:host(.is-open)` bricht die Kopfzeile um); geschlossen entfällt diese Zeile. Ein „Suche schließen“-× statt des
   eingebauten Leeren-Knopfs; Esc schließt erst die Liste, dann das Feld. Keine neuen Token.
+- **Darstellung im Kontomenü (19.12.2026):** Hell · Dunkel · System direkt im Kontomenü unter dem Namen, für alle und
+  auch in der Demo (vorher nur unter Einstellungen, also nur mit Konto). Drei gleich breite Knöpfe (`role=menuitemradio`,
+  44 px) auf `--surface-sunken`, gewählt auf `--surface-card` mit Haarlinie; wirkt sofort und bleibt je Gerät gespeichert.
+  Der Fokus startet beim Öffnen weiter beim ersten Link, die Pfeiltasten erreichen auch die Darstellung. Eine Liste
+  (`THEME_OPTIONS`) für Kontomenü und Einstellungen. Keine neuen Token.
 - **Kein Untermenü beim aktuellen Bereich (19.12.2026):** Das Untermenü der Seitenleiste erscheint nur bei den
   anderen Bereichen; im aktuellen stehen dieselben Unterseiten als Reiter auf der Seite (Reisen bei breiter Leiste
   eingerückt darunter). Das Symbol des aktuellen Bereichs hat dann einen normalen Tooltip.

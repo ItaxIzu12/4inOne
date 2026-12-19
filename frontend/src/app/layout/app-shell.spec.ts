@@ -74,6 +74,35 @@ describe('AppShell', () => {
     expect(el.querySelector('.demo-banner')).toBeNull();
   });
 
+  describe('Darstellung im Kontomenü (19.12.2026)', () => {
+    afterEach(() => {
+      localStorage.removeItem('4io-darstellung');
+      document.documentElement.removeAttribute('data-theme');
+    });
+
+    it('offers light, dark and system to everyone, also in the demo, and applies the choice at once', async () => {
+      const fixture = await renderAt('/demo/finanzen', new FakeAuthService());
+      const el = fixture.nativeElement as HTMLElement;
+      el.querySelector<HTMLButtonElement>('.profile-button')!.click();
+      fixture.detectChanges();
+      const radios = Array.from(el.querySelectorAll<HTMLButtonElement>('.account-menu [role=menuitemradio]'));
+      expect(radios.map((r) => r.textContent?.trim())).toEqual(['Hell', 'Dunkel', 'System']);
+      expect(el.querySelector('#account-theme-label')?.textContent?.trim()).toBe('Darstellung');
+
+      radios[1].click();
+      fixture.detectChanges();
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(localStorage.getItem('4io-darstellung')).toBe('dark');
+      expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+
+      radios[2].click();
+      fixture.detectChanges();
+      expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+      // das Menü bleibt offen, damit man den Unterschied sofort sieht
+      expect(el.querySelector('.account-menu')).toBeTruthy();
+    });
+  });
+
   describe('Beta-Feedback im Kontomenü', () => {
     const openMenu = (fixture: Awaited<ReturnType<typeof renderAt>>) => {
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.profile-button')!.click();

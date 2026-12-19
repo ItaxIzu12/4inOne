@@ -10,6 +10,7 @@ import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActi
 import { BRAND, BRAND_SECTIONS, BrandContext, brandAreaForUrl } from '../core/brand/brand.config';
 import { filter } from 'rxjs';
 import { AuthService } from '../core/auth/auth.service';
+import { THEME_OPTIONS, ThemeService } from '../core/theme/theme.service';
 import { BackToTop } from './back-to-top/back-to-top';
 import { BetaFeedbackDialog } from '../shared/features/beta-feedback/beta-feedback-dialog';
 import { BetaFeedbackInfo, BetaFeedbackService } from '../shared/features/beta-feedback/beta-feedback.service';
@@ -97,6 +98,9 @@ export class AppShell {
   readonly searchEnabled = true;
 
   readonly auth = inject(AuthService);
+  /** Hell, Dunkel oder System – im Profilmenü für alle, auch in der Demo (die Einstellungsseite braucht ein Konto). */
+  protected readonly theme = inject(ThemeService);
+  protected readonly themeOptions = THEME_OPTIONS;
   private router = inject(Router);
   // Eigenes Signal statt nur auth.isAuthenticated(): wer über "Lumiknot entdecken" (Onboarding) oder einen
   // direkten Link auf eine öffentliche Vorschau-Route (siehe app.routes.ts) navigiert, sieht dort Demo-Daten,
@@ -292,8 +296,11 @@ export class AppShell {
     this.logoutError.set('');
     this.askBeta();
     this.menuOpen.set(true);
-    // erst nach dem Rendern ist der Menüpunkt da
-    afterNextRender(() => this.menuItems()[0]?.focus(), { injector: this.injector });
+    // erst nach dem Rendern ist der Menüpunkt da; der Fokus startet beim ersten Link, nicht in der Darstellungswahl
+    afterNextRender(() => {
+      const items = this.menuItems();
+      (items.find((i) => i.getAttribute('role') === 'menuitem') ?? items[0])?.focus();
+    }, { injector: this.injector });
   }
   closeMenu(returnFocus = false) {
     if (!this.menuOpen()) return;
@@ -301,7 +308,7 @@ export class AppShell {
     if (returnFocus) this.trigger()?.nativeElement.focus();
   }
   private menuItems(): HTMLElement[] {
-    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('.account-menu [role=menuitem]:not([disabled])'));
+    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('.account-menu :is([role=menuitem], [role=menuitemradio]):not([disabled])'));
   }
   /** Pfeiltasten wandern durch die Punkte, Escape schließt und gibt den Fokus zurück, Tab verlässt das Menü. */
   onMenuKey(event: KeyboardEvent) {

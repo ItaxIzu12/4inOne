@@ -111,6 +111,17 @@
                   <small>{{ auth.isAuthenticated() ? auth.currentUser()?.email : 'Beispieldaten, kein Konto' }}</small>
                 </span>
               </div>
+              <!-- Darstellung (19.12.2026): direkt im Menü, auch in der Demo; gilt für dieses Gerät (ThemeService) -->
+              <div class="account-group account-theme" role="group" aria-labelledby="account-theme-label">
+                <span class="account-theme__label" id="account-theme-label">Darstellung</span>
+                <div class="account-theme__options">
+                  @for (o of themeOptions; track o.value) {
+                    <button type="button" role="menuitemradio" [attr.aria-checked]="theme.choice() === o.value" (click)="theme.set(o.value)">
+                      <app-icon [name]="o.icon" />{{ o.label }}
+                    </button>
+                  }
+                </div>
+              </div>
               @if (auth.isAuthenticated()) {
                 <div class="account-group" role="none">
                   <a role="menuitem" routerLink="/familie" (click)="closeMenu()"><app-icon name="people" />Personen &amp; Gruppen</a>
