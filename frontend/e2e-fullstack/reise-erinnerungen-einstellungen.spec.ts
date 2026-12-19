@@ -21,7 +21,7 @@ test('Reise-Erinnerungen: Standards, Haken speichern, nach Neuladen erhalten, ba
   await page.goto('/einstellungen/profil');
   const section = page.getByRole('region', { name: 'Reise-Erinnerungen' });
   const table = section.getByRole('table', { name: 'Reise-Erinnerungen' });
-  await expect(table.getByRole('row')).toHaveCount(10); // Kopf + neun Arten
+  await expect(table.getByRole('row')).toHaveCount(11); // Kopf + zehn Arten (seit R5 mit „Eigene Erinnerungen“)
   await expect(section.getByRole('checkbox', { name: 'Online-Check-in ist offen als Push' })).toBeChecked();
   await expect(section.getByRole('checkbox', { name: 'Check-in in der Unterkunft als Push' })).not.toBeChecked();
   await expect(section.getByRole('checkbox', { name: 'Reisedokumente in der Glocke' })).toBeChecked();
