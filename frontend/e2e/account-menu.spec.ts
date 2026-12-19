@@ -12,6 +12,10 @@ async function signedIn(page: import('@playwright/test').Page) {
     r.fulfill({ json: { date: '2026-10-10', timezone: 'Europe/Berlin', organisation: { items: [], event_count: 0, open_task_count: 0, overdue_count: 0 }, haushalt: null, reisen: { current: null, upcoming: null, events: [] }, finanzen: null, suggestions: [] } }),
   );
   await page.route('**/api/v1/reisen/trips/**', (r) => r.fulfill({ json: [] }));
+  // Profil lädt seit Travel R4 die Reise-Erinnerungen (eigene Karte); ohne Antwort stünde dort ein zweiter Alarm
+  await page.route('**/api/v1/reisen/reminder-settings/', (r) =>
+    r.fulfill({ json: { kinds: [{ key: 'checkin', label: 'Online-Check-in ist offen', hint: 'Sobald der Check-in öffnet.' }], settings: { checkin: { inapp: true, push: true } } } }),
+  );
   await page.route('**/api/v1/finanzen/private/**', (r) =>
     r.fulfill({ json: r.request().url().includes('/summary/') ? { month: '2026-09', currency: 'EUR', budget: null, total: null, saved: '0.00', saved_planned: '0.00', available: null, plan_alert: null, income: '0.00', expenses: '0.00', savings_target: '0.00', savings_current: '0.00', has_data: false, categories: [], recent: [] } : [] }),
   );
