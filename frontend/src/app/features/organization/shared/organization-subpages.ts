@@ -8,9 +8,9 @@ export type OrgTab = 'today' | 'calendar' | 'tasks' | 'notes' | 'projects';
  * Untermenü der Seitenleiste (app-shell, 18.12.2026).
  */
 export const ORGANIZATION_SUBPAGES: readonly { key: OrgTab; label: string; icon: IconName }[] = [
-  { key: 'today', label: 'Übersicht', icon: 'clock' },
+  { key: 'today', label: 'Übersicht', icon: 'home' },
   { key: 'calendar', label: 'Kalender', icon: 'calendar' },
-  { key: 'tasks', label: 'Aufgaben', icon: 'check-circle' },
+  { key: 'tasks', label: 'Aufgaben', icon: 'list-checks' },
   { key: 'notes', label: 'Notizen', icon: 'file-text' },
   { key: 'projects', label: 'Projekte & Ziele', icon: 'flag' },
 ];

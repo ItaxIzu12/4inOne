@@ -41,9 +41,10 @@ Dunkelwerte und alle weiteren Rollen (Deaktiviert, Fokus, Zustände, Ebenen, Bew
 
 ### Typografie
 
-Seit 28.11.2026 (Lumiknot): **Inter** für die Oberfläche (`--font-body`) und **Manrope** für Marke und Überschriften
-(`--font-brand` = `--font-display`), beide variabel, selbst gehostet unter `public/fonts/{inter,manrope}` (OFL, je zwei
-Teildateien nach Zeichenbereich, vorgeladen), keine Kursive. Davor Schibsted Grotesk. Vier Gewichte:
+Seit 19.12.2026: **Figtree** für Überschriften und Oberfläche (`--font-display` = `--font-body`), **Manrope** nur noch
+für die Wortmarke im Logo (`--font-brand`). Beide variabel, selbst gehostet unter `public/fonts/{figtree,manrope}` (OFL,
+je zwei Teildateien nach Zeichenbereich, vorgeladen), keine Kursive. Vom 28.11. bis 18.12.2026 Inter (Oberfläche) und
+Manrope (Überschriften), davor Schibsted Grotesk. Vier Gewichte:
 400 `--fw-regular`, 500 `--fw-medium`, 600 `--fw-semibold`, 700 `--fw-bold`.
 
 | Rolle | Token | Größe |

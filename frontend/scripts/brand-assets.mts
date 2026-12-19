@@ -114,15 +114,15 @@ function ogHtml(): string {
   const pills = BRAND_SECTIONS
     .map((area) => `<span style="background:var(--${area.id})">${area.label}</span>`)
     .join('');
-  const inter = readFileSync(join(PUBLIC, 'fonts/inter/Inter-Variable.woff2')).toString('base64');
-  return `<style>${fontFace}@font-face{font-family:Inter;src:url(data:font/woff2;base64,${inter}) format('woff2');font-weight:100 900}
+  const figtree = readFileSync(join(PUBLIC, 'fonts/figtree/Figtree-Variable.woff2')).toString('base64');
+  return `<style>${fontFace}@font-face{font-family:Figtree;src:url(data:font/woff2;base64,${figtree}) format('woff2');font-weight:300 900}
   body{margin:0;width:1200px;height:630px;background:${ivory};color:${midnight};font-family:Manrope;position:relative;
   --finance:#0e7957;--household:#a85212;--organization:#5843c6;--travel:#197390}
   .lock{position:absolute;left:96px;top:78px;display:flex;align-items:center;gap:22px;font-size:46px;font-weight:700;letter-spacing:-1.4px}
-  h1{position:absolute;left:92px;top:200px;margin:0;font-size:104px;line-height:1.02;font-weight:700;letter-spacing:-3.6px}
+  h1{position:absolute;left:92px;top:200px;margin:0;font-family:Figtree;font-size:104px;line-height:1.02;font-weight:700;letter-spacing:-3.6px}
   .claim{position:absolute;right:96px;top:96px;font:500 24px Manrope;letter-spacing:5px;color:#29323b}
   .pills{position:absolute;left:96px;top:500px;display:flex;gap:12px}
-  .pills span{height:50px;padding:0 24px;border-radius:25px;display:flex;align-items:center;font:600 22px Inter;color:${white}}</style>
+  .pills span{height:50px;padding:0 24px;border-radius:25px;display:flex;align-items:center;font:600 22px Figtree;color:${white}}</style>
   <body><div class="lock">${symbolSvg({ title: false }).replace('<svg ', '<svg width="68" height="68" ')}${BRAND.name}</div>
   <div class="claim">${BRAND.claim}</div><h1>Dein Alltag.<br>Alles verbunden.</h1><div class="pills">${pills}</div></body>`;
 }

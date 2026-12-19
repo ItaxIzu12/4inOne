@@ -8,7 +8,7 @@ import type { FinanceTab } from '../finance-context';
 export const FINANCE_SUBPAGES: readonly { key: FinanceTab; label: string; short?: string; icon: IconName }[] = [
   { key: 'overview', label: 'Übersicht', icon: 'home' },
   { key: 'transactions', label: 'Transaktionen', icon: 'list' },
-  { key: 'contracts', label: 'Verträge & Abos', short: 'Verträge', icon: 'file-text' },
+  { key: 'contracts', label: 'Verträge & Abos', short: 'Verträge', icon: 'repeat' },
   { key: 'budgets', label: 'Budgets', icon: 'bars' },
   { key: 'goals', label: 'Sparziele', icon: 'piggy' },
 ];

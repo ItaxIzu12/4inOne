@@ -149,8 +149,9 @@ Automatisch geprüft durch die axe-Tests in Playwright (`accessibility.spec.ts`,
 
 | Token | Wert | Verwendung |
 |---|---|---|
-| `--font-brand` = `--font-display` | Manrope | Name, Überschriften (650–700) |
-| `--font-body` | Inter | Oberfläche, Formulare, Fließtext (400–600) |
+| `--font-brand` | Manrope | nur die Wortmarke „Lumiknot“ im Logo (700) |
+| `--font-display` | Figtree (`--lk-font-figtree`) | Überschriften (600–700) |
+| `--font-body` | Figtree (`--lk-font-figtree`) | Oberfläche, Formulare, Fließtext (400–600) |
 | `--lk-font-size-12…60` | 12 · 13 · 14 · 16 · 18 · 20 · 24 · 30 · 34 · 44 · 60 | Skala (Primitive) |
 | `--fs-caption` · `--fs-meta` · `--fs-secondary`/`--fs-label`/`--fs-button` · `--fs-body` | 12 · 13 · 14 · 16 | Rollen |
 | `--fs-card-heading` · `--fs-subsection` · `--fs-section` · `--fs-metric` · `--fs-page` | 16 · 18 · 20 · 24 · 30 (Handy 24) | Rollen |
@@ -161,11 +162,11 @@ Automatisch geprüft durch die axe-Tests in Playwright (`accessibility.spec.ts`,
 
 **Regeln:** Hierarchie über Größe, Gewicht und Abstand, nie nur über Farbe. Keine Kursive (auch nicht vom Browser
 erzeugt). **Tabellarische Ziffern** für Beträge, Kennzahlen, Zeiten in Spalten: Klasse `.num` oder
-`font-variant-numeric: var(--font-numeric-tabular)`. Inter und Manrope setzen dabei nur die Ziffern auf gleiche
-Breite; Komma, Punkt und Doppelpunkt bleiben schmal (gemessen 28.11.2026). Die frühere globale Sperre für die alte
+`font-variant-numeric: var(--font-numeric-tabular)`. Figtree setzt dabei die Ziffern auf gleiche Breite (gemessen
+19.12.2026: „1111“ = „0000“); Komma, Punkt und Doppelpunkt bleiben schmal. Die frühere globale Sperre für die alte
 Hausschrift ist entfallen, die vorhandenen `tabular-nums`-Stellen wirken wieder.
 
-**Lizenzen:** Manrope und Inter stehen unter der SIL Open Font License 1.1 (`public/fonts/*/OFL.txt`): Nutzung,
+**Lizenzen:** Figtree und Manrope stehen unter der SIL Open Font License 1.1 (`public/fonts/*/OFL.txt`): Nutzung,
 Einbettung und Self-Hosting erlaubt, auch kommerziell; nicht als eigene Schrift verkaufen. Selbst gehostet, keine
 Anfrage an Google (keine IP-Übertragung an Dritte).
 

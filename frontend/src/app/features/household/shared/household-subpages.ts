@@ -7,7 +7,7 @@ import type { HaushaltTabKey } from '../today/today-tab';
  */
 export const HOUSEHOLD_SUBPAGES: AreaTab<HaushaltTabKey>[] = [
   { key: 'uebersicht', label: 'Übersicht', icon: 'home' },
-  { key: 'aufgaben', label: 'Aufgaben & Routinen', short: 'Aufgaben', icon: 'clipboard' },
+  { key: 'aufgaben', label: 'Aufgaben & Routinen', short: 'Aufgaben', icon: 'list-checks' },
   { key: 'einkaufen', label: 'Einkaufslisten', short: 'Einkauf', icon: 'cart' },
   { key: 'vorraete', label: 'Vorräte', icon: 'fridge' },
   { key: 'inventar', label: 'Inventar', icon: 'package' },

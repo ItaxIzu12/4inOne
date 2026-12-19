@@ -141,7 +141,7 @@ export const BRAND: BrandConfig = {
     },
   },
   neutrals: { midnight: '#101820', graphite: '#29323B', ivory: '#F7F6F2', white: '#FFFFFF' },
-  fonts: { brand: 'Manrope', ui: 'Inter' },
+  fonts: { brand: 'Manrope', ui: 'Figtree' },
   logo: {
     symbol: 'brand/lumiknot-symbol.svg',
     symbolMonoDark: 'brand/lumiknot-symbol-mono-dark.svg',
