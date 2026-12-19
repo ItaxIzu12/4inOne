@@ -27,7 +27,7 @@ for (const width of [390, 1440]) {
       await page.goto('/demo/reisen?trip=2');
       const card = page.getByRole('region', { name: 'Bordkarten' });
       await card.getByRole('button', { name: /DUS → VRN/ }).click();
-      const view = page.getByRole('dialog', { name: /DUS.*VRN/ });
+      const view = page.getByRole('dialog', { name: 'Bordkarte Düsseldorf nach Verona' });
       await expect(view).toBeVisible();
       await expect(view.getByText('Sophie Muster')).toBeVisible();
       await expect(view.getByText('K7••••')).toBeVisible();

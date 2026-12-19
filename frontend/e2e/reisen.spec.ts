@@ -766,7 +766,7 @@ test('Flüge & Bordkarten: Untermenü, Flugkarte mit Bordkarte, Check-in-Hinweis
   await expect(card).toContainText('laut Airline');
   await expect(card).not.toContainText('24–48');
   await card.getByRole('button', { name: 'Bordkarte' }).click();
-  await expect(page.getByRole('dialog', { name: /DUS.*VRN/ })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Bordkarte Düsseldorf nach Verona' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.locator('.fl-archive summary').click();

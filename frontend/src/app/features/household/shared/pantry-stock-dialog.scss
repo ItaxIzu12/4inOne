@@ -70,7 +70,7 @@
   font-weight: var(--fw-semibold);
 }
 .choice:focus-within {
-  outline: 3px solid var(--focus-ring, var(--accent));
+  outline: 3px solid var(--focus-color, var(--accent)); // --focus-ring ist ein ganzer Rahmen (A11y-Audit 19.12.2026)
   outline-offset: 2px;
 }
 .advice {
@@ -123,7 +123,7 @@
   font-weight: var(--fw-semibold);
 }
 .expiry-kind:focus-visible {
-  outline: 3px solid var(--focus-ring, var(--accent));
+  outline: 3px solid var(--focus-color, var(--accent)); // --focus-ring ist ein ganzer Rahmen (A11y-Audit 19.12.2026)
   outline-offset: 2px;
 }
 @media (max-width: 480px) {

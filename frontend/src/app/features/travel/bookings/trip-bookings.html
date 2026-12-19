@@ -25,6 +25,10 @@
   @if (revealError()) {
     <p class="field-error" role="alert">{{ revealError() }}</p>
   }
+  @if (copyError()) {
+    <p class="field-error" role="alert">{{ copyError() }}</p>
+  }
+  <p class="sr-only" role="status">{{ copyStatus() }}</p>
 
   @for (group of groups(); track group.kind) {
     <h3 class="bk-group"><app-icon [name]="group.icon" aria-hidden="true" />{{ group.items.length === 1 ? group.label : group.plural }}</h3>
@@ -67,6 +71,15 @@
                 @if (b.contact_email) {
                   <a [href]="'mailto:' + b.contact_email">{{ b.contact_email }}</a>
                 }
+              </p>
+            }
+            @if (b.address.trim()) {
+              <p class="bk__address">
+                <span class="bk__address-text">{{ b.address }}</span>
+                <!-- Name beginnt mit dem sichtbaren Text (WCAG 2.5.3), das Ziel steht versteckt dahinter -->
+                <button type="button" class="link" (click)="copyAddress(b)">
+                  <app-icon [name]="copied() === b.id ? 'check' : 'clipboard'" aria-hidden="true" />{{ copied() === b.id ? 'Kopiert' : 'Adresse kopieren' }}<span class="sr-only"> ({{ title(b) }})</span>
+                </button>
               </p>
             }
             @if (details(b); as d) {

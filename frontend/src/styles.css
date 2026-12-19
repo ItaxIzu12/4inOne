@@ -361,6 +361,12 @@ html {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  /* Die Dauer oben macht aus jedem Element „transition: all 0.01ms“ – auch visibility. Aufklappfelder (Menü, Auswahl,
+     Kalender) samt Inhalt wären im Moment des Öffnens noch unsichtbar und verwürfen den Fokus (Travel-A11y-Audit 19.12.2026). */
+  [popover],
+  [popover] * {
+    transition: none !important;
+  }
 }
 
 body {

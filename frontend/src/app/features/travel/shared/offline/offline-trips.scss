@@ -155,7 +155,7 @@
 .ot__copy:focus-visible,
 .ot__doc:focus-visible,
 .ot__plan summary:focus-visible {
-  outline: 3px solid var(--focus-ring, var(--brand-primary, #101820));
+  outline: var(--focus-ring); // Token ist schon „3px solid Farbe“ (A11y-Audit 18.12.2026)
   outline-offset: 2px;
 }
 .ot-msg {

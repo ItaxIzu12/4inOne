@@ -103,6 +103,22 @@
 .bk__when {
   color: var(--text-primary);
 }
+// Adresse mit „Adresse kopieren“ (Usability-Audit U1, 19.12.2026): Text darf umbrechen, Knopf bleibt 44 px hoch.
+.bk__address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+}
+.bk__address-text {
+  overflow-wrap: anywhere;
+}
+.bk__address .link {
+  min-height: 44px;
+}
 .bk__code {
   margin: 0 6px;
   color: var(--text-primary);

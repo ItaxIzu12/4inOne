@@ -30,7 +30,7 @@
     border-color: color-mix(in srgb, var(--travel-accent) 30%, var(--border-subtle));
   }
   &:focus-visible {
-    outline: 3px solid var(--focus-ring, var(--brand-primary));
+    outline: var(--focus-ring); // Token ist schon „3px solid Farbe“ (A11y-Audit 18.12.2026)
     outline-offset: 2px;
   }
 }
@@ -97,7 +97,7 @@
     cursor: pointer;
   }
   &:focus-within {
-    outline: 3px solid var(--focus-ring, var(--brand-primary));
+    outline: var(--focus-ring); // Token ist schon „3px solid Farbe“ (A11y-Audit 18.12.2026)
     outline-offset: 2px;
   }
   &.is-busy {

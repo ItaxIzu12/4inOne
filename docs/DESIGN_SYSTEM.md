@@ -160,8 +160,16 @@ Abstand — nie nur über Farbe.
   `external_available: false`. Profil: Haken „Orte weltweit vorschlagen“ (`.check-row`).
 - Fokus: global `:focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 2px }` — verändert nie die
   Form des Elements; Komponenten passen ihn an, entfernen ihn nie ersatzlos.
+  `--focus-ring` ist schon die ganze Angabe („3px solid Farbe“): `outline: var(--focus-ring)`, nie
+  `outline: 3px solid var(--focus-ring)` – das ist ungültig, der Rahmen fehlt dann ganz (Travel-A11y-Audit 19.12.2026,
+  in Bordkarten, Offline, Haushalt-Vorrat und Kalender-Zeitraster behoben). Eigene Breite: `--focus-color`.
+  Fokus am Handy (≤ 760 px) bleibt frei von Kopfleiste und unterer Navigation: `scroll-padding-top: 168px`, unten 88 px
+  bzw. 148 px mit Hauptknopf (`styles.css`). Dialoge geben den Fokus auch an den Hauptknopf zurück, der während des
+  Dialogs ausgeblendet ist (`Modal.restoreFocus`).
 - Hover: leichte Flächen-/Linienänderung; Press: 1 px bzw. `--surface-pressed`; Bewegung 120–200 ms
   (`--motion-fast`/`--motion-base`), nichts Federndes; `prefers-reduced-motion` schaltet Übergänge ab.
+  Aufklappfelder (`[popover]` samt Inhalt) haben dann gar keine Transition: Die globale 0,01-ms-Regel ließ sie sonst
+  einen Frame unsichtbar, der Fokus fiel aus Menü, Auswahl und Kalender (19.12.2026).
 - Menüs/Popover: ruhiges Einblenden `--motion-fast` (Deckkraft + 4 px), keine Feder-/Skalier-Effekte; Microinteractions
   nur mit CSS und Tokens, keine zusätzliche Animations- oder UI-Bibliothek.
 - Laden: Skelette in Form des Inhalts, kein Seiten-Spinner; Fehler bereichsbezogen mit „Erneut versuchen“;
@@ -995,6 +1003,10 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   `train`, `luggage`, sonst `bell`), Text „**Titel** Text“, Meta mit `<time datetime>` und Fälligkeit in Ortszeit,
   „verspätet zugestellt“ als Text (keine Marke), Link `.bell-next` „Zur Reise“ (44 px). Kein neues CSS, keine neuen
   Tokens; Fußzeile „Alle Einladungen …“ nur bei Einladungen/Annahmen. Demo: leer wie bisher (kein Konto).
+- **Reise › Buchungen: Adresse kopieren (19.12.2026, Usability-Audit U1):** `bookings/trip-bookings` – Adresse als eigene
+  Zeile `.bk__address` (Text + Textknopf `.link`, 44 px). Name = sichtbarer Text + versteckt „(Titel der Buchung)“
+  (WCAG 2.5.3); Ansage „Adresse von … kopiert.“ über eine `role=status`-Zeile, Fehler als `.field-error` mit
+  `role=alert`. Gleiches Muster wie „Kopieren“ auf der Offline-Seite.
 - **Profil: Reise-Erinnerungen (Travel R4, 18.12.2026):** `features/profile/travel-reminder-settings` – Karte
   `.data-export.reminders` nach „Push-Mitteilungen“, echte `<table>` (Kopf „Erinnerung / Glocke / Push“, Zeilenkopf
   `th scope=row` mit Name und `small`-Hinweis), Haken = projektweite runde Checkbox in `.reminders__hit` (44 × 44 px),

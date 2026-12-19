@@ -276,9 +276,9 @@
   padding: 2px 0;
   background: var(--travel-fill);
   color: var(--travel-on);
-  font-size: 11px;
+  font-size: 12px; // A11y-Audit 18.12.2026: nicht unter 12 px (vorher 11/10 px)
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 .leaf b {
   padding: 3px 0 4px;
@@ -291,9 +291,6 @@
 .leaf--small {
   flex-basis: 40px;
   width: 40px;
-}
-.leaf--small small {
-  font-size: 10px;
 }
 .leaf--small b {
   font-size: 16px;

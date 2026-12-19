@@ -229,7 +229,7 @@
 .tg__ev:focus-visible,
 .tg__day:focus-visible,
 .tg__chip:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--accent));
+  outline: 2px solid var(--focus-color, var(--accent)); // --focus-ring ist ein ganzer Rahmen (A11y-Audit 19.12.2026)
   outline-offset: 1px;
 }
 
