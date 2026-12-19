@@ -34,7 +34,7 @@
     max-width: var(--content-max-width);
   }
   @media (min-width: 761px) {
-    .domain-page { padding-top: 16px; }
+    .domain-page { padding-top: var(--space-4); }
   }
   @media (max-width: 760px) {
     .domain-sticky {

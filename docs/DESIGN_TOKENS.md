@@ -188,8 +188,9 @@ Kanten werden auf diese Tokens gesetzt; Werte außerhalb des Rasters auf die nä
 18 → 16, 20/22 → 24, 28 → 32, 36 → 40, 44 → 48). Radien 1–5 → `--radius-xs`, 6–10 → `--radius-sm`, 11–14 →
 `--radius-md`, 16–22 → `--radius-lg`, 999 → `--radius-pill`; Kanten `1px`/`2px` → `--border-width`/`--border-width-strong`.
 Roh bleiben nur 1-/2-px-Feinwerte, Platzhalter für feste Leisten (z. B. 72/88 px) und bewusste Formen (Blüte im
-Bereichsdeck). Etappe 1 (Tokens) und 2 (Shell, `shared`) erledigt; offen: Finanzen, Haushalt, Organisation, Reisen,
-öffentliche Seiten.
+Bereichsdeck), genau abgezählte Werte (Profilknopf am Handy: 3 px um den 36-px-Avatar = 44 px) und negative
+Ausgleichsabstände. Gilt auch für Einzeiler und Komponenten-Stile in `.ts`. Etappe 1 (Tokens), 2 (Shell, `shared`) und
+3 (Finanzen) erledigt; offen: Haushalt, Organisation, öffentliche Seiten, Reisen.
 
 ## 5. Schatten, Ebenen, z-Index
 

@@ -6,21 +6,21 @@
   color: var(--text-primary);
 }
 .all-rows .rows + .day-head {
-  margin-top: 22px;
+  margin-top: var(--space-5);
 }
 .fin-hero--budget .fin-hero__top {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   align-items: start;
-  gap: 32px 48px;
+  gap: var(--space-6) var(--space-8);
 }
 .fin-hero--budget .kpi.fin-hero__plan {
   display: grid;
   align-content: start;
-  gap: 4px;
-  padding: 0 48px 0 0;
+  gap: var(--space-1);
+  padding: 0 var(--space-8) 0 0;
   border: 0;
-  border-right: 1px solid var(--border-subtle);
+  border-right: var(--border-width) solid var(--border-subtle);
   border-radius: 0;
   background: none;
 }
@@ -29,10 +29,10 @@
 }
 .fin-hero--budget .budget-bar {
   height: 8px;
-  margin: 14px 0 4px;
+  margin: var(--space-3) 0 var(--space-1);
 }
 .fin-hero--budget .breakdown {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 // ---------- Sparziele als Karten (der Abschnitt selbst ist keine Karte — keine Karten in Karten) ----------
 .card.goals-board {
@@ -42,12 +42,12 @@
   box-shadow: none;
 }
 .goals-board .card-head {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .goal-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr)); // zwei Spalten: vier Ziele ergeben ein ruhiges 2 × 2
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -64,11 +64,11 @@
     'amounts amounts amounts'
     'foot foot foot';
   align-items: center;
-  gap: 10px 12px;
+  gap: var(--space-2) var(--space-3);
   width: 100%;
   min-height: 0;
-  padding: 18px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   text-align: left;
@@ -119,9 +119,9 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 8px 16px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .goal-cards .goal__date app-icon {
   width: 14px;
@@ -143,9 +143,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .fin-hero--budget .kpi.fin-hero__plan {
-    padding: 0 0 20px;
+    padding: 0 0 var(--space-5);
     border-right: 0;
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: var(--border-width) solid var(--border-subtle);
   }
 }
 .review__facts app-icon {
@@ -159,17 +159,17 @@
 }
 // ---------- „Wie entsteht diese Zahl?“ (Übersicht) und Erklärsatz über Listen ----------
 .calc {
-  margin-top: 10px;
+  margin-top: var(--space-2);
 }
 .calc .breakdown {
   max-width: 420px;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 // Budget-Dialog: was beim Löschen erhalten bleibt — leiser Hinweis, kleiner als die Feldbeschriftungen
 .impact-note {
   display: flex;
-  gap: 8px;
-  margin: 4px 0 0;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
   line-height: 1.45;

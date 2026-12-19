@@ -7,12 +7,12 @@
 //   es, Mausbewegung hinein hält es offen (WCAG 1.4.13). Der Klick auf das Symbol führt weiter zum Bereich.
 
 @mixin rail {
-  .sidebar { align-items: center; padding: 22px 8px; }
+  .sidebar { align-items: center; padding: var(--space-5) var(--space-2); }
   .sidebar-brand { display: grid; place-items: center; width: 52px; height: 52px; }
   .brand-full { display: none; }
   .brand-symbol { display: block; font-size: 26px; }
   .claim { display: none; }
-  .sidebar nav { justify-items: center; margin-top: 28px; }
+  .sidebar nav { justify-items: center; margin-top: var(--space-6); }
   .sidebar nav > a,
   .sidebar nav > .nav-item > a { justify-content: center; width: 52px; min-height: 52px; padding: 0; gap: 0; }
   .sidebar nav > a .nav-label,

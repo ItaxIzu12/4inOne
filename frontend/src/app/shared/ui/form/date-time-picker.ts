@@ -30,7 +30,7 @@ const DEFAULT_TIME = '09:00';
     .dtp {
       display: grid;
       grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-      gap: 8px;
+      gap: var(--space-2);
     }
   `,
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => AppDateTimePicker), multi: true }],

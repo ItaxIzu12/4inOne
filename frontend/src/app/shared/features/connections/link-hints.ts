@@ -108,7 +108,7 @@ export function connectionHints(
     :host {
       display: inline-flex;
       flex-wrap: wrap;
-      gap: 4px 6px;
+      gap: var(--space-1) var(--space-2);
       min-width: 0;
       max-width: 100%;
       vertical-align: middle;
@@ -116,11 +116,11 @@ export function connectionHints(
     .hint {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: var(--space-1);
       max-width: 100%;
       min-height: 24px;
-      padding: 3px 9px;
-      border-radius: 12px;
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-md);
       background: var(--hint-soft);
       color: var(--hint-text);
       font-size: var(--fs-meta, 13px);

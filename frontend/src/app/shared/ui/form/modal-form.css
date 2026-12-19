@@ -196,4 +196,4 @@ h2 {
   }
 }
 
-.modal-form__warnings { flex-shrink: 0; max-height: 30dvh; overflow: auto; padding: 0 24px; }
+.modal-form__warnings { flex-shrink: 0; max-height: 30dvh; overflow: auto; padding: 0 var(--space-5); }

@@ -39,10 +39,10 @@ export interface AreaTab<K extends string = string> {
     :host { display: block; min-width: 0; }
     /* Trennlinie als innerer Schatten: ein Rahmen plus margin-bottom: -1px am Reiter wurde von overflow-x unten um 1 px
        abgeschnitten (Unterstreichung 1,5 statt 2,5 px, Planner Phase 10). */
-    .area-tabs__list { position: relative; display: flex; gap: 6px; box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--border-subtle); overflow-x: auto; scrollbar-width: none; }
+    .area-tabs__list { position: relative; display: flex; gap: var(--space-2); box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--border-subtle); overflow-x: auto; scrollbar-width: none; }
     button {
       display: inline-flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; min-height: 46px;
-      padding: 0 14px; border: 0; border-bottom: 2.5px solid transparent; background: none; color: var(--text-secondary);
+      padding: 0 var(--space-3); border: 0; border-bottom: 2.5px solid transparent; background: none; color: var(--text-secondary);
       font: inherit; font-size: var(--fs-body); font-weight: var(--fw-regular); white-space: nowrap; cursor: pointer;
       transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
     }
@@ -57,7 +57,7 @@ export interface AreaTab<K extends string = string> {
     @media (max-width: 760px) {
       .area-tabs__list { gap: 0; }
       /* Füllen die Breite, wo sie passen (fünf Finanz-Reiter bei 390 px ohne Wischen); sonst wischbar */
-      button { flex: 1 0 auto; justify-content: center; min-height: var(--control-height); padding: 0 8px; font-size: var(--fs-meta); }
+      button { flex: 1 0 auto; justify-content: center; min-height: var(--control-height); padding: 0 var(--space-2); font-size: var(--fs-meta); }
       .area-tabs__full { display: none; }
       .area-tabs__short { display: inline; }
     }

@@ -97,14 +97,14 @@ export class FinanceMonthFigures {
     :host { display: block; }
     .tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); height: 150px; align-items: end; }
     .tr__col { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: var(--space-1); }
-    .tr__bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 100%; border-bottom: var(--border-width) solid var(--border-subtle); }
-    .tr__bar { width: min(14px, 40%); min-height: 2px; border-radius: 4px 4px 0 0; transition: height var(--motion-base) var(--ease-standard); }
+    .tr__bars { display: flex; align-items: flex-end; justify-content: center; gap: var(--space-1); height: 100%; border-bottom: var(--border-width) solid var(--border-subtle); }
+    .tr__bar { width: min(14px, 40%); min-height: 2px; border-radius: var(--radius-xs) var(--radius-xs) 0 0; transition: height var(--motion-base) var(--ease-standard); }
     .tr__bar--in { background: var(--area-fill, var(--brand-primary)); }
     .tr__bar--out { background: var(--text-secondary); }
     .tr__label { text-align: center; font-size: var(--fs-meta); color: var(--text-secondary); }
     .is-current .tr__label { color: var(--text-primary); font-weight: var(--fw-semibold); }
     .tr__legend { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 0; font-size: var(--fs-meta); color: var(--text-secondary); }
-    .tr__key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+    .tr__key { display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-xs); }
     .tr__key--in { background: var(--area-fill, var(--brand-primary)); }
     .tr__key--out { background: var(--text-secondary); margin-left: var(--space-2); }
     .tr__summary { margin: var(--space-2) 0 0; font-size: var(--fs-secondary); color: var(--text-secondary); }

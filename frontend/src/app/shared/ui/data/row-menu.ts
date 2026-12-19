@@ -74,7 +74,7 @@ export interface RowMenuItem {
       width: 44px;
       height: 44px;
       border: 0;
-      border-radius: 10px;
+      border-radius: var(--radius-sm);
       background: none;
       color: var(--text-muted);
       cursor: pointer;
@@ -91,12 +91,12 @@ export interface RowMenuItem {
     /* Mit sichtbarer Beschriftung (z. B. in einer Aktionsleiste): Knopf statt Punkte */
     .trigger--text {
       display: inline-flex;
-      gap: 6px;
+      gap: var(--space-2);
       width: auto;
       min-height: 40px;
       height: auto;
-      padding: 0 12px;
-      border: 1px solid var(--border-subtle);
+      padding: 0 var(--space-3);
+      border: var(--border-width) solid var(--border-subtle);
       border-radius: var(--radius-md);
       background: var(--surface-card);
       color: var(--text-primary);
@@ -113,9 +113,9 @@ export interface RowMenuItem {
       inset: auto;
       margin: 0;
       min-width: 200px;
-      padding: 6px;
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      padding: var(--space-2);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-md);
       background: var(--surface);
       box-shadow: 0 12px 32px #1a1d2b24;
       color: var(--text);
@@ -126,12 +126,12 @@ export interface RowMenuItem {
     .item {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: var(--space-2);
       width: 100%;
       min-height: 40px;
-      padding: 8px 12px;
+      padding: var(--space-2) var(--space-3);
       border: 0;
-      border-radius: 10px;
+      border-radius: var(--radius-sm);
       background: none;
       color: inherit;
       font: inherit;
