@@ -13,12 +13,12 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   width: min(520px, calc(100vw - 32px));
   min-height: 64px;
-  padding: 12px 8px 12px 16px;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
   overflow: hidden;
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-elevated, #fff);
   color: var(--text-primary);
@@ -75,7 +75,7 @@
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md, var(--radius-md));
   background: none;
   color: var(--text-secondary);
   cursor: pointer;
@@ -85,7 +85,7 @@
   color: var(--text-primary);
 }
 .toast__close:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: -2px;
 }
 .toast__close app-icon {
@@ -134,7 +134,7 @@
     top: calc(12px + env(safe-area-inset-top));
     width: calc(100vw - 32px);
     min-height: 56px;
-    padding: 10px 6px 10px 12px;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   }
   .toast__icon {
     width: 36px;
@@ -148,13 +148,13 @@
 // Ü1: Aktion in der Meldung („Rückgängig“) – Textknopf in Tinte, 44 px, zwischen Text und ×
 .toast:has(.toast__action) {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 8px 10px;
+  gap: var(--space-2);
 }
 .toast__action {
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md, var(--radius-md));
   background: none;
   // Tinte, die mit dem Thema wechselt (--brand-primary bleibt im Dunkelmodus dunkel: Kontrast 1,5 : 1)
   color: var(--text-primary);

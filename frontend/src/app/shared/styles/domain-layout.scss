@@ -5,9 +5,9 @@
   // bleibt. Zurück nach oben geht es über den globalen „Nach oben“-Knopf
   // (layout/back-to-top). Der Klassenname bleibt, um nichts umzubenennen.
   .domain-sticky {
-    padding: 20px;
+    padding: var(--space-5);
     margin-bottom: var(--space-6);
-    border: 1px solid var(--border-subtle);
+    border: var(--border-width) solid var(--border-subtle);
     border-radius: var(--radius-lg);
     background: var(--surface-card);
     box-shadow: none;
@@ -28,7 +28,7 @@
   // Reiter: app-area-tabs (global, seit 09.12.2026) mit class="domain-tabs" – hier nur der Abstand zum Kopf; Aussehen,
   // Wischen am Handy und Tastatur stehen im Baustein (shared/ui/data/area-tabs.ts).
   .domain-sticky > .domain-tabs {
-    margin: 22px 0 0;
+    margin: var(--space-5) 0 0;
   }
   .domain-page {
     max-width: var(--content-max-width);
@@ -38,23 +38,23 @@
   }
   @media (max-width: 760px) {
     .domain-sticky {
-      padding: 10px;
+      padding: var(--space-2);
       margin-bottom: var(--space-5);
       border-radius: var(--radius-lg);
     }
     .domain-page {
-      padding: 14px var(--content-padding-x) 26px;
+      padding: var(--space-3) var(--content-padding-x) var(--space-5);
     }
     .domain-heading {
       display: flex;
       flex-wrap: nowrap;
       align-items: center;
-      gap: 10px;
+      gap: var(--space-2);
       min-height: 44px;
     }
     .domain-heading .heading-copy,
     .domain-heading .identity {
-      gap: 10px;
+      gap: var(--space-2);
       flex: 1 1 auto;
       min-width: 0;
     }
@@ -83,12 +83,12 @@
       display: none;
     }
     .domain-sticky > .domain-tabs {
-      margin: 10px 0 0;
+      margin: var(--space-2) 0 0;
     }
   }
   @media (max-width: 360px) {
     .domain-sticky {
-      padding: 6px;
+      padding: var(--space-2);
     }
   }
   .domain-page .caption,
@@ -103,6 +103,6 @@
   .domain-page > .period {
     display: flex;
     justify-content: flex-end;
-    margin-bottom: 16px;
+    margin-bottom: var(--space-4);
   }
 }

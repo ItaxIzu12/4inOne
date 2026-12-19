@@ -1,25 +1,25 @@
 // Beta-Feedback: Fragen als 44-px-Umschalter (aria-pressed), ruhig in Tinte; aktiv = Tinte gefüllt.
 .bf-intro,
 .bf-privacy {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-4);
   font-size: 14px;
   color: var(--text-secondary);
 }
 .bf-privacy {
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
 }
 .bf-privacy a {
   color: var(--text);
 }
 .bf-scale {
-  margin: 16px 0 0;
+  margin: var(--space-4) 0 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
 .bf-scale legend {
   padding: 0;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   font-size: 14px;
   font-weight: 700;
   color: var(--text);
@@ -33,14 +33,14 @@
 .bf-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .bf-option {
   min-width: 44px;
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border-control);
-  border-radius: 12px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -50,7 +50,7 @@
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .bf-option--wide {
-  padding: 0 16px;
+  padding: 0 var(--space-4);
 }
 .bf-option:hover {
   border-color: var(--text-secondary);
@@ -62,14 +62,14 @@
   color: var(--text-on-accent);
 }
 .bf-option:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 app-field {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 .bf-thanks p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 .bf-thanks .muted {
   color: var(--text-secondary);

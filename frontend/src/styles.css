@@ -172,7 +172,8 @@ cite {
   --info: var(--lk-blue-700);
   --info-soft: var(--lk-blue-50);
 
-  /* ---------- Radien: drei Stufen (+ Pille für kleine Chips) ---------- */
+  /* ---------- Radien: vier Stufen + Pille (19.12.2026: auch --radius-xs für Balken, Tasten, Mini-Marken) ---------- */
+  --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -328,22 +329,8 @@ cite {
   --leading-display-xl: 1.02;
   --tracking-display-xl: -0.015em;
 
-  /* Ältere Pixel-Namen. --space-4/--space-8 gibt es hier bewusst NICHT mehr: sie überschrieben die
-     V3-Stufen oben (16/48 px) mit 4/8 px. Für 4/8 px: --space-1/--space-2. */
-  --space-10: 10px;
-  --space-16: 16px;
-  --space-20: 20px;
-  --space-24: 24px;
-  --space-32: 32px;
-  --space-40: 40px;
-  --space-56: 56px;
-  --space-64: 64px;
-  --space-80: 80px;
-
-  --radius-cards: var(--radius-lg);
-  --radius-buttons: var(--radius-md);
-  --radius-tags: var(--radius-pill);
-  --radius-inputs: var(--radius-md);
+  /* Ältere Doppelnamen (--space-10…80, --radius-cards/-buttons/-tags/-inputs) am 19.12.2026 entfernt: es gibt nur
+     noch die Skala --space-1…9 und die Radien --radius-xs/sm/md/lg/pill. */
 
   --shadow-md: var(--shadow-overlay);
   --shadow-glow: var(--shadow-subtle);

@@ -2,13 +2,13 @@
 // vier Bereiche mit ihren Logo-Farbfeldern. Nur vorhandene Tokens; Logo-Farben wie in login.scss.
 :host {
   display: block;
-  margin-bottom: 24px;
+  margin-bottom: var(--space-5);
 }
 .so {
   display: grid;
-  gap: 4px;
-  padding: 22px 22px 18px;
-  border-radius: 16px;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-radius: var(--radius-lg);
   background-color: var(--brand-primary);
   color: #fff;
 }
@@ -16,7 +16,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 h2 {
   margin: 0;
@@ -34,7 +34,7 @@ h2 {
   height: 44px;
   margin: -10px -10px 0 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: none;
   color: rgba(255, 255, 255, 0.8);
   cursor: pointer;
@@ -51,14 +51,14 @@ h2 {
 .so__bar {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  margin: 8px 0 0;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
 }
 .so__seg {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: rgba(255, 255, 255, 0.18);
 }
 .so__seg--finanzen.is-done {
@@ -75,7 +75,7 @@ h2 {
 }
 .so__intro {
   max-width: 60ch;
-  margin: 10px 0 12px;
+  margin: var(--space-2) 0 var(--space-3);
   color: rgba(255, 255, 255, 0.82);
   font-size: 15px;
   line-height: 1.5;
@@ -84,19 +84,19 @@ h2 {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--surface-card);
   list-style: none;
 }
 .so__rows li + li {
-  border-top: 1px solid var(--border-subtle);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .so__row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 60px;
-  padding: 10px 16px;
+  padding: var(--space-2) var(--space-4);
   color: var(--text-primary);
   text-decoration: none;
 }
@@ -104,7 +104,7 @@ h2 {
   flex: 0 0 12px;
   width: 12px;
   height: 12px;
-  border-radius: 6px 6px 2px 6px;
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-xs) var(--radius-sm);
 }
 .so__dot--finanzen {
   background: var(--logo-finance);
@@ -157,7 +157,7 @@ h2 {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin-top: 6px;
+  margin-top: var(--space-2);
   color: #fff;
   font-size: 15px;
   font-weight: 500;
@@ -167,7 +167,7 @@ h2 {
 .so__row:focus-visible,
 .so__hide:focus-visible,
 .so__demo:focus-visible {
-  outline: 2px solid var(--surface-card);
+  outline: var(--border-width-strong) solid var(--surface-card);
   outline-offset: 2px;
 }
 .so__row:focus-visible {
@@ -185,7 +185,7 @@ h2 {
 }
 @media (max-width: 560px) {
   .so {
-    padding: 20px 16px 14px;
+    padding: var(--space-5) var(--space-4) var(--space-3);
   }
   h2 {
     font-size: 20px;

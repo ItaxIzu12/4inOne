@@ -13,11 +13,11 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 84px;
-  padding: 16px 18px;
+  padding: var(--space-4);
   border: 1.5px dashed color-mix(in srgb, var(--accent, var(--finance-accent)) 40%, var(--surface-card));
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--accent, var(--finance-accent)) 5%, var(--surface-card));
   color: light-dark(#162e29, #a5d4ca);
   cursor: pointer;
@@ -67,9 +67,9 @@
   display: grid;
   grid-template-columns: 84px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 48px;
-  border-top: 1px solid light-dark(#edf0f2, #3a3e41);
+  border-top: var(--border-width) solid light-dark(#edf0f2, #3a3e41);
   font-size: 14px;
 }
 .imp-rows li:first-child {
@@ -130,7 +130,7 @@
   .imp-rows li {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 0;
-    padding: 6px 0;
+    padding: var(--space-2) 0;
   }
   .imp-rows__date {
     grid-column: 1 / -1;

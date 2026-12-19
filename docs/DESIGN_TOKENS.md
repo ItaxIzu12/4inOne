@@ -175,13 +175,21 @@ Anfrage an Google (keine IP-Übertragung an Dritte).
 | Gruppe | Tokens | Werte |
 |---|---|---|
 | Abstände (4er-Raster) | `--space-1…9` | 4 · 8 · 12 · 16 · 24 · 32 · 40 · 48 · 64 |
-| Radien | `--radius-sm/md/lg/pill` | 8 · 12 · 16 · 999 |
+| Radien | `--radius-xs/sm/md/lg/pill` | 4 · 8 · 12 · 16 · 999 |
 | Linienstärken | `--border-width`, `--border-width-strong` | 1 px · 2 px |
 | Steuerhöhe | `--control-height` | 44 px (Klickfläche) |
 | Inhalt | `--content-max-width`, `--content-padding-x` | 1280 px; 32 · 24 (≤ 1024) · 16 (≤ 760) |
 
-Die älteren Namen (`--space-16`, `--radius-cards`, `--canvas` …) zeigen auf diese Tokens und bleiben für bestehende
-Komponenten; neu nicht mehr verwenden.
+Die doppelten Namen `--space-10…80` und `--radius-cards/-buttons/-tags/-inputs` sind seit 19.12.2026 entfernt; ältere
+Farbnamen (`--canvas` …) zeigen weiter auf die Tokens, neu nicht verwenden.
+
+**Umstellung auf Tokens (19.12.2026, in Etappen):** rohe Werte in `padding`/`margin`/`gap`, `border-radius` und
+Kanten werden auf diese Tokens gesetzt; Werte außerhalb des Rasters auf die nächste Stufe (6 → 8, 10 → 8, 14 → 12,
+18 → 16, 20/22 → 24, 28 → 32, 36 → 40, 44 → 48). Radien 1–5 → `--radius-xs`, 6–10 → `--radius-sm`, 11–14 →
+`--radius-md`, 16–22 → `--radius-lg`, 999 → `--radius-pill`; Kanten `1px`/`2px` → `--border-width`/`--border-width-strong`.
+Roh bleiben nur 1-/2-px-Feinwerte, Platzhalter für feste Leisten (z. B. 72/88 px) und bewusste Formen (Blüte im
+Bereichsdeck). Etappe 1 (Tokens) und 2 (Shell, `shared`) erledigt; offen: Finanzen, Haushalt, Organisation, Reisen,
+öffentliche Seiten.
 
 ## 5. Schatten, Ebenen, z-Index
 

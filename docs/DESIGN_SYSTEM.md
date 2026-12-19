@@ -67,8 +67,11 @@ Abstand — nie nur über Farbe.
 
 - Abstände im 4er-Raster: `--space-1…9` = 4 · 8 · 12 · 16 · 24 · 32 · 40 · 48 · 64. Verwandtes eng, Abschnitte
   großzügig, nicht überall derselbe Abstand (Startseite: Kopf→Band 32, Band→Heute 48, Heute→Für dich 40).
-- Radien: `--radius-sm 8` (Icons, kleine Flächen, Menüeinträge) · `--radius-md 12` (Buttons, Eingaben, Menüs) ·
-  `--radius-lg 16` (Karten, Kopfkarten, Modals) · `--radius-pill` nur für kleine Chips. Keine 20–32-px-Radien.
+- Radien: `--radius-xs 4` (Balken, Tasten, Mini-Marken) · `--radius-sm 8` (Icons, kleine Flächen, Menüeinträge) ·
+  `--radius-md 12` (Buttons, Eingaben, Menüs) · `--radius-lg 16` (Karten, Kopfkarten, Modals) · `--radius-pill` nur für
+  kleine Chips. Keine 20–32-px-Radien.
+- Seit 19.12.2026 nur noch Tokens statt roher Pixel für Abstände, Radien und Kanten (`--border-width`), in Etappen
+  umgestellt; Stand und Rundungsregeln in `docs/DESIGN_TOKENS.md` › 4.
 - Schatten nur für echte Ebenen: `--elevation-0…3` (keine · Segment · Menü · Dialog), sonst `--shadow-none`; Karten
   werden durch Fläche, Linie und Abstand getrennt.
 

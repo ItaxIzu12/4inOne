@@ -1,12 +1,12 @@
 .back-to-top {
   position: fixed;
-  right: var(--space-20);
-  bottom: var(--space-20);
+  right: var(--space-5);
+  bottom: var(--space-5);
   z-index: 30;
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   background: var(--surface);
   color: var(--text);
   display: flex;
@@ -55,13 +55,13 @@
 
 @media (max-width: 860px) {
   .back-to-top {
-    bottom: calc(58px + env(safe-area-inset-bottom, 0px) + var(--space-16));
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px) + var(--space-4));
   }
 }
 
 @media (max-width: 480px) {
   .back-to-top {
-    right: var(--space-16);
+    right: var(--space-4);
     width: 44px;
     height: 44px;
   }

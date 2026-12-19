@@ -17,8 +17,8 @@
   flex: none;
   width: 20px;
   height: 20px;
-  padding: 8px;
-  border-radius: 10px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
   transition: background-color 180ms ease-out, color 180ms ease-out;
 }
 .sidebar nav a { gap: 12px; padding-block: 8px; }
@@ -33,8 +33,8 @@
   box-sizing: content-box;
   width: 22px;
   height: 22px;
-  padding: 6px;
-  border-radius: 11px;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
   transition: background-color 180ms ease-out, color 180ms ease-out;
 }
 .mobile-nav a { gap: 2px; }
@@ -66,9 +66,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   min-height: 72px;
-  padding: 12px 28px;
+  padding: var(--space-3) var(--space-6);
   border: 0;
   border-radius: 0;
   background: var(--surface-app); // deckend statt Weichzeichner: spart am Handy bei jedem Scroll-Frame Rechenzeit
@@ -76,7 +76,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 }
 .brand-group {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 .topbar:not(.topbar--demo) .brand-group {
@@ -93,10 +93,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 .demo-banner .demo-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-sunken);
   color: var(--text-secondary);
   font-size: 12px;
@@ -114,7 +114,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 .mobile-date,
@@ -126,13 +126,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   max-width: 560px;
   min-height: 46px;
   margin: 0;
-  padding: 0 10px 0 2px;
-  border: 1px solid var(--border-default);
-  border-radius: 12px;
+  padding: 0 var(--space-2) 0 2px;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
   background: var(--surface-card);
 }
 .dashboard-search:focus-within {
@@ -168,9 +168,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   color: var(--text-secondary);
 }
 .dashboard-search kbd {
-  padding: 3px 7px;
-  border: 1px solid var(--border-default);
-  border-radius: 6px;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-sm);
   background: var(--surface-hover);
   color: var(--text-secondary);
   font: inherit;
@@ -185,7 +185,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 .dashboard-date {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   margin-left: auto;
   white-space: nowrap;
 }
@@ -194,8 +194,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   place-items: center;
   width: 40px;
   height: 40px;
-  border: 1px solid var(--border-default);
-  border-radius: 12px;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-secondary);
 }
@@ -220,10 +220,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 .profile {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-left: 4px;
-  padding-left: 14px;
-  border-left: 1px solid var(--border-default);
+  gap: var(--space-2);
+  margin-left: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--border-default);
 }
 app-global-search + .dashboard-date {
   margin-left: 0;
@@ -237,7 +237,7 @@ app-global-search + .dashboard-date {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--border-default);
+  border: var(--border-width) solid var(--border-default);
   border-radius: 50%;
   background: var(--surface-card);
   color: var(--text-primary);
@@ -249,11 +249,11 @@ app-global-search + .dashboard-date {
 .profile-button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 48px;
-  padding: 4px 12px 4px 4px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
@@ -307,8 +307,8 @@ app-global-search + .dashboard-date {
 // Mittlere Breite: Datum kompakt, Profil ohne Namen
 @media (min-width: 761px) and (max-width: 1250px) {
   .topbar {
-    padding: 12px 20px;
-    gap: 12px;
+    padding: var(--space-3) var(--space-5);
+    gap: var(--space-3);
   }
   .dashboard-date__text small {
     display: none;
@@ -323,16 +323,16 @@ app-global-search + .dashboard-date {
     margin-left: auto;
   }
   .profile-button {
-    padding-right: 8px;
+    padding-right: var(--space-2);
   }
 }
 // Handy
 @media (max-width: 760px) {
   .topbar {
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--space-3);
     min-height: 0;
-    padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 14px;
+    padding: calc(env(safe-area-inset-top, 0px) + var(--space-3)) var(--space-4) var(--space-3);
     background: var(--surface-card); // deckend: ohne Weichzeichner schimmerte sonst Text durch
   }
   .brand-group,
@@ -358,7 +358,7 @@ app-global-search + .dashboard-date {
     font-size: 22px;
   }
   .demo-banner .demo-badge {
-    padding: 2px 8px;
+    padding: 2px var(--space-2);
     font-size: 11px;
   }
   .dashboard-date {
@@ -372,7 +372,7 @@ app-global-search + .dashboard-date {
     white-space: nowrap;
   }
   .profile {
-    gap: 8px;
+    gap: var(--space-2);
     margin-left: auto;
     padding-left: 0;
     border-left: 0;
@@ -382,10 +382,10 @@ app-global-search + .dashboard-date {
     height: 44px;
   }
   .profile-button {
-    gap: 4px;
+    gap: var(--space-1);
     min-height: 44px;
-    padding: 3px;
-    border-radius: 999px;
+    padding: var(--space-1);
+    border-radius: var(--radius-pill);
   }
   .profile-text,
   .profile-button .chevron {
@@ -437,9 +437,9 @@ app-global-search + .dashboard-date {
 .sidebar .subnav {
   display: grid;
   gap: 2px;
-  margin: 2px 0 6px 18px;
-  padding-left: 10px;
-  border-left: 1px solid var(--border-subtle);
+  margin: 2px 0 var(--space-2) var(--space-4);
+  padding-left: var(--space-2);
+  border-left: var(--border-width) solid var(--border-subtle);
 }
 .sidebar .subnav a {
   min-height: 36px;

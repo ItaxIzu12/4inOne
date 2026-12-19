@@ -19,7 +19,7 @@
   min-width: 0;
   padding: 20px 22px; // wie Finanzen, Organisation und Reisen (Handy 16)
   border: 1px solid var(--border);
-  border-radius: var(--radius-cards);
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .card--lavender {
@@ -168,7 +168,7 @@ textarea:focus-visible {
 .pill {
   display: inline-block;
   padding: 3px 10px;
-  border-radius: var(--radius-tags);
+  border-radius: var(--radius-pill);
   background: var(--canvas);
   color: var(--text-muted);
   font-size: var(--fs-caption);
@@ -189,7 +189,7 @@ textarea:focus-visible {
 }
 .load-error {
   padding: 24px;
-  border-radius: var(--radius-cards);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--border);
 }
@@ -232,7 +232,7 @@ textarea:focus-visible {
   min-height: 44px;
   padding: 0 12px;
   border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-inputs);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
