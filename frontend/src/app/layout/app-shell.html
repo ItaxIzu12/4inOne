@@ -73,10 +73,7 @@
           }
         </div>
       </div>
-      <!-- Globale Kopfzeile: Datum auf jeder Seite und die Suche über alle Bereiche (O4, app-global-search). -->
-      @if (searchEnabled) {
-        <app-global-search [demo]="isDemoRoute()" />
-      }
+      <!-- Globale Kopfzeile: Datum auf jeder Seite; die Suche über alle Bereiche (O4) steht als Lupe neben der Glocke. -->
       @if (!dashboardHeader()) {
         <time class="dashboard-date" [attr.datetime]="todayIso">
           <span class="dashboard-date__icon" aria-hidden="true"><app-icon name="calendar" /></span>
@@ -84,6 +81,9 @@
         </time>
       }
       <div class="profile">
+        @if (searchEnabled) {
+          <app-global-search [demo]="isDemoRoute()" />
+        }
         <app-notification-bell [demo]="isDemoRoute()" />
         <div class="account">
           <button

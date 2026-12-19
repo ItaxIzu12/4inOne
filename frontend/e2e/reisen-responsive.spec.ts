@@ -89,7 +89,10 @@ test('O16: Wischleisten zeigen den weichen Rand nur dort, wo es weitergeht; Kopf
   const height = (selector: string) => page.locator(selector).first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
   expect(await height('.mobile-brand')).toBe(44);
   expect(await height('.profile-button')).toBe(44);
+  expect(await height('.gs-trigger')).toBe(44); // Suche zu: Lupe (19.12.2026)
+  await page.locator('.gs-trigger').click();
   expect(await height('.gs__input')).toBe(44);
+  await page.keyboard.press('Escape');
   // Umschalter: optisch 38 px, 3 px über/unter dem Rand trifft noch dieselbe Option
   await status.evaluate((el) => el.scrollTo({ left: 0 }));
   const option = status.getByRole('radio').first();

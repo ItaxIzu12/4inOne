@@ -10,7 +10,10 @@ const DOMAIN_ICON: Record<string, IconName> = { finanzen: 'finance', haushalt: '
 /**
  * O4 – Globale Suche in der Kopfzeile: Tippen zeigt Treffer aus allen Bereichen, gruppiert nach Art, mit Bereichs-
  * symbol, Titel und kurzem Kontext. Tastatur: ↑/↓ wählen, Enter öffnet, Esc schließt (Combobox-Muster, WCAG).
- * ⌘K/Strg+K springt hinein. Ein Treffer führt über seinen Link direkt zum Eintrag (Deep-Link der Bereichsseite).
+ * Ein Treffer führt über seinen Link direkt zum Eintrag (Deep-Link der Bereichsseite).
+ *
+ * Seit 19.12.2026 zu: nur eine Lupe neben der Glocke. Klick oder ⌘K/Strg+K öffnet das Feld an derselben Stelle;
+ * Esc (bei geschlossener Trefferliste), „Suche schließen“ oder ein Klick daneben macht es wieder zu.
  */
 @Component({
   selector: 'app-global-search',
@@ -25,6 +28,10 @@ export class GlobalSearch {
   private readonly router = inject(Router);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+  private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+
+  /** Feld offen (sonst nur die Lupe). */
+  readonly expanded = signal(false);
 
   readonly query = signal('');
   readonly result = signal<SearchResult | null>(null);
@@ -96,11 +103,12 @@ export class GlobalSearch {
       const item = this.flat()[this.active() >= 0 ? this.active() : 0];
       if (item) this.go(item);
     } else if (event.key === 'Escape') {
-      if (this.open()) {
-        event.stopPropagation();
+      event.stopPropagation();
+      event.preventDefault(); // type=search leert sonst bei Esc von selbst das Feld, die Eingabe soll bleiben
+      if (this.open() && this.query().trim().length >= this.minLength) {
         this.open.set(false);
       } else {
-        this.clear();
+        this.collapse(true);
       }
     }
   }
@@ -116,6 +124,7 @@ export class GlobalSearch {
     const path = this.demo() ? `/demo${item.link.path}` : item.link.path;
     this.open.set(false);
     this.clear();
+    this.expanded.set(false);
     void this.router.navigate([path], { queryParams: item.link.query });
   }
 
@@ -131,15 +140,31 @@ export class GlobalSearch {
     this.field()?.nativeElement.focus();
   }
 
+  /** Lupe → Feld; der Fokus springt ins Feld, sobald es gezeichnet ist. */
+  expand() {
+    this.expanded.set(true);
+    this.open.set(true);
+    setTimeout(() => this.focus());
+  }
+  /** Feld → Lupe. Mit `clearQuery` (Esc, „Suche schließen“) auch die Eingabe leeren; der Fokus geht zurück zur Lupe. */
+  collapse(clearQuery: boolean) {
+    if (clearQuery) this.clear();
+    this.open.set(false);
+    this.expanded.set(false);
+    if (clearQuery) setTimeout(() => this.trigger()?.nativeElement.focus());
+  }
+
   @HostListener('document:keydown', ['$event'])
   shortcut(event: KeyboardEvent) {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      this.focus();
+      if (this.expanded()) this.focus();
+      else this.expand();
     }
   }
+  /** Klick daneben: Liste und Feld zu, die Eingabe bleibt für das nächste Öffnen. */
   @HostListener('document:pointerdown', ['$event'])
   outside(event: PointerEvent) {
-    if (!this.host.nativeElement.contains(event.target as Node)) this.open.set(false);
+    if (this.expanded() && !this.host.nativeElement.contains(event.target as Node)) this.collapse(false);
   }
 }

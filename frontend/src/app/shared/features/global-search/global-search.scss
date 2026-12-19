@@ -1,12 +1,39 @@
 // O4 – Globale Suche: Feld wie die frühere Kopfzeilen-Suche (weiß, Rand, Radius 12), Trefferliste als schwebende
 // Karte darunter; je Treffer Bereichssymbol in der Bereichsfarbe, Titel und Kontext.
+// Seit 19.12.2026: zu nur eine Lupe neben der Glocke (gleiche 44-px-Kreisform); offen legt sich das Feld an derselben
+// Stelle nach links über die Kopfzeile, am Handy über die ganze Kopfzeile.
 :host {
   display: block;
   position: relative;
-  flex: 1;
-  max-width: 560px;
+}
+.gs-trigger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 50%;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.gs-trigger:hover {
+  border-color: var(--border-strong, var(--border-default));
+  background: var(--surface-sunken);
+}
+.gs-trigger app-icon {
+  width: 20px;
+  height: 20px;
 }
 .gs {
+  position: absolute;
+  z-index: 61;
+  top: 50%;
+  right: 0;
+  width: min(480px, calc(100vw - 420px));
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -42,18 +69,34 @@
   font: inherit;
   font-size: 15px;
 }
+// Ein × reicht: das eigene „Suche schließen“ statt des eingebauten Leeren-Knopfs von type=search
+.gs__input::-webkit-search-cancel-button {
+  display: none;
+  appearance: none;
+}
 .gs__input::placeholder {
   color: var(--text-secondary);
 }
-kbd {
-  padding: 3px 7px;
-  border: 1px solid var(--border-default, #dfdcd5);
-  border-radius: 6px;
-  background: var(--surface-sunken, #f2f1ec);
+.gs__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm, 8px);
+  background: none;
   color: var(--text-secondary);
-  font: inherit;
-  font-size: 12px;
-  white-space: nowrap;
+  cursor: pointer;
+}
+.gs__close:hover {
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+}
+.gs__close app-icon {
+  width: 18px;
+  height: 18px;
 }
 .gs__panel {
   position: absolute;
@@ -165,13 +208,19 @@ kbd {
     font-size: 16px;
   }
 }
+// Handy: offenes Feld über der ganzen ersten Zeile der Kopfzeile, Trefferliste darunter
 @media (max-width: 760px) {
-  :host {
-    order: 3;
-    flex: 1 1 100%;
-    max-width: none;
+  .gs {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 14px);
+    right: 16px;
+    left: 16px;
+    width: auto;
+    transform: none;
+    // deckt die Kopfzeile ringsum ab, damit Glocke und Profil nicht hervorschauen
+    box-shadow: 0 0 0 16px var(--surface-card), 0 16px 0 16px var(--surface-card);
   }
-  kbd {
-    display: none;
+  .gs:focus-within {
+    box-shadow: 0 0 0 3px rgb(16 24 32 / 0.1), 0 0 0 16px var(--surface-card), 0 16px 0 16px var(--surface-card);
   }
 }
