@@ -93,8 +93,10 @@
     white-space: normal;
   }
 }
-// Fehler im eigenen Zeitraum: direkt unter dem Datumsfeld.
+// Fehler im eigenen Zeitraum: direkt unter dem Datumsfeld. Eigene Zeile (flex-basis 100 %), auch wenn die umgebende
+// Zeile breit genug wäre – seit der schmalen Seitenleiste (18.12.2026) rutschte sie am Laptop sonst neben das Feld.
 .range-error {
+  flex-basis: 100%;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -102,6 +104,12 @@
   color: var(--error);
   font-size: var(--fs-secondary);
   font-weight: 600;
+}
+// Übersicht am Laptop: das Datumsfeld steht rechts in der Zeitraumzeile – die Meldung darunter rechtsbündig.
+@media (min-width: 761px) {
+  :host(.in-period) .range-error {
+    justify-content: flex-end;
+  }
 }
 .month-switch {
   display: flex;

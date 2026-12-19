@@ -49,6 +49,24 @@ async function dark(page: Page) {
 async function axe(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  // Zielgröße: Knöpfe, die gerade unter einer festen Leiste liegen (Einkauf abschließen, Einkaufsmodus, Hauptknopf am
+  // Handy), zählt axe als überlappend – beim Scrollen bzw. Fokussieren rücken sie darüber (scroll-padding-bottom,
+  // styles.css). Wie in haushalt-audit-phase10.spec.ts nur diese Fälle herausrechnen; jede andere Überlappung bleibt.
+  for (const v of results.violations.filter((x) => x.id === 'target-size')) {
+    const kept = [];
+    for (const n of v.nodes) {
+      const underBar = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        const bar = document.querySelector('.checkout-bar, .mode-dock, .mobile-action');
+        if (!el || !bar) return false;
+        const r = el.getBoundingClientRect(), b = bar.getBoundingClientRect();
+        return r.bottom > b.top && r.top < b.bottom;
+      }, String(n.target[0]));
+      if (!underBar) kept.push(n);
+    }
+    v.nodes = kept;
+  }
+  results.violations = results.violations.filter((v) => v.nodes.length);
   const summary = results.violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 5).map((n) => `${n.target.join(' ')} – ${n.failureSummary?.split('\n')[1]?.trim()}`) }));
   expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
 }
