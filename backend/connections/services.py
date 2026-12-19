@@ -344,7 +344,7 @@ def candidates_for(user, object_type: str, object_id: int, target_type: str, que
     kind = KINDS[target_type]
     queryset = kind.editable_for(user)
     if query:
-        queryset = queryset.filter(**{f'{kind.title_field}__icontains': query})
+        queryset = queryset.filter(kind.search_q(query))
     already = set()
     for connection in Connection.objects.filter(_touching(object_type, object_id)):
         other = (

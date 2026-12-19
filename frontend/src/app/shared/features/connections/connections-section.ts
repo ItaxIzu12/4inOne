@@ -28,6 +28,8 @@ const KIND: Record<ConnectionObjectType, { label: string; icon: IconName }> = {
   BUDGET: { label: 'Budget', icon: 'finance' },
   TRANSACTION: { label: 'Transaktion', icon: 'finance' },
   PAYMENT_RULE: { label: 'Wiederkehrende Zahlung', icon: 'finance' },
+  PROJECT: { label: 'Projekt', icon: 'flag' },
+  NOTE: { label: 'Notiz', icon: 'file-text' },
 };
 
 /** Wohin eine Verbindung führt: die Seite des Objekts, das es dort öffnet (Deep-Link per Query-Parameter). */
@@ -37,6 +39,8 @@ export function linkFor(object: ConnectedObject): { path: string[]; query: Recor
       return { path: ['/organisation'], query: { kind: 'task', id: object.id } };
     case 'CALENDAR_EVENT':
       return { path: ['/organisation'], query: { kind: 'event', id: object.id } };
+    case 'NOTE':
+      return { path: ['/organisation'], query: { kind: 'note', id: object.id } };
     case 'HOUSEHOLD_TASK':
       return { path: ['/haushalt'], query: { tab: 'aufgaben', task: object.id } };
     case 'SAVINGS_GOAL':
@@ -45,11 +49,16 @@ export function linkFor(object: ConnectedObject): { path: string[]; query: Recor
       return { path: ['/finanzen'], query: { tab: 'transactions', tx: object.id } };
     case 'PAYMENT_RULE':
       return { path: ['/finanzen'], query: { tab: 'transactions', art: 'recurring' } };
+    case 'PROJECT':
+      // Planner Phase 08: öffnet das Projekt/Ziel im Reiter Projekte & Ziele
+      return { path: ['/organisation'], query: { kind: 'project', id: object.id } };
     case 'TRIP':
       return { path: ['/reisen'], query: { trip: object.id } };
+    // Home Phase 03: Geräte unter Inventar, Verträge unter Übersicht › Verträge
     case 'DEVICE':
+      return { path: ['/haushalt'], query: { tab: 'inventar', entry: object.id } };
     case 'CONTRACT':
-      return { path: ['/haushalt'], query: { tab: 'zuhause', entry: object.id } };
+      return { path: ['/haushalt'], query: { bereich: 'vertraege', entry: object.id } };
     default:
       return { path: ['/'], query: {} };
   }

@@ -17,7 +17,7 @@ export interface TodayHouseholdTask {
 
 export interface TodayDeadline {
   entry_id: number;
-  art: 'kuendigung' | 'garantie' | 'wartung';
+  art: 'kuendigung' | 'garantie' | 'wartung' | 'laufzeit';
   title: string;
   date: string;
   days: number;

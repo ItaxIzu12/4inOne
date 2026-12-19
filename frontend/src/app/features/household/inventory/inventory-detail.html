@@ -1,0 +1,223 @@
+<app-modal [open]="open()" labelledBy="inv-detail-h" closeLabel="Details schließen" (closed)="closed.emit()">
+  @if (item(); as i) {
+    <div class="form detail inv">
+      <header class="inv__head">
+        @if (coverUrl()) {
+          <img class="inv__cover" [src]="coverUrl()" alt="" />
+        } @else {
+          <span class="inv__icon" aria-hidden="true"><app-icon [name]="typeIcon[i.item_type]" /></span>
+        }
+        <div class="detail__head">
+          <h2 id="inv-detail-h">{{ i.name }}</h2>
+          <p class="muted small">
+            {{ typeLabel[i.item_type] }}@if (i.room_name) { · {{ i.room_name }}}@if (i.provider) { · {{ i.provider }}}
+          </p>
+          @if (statusText(i) || i.is_archived) {
+            <p class="inv__badges">
+              @if (i.is_archived) {<span class="badge">Archiviert</span>}
+              @if (statusText(i)) {<span class="badge">{{ statusText(i) }}</span>}
+            </p>
+          }
+        </div>
+      </header>
+
+      <div class="inv__tabs" role="tablist" aria-label="Bereiche des Gegenstands">
+        @for (s of sections; track s.key) {
+          <button type="button" role="tab" class="inv__tab" [id]="'inv-tab-' + s.key" [attr.aria-selected]="section() === s.key" aria-controls="inv-section" (click)="section.set(s.key); $any($event.currentTarget).scrollIntoView({ block: 'nearest', inline: 'nearest' })">
+            {{ s.label }}@if (counts()[s.key]) {<span class="detail__count">{{ counts()[s.key] }}</span>}
+          </button>
+        }
+      </div>
+
+      @if (actionError()) {
+        <p class="field-error" role="alert">{{ actionError() }}</p>
+      }
+
+      <section id="inv-section" role="tabpanel" class="inv__panel" [attr.aria-labelledby]="'inv-tab-' + section()">
+        @switch (section()) {
+          @case ('info') {
+            @if (i.inventory.next_maintenance; as m) {
+              <button type="button" class="inv__summary" [class.is-danger]="m.state === 'ueberfaellig'" [class.is-warn]="m.state === 'bald'" (click)="section.set('wartung')">
+                <app-icon name="wrench" aria-hidden="true" /><span><b>{{ m.title }}</b> · {{ dueText(m.date, m.state) }}</span>
+              </button>
+            }
+            @if (i.inventory.coverage; as c) {
+              <button type="button" class="inv__summary" [class.is-warn]="c.state === 'bald'" (click)="section.set('garantie')">
+                <app-icon name="shield" aria-hidden="true" /><span><b>{{ coverageLabel[c.kind] }}</b> · {{ coverageText(c.end_date, c.state) }}</span>
+              </button>
+            }
+            @if (facts().length) {
+              <dl class="inv__facts">
+                @for (f of facts(); track f[0]) {
+                  <div><dt>{{ f[0] }}</dt><dd>{{ f[1] }}</dd></div>
+                }
+              </dl>
+            } @else {
+              <p class="muted">Noch keine Angaben. Trag Hersteller, Modell und Kaufdaten ein.</p>
+            }
+            @if (i.notes) {<p class="detail__desc inv__notes">{{ i.notes }}</p>}
+            <app-home-finance-link kind="asset" [sourceId]="i.id" />
+            <app-connections objectType="DEVICE" [objectId]="i.id" />
+          }
+
+          @case ('garantie') {
+            <p class="detail__note">{{ coverageNote }}</p>
+            @if (coverages().length) {
+              <ul class="ops inv__list">
+                @for (c of coverages(); track c.id) {
+                  <li class="op inv__row" [class.is-warn]="c.state === 'bald'" [class.is-muted]="c.state === 'abgelaufen'">
+                    <button type="button" class="inv__rowmain" (click)="openCoverage(c)">
+                      <span class="inv__rowtitle">{{ coverageTitle(c) }}@if (c.provider) {<span class="muted"> · {{ c.provider }}</span>}</span>
+                      <span class="op__meta">
+                        {{ coverageRange(c) }}@if (c.state !== 'aktiv') { · <span class="inv__when">{{ coverageWhen(c) }}</span>}
+                      </span>
+                      @if (c.terms) {<span class="inv__terms">{{ c.terms }}</span>}
+                      @for (d of docsFor(c.document_ids); track d.id) {<span class="inv__doclink"><app-icon name="file-text" aria-hidden="true" />{{ d.name }}</span>}
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Noch keine Garantie oder Frist eingetragen.</p>
+            }
+            @if (!i.is_archived) {
+              <div class="detail__actions">
+                <button type="button" class="btn-secondary" (click)="openCoverage(null)"><app-icon name="plus" aria-hidden="true" />Garantie oder Frist eintragen</button>
+              </div>
+            }
+          }
+
+          @case ('wartung') {
+            @if (activePlans().length) {
+              <ul class="ops inv__list">
+                @for (p of activePlans(); track p.id) {
+                  <li class="op inv__row" [class.is-danger]="p.state === 'ueberfaellig'" [class.is-warn]="p.state === 'bald'">
+                    <div class="inv__rowmain inv__rowmain--static">
+                      <span class="inv__rowtitle">{{ p.title }}</span>
+                      <span class="op__meta"><span class="inv__when">{{ planWhen(p) }}</span> · {{ planMeta(p) }}</span>
+                      @if (p.notes) {<span class="inv__terms">{{ p.notes }}</span>}
+                    </div>
+                    @if (!i.is_archived && p.next_due) {
+                      <button type="button" class="quick" (click)="openComplete(p)" [attr.aria-label]="p.title + ' erledigt'">
+                        <app-icon name="check" aria-hidden="true" /><span class="quick__text">Erledigt</span>
+                      </button>
+                    }
+                    <app-row-menu [items]="planMenu(p)" [label]="'Aktionen für ' + p.title" (selected)="onPlan(p, $event)" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Keine Wartung geplant.</p>
+            }
+            @if (!i.is_archived) {
+              <div class="detail__actions">
+                <button type="button" class="btn-secondary" (click)="openPlan(null)"><app-icon name="plus" aria-hidden="true" />Wartung planen</button>
+              </div>
+            }
+            @if (archivedPlans().length) {
+              <button type="button" class="btn-link" [attr.aria-expanded]="showArchivedPlans()" (click)="showArchivedPlans.set(!showArchivedPlans())">
+                {{ showArchivedPlans() ? 'Archivierte Wartungen ausblenden' : 'Archivierte Wartungen (' + archivedPlans().length + ')' }}
+              </button>
+              @if (showArchivedPlans()) {
+                <ul class="ops inv__list">
+                  @for (p of archivedPlans(); track p.id) {
+                    <li class="op inv__row is-muted">
+                      <div class="inv__rowmain inv__rowmain--static"><span class="inv__rowtitle">{{ p.title }}</span><span class="op__meta">{{ planMeta(p) }}</span></div>
+                      <app-row-menu [items]="planMenu(p)" [label]="'Aktionen für ' + p.title" (selected)="onPlan(p, $event)" />
+                    </li>
+                  }
+                </ul>
+              }
+            }
+
+            <app-maintenance-planner [entryId]="i.id" [plans]="plans()" />
+
+            <h3 class="detail__sub">Verlauf @if (records().length) {<span class="detail__count">{{ records().length }}</span>}</h3>
+            @if (records().length) {
+              <ul class="ops inv__list">
+                @for (r of records(); track r.id) {
+                  <li class="op inv__row">
+                    <div class="inv__rowmain inv__rowmain--static">
+                      <span class="inv__rowtitle">{{ r.plan_title }}</span>
+                      <span class="op__meta">
+                        {{ formatDate(r.done_on) }}@if (r.performed_by) { · {{ r.performed_by }}}@if (recordCost(r)) { · {{ recordCost(r) }}}
+                      </span>
+                      @if (r.note) {<span class="inv__terms">{{ r.note }}</span>}
+                      @for (d of docsFor(r.document_ids); track d.id) {
+                        <button type="button" class="btn-link inv__doclink" (click)="view(d)"><app-icon name="file-text" aria-hidden="true" />{{ d.name }}</button>
+                      }
+                    </div>
+                    <app-row-menu [items]="recordMenu" [label]="'Aktionen für ' + r.plan_title + ' vom ' + formatDate(r.done_on)" (selected)="onRecord(r, $event)" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Noch keine Wartung erledigt.</p>
+            }
+          }
+
+          @case ('dokumente') {
+            @if (documents().length) {
+              <ul class="ops inv__list">
+                @for (d of documents(); track d.id) {
+                  <li class="op inv__row">
+                    <button type="button" class="inv__rowmain" (click)="view(d)">
+                      <span class="inv__rowtitle"><app-icon [name]="d.content_type.startsWith('image/') ? 'image' : 'file-text'" aria-hidden="true" />{{ d.name }}</span>
+                      <span class="op__meta">{{ sizeText(d.size) }}@if (d.created_at) { · {{ formatDate(d.created_at.slice(0, 10)) }}}@if (d.id === i.cover_id) { · Produktbild}</span>
+                    </button>
+                    <span [id]="'inv-doc-type-' + d.id" class="sr-only">Art von {{ d.name }}</span>
+                    <app-select class="inv__doctype" [ariaLabelledby]="'inv-doc-type-' + d.id" [options]="docTypeOptions" [value]="d.doc_type" (valueChange)="changeType(d, $event)" />
+                    <app-row-menu [items]="docMenu(d)" [label]="'Aktionen für ' + d.name" (selected)="onDoc(d, $event)" />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Noch keine Dokumente. Rechnung, Garantiekarte oder Anleitung als Foto oder PDF ablegen.</p>
+            }
+            <div class="inv__upload">
+              <span id="inv-upload-type" class="sr-only">Art des neuen Dokuments</span>
+              <app-select class="inv__doctype" ariaLabelledby="inv-upload-type" [options]="docTypeOptions" [value]="uploadType()" (valueChange)="uploadType.set($any($event))" />
+              <button type="button" class="btn-secondary" [disabled]="uploading()" (click)="pickFile()">
+                <app-icon name="upload" aria-hidden="true" />{{ uploading() ? 'Wird hochgeladen …' : 'Dokument hinzufügen' }}
+              </button>
+            </div>
+            <p class="detail__note">Fotos (JPG, PNG, WebP) und PDF bis 10 MB. Nur Erwachsene im Haushalt sehen die Dateien.</p>
+          }
+        }
+      </section>
+
+      <div class="detail__manage">
+        <button type="button" class="btn-link" (click)="edit.emit(i)"><app-icon name="edit" aria-hidden="true" />Bearbeiten</button>
+        <button type="button" class="btn-link" (click)="setArchived(i, !i.is_archived)">
+          <app-icon name="archive" aria-hidden="true" />{{ i.is_archived ? 'Aus dem Archiv holen' : 'Archivieren' }}
+        </button>
+      </div>
+    </div>
+  } @else if (loadError()) {
+    <h2 id="inv-detail-h" class="sr-only">Gegenstand</h2>
+    <app-state-block kind="error" [title]="loadError()" (action)="load()" />
+  } @else {
+    <h2 id="inv-detail-h" class="sr-only">Gegenstand</h2>
+    <app-state-block kind="loading" [rows]="4" title="Gegenstand wird geladen …" />
+  }
+  <input #fileInput class="sr-only" type="file" tabindex="-1" aria-hidden="true" [accept]="accept" (change)="uploadPicked($event)" />
+</app-modal>
+
+<app-inventory-coverage-form
+  [open]="coverageOpen()"
+  [entryId]="itemId()"
+  [coverage]="coverageEdit()"
+  [purchaseDate]="item()?.purchase_date ?? null"
+  (closed)="coverageClosed()"
+  (saved)="coverageClosed('Frist gespeichert')"
+  (deleted)="coverageClosed('Frist gelöscht')"
+/>
+<app-inventory-plan-form
+  [open]="planOpen()"
+  [entryId]="itemId()"
+  [plan]="planEdit()"
+  (closed)="planClosed()"
+  (saved)="planClosed('Wartung gespeichert')"
+  (deleted)="planClosed('Wartung gelöscht')"
+/>
+<app-inventory-complete-dialog [open]="completeOpen()" [plan]="completePlan()" (closed)="completeClosed()" (done)="completed($event)" />

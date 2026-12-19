@@ -1,0 +1,125 @@
+// Original-Bordkarte prüfen (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): Datei, Hinweise, je Flugsegment die
+// Angaben mit Herkunft. Unsichere und fehlende Angaben sind mit Text UND Randfarbe markiert, nie nur mit Farbe.
+.bpi__loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-secondary);
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+.bpi__file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-card);
+  > app-icon {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--text-link, var(--travel-accent));
+  }
+  span {
+    display: grid;
+    min-width: 0;
+  }
+  b {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  small {
+    color: var(--text-secondary);
+    font-size: var(--fs-meta);
+  }
+}
+.bpi__note {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.bpi__warn,
+.bpi__flag {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
+  border-radius: var(--radius-md, 12px);
+  background: var(--warning-soft);
+  color: var(--warning);
+  p {
+    margin: 0;
+    color: inherit;
+  }
+}
+.bpi__segments {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 12px;
+}
+.bpi__seg {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  legend {
+    padding: 0 6px;
+    font-weight: 600;
+  }
+  &.is-off {
+    padding-bottom: 0;
+    background: var(--surface-sunken);
+  }
+}
+.bpi__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--travel-fill);
+  }
+}
+.bpi__pnr {
+  margin: 0 0 10px;
+  font-size: var(--fs-secondary);
+  small {
+    color: var(--text-secondary);
+    font-size: var(--fs-meta);
+  }
+}
+.bpi__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px 12px;
+  margin-bottom: 14px;
+}
+// Unsicher oder fehlt: linker Randstrich in Warnfarbe; der Hinweistext unter dem Feld sagt, was zu prüfen ist
+.bpi__field {
+  min-width: 0;
+  &.is-uncertain {
+    padding-left: 10px;
+    border-left: 3px solid var(--warning);
+  }
+  &.is-missing:not(.is-uncertain) {
+    opacity: 0.85;
+  }
+}
+.bpi__error {
+  margin: 0 0 10px;
+  color: var(--danger);
+  font-size: var(--fs-secondary);
+}

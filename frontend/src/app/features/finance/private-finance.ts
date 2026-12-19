@@ -1,10 +1,12 @@
 import { MASKED_AMOUNT, amountsHidden } from './data/amount-privacy';
+import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
 import { afterNextRender, forwardRef, Injector, Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, of, skip } from 'rxjs';
+import { FINANCE_SUBPAGES } from './shared/finance-subpages';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppShell } from '../../layout/app-shell';
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
@@ -30,13 +32,7 @@ import { DEMO_MODE } from '../../core/demo-context';
 import { GuideService } from '../../core/onboarding/guide.service';
 // Bisherige Exporte bleiben über diese Datei erreichbar
 export type { FinanceTab, ListRow, TransactionKind } from './finance-context';
-const FINANCE_TABS: readonly { key: FinanceTab; label: string; short?: string; icon: IconName }[] = [
-  { key: 'overview', label: 'Übersicht', icon: 'home' },
-  { key: 'transactions', label: 'Transaktionen', icon: 'list' },
-  { key: 'contracts', label: 'Verträge & Abos', short: 'Verträge', icon: 'file-text' },
-  { key: 'budgets', label: 'Budgets', icon: 'bars' },
-  { key: 'goals', label: 'Sparziele', icon: 'piggy' },
-];
+const FINANCE_TABS = FINANCE_SUBPAGES;
 /** Ausgeblendete Monatsrückblicke („JJJJ-MM“) aus dem Browser — leer, wenn der Speicher nicht verfügbar ist. */
 function readHiddenReviews(): string[] {
   try {
@@ -56,7 +52,7 @@ function planAlertMessage(summary: FinanceSummary | null, shownMonth: string): s
 @Component({
   selector: 'app-private-finance',
   standalone: true,
-  imports: [FinanceEvergreenTheme, MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
+  imports: [AreaTabs, FinanceEvergreenTheme, MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
   templateUrl: './private-finance.html',
   // Die Reiter lesen Zustand und Aktionen über FINANCE_CONTEXT (finance-context.ts)
   providers: [{ provide: FINANCE_CONTEXT, useExisting: forwardRef(() => PrivateFinance) }],
@@ -92,7 +88,7 @@ export class PrivateFinance {
     if (tab === 'contracts') return 'Laufende Kosten, Fristen und anstehende Zahlungen deiner Verträge.';
     if (tab === 'budgets') return 'Wie viel du ausgeben willst – pro Monat und Kategorie.';
     if (tab === 'goals') return 'Wofür du sparst und wie weit du schon bist.';
-    return 'Was diesen Monat noch übrig ist – auf einen Blick.';
+    return 'Was diesen Monat noch übrig ist';
   });
   /**
    * Die eine Hauptaktion je Reiter (Kopf am Rechner, schwebender Knopf am Handy): Übersicht und Transaktionen →
@@ -364,17 +360,6 @@ export class PrivateFinance {
     this.categoryFilter.set('');
     this.transactionSearch.set('');
   }
-  onTabKeydown(event: KeyboardEvent) {
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const keys = FINANCE_TABS.map((t) => t.key);
-    const index = keys.indexOf(this.tab());
-    // Pfeile wechseln reihum, Pos1/Ende springen zum ersten/letzten Reiter (WAI-ARIA-Reitermuster)
-    const next = event.key === 'Home' ? keys[0] : event.key === 'End' ? keys[keys.length - 1]
-      : keys[(index + (event.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
-    this.selectTab(next);
-    queueMicrotask(() => document.getElementById(`fin-tab-${next}`)?.focus());
-  }
   // ---------- Kategorien verwalten (Name, Limit, eigene, löschen) ----------
   readonly categoriesOpen = signal(false);
   openCategories() {
@@ -514,6 +499,11 @@ export class PrivateFinance {
       this.selectTab(linkedTab as FinanceTab | LegacyTab);
     const linkedKind = this.route.snapshot.queryParamMap.get('art');
     if (linkedTab === 'transactions' && TRANSACTION_KINDS.some((k) => k.key === linkedKind)) this.selectKind(linkedKind as TransactionKind);
+    // Reiterwechsel über die Adresse, während Finanzen offen ist (Untermenü der Seitenleiste, Zurück-Taste)
+    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed(this.destroy)).subscribe((q) => {
+      const next = q.get('tab');
+      if (next !== this.tab() && FINANCE_TABS.some((t) => t.key === next)) this.selectTab(next as FinanceTab);
+    });
     this.load();
     // Ändert sich etwas im Dialog, gilt die Warnung nicht mehr.
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {

@@ -4,12 +4,12 @@
 }
 .al {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .al__head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--fs-secondary);
   font-weight: 700;
@@ -25,16 +25,16 @@
 }
 .al__list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .al__row {
   display: grid;
-  gap: 6px;
-  padding: 10px 14px;
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
 }
@@ -45,13 +45,13 @@
   display: flex;
   align-items: flex-start;
   justify-content: flex-start; // runder Haken links, Text daneben (wie Haushalt)
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 44px;
   cursor: pointer;
 }
 .al__text {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 .al__text b {
@@ -62,7 +62,7 @@
 .al__problem {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
   line-height: 1.4;
@@ -82,21 +82,21 @@
   --check-color: var(--accent); // Schalter selbst: shared/ui/form/choice-controls.css
 }
 .al__link:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 .al__status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  margin: 0 0 0 34px; // unter dem Text, nicht unter dem Haken (22 px Haken + 12 px Abstand)
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 0 var(--space-6); // unter dem Text, nicht unter dem Haken (22 px Haken + 12 px Abstand)
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
 .al__badge {
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--success-soft, #e9f6ef);
   color: var(--success, #1e7a4d);
   font-weight: 700;
@@ -108,9 +108,9 @@
 .al__link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 32px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: var(--text-primary);
@@ -125,7 +125,7 @@
   height: 14px;
 }
 .al__pending {
-  margin: 0 0 0 34px; // unter dem Text, nicht unter dem Haken
+  margin: 0 0 0 var(--space-6); // unter dem Text, nicht unter dem Haken
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
@@ -136,7 +136,7 @@
 .al__error {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--fs-meta);

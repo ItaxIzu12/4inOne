@@ -1,0 +1,94 @@
+// Reise-Dialog (aus travel.scss/travel-late.scss verschoben, O3 Teil 2, 08.12.2026 – dieselben Werte). Gemeinsame
+// Zeilen in ../trip-editor-fields.scss, Chips, Bordkarte, Orte und Titelbild in ../../trip-dialogs.scss.
+.more-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link-hover);
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  text-align: left;
+}
+.more-toggle .muted {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.more-toggle app-icon {
+  width: 18px;
+  height: 18px;
+}
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.overlap-warning .small {
+  font-size: var(--fs-meta);
+}
+.field-error {
+  margin: 0 0 12px;
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+}
+
+// Gepäck: kombinierbare Chips (wie die Kategorie-Chips in Finanzen), ausgewählt mit Häkchen — nicht nur über Farbe.
+.baggage-field {
+  display: grid;
+  gap: 8px;
+}
+.baggage-field__label {
+  color: var(--text, var(--text-primary));
+  font-size: var(--fs-secondary);
+  font-weight: 700;
+}
+.baggage-field__label .muted {
+  font-weight: 400;
+}
+.baggage-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.baggage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.baggage-chip:hover {
+  border-color: var(--border-strong);
+}
+.baggage-chip[aria-pressed='true'] {
+  border-color: var(--text-link);
+  background: var(--accent-soft);
+  color: var(--text-link);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.baggage-chip app-icon {
+  width: 16px;
+  height: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .baggage-chip {
+    transition: none;
+  }
+}
+// „Titelbild entfernen“ steht allein neben „Foto wählen“: 44 px Zielfläche wie der Knopf daneben.
+.cover-field__actions .link {
+  min-height: 44px;
+}

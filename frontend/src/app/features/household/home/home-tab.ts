@@ -1,9 +1,10 @@
 import type { ZuhauseSection } from '../shared/home-logic';
+import { StateBlock } from '../../../shared/ui/data/state-block';
+import { SearchField } from '../../../shared/ui/data/search-field';
 import { AutoLinks } from '../../../shared/features/connections/auto-links';
 import { contractFinance, contractReminder, deviceMaintenance } from '../../../shared/features/connections/auto-link-rules';
 import { HouseholdPeople } from '../shared/household-people.service';
 import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
-import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
 import { lockScrollWhile } from '../../../shared/utils/scroll-lock/scroll-lock';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,8 +34,10 @@ import {
   nextDeviceDeadline,
 } from './devices-logic';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
+import { RoomSelect } from '../shared/masterdata-pickers';
+import { HomeMasterDataStore } from '../data/masterdata.store';
 import { addMonthsIso } from '../shared/household-logic';
-import { RowMenu, RowMenuItem } from '../shared/row-menu';
+import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { normalizeMoneyInput } from '../../../shared/ui/currency/money-input';
 import {
   BILLING_LABEL,
@@ -109,7 +112,7 @@ const DEVICE_STATUS_FORM: SelectOption[] = [
 @Component({
   selector: 'app-ordner-tab',
   standalone: true,
-  imports: [ErrorNoticeDirective, DecimalPipe, AppIcon, AppSelect, Field, ModalForm, AppDatePicker, RowMenu, ConnectionsSection, AttachmentField, ScopeNote, AutoLinks],
+  imports: [StateBlock, SearchField, DecimalPipe, AppIcon, AppSelect, Field, ModalForm, AppDatePicker, RowMenu, ConnectionsSection, AttachmentField, RoomSelect, ScopeNote, AutoLinks],
   templateUrl: './home-tab.html',
   styleUrls: ['../shared/household-common.scss', '../shared/household-stats.scss', './home-tab.scss', './home-layout.scss'],
 })
@@ -124,6 +127,9 @@ export class OrdnerTab {
   readonly newRequest = input(0);
   /** Geräte oder Verträge — vom Seitenkopf gesteuert (Hauptaktion passt sich an). */
   readonly section = model<ZuhauseSection>('geraete');
+  /** Home Phase 03: Geräte stehen unter Inventar, Verträge unter Übersicht – dann ohne Umschalter Geräte | Verträge.
+   * Ein verlinkter Eintrag der anderen Art meldet sich über `sectionChange`; die Seite wechselt dann die Unterseite. */
+  readonly fixedSection = input(false);
 
   protected readonly entries = signal<FolderEntryDto[] | null>(null);
   protected readonly loadError = signal(false);
@@ -213,6 +219,13 @@ export class OrdnerTab {
   protected readonly formName = signal('');
   protected readonly formProvider = signal('');
   protected readonly formCategory = signal('');
+  /** Haushalt V2: Raum eines Geräts aus den Stammdaten; Kategorie bleibt Freitext mit Vorschlägen (der Server ordnet
+   * sie einer Kategorie des Bereichs zu oder legt sie an). */
+  protected readonly formRoomId = signal<Id | null>(null);
+  private readonly masterData = inject(HomeMasterDataStore);
+  protected readonly categorySuggestions = computed(() =>
+    this.masterData.categories().filter((c) => c.scope === this.formKind() && !c.is_archived).map((c) => c.name),
+  );
   protected readonly formStatus = signal<FolderEntryDto['status']>('ACTIVE');
   protected readonly formNotes = signal('');
   protected readonly formCost = signal('');
@@ -488,6 +501,7 @@ export class OrdnerTab {
     this.formName.set(entry.name);
     this.formProvider.set(entry.provider);
     this.formCategory.set(entry.category ?? '');
+    this.formRoomId.set(entry.room_id ?? null);
     this.formStatus.set(entry.status ?? 'ACTIVE');
     this.formNotes.set(entry.notes);
     this.formCost.set(entry.cost ? entry.cost.replace('.', ',') : '');
@@ -616,6 +630,7 @@ export class OrdnerTab {
       last_maintenance: isContract ? null : this.formLastMaintenance() || null,
       model: isContract ? '' : this.formModel().trim(),
       room: '',
+      ...(isContract ? {} : { room_id: this.formRoomId() }),
     };
     if (this.formCostHidden()) {
       delete input.cost;
@@ -623,11 +638,6 @@ export class OrdnerTab {
       delete input.next_cost_from;
     }
     const id = this.editingId();
-    if (id !== null) {
-      // Beim Bearbeiten den Raum nicht überschreiben.
-      const current = (this.entries() ?? []).find((e) => e.id === id);
-      input.room = current?.room ?? '';
-    }
     this.formSaving.set(true);
     this.formError.set(null);
     const request = id === null ? this.provider.createFolderEntry(input) : this.provider.updateFolderEntry(id, input);

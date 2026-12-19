@@ -298,13 +298,6 @@
   .reisen-page {
     padding: 24px 20px 40px;
   }
-  .tabs {
-    gap: 0;
-  }
-  .tabs button {
-    flex: 0 0 auto;
-    padding: 0 10px;
-  }
 
 }
 @include domain.layout;
@@ -355,82 +348,6 @@
   }
   .field-row {
     flex-direction: column;
-  }
-  // Sechs Reiter (Stufe 4): füllen die Breite, wo sie passen; sonst wischbar statt ineinander gequetscht. Symbole nur
-  // am Rechner.
-  .tabs {
-    gap: 0;
-    border: 1px solid var(--border-subtle);
-    background: var(--surface-sunken);
-  }
-  .tabs button {
-    flex: 1 0 auto;
-    min-width: max-content;
-    justify-content: center;
-    margin-bottom: 0;
-    padding: 0 8px;
-    border-bottom: 0;
-    font-size: var(--fs-meta);
-  }
-  .tabs button app-icon {
-    display: none;
-  }
-  .tabs button[aria-selected='true'] {
-    background: var(--travel-soft);
-  }
-
-}
-
-// Gepäck: kombinierbare Chips (wie die Kategorie-Chips in Finanzen), ausgewählt mit Häkchen — nicht nur über Farbe.
-.baggage-field {
-  display: grid;
-  gap: 8px;
-}
-.baggage-field__label {
-  color: var(--text, var(--text-primary));
-  font-size: var(--fs-secondary);
-  font-weight: 700;
-}
-.baggage-field__label .muted {
-  font-weight: 400;
-}
-.baggage-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.baggage-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
-  background: var(--surface-card);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--fs-secondary);
-  cursor: pointer;
-  transition: border-color 150ms ease-out, background-color 150ms ease-out;
-}
-.baggage-chip:hover {
-  border-color: var(--border-strong);
-}
-.baggage-chip[aria-pressed='true'] {
-  border-color: var(--text-link);
-  background: var(--accent-soft);
-  color: var(--text-link);
-  font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.baggage-chip app-icon {
-  width: 16px;
-  height: 16px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .baggage-chip {
-    transition: none;
   }
 }
 

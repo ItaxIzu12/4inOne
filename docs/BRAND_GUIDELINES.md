@@ -49,7 +49,7 @@ ihre Werte, die neutralen Abstufungen (Papier, Schiefer, Nacht) und alle Kontras
 
 ## Schrift
 
-- **Manrope** für Marke, Logo und Überschriften; **Inter** für Oberfläche, Formulare und Fließtext.
+- **Figtree** für Überschriften, Oberfläche, Formulare und Fließtext (seit 19.12.2026); **Manrope** nur für die Wortmarke im Logo.
 - Beide SIL Open Font License, selbst gehostet (`public/fonts`), keine Kursive.
 - Größen, Gewichte, Zeilenhöhen und Ziffern: `docs/DESIGN_TOKENS.md` › Typografie.
 

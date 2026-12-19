@@ -1,0 +1,65 @@
+@if (!hidden() && rows().length) {
+  <section class="hl" [attr.aria-labelledby]="'mp-h-' + entryId()">
+    <h3 class="hl__title" [id]="'mp-h-' + entryId()"><app-icon name="calendar" aria-hidden="true" />Im Kalender</h3>
+    @if (loadError()) {
+      <p class="muted small">{{ loadError() }} <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+    } @else if (state()) {
+      <ul class="mp__list">
+        @for (r of rows(); track r.plan.id) {
+          <li class="mp__row" [attr.aria-busy]="busy() === r.plan.id">
+            @if (r.row?.link; as l) {
+              <p class="hl__status" [class.hl__status--ok]="tone(r.row!) === 'ok'" [class.hl__status--warn]="tone(r.row!) === 'warn'" [class.hl__status--danger]="tone(r.row!) === 'danger'">
+                <app-icon [name]="tone(r.row!) === 'ok' ? 'calendar-check' : 'info'" aria-hidden="true" />
+                <span>
+                  <b>{{ r.plan.title }}</b>
+                  <small>
+                    {{ l.status_label }}@if (l.event?.date) { · Termin {{ day(l.event!.date) }}}
+                    @if (l.status === 'DIVERGED' && r.row!.next_due) { · Wartung fällig {{ day(r.row!.next_due) }}}
+                    · seit {{ moment(l.created_at) }}
+                  </small>
+                </span>
+              </p>
+              <div class="hl__actions">
+                @if (l.can_align) {
+                  <button type="button" class="btn-secondary" [disabled]="!!busy()" (click)="align(r.plan)">Angleichen</button>
+                }
+                @if (l.can_recreate) {
+                  <button type="button" class="btn-secondary" [disabled]="!!busy()" (click)="add(r.plan)">{{ l.status === 'FAILED' ? 'Erneut versuchen' : 'Neu eintragen' }}</button>
+                }
+                @if (confirmUnlink() === r.plan.id) {
+                  <span class="mp__confirm" role="group" [attr.aria-label]="'Verknüpfung für ' + r.plan.title + ' lösen'">
+                    <button type="button" class="btn-link" [disabled]="!!busy()" (click)="unlink(r.plan, false)">Nur lösen, Termin behalten</button>
+                    @if (l.event) {
+                      <button type="button" class="btn-link btn-danger-link" [disabled]="!!busy()" (click)="unlink(r.plan, true)">Termin auch löschen</button>
+                    }
+                    <button type="button" class="btn-link" (click)="confirmUnlink.set(null)">Abbrechen</button>
+                  </span>
+                } @else {
+                  <button type="button" class="btn-link" [disabled]="!!busy()" [attr.aria-label]="'Kalender-Verknüpfung für ' + r.plan.title + ' lösen'" (click)="confirmUnlink.set(r.plan.id)">Lösen …</button>
+                }
+              </div>
+            } @else {
+              <p class="hl__status">
+                <span><b>{{ r.plan.title }}</b><small>{{ r.row?.next_due ? 'Nicht im Kalender' : 'Kein Termin fällig' }}</small></span>
+              </p>
+              @if (r.row?.can_create) {
+                <div class="hl__actions">
+                  <button type="button" class="btn-secondary" [disabled]="!!busy()" [attr.aria-label]="r.plan.title + ' in meinen Kalender eintragen'" (click)="add(r.plan)">
+                    <app-icon name="plus" aria-hidden="true" />{{ busy() === r.plan.id ? 'Wird eingetragen …' : 'In meinen Kalender' }}
+                  </button>
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+      <p class="muted small">Ganztägiger Termin in deinem eigenen Planner. Verschiebst du ihn dort, bleibt er so – hier kannst du ihn angleichen.</p>
+      @if (status()) {<p class="muted small" role="status">{{ status() }}</p>}
+    } @else {
+      <p class="muted small" role="status">Kalender wird geprüft …</p>
+    }
+    @if (error()) {
+      <p class="field-error" role="alert">{{ error() }}</p>
+    }
+  </section>
+}

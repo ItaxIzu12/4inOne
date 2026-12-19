@@ -100,11 +100,15 @@ def guide_steps(user, household) -> dict:
 
 # ------------------------------------------------------------------ Aufräumen (cleanup_expired)
 def cleanup_rules(now) -> dict:
-    from reisen.models import BoardingPass
+    from reisen.models import BoardingPass, BoardingPassFile
 
     cutoff = now.date() - timedelta(days=2)
-    # Bordkarten (Buchungscode!) nur bis 2 Tage nach Reiseende bzw. Flugtag aufbewahren
-    return {'Bordkarten nach der Reise': BoardingPass.objects.filter(Q(trip__end_date__lt=cutoff) | Q(flight_date__lt=cutoff))}
+    # Bordkarten (Buchungscode!) nur bis 2 Tage nach Reiseende bzw. Flugtag aufbewahren; ihre Originale gehen mit
+    # (reisen/file_cleanup.py). Originale ohne Bordkarte (sollte es nicht geben) und Originale abgelaufener Reisen auch.
+    return {
+        'Bordkarten nach der Reise': BoardingPass.objects.filter(Q(trip__end_date__lt=cutoff) | Q(flight_date__lt=cutoff)),
+        'Bordkarten-Originale ohne Bordkarte': BoardingPassFile.objects.filter(Q(passes__isnull=True) | Q(trip__end_date__lt=cutoff)),
+    }
 
 
 def trip_sources(user, ids) -> list[dict]:
@@ -129,5 +133,8 @@ def register() -> None:
     registry.register(registry.GUIDE_STEPS, guide_steps, order=40)
     registry.register(registry.CLEANUP_RULES, cleanup_rules, order=20)
     registry.register(registry.TRIP_SOURCES, trip_sources, order=20)
+    from reisen.reminders import notices
+
+    registry.register(registry.REMINDER_NOTICES, notices, order=20)  # Travel R1: Erinnerungen in der Glocke
     post_delete.connect(revoke_open_invitations(Invitation.Scope.TRIP), sender=Trip, weak=False,
                         dispatch_uid='invitations-trip-deleted')

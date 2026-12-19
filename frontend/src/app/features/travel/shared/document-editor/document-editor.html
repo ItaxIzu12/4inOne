@@ -31,10 +31,20 @@
       <app-select [options]="tripOptions()" [value]="form.controls.trip.value" (valueChange)="tripChanged($event)" inputId="doc-trip" />
     </app-field>
   }
+  @if (bookingOptions().length) {
+    <app-field label="Gehört zur Buchung" [optional]="true" hint="z. B. Hotelbestätigung zur Unterkunft, Fährticket zur Fähre">
+      <app-select [options]="bookingOptions()" formControlName="booking" inputId="doc-booking" />
+    </app-field>
+  }
   <div class="field-row">
-    <app-field label="Gültig bis" [optional]="true" hint="Lumiknot erinnert, bevor es abläuft.">
+    <app-field label="Gültig bis" [optional]="true" hint="Lumiknot zeigt es unter „Bitte prüfen“, bevor es abläuft.">
       <app-date-picker mode="date" formControlName="valid_until" [clearable]="true" />
     </app-field>
+    @if (validValue()) {
+      <app-field label="Erinnern" [optional]="true" hint="Ohne Auswahl: 30 Tage vorher.">
+        <app-select [options]="remindOptions" formControlName="remind_days_before" inputId="doc-remind" />
+      </app-field>
+    }
     @if (sensitive()) {
       <app-field label="Ausstellerland" [optional]="true">
         <input id="doc-country" formControlName="issuing_country" maxlength="60" />
@@ -49,12 +59,22 @@
     }
     @if (file(); as f) {
       <p class="doc-file__name"><app-icon name="file-text" aria-hidden="true" />{{ f.name }} · {{ size(f.size) }} <button type="button" class="link" (click)="file.set(null)">Entfernen</button></p>
+    } @else if (editing()?.has_file && removeFile()) {
+      <p class="doc-file__name doc-file__name--removed" role="status">
+        <app-icon name="trash" aria-hidden="true" />{{ editing()!.file_name }} wird beim Speichern gelöscht.
+        <button type="button" class="link" (click)="removeFile.set(false)">Behalten</button>
+      </p>
     } @else if (editing()?.has_file) {
-      <p class="doc-file__name"><app-icon name="file-text" aria-hidden="true" />{{ editing()!.file_name }} · {{ size(editing()!.size) }}</p>
+      <p class="doc-file__name">
+        <app-icon name="file-text" aria-hidden="true" />{{ editing()!.file_name }} · {{ size(editing()!.size) }}
+        @if (editing()!.mine) {
+          <button type="button" class="link" (click)="removeFile.set(true)" [attr.aria-label]="'Datei ' + editing()!.file_name + ' entfernen'">Datei entfernen</button>
+        }
+      </p>
     }
     <label class="doc-file__pick">
       <input type="file" [accept]="accept" (change)="pick($event)" />
-      <app-icon name="upload" aria-hidden="true" />{{ editing()?.has_file || file() ? 'Andere Datei wählen' : 'PDF oder Foto wählen' }}
+      <app-icon name="upload" aria-hidden="true" />{{ (editing()?.has_file && !removeFile()) || file() ? 'Andere Datei wählen' : 'PDF oder Foto wählen' }}
     </label>
     @if (fileError()) {
       <p class="field-error" role="alert">{{ fileError() }}</p>

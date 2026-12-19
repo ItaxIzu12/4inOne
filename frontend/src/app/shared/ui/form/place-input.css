@@ -20,7 +20,7 @@
 /* gezielter als die globale Regel in form-controls.css (sonst überschreibt sie den Abstand fürs Symbol) */
 .place input[type='text'][role='combobox'] {
   width: 100%;
-  padding-left: 38px;
+  padding-left: var(--space-7);
 }
 .place__spinner {
   position: absolute;
@@ -29,7 +29,7 @@
   width: 16px;
   height: 16px;
   margin-top: -8px;
-  border: 2px solid var(--border-strong, #b9c0ce);
+  border: var(--border-width-strong) solid var(--border-strong, #b9c0ce);
   border-right-color: transparent;
   border-radius: 50%;
   animation: place-spin 0.8s linear infinite;
@@ -51,9 +51,9 @@
   inset: auto;
   max-width: min(520px, calc(100vw - 16px));
   margin: 0;
-  padding: 6px;
+  padding: var(--space-2);
   overflow-y: auto;
-  border: 1px solid var(--border, #dfe4ed);
+  border: var(--border-width) solid var(--border, #dfe4ed);
   border-radius: var(--radius-md);
   background: var(--surface, #fff);
   color: var(--text);
@@ -61,14 +61,14 @@
 }
 .place__list {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .place__group {
   display: grid;
   gap: 2px;
 }
 .place__head {
-  padding: 6px 10px 2px;
+  padding: var(--space-2) var(--space-2) 2px;
   color: var(--text-secondary);
   font-size: var(--fs-meta, 13px);
   font-weight: 700;
@@ -76,9 +76,9 @@
 .place__option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 6px 10px;
+  padding: var(--space-2);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -111,15 +111,15 @@
 }
 /* D41: einmalige Frage nach der weltweiten Ortssuche – abgesetzt, Erklärung darf umbrechen */
 .place__group--consent {
-  padding-top: 6px;
-  border-top: 1px solid var(--border, #dfe4ed);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--border, #dfe4ed);
 }
 .place__option--consent .place__text small {
   white-space: normal;
 }
 /* Pflichtangabe der OpenStreetMap-Lizenz (ODbL), sobald Treffer von dort stammen */
 .place__credit {
-  margin: 6px 10px 2px;
+  margin: var(--space-2) var(--space-2) 2px;
   color: var(--text-secondary);
   font-size: var(--fs-meta, 13px);
 }

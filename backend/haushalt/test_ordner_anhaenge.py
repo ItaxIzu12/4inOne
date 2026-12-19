@@ -119,10 +119,17 @@ def test_only_photos_and_pdf_and_limits(admin, client_for, monkeypatch):
     assert _attach(client, entry, 'liste.txt', b'Pass').status_code == 400
     assert _attach(client, entry, 'evil.svg', b'<svg onload=alert(1)>').status_code == 400
     assert _attach(client, entry, 'kaputt.jpg', b'\xff\xd8\xff' + b'\x00' * 40).status_code == 400
-    monkeypatch.setattr(services, 'MAX_FOLDER_ATTACHMENTS', 1)
+    # Geräte (Inventar, Home Phase 07): eigene Grenze inventory.MAX_DOCUMENTS (30), Verträge weiter 10
+    from haushalt import inventory
+
+    monkeypatch.setattr(inventory, 'MAX_DOCUMENTS', 1)
     assert _attach(client, entry).status_code == 201
     assert _attach(client, entry).status_code == 400
-    monkeypatch.setattr(services, 'MAX_FOLDER_ATTACHMENTS', 10)
+    contract = client.post(URL, {'kind': 'vertrag', 'name': 'Strom'}, format='json').data['id']
+    monkeypatch.setattr(services, 'MAX_FOLDER_ATTACHMENTS', 1)
+    assert _attach(client, contract).status_code == 201
+    assert _attach(client, contract).status_code == 400
+    monkeypatch.setattr(inventory, 'MAX_DOCUMENTS', 10)
     monkeypatch.setattr(services, 'FOLDER_FILES_QUOTA', 10)
     assert _attach(client, entry).status_code == 400
 

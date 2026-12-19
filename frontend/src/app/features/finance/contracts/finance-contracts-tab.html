@@ -67,7 +67,7 @@
               }
               <button type="button" class="ct-btn" (click)="edit(c)" [attr.aria-label]="c.name + ' bearbeiten'">Bearbeiten</button>
               @let documentCount = documents(c);
-              <a class="ct-link" [routerLink]="folderLink()" [queryParams]="{ tab: 'zuhause', bereich: 'vertraege', vertrag: c.id }" [fragment]="'haushalt-vertrag-' + c.id">
+              <a class="ct-link" [routerLink]="folderLink()" [queryParams]="{ bereich: 'vertraege', vertrag: c.id }" [fragment]="'haushalt-vertrag-' + c.id">
                 {{ documentCount === 1 ? '1 Dokument' : documentCount ? documentCount + ' Dokumente' : 'Dokumente' }} im Haushaltsordner
               </a>
             </div>

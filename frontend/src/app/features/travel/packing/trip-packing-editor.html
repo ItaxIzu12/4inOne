@@ -1,0 +1,27 @@
+<app-modal-form
+  icon="luggage"
+  [formGroup]="form"
+  [title]="editId() ? 'Artikel bearbeiten' : 'Artikel hinzufügen'"
+  [open]="!!request()"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="editId() ? 'Artikel löschen' : ''"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  <app-field label="Name">
+    <input id="packing-item-title" formControlName="title" maxlength="120" required />
+  </app-field>
+  <div class="field-row">
+    <app-field label="Kategorie">
+      <app-select formControlName="category" [options]="categoryOptions" />
+    </app-field>
+    <app-field label="Menge">
+      <input id="packing-item-quantity" formControlName="quantity" type="number" min="1" max="99" />
+    </app-field>
+  </div>
+  <app-field label="Notiz" [optional]="true">
+    <input id="packing-item-note" formControlName="note" maxlength="240" />
+  </app-field>
+</app-modal-form>

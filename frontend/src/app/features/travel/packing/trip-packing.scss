@@ -90,6 +90,11 @@
   background: var(--blue-soft);
   color: var(--text-primary);
 }
+// A11y-Audit 18.12.2026: Tastaturfokus nicht nur als zarte Fläche, sondern mit Rand innen (1.4.11 / 2.4.7)
+.quick__category ::ng-deep .select__trigger:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 .quick__submit {
   position: relative;
   min-height: 40px;

@@ -6,6 +6,7 @@ import { BookingMoment, bookingMoments } from './booking-logic';
 import { dayDiff, deviceZone, zonedClock } from './trip-time';
 import { parseMoneyInput } from '../../../shared/ui/currency/money-input';
 import { TripLifecycle, tripLifecycle } from './trip-lifecycle';
+import { Span, eventDuration, overlaps } from './planning-logic';
 
 // ---------- Status ----------
 export const STATUS_ORDER: TripStatus[] = ['PLANNED', 'CONFIRMED', 'DONE', 'CANCELLED'];
@@ -149,7 +150,7 @@ export const PACKING_META: Record<PackingCategory, { label: string; icon: IconNa
   KLEIDUNG: { label: 'Kleidung', icon: 'shirt' },
   TECHNIK: { label: 'Technik', icon: 'smartphone' },
   HYGIENE: { label: 'Hygiene', icon: 'bottle' },
-  GESUNDHEIT: { label: 'Gesundheit', icon: 'pill' },
+  GESUNDHEIT: { label: 'Reiseapotheke', icon: 'pill' },
   UNTERWEGS: { label: 'Unterwegs', icon: 'backpack' },
   SONSTIGES: { label: 'Sonstiges', icon: 'package' },
 };
@@ -180,12 +181,15 @@ export function percent(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 // ---------- Budget ----------
-export const BUDGET_ORDER: BudgetCategory[] = ['UNTERKUNFT', 'TRANSPORT', 'ESSEN', 'AKTIVITAETEN', 'SHOPPING', 'SONSTIGES', 'RESERVE'];
+// Flüge und Versicherung seit 07.12.2026 (docs/travel/TRAVEL_BUDGET_SYSTEM.md § 2)
+export const BUDGET_ORDER: BudgetCategory[] = ['FLUEGE', 'UNTERKUNFT', 'TRANSPORT', 'ESSEN', 'AKTIVITAETEN', 'VERSICHERUNG', 'SHOPPING', 'SONSTIGES', 'RESERVE'];
 export const BUDGET_META: Record<BudgetCategory, { label: string; icon: IconName }> = {
+  FLUEGE: { label: 'Flüge', icon: 'travel' },
   UNTERKUNFT: { label: 'Unterkunft', icon: 'bed' },
   TRANSPORT: { label: 'Transport', icon: 'train' },
   ESSEN: { label: 'Essen', icon: 'utensils' },
   AKTIVITAETEN: { label: 'Aktivitäten', icon: 'ticket' },
+  VERSICHERUNG: { label: 'Versicherung', icon: 'umbrella' },
   SHOPPING: { label: 'Shopping', icon: 'cart' },
   SONSTIGES: { label: 'Sonstiges', icon: 'more' },
   RESERVE: { label: 'Reserve', icon: 'shield' },
@@ -205,7 +209,7 @@ export interface BudgetRow {
 export function budgetRows(planned: TripBudgetCategory[], expenses: TripExpense[], currency: string): BudgetRow[] {
   return BUDGET_ORDER.map((category) => {
     const plan = Number(planned.find((p) => p.category === category)?.planned_amount ?? 0);
-    const spent = expenses.filter((e) => (e.category ?? 'SONSTIGES') === category).reduce((s, e) => s + tripValue(e, currency), 0);
+    const spent = expenses.filter((e) => (e.category ?? 'SONSTIGES') === category).reduce((s, e) => s + expenseValue(e, currency), 0);
     return {
       category,
       ...BUDGET_META[category],
@@ -234,6 +238,13 @@ export function formatMoney(value: string | number, currency: string, compact = 
 export function tripValue(expense: Pick<TripExpense, 'amount' | 'amount_trip' | 'currency'>, tripCurrency: string): number {
   if (expense.amount_trip != null) return Number(expense.amount_trip);
   return expense.currency === tripCurrency || !expense.currency ? Number(expense.amount) : 0;
+}
+
+/** Beitrag einer Ausgabe zum Budget in Reisewährung: Erstattungen zählen negativ (docs/travel/TRAVEL_BUDGET_SYSTEM.md
+ * § 3). Ohne Umrechnung 0 – wie `tripValue`. */
+export function expenseValue(expense: Pick<TripExpense, 'amount' | 'amount_trip' | 'currency' | 'kind'>, tripCurrency: string): number {
+  const value = tripValue(expense, tripCurrency);
+  return expense.kind === 'REFUND' ? -value : value;
 }
 
 // ---------- Planung ----------
@@ -325,10 +336,12 @@ export function taskTimeline(
 // ---------- Budget: Farben je Kategorie (gestapelter Balken, immer mit Beschriftung) ----------
 export const BUDGET_COLOR: Record<BudgetCategory, string> = {
   // Semantische Tokens statt Hexwerten (30.11.2026): folgen dem Dunkelmodus; die Kategorie steht immer als Wort daneben.
+  FLUEGE: 'var(--travel-graphic)',
   UNTERKUNFT: 'var(--travel-fill)',
   TRANSPORT: 'var(--chart-blue)',
   ESSEN: 'var(--chart-amber)',
   AKTIVITAETEN: 'var(--chart-green)',
+  VERSICHERUNG: 'var(--household-accent)',
   SHOPPING: 'var(--organization-accent)', // nicht Rot: Rot heißt in Lumiknot „über Budget“
   SONSTIGES: 'var(--text-secondary)',
   RESERVE: 'var(--border-strong)',
@@ -386,14 +399,27 @@ export interface ItineraryEntry {
   meta: string;
   event?: TripEvent;
   moment?: BookingMoment;
+  /** Programmpunkt ohne feste Uhrzeit (steht oben im Tag, eigene Reihenfolge) */
+  untimed?: boolean;
+  /** Titel der Einträge, mit denen sich dieser zeitlich überschneidet (nur Hinweis) */
+  overlaps?: string[];
 }
 
+const RESERVATION_LABELS = { NEEDED: 'Reservierung nötig', RESERVED: 'Reserviert' } as const;
+/** „Ort · Adresse · 2 Std. · Reserviert · 12,50 € · Notiz“ – nur, was eingetragen ist. */
+export function eventMeta(e: TripEvent): string {
+  const cost = e.cost_amount && e.cost_currency ? formatMoney(e.cost_amount, e.cost_currency) : '';
+  // Herkunft zuletzt: „aus Entdecken“ (die Idee selbst bleibt privat, docs/travel/TRAVEL_DISCOVERY_SYSTEM.md § 5)
+  return [e.location, e.address, eventDuration(e), e.reservation ? RESERVATION_LABELS[e.reservation] : '', cost, e.note, e.from_idea ? 'aus Entdecken' : '']
+    .filter((v) => v?.trim()).join(' · ');
+}
 /** Tag eines Programmpunkts: mit Ortszeitzone deren Kalendertag, sonst (ältere Einträge) der Tag auf diesem Gerät. */
 function eventDay(e: TripEvent): string {
   return e.local?.start_date ?? localDay(new Date(e.starts_at));
 }
 /** Zeit eines Programmpunkts: mit Ortszeitzone in Ortszeit (mit Kürzel, wenn sie von der Gerätezeit abweicht). */
 export function eventClock(e: TripEvent, device = deviceZone()): string {
+  if (e.untimed) return '';
   if (!e.timezone || !e.local) return eventTime(e);
   const start = zonedClock(e.starts_at, e.timezone, device);
   if (!e.ends_at || !e.local.end_time) return start;
@@ -416,11 +442,29 @@ export function itinerary(
   const dayOf = (e: TripEvent) => eventDay(e);
   const all: (ItineraryEntry & { day: string })[] = [
     ...sorted.map((e) => ({ key: `e${e.id}`, sort: e.starts_at, day: dayOf(e), title: e.title, time: eventClock(e, device), kind: e.kind,
-      meta: [e.location, e.note].filter((v) => v?.trim()).join(' · '), event: e })),
+      meta: eventMeta(e), event: e, untimed: !!e.untimed })),
     ...bookings.flatMap((b) => bookingMoments(b, device)).map((m) => ({ key: m.key, sort: m.sort, day: m.day, title: m.title, time: m.time,
       kind: m.kind, meta: m.meta, moment: m })),
   ].sort((a, b) => a.sort.localeCompare(b.sort) || a.key.localeCompare(b.key));
-  const entriesOn = (test: (day: string) => boolean) => all.filter((x) => test(x.day));
+  // Überschneidungen (Planung 05.12.2026): Programmpunkte mit Uhrzeit, Fahrten und Aktivitäts-Buchungen – nicht
+  // Check-in/-out und Mietwagen-Übergaben, die fallen legitim in andere Zeiträume. Über Tage hinweg (Nachtzug).
+  const spans: Span[] = [];
+  for (const x of all) {
+    if (x.event && !x.event.untimed) {
+      spans.push({ key: x.key, title: x.title, start: Date.parse(x.event.starts_at), end: Date.parse(x.event.ends_at ?? x.event.starts_at) });
+    } else if (x.moment && x.moment.booking.start_time && x.moment.booking.kind !== 'STAY' && x.moment.booking.kind !== 'CAR_RENTAL') {
+      const b = x.moment.booking;
+      spans.push({ key: x.key, title: x.title, start: Date.parse(b.starts_at), end: Date.parse(b.end_time && b.ends_at ? b.ends_at : b.starts_at) });
+    }
+  }
+  const clashes = overlaps(spans);
+  for (const x of all) if (clashes.has(x.key)) x.overlaps = clashes.get(x.key);
+  // Im Tag: zuerst die Einträge ohne Uhrzeit in ihrer Reihenfolge, dann nach Zeitpunkt
+  const entriesOn = (test: (day: string) => boolean) => {
+    const list = all.filter((x) => test(x.day));
+    const loose = list.filter((x) => x.untimed).sort((a, b) => (a.event!.position ?? 0) - (b.event!.position ?? 0) || a.event!.id - b.event!.id);
+    return [...loose, ...list.filter((x) => !x.untimed)];
+  };
   const days: ItineraryDay[] = [];
   const before = sorted.filter((e) => dayOf(e) < trip.start_date);
   const beforeEntries = entriesOn((d) => d < trip.start_date);
@@ -521,9 +565,11 @@ export function computeBalances(
     }
     if (!names.has(e.paid_by)) names.set(e.paid_by, e.paid_by_name || 'Jemand');
     const cents = toCents(e.amount_trip);
-    paid.set(e.paid_by, (paid.get(e.paid_by) ?? 0) + cents);
+    // Erstattung (07.12.2026): wie im Backend (reisen/split.py) mit umgekehrtem Vorzeichen
+    const sign = e.kind === 'REFUND' ? -1 : 1;
+    paid.set(e.paid_by, (paid.get(e.paid_by) ?? 0) + sign * cents);
     const who = e.shared_with?.length ? e.shared_with : travellers;
-    for (const [id, part] of splitEqually(cents, who)) share.set(id, (share.get(id) ?? 0) + part);
+    for (const [id, part] of splitEqually(cents, who)) share.set(id, (share.get(id) ?? 0) + sign * part);
   }
   const balance = new Map<number, number>([...names.keys()].map((id) => [id, (paid.get(id) ?? 0) - (share.get(id) ?? 0)]));
   for (const s of settlements) {

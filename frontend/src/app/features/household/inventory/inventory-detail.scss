@@ -1,0 +1,230 @@
+// Detail eines Gegenstands (Home Phase 07). Kopf, Zähler, Aktionen und Listenzeilen aus pantry-detail.scss (gleiches
+// Muster wie Vorräte); hier Produktbild, Bereichsreiter, Faktenliste und die Zeilen für Fristen, Wartung und Dokumente.
+// .form ist eine Flex-Spalte mit fester Höhe und eigenem Scrollen: nichts darin darf schrumpfen (die Reiterzeile mit
+// overflow-x würde sonst auf 1 px zusammengedrückt).
+.inv > * {
+  flex-shrink: 0;
+}
+.inv__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.inv__cover,
+.inv__icon {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+}
+.inv__cover {
+  object-fit: cover;
+  background: var(--surface-pressed);
+}
+.inv__icon {
+  display: grid;
+  place-items: center;
+  background: var(--household-soft);
+  color: var(--household-accent);
+}
+.inv__icon app-icon {
+  width: 26px;
+  height: 26px;
+}
+.inv__badges {
+  display: flex;
+  gap: 6px;
+}
+.badge {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-pressed);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.inv__tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.inv__tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inv__tab[aria-selected='true'] {
+  border-bottom-color: var(--household-accent);
+  color: var(--text-primary);
+}
+.inv__tab:focus-visible,
+.inv__summary:focus-visible,
+.inv__rowmain:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.inv__panel {
+  display: grid;
+  gap: var(--space-3);
+}
+.inv__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.inv__summary app-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--household-accent);
+}
+.inv__summary.is-warn {
+  background: var(--warning-soft);
+}
+.inv__summary.is-danger {
+  background: var(--danger-soft);
+}
+.inv__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+.inv__facts dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.inv__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.inv__notes {
+  margin: 0;
+  white-space: pre-line;
+}
+.inv__list {
+  margin: 0;
+}
+.inv__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.inv__rowmain {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-2) 4px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.inv__rowmain:hover {
+  background: var(--surface-pressed);
+}
+.inv__rowmain--static {
+  cursor: default;
+}
+.inv__rowtitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.inv__rowtitle app-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+.inv__row.is-warn .inv__when {
+  font-weight: 700;
+}
+.inv__row.is-danger .inv__when {
+  color: var(--danger);
+  font-weight: 700;
+}
+.inv__row.is-muted .inv__rowtitle {
+  color: var(--text-secondary);
+}
+.inv__terms {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  white-space: pre-line;
+}
+.inv__doclink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  font-size: var(--fs-meta);
+}
+.inv__doclink app-icon {
+  width: 14px;
+  height: 14px;
+}
+.inv__doctype {
+  flex: 0 0 auto;
+  width: 11rem;
+}
+.inv__upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.quick {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+.quick app-icon {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 599px) {
+  .inv__row {
+    flex-wrap: wrap;
+  }
+  .inv__doctype {
+    width: auto;
+    flex: 1 1 8rem;
+  }
+  .quick__text {
+    display: none;
+  }
+}

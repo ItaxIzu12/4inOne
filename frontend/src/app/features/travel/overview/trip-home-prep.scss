@@ -1,0 +1,100 @@
+// Reise › Übersicht › Zuhause vorbereiten (Home Phase 08 § 6): feste Vorlagen, Aufgaben landen im Haushalt.
+:host {
+  display: block;
+  margin-bottom: 16px;
+}
+:host:empty {
+  display: none;
+}
+.thp {
+  display: grid;
+  gap: 10px;
+}
+.thp .card-head {
+  margin-bottom: 0;
+}
+.thp__list,
+.thp__choices,
+.thp__history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thp__list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+}
+.thp__list li + li,
+.thp__choices li + li {
+  border-top: 1px solid var(--line);
+}
+.thp__list li > span,
+.thp__choice span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.thp__list app-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--blue);
+}
+.thp__form {
+  display: grid;
+  gap: 12px;
+}
+.thp__choices li {
+  display: grid;
+  gap: 6px;
+  padding: 6px 0;
+}
+.thp__choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.thp__choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--travel-fill);
+}
+.thp__due {
+  display: grid;
+  gap: 4px;
+  padding-left: 30px;
+  max-width: 280px;
+}
+.thp__label {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.thp__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.thp__note {
+  padding: 10px 12px;
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-sunken);
+  font-size: var(--fs-secondary);
+}
+.thp__error {
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.thp__history {
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}

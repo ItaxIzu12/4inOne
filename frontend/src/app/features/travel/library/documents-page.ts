@@ -6,7 +6,11 @@ import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { ChecklistTemplate, ReisenApi, TravelDocument, Trip } from '../data/travel-api.service';
 import { DocumentEditor, DocumentEditorRequest } from '../shared/document-editor/document-editor';
 import { DocumentList } from '../shared/document-list/document-list';
-import { fileSize, validity } from '../shared/document-logic';
+import { DOCUMENT_META, DOCUMENT_ORDER, DocumentStatusFilter, fileSize, filterDocuments, validity } from '../shared/document-logic';
+import { TemplateEditor, TemplateEditorRequest } from '../shared/template-editor/template-editor';
+import { daysBeforeLabel } from '../shared/checklist-template-logic';
+import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
+import { DocumentCategory } from '../data/travel-api.service';
 import { TravelEditorialTheme } from '../shared/travel-editorial-theme';
 import { TravelPageHeader } from '../shared/travel-page-header';
 import { MobileAction } from '../../../shared/ui/mobile-action/mobile-action';
@@ -19,7 +23,7 @@ import { localDay } from '../shared/travel-logic';
  */
 @Component({
   selector: 'app-documents-page',
-  imports: [AppShell, AppIcon, DocumentEditor, DocumentList, TravelEditorialTheme, TravelPageHeader, MobileAction],
+  imports: [AppShell, AppIcon, AppSelect, DocumentEditor, DocumentList, TemplateEditor, TravelEditorialTheme, TravelPageHeader, MobileAction],
   templateUrl: './documents-page.html',
   styleUrls: ['../shared/trip-common.scss', './documents-page.scss'],
 })
@@ -34,8 +38,24 @@ export class DocumentsPage {
   readonly loading = signal(true);
   readonly error = signal('');
   readonly request = signal<DocumentEditorRequest | null>(null);
-  readonly renaming = signal<number | null>(null);
+  readonly templateRequest = signal<TemplateEditorRequest | null>(null);
   readonly templateMessage = signal('');
+  // Suche und Filter (docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md § 5)
+  readonly query = signal('');
+  readonly categoryFilter = signal<DocumentCategory | ''>('');
+  readonly statusFilter = signal<DocumentStatusFilter>('all');
+  readonly categoryOptions: SelectOption[] = [{ value: '', label: 'Alle Arten' }, ...DOCUMENT_ORDER.map((c) => ({ value: c, label: DOCUMENT_META[c].label }))];
+  readonly statusOptions: { value: DocumentStatusFilter; label: string }[] = [
+    { value: 'all', label: 'Alle' },
+    { value: 'attention', label: 'Bitte prüfen' },
+    { value: 'file', label: 'Mit Datei' },
+    { value: 'nofile', label: 'Ohne Datei' },
+  ];
+  readonly filtering = computed(() => !!this.query().trim() || !!this.categoryFilter() || this.statusFilter() !== 'all');
+  readonly visible = computed(() =>
+    filterDocuments(this.documents(), { query: this.query(), category: this.categoryFilter(), status: this.statusFilter() }, this.today, (d) => this.tripOf(d)),
+  );
+  protected readonly daysLabel = daysBeforeLabel;
   readonly today = localDay(new Date());
   protected readonly size = fileSize;
 
@@ -44,15 +64,15 @@ export class DocumentsPage {
   }
   /** Rot oder bernstein: abgelaufen, vor Reiseende, bald */
   readonly attention = computed(() =>
-    this.documents().filter((d) => {
+    this.visible().filter((d) => {
       const tone = validity(d, this.today, this.tripOf(d))?.tone;
       return tone === 'red' || tone === 'amber';
     }),
   );
-  readonly general = computed(() => this.documents().filter((d) => !d.trip && !this.attention().includes(d)));
+  readonly general = computed(() => this.visible().filter((d) => !d.trip && !this.attention().includes(d)));
   readonly byTrip = computed(() => {
     const groups = new Map<number, { title: string; items: TravelDocument[] }>();
-    for (const d of this.documents()) {
+    for (const d of this.visible()) {
       if (!d.trip || this.attention().includes(d)) continue;
       const group = groups.get(d.trip) ?? { title: d.trip_title || this.tripOf(d)?.title || 'Reise', items: [] };
       group.items.push(d);
@@ -104,22 +124,47 @@ export class DocumentsPage {
     this.request.set(null);
   }
 
-  rename(t: ChecklistTemplate, title: string): void {
-    const name = title.trim();
-    if (!name || name === t.title) {
-      this.renaming.set(null);
-      return;
-    }
+  setCategoryFilter(value: string): void {
+    this.categoryFilter.set(value as DocumentCategory | '');
+  }
+  resetFilter(): void {
+    this.query.set('');
+    this.categoryFilter.set('');
+    this.statusFilter.set('all');
+  }
+
+  templateSaved(t: ChecklistTemplate): void {
+    const exists = this.templates().some((x) => x.id === t.id);
+    this.templates.update((list) => (exists ? list.map((x) => (x.id === t.id ? t : x)) : [...list, t]));
+    this.templateRequest.set(null);
+    this.templateMessage.set(`Vorlage „${t.title}“ gespeichert.`);
+  }
+  templateRemoved(id: number): void {
+    const t = this.templates().find((x) => x.id === id);
+    this.templates.update((list) => list.filter((x) => x.id !== id));
+    this.templateRequest.set(null);
+    this.templateMessage.set(`Vorlage „${t?.title ?? ''}“ gelöscht.`);
+  }
+  duplicate(t: ChecklistTemplate): void {
     this.api
-      .saveTemplate({ title: name }, t.id)
+      .duplicateTemplate(t.id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: (saved) => {
-          this.templates.update((list) => list.map((x) => (x.id === saved.id ? saved : x)));
-          this.renaming.set(null);
+        next: (copy) => {
+          this.templates.update((list) => [...list, copy]);
+          this.templateMessage.set(`Kopie „${copy.title}“ angelegt.`);
         },
-        error: () => this.templateMessage.set('Die Vorlage konnte nicht umbenannt werden.'),
+        error: (err: { error?: { detail?: string | string[] } }) => {
+          const detail = err?.error?.detail;
+          this.templateMessage.set((Array.isArray(detail) ? detail[0] : detail) || 'Die Vorlage konnte nicht dupliziert werden.');
+        },
       });
+  }
+  /** Kurzinfo je Vorlage: Anzahl, bei Vorbereitung der früheste Termin */
+  templateInfo(t: ChecklistTemplate): string {
+    const count = `${t.items.length} ${t.items.length === 1 ? 'Eintrag' : 'Einträge'}`;
+    const days = t.items.map((i) => i.days_before).filter((d): d is number => d !== undefined && d !== null);
+    return t.kind === 'TASKS' && days.length ? `${count} · ab ${this.daysLabel(Math.max(...days))}` : count;
   }
   removeTemplate(t: ChecklistTemplate): void {
     this.api

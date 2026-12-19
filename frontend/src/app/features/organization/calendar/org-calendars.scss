@@ -3,12 +3,6 @@
 :host {
   display: block;
 }
-[data-color='green'] { --cal: #2e8b57; }
-[data-color='blue'] { --cal: #2f6fb5; }
-[data-color='amber'] { --cal: #b8741a; }
-[data-color='rose'] { --cal: #c4456f; }
-[data-color='violet'] { --cal: #7451b8; }
-[data-color='slate'] { --cal: #5b6b7f; }
 .cal-dot {
   display: inline-block;
   flex: 0 0 10px;

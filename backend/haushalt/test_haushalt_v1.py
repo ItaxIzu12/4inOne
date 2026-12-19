@@ -362,6 +362,61 @@ def test_device_status_and_past_dates(anna, client_for):
     assert client.delete(f'{FOLDER}{device.data["id"]}/').status_code == 204
 
 
+def test_auto_renewed_contract_past_its_end_asks_for_the_new_term(household):
+    """Automatisch verlängert, eingetragenes Ende vorbei: keine vergangene (oder geratene) Kündigungsfrist, sondern ab
+    heute der Hinweis „Laufzeitende eintragen“. Ohne Verlängerung, gekündigt oder mit noch laufendem Ende nicht."""
+    from datetime import date
+
+    from haushalt import services
+    from haushalt.models import FolderEntry
+
+    today = date(2026, 12, 11)
+    strom = FolderEntry(kind='vertrag', name='Strom', end_date=date(2026, 6, 30), notice_period_months=1, auto_renewal=True)
+    assert services.term_outdated(strom, today)
+    assert services.contract_status(strom, today) == 'ACTIVE'
+    assert services.folder_deadlines(strom, today) == [
+        {'art': 'laufzeit', 'datum': today, 'titel': 'Laufzeitende eintragen: Strom'}
+    ]
+    running = FolderEntry(kind='vertrag', name='Gas', end_date=date(2027, 6, 30), notice_period_months=1, auto_renewal=True)
+    assert not services.term_outdated(running, today)
+    assert services.folder_deadlines(running, today)[0]['art'] == 'kuendigung'
+    last_day = FolderEntry(kind='vertrag', name='Handy', end_date=today, notice_period_days=30, auto_renewal=True)
+    assert not services.term_outdated(last_day, today)
+    ended = FolderEntry(kind='vertrag', name='Alt', end_date=date(2026, 6, 30), notice_period_months=1)
+    assert not services.term_outdated(ended, today) and services.folder_deadlines(ended, today) == []
+    cancelled = FolderEntry(
+        kind='vertrag', name='Weg', end_date=date(2026, 6, 30), auto_renewal=True, status='CANCELLED'
+    )
+    assert not services.term_outdated(cancelled, today) and services.folder_deadlines(cancelled, today) == []
+    device = FolderEntry(kind='geraet', name='Router', end_date=date(2026, 6, 30), auto_renewal=True)
+    assert not services.term_outdated(device, today)
+
+
+def test_outdated_term_shows_in_upcoming_list_and_detail(anna, household, client_for):
+    from haushalt.models import FolderEntry
+
+    today = timezone.localdate()
+    entry = FolderEntry.objects.create(
+        household=household, kind='vertrag', name='Internet', end_date=today - timedelta(days=40),
+        notice_period_days=30, auto_renewal=True, created_by=anna,
+    )
+    client = client_for(anna)
+    data = client.get(OVERVIEW).data
+    assert [(d['name'], d['art'], d['days']) for d in data['deadlines']] == [('Internet', 'laufzeit', 0)]
+    assert data['contract_list'][0]['term_outdated'] is True
+    assert data['summary']['contracts'] == 1  # läuft weiter, zählt als laufender Vertrag
+    detail = client.get(f'/api/v1/haushalt/ordner/{entry.pk}/').data
+    assert detail['term_outdated'] is True
+    assert detail['deadlines'] == [{'art': 'laufzeit', 'datum': today.isoformat(), 'titel': 'Laufzeitende eintragen: Internet'}]
+    # Neues Laufzeitende eingetragen → wieder eine echte Kündigungsfrist
+    new_end = today + timedelta(days=365)
+    r = client.patch(f'/api/v1/haushalt/ordner/{entry.pk}/', {'end_date': new_end.isoformat()}, format='json')
+    assert r.status_code == 200, r.data
+    assert r.data['term_outdated'] is False
+    assert r.data['deadlines'][0]['art'] == 'kuendigung'
+    assert r.data['cancellation_deadline'] == (new_end - timedelta(days=30)).isoformat()
+
+
 def test_upcoming_uses_one_30_day_window(anna, household, client_for):
     from haushalt import services
     from haushalt.models import FolderEntry

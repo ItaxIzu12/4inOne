@@ -127,7 +127,7 @@ for (const width of [390, 1440]) {
 }
 
 test('Fehlender Vertragslink zeigt einen Hinweis und markiert keinen anderen Vertrag', async ({ page }) => {
-  await page.goto('/demo/haushalt?tab=zuhause&bereich=vertraege&vertrag=999999999');
+  await page.goto('/demo/haushalt?bereich=vertraege&vertrag=999999999');
   await expect(page.getByRole('status').filter({ hasText: 'Dieser Vertrag existiert nicht.' })).toBeVisible();
   await expect(page.locator('app-ordner-tab .rows [aria-current="true"]')).toHaveCount(0);
 });

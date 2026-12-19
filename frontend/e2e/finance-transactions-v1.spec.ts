@@ -67,9 +67,10 @@ test('Sortierung nach Betrag und CSV-Export', async ({ page }) => {
   await setup(page);
   await page.locator('app-select').filter({ hasText: 'Neueste zuerst' }).click();
   await page.getByRole('option', { name: 'Höchster Betrag' }).click();
-  const amounts = await page.locator('#all-rows .rows strong').allTextContents();
-  const numbers = amounts.slice(0, 4).map((t) => Number(t.replace(/[^\d,]/g, '').replace(',', '.')));
-  expect([...numbers].sort((a, b) => b - a)).toEqual(numbers);
+  // Die Liste sortiert nach der Auswahl neu – erst prüfen, wenn sie es getan hat (CI las vorher noch die Datumsreihenfolge)
+  const amounts = async () =>
+    (await page.locator('#all-rows .rows strong').allTextContents()).slice(0, 4).map((t) => Number(t.replace(/[^\d,]/g, '').replace(',', '.')));
+  await expect.poll(async () => { const numbers = await amounts(); return numbers.every((n, i) => i === 0 || numbers[i - 1] >= n); }).toBe(true);
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Als CSV exportieren' }).click();

@@ -5,7 +5,7 @@
   justify-items: center;
   gap: 28px;
   padding: 48px 20px;
-  background: linear-gradient(160deg, light-dark(#f6f9ff, #1d273a), light-dark(#eefaf3, #1e3829));
+  background: var(--surface-app);
 }
 .inv-brand {
   font-size: 24px;
@@ -19,7 +19,7 @@
   width: min(520px, 100%);
   padding: 28px;
   border: 1px solid light-dark(#e3e9f4, #343a47);
-  border-radius: 22px;
+  border-radius: 16px;
   background: var(--surface-card);
 }
 .inv-card h1 {

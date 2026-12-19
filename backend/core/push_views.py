@@ -25,7 +25,7 @@ from .models import PushSubscription, UserPreference
 from .push_delivery import deliver
 from .throttling import LocalCacheThrottle
 
-TOPICS = {'checkin': 'push_checkin', 'departure': 'push_departure', 'trip_start': 'push_trip_start'}
+TOPICS = {'checkin': 'push_checkin', 'departure': 'push_departure', 'trip_start': 'push_trip_start', 'calendar': 'push_calendar', 'tasks': 'push_tasks', 'household': 'push_household'}
 
 
 class _PerUserThrottle(LocalCacheThrottle):

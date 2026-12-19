@@ -1,0 +1,137 @@
+// Bestandsdialog (Home Phase 06): Menge + Einheit in einer Zeile, Chargenwahl als ruhige Liste, Warnungen in den
+// Statusfarben (Gefahr nur für überschrittene Verbrauchsdaten, Bernstein für MHD).
+.lead {
+  margin: 0;
+}
+.take-kind {
+  margin-bottom: var(--space-2);
+}
+.amount-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+.take-all {
+  min-height: var(--control-height);
+}
+.choices,
+.expiry {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.choices legend,
+.expiry legend {
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-label, 14px);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  cursor: pointer;
+}
+.choice input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--household-accent);
+}
+.choice__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.choice__text small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.choice.is-selected {
+  border-color: var(--household-accent);
+  background: var(--household-soft);
+}
+.choice.is-warn .choice__text small {
+  color: var(--text-primary);
+}
+.choice.is-danger .choice__text small {
+  color: var(--danger);
+  font-weight: var(--fw-semibold);
+}
+.choice:focus-within {
+  outline: 3px solid var(--focus-color, var(--accent)); // --focus-ring ist ein ganzer Rahmen (A11y-Audit 19.12.2026)
+  outline-offset: 2px;
+}
+.advice {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+}
+.advice app-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.advice p {
+  margin: 0 0 var(--space-2);
+}
+.advice--danger {
+  background: var(--danger-soft);
+  color: var(--text-primary);
+}
+.advice--warn {
+  background: var(--warning-soft);
+  color: var(--text-primary);
+}
+.confirm {
+  color: var(--text-primary);
+}
+.expiry__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.expiry-kind {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.expiry-kind[aria-checked='true'] {
+  border-color: var(--household-accent);
+  background: var(--household-soft);
+  font-weight: var(--fw-semibold);
+}
+.expiry-kind:focus-visible {
+  outline: 3px solid var(--focus-color, var(--accent)); // --focus-ring ist ein ganzer Rahmen (A11y-Audit 19.12.2026)
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .amount-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .take-all {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

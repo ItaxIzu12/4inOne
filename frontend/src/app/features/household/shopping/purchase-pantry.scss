@@ -1,0 +1,125 @@
+// Einkauf › In Vorräte übernehmen (Home Phase 08): je Artikel eine ruhige Zeile, Ergebnis direkt an der Zeile.
+.pp__taken,
+.pp__lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pp__taken li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pp__taken li > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.pp__taken small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.pp__taken app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--success);
+}
+.pp__summary {
+  margin: 0;
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-semibold);
+}
+.pp__form {
+  display: grid;
+  gap: 12px;
+}
+.pp__line {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.pp__line:first-child {
+  border-top: 0;
+}
+.pp__line.is-failed {
+  padding-left: 10px;
+  border-left: 3px solid var(--danger);
+}
+.pp__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.pp__check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.pp__check small {
+  color: var(--text-secondary);
+}
+.pp__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.pp__product,
+.pp__location,
+.pp__expiry {
+  grid-column: span 1;
+}
+.pp__location {
+  grid-column: 1 / 2;
+}
+.pp__expiry {
+  grid-column: 2 / 4;
+}
+.pp__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-inputs, var(--radius-md));
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+.pp__input:focus-visible {
+  border-color: var(--text-link);
+  outline: 2px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.pp__result {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-semibold);
+}
+.pp__result--ok app-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--success);
+}
+@media (max-width: 560px) {
+  .pp__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .pp__product,
+  .pp__location,
+  .pp__expiry {
+    grid-column: 1 / -1;
+  }
+  .pp__input {
+    font-size: 16px; // iOS zoomt sonst beim Fokussieren
+  }
+}

@@ -35,7 +35,9 @@ async function aufgabeAnlegen(page: Page, titel: string) {
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   const antwort = await gespeichert;
   expect(antwort.status()).toBe(201);
-  await expect(page.locator('.task')).toContainText([titel]);
+  // Planner: die Liste startet in „Heute“; eine Aufgabe ohne Datum liegt in der Inbox → „Alle Aufgaben“
+  await page.getByRole('button', { name: /^Alle Aufgaben/ }).click();
+  await expect(page.locator('app-planner-task-row')).toContainText([titel]);
   return (await antwort.json()) as { id: number };
 }
 
@@ -47,7 +49,8 @@ test('Konto, Aufgabe, Neuladen und Fremdzugriff – alles echt', async ({ browse
   // Neuladen: Sitzung bleibt (Refresh-Cookie), die Aufgabe kommt aus der Datenbank
   await sophie.reload();
   await sophie.getByRole('tab', { name: 'Aufgaben', exact: true }).click();
-  await expect(sophie.locator('.task')).toContainText([titel]);
+  await sophie.getByRole('button', { name: /^Alle Aufgaben/ }).click();
+  await expect(sophie.locator('app-planner-task-row')).toContainText([titel]);
 
   // Zweite Person: eigene Liste ohne Sophies Aufgabe …
   const max = await registrieren(browser, 'Max');

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { API_BASE_URL } from '../../core/api.config';
 
 /** Web Push (Reisen V2 E8, backend core/push_views.py): Geräte und Themen der eigenen Person. */
-export type PushTopic = 'checkin' | 'departure' | 'trip_start';
+export type PushTopic = 'checkin' | 'departure' | 'trip_start' | 'calendar' | 'household';
 export type PushPreferences = Record<PushTopic, boolean>;
 export interface PushDevice {
   id: number;

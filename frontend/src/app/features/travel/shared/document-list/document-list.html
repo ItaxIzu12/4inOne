@@ -25,6 +25,9 @@
         @if (status(d)?.note; as note) {
           <p class="dl__note">{{ note }}</p>
         }
+        @if (d.note) {
+          <p class="dl__note dl__note--own">{{ d.note }}</p>
+        }
         @if (confirming() === d.id) {
           <div class="dl__confirm" role="group" [attr.aria-label]="d.title + ' offline speichern'">
             <p>Die Kopie liegt dann <b>unverschlüsselt</b> im Speicher dieses Browsers – bis nach der Reise oder bis du dich abmeldest. Nur auf deinem eigenen Gerät.</p>
@@ -40,6 +43,7 @@
           <button type="button" class="dl__open" (click)="open(d)" [attr.aria-label]="d.title + ' öffnen (' + size(d.size) + ')'">
             <app-icon [name]="d.encrypted ? 'lock' : 'file-text'" aria-hidden="true" />Öffnen
           </button>
+          <button type="button" class="dl__edit" (click)="download(d)" [attr.aria-label]="d.title + ' herunterladen'" title="Herunterladen"><app-icon name="download" /></button>
           @if (offline.available) {
             <button
               type="button"

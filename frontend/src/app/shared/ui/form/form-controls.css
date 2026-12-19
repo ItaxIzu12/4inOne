@@ -9,9 +9,9 @@ app-field textarea {
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 1.5px solid var(--border-strong, #b9c0ce);
-  border-radius: var(--radius-inputs, 10px);
+  border-radius: var(--radius-inputs, var(--radius-sm));
   background: var(--surface, #fff);
   color: var(--text);
   font: inherit;
@@ -19,14 +19,14 @@ app-field textarea {
 }
 app-field textarea {
   min-height: 80px;
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   resize: vertical;
 }
 app-field input:focus-visible,
 app-field select:focus-visible,
 app-field textarea:focus-visible {
   border-color: var(--text-link);
-  outline: 2px solid var(--accent);
+  outline: var(--border-width-strong) solid var(--accent);
   outline-offset: -1.5px; /* legt sich über den Rahmen statt daneben */
 }
 /* Roter Rand erst, wenn das Feld nach „Speichern“ als ungültig markiert ist (Field setzt aria-invalid) —
@@ -39,14 +39,15 @@ app-field [aria-invalid='true'] {
 .field-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: var(--space-3);
 }
 @media (max-width: 480px) {
   .field-row {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 640px) {
+/* Touch-Geräte (auch iPad mit 768/1024 px) wie Handys: unter 16 px zoomt iOS (Home Phase 10). */
+@media (max-width: 640px), (pointer: coarse) {
   app-field input:not([type='checkbox']):not([type='radio']):not([type='range']),
   app-field select,
   app-field textarea {
@@ -57,16 +58,16 @@ app-field [aria-invalid='true'] {
 /* Group long forms without hiding fields or validation behind collapsed panels. */
 .form-section {
   min-width: 0;
-  margin: 4px 0 0;
-  padding: 16px 0 0;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-4) 0 0;
   border: 0;
-  border-top: 1px solid var(--border, #dfe4ed);
+  border-top: var(--border-width) solid var(--border, #dfe4ed);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .form-section legend {
-  padding: 0 10px 0 0;
+  padding: 0 var(--space-2) 0 0;
   font-size: 15px;
   font-weight: 700;
   color: var(--text);

@@ -5,12 +5,12 @@
 .tp__trigger {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   width: 100%;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 1.5px solid var(--border-strong, #b9c0ce);
-  border-radius: var(--radius-inputs, 10px);
+  border-radius: var(--radius-inputs, var(--radius-sm));
   background: var(--surface, #fff);
   color: var(--text);
   font: inherit;
@@ -25,7 +25,7 @@
 .tp__trigger:focus-visible,
 .tp__trigger[aria-expanded='true'] {
   border-color: var(--text-link);
-  outline: 2px solid var(--accent);
+  outline: var(--border-width-strong) solid var(--accent);
   outline-offset: -1.5px;
 }
 .tp__text {
@@ -55,32 +55,30 @@
   margin: 0;
   width: 264px;
   max-width: calc(100vw - 16px);
-  padding: 12px;
+  padding: var(--space-3);
   overflow-y: auto;
-  border: 1px solid var(--border, #dfe4ed);
-  border-radius: 16px;
+  border: var(--border-width) solid var(--border, #dfe4ed);
+  border-radius: var(--radius-lg);
   background: var(--surface, #fff);
   color: var(--text);
   box-shadow: 0 16px 40px -12px rgb(41 55 78 / 0.35), 0 2px 6px rgb(41 55 78 / 0.08);
 }
 .tp__heading {
-  margin: 4px 0 6px;
+  margin: var(--space-1) 0 var(--space-2);
   font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .tp__grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-  margin-bottom: 8px;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
 }
 .tp__cell {
   min-height: 40px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
   font: inherit;
@@ -99,16 +97,16 @@
 }
 .tp__cell:focus-visible,
 .tp__clear:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--border-width-strong) solid var(--accent);
   outline-offset: 1px;
 }
 .tp__clear {
   display: block;
   width: 100%;
   min-height: 44px;
-  margin-top: 4px;
+  margin-top: var(--space-1);
   border: 0;
-  border-top: 1px solid var(--border, #dfe4ed);
+  border-top: var(--border-width) solid var(--border, #dfe4ed);
   background: none;
   color: var(--text-link);
   font: inherit;

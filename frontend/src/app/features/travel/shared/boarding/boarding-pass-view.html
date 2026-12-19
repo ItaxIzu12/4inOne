@@ -14,16 +14,20 @@
     }
   </div>
 
+  @if (p.superseded_by) {
+    <p class="bpv__replaced" role="note">Ersetzt durch eine neuere Version. Zeig am Gate die aktuelle Bordkarte.</p>
+  }
   <article class="pass">
     <header class="pass__head">
       <span>{{ p.airline_name || 'Bordkarte' }}@if (p.flight_number) { · <b>{{ p.flight_number }}</b>}</span>
       <span class="num">{{ passDate(p.flight_date) }}</span>
     </header>
     <h2 id="bpv-title" class="pass__route">
-      <span class="pass__place"><b>{{ p.from_code || '–' }}</b><small>{{ p.from_name }}</small></span>
+      <!-- Sichtbar groß die Kürzel; vorgelesen ein ganzer Satz statt „DUSDüsseldorfVRNVerona“ (A11y-Audit 18.12.2026) -->
+      <span class="pass__place" aria-hidden="true"><b>{{ p.from_code || '–' }}</b><small>{{ p.from_name }}</small></span>
       <app-icon name="travel" class="pass__plane" aria-hidden="true" />
-      <span class="pass__place pass__place--to"><b>{{ p.to_code || '–' }}</b><small>{{ p.to_name }}</small></span>
-      <span class="sr-only">{{ ' Bordkarte ' + (p.from_name || p.from_code) + ' nach ' + (p.to_name || p.to_code) }}</span>
+      <span class="pass__place pass__place--to" aria-hidden="true"><b>{{ p.to_code || '–' }}</b><small>{{ p.to_name }}</small></span>
+      <span class="sr-only">{{ 'Bordkarte ' + (p.from_name || p.from_code) + ' nach ' + (p.to_name || p.to_code) }}</span>
     </h2>
     @if (p.boarding_time || p.departure_time || p.gate || p.seat) {
       <dl class="pass__facts">
@@ -35,9 +39,13 @@
     }
     <div class="pass__perf" aria-hidden="true"></div>
     <div class="pass__code" [class.pass__code--linear]="p.format === 'CODE128' || p.format === 'PDF417'">
-      <canvas #code role="img" [attr.aria-label]="'Code der Airline zum Scannen (' + p.format + ')'"></canvas>
-      @if (codeError()) {
-        <p class="pass__error">Der Code lässt sich nicht anzeigen. Zeig bitte die Bordkarte der Airline.</p>
+      @if (p.message) {
+        <canvas #code role="img" [attr.aria-label]="'Code der Airline zum Scannen (' + p.format + ')'"></canvas>
+        @if (codeError()) {
+          <p class="pass__error">Der Code lässt sich nicht anzeigen. Zeig bitte die Bordkarte der Airline.</p>
+        }
+      } @else {
+        <p class="pass__error">In dieser Datei war kein lesbarer Code. Zeig am Gate das Original{{ online() ? ' (unten)' : '' }}.</p>
       }
     </div>
     <dl class="pass__foot">
@@ -47,6 +55,10 @@
       @if (p.pnr_hint) { <div><dt>Buchung</dt><dd>{{ p.pnr_hint }}</dd></div> }
     </dl>
   </article>
+
+  @if (online() && (p.original || canDelete())) {
+    <app-boarding-pass-more [pass]="p" [canAssign]="canDelete() && !p.superseded_by" (assign)="assign.emit($event)" />
+  }
 
   <p class="bpv__hint">
     <app-icon name="sun" aria-hidden="true" />

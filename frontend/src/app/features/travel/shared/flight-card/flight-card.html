@@ -1,39 +1,77 @@
-<article class="flight" [class.is-cancelled]="flight().status === 'CANCELLED'" [attr.aria-label]="'Flug ' + flight().from_place + ' nach ' + flight().to_place">
+<article class="flight" [class.is-cancelled]="cancelled()" [attr.aria-label]="'Flug ' + (flight().from_place || '?') + ' nach ' + (flight().to_place || '?')">
   @if (showTrip() && flight().trip_title) {
     <p class="flight__trip"><app-icon name="travel" aria-hidden="true" />{{ flight().trip_title }}</p>
   }
   <div class="flight__top">
-    <span class="flight__label">{{ label() || 'Flug' }}</span>
-    <app-status-label [text]="status[flight().status].label" [tone]="labelTone[status[flight().status].tone]" />
-    @if (flight().visibility === 'PRIVATE') {
-      <span class="flight__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
+    <span class="flight__carrier">{{ flight().title.trim() || carrier() || 'Flug' }}</span>
+    @if (flight().title.trim() && carrier()) {
+      <span class="flight__carrier-sub">{{ carrier() }}</span>
     }
+    <span class="flight__tags">
+      @if (showLeg() && leg()) {
+        <span class="flight__leg">{{ leg() }}</span>
+      }
+      <app-status-label [text]="status[flight().status].label" [tone]="labelTone[status[flight().status].tone]" />
+      @if (flight().visibility === 'PRIVATE') {
+        <span class="flight__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
+      }
+    </span>
   </div>
+
+  <p class="sr-only">{{ summary() }}</p>
   <div class="flight__route" aria-hidden="true">
-    <b>{{ flight().from_place || '???' }}</b>
-    <span class="flight__line"><app-icon name="travel" /></span>
-    <b>{{ flight().to_place || '???' }}</b>
+    <div class="flight__end">
+      <b class="flight__code">{{ from().code || '–' }}</b>
+      <span class="flight__time num">{{ from().time }}@if (from().zone) {<small>{{ from().zone }}</small>}</span>
+      <span class="flight__day">{{ from().day }}</span>
+    </div>
+    <div class="flight__path">
+      <span class="flight__duration num">{{ duration() }}</span>
+      <span class="flight__line"><app-icon name="travel" /></span>
+      @if (shift() !== 0) {
+        <span class="flight__shift num">{{ shift() > 0 ? '+' + shift() : '−' + -shift() }} {{ shift() === 1 || shift() === -1 ? 'Tag' : 'Tage' }}</span>
+      }
+    </div>
+    <div class="flight__end flight__end--to">
+      <b class="flight__code">{{ to().code || '–' }}</b>
+      @if (to().time) {
+        <span class="flight__time num">{{ to().time }}@if (to().zone) {<small>{{ to().zone }}</small>}</span>
+      } @else {
+        <span class="flight__time is-open">Ankunft offen</span>
+      }
+      <span class="flight__day">{{ to().day }}</span>
+    </div>
   </div>
-  <p class="flight__when"><span>{{ day() }}</span>@if (span()) {<span class="num"> · {{ span() }}</span>}</p>
-  <dl class="flight__facts">
-    <div><dt>Terminal</dt><dd [class.is-missing]="!flight().terminal">{{ flight().terminal || 'fehlt' }}</dd></div>
-    <div><dt>Gate</dt><dd [class.is-missing]="!flight().gate">{{ flight().gate || 'folgt' }}</dd></div>
-    <div><dt>Sitz</dt><dd [class.is-missing]="!flight().seat">{{ flight().seat || 'fehlt' }}</dd></div>
-    @if (cabin()) {
-      <div><dt>Klasse</dt><dd>{{ cabin() }}</dd></div>
-    }
-  </dl>
+
+  @if (facts().length) {
+    <dl class="flight__facts">
+      @for (fact of facts(); track fact.label) {
+        <div [class.is-wide]="fact.label === 'Gepäck'"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+      }
+    </dl>
+  }
+
+  @if (!cancelled()) {
+    <div class="flight__checkin" [attr.data-state]="checkin().state">
+      <app-icon [name]="checkin().state === 'done' ? 'check' : 'clock'" aria-hidden="true" />
+      <p>
+        <b>{{ checkin().title }}</b>
+        @if (checkin().detail) {
+          <span>{{ checkin().detail }}</span>
+        }
+      </p>
+      @if (canEdit() && !departed()) {
+        @if (checkin().state === 'done') {
+          <button type="button" class="flight__checkin-btn is-quiet" (click)="checkIn.emit(false)">Zurücknehmen</button>
+        } @else {
+          <button type="button" class="flight__checkin-btn" (click)="checkIn.emit(true)">Als eingecheckt markieren</button>
+        }
+      }
+    </div>
+  }
+
   <div class="flight__foot">
-    @if (checkin(); as c) {
-      <p class="flight__checkin" [class.is-open]="c.open">
-        <app-icon name="clock" aria-hidden="true" />
-        @if (c.open) { Check-in ist geöffnet } @else if (c.closed) { Check-in geschlossen } @else { Check-in öffnet {{ c.opens }} }
-      </p>
-    } @else {
-      <p class="flight__checkin is-missing">
-        <app-icon name="clock" aria-hidden="true" />Check-in-Frist nicht hinterlegt – meist 24–48 Stunden vor Abflug, bitte bei der Airline prüfen
-      </p>
-    }
+    <span class="flight__source">Selbst eingetragen · kein Live-Status</span>
     <div class="flight__actions">
       @if (hasPass()) {
         <button type="button" class="flight__pass" (click)="openPass.emit()"><app-icon name="ticket" aria-hidden="true" />Bordkarte</button>

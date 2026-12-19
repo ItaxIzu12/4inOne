@@ -17,11 +17,11 @@
   flex: none;
   width: 20px;
   height: 20px;
-  padding: 8px;
-  border-radius: 10px;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
   transition: background-color 180ms ease-out, color 180ms ease-out;
 }
-.sidebar nav a { gap: 12px; padding-block: 8px; }
+.sidebar nav a { gap: var(--space-3); padding-block: 8px; }
 .sidebar nav a.active { background: var(--surface-pressed); color: var(--text-primary); font-weight: 600; }
 .sidebar nav a.active app-icon { background: var(--nav-fill); color: var(--nav-on); }
 @media (prefers-reduced-motion: reduce) {
@@ -33,8 +33,8 @@
   box-sizing: content-box;
   width: 22px;
   height: 22px;
-  padding: 6px;
-  border-radius: 11px;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
   transition: background-color 180ms ease-out, color 180ms ease-out;
 }
 .mobile-nav a { gap: 2px; }
@@ -45,7 +45,12 @@
 }
 .demo-banner { color: var(--text-secondary); background: var(--surface-sunken); box-shadow: none; }
 .sidebar { background: var(--surface-card); border-color: var(--border-subtle); }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
+// Niedrige Fenster (Handy quer ab 761 px Breite, Browser-Zoom, Laptop mit Untermenü): die festgeheftete Leiste ist
+// dann kürzer als ihr Inhalt. Ohne eigenes Scrollen waren „Reisen“ und „Personen & Gruppen“ bei 844 × 390 nicht
+// erreichbar (Responsive-Audit 18.12.2026, docs/travel/TRAVEL_RESPONSIVE_AUDIT.md § 3). Tooltips sind `title`, nichts
+// ragt heraus, das abgeschnitten würde.
+.sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+a:focus-visible, button:focus-visible { outline: var(--border-width-strong) solid var(--text-primary); outline-offset: 3px; }
 
 // ---------------------------------------------------------------------------
 // Kopfzeile — ein einziger Block (vorher mehrfach überschrieben).
@@ -61,9 +66,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   min-height: 72px;
-  padding: 12px 28px;
+  padding: var(--space-3) var(--space-6);
   border: 0;
   border-radius: 0;
   background: var(--surface-app); // deckend statt Weichzeichner: spart am Handy bei jedem Scroll-Frame Rechenzeit
@@ -71,7 +76,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 }
 .brand-group {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 .topbar:not(.topbar--demo) .brand-group {
@@ -88,10 +93,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 .demo-banner .demo-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-sunken);
   color: var(--text-secondary);
   font-size: 12px;
@@ -109,7 +114,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 .mobile-date,
@@ -121,13 +126,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   max-width: 560px;
   min-height: 46px;
   margin: 0;
-  padding: 0 10px 0 2px;
-  border: 1px solid var(--border-default);
-  border-radius: 12px;
+  padding: 0 var(--space-2) 0 2px;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
   background: var(--surface-card);
 }
 .dashboard-search:focus-within {
@@ -163,9 +168,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   color: var(--text-secondary);
 }
 .dashboard-search kbd {
-  padding: 3px 7px;
-  border: 1px solid var(--border-default);
-  border-radius: 6px;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-sm);
   background: var(--surface-hover);
   color: var(--text-secondary);
   font: inherit;
@@ -173,10 +178,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   white-space: nowrap;
 }
 // Datum: Kalender-Kachel, Wochentag klein, Datum kräftig
+// Die Suche (Lupe/Feld) schiebt Datum, Glocke und Profil nach rechts; ohne Suche tut es das Datum selbst
+.topbar app-global-search {
+  margin-left: auto;
+}
 .dashboard-date {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   margin-left: auto;
   white-space: nowrap;
 }
@@ -185,8 +194,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   place-items: center;
   width: 40px;
   height: 40px;
-  border: 1px solid var(--border-default);
-  border-radius: 12px;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-secondary);
 }
@@ -211,12 +220,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 .profile {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-left: 4px;
-  padding-left: 14px;
-  border-left: 1px solid var(--border-default);
+  gap: var(--space-2);
+  margin-left: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--border-default);
 }
-.topbar:not(:has(.dashboard-date)) .profile {
+app-global-search + .dashboard-date {
+  margin-left: 0;
+}
+.topbar:not(:has(.dashboard-date, app-global-search)) .profile {
   margin-left: auto;
 }
 .icon-button {
@@ -225,7 +237,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--border-default);
+  border: var(--border-width) solid var(--border-default);
   border-radius: 50%;
   background: var(--surface-card);
   color: var(--text-primary);
@@ -237,11 +249,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 .profile-button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 48px;
-  padding: 4px 12px 4px 4px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
@@ -295,8 +307,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 // Mittlere Breite: Datum kompakt, Profil ohne Namen
 @media (min-width: 761px) and (max-width: 1250px) {
   .topbar {
-    padding: 12px 20px;
-    gap: 12px;
+    padding: var(--space-3) var(--space-5);
+    gap: var(--space-3);
   }
   .dashboard-date__text small {
     display: none;
@@ -307,20 +319,20 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   .profile-text {
     display: none;
   }
-  .profile {
+  .topbar:not(:has(app-global-search)) .profile {
     margin-left: auto;
   }
   .profile-button {
-    padding-right: 8px;
+    padding-right: var(--space-2);
   }
 }
 // Handy
 @media (max-width: 760px) {
   .topbar {
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--space-3);
     min-height: 0;
-    padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 14px;
+    padding: calc(env(safe-area-inset-top, 0px) + var(--space-3)) var(--space-4) var(--space-3);
     background: var(--surface-card); // deckend: ohne Weichzeichner schimmerte sonst Text durch
   }
   .brand-group,
@@ -335,15 +347,18 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   .demo-badge__short {
     display: inline;
   }
+  // Klickflächen der Kopfzeile am Handy 44 px (O16, 18.12.2026; vorher Marke 36, Glocke/Profil 42)
   .mobile-brand {
-    display: block;
+    display: flex;
+    align-items: center;
     width: fit-content;
+    min-height: 44px;
   }
   .mobile-brand app-brand {
     font-size: 22px;
   }
   .demo-banner .demo-badge {
-    padding: 2px 8px;
+    padding: 2px var(--space-2);
     font-size: 11px;
   }
   .dashboard-date {
@@ -357,20 +372,20 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
     white-space: nowrap;
   }
   .profile {
-    gap: 8px;
+    gap: var(--space-2);
     margin-left: auto;
     padding-left: 0;
     border-left: 0;
   }
   .icon-button {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
   }
   .profile-button {
-    gap: 4px;
-    min-height: 42px;
-    padding: 2px;
-    border-radius: 999px;
+    gap: var(--space-1);
+    min-height: 44px;
+    padding: var(--space-1); /* genau: 36-px-Avatar + 2 × 3 + 2 × 1 px Rand = 44 px Klickfläche */
+    border-radius: var(--radius-pill);
   }
   .profile-text,
   .profile-button .chevron {
@@ -405,12 +420,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 .brand-symbol { display: none; }
 @media (min-width: 761px) and (max-width: 1100px) {
   .shell { grid-template-columns: 80px minmax(0, 1fr); }
-  .sidebar { align-items: center; padding: 22px 8px; }
+  .sidebar { align-items: center; padding: var(--space-5) var(--space-2); }
   .sidebar-brand { display: grid; place-items: center; width: 52px; height: 52px; }
   .brand-full { display: none; }
   .brand-symbol { display: block; font-size: 26px; }
   .claim { display: none; }
-  .sidebar nav { justify-items: center; margin-top: 28px; }
+  .sidebar nav { justify-items: center; margin-top: var(--space-6); }
   .sidebar nav a { justify-content: center; width: 52px; min-height: 52px; padding: 0; gap: 0; }
   .nav-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -422,9 +437,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
 .sidebar .subnav {
   display: grid;
   gap: 2px;
-  margin: 2px 0 6px 18px;
-  padding-left: 10px;
-  border-left: 1px solid var(--border-subtle);
+  margin: 2px 0 var(--space-2) var(--space-4);
+  padding-left: var(--space-2);
+  border-left: var(--border-width) solid var(--border-subtle);
 }
 .sidebar .subnav a {
   min-height: 36px;

@@ -39,9 +39,74 @@
 .lib-usage .bar {
   height: 6px;
 }
-.lib-templates h3 {
+.tpl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 16px 0 6px;
+}
+.tpl-head h3 {
+  margin: 0;
   font-size: var(--fs-secondary);
+}
+.tpl-head .link app-icon {
+  width: 16px;
+  height: 16px;
+}
+// Suche und Filter: eine ruhige Zeile, auf dem Handy untereinander
+.lib-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.lib-filter__search {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+}
+.lib-filter__search:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-soft);
+}
+.lib-filter__search app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.lib-filter__search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+}
+.lib-filter__cat {
+  flex: 0 1 220px;
+}
+.lib-filter__count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 14px;
+  font-size: var(--fs-meta);
+}
+.lib-empty {
+  margin: 0 0 22px;
 }
 .tpl {
   display: grid;
@@ -63,26 +128,13 @@
   flex: 1;
   min-width: 160px;
 }
+.tpl__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
 .tpl__delete {
   color: var(--error);
-}
-.tpl__rename {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.tpl__rename input {
-  flex: 1;
-  min-width: 160px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  background: var(--surface-card);
-  color: var(--text-primary);
-  font: inherit;
 }
 .lib-error {
   display: grid;
@@ -92,5 +144,34 @@
 @media (max-width: 760px) {
   .library {
     padding-top: 20px;
+  }
+}
+// Status-Chips wie die Filter der Packliste und Aufgaben
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+}
+.chips button[aria-pressed='true'] {
+  background: var(--blue-soft);
+  color: var(--text-link-hover);
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .lib-filter__cat {
+    flex-basis: 100%;
   }
 }

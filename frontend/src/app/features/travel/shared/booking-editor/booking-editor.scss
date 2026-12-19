@@ -31,3 +31,19 @@
   font-size: var(--fs-meta);
 }
 
+// Flight Management (05.12.2026): „Ich bin schon eingecheckt“
+.booking-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 0 12px;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+}
+.booking-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--travel-fill);
+}

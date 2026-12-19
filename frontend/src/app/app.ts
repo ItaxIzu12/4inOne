@@ -9,6 +9,7 @@ import { Footer } from './layout/footer/footer';
 import { BackToTop } from './layout/back-to-top/back-to-top';
 import { BottomNav } from './layout/bottom-nav/bottom-nav';
 import { HouseholdInviteModal } from './shared/features/household-invite-modal/household-invite-modal';
+import { HouseholdInviteModalService } from './core/household/household-invite-modal.service';
 
 @Component({
   selector: 'app-root',
@@ -18,6 +19,7 @@ import { HouseholdInviteModal } from './shared/features/household-invite-modal/h
 })
 export class App {
   private readonly router = inject(Router);
+  protected readonly inviteModal = inject(HouseholdInviteModalService);
 
   private readonly navigationEnd = toSignal(
     this.router.events.pipe(

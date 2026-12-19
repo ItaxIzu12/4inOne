@@ -13,6 +13,8 @@ import { defineConfig, devices } from '@playwright/test';
  * database file“, 28.11.2026).
  */
 const DB = join(tmpdir(), 'lumiknot-fullstack-tests.sqlite3');
+// Hochgeladene Dateien (Reisedokumente, Bordkarten-Originale) ebenfalls im Temp-Ordner – nie in backend/private_media
+const MEDIA = join(tmpdir(), 'lumiknot-fullstack-media');
 const backendEnv = [
   'DEBUG=True',
   'SECRET_KEY=fullstack-test-only',
@@ -21,6 +23,7 @@ const backendEnv = [
   'FRONTEND_URL=http://localhost:4211',
   'OAUTH_CALLBACK_BASE=http://localhost:8010',
   `DATABASE_URL=sqlite:///${DB}`,
+  `PRIVATE_MEDIA_ROOT=${MEDIA}`,
   'FX_FETCH_ENABLED=False',
   'RATE_LIMIT_REGISTER=100',
   'RATE_LIMIT_LOGIN=100',
@@ -33,7 +36,7 @@ export default defineConfig({
   workers: 1,
   webServer: [
     {
-      command: `rm -f "${DB}" && cd ../backend && env ${backendEnv} ${python} manage.py migrate --noinput && env ${backendEnv} ${python} manage.py runserver 127.0.0.1:8010 --noreload`,
+      command: `rm -f "${DB}" && rm -rf "${MEDIA}" && cd ../backend && env ${backendEnv} ${python} manage.py migrate --noinput && env ${backendEnv} ${python} manage.py runserver 127.0.0.1:8010 --noreload`,
       url: 'http://127.0.0.1:8010/api/v1/auth/csrf/',
       reuseExistingServer: false,
       timeout: 180_000,

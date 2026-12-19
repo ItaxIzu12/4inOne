@@ -31,9 +31,9 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: var(--control-height);
-  padding: 10px 16px;
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   font: inherit;
   font-size: var(--fs-button);
@@ -42,7 +42,7 @@ h3 {
   transition: background-color var(--motion-fast) ease-out, border-color var(--motion-fast) ease-out;
 }
 .primary {
-  border: 1px solid var(--accent);
+  border: var(--border-width) solid var(--accent);
   background: var(--accent);
   color: var(--text-on-accent);
 }
@@ -57,13 +57,13 @@ h3 {
   border-color: #9fcbb3;
 }
 .secondary {
-  border: 1px solid light-dark(#c9e3d4, #36443c);
+  border: var(--border-width) solid light-dark(#c9e3d4, #36443c);
   background: light-dark(#eef8f2, #213529);
   color: light-dark(#225f43, #9ddcbf);
 }
 .soft {
   min-height: var(--control-height);
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--accent-soft);
@@ -79,7 +79,7 @@ h3 {
 .link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   white-space: nowrap; // UX-Audit 29.11.: „Alle anzeigen“ brach in schmalen Karten in zwei Zeilen um
   min-height: var(--control-height);
   padding: 0;
@@ -94,32 +94,6 @@ h3 {
 .link app-icon {
   width: 16px;
   height: 16px;
-}
-// Reiter wie im Entwurf: ruhige Leiste, aktiver Reiter grün unterstrichen.
-.tabs {
-  display: flex;
-  gap: 6px;
-  margin: 22px 0 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  margin-bottom: -1px;
-  padding: 0 14px;
-  border: 0;
-  border-bottom: 2.5px solid transparent;
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-.tabs button app-icon {
-  width: 18px;
-  height: 18px;
 }
 .month-step {
   display: grid;
@@ -140,9 +114,9 @@ h3 {
 .budget-empty {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 16px 20px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-lg);
   background: var(--accent-soft);
 }
@@ -161,12 +135,12 @@ h3 {
   line-height: 1.5;
 }
 .empty {
-  padding: 30px 10px;
+  padding: var(--space-6) var(--space-2);
   color: var(--text-muted);
   text-align: center;
 }
 .empty p {
-  margin: 10px 0 14px;
+  margin: var(--space-2) 0 var(--space-3);
 }
 .is-good {
   color: var(--success) !important;
@@ -182,8 +156,8 @@ h3 {
 }
 .card {
   min-width: 0;
-  padding: 20px 22px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--card-radius);
   background: var(--surface-card);
   box-shadow: var(--card-shadow);
@@ -192,14 +166,14 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 .grid {
   display: grid;
-  gap: 20px;
+  gap: var(--space-5);
   align-items: start;
-  margin-top: 20px;
+  margin-top: var(--space-5);
 }
 .grid--chart {
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -213,7 +187,7 @@ h3 {
 .track {
   display: flex; /* ausgegeben + geplant nebeneinander */
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--border-subtle);
   overflow: hidden;
 }
@@ -237,7 +211,7 @@ h3 {
 }
 // Geplanter Anteil: dieselbe Farbe, heller — erkennbar, aber nie stärker als echte Ausgaben.
 .track > span.track__planned {
-  border-radius: 0 999px 999px 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
   opacity: 0.4;
 }
 .tile {
@@ -270,7 +244,7 @@ h3 {
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 // Mit Aufschlüsselung braucht die Rest-Karte Platz: auf Tablets (Seitenleiste + schmaler Inhalt) untereinander.
@@ -282,10 +256,10 @@ h3 {
 .kpi {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
-  padding: 20px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
@@ -327,8 +301,8 @@ h3 {
 .budget-bar {
   display: block;
   height: 8px;
-  margin: 8px 0 4px;
-  border-radius: 999px;
+  margin: var(--space-2) 0 var(--space-1);
+  border-radius: var(--radius-pill);
   background: var(--chart-track);
   overflow: hidden;
 }
@@ -354,15 +328,15 @@ h3 {
   list-style: none;
 }
 .rows > li + li {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .row-btn {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 60px;
-  padding: 8px 4px;
+  padding: var(--space-2) var(--space-1);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -396,14 +370,14 @@ h3 {
   white-space: nowrap;
 }
 .rows > .muted {
-  padding: 12px 4px;
+  padding: var(--space-3) var(--space-1);
 }
 .limit {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr) auto;
   grid-template-areas: 'icon name nums' 'icon track nums';
   align-items: center;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
 }
 .limit__icon app-icon {
   width: 22px;
@@ -431,8 +405,8 @@ h3 {
 .hints h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 .hints h2 app-icon {
   width: 20px;
@@ -442,9 +416,9 @@ h3 {
 .hint {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 56px;
-  padding: 6px 4px;
+  padding: var(--space-2) var(--space-1);
 }
 .hint__icon {
   display: grid;
@@ -473,7 +447,7 @@ h3 {
 }
 // Vollständige Liste
 .all-rows {
-  margin-top: 20px;
+  margin-top: var(--space-5);
   scroll-margin-top: calc(var(--shell-header-height, 72px) + 12px);
 }
 .transaction-search app-icon {
@@ -517,20 +491,17 @@ input:focus-visible {
   line-height: 1.5;
 }
 @media (max-width: 760px) {
-  .tabs button app-icon {
-    display: none;
-  }
   .kpis,
   .kpis--three {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px;
+    gap: var(--space-2);
   }
   .kpis--three > .kpi:first-child {
     grid-column: 1 / -1;
   }
   .kpi {
-    gap: 10px;
-    padding: 14px 12px;
+    gap: var(--space-2);
+    padding: var(--space-3);
   }
   .kpi__value {
     font-size: var(--fs-section);
@@ -540,11 +511,11 @@ input:focus-visible {
     font-size: var(--fs-caption);
   }
   .card {
-    padding: 16px;
+    padding: var(--space-4);
   }
   .grid {
-    gap: 14px;
-    margin-top: 14px;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
   }
   .card-head {
     flex-wrap: wrap;
@@ -557,7 +528,7 @@ input:focus-visible {
       'icon name name chev'
       'bar bar bar bar'
       'amounts amounts date date';
-    gap: 8px 12px;
+    gap: var(--space-2) var(--space-3);
   }
   .goal .tile {
     grid-area: icon;
@@ -569,7 +540,7 @@ input:focus-visible {
     grid-area: bar;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2);
   }
   .goal__amounts {
     grid-area: amounts;
@@ -584,7 +555,6 @@ input:focus-visible {
 }
 @media (prefers-reduced-motion: no-preference) {
   .row-btn,
-  .tabs button,
   .month-step {
     transition: background-color 150ms ease-out, color 150ms ease-out;
   }
@@ -592,11 +562,11 @@ input:focus-visible {
 .cat-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;

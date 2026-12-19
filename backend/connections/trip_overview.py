@@ -66,7 +66,7 @@ def _household_items(user, start: date, end: date) -> list[dict]:
         return []
     tasks = (
         HouseholdTask.objects.filter(
-            household=membership.household, is_done=False, is_paused=False, due_date__isnull=False, due_date__lte=end
+            household=membership.household, is_done=False, is_paused=False, archived_at__isnull=True, due_date__isnull=False, due_date__lte=end
         )
         .filter(Q(assigned_to=user) | Q(assigned_to__isnull=True))
         .order_by('due_date', 'id')
@@ -89,9 +89,8 @@ def _organisation_items(user, start: date, end: date) -> list[dict]:
         local = timezone.localtime(event.starts_at)
         items.append(_item(f'org-event:{event.pk}', 'ORG_EVENT', 'ORGANISATION', event.title, local.date(),
                            local.time(), event.location, False, event.pk))
-    tasks = PersonalTask.objects.filter(owner=user, due_date__gte=start, due_date__lte=end).exclude(
-        status=PersonalTask.Status.DONE
-    )
+    tasks = PersonalTask.objects.filter(owner=user, due_date__gte=start, due_date__lte=end,
+                                        status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True)
     for task in tasks:
         items.append(_item(f'org-task:{task.pk}', 'ORG_TASK', 'ORGANISATION', task.title, task.due_date,
                            task.due_time, '', False, task.pk))

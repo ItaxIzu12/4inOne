@@ -1,6 +1,7 @@
 import { IconName } from '../../../shared/ui/icons/app-icon';
-import { BookingKind, BookingStatus, TripBooking, TripEventKind } from '../data/travel-api.service';
+import { BookingKind, BookingStatus, StayType, TripBooking, TripEventKind } from '../data/travel-api.service';
 import { dayDiff, deviceZone, localParts, zonedClock } from './trip-time';
+import { travelDuration } from './planning-logic';
 
 /** Buchungen (Reisen V2 Stufe 2, docs/reisen/REISEN_PRODUCT_SPECIFICATION.md § 4.3) – reine Logik, ohne Angular. */
 
@@ -9,11 +10,24 @@ export const BOOKING_META: Record<BookingKind, { label: string; plural: string; 
   FLIGHT: { label: 'Flug', plural: 'Flüge', icon: 'travel', eventKind: 'TRANSPORT' },
   TRAIN: { label: 'Zugfahrt', plural: 'Zugfahrten', icon: 'train', eventKind: 'TRANSPORT' },
   CAR_RENTAL: { label: 'Mietwagen', plural: 'Mietwagen', icon: 'car', eventKind: 'TRANSPORT' },
-  TRANSFER: { label: 'Transfer', plural: 'Transfers', icon: 'bus', eventKind: 'TRANSPORT' },
+  BUS: { label: 'Busfahrt', plural: 'Busfahrten', icon: 'bus', eventKind: 'TRANSPORT' },
+  FERRY: { label: 'Fähre', plural: 'Fähren', icon: 'ship', eventKind: 'TRANSPORT' },
+  TRANSFER: { label: 'Transfer', plural: 'Transfers', icon: 'car', eventKind: 'TRANSPORT' },
   ACTIVITY: { label: 'Aktivität', plural: 'Aktivitäten', icon: 'ticket', eventKind: 'ACTIVITY' },
   OTHER: { label: 'Sonstiges', plural: 'Sonstiges', icon: 'map-pin', eventKind: 'OTHER' },
 };
-export const BOOKING_ORDER: BookingKind[] = ['STAY', 'FLIGHT', 'TRAIN', 'CAR_RENTAL', 'TRANSFER', 'ACTIVITY', 'OTHER'];
+export const BOOKING_ORDER: BookingKind[] = ['STAY', 'FLIGHT', 'TRAIN', 'BUS', 'FERRY', 'CAR_RENTAL', 'TRANSFER', 'ACTIVITY', 'OTHER'];
+/** Fahrten von A nach B (docs/travel/TRAVEL_TRANSPORT_SYSTEM.md): Ab-/Ankunft mit eigener Zone. */
+export const TRANSPORT_KINDS: BookingKind[] = ['FLIGHT', 'TRAIN', 'BUS', 'FERRY', 'TRANSFER', 'CAR_RENTAL'];
+
+export const STAY_TYPES: { value: StayType; label: string }[] = [
+  { value: 'HOTEL', label: 'Hotel' },
+  { value: 'APARTMENT', label: 'Ferienwohnung' },
+  { value: 'HOSTEL', label: 'Hostel' },
+  { value: 'RYOKAN', label: 'Ryokan' },
+  { value: 'PRIVATE', label: 'Privat' },
+  { value: 'OTHER', label: 'Sonstige' },
+];
 
 export const BOOKING_STATUS: Record<BookingStatus, { label: string; tone: 'gray' | 'blue' | 'green' | 'red' }> = {
   PLANNED: { label: 'Geplant', tone: 'gray' },
@@ -28,6 +42,8 @@ export const BOOKING_FIELDS: Record<BookingKind, { from?: string; to?: string; t
   FLIGHT: { from: 'Abflughafen', to: 'Zielflughafen', title: 'Bezeichnung (optional)', start: 'Abflug (Ortszeit)', end: 'Ankunft (Ortszeit)', needsTime: true, needsEnd: false },
   TRAIN: { from: 'Von', to: 'Nach', title: 'Bezeichnung (optional)', start: 'Abfahrt (Ortszeit)', end: 'Ankunft (Ortszeit)', needsTime: true, needsEnd: false },
   CAR_RENTAL: { from: 'Abholung', to: 'Rückgabe (optional, sonst wie Abholung)', title: 'Bezeichnung (optional)', start: 'Abholung', end: 'Rückgabe', needsTime: true, needsEnd: true, endNeedsTime: true },
+  BUS: { from: 'Von', to: 'Nach', title: 'Bezeichnung (optional)', start: 'Abfahrt (Ortszeit)', end: 'Ankunft (Ortszeit)', needsTime: true, needsEnd: false },
+  FERRY: { from: 'Abfahrtshafen', to: 'Zielhafen', title: 'Bezeichnung (optional)', start: 'Abfahrt (Ortszeit)', end: 'Ankunft (Ortszeit)', needsTime: true, needsEnd: false },
   TRANSFER: { from: 'Von', to: 'Nach', title: 'Bezeichnung (optional)', start: 'Abholung (Ortszeit)', needsTime: true, needsEnd: false },
   ACTIVITY: { title: 'Was?', start: 'Datum', needsTime: false, needsEnd: false },
   OTHER: { title: 'Was?', start: 'Datum', needsTime: false, needsEnd: false },
@@ -35,7 +51,7 @@ export const BOOKING_FIELDS: Record<BookingKind, { from?: string; to?: string; t
 
 /** Überschrift einer Buchung: Titel, sonst „FRA → HND“ bzw. die Art. */
 export function bookingTitle(b: Pick<TripBooking, 'kind' | 'title' | 'from_place' | 'to_place'>): string {
-  if (b.title.trim() && b.kind !== 'FLIGHT' && b.kind !== 'TRAIN' && b.kind !== 'TRANSFER') return b.title.trim();
+  if (b.title.trim() && !['FLIGHT', 'TRAIN', 'BUS', 'FERRY', 'TRANSFER'].includes(b.kind)) return b.title.trim();
   if (b.from_place && b.to_place && b.from_place !== b.to_place) return `${b.from_place} → ${b.to_place}`;
   return b.title.trim() || b.from_place || BOOKING_META[b.kind].label;
 }
@@ -62,7 +78,7 @@ export function bookingGaps(b: TripBooking): string[] {
   const gaps: string[] = [];
   if (b.status === 'PLANNED') gaps.push('noch nicht gebucht');
   if (b.kind === 'STAY' && !b.start_time) gaps.push('Check-in-Zeit fehlt');
-  if ((b.kind === 'FLIGHT' || b.kind === 'TRAIN') && !b.end_time) gaps.push('Ankunft fehlt');
+  if (['FLIGHT', 'TRAIN', 'BUS', 'FERRY'].includes(b.kind) && !b.end_time) gaps.push('Ankunft fehlt');
   if (b.kind === 'STAY' && !b.address.trim()) gaps.push('Adresse fehlt');
   if (b.status !== 'PLANNED' && b.status !== 'CANCELLED' && !b.has_reference && b.kind !== 'ACTIVITY' && b.kind !== 'OTHER') gaps.push('Buchungsnummer fehlt');
   return gaps;
@@ -114,5 +130,5 @@ export function bookingMoments(b: TripBooking, device = deviceZone()): BookingMo
     return out;
   }
   return [{ ...base, key: `b${b.id}`, day: startDay, sort: b.starts_at, title: bookingTitle(b), time: bookingSpan(b, device),
-    meta: place(b.kind === 'ACTIVITY' || b.kind === 'OTHER' ? b.from_place || b.address : '', b.provider) }];
+    meta: place(b.kind === 'ACTIVITY' || b.kind === 'OTHER' ? b.from_place || b.address : '', b.provider, travelDuration(b)) }];
 }

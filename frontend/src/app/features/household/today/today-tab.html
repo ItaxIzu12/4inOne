@@ -1,160 +1,351 @@
 @if (loadError()) {
-  <div class="load-error">
-    <p [appErrorNotice]="'Heute konnte nicht geladen werden.'">Heute konnte nicht geladen werden.</p>
-    <button type="button" class="btn-primary" (click)="load()">Erneut versuchen</button>
-  </div>
-} @else if (overview(); as data) {
+  <app-state-block kind="error" [title]="'Die Übersicht konnte nicht geladen werden.'" (action)="load()" />
+} @else if (data(); as d) {
   @if (showGuide()) {
     <app-start-guide area="haushalt" heading="So startest du mit Haushalt"
       intro="Aufgaben, Einkauf, Geräte und Verträge an einem Ort – für dich allein oder mit allen, die bei dir wohnen."
       demoPath="/demo/haushalt" [steps]="guideSteps()" (pick)="pick($event)" (alt)="create.emit('vertrag')"
       (hide)="guide.hide('haushalt')" />
   }
+  @if (stale()) {
+    <!-- Alter Stand bleibt lesbar, wird aber nie als aktueller bestätigter Stand ausgegeben -->
+    <p class="dash-stale" role="status">
+      <app-icon name="info" aria-hidden="true" />
+      <span>Nicht aktuell – die Übersicht ließ sich nicht neu laden. Angezeigt ist der Stand von {{ generatedAt() }} Uhr.</span>
+      <button type="button" class="btn-link" (click)="load()">Neu laden</button>
+    </p>
+  }
+  @if (actionError()) {
+    <p class="field-error" [appErrorNotice]="actionError()">{{ actionError() }}</p>
+  }
   @if (isEmpty()) {
     @if (!showGuide()) {
     <section class="card welcome" aria-labelledby="welcome-heading">
       <span class="welcome__icon" aria-hidden="true"><app-icon name="household" /></span>
-      <h2 id="welcome-heading">Dein Zuhause im Blick</h2>
-      <p class="muted">Aufgaben, Einkauf, Geräte und Verträge an einem Ort. Fang mit dem an, was gerade ansteht.</p>
+      <h2 id="welcome-heading">Dein Haushalt</h2>
+      <p class="muted">Aufgaben, Einkauf, Vorräte und Gegenstände an einem Ort. Fang mit dem an, was gerade ansteht.</p>
       <div class="welcome__actions">
-        <button type="button" class="btn-primary" (click)="create.emit('aufgabe')"><app-icon name="plus" />Aufgabe hinzufügen</button>
-        <button type="button" class="btn-secondary" (click)="create.emit('einkauf')"><app-icon name="cart" />Einkauf planen</button>
-        <button type="button" class="btn-secondary" (click)="create.emit('geraet')"><app-icon name="smartphone" />Gerät hinzufügen</button>
-        <button type="button" class="btn-secondary" (click)="create.emit('vertrag')"><app-icon name="finance" />Vertrag hinzufügen</button>
+        <button type="button" class="btn-primary" (click)="quick('aufgabe')"><app-icon name="plus" />Aufgabe hinzufügen</button>
+        <button type="button" class="btn-secondary" (click)="quick('einkauf')"><app-icon name="cart" />Einkaufsartikel hinzufügen</button>
+        <button type="button" class="btn-secondary" (click)="quick('vorrat')"><app-icon name="fridge" />Vorrat erfassen</button>
+        @if (!isChild()) {
+          <button type="button" class="btn-secondary" (click)="quick('geraet')"><app-icon name="package" />Gegenstand hinzufügen</button>
+          <button type="button" class="btn-secondary" (click)="create.emit('vertrag')"><app-icon name="finance" />Vertrag hinzufügen</button>
+        }
       </div>
     </section>
     }
   } @else {
-    @if (actionError()) {
-      <p class="field-error" [appErrorNotice]="actionError()">{{ actionError() }}</p>
-    }
-    <!-- Dein Zuhause heute: die eine Zahl in der Haushaltsfarbe — was heute ansteht, wie lange es dauert, was schon geschafft ist -->
+    <!-- Dein Zuhause heute: was heute ansteht, wie lange es dauert, wie weit der Tag ist -->
     <section class="hero" aria-labelledby="hero-h">
       <p class="hero__date">Dein Zuhause heute</p>
-      <h2 id="hero-h" class="hero__title">
-        @if (dueCount()) {
-          {{ dueCount() === 1 ? '1 Aufgabe' : dueCount() + ' Aufgaben' }} heute@if (minutes()) {<span class="hero__time"><span class="hero__sep"> · </span>{{ minutes() }}</span>}
-        } @else {
-          Heute ist nichts fällig
+      @if (tasks(); as t) {
+        <h2 id="hero-h" class="hero__title">
+          @if (dueCount()) {
+            {{ dueCount() === 1 ? '1 Aufgabe' : dueCount() + ' Aufgaben' }} offen@if (minutes()) {<span class="hero__time"><span class="hero__sep"> · </span>{{ minutes() }}</span>}
+          } @else if (t.done_today) {
+            Für heute ist alles erledigt
+          } @else {
+            Heute ist nichts fällig
+          }
+        </h2>
+        @if (progress() !== null) {
+          <div class="hero__progress">
+            <p id="progress-h">{{ t.progress.done }} von {{ t.progress.total }} erledigt</p>
+            <div class="hero__bar" role="progressbar" aria-labelledby="progress-h" aria-valuemin="0" [attr.aria-valuemax]="t.progress.total"
+              [attr.aria-valuenow]="t.progress.done"><span [style.width.%]="progress()"></span></div>
+          </div>
         }
-      </h2>
-      @if (data.summary.overdue_tasks || doneTodayCount()) {
-        <ul class="hero__chips">
-          @if (data.summary.overdue_tasks) {
-            <li class="hero__chip hero__chip--late">{{ data.summary.overdue_tasks }} überfällig</li>
-          }
-          @if (doneTodayCount()) {
-            <li class="hero__chip"><app-icon name="check" aria-hidden="true" />{{ doneTodayCount() }} heute erledigt</li>
-          }
-        </ul>
-      }
-      @if (fair(); as f) {
-        <div class="hero__fair">
-          <p id="fair-h">Diesen Monat erledigt</p>
-          <!-- Jedes Feld trägt Name und Zahl — die Breite zeigt den Anteil (Abnahme 31.10.2026) -->
-          <ul class="hero__fairbar" aria-labelledby="fair-h">
-            @for (p of f.parts; track p.name) {
-              <li [style.flex-grow]="p.count" [attr.aria-label]="p.name + ': ' + p.count + ' erledigt'"><span aria-hidden="true">{{ p.name }} <b>{{ p.count }}</b></span></li>
-            }
+        @if (t.overdue) {
+          <ul class="hero__chips">
+            <li class="hero__chip hero__chip--late">{{ t.overdue }} überfällig</li>
           </ul>
-        </div>
+        }
+        @if (fair(); as f) {
+          <div class="hero__fair">
+            <p id="fair-h">Diesen Monat erledigt</p>
+            <ul class="hero__fairbar" aria-labelledby="fair-h">
+              @for (p of f.parts; track p.name) {
+                <li [style.flex-grow]="p.count" [attr.aria-label]="p.name + ': ' + p.count + ' erledigt'"><span aria-hidden="true">{{ p.name }} <b>{{ p.count }}</b></span></li>
+              }
+            </ul>
+          </div>
+        }
+      } @else {
+        <h2 id="hero-h" class="hero__title">Aufgaben gerade nicht verfügbar</h2>
       }
     </section>
 
-    <!-- Räume: wo es gerade drängt — aus den Fälligkeiten der Aufgaben, Text statt nur Farbe -->
-    @if (rooms().length) {
-      <section class="rooms" aria-labelledby="rooms-h">
-        <h2 id="rooms-h" class="rooms__title">Nach Räumen <small>dringendste zuerst</small></h2>
-        <ul class="rooms__grid">
-          @for (r of rooms(); track r.room) {
-            <li>
-              <button
-                type="button"
-                class="room"
-                [class]="'room room--' + r.level"
-                (click)="openRoom.emit(r.room)"
-              >
-                <span class="room__icon" aria-hidden="true"><app-icon [name]="r.icon" /></span>
-                <span class="room__name">{{ r.label }}</span>
-                <span class="room__state">{{ r.text }}</span>
-                <!-- Statt eines Balkens ohne klare Bedeutung (Abnahme 31.10.2026): wie viel in diesem Raum offen ist -->
-                <span class="room__count">{{ r.open === 1 ? '1 offene Aufgabe' : r.open + ' offene Aufgaben' }}</span><span class="sr-only">. Aufgaben zeigen</span>
-              </button>
-            </li>
-          }
-        </ul>
-      </section>
-    }
+    <!-- Schnellaktionen: öffnen die bestehenden Formulare; danach lädt die Übersicht neu -->
+    <nav class="quick" aria-label="Schnellaktionen">
+      <button type="button" class="quick__btn" (click)="quick('aufgabe')"><app-icon name="plus" aria-hidden="true" />Aufgabe</button>
+      <button type="button" class="quick__btn" (click)="quick('einkauf')"><app-icon name="cart" aria-hidden="true" />Einkaufsartikel</button>
+      <button type="button" class="quick__btn" (click)="quick('vorrat')"><app-icon name="fridge" aria-hidden="true" />Vorrat erfassen</button>
+      @if (!isChild()) {
+        <button type="button" class="quick__btn" (click)="quick('geraet')"><app-icon name="package" aria-hidden="true" />Gegenstand</button>
+      }
+    </nav>
 
-    <div class="today">
-      <!-- Heute fällig -->
-      <section class="card today__tasks" aria-labelledby="due-heading">
+    <div class="dash">
+      <!-- Heute -->
+      <section class="card dash__wide" aria-labelledby="due-heading">
         <div class="card-head">
           <h2 id="due-heading">
-            <app-icon name="check-circle" aria-hidden="true" />Heute fällig
+            <app-icon name="check-circle" aria-hidden="true" />Heute
             @if (dueCount()) {<span class="count">{{ dueCount() }}</span>}
           </h2>
           <button type="button" class="head-link" (click)="openTab.emit('aufgaben')">Alle Aufgaben <app-icon name="arrow" /></button>
         </div>
-        <ul class="task-list">
-          @for (task of data.today; track task.id) {
-            <li class="task" [class.is-done]="justDone() === task.id">
-              <app-done-toggle class="box" [label]="task.title + ' als erledigt markieren'" [done]="justDone() === task.id"
-                [disabled]="completing() === task.id || justDone() === task.id" (toggle)="complete(task)" />
-              <span class="task__title">
-                <span class="task__name">{{ task.title }}</span>
-                @if (roomLabel(task.room) || task.duration_minutes || repeatLabel(task)) {
-                  <small>
-                    @if (roomLabel(task.room); as r) {<span>{{ r }}</span>}
-                    @if (task.duration_minutes) {<span>{{ durationLabel(task.duration_minutes) }}</span>}
-                    @if (repeatLabel(task); as repeat) {<span><app-icon name="repeat" aria-hidden="true" />{{ repeat }}</span>}
-                  </small>
+        @if (failed('tasks')) {
+          <p class="dash-error">Die Aufgaben konnten nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+        } @else if (tasks(); as t) {
+          <ul class="task-list">
+            @for (task of t.due; track task.id) {
+              <li class="task" [class.is-done]="justDone() === task.id">
+                <app-done-toggle class="box" [label]="task.title + ' als erledigt markieren'" [done]="justDone() === task.id"
+                  [disabled]="completing() === task.id || justDone() === task.id" (toggle)="complete(task)" />
+                <span class="task__title">
+                  <span class="task__name">{{ task.title }}</span>
+                  @if (roomLabel(task) || task.duration_minutes || repeatLabel(task)) {
+                    <small>
+                      @if (roomLabel(task); as r) {<span>{{ r }}</span>}
+                      @if (task.duration_minutes) {<span>{{ durationLabel(task.duration_minutes) }}</span>}
+                      @if (repeatLabel(task); as repeat) {<span><app-icon name="repeat" aria-hidden="true" />{{ repeat }}</span>}
+                    </small>
+                  }
+                  <app-link-hints [items]="links()[task.id]" />
+                </span>
+                <span class="tag" [class.tag--warn]="task.is_overdue">{{ dueChip(task) }}</span>
+                @if (task.priority === 'hoch') {
+                  <span class="tag tag--prio">{{ priorityLabel[task.priority] }}</span>
                 }
-                <app-link-hints [items]="links()[task.id]" />
-              </span>
-              <span class="tag" [class.tag--warn]="task.is_overdue">{{ dueChip(task) }}</span>
-              @if (task.priority === 'hoch') {
-                <span class="tag tag--prio">{{ priorityLabel[task.priority] }}</span>
-              }
-            </li>
-          } @empty {
-            <li class="empty">
-              <p class="muted">
-                Heute ist nichts fällig.
-                @if (nextTask(); as next) {
-                  Als Nächstes: <b>{{ next.title }}</b> {{ relativeDay(next.due_date!) }}.
-                }
-              </p>
-              <button type="button" class="add" (click)="create.emit('aufgabe')"><app-icon name="plus" />Aufgabe hinzufügen</button>
-            </li>
+              </li>
+            } @empty {
+              <li class="empty">
+                <p class="muted">
+                  {{ t.done_today ? 'Alles für heute erledigt.' : 'Heute ist nichts fällig.' }}
+                  @if (routines()?.upcoming?.[0]; as next) {
+                    Als Nächstes: <b>{{ next.title }}</b> {{ relativeDay(next.due_date!) }}.
+                  }
+                </p>
+              </li>
+            }
+          </ul>
+          @if (dueCount() > t.due.length) {
+            <button type="button" class="head-link dash__more" (click)="openTab.emit('aufgaben')">+{{ dueCount() - t.due.length }} weitere in Aufgaben</button>
           }
-        </ul>
+        }
       </section>
 
-      <!-- Demnächst -->
-      <section class="card today__soon" aria-labelledby="soon-heading">
-        <div class="card-head">
-          <h2 id="soon-heading"><app-icon name="calendar" aria-hidden="true" />Demnächst</h2>
-          <span class="muted small">nächste {{ upcomingDays }} Tage</span>
-        </div>
-        <ul class="soon-list">
-          @for (deadline of data.deadlines; track deadline.entry_id + deadline.art) {
-            <li>
-              <button type="button" class="soon" (click)="openDeadline(deadline)">
-                <span class="soon__icon" [class.soon__icon--warn]="deadline.days <= 7" aria-hidden="true"><app-icon [name]="deadlineIcon[deadline.art]" /></span>
-                <span class="soon__text"><b>{{ deadline.name }}</b><small>{{ deadlineLabel[deadline.art] }}</small></span>
-                <span class="soon__date"><b>{{ formatDate(deadline.date) }}</b><small>{{ fromNow(deadline.date) }}</small></span>
-              </button>
-            </li>
-          } @empty {
-            <li class="empty"><p class="muted">In den nächsten {{ upcomingDays }} Tagen stehen keine Wartungen, Garantie- oder Kündigungsfristen an.</p></li>
+      <!-- Räume: wo es gerade drängt -->
+      @if (rooms().length) {
+        <section class="rooms dash__wide" aria-labelledby="rooms-h">
+          <h2 id="rooms-h" class="rooms__title">Nach Räumen <small>dringendste zuerst</small></h2>
+          <ul class="rooms__grid">
+            @for (r of rooms(); track r.room) {
+              <li>
+                <button type="button" [class]="'room room--' + r.level" (click)="openRoom.emit(r.room)">
+                  <span class="room__icon" aria-hidden="true"><app-icon [name]="r.icon" /></span>
+                  <span class="room__name">{{ r.label }}</span>
+                  <span class="room__state">{{ r.text }}</span>
+                  <span class="room__count">{{ r.open === 1 ? '1 offene Aufgabe' : r.open + ' offene Aufgaben' }}</span><span class="sr-only">. Aufgaben zeigen</span>
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <!-- Anstehende Routinen -->
+      @if (failed('routines') || routines()?.total) {
+        <section class="card" aria-labelledby="routines-heading">
+          <div class="card-head">
+            <h2 id="routines-heading"><app-icon name="repeat" aria-hidden="true" />Anstehende Routinen</h2>
+            @if (routines(); as r) {<span class="muted small">nächste {{ r.days }} Tage</span>}
+          </div>
+          @if (routines(); as r) {
+            <ul class="dash-list">
+              @for (task of r.upcoming; track task.id) {
+                <li class="dash-row dash-row--check">
+                  <app-done-toggle class="box" [label]="task.title + ' schon jetzt erledigen'" [done]="justDone() === task.id"
+                    [disabled]="completing() === task.id || justDone() === task.id" (toggle)="complete(task)" />
+                  <span class="dash-row__text">
+                    <b>{{ task.title }}</b>
+                    <small>@if (roomLabel(task); as rl) {{{ rl }} · }{{ repeatLabel(task) }}@if (task.assigned_to_name) { · {{ task.assigned_to_name }}}</small>
+                  </span>
+                  <span class="dash-row__date"><b>{{ formatDate(task.due_date!) }}</b><small>{{ relativeDay(task.due_date!) }}</small></span>
+                </li>
+              } @empty {
+                <li class="empty"><p class="muted">In den nächsten {{ r.days }} Tagen steht keine Routine an.</p></li>
+              }
+            </ul>
+            <button type="button" class="head-link dash__more" (click)="openTab.emit('aufgaben')">{{ r.total === 1 ? '1 Routine' : r.total + ' Routinen' }} verwalten <app-icon name="arrow" /></button>
+          } @else {
+            <p class="dash-error">Die Routinen konnten nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
           }
-        </ul>
+        </section>
+      }
+
+      <!-- Einkaufslisten -->
+      <section class="card" aria-labelledby="shop-heading">
+        <div class="card-head">
+          <h2 id="shop-heading"><app-icon name="cart" aria-hidden="true" />Einkaufslisten
+            @if (shopping()?.open_items) {<span class="count">{{ shopping()!.open_items }}</span>}
+          </h2>
+          <button type="button" class="head-link" (click)="openTab.emit('einkaufen')">Alle Listen <app-icon name="arrow" /></button>
+        </div>
+        @if (shopping(); as s) {
+          @if (s.lists.length) {
+            <ul class="dash-list">
+              @for (list of s.lists.slice(0, 4); track list.id) {
+                <li>
+                  <button type="button" class="dash-row dash-row--button" (click)="openShopping.emit({ listId: list.id, shopping: false })">
+                    <span class="dash-row__text">
+                      <b>{{ list.name }}</b>
+                      @if (list.id === s.last_used_id) {<small>Zuletzt verwendet</small>}
+                    </span>
+                    <span class="dash-row__date"><b>{{ list.open_items }}</b><small>offen</small></span>
+                  </button>
+                </li>
+              }
+            </ul>
+            @if (s.list_count > 4) {
+              <button type="button" class="head-link dash__more" (click)="openTab.emit('einkaufen')">+{{ s.list_count - 4 }} weitere Listen</button>
+            }
+            @if (lastList(); as last) {
+              @if (s.last_used_preview.length) {
+                <p class="dash-preview"><span class="sr-only">Zuletzt eingetragen auf {{ last.name }}: </span>{{ s.last_used_preview.join(' · ') }}</p>
+              }
+              <button type="button" class="btn-secondary dash__action" (click)="openShopping.emit({ listId: last.id, shopping: true })">
+                <app-icon name="cart" aria-hidden="true" />Einkaufsmodus starten<span class="sr-only"> mit {{ last.name }}</span>
+              </button>
+            }
+          } @else {
+            <p class="muted">Noch keine Einkaufsliste.</p>
+            <button type="button" class="add" (click)="quick('einkauf')"><app-icon name="plus" />Einkaufsartikel hinzufügen</button>
+          }
+        } @else {
+          <p class="dash-error">Die Einkaufslisten konnten nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+        }
       </section>
+
+      <!-- Vorräte -->
+      <section class="card" aria-labelledby="pantry-heading">
+        <div class="card-head">
+          <h2 id="pantry-heading"><app-icon name="fridge" aria-hidden="true" />Vorräte
+            @if (pantry()?.flagged) {<span class="count">{{ pantry()!.flagged }}</span>}
+          </h2>
+          <button type="button" class="head-link" (click)="openTab.emit('vorraete')">Alle Vorräte <app-icon name="arrow" /></button>
+        </div>
+        @if (pantry(); as p) {
+          @if (p.items.length) {
+            <ul class="dash-list">
+              @for (item of p.items; track item.id) {
+                <li class="dash-row">
+                  <span [class]="'dash-row__mark dash-row__mark--' + item.states[0]" aria-hidden="true"></span>
+                  <span class="dash-row__text">
+                    <b>{{ item.name }}</b>
+                    <small>{{ pantryLine(item, today()) }}</small>
+                  </span>
+                  <span class="dash-row__actions">
+                    @if (item.on_list) {
+                      <span class="dash-ok"><app-icon name="check" aria-hidden="true" />Auf der Liste</span>
+                    } @else if (canShop(item)) {
+                      <button type="button" class="pill" [attr.aria-label]="'Auf die Liste: ' + item.name" [disabled]="busyProduct() === item.id" (click)="toList(item)">Auf die Liste</button>
+                    }
+                    @if (canDispose(item)) {
+                      <button type="button" class="pill" [attr.aria-label]="'Entsorgen: ' + item.name" [disabled]="busyProduct() === item.id" (click)="take(item, 'entsorgung')">Entsorgen</button>
+                    } @else if (canConsume(item)) {
+                      <button type="button" class="pill" [attr.aria-label]="'Verbrauchen: ' + item.name" [disabled]="busyProduct() === item.id" (click)="take(item, 'verbrauch')">Verbrauchen</button>
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+            @if (p.flagged > p.items.length) {
+              <button type="button" class="head-link dash__more" (click)="openTab.emit('vorraete')">+{{ p.flagged - p.items.length }} weitere in Vorräte</button>
+            }
+          } @else if (p.products) {
+            <p class="muted">Alles ausreichend da, nichts läuft in den nächsten {{ p.warn_days }} Tagen ab.</p>
+          } @else {
+            <p class="muted">Noch keine Vorräte erfasst.</p>
+            <button type="button" class="add" (click)="quick('vorrat')"><app-icon name="plus" />Vorrat erfassen</button>
+          }
+        } @else {
+          <p class="dash-error">Die Vorräte konnten nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+        }
+      </section>
+
+      <!-- Inventar und Wartung (nicht für Kind-Konten) -->
+      @if (!isChild()) {
+        <section class="card" aria-labelledby="inv-heading">
+          <div class="card-head">
+            <h2 id="inv-heading"><app-icon name="wrench" aria-hidden="true" />Inventar &amp; Wartung
+              @if (inventory()?.overdue) {<span class="count count--warn">{{ inventory()!.overdue }} überfällig</span>}
+            </h2>
+            <button type="button" class="head-link" (click)="openTab.emit('inventar')">Inventar <app-icon name="arrow" /></button>
+          </div>
+          @if (inventory(); as inv) {
+            @if (inv.maintenance.length || inv.coverages.length) {
+              <ul class="dash-list">
+                @for (m of inv.maintenance; track m.id) {
+                  <li>
+                    <button type="button" class="dash-row dash-row--button" (click)="openItem.emit(m.entry_id)">
+                      <span class="soon__icon" [class.soon__icon--warn]="m.days < 0" aria-hidden="true"><app-icon name="wrench" /></span>
+                      <span class="dash-row__text"><b>{{ m.title }}</b><small>{{ m.entry_name }} · Wartung</small></span>
+                      <span class="dash-row__date" [class.is-late]="m.days < 0"><b>{{ m.days < 0 ? 'Überfällig' : formatDate(m.next_due) }}</b><small>{{ fromNow(m.next_due) }}</small></span>
+                    </button>
+                  </li>
+                }
+                @for (c of inv.coverages; track c.id) {
+                  <li>
+                    <button type="button" class="dash-row dash-row--button" (click)="openItem.emit(c.entry_id)">
+                      <span class="soon__icon" [class.soon__icon--warn]="c.days_left <= 14" aria-hidden="true"><app-icon name="check-circle" /></span>
+                      <span class="dash-row__text"><b>{{ c.entry_name }}</b><small>{{ c.kind === 'garantie' ? 'Garantie' : c.kind === 'gewaehrleistung' ? 'Gewährleistung' : (c.title || 'Frist') }} endet</small></span>
+                      <span class="dash-row__date"><b>{{ formatDate(c.end_date) }}</b><small>{{ fromNow(c.end_date) }}</small></span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else if (inv.items) {
+              <p class="muted">Keine Wartung in den nächsten {{ inv.maintenance_days }} Tagen, keine Garantie endet in den nächsten {{ inv.coverage_days }} Tagen.</p>
+            } @else {
+              <p class="muted">Noch keine Gegenstände erfasst.</p>
+              <button type="button" class="add" (click)="quick('geraet')"><app-icon name="plus" />Gegenstand hinzufügen</button>
+            }
+          } @else {
+            <p class="dash-error">Inventar und Wartungen konnten nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+          }
+        </section>
+      }
+
+      <!-- Reisevorbereitung: nur, wenn es für eine bevorstehende Reise Vorbereitungsaufgaben gibt -->
+      @if (preparations().length) {
+        <section class="card" aria-labelledby="prep-heading">
+          <div class="card-head">
+            <h2 id="prep-heading"><app-icon name="travel" aria-hidden="true" />Reisevorbereitung</h2>
+          </div>
+          <ul class="dash-list">
+            @for (p of preparations(); track p.trip_id) {
+              <li>
+                <a class="dash-row dash-row--button" [routerLink]="demoMode ? '/demo/reisen/meine-reisen' : '/reisen/meine-reisen'" [queryParams]="{ trip: p.trip_id }">
+                  <span class="dash-row__text">
+                    <b>{{ p.title }}</b>
+                    <small>@if (p.open) {{{ p.open === 1 ? '1 Aufgabe offen' : p.open + ' Aufgaben offen' }}@if (p.next_title) { · als Nächstes {{ p.next_title }}}} @else {Alles vorbereitet}</small>
+                  </span>
+                  @if (p.start_date) {
+                    <span class="dash-row__date"><b>{{ formatDate(p.start_date) }}</b><small>{{ fromNow(p.start_date) }}</small></span>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
 
       <!-- Unterwegs (Reisen V2 Stufe 6): nur Name und Zeitraum, nur wenn die reisende Person es eingeschaltet hat -->
       @if (absences().length) {
-        <section class="card today__away" aria-labelledby="away-heading">
+        <section class="card" aria-labelledby="away-heading">
           <div class="card-head">
             <h2 id="away-heading"><app-icon name="travel" aria-hidden="true" />Unterwegs</h2>
             <span class="muted small">nächste 30 Tage</span>
@@ -171,28 +362,39 @@
         </section>
       }
 
-      <!-- Einkauf -->
-      <section class="card today__shop" aria-labelledby="shop-heading">
-        <div class="card-head">
-          <h2 id="shop-heading"><app-icon name="cart" aria-hidden="true" />Einkauf</h2>
-        </div>
-        @if (data.shopping.open_items) {
-          <p class="shop__count"><b>{{ data.shopping.open_items }}</b> {{ data.shopping.open_items === 1 ? 'Artikel offen' : 'Artikel offen' }}</p>
-          <ul class="shop__preview" aria-label="Einige offene Artikel">
-            @for (name of data.shopping.preview; track $index) {
-              <li>{{ name }}</li>
+      <!-- Verträge: nur für Erwachsene -->
+      @if (!isChild()) {
+        <section class="card" aria-labelledby="contracts-heading">
+          <div class="card-head">
+            <h2 id="contracts-heading"><app-icon name="finance" aria-hidden="true" />Verträge</h2>
+          </div>
+          @if (contracts(); as c) {
+            @if (c.running) {
+              <p class="shop__count"><b>{{ c.running }}</b> {{ c.running === 1 ? 'laufender Vertrag' : 'laufende Verträge' }}</p>
+              @if (c.expiring) {
+                <p class="muted">{{ c.expiring === 1 ? '1 Kündigungsfrist' : c.expiring + ' Kündigungsfristen' }} in den nächsten 30 Tagen</p>
+              }
+            } @else {
+              <p class="muted">Noch keine Verträge eingetragen.</p>
             }
-            @if (data.shopping.open_items > data.shopping.preview.length) {
-              <li class="shop__more">+{{ data.shopping.open_items - data.shopping.preview.length }} weitere</li>
-            }
-          </ul>
-        } @else {
-          <p class="muted">Die Einkaufsliste ist leer.</p>
-        }
-        <button type="button" class="btn-secondary shop__open" (click)="openTab.emit('einkaufen')">Einkauf öffnen <app-icon name="arrow" /></button>
-      </section>
+            <button type="button" class="btn-secondary shop__open" (click)="openZuhause.emit('vertraege')">Verträge öffnen <app-icon name="arrow" /></button>
+          } @else {
+            <p class="dash-error">Die Verträge konnten nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+          }
+        </section>
+      }
     </div>
   }
 } @else {
-  <p class="muted" aria-live="polite">Heute wird geladen …</p>
+  <app-state-block kind="loading" shape="cards" [rows]="3" title="Übersicht wird geladen …" />
 }
+
+<!-- Bestehende Formulare und Dialoge – geöffnet von Schnellaktionen und Karten; nach dem Speichern lädt die Übersicht neu -->
+<app-task-form [members]="members()" (changed)="taskChanged($event)" />
+<app-quick-shopping-item [open]="quickItemOpen()" [lists]="shopping()?.lists ?? []" [preselect]="shopping()?.last_used_id ?? null"
+  (closed)="quickItemOpen.set(false)" (saved)="quickItemSaved($event)" />
+@if (!isChild()) {
+  <app-inventory-item-form [open]="itemFormOpen()" [item]="null" (closed)="itemFormOpen.set(false)" (saved)="itemSaved($event)" />
+}
+<app-pantry-stock-dialog [open]="stockOpen()" mode="take" [product]="stockProduct()" [takeKind]="stockKind()" [canManage]="pantry()?.can_manage ?? false"
+  [units]="units()" [today]="today()" (closed)="stockOpen.set(false)" (done)="stockDone($event)" />

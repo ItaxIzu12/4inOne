@@ -1,0 +1,72 @@
+// Vorräte › Wird knapp (Home Phase 08): Vorschläge für die Einkaufsliste, Automatik darunter.
+.lsc {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+.lsc__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-subsection, 18px);
+}
+.lsc__title app-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text-link);
+}
+.lsc__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lsc__list li + li {
+  border-top: 1px solid var(--line);
+}
+.lsc__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.lsc__row input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.lsc__row span {
+  display: grid;
+}
+.lsc__row small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.lsc__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lsc__add app-select {
+  min-width: 180px;
+}
+.lsc__auto {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.lsc__listed {
+  margin: 0;
+}
+.lsc__auto > .btn-link {
+  justify-self: start;
+}

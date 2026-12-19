@@ -1,0 +1,253 @@
+// Projekte & Ziele (Planner Phase 08): Navigation wie Aufgaben/Notizen (shared/planner-nav.scss) | Karten oder Detail.
+// Unter 1200 px wird die Navigation zur wischbaren Zeile. Nur bestehende Tokens.
+:host {
+  display: block;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.projects-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--space-5, 20px);
+  align-items: start;
+}
+.pmain {
+  display: grid;
+  gap: var(--space-4, 16px);
+  min-width: 0;
+}
+.plist__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+}
+.plist__head h3 {
+  margin: 0;
+  font-size: var(--fs-subsection);
+  font-weight: var(--fw-semibold);
+}
+.plist__count {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.plist__new {
+  display: flex;
+  gap: var(--space-2, 8px);
+}
+.plist__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.plist__btn:hover {
+  background: var(--planner-row-hover);
+}
+.plist__btn--fill {
+  border-color: transparent;
+  background: var(--organization-fill);
+  color: var(--organization-on);
+}
+.plist__btn--fill:hover {
+  background: var(--organization-fill);
+}
+.plist__btn app-icon {
+  width: 16px;
+  height: 16px;
+}
+.plist__btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.plist__search {
+  max-width: 420px;
+}
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-4, 16px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// ---- Anlegen ----
+.pc {
+  display: grid;
+  gap: 6px;
+}
+.pc__kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2, 8px);
+  margin-bottom: var(--space-2, 8px);
+}
+.pc__kind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pc__kind app-icon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--text-secondary);
+}
+.pc__kind span {
+  display: grid;
+}
+.pc__kind small {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+.pc__kind[aria-checked='true'] {
+  border-color: var(--organization-accent);
+  background: var(--planner-row-selected);
+  box-shadow: inset 0 0 0 1px var(--organization-accent);
+}
+.pc__kind[aria-checked='true'] app-icon {
+  color: var(--organization-accent);
+}
+.pc__kind:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.pc__label {
+  margin: var(--space-2, 8px) 0 0;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+}
+.pc__opt {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.pc__input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--field-border, var(--border-strong));
+  border-radius: var(--radius-md);
+  background: var(--field-bg, var(--surface-card));
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+textarea.pc__input {
+  resize: vertical;
+}
+.pc__input:focus {
+  outline: none;
+  border-color: var(--organization-accent);
+  box-shadow: 0 0 0 1px var(--organization-accent);
+}
+.pc__input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.pc__error {
+  min-height: 0;
+  margin: 0;
+  color: var(--error);
+  font-size: var(--fs-caption);
+}
+.pc__error:empty {
+  display: none;
+}
+.pc__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pc__swatch {
+  --sw: var(--calendar-violet);
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.pc__swatch::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--sw);
+}
+.pc__swatch[aria-pressed='true']::before {
+  box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 4px var(--sw);
+}
+.pc__swatch:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.pc__swatch[data-color='amber'] { --sw: var(--calendar-amber); }
+.pc__swatch[data-color='blue'] { --sw: var(--calendar-blue); }
+.pc__swatch[data-color='green'] { --sw: var(--calendar-green); }
+.pc__swatch[data-color='rose'] { --sw: var(--calendar-rose); }
+.pc__swatch[data-color='slate'] { --sw: var(--calendar-slate); }
+
+@media (max-width: 1200px) {
+  .projects-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3, 12px);
+  }
+  .pnav {
+    position: static;
+    margin: 0 calc(-1 * var(--space-4, 16px));
+    padding: 0 var(--space-4, 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pnav ul {
+    display: flex;
+    gap: 6px;
+  }
+  .pnav .tnav__item {
+    width: auto;
+    white-space: nowrap;
+    border-color: var(--border-subtle);
+    border-radius: 999px;
+  }
+  // Im Detail bleibt nur „Zurück“ – die Ansichten wären dort ein zweiter Weg
+  .is-detail .pnav {
+    display: none;
+  }
+}
+// Am Handy trägt der schwebende Hauptknopf „Projekt anlegen“ (app-mobile-action, ≤ 760 px) – hier bleibt nur „Neues Ziel“
+@media (max-width: 760px) {
+  .plist__btn--project {
+    display: none;
+  }
+}

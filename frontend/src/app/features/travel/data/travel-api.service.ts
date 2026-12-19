@@ -4,6 +4,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { map } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api.config';
 import { BarcodeFormat, BoardingPass } from '../shared/boarding-logic';
+import { ImportPreview, ImportSegmentChoice } from '../shared/boarding-import-logic';
 import { CurrencyCode } from '../../../shared/ui/currency/currencies';
 
 /** Reisen V1: in Planung → bestätigt (gebucht) → abgeschlossen, oder abgesagt. Kein Entwurf; „Unterwegs“ ergibt
@@ -54,12 +55,35 @@ export interface Trip {
   packing_packed: number;
   tasks_open: number;
   tasks_total: number;
+  /** Früheste Fälligkeit offener Aufgaben (Übersicht, 05.12.2026), null ohne Termin */
+  tasks_next_due?: string | null;
   events_count: number;
   budget_spent: string;
   participants: TripParticipant[];
   /** Eigene Rolle für diese Reise: 'OWNER' als Ersteller oder als Teilnehmer mit Rolle OWNER, sonst die eigene
    * Teilnehmerrolle, oder null ganz ohne Zugriff (kommt serverseitig nie vor, siehe reisen/views.py). */
   my_role: 'OWNER' | 'EDITOR' | 'VIEWER' | null;
+  /** Meine Reisen (docs/travel/TRAVEL_MY_TRIPS.md): weitere Orte neben dem Ziel (Rundreise), höchstens 12. */
+  places?: string[];
+  /** Im Archiv (nur abgeschlossene oder abgesagte Reisen), seit `archived_at`. */
+  archived?: boolean;
+  archived_at?: string | null;
+  /** Eigenes Titelbild vorhanden (Datei über {@link ReisenApi.tripCover}). */
+  has_cover?: boolean;
+}
+/** „Meine Notiz“ einer Reise: nur für die angemeldete Person sichtbar. */
+export interface TripPrivateNote {
+  text: string;
+  updated_at: string | null;
+}
+/** Was beim Duplizieren übernommen wird; Buchungen, Ausgaben, Dokumente, Mitreisende und Titelbild nie. */
+export interface TripDuplicateOptions {
+  start_date: string;
+  title?: string;
+  packing: boolean;
+  tasks: boolean;
+  events: boolean;
+  budget: boolean;
 }
 export interface TripParticipant {
   id: number;
@@ -126,13 +150,24 @@ export interface TripEvent {
   /** Ortszeitzone (Reisen V2 Stufe 2); leer bei älteren Einträgen – die bleiben in Gerätezeit. */
   timezone?: string;
   /** Ortszeit in `timezone` (nur lesen); null ohne Zone. */
-  local?: { start_date: string; start_time: string; end_date: string | null; end_time: string | null } | null;
+  local?: { start_date: string; start_time: string | null; end_date: string | null; end_time: string | null } | null;
   /** Schreiben als Ortszeit „YYYY-MM-DDTHH:MM“ (mit `timezone`) – das Backend rechnet den Zeitpunkt. */
   starts_local?: string;
   ends_local?: string | null;
+  /** Planung (docs/travel/TRAVEL_PLANNING_SYSTEM.md): nur der Tag zählt, kein Ende */
+  untimed?: boolean;
+  /** Reihenfolge der Einträge ohne Uhrzeit innerhalb eines Tages */
+  position?: number;
+  address?: string;
+  reservation?: EventReservation | '';
+  cost_amount?: string | null;
+  cost_currency?: CurrencyCode | '';
+  /** Aus einer Reiseidee übernommen (Entdecken) – nur ja/nein, die Idee bleibt privat */
+  from_idea?: boolean;
   created_at?: string;
   updated_at?: string;
 }
+export type EventReservation = 'NEEDED' | 'RESERVED';
 
 /** Suche nach möglichen Dubletten einer Buchung (`ReisenApi.bookingDuplicates`). */
 export interface BookingDuplicateQuery {
@@ -144,7 +179,9 @@ export interface BookingDuplicateQuery {
   exclude?: number;
 }
 
-export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
+export type BookingKind = 'STAY' | 'FLIGHT' | 'TRAIN' | 'CAR_RENTAL' | 'BUS' | 'FERRY' | 'TRANSFER' | 'ACTIVITY' | 'OTHER';
+/** Art einer Unterkunft (docs/travel/TRAVEL_ACCOMMODATION_SYSTEM.md); leer = nicht angegeben. */
+export type StayType = 'HOTEL' | 'APARTMENT' | 'HOSTEL' | 'RYOKAN' | 'PRIVATE' | 'OTHER';
 export type BookingStatus = 'PLANNED' | 'BOOKED' | 'CONFIRMED' | 'CANCELLED';
 /** Eine Buchung der Reise (Reisen V2 Stufe 2, backend reisen.TripBooking). Ortszeit + Zone; `starts_at`/`ends_at`
  * rechnet das Backend. Die Buchungsnummer kommt nur gekürzt (`reference_hint`), ganz über `bookingReference()`. */
@@ -173,6 +210,8 @@ export interface TripBooking {
   free_cancellation_until: string | null;
   cost_amount: string | null;
   cost_currency: CurrencyCode | '';
+  /** Stornokosten (07.12.2026): zählen bei Status „Storniert“ als offene Kosten, Währung wie die Kosten. */
+  cancellation_fee?: string | null;
   note: string;
   visibility: 'TRIP' | 'PRIVATE';
   /** Ich habe sie eingetragen (nur ich sehe die ganze Nummer, nur ich ändere Nummer und Sichtbarkeit). */
@@ -194,19 +233,43 @@ export interface TripBooking {
   trip_title?: string;
   /** Nur in `flights()`: eigene Bordkarten, die zu diesem Flug passen */
   boarding_passes?: number[];
+  /** Unterkunft: Art (nur bei STAY); Kontakt bei jeder Buchung (Planung 05.12.2026) */
+  stay_type?: StayType | '';
+  contact_phone?: string;
+  contact_email?: string;
+  /** Aus einer Reiseidee übernommen (Entdecken) */
+  from_idea?: boolean;
+  // Flight Management (05.12.2026, docs/travel/TRAVEL_FLIGHT_SYSTEM.md) – nur bei Art Flug
+  flight_leg?: 'OUTBOUND' | 'RETURN' | '';
+  /** Freitext, z. B. „1 × 23 kg, Handgepäck 8 kg“ */
+  baggage?: string;
+  /** Woher die Check-in-Frist stammt; leer ohne Frist */
+  checkin_source?: 'AIRLINE' | 'OWN' | '';
+  /** nur schreiben: eingecheckt ja/nein – den Zeitpunkt setzt das Backend */
+  checked_in?: boolean;
+  checked_in_at?: string | null;
+  /** Doppelte Ortszeit (Zeitumstellung): true = das zweite Vorkommen */
+  start_fold?: boolean;
+  end_fold?: boolean;
+  /** Dauer aus den Zeitpunkten (nur mit Abflug- und Ankunftszeit) */
+  duration_minutes?: number | null;
 }
 
-export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
+export type DocumentCategory = 'BOOKING' | 'FLIGHT' | 'HOTEL' | 'TRANSPORT' | 'RESERVATION' | 'INSURANCE' | 'ID' | 'VISA' | 'HEALTH' | 'OTHER';
 /** Reisedokument (Reisen V2 Stufe 4, backend reisen.TravelDocument): gehört einer Person, optional zu einer Reise; Datei
  * optional (Ausweis/Visum verschlüsselt). „Für Mitreisende“ nur bei Reise-Dokumenten ohne Ausweisbezug. */
 export interface TravelDocument {
   id: number;
   trip: number | null;
+  /** Zugehörige Buchung (Planung 05.12.2026), optional */
+  booking?: number | null;
   trip_title?: string;
   category: DocumentCategory;
   custom_category: string;
   title: string;
   valid_until: string | null;
+  /** Erinnerung so viele Tage vor `valid_until` (1–365, nur mit Datum; docs/travel/TRAVEL_DOCUMENT_MANAGEMENT.md) */
+  remind_days_before?: number | null;
   issuing_country: string;
   note: string;
   visibility: 'PRIVATE' | 'TRIP';
@@ -218,17 +281,50 @@ export interface TravelDocument {
   mine: boolean;
   created_at?: string;
 }
-/** Eigene Vorlage für Packliste oder Reisevorbereitung (Reisen V2 Stufe 4). */
+/** Eintrag einer Vorlage: Packliste mit Kategorie/Menge, Vorbereitung mit Fälligkeit relativ zum Reisebeginn. */
+export interface ChecklistTemplateItem {
+  title: string;
+  category?: PackingCategory;
+  quantity?: number;
+  /** nur Vorbereitung: fällig so viele Tage vor Reisebeginn (0 = am Starttag) */
+  days_before?: number;
+}
+/** Eigene Vorlage für Packliste oder Reisevorbereitung (Reisen V2 Stufe 4). Reisen bekommen beim Anwenden Kopien –
+ * spätere Änderungen an der Vorlage ändern keine Reise (docs/travel/TRAVEL_CHECKLIST_TEMPLATES.md). */
 export interface ChecklistTemplate {
   id: number;
   kind: 'PACKING' | 'TASKS';
   title: string;
-  items: { title: string; category?: PackingCategory; quantity?: number }[];
+  items: ChecklistTemplateItem[];
   created_at?: string;
 }
 
 export type IdeaKind = 'DESTINATION' | 'SIGHT' | 'STAY' | 'LINK' | 'NOTE';
-export type IdeaCategory = 'NATURE' | 'CITY' | 'CULTURE' | 'RELAX' | 'OTHER';
+export type IdeaCategory = 'NATURE' | 'CITY' | 'CULTURE' | 'RELAX' | 'FOOD' | 'ADVENTURE' | 'OTHER';
+/** Wohin eine Idee übernommen wurde (Herkunft, docs/travel/TRAVEL_DISCOVERY_SYSTEM.md) */
+export interface IdeaAdoption {
+  type: 'event' | 'stay' | 'draft' | 'trip';
+  id: number;
+  trip: number;
+  trip_title: string;
+  title?: string;
+  /** nur bei Dubletten: aus dieser Idee übernommen (sonst gleicher Name) */
+  from_idea?: boolean;
+}
+export interface IdeaAdoptRequest {
+  target: 'event' | 'stay' | 'draft';
+  trip?: number;
+  /** Tag „YYYY-MM-DD“ (Programmpunkt) */
+  date?: string;
+  /** „HH:MM“; leer = ohne feste Uhrzeit */
+  time?: string | null;
+  /** trotz Hinweis auf eine Dublette übernehmen */
+  force?: boolean;
+}
+export interface IdeaAdoptResult {
+  idea: TripIdea;
+  created: IdeaAdoption;
+}
 /** Reiseidee in „Entdecken“ (Reisen V2 Stufe 5): privat, ohne Datum; Foto immer ein eigenes, Link nie abgerufen. */
 export interface TripIdea {
   id: number;
@@ -254,6 +350,12 @@ export interface TripIdea {
   /** false = von einem Haushaltsmitglied geteilt; dann ohne Reise und nur lesbar */
   mine?: boolean;
   owner_name?: string;
+  /** Persönlich (nie geteilt): Favorit */
+  favorite?: boolean;
+  /** Freie Tags, höchstens 8 zu je 30 Zeichen */
+  tags?: string[];
+  /** Programmpunkte und Unterkünfte, die aus dieser Idee übernommen wurden (nur eigene Ideen, nur sichtbare Reisen) */
+  adoptions?: IdeaAdoption[];
   created_at?: string;
 }
 
@@ -305,9 +407,26 @@ export interface TripExpense {
   paid_by_name?: string;
   /** Für wen: Nutzer-IDs; leer = alle Mitreisenden. */
   shared_with?: number[];
+  /** Reisebudget (05.12.2026): aus dieser Buchung bzw. diesem Programmpunkt übernommen – je Quelle höchstens eine
+   * Ausgabe. `booking` ist null, wenn es die „Nur ich“-Buchung einer anderen Person ist. */
+  booking?: number | null;
+  event?: number | null;
+  /** Budget & Finanzen (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md): Ausgabe oder Erstattung (zählt negativ). */
+  kind?: ExpenseKind;
+  /** Erstattung zu dieser Ausgabe (dann deren Währung und Kategorie). */
+  refund_of?: number | null;
+  /** Summe der Erstattungen zu dieser Ausgabe in ihrer Währung; null bei Erstattungen. */
+  refunded?: string | null;
+  /** Kursquelle des Werts in Reisewährung (docs/travel/TRAVEL_CURRENCY_RULES.md) und Kursdatum. */
+  trip_rate_source?: RateSource;
+  trip_rate_date?: string | null;
+  /** Nur schreiben: eigener Kurs „1 Ausgabenwährung = x Reisewährung“; null nimmt ihn zurück. */
+  manual_rate?: string | null;
   created_at?: string;
   updated_at?: string;
 }
+export type ExpenseKind = 'EXPENSE' | 'REFUND';
+export type RateSource = '' | 'SAME' | 'ECB' | 'MANUAL';
 /** Ausgleichszahlung „als beglichen markiert“ – nur ein Vermerk, Lumiknot bewegt nie Geld. */
 export interface TripSettlement {
   id: number;
@@ -329,7 +448,7 @@ export interface TripBalances {
   /** Ausgaben ohne Zahler oder ohne Kurs in die Reisewährung – zählen nicht mit */
   unassigned: number;
 }
-export type BudgetCategory = 'TRANSPORT' | 'UNTERKUNFT' | 'ESSEN' | 'AKTIVITAETEN' | 'SHOPPING' | 'SONSTIGES' | 'RESERVE';
+export type BudgetCategory = 'FLUEGE' | 'TRANSPORT' | 'UNTERKUNFT' | 'ESSEN' | 'AKTIVITAETEN' | 'VERSICHERUNG' | 'SHOPPING' | 'SONSTIGES' | 'RESERVE';
 /** Geplanter Betrag je Kategorie; die Ausgaben tragen dieselbe Kategorie (geplant vs. ausgegeben). */
 export interface TripBudgetCategory {
   id: number;
@@ -356,6 +475,32 @@ export class ReisenApi {
   }
   removeTrip(id: number) {
     return this.http.delete<void>(`${this.base}/trips/${id}/`);
+  }
+  /** Neue Reise nach Vorlage (reisen/views.py › duplicate): gleiche Dauer ab `start_date`, nur Planungsinhalte. */
+  duplicateTrip(id: number, options: TripDuplicateOptions) {
+    return this.http.post<Trip>(`${this.base}/trips/${id}/duplicate/`, options);
+  }
+  /** Ins Archiv bzw. zurück – nur abgeschlossene oder abgesagte Reisen. */
+  archiveTrip(id: number, archived: boolean) {
+    return this.http.post<Trip>(`${this.base}/trips/${id}/${archived ? 'archive' : 'unarchive'}/`, {});
+  }
+  /** „Meine Notiz“ – nur die eigene, nur für mich (reisen/views.py › my_note). Leer speichern löscht sie. */
+  myNote(tripId: number) {
+    return this.http.get<TripPrivateNote>(`${this.base}/trips/${tripId}/my-note/`);
+  }
+  saveMyNote(tripId: number, text: string) {
+    return this.http.put<TripPrivateNote>(`${this.base}/trips/${tripId}/my-note/`, { text });
+  }
+  tripCover(id: number) {
+    return this.http.get(`${this.base}/trips/${id}/cover/`, { responseType: 'blob' });
+  }
+  saveTripCover(id: number, image: File) {
+    const form = new FormData();
+    form.append('image', image);
+    return this.http.post<Trip>(`${this.base}/trips/${id}/cover/`, form);
+  }
+  removeTripCover(id: number) {
+    return this.http.delete<Trip>(`${this.base}/trips/${id}/cover/`);
   }
   /** Entwürfe ohne Zeitraum (E5) – nur die eigenen */
   drafts() {
@@ -482,14 +627,19 @@ export class ReisenApi {
   ideaImage(id: number) {
     return this.http.get(`${this.base}/ideas/${id}/image/`, { responseType: 'blob' });
   }
+  /** Kontrollierte Übernahme mit Herkunft; 409 + `existing`, wenn es dort schon steht (dann `force`) */
+  adoptIdea(id: number, body: IdeaAdoptRequest) {
+    return this.http.post<IdeaAdoptResult>(`${this.base}/ideas/${id}/adopt/`, body);
+  }
 
   // ---------- Dokumente und Vorlagen (Stufe 4) ----------
   /** Mit Reise: deren Dokumente (eigene + für Mitreisende); ohne: alle eigenen. */
   documents(tripId?: number) {
     return this.http.get<TravelDocument[]>(`${this.base}/documents/`, tripId ? { params: { trip: tripId } } : {});
   }
-  saveDocument(data: Partial<TravelDocument>, file: File | null, id?: number) {
-    let body: FormData | Partial<TravelDocument> = data;
+  /** `remove_file`: vorhandene Datei löschen, Angaben behalten (nur ohne neue Datei). */
+  saveDocument(data: Partial<TravelDocument> & { remove_file?: boolean }, file: File | null, id?: number) {
+    let body: FormData | typeof data = data;
     if (file) {
       const form = new FormData();
       for (const [key, value] of Object.entries(data)) {
@@ -517,6 +667,10 @@ export class ReisenApi {
   }
   removeTemplate(id: number) {
     return this.http.delete<void>(`${this.base}/checklist-templates/${id}/`);
+  }
+  /** Unabhängige Kopie „… (Kopie)“ (backend ChecklistTemplateViewSet.duplicate). */
+  duplicateTemplate(id: number) {
+    return this.http.post<ChecklistTemplate>(`${this.base}/checklist-templates/${id}/duplicate/`, {});
   }
 
   /** E4: bisherige Unterkunft der Reise in eine Buchung umwandeln (alte Felder werden geleert). */
@@ -599,6 +753,29 @@ export class ReisenApi {
   }
   deleteBoardingPass(id: number) {
     return this.http.delete<void>(`${API_BASE_URL}/reisen/boarding-passes/${id}/`);
+  }
+  /** Original-Import Schritt 1–7: prüfen und lesen – der Server speichert dabei nichts. */
+  previewBoardingPass(tripId: number, file: File) {
+    const body = new FormData();
+    body.append('trip', String(tripId));
+    body.append('file', file);
+    return this.http.post<ImportPreview>(`${API_BASE_URL}/reisen/boarding-passes/preview/`, body);
+  }
+  /** Original-Import Schritt 8–10: bestätigt – die Datei kommt erneut mit und wird unverändert gespeichert. */
+  importBoardingPass(tripId: number, file: File, segments: ImportSegmentChoice[]) {
+    const body = new FormData();
+    body.append('trip', String(tripId));
+    body.append('file', file);
+    body.append('segments', JSON.stringify(segments));
+    return this.http.post<BoardingPass[]>(`${API_BASE_URL}/reisen/boarding-passes/import/`, body);
+  }
+  /** Flug bestätigen oder lösen (null). */
+  assignBoardingPass(id: number, booking: number | null) {
+    return this.http.patch<BoardingPass>(`${API_BASE_URL}/reisen/boarding-passes/${id}/`, { booking });
+  }
+  /** Original-Datei (nur die eigene Person) als Blob – nie im Cache. */
+  boardingPassOriginal(id: number) {
+    return this.http.get(`${API_BASE_URL}/reisen/boarding-passes/${id}/original/`, { responseType: 'blob' });
   }
   participants(tripId: number) {
     return this.http.get<TripParticipant[]>(`${this.base}/participants/`, {

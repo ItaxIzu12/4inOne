@@ -8,9 +8,13 @@ from core.currencies import CURRENCY_CHOICES, DEFAULT_HOME_CURRENCY
 from core.fx import convert
 from core.models import Contact, home_currency_for
 
-from .expense_fx import _Rates, resnapshot_trip_currency, snapshot_expense
+from .expense_fx import _Rates, resnapshot_trip_currency, snapshot_expense, today as fx_today
 from . import airports, boarding, crypto, lifecycle, timezones
 from .models import PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+
+# Meine Reisen: weitere Reiseorte je Reise (Rundreise), je Ort so lang wie das Ziel
+MAX_PLACES = 12
+MAX_PLACE_LENGTH = 160
 
 
 def _display_name(user) -> str:
@@ -86,6 +90,8 @@ class TripSerializer(serializers.ModelSerializer):
     packing_packed = serializers.SerializerMethodField()
     tasks_open = serializers.SerializerMethodField()
     tasks_total = serializers.SerializerMethodField()
+    # Übersicht (05.12.2026): früheste Fälligkeit offener Aufgaben, null ohne Termin
+    tasks_next_due = serializers.SerializerMethodField()
     events_count = serializers.SerializerMethodField()
     budget_spent = serializers.SerializerMethodField()
     participants = serializers.SerializerMethodField()
@@ -98,6 +104,13 @@ class TripSerializer(serializers.ModelSerializer):
     # Seit E5 sind die Spalten für Entwürfe leer erlaubt – eine Reise braucht ihren Zeitraum aber weiterhin
     start_date = serializers.DateField()
     end_date = serializers.DateField()
+    # Meine Reisen (04.12.2026): weitere Orte, Archiv, Titelbild (Datei nur über /trips/<id>/cover/)
+    places = serializers.ListField(
+        child=serializers.CharField(max_length=MAX_PLACE_LENGTH, allow_blank=True), required=False, allow_empty=True,
+        max_length=MAX_PLACES,
+    )
+    archived = serializers.SerializerMethodField()
+    has_cover = serializers.SerializerMethodField()
 
     class Meta:
         model = Trip
@@ -106,10 +119,27 @@ class TripSerializer(serializers.ModelSerializer):
             'travel_type', 'transport_type', 'baggage', 'climate', 'budget_amount', 'currency',
             'accommodation', 'accommodation_area', 'transport_note', 'free_cancellation_until', 'timezone',
             'created_at', 'updated_at',
-            'packing_total', 'packing_packed', 'tasks_open', 'tasks_total', 'events_count', 'budget_spent',
+            'packing_total', 'packing_packed', 'tasks_open', 'tasks_total', 'tasks_next_due', 'events_count', 'budget_spent',
             'participants', 'my_role', 'lifecycle', 'lifecycle_manual', 'allowed_statuses',
+            'places', 'archived', 'archived_at', 'has_cover',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'archived_at']
+
+    def get_archived(self, obj) -> bool:
+        return obj.archived_at is not None
+
+    def get_has_cover(self, obj) -> bool:
+        return bool(obj.cover)
+
+    def validate_places(self, value):
+        """Weitere Reiseorte: getrimmt, ohne Leere und Doppelte (Groß/Klein egal), Reihenfolge wie eingegeben."""
+        seen, out = set(), []
+        for raw in value:
+            place = ' '.join(str(raw).split())
+            if place and place.casefold() not in seen:
+                seen.add(place.casefold())
+                out.append(place)
+        return out
 
     def get_lifecycle(self, obj):
         return str(lifecycle.lifecycle_of(obj))
@@ -203,11 +233,19 @@ class TripSerializer(serializers.ModelSerializer):
     def get_tasks_total(self, obj):
         return self._count(obj, 'n_tasks', lambda: obj.triptasks.count())
 
+    def get_tasks_next_due(self, obj):
+        if hasattr(obj, 'next_task_due'):
+            value = obj.next_task_due
+        else:
+            row = obj.triptasks.filter(status=TripTask.Status.OPEN, due_date__isnull=False).order_by('due_date').values_list('due_date', flat=True).first()
+            value = row
+        return value.isoformat() if value else None
+
     def get_events_count(self, obj):
         return self._count(obj, 'n_events', lambda: obj.tripevents.count())
 
     def get_budget_spent(self, obj):
-        total = self._count(obj, 'sum_spent', lambda: obj.tripexpenses.aggregate(total=Sum('amount_trip'))['total'])
+        total = self._count(obj, 'sum_spent', lambda: obj.tripexpenses.aggregate(total=Sum(TripExpense.signed_trip_amount()))['total'])
         return str((total or Decimal('0')).quantize(Decimal('0.01')))
 
     def get_participants(self, obj):
@@ -304,21 +342,32 @@ class TripEventSerializer(TripScopedSerializer):
     starts_local = serializers.DateTimeField(write_only=True, required=False, format=None, input_formats=['%Y-%m-%dT%H:%M'], default_timezone=None)
     ends_local = serializers.DateTimeField(write_only=True, required=False, allow_null=True, input_formats=['%Y-%m-%dT%H:%M'], default_timezone=None)
     local = serializers.SerializerMethodField()
+    # Herkunft aus Entdecken (05.12.2026): nur ja/nein – die Idee selbst bleibt privat
+    from_idea = serializers.SerializerMethodField()
 
     class Meta:
         model = TripEvent
         fields = ['id', 'trip', 'title', 'kind', 'starts_at', 'ends_at', 'location', 'note', 'timezone', 'starts_local',
-                  'ends_local', 'local', 'created_at', 'updated_at']
+                  'ends_local', 'local', 'untimed', 'position', 'address', 'reservation', 'cost_amount', 'cost_currency',
+                  'from_idea', 'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
         extra_kwargs = {'starts_at': {'required': False}}
+
+    def get_from_idea(self, obj) -> bool:
+        return obj.source_idea_id is not None
 
     def get_local(self, obj) -> dict | None:
         if not obj.timezone:
             return None
         start = timezones.local_parts(obj.starts_at, obj.timezone)
         end = timezones.local_parts(obj.ends_at, obj.timezone)
-        return {'start_date': start[0], 'start_time': start[1], 'end_date': end[0] if end else None,
+        return {'start_date': start[0], 'start_time': None if obj.untimed else start[1], 'end_date': end[0] if end else None,
                 'end_time': end[1] if end else None}
+
+    def validate_cost_amount(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Der Betrag darf nicht negativ sein.')
+        return value
 
     def validate_timezone(self, value):
         if value and not timezones.is_valid(value):
@@ -338,6 +387,17 @@ class TripEventSerializer(TripScopedSerializer):
                 attrs['ends_at'] = timezones.to_instant(ends_local.date(), ends_local.time(), name) if ends_local else None
         if self.instance is None and 'starts_at' not in attrs:
             raise serializers.ValidationError({'starts_at': 'Bitte gib den Beginn an.'})
+        current = lambda field: attrs.get(field, getattr(self.instance, field, None))  # noqa: E731
+        if current('cost_amount') is not None and not current('cost_currency'):
+            raise serializers.ValidationError({'cost_currency': 'Bitte gib die Währung an.'})
+        if current('untimed'):
+            # Ohne Uhrzeit zählt nur der Tag: 12:00 Ortszeit (oder UTC ohne Zone), nie ein Ende
+            name = current('timezone') or ''
+            day = timezones.local_parts(current('starts_at'), name)[0]
+            from datetime import date as _date, time as _time
+
+            attrs['starts_at'] = timezones.to_instant(_date.fromisoformat(day), _time(12, 0), name)
+            attrs['ends_at'] = None
         start = attrs.get('starts_at', getattr(self.instance, 'starts_at', None))
         end = attrs.get('ends_at', getattr(self.instance, 'ends_at', None))
         if end and start and end < start:
@@ -351,6 +411,8 @@ BOOKING_REQUIRED = {
     TripBooking.Kind.FLIGHT: ('from_place', 'to_place', 'start_time'),
     TripBooking.Kind.TRAIN: ('from_place', 'to_place', 'start_time'),
     TripBooking.Kind.CAR_RENTAL: ('from_place', 'start_time', 'end_date', 'end_time'),
+    TripBooking.Kind.BUS: ('from_place', 'to_place', 'start_time'),
+    TripBooking.Kind.FERRY: ('from_place', 'to_place', 'start_time'),
     TripBooking.Kind.TRANSFER: ('from_place', 'to_place', 'start_time'),
     TripBooking.Kind.ACTIVITY: ('title',),
     TripBooking.Kind.OTHER: ('title',),
@@ -374,17 +436,35 @@ class TripBookingSerializer(TripScopedSerializer):
     checkin_closes_local = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=16)
     trip_title = serializers.CharField(source='trip.title', read_only=True)
     mine = serializers.SerializerMethodField()
+    from_idea = serializers.SerializerMethodField()  # Herkunft aus Entdecken, siehe TripEventSerializer
+    # Flight Management (05.12.2026): „Eingecheckt“ als Schalter; den Zeitpunkt setzt das Backend
+    checked_in = serializers.BooleanField(write_only=True, required=False)
+    duration_minutes = serializers.SerializerMethodField()
 
     class Meta:
         model = TripBooking
         fields = [
             'id', 'trip', 'kind', 'title', 'status', 'provider', 'start_date', 'start_time', 'start_tz', 'end_date',
             'end_time', 'end_tz', 'starts_at', 'ends_at', 'from_place', 'to_place', 'address', 'reference',
-            'reference_hint', 'has_reference', 'free_cancellation_until', 'cost_amount', 'cost_currency', 'note',
+            'reference_hint', 'has_reference', 'free_cancellation_until', 'cost_amount', 'cost_currency', 'cancellation_fee', 'note',
             'visibility', 'mine', 'created_at', 'updated_at', 'airline', 'flight_number', 'terminal', 'gate', 'cabin', 'seat',
             'checkin_opens_at', 'checkin_closes_at', 'checkin_opens_local', 'checkin_closes_local', 'trip_title',
+            'stay_type', 'contact_phone', 'contact_email', 'from_idea',
+            'flight_leg', 'baggage', 'checkin_source', 'checked_in', 'checked_in_at', 'start_fold', 'end_fold', 'duration_minutes',
         ]
-        read_only_fields = ['id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'updated_at', 'checkin_opens_at', 'checkin_closes_at']
+        read_only_fields = [
+            'id', 'starts_at', 'ends_at', 'reference_hint', 'created_at', 'updated_at', 'checkin_opens_at', 'checkin_closes_at',
+            'checked_in_at',
+        ]
+
+    def get_duration_minutes(self, obj) -> int | None:
+        # Dauer aus den beiden Zeitpunkten (Zonen und Sommerzeit stecken schon darin) – nur mit beiden Uhrzeiten
+        if not (obj.start_time and obj.end_time and obj.ends_at and obj.starts_at):
+            return None
+        return int((obj.ends_at - obj.starts_at).total_seconds() // 60)
+
+    def get_from_idea(self, obj) -> bool:
+        return obj.source_idea_id is not None
 
     def to_representation(self, obj):
         data = super().to_representation(obj)
@@ -404,7 +484,31 @@ class TripBookingSerializer(TripScopedSerializer):
             local = _dt.strptime(value, '%Y-%m-%dT%H:%M')
         except ValueError:
             raise serializers.ValidationError({field: 'Bitte Datum und Uhrzeit angeben.'})
+        if timezones.classify(local.date(), local.time(), zone) == 'gap':
+            raise serializers.ValidationError({field: 'Diese Uhrzeit gibt es wegen der Zeitumstellung nicht. Bitte prüfe sie.'})
         return timezones.to_instant(local.date(), local.time(), zone)
+
+    def _fold(self, prefix: str, day, clock, zone: str) -> bool:
+        """Zeitumstellung (docs/travel/TRAVEL_FLIGHT_TIMEZONE_RULES.md § 3): eine Ortszeit, die es nicht gibt, wird
+        abgelehnt; eine doppelte braucht die ausdrückliche Wahl (`<prefix>_fold`) – nichts wird still geraten."""
+        kind = timezones.classify(day, clock, zone)
+        field = f'{prefix}_time'
+        when = f'am {day.strftime("%d.%m.%Y")} um {clock.strftime("%H:%M")} ({zone or "Zone der Reise"})' if clock else ''
+        if kind == 'gap':
+            raise serializers.ValidationError({field: f'Diese Ortszeit gibt es nicht: {when} wird die Uhr vorgestellt. Bitte prüfe die Uhrzeit.'})
+        if kind == 'ok':
+            return False
+        if f'{prefix}_fold' in getattr(self, 'initial_data', {}):
+            return bool(self.validated_fold.get(prefix))
+        inst = self.instance
+        if inst is not None and (getattr(inst, f'{prefix}_date'), getattr(inst, f'{prefix}_time'), getattr(inst, f'{prefix}_tz')) == (day, clock, zone):
+            return getattr(inst, f'{prefix}_fold')
+        first = timezones.offset_label(timezones.to_instant(day, clock, zone, 0))
+        second = timezones.offset_label(timezones.to_instant(day, clock, zone, 1))
+        raise serializers.ValidationError({
+            field: f'Diese Ortszeit gibt es zweimal: {when} wird die Uhr zurückgestellt. Bitte wähle, ob {first} oder {second} gemeint ist.',
+            f'{prefix}_fold': 'required',
+        })
 
     def get_has_reference(self, obj) -> bool:
         return bool(obj.reference_ciphertext)
@@ -438,8 +542,18 @@ class TripBookingSerializer(TripScopedSerializer):
             errors['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.'
         if current('cost_amount') is not None and not current('cost_currency'):
             errors['cost_currency'] = 'Bitte gib die Währung an.'
+        fee = current('cancellation_fee')
+        if fee is not None and fee <= 0:
+            errors['cancellation_fee'] = 'Stornokosten müssen größer als 0 sein – sonst leer lassen.'
+        elif fee is not None and not current('cost_currency'):
+            # Stornokosten ohne Kostenangabe: in der Reisewährung (TRAVEL_BUDGET_SYSTEM.md § 4)
+            trip_for_fee = current('trip')
+            if trip_for_fee is not None:
+                attrs['cost_currency'] = trip_for_fee.currency
         if errors:
             raise serializers.ValidationError(errors)
+        if kind != TripBooking.Kind.STAY:
+            attrs['stay_type'] = ''  # die Art gibt es nur bei Unterkünften
         trip = current('trip')
         if kind == TripBooking.Kind.FLIGHT:
             # Flughafen bekannt und keine Zone gewählt: Zone aus der Flughafenliste (Vorschlag; die Oberfläche zeigt sie)
@@ -453,20 +567,35 @@ class TripBookingSerializer(TripScopedSerializer):
         start_tz = current('start_tz') or (trip.timezone if trip else '')
         end_tz = current('end_tz') or start_tz
         attrs['start_tz'], attrs['end_tz'] = start_tz, end_tz if end_date else ''
-        attrs['starts_at'] = timezones.to_instant(start_date, current('start_time'), start_tz)
+        self.validated_fold = {'start': attrs.pop('start_fold', False), 'end': attrs.pop('end_fold', False)}
+        attrs['start_fold'] = self._fold('start', start_date, current('start_time'), start_tz)
+        attrs['starts_at'] = timezones.to_instant(start_date, current('start_time'), start_tz, attrs['start_fold'])
         if end_date:
-            starts, ends = attrs['starts_at'], timezones.to_instant(end_date, current('end_time'), end_tz)
+            attrs['end_fold'] = self._fold('end', end_date, current('end_time'), end_tz)
+            starts, ends = attrs['starts_at'], timezones.to_instant(end_date, current('end_time'), end_tz, attrs['end_fold'])
             if ends < starts and current('end_time') and current('start_time'):
-                raise serializers.ValidationError({'end_time': 'Das Ende liegt vor dem Beginn.'})
+                label = 'Die Ankunft liegt vor dem Abflug' if kind == TripBooking.Kind.FLIGHT else 'Das Ende liegt vor dem Beginn'
+                raise serializers.ValidationError({'end_time': f'{label} – bitte Datum, Uhrzeit und Zeitzone prüfen.'})
             attrs['ends_at'] = ends
         else:
-            attrs['ends_at'] = None
+            attrs['ends_at'], attrs['end_fold'] = None, False
         for field in ('checkin_opens', 'checkin_closes'):
             if f'{field}_local' in attrs:
                 attrs[f'{field}_at'] = self._local(attrs.pop(f'{field}_local'), start_tz, f'{field}_local')
         opens, closes = current('checkin_opens_at'), current('checkin_closes_at')
         if opens and closes and closes < opens:
             raise serializers.ValidationError({'checkin_closes_local': 'Der Check-in schließt nicht, bevor er öffnet.'})
+        if kind == TripBooking.Kind.FLIGHT:
+            if closes and closes > attrs['starts_at']:
+                raise serializers.ValidationError({'checkin_closes_local': 'Der Check-in schließt spätestens beim Abflug.'})
+            # Herkunft der Frist: ohne Frist leer, mit Frist ohne Angabe „eigene Erinnerung“ (nie „laut Airline“ geraten)
+            attrs['checkin_source'] = (current('checkin_source') or TripBooking.CheckinSource.OWN) if (opens or closes) else ''
+            if 'checked_in' in attrs:
+                done = attrs.pop('checked_in')
+                attrs['checked_in_at'] = (getattr(self.instance, 'checked_in_at', None) or timezone.now()) if done else None
+        else:
+            attrs.pop('checked_in', None)
+            attrs.update(flight_leg='', baggage='', checkin_source='', checked_in_at=None)
         request = self.context.get('request')
         others = self.instance is not None and request is not None and self.instance.created_by_id != request.user.id
         if others and ('reference' in attrs or ('visibility' in attrs and attrs['visibility'] != self.instance.visibility)):
@@ -483,28 +612,64 @@ def _travels_with(trip, user) -> bool:
     return trip.owner_id == user.id or TripParticipant.objects.filter(trip=trip, user=user).exists()
 
 
+def _de(value: Decimal) -> str:
+    """Betrag in Meldungen deutsch geschrieben: 1.180,50."""
+    return f'{value.quantize(Decimal("0.01")):,.2f}'.replace(',', ' ').replace('.', ',').replace(' ', '.')
+
+
 class TripExpenseSerializer(TripScopedSerializer):
     """Originalbetrag + Originalwährung kommen vom Nutzer (Standard: Reisewährung); die Umrechnungen rechnet nur das
     Backend (expense_fx.py) — vom Client gesendete Werte dafür werden ignoriert (read-only).
-    Wer schuldet wem (15.11.2026): `paid_by` (wer bezahlt hat) und `shared_with` (für wen; leer = alle Mitreisenden)."""
+    Wer schuldet wem (15.11.2026): `paid_by` (wer bezahlt hat) und `shared_with` (für wen; leer = alle Mitreisenden).
+
+    Budget & Finanzen (07.12.2026, docs/travel/TRAVEL_BUDGET_SYSTEM.md, TRAVEL_CURRENCY_RULES.md):
+    - `kind` Ausgabe oder Erstattung; eine Erstattung kann sich auf eine Ausgabe beziehen (`refund_of`, dann deren
+      Währung und Kategorie, zusammen höchstens so viel wie bezahlt); `paid_by` heißt bei ihr „erhalten von“.
+    - `manual_rate` (nur schreibend): eigener Kurs „1 Ausgabenwährung = x Reisewährung“; `null` nimmt ihn zurück.
+      Lesbar sind Quelle und Datum des Kurses (`trip_rate_source`, `trip_rate_date`)."""
 
     currency = serializers.ChoiceField(choices=CURRENCY_CHOICES, required=False)
     paid_by_name = serializers.SerializerMethodField()
+    refunded = serializers.SerializerMethodField()
+    manual_rate = serializers.DecimalField(
+        max_digits=20, decimal_places=10, min_value=Decimal('0.0000000001'), max_value=Decimal('1000000000'),
+        required=False, allow_null=True, write_only=True,
+        error_messages={'invalid': 'Bitte gib einen gültigen Kurs ein, z. B. 0,0062.', 'min_value': 'Der Kurs muss größer als 0 sein.',
+                        'max_decimal_places': 'Höchstens zehn Nachkommastellen.'},
+    )
 
     class Meta:
         model = TripExpense
         fields = [
-            'id', 'trip', 'title', 'amount', 'currency', 'date', 'category', 'note',
-            'amount_trip', 'rate_to_trip', 'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
-            'paid_by', 'paid_by_name', 'shared_with', 'created_at', 'updated_at',
+            'id', 'trip', 'title', 'amount', 'currency', 'date', 'category', 'note', 'kind', 'refund_of', 'refunded',
+            'amount_trip', 'rate_to_trip', 'trip_rate_source', 'trip_rate_date', 'manual_rate',
+            'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
+            'paid_by', 'paid_by_name', 'shared_with', 'booking', 'event', 'created_at', 'updated_at',
+        ]
+        # Die Umrechnungen rechnet nur das Backend. Stand bis 05.12.2026 versehentlich hinter `return` in validate()
+        # und galt deshalb nicht – ein PATCH konnte amount_trip/amount_home setzen (Test test_conversion_is_read_only).
+        read_only_fields = [
+            'id', 'created_at', 'updated_at', 'amount_trip', 'rate_to_trip', 'trip_rate_source', 'trip_rate_date',
+            'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
         ]
         extra_kwargs = {
             'paid_by': {'error_messages': {'does_not_exist': 'Diese Person reist nicht mit.'}},
             'shared_with': {'required': False, 'error_messages': {'does_not_exist': 'Diese Person reist nicht mit.'}},
+            # Gleiche Meldung für „gibt es nicht“ und „sieht die Person nicht“ – verrät keine fremden IDs
+            'booking': {'required': False, 'error_messages': {'does_not_exist': 'Buchung nicht gefunden.'}},
+            'event': {'required': False, 'error_messages': {'does_not_exist': 'Programmpunkt nicht gefunden.'}},
+            'refund_of': {'required': False, 'error_messages': {'does_not_exist': 'Ausgabe nicht gefunden.'}},
         }
 
     def get_paid_by_name(self, obj) -> str:
         return _display_name(obj.paid_by) if obj.paid_by_id else ''
+
+    def get_refunded(self, obj) -> str | None:
+        """Summe der Erstattungen zu dieser Ausgabe in ihrer Währung; null bei Erstattungen selbst."""
+        if obj.kind == TripExpense.Kind.REFUND:
+            return None
+        total = sum((r.amount for r in obj.refunds.all()), Decimal('0'))
+        return str(total.quantize(Decimal('0.01')))
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -516,10 +681,80 @@ class TripExpenseSerializer(TripScopedSerializer):
             raise serializers.ValidationError({'paid_by': 'Diese Person reist nicht mit.'})
         if any(not _travels_with(trip, user) for user in attrs.get('shared_with', [])):
             raise serializers.ValidationError({'shared_with': 'Diese Person reist nicht mit.'})
+        self._validate_kind(attrs, trip)
+        self._validate_source(attrs, trip)
+        self._validate_manual_rate(attrs, trip)
         return attrs
-        read_only_fields = [
-            'id', 'created_at', 'updated_at', 'amount_trip', 'rate_to_trip', 'home_currency', 'amount_home', 'rate_to_home', 'rate_date',
-        ]
+
+    def _value(self, attrs, key, default=None):
+        return attrs[key] if key in attrs else getattr(self.instance, key, default)
+
+    def _validate_kind(self, attrs, trip):
+        """Erstattungen (TRAVEL_BUDGET_SYSTEM.md § 3): nie aus einer Quelle, Bezug nur auf eine Ausgabe derselben Reise,
+        gleiche Währung wie diese, zusammen höchstens so viel wie bezahlt. Eine Ausgabe mit Erstattungen wird nicht
+        zur Erstattung und nicht kleiner als ihre Erstattungen."""
+        kind = self._value(attrs, 'kind', TripExpense.Kind.EXPENSE)
+        refund_of = self._value(attrs, 'refund_of')
+        amount = self._value(attrs, 'amount')
+        if kind == TripExpense.Kind.EXPENSE:
+            if refund_of is not None:
+                raise serializers.ValidationError({'refund_of': 'Nur eine Erstattung bezieht sich auf eine Ausgabe.'})
+            if self.instance is not None and amount is not None:
+                refunded = sum((r.amount for r in self.instance.refunds.all()), Decimal('0'))
+                if amount < refunded:
+                    raise serializers.ValidationError({'amount': f'Dazu gibt es schon Erstattungen über {_de(refunded)} {self.instance.currency}.'})
+            return
+        if self.instance is not None and self.instance.refunds.exists():
+            raise serializers.ValidationError({'kind': 'Zu dieser Ausgabe gibt es Erstattungen – sie bleibt eine Ausgabe.'})
+        if self._value(attrs, 'booking') is not None or self._value(attrs, 'event') is not None:
+            raise serializers.ValidationError({'kind': 'Eine Erstattung stammt nicht aus einer Buchung oder einem Programmpunkt.'})
+        if refund_of is None:
+            return
+        if refund_of.trip_id != trip.id:
+            raise serializers.ValidationError({'refund_of': 'Ausgabe nicht gefunden.'})
+        if refund_of.kind != TripExpense.Kind.EXPENSE or (self.instance is not None and refund_of.pk == self.instance.pk):
+            raise serializers.ValidationError({'refund_of': 'Eine Erstattung bezieht sich auf eine Ausgabe.'})
+        currency = attrs.get('currency') or getattr(self.instance, 'currency', None) or refund_of.currency
+        if currency != refund_of.currency:
+            raise serializers.ValidationError({'currency': f'Eine Erstattung hat die Währung der Ausgabe ({refund_of.currency}).'})
+        attrs['currency'] = refund_of.currency
+        attrs['category'] = refund_of.category
+        others = refund_of.refunds.exclude(pk=getattr(self.instance, 'pk', None))
+        already = sum((r.amount for r in others), Decimal('0'))
+        if amount is not None and already + amount > refund_of.amount:
+            free = refund_of.amount - already
+            raise serializers.ValidationError(
+                {'amount': f'Mehr als bezahlt: höchstens noch {_de(free)} {refund_of.currency} erstattbar.'}
+            )
+
+    def _validate_source(self, attrs, trip):
+        """Herkunft (docs/travel/TRAVEL_BUDGET.md § 3): Buchung oder Programmpunkt derselben Reise, die die Person
+        sieht, nicht storniert (außer mit Stornokosten), je Quelle höchstens eine Ausgabe. Nie beides zugleich."""
+        booking = attrs.get('booking', getattr(self.instance, 'booking', None))
+        event = attrs.get('event', getattr(self.instance, 'event', None))
+        if booking is not None and event is not None:
+            raise serializers.ValidationError({'booking': 'Eine Ausgabe stammt aus einer Buchung oder einem Programmpunkt, nicht aus beidem.'})
+        others = TripExpense.objects.exclude(pk=getattr(self.instance, 'pk', None))
+        if 'booking' in attrs and booking is not None:
+            user = self.context['request'].user
+            if booking.trip_id != trip.id or (booking.visibility != TripBooking.Visibility.TRIP and booking.created_by_id != user.id):
+                raise serializers.ValidationError({'booking': 'Buchung nicht gefunden.'})
+            if booking.status == TripBooking.Status.CANCELLED and not booking.cancellation_fee:
+                raise serializers.ValidationError({'booking': 'Die Buchung ist storniert.'})
+            if others.filter(booking=booking).exists():
+                raise serializers.ValidationError({'booking': 'Diese Buchung ist schon als Ausgabe erfasst.'})
+        if 'event' in attrs and event is not None:
+            if event.trip_id != trip.id:
+                raise serializers.ValidationError({'event': 'Programmpunkt nicht gefunden.'})
+            if others.filter(event=event).exists():
+                raise serializers.ValidationError({'event': 'Dieser Programmpunkt ist schon als Ausgabe erfasst.'})
+
+    def _validate_manual_rate(self, attrs, trip):
+        if attrs.get('manual_rate') is None:
+            return
+        currency = attrs.get('currency') or getattr(self.instance, 'currency', None) or trip.currency
+        if currency == trip.currency:
+            raise serializers.ValidationError({'manual_rate': 'In der Reisewährung braucht es keinen Kurs.'})
 
     def validate_amount(self, value):
         # Eine Ausgabe von 0 ist keine Ausgabe. Das Datum darf vor der Reise liegen (Flug Monate vorher gebucht).
@@ -536,6 +771,11 @@ class TripExpenseSerializer(TripScopedSerializer):
         hat. Mitreisende mit anderer Heimatwährung bekommen stattdessen ihren eigenen Vergleichswert (aktueller Kurs)
         — so verrät die Antwort nie die Heimatwährung einer anderen Person."""
         data = super().to_representation(instance)
+        # „Nur ich“-Buchung einer anderen Person: deren ID nicht verraten (die Ausgabe selbst sehen alle Mitreisenden)
+        request = self.context.get('request')
+        if instance.booking_id and request and instance.booking.visibility != TripBooking.Visibility.TRIP \
+                and instance.booking.created_by_id != request.user.id:
+            data['booking'] = None
         viewer_home = self._home()
         if data.get('home_currency') in (None, '', viewer_home):
             return data
@@ -549,9 +789,17 @@ class TripExpenseSerializer(TripScopedSerializer):
 
     def create(self, validated_data):
         shared = validated_data.pop('shared_with', None)  # Mehrfachauswahl erst nach dem Speichern setzbar
+        manual_rate = validated_data.pop('manual_rate', None)
         validated_data.setdefault('currency', validated_data['trip'].currency)
+        original = validated_data.get('refund_of')
+        if original is not None:
+            # Erstattung zu einer Ausgabe: ohne Angabe erhält sie, wer bezahlt hat, und sie gilt denselben Personen
+            validated_data.setdefault('paid_by', original.paid_by)
+            if shared is None:
+                shared = list(original.shared_with.all())
         expense = TripExpense(**validated_data)
-        snapshot_expense(expense, home_currency=self._home(), recompute=True)
+        manual = (manual_rate, fx_today()) if manual_rate is not None else None
+        snapshot_expense(expense, home_currency=self._home(), recompute=True, manual=manual)
         expense.save()
         if shared is not None:
             expense.shared_with.set(shared)
@@ -560,10 +808,22 @@ class TripExpenseSerializer(TripScopedSerializer):
     def update(self, instance, validated_data):
         validated_data.pop('trip', None)  # eine Ausgabe wandert nicht in eine andere Reise
         shared = validated_data.pop('shared_with', None)
-        changed = any(key in validated_data and validated_data[key] != getattr(instance, key) for key in ('amount', 'currency'))
+        rate_sent = 'manual_rate' in validated_data
+        manual_rate = validated_data.pop('manual_rate', None)
+        currency_changed = 'currency' in validated_data and validated_data['currency'] != instance.currency
+        changed = currency_changed or ('amount' in validated_data and validated_data['amount'] != instance.amount)
+        was_manual = instance.trip_rate_source == TripExpense.RateSource.MANUAL
         for key, value in validated_data.items():
             setattr(instance, key, value)
-        snapshot_expense(instance, home_currency=self._home(), recompute=changed)
+        manual = None
+        if manual_rate is not None:
+            keep_day = was_manual and instance.rate_to_trip == manual_rate and not currency_changed
+            manual = (manual_rate, instance.trip_rate_date if keep_day else fx_today())
+        elif was_manual and not rate_sent and not currency_changed:
+            manual = (instance.rate_to_trip, instance.trip_rate_date)  # nur der Betrag änderte sich: gleicher Kurs
+        elif was_manual and (rate_sent or currency_changed):
+            changed = True  # eigener Kurs entfernt bzw. ungültig geworden: wieder EZB
+        snapshot_expense(instance, home_currency=self._home(), recompute=changed, manual=manual)
         instance.save()
         if shared is not None:
             instance.shared_with.set(shared)

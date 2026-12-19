@@ -1,20 +1,29 @@
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
+import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
+import { HomeMasterDataStore } from '../data/masterdata.store';
+import { ShoppingCheckout } from './shopping-checkout';
+import { ShoppingHistory } from './shopping-history';
+import { ShoppingTemplates } from './shopping-templates';
+import { PurchaseInsightDto, SYSTEM_UNITS, ShoppingUnit, dueLabel, normalizeQuantity, splitQuickEntry } from '../shared/shopping-rules';
+import { StateBlock } from '../../../shared/ui/data/state-block';
 import { HouseholdPeople } from '../shared/household-people.service';
 import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
 import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
-import { AmountInput } from '../../../shared/ui/directives/amount-input';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HouseholdInviteModalService } from '../../../core/household/household-invite-modal.service';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Field } from '../../../shared/ui/form/field';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
-import { Modal } from '../../../shared/ui/modal/modal';
 import { ModalForm } from '../../../shared/ui/form/modal-form';
 import {
+  ApplyTemplateResult,
+  CompleteShoppingResult,
   Id,
   ItemSuggestionDto,
+  NewItemInput,
+  ShoppingTemplateDto,
   SectionKey,
   ShoppingItemDto,
   ShoppingListDto,
@@ -22,7 +31,7 @@ import {
   ShoppingOverviewDto,
 } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
-import { SECTIONS, estimateAmount, sliderMax } from '../shared/household-logic';
+import { SECTIONS, guessSectionDemo } from '../shared/household-logic';
 import { avatarTone, initials } from '../shared/tasks-logic';
 import {
   LIST_ICONS,
@@ -33,12 +42,11 @@ import {
   listIcon,
   splitQuantity,
 } from './shopping-logic';
-import { RowMenu, RowMenuItem } from '../shared/row-menu';
-import { parseMoneyInput } from '../../../shared/ui/currency/money-input';
+import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { AuthService } from '../../../core/auth/auth.service';
 import { DEMO_MODE } from '../../../core/demo-context';
 import { isNetworkError } from '../../../core/offline/offline-keys';
-import { OfflineShopping } from '../shared/offline-shopping';
+import { OfflineShopping, isTempId } from '../shared/offline-shopping';
 
 const MODE_STORAGE_KEY = 'kompass.einkaufsmodus';
 
@@ -69,6 +77,13 @@ function formatEuro(value: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value);
 }
 
+function newClientId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+/** So lange bietet die Meldung nach dem Abhaken im Einkaufsmodus „Rückgängig“ an. */
+const UNDO_HINT_MS = 5000;
+
 /**
  * Einkaufslisten nach Entwurf: links alle Listen des Haushalts (Wocheneinkauf,
  * Drogerie …) mit Fortschritt, in der Mitte die gewählte Liste nach
@@ -84,9 +99,9 @@ function formatEuro(value: number): string {
 @Component({
   selector: 'app-einkauf-tab',
   standalone: true,
-  imports: [DoneToggle, ErrorNoticeDirective, AmountInput, DatePipe, DecimalPipe, AppIcon, Field, Modal, ModalForm, AppSelect, RowMenu, ScopeNote],
+  imports: [StateBlock, DoneToggle, ErrorNoticeDirective, DatePipe, DecimalPipe, NgTemplateOutlet, AppIcon, Field, ModalForm, AppSelect, RowMenu, ScopeNote, ShoppingCheckout, ShoppingHistory, ShoppingTemplates],
   templateUrl: './shopping-tab.html',
-  styleUrls: ['../shared/household-common.scss', './shopping-tab.scss', './shopping-tiles.scss', './shopping-offline.scss'],
+  styleUrls: ['../shared/household-common.scss', './shopping-tab.scss', './shopping-tiles.scss', './shopping-offline.scss', './shopping-mode.scss'],
 })
 export class EinkaufTab {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
@@ -94,9 +109,12 @@ export class EinkaufTab {
   protected readonly people = inject(HouseholdPeople, { optional: true });
   /** In der öffentlichen Demo gibt es niemanden einzuladen. */
   protected readonly isDemo = inject(Router).url.startsWith('/demo');
-  readonly saved = output<string>();
+  readonly saved = output<Feedback>();
   /** Steigt bei jedem „Neue Liste“ im Seitenkopf; > 0 öffnet das Formular. */
   readonly newRequest = input(0);
+  /** Aus der Übersicht (Home Phase 09): diese Liste öffnen und auf Wunsch gleich den Einkaufsmodus starten. */
+  readonly startList = input<Id | null>(null);
+  readonly startShopping = input(false);
 
   protected readonly lists = signal<ShoppingListDto[]>([]);
   protected readonly currentId = signal<Id | null>(null);
@@ -108,7 +126,7 @@ export class EinkaufTab {
   private readonly demoMode = inject(DEMO_MODE);
   /** Zeitpunkt des gezeigten Offline-Stands (ISO) – null = online, alles aktuell. */
   protected readonly offlineSince = signal<string | null>(null);
-  protected readonly pendingCount = signal(this.offlineStore.pending().length);
+  protected readonly pendingCount = signal(0);
   private owner(): string | null {
     return this.demoMode ? null : (this.auth.currentUser()?.email ?? null);
   }
@@ -134,14 +152,34 @@ export class EinkaufTab {
     const owner = untracked(() => this.owner());
     if (owner) this.offlineStore.save(owner, lists, data);
   });
-  /** Gemerktes Abhaken übertragen, dann neu laden. */
+  private refreshPending(): void {
+    const owner = this.owner();
+    this.pendingCount.set(owner ? this.offlineStore.pending(owner).length : 0);
+  }
+  /**
+   * Gemerkte Änderungen dieser Person der Reihe nach übertragen (Hinzufügen mit Geräte-ID, Bearbeiten, Abhaken,
+   * Entfernen), dann neu laden. Abgelehnte Änderungen werden gemeldet, nie still verworfen.
+   */
   private syncPending(then: () => void): void {
-    if (!this.offlineStore.pending().length || this.demoMode) return then();
-    this.offlineStore.flush((c) => this.provider.updateItem(c.id, { is_checked: c.is_checked })).subscribe((sent) => {
-      this.pendingCount.set(this.offlineStore.pending().length);
-      if (sent) this.saved.emit(sent === 1 ? '1 Änderung von unterwegs übertragen.' : `${sent} Änderungen von unterwegs übertragen.`);
-      then();
-    });
+    const owner = this.owner();
+    if (!owner || !this.offlineStore.pending().length) return then();
+    this.offlineStore
+      .flush(owner, {
+        create: (input) => this.provider.createItem(input),
+        update: (id, patch) => this.provider.updateItem(id, patch),
+        remove: (id) => this.provider.deleteItem(id),
+      })
+      .subscribe(({ sent, dropped }) => {
+        this.refreshPending();
+        if (dropped) {
+          this.saved.emit(
+            `${sent ? `${sent} ${sent === 1 ? 'Änderung' : 'Änderungen'} übertragen. ` : ''}${dropped === 1 ? '1 Änderung' : `${dropped} Änderungen`} von unterwegs ließ sich nicht mehr übernehmen (Eintrag inzwischen gelöscht oder geändert).`,
+          );
+        } else if (sent) {
+          this.saved.emit(sent === 1 ? '1 Änderung von unterwegs übertragen.' : `${sent} Änderungen von unterwegs übertragen.`);
+        }
+        then();
+      });
   }
   protected readonly actionError = signal<string | null>(null);
   protected readonly shoppingMode = signal(readMode());
@@ -169,6 +207,49 @@ export class EinkaufTab {
   protected readonly newSection = signal<SectionKey | ''>('');
   protected readonly adding = signal(false);
 
+  // ---------- Einheiten: Standard + eigene des Haushalts (Stammdaten) ----------
+  private readonly masterData = inject(HomeMasterDataStore, { optional: true });
+  protected readonly units = computed<readonly ShoppingUnit[]>(() => [
+    ...SYSTEM_UNITS,
+    ...(this.masterData?.units() ?? [])
+      .filter((u) => !u.is_archived)
+      .map((u) => ({ key: `u${u.id}`, name: u.name, symbol: u.symbol, dimension: u.dimension, factor: Number(u.factor) })),
+  ]);
+  protected readonly unitOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'Ohne Einheit' },
+    ...this.units().map((u) => ({ value: u.key, label: `${u.name} (${u.symbol})` })),
+  ]);
+
+  // ---------- Vorschläge aus der eigenen Einkaufshistorie (ohne KI) ----------
+  protected readonly dueLabel = dueLabel;
+  /** Wieder fällig zuerst, dann oft gekauft, dann zuletzt gekauft – jeder Name einmal, nichts, was schon auf der Liste steht. */
+  protected readonly insightChips = computed(() => {
+    const d = this.data();
+    if (!d) return [] as { kind: 'due' | 'frequent' | 'recent'; entry: PurchaseInsightDto }[];
+    const onList = new Set(this.items().map((i) => i.name.trim().toLowerCase()));
+    const seen = new Set<string>();
+    const out: { kind: 'due' | 'frequent' | 'recent'; entry: PurchaseInsightDto }[] = [];
+    const push = (kind: 'due' | 'frequent' | 'recent', rows: PurchaseInsightDto[] | undefined) => {
+      for (const entry of rows ?? []) {
+        const key = entry.name.trim().toLowerCase();
+        if (seen.has(key) || onList.has(key)) continue;
+        seen.add(key);
+        out.push({ kind, entry });
+      }
+    };
+    push('due', d.due_again);
+    push('frequent', d.frequent);
+    push('recent', d.recent);
+    return out.slice(0, 8);
+  });
+  /** Ohne Historie bleiben die bisherigen Vorschläge aus dem Gedächtnis („Oft eingetragen“). */
+  protected readonly memoryChips = computed(() => (this.insightChips().length ? [] : (this.data()?.suggestions ?? []).slice(0, 6)));
+
+  // ---------- Einkaufsmodus: Rückgängig nach dem Abhaken ----------
+  protected readonly lastChecked = signal<ShoppingItemDto | null>(null);
+  private undoTimer: ReturnType<typeof setTimeout> | undefined;
+  protected readonly modeAddOpen = signal(false);
+
   protected readonly sections = computed(() => this.data()?.sections ?? SECTIONS);
   protected readonly items = computed(() => this.data()?.items ?? []);
   private readonly settling = signal<ReadonlySet<ShoppingItemDto['id']>>(new Set());
@@ -184,9 +265,9 @@ export class EinkaufTab {
   protected readonly checkedItems = computed(() => this.items().filter((i) => i.is_checked));
   protected readonly cartItems = computed(() => this.checkedItems().filter((i) => !this.settling().has(i.id)));
   protected readonly pricePerItem = computed(() => Number(this.data()?.price_per_item ?? 3.5));
-  protected readonly estimate = computed(() => estimateAmount(this.pricePerItem(), this.checkedItems().length));
   protected readonly canBook = computed(() => this.data()?.can_book_expense ?? false);
   protected readonly members = computed(() => this.data()?.members ?? []);
+  protected readonly openItems = computed(() => this.items().filter((i) => !i.is_checked));
   protected readonly progress = computed(() => {
     const total = this.items().length;
     return total ? Math.round((this.checkedItems().length / total) * 100) : 0;
@@ -217,16 +298,29 @@ export class EinkaufTab {
     { key: 'check', label: 'Alle abhaken', icon: 'check' },
     { key: 'uncheck', label: 'Alle zurücksetzen', icon: 'repeat' },
   ];
-  protected readonly listMenu = computed<RowMenuItem[]>(() => [
-    { key: 'mode', label: this.shoppingMode() ? 'Einkaufsmodus beenden' : 'Einkaufsmodus starten', icon: 'cart' },
-    { key: 'edit', label: 'Liste bearbeiten', icon: 'edit' },
-    { key: 'complete', label: 'Einkauf abschließen', icon: 'check-circle', disabled: this.checkedItems().length === 0 },
-    { key: 'archive', label: 'Liste archivieren', icon: 'archive', disabled: this.lists().length <= 1 },
-  ]);
-  protected readonly listCardMenu = computed<RowMenuItem[]>(() => [
-    { key: 'edit', label: 'Liste bearbeiten', icon: 'edit' },
-    { key: 'archive', label: 'Liste archivieren', icon: 'archive', disabled: this.lists().length <= 1 },
-  ]);
+  /** Ohne Netz geht nur, was sich sicher nachholen lässt (Einträge); Listen, Vorlagen und Abschluss brauchen Netz. */
+  protected readonly listMenu = computed<RowMenuItem[]>(() => {
+    const offline = !!this.offlineSince();
+    return [
+      { key: 'mode', label: this.shoppingMode() ? 'Einkaufsmodus beenden' : 'Einkaufsmodus starten', icon: 'cart' },
+      { key: 'edit', label: 'Liste bearbeiten', icon: 'edit', disabled: offline },
+      { key: 'complete', label: 'Einkauf abschließen', icon: 'check-circle', disabled: this.checkedItems().length === 0 || offline },
+      { key: 'templates', label: 'Vorlagen', icon: 'clipboard', disabled: offline },
+      { key: 'history', label: 'Einkaufshistorie', icon: 'clock', disabled: offline },
+      { key: 'duplicate', label: 'Liste duplizieren', icon: 'list', disabled: offline },
+      { key: 'archive', label: 'Liste archivieren', icon: 'archive', disabled: this.lists().length <= 1 || offline },
+    ];
+  });
+  protected readonly listCardMenu = computed<RowMenuItem[]>(() => {
+    const offline = !!this.offlineSince();
+    return [
+      { key: 'edit', label: 'Liste bearbeiten', icon: 'edit', disabled: offline },
+      { key: 'duplicate', label: 'Liste duplizieren', icon: 'list', disabled: offline },
+      { key: 'archive', label: 'Liste archivieren', icon: 'archive', disabled: this.lists().length <= 1 || offline },
+    ];
+  });
+  protected readonly historyOpen = signal(false);
+  protected readonly templatesOpen = signal(false);
 
   // ---------- Archiv ----------
   /** Archivierte Listen bleiben erhalten, sind aber ausgeblendet — hier wiederherstellbar. */
@@ -237,7 +331,11 @@ export class EinkaufTab {
   // ---------- Eintrag bearbeiten ----------
   protected readonly editing = signal<ShoppingItemDto | null>(null);
   protected readonly editName = signal('');
+  protected readonly editAmount = signal('');
+  protected readonly editUnit = signal('');
+  /** Freier Mengentext („1 Bund“), wenn keine Zahl angegeben ist. */
   protected readonly editQuantity = signal('');
+  protected readonly editNotes = signal('');
   protected readonly editSection = signal<SectionKey>('sonstiges');
   protected readonly editError = signal<string | null>(null);
   protected readonly editSaving = signal(false);
@@ -253,15 +351,25 @@ export class EinkaufTab {
 
   // ---------- Einkauf abschließen ----------
   protected readonly completeOpen = signal(false);
-  protected readonly completeAmount = signal(0);
-  protected readonly completeSliderMax = signal(50);
-  protected readonly completeSubmitting = signal(false);
-  protected readonly completeError = signal<string | null>(null);
 
   constructor() {
+    this.masterData?.load();
+    this.refreshPending();
     this.load();
     effect(() => {
       if (this.newRequest() > 0) untracked(() => this.openNewList());
+    });
+    // Übersicht → „Einkaufsmodus starten“: vor der ersten Antwort gesetzt, lädt fetch() gleich die richtige Liste
+    effect(() => {
+      const id = this.startList();
+      const shopping = this.startShopping();
+      untracked(() => {
+        if (id !== null && String(id) !== String(this.currentId())) {
+          this.currentId.set(id);
+          if (this.data()) this.loadList(id);
+        }
+        if (shopping && !this.shoppingMode()) this.toggleMode();
+      });
     });
     // Schnellerfassung von der Startseite (?neu=artikel): Fokus ins Feld „Artikel hinzufügen“, sobald die Liste da ist.
     const route = inject(ActivatedRoute);
@@ -281,7 +389,7 @@ export class EinkaufTab {
     // (Handy aus der Tasche), zeigt er, was andere inzwischen eingetragen
     // oder abgehakt haben. Echtzeit-Sync folgt später (siehe Konzept).
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && !this.completeOpen() && !this.editing() && !this.listFormOpen()) this.load();
+      if (document.visibilityState === 'visible' && !this.completeOpen() && !this.editing() && !this.listFormOpen() && !this.templatesOpen()) this.load();
     };
     document.addEventListener('visibilitychange', onVisible);
     // Wieder Netz: Gemerktes übertragen und aktuellen Stand holen
@@ -291,6 +399,7 @@ export class EinkaufTab {
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
       this.settleTimers.forEach((timer) => clearTimeout(timer));
+      clearTimeout(this.undoTimer);
     });
   }
 
@@ -366,7 +475,12 @@ export class EinkaufTab {
     if (key === 'mode') this.toggleMode();
     else if (key === 'edit') this.openEditList();
     else if (key === 'complete') this.openComplete();
-    else if (key === 'archive') {
+    else if (key === 'templates') this.templatesOpen.set(true);
+    else if (key === 'history') this.historyOpen.set(true);
+    else if (key === 'duplicate') {
+      const list = this.lists().find((l) => l.id === this.currentId());
+      if (list) this.duplicate(list);
+    } else if (key === 'archive') {
       const list = this.lists().find((l) => l.id === this.currentId());
       if (list) this.archive(list, true);
     }
@@ -374,7 +488,28 @@ export class EinkaufTab {
 
   protected onListCardMenu(list: ShoppingListDto, key: string): void {
     if (key === 'archive') this.archive(list, true);
+    else if (key === 'duplicate') this.duplicate(list);
     else this.openEditList(list);
+  }
+
+  /** Kopie mit den offenen Einträgen (abgehakte und Historie bleiben bei der alten Liste). */
+  protected duplicate(list: ShoppingListDto): void {
+    this.actionError.set(null);
+    this.provider.duplicateShoppingList(list.id).subscribe({
+      next: (copy) => {
+        this.currentId.set(copy.id);
+        this.load();
+        this.saved.emit(`Liste „${copy.name}“ angelegt.`);
+      },
+      error: (e: unknown) => this.actionError.set(this.apiMessage(e) ?? 'Duplizieren hat nicht geklappt.'),
+    });
+  }
+
+  private apiMessage(e: unknown): string | null {
+    const body = (e as { status?: number; error?: unknown })?.error;
+    if ((e as { status?: number })?.status !== 400 || !body || typeof body !== 'object') return null;
+    const first = Object.values(body as Record<string, unknown>).flat()[0];
+    return typeof first === 'string' ? first : null;
   }
 
   protected toggleArchive(): void {
@@ -432,46 +567,100 @@ export class EinkaufTab {
   // ---------- Einträge ----------
 
   /** Auch per Enter direkt im Feld: der Knopf ist bei leerem Feld gesperrt, und nach schnellem Einfügen kann er beim
-   * Drücken von Enter noch gesperrt sein — dann würde der Browser das Formular nicht abschicken. */
-  protected submitNew(event: Event): void {
+   * Drücken von Enter noch gesperrt sein — dann würde der Browser das Formular nicht abschicken.
+   * Schnelleingabe mit Menge: „2 l Milch“ oder „Milch 2 l“ (shared/shopping-rules.ts splitQuickEntry). */
+  protected submitNew(event: Event, inputId = 'new-item-name'): void {
     event.preventDefault();
-    const input = (event.target as HTMLElement).closest('form')?.querySelector<HTMLInputElement>('#new-item-name');
-    const name = (input?.value ?? this.newName()).trim();
-    if (!name || this.adding()) return;
-    this.add(name, '', this.newSection() || null, () => {
+    const input = (event.target as HTMLElement).closest('form')?.querySelector<HTMLInputElement>(`#${inputId}`);
+    const raw = (input?.value ?? this.newName()).trim();
+    if (!raw || this.adding()) return;
+    const { name, quantity } = splitQuickEntry(raw, this.units());
+    this.add({ name, quantity, section: inputId === 'new-item-name' ? this.newSection() || null : null }, () => {
       this.newName.set('');
       // Ausdrücklich leeren: hat Angular den getippten Wert nie gerendert, wäre „leer → leer“ keine Änderung.
-      if (input) input.value = '';
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
     });
   }
 
   protected addSuggestion(suggestion: ItemSuggestionDto): void {
-    this.add(suggestion.name, '', suggestion.section);
+    this.add({ name: suggestion.name, section: suggestion.section });
   }
 
-  private add(name: string, quantity: string, section: SectionKey | null, done?: () => void): void {
-    this.adding.set(true);
+  protected addInsight(entry: PurchaseInsightDto): void {
+    this.add({ name: entry.name, section: entry.section });
+  }
+
+  private add(input: { name: string; quantity?: string; section: SectionKey | null }, done?: () => void): void {
+    const listId = this.currentId();
+    const clientId = newClientId();
+    const request: NewItemInput = { name: input.name, quantity: input.quantity ?? '', section: input.section, shopping_list: listId, client_id: clientId };
     this.actionError.set(null);
-    this.provider.addItem(name, quantity, section, this.currentId()).subscribe({
+    if (this.offlineSince()) {
+      this.addOffline(request);
+      done?.();
+      return;
+    }
+    this.adding.set(true);
+    this.provider.createItem(request).subscribe({
       next: (created) => {
         this.adding.set(false);
-        this.data.update((data) => {
-          if (!data) return data;
-          const exists = data.items.some((i) => i.id === created.id);
-          return {
-            ...data,
-            items: exists ? data.items.map((i) => (i.id === created.id ? created : i)) : [...data.items, created],
-            suggestions: data.suggestions.filter((s) => s.name.toLowerCase() !== created.name.toLowerCase()),
-          };
-        });
-        this.touchCurrent();
+        this.mergeCreated(created);
         done?.();
       },
-      error: () => {
+      error: (e: unknown) => {
         this.adding.set(false);
-        this.actionError.set(`„${name}“ konnte nicht hinzugefügt werden. Bitte noch einmal versuchen.`);
+        // Netz weg: wie offline anlegen – dieselbe Geräte-ID verhindert, dass der Eintrag doppelt entsteht
+        if (isNetworkError(e) && this.owner() && this.goOffline()) {
+          this.addOffline(request);
+          done?.();
+          return;
+        }
+        this.actionError.set(this.apiMessage(e) ?? `„${input.name}“ konnte nicht hinzugefügt werden. Bitte noch einmal versuchen.`);
       },
     });
+  }
+
+  private mergeCreated(created: ShoppingItemDto): void {
+    this.data.update((data) => {
+      if (!data) return data;
+      const exists = data.items.some((i) => i.id === created.id);
+      return {
+        ...data,
+        items: exists ? data.items.map((i) => (i.id === created.id ? created : i)) : [...data.items, created],
+        suggestions: data.suggestions.filter((s) => s.name.toLowerCase() !== created.name.toLowerCase()),
+      };
+    });
+    this.touchCurrent();
+  }
+
+  /** Auf den Offline-Stand wechseln (nach einem Netzfehler). false = kein gespeicherter Stand dieser Person. */
+  private goOffline(): boolean {
+    const owner = this.owner();
+    const snap = owner ? this.offlineStore.snapshot(owner) : null;
+    if (!snap) return false;
+    if (!this.offlineSince()) this.offlineSince.set(snap.savedAt);
+    return true;
+  }
+
+  private addOffline(request: NewItemInput): void {
+    const owner = this.owner();
+    const data = this.data();
+    if (!owner || !data) return;
+    const quantity = normalizeQuantity(null, '', request.quantity ?? '', this.units());
+    const q = quantity.ok ? quantity.value : { amount: null, unit: '', text: request.quantity ?? '' };
+    const now = new Date().toISOString();
+    const draft: ShoppingItemDto = {
+      id: '', shopping_list: data.list.id, name: request.name, quantity: q.text, amount: q.amount, unit: q.unit,
+      // Bereich wie online: aus dem Gedächtnis (Vorschläge) oder geraten; das Backend sortiert beim Übertragen endgültig
+      section: request.section ?? data.suggestions.find((m) => m.name.toLowerCase() === request.name.toLowerCase())?.section ?? guessSectionDemo(request.name), notes: '', is_checked: false, checked_at: null, checked_by_name: null,
+      added_by_name: null, created_at: now, updated_at: now, client_id: null,
+    } as ShoppingItemDto;
+    const local = this.offlineStore.queueAdd(owner, data.list.id, request, draft);
+    this.data.update((d) => (d ? { ...d, items: [...d.items, local] } : d));
+    this.refreshPending();
   }
 
   protected toggle(item: ShoppingItemDto): void {
@@ -479,10 +668,11 @@ export class EinkaufTab {
     if (this.shoppingMode()) this.setSettling(item.id, checked);
     this.patchLocal(item.id, { is_checked: checked });
     this.actionError.set(null);
+    if (this.shoppingMode()) this.offerUndo(checked ? item : null);
     // Offline: lokal abhaken und merken – übertragen wird beim nächsten Netz (syncPending)
     if (this.offlineSince() && this.owner()) {
-      this.offlineStore.queue(item, checked);
-      this.pendingCount.set(this.offlineStore.pending().length);
+      this.offlineStore.queueUpdate(this.owner()!, item, { is_checked: checked });
+      this.refreshPending();
       return;
     }
     this.provider.updateItem(item.id, { is_checked: checked }).subscribe({
@@ -491,10 +681,9 @@ export class EinkaufTab {
         this.touchCurrent();
       },
       error: (e: unknown) => {
-        if (isNetworkError(e) && this.owner()) {
-          this.offlineStore.queue(item, checked);
-          this.pendingCount.set(this.offlineStore.pending().length);
-          this.offlineSince.set(this.offlineStore.snapshot(this.owner())?.savedAt ?? new Date().toISOString());
+        if (isNetworkError(e) && this.owner() && this.goOffline()) {
+          this.offlineStore.queueUpdate(this.owner()!, item, { is_checked: checked });
+          this.refreshPending();
           return;
         }
         this.setSettling(item.id, false);
@@ -502,6 +691,21 @@ export class EinkaufTab {
         this.actionError.set(`„${item.name}“ konnte nicht gespeichert werden. Bitte noch einmal versuchen.`);
       },
     });
+  }
+
+  /** Einkaufsmodus: nach dem Abhaken einige Sekunden „Rückgängig“ direkt über der Daumenleiste. */
+  private offerUndo(item: ShoppingItemDto | null): void {
+    clearTimeout(this.undoTimer);
+    this.lastChecked.set(item);
+    if (item) this.undoTimer = setTimeout(() => this.lastChecked.set(null), UNDO_HINT_MS);
+  }
+
+  protected undoLast(): void {
+    const item = this.lastChecked();
+    if (!item) return;
+    const current = this.items().find((i) => i.id === item.id);
+    this.offerUndo(null);
+    if (current?.is_checked) this.toggle(current);
   }
 
   private setSettling(id: ShoppingItemDto['id'], on: boolean): void {
@@ -538,14 +742,29 @@ export class EinkaufTab {
 
   private removeItem(item: ShoppingItemDto): void {
     this.actionError.set(null);
+    if (this.removeOffline(item)) return;
     this.provider.deleteItem(item.id).subscribe({
       next: () => {
         this.data.update((data) => (data ? { ...data, items: data.items.filter((i) => i.id !== item.id) } : data));
         this.touchCurrent();
         this.saved.emit(`„${item.name}“ entfernt.`);
       },
-      error: () => this.actionError.set(`„${item.name}“ konnte nicht entfernt werden.`),
+      error: (e: unknown) => {
+        if (isNetworkError(e) && this.goOffline() && this.removeOffline(item)) return;
+        this.actionError.set(`„${item.name}“ konnte nicht entfernt werden.`);
+      },
     });
+  }
+
+  /** Ohne Netz entfernen: lokal sofort, übertragen beim nächsten Netz. */
+  private removeOffline(item: ShoppingItemDto): boolean {
+    const owner = this.owner();
+    if (!owner || (!this.offlineSince() && !isTempId(item.id))) return false;
+    this.offlineStore.queueDelete(owner, item);
+    this.data.update((data) => (data ? { ...data, items: data.items.filter((i) => i.id !== item.id) } : data));
+    this.refreshPending();
+    this.saved.emit(`„${item.name}“ entfernt.`);
+    return true;
   }
 
   // ---------- Eintrag bearbeiten ----------
@@ -557,7 +776,11 @@ export class EinkaufTab {
   protected openEdit(item: ShoppingItemDto): void {
     this.editing.set(item);
     this.editName.set(item.name);
-    this.editQuantity.set(item.quantity);
+    // Zahl + Einheit, wenn erkannt; sonst bleibt der freie Text („1 Bund“)
+    this.editAmount.set(item.amount ? String(Number(item.amount)).replace('.', ',') : '');
+    this.editUnit.set(item.amount ? item.unit : '');
+    this.editQuantity.set(item.amount ? '' : item.quantity);
+    this.editNotes.set(item.notes ?? '');
     this.editSection.set(item.section);
     this.editError.set(null);
   }
@@ -574,27 +797,45 @@ export class EinkaufTab {
       this.editError.set('Bitte einen Namen eingeben.');
       return;
     }
+    const amount = this.editAmount().trim();
+    const quantity = normalizeQuantity(amount || null, amount ? this.editUnit() : '', amount ? '' : this.editQuantity(), this.units());
+    if (!quantity.ok) {
+      this.editError.set(quantity.error);
+      return;
+    }
+    const patch = amount
+      ? { name, amount: quantity.value.amount, unit: quantity.value.unit, notes: this.editNotes().trim(), section: this.editSection() }
+      : { name, amount: null, quantity: quantity.value.text, notes: this.editNotes().trim(), section: this.editSection() };
     this.editError.set(null);
+    if (this.offlineSince() && this.owner()) {
+      this.offlineStore.queueUpdate(this.owner()!, item, patch);
+      this.patchLocal(item.id, { ...patch, quantity: quantity.value.text, amount: quantity.value.amount, unit: quantity.value.unit });
+      this.refreshPending();
+      this.closeEdit();
+      return;
+    }
     this.editSaving.set(true);
-    this.provider
-      .updateItem(item.id, { name, quantity: this.editQuantity().trim(), section: this.editSection() })
-      .subscribe({
-        next: (updated) => {
-          this.editSaving.set(false);
-          this.patchLocal(item.id, updated);
-          this.touchCurrent();
-          this.closeEdit();
-        },
-        error: () => {
-          this.editSaving.set(false);
-          this.editError.set('Speichern hat nicht geklappt. Bitte noch einmal versuchen.');
-        },
-      });
+    this.provider.updateItem(item.id, patch).subscribe({
+      next: (updated) => {
+        this.editSaving.set(false);
+        this.patchLocal(item.id, updated);
+        this.touchCurrent();
+        this.closeEdit();
+      },
+      error: (e: unknown) => {
+        this.editSaving.set(false);
+        this.editError.set(this.apiMessage(e) ?? 'Speichern hat nicht geklappt. Bitte noch einmal versuchen.');
+      },
+    });
   }
 
   protected deleteEditing(): void {
     const item = this.editing();
     if (!item || this.editSaving()) return;
+    if (this.removeOffline(item)) {
+      this.closeEdit();
+      return;
+    }
     this.editSaving.set(true);
     this.provider.deleteItem(item.id).subscribe({
       next: () => {
@@ -683,13 +924,15 @@ export class EinkaufTab {
     });
   }
 
-  // ---------- Einkauf abschließen ----------
+  // ---------- Einkauf abschließen (shopping-checkout.ts) ----------
 
+  /** Nur mit Netz: der Abschluss bucht ggf. eine Ausgabe und muss sofort bestätigt sein (kein Nachholen). */
   protected openComplete(): void {
-    const estimate = this.estimate();
-    this.completeAmount.set(estimate);
-    this.completeSliderMax.set(sliderMax(estimate));
-    this.completeError.set(null);
+    if (this.offlineSince()) {
+      this.actionError.set('Einkauf abschließen geht nur mit Netz. Deine Häkchen bleiben gespeichert – schließe ab, sobald du wieder online bist.');
+      return;
+    }
+    if (!this.checkedItems().length) return;
     this.completeOpen.set(true);
   }
 
@@ -697,57 +940,25 @@ export class EinkaufTab {
     this.completeOpen.set(false);
   }
 
-  protected setAmountFromSlider(value: string): void {
-    this.completeAmount.set(Number(value));
+  protected onCompleted(result: CompleteShoppingResult): void {
+    this.completeOpen.set(false);
+    this.load();
+    if (result.replayed) this.saved.emit('Dieser Einkauf war schon abgeschlossen – nichts wurde doppelt gespeichert.');
+    else if (result.amount !== null) this.saved.emit(`Einkauf abgeschlossen · ${formatEuro(Number(result.amount))} in Finanzen gebucht.`);
+    else this.saved.emit(`Einkauf abgeschlossen · ${result.item_count} Artikel in der Historie.`);
   }
 
-  /** Betrag fürs Textfeld, deutsch formatiert ohne Tausenderpunkt. */
-  protected exactValue(): string {
-    return this.completeAmount().toFixed(2).replace('.', ',');
+  // ---------- Vorlagen ----------
+
+  protected onTemplateApplied(event: { template: ShoppingTemplateDto; result: ApplyTemplateResult }): void {
+    this.templatesOpen.set(false);
+    this.load();
+    const { added, skipped } = event.result;
+    const text = added === 0 ? `Alles aus „${event.template.name}“ steht schon auf der Liste.` : `${added} ${added === 1 ? 'Artikel' : 'Artikel'} aus „${event.template.name}“ hinzugefügt`;
+    this.saved.emit(added && skipped ? `${text} · ${skipped} standen schon drauf.` : added ? `${text}.` : text);
   }
 
-  protected setAmountFromInput(value: string): void {
-    // Deutsche Schreibweise: "1.234,50" → 1234.5 (gemeinsamer Leser, siehe shared/ui/currency/money-input.ts)
-    const amount = parseMoneyInput(value);
-    if (amount !== null) {
-      this.completeAmount.set(amount);
-      if (amount > this.completeSliderMax()) this.completeSliderMax.set(sliderMax(amount));
-    }
-  }
-
-  protected nudge(delta: number): void {
-    this.completeAmount.update((amount) => Math.max(0, Math.round((amount + delta) * 2) / 2));
-    if (this.completeAmount() > this.completeSliderMax()) this.completeSliderMax.set(sliderMax(this.completeAmount()));
-  }
-
-  protected formatEuro(value: number): string {
-    return formatEuro(value);
-  }
-
-  protected complete(withExpense: boolean): void {
-    if (this.completeSubmitting()) return;
-    const amount = withExpense ? Math.round(this.completeAmount() * 100) / 100 : null;
-    if (amount !== null && (amount <= 0 || amount >= 1_000_000)) {
-      this.completeError.set('Bitte einen Betrag größer als 0 € wählen.');
-      return;
-    }
-    this.completeSubmitting.set(true);
-    this.completeError.set(null);
-    this.provider.completeShopping(amount, this.currentId()).subscribe({
-      next: (result) => {
-        this.completeSubmitting.set(false);
-        this.completeOpen.set(false);
-        this.load();
-        if (result.amount !== null) {
-          this.saved.emit(`Einkauf abgeschlossen · ${formatEuro(Number(result.amount))} in Finanzen gebucht.`);
-        } else {
-          this.saved.emit(`Einkauf abgeschlossen · ${result.item_count} Artikel.`);
-        }
-      },
-      error: () => {
-        this.completeSubmitting.set(false);
-        this.completeError.set('Der Einkauf konnte nicht abgeschlossen werden. Bitte noch einmal versuchen.');
-      },
-    });
+  protected onTemplatesChanged(message: string): void {
+    this.saved.emit(message);
   }
 }

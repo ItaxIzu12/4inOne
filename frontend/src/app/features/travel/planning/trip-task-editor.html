@@ -1,0 +1,32 @@
+<app-modal-form
+  icon="check-circle"
+  [formGroup]="form"
+  [title]="editId() ? 'Aufgabe bearbeiten' : 'Aufgabe hinzufügen'"
+  [open]="!!request()"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="editId() ? 'Aufgabe löschen' : ''"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  <app-field label="Titel">
+    <input id="task-item-title" formControlName="title" maxlength="120" required placeholder="z. B. Online Check-in" />
+  </app-field>
+  <div class="field-row">
+    <app-field label="Fällig am" [optional]="true">
+      <app-date-picker mode="date" formControlName="due_date" [clearable]="true" />
+    </app-field>
+    <app-field label="Uhrzeit" [optional]="true">
+      <app-time-picker formControlName="due_time" [clearable]="true" />
+    </app-field>
+  </div>
+  @if (shared()) {
+    <app-field label="Wer kümmert sich?" [optional]="true">
+      <app-select formControlName="assignee" [options]="assigneeOptions()" />
+    </app-field>
+  }
+  <app-field label="Notiz" [optional]="true">
+    <input id="task-item-note" formControlName="note" maxlength="240" />
+  </app-field>
+</app-modal-form>

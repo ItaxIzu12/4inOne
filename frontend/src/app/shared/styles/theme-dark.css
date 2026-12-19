@@ -32,6 +32,10 @@
     --finance-soft: var(--lk-finance-tint-dark);
     --household-accent: var(--lk-household-ink-dark);
     --household-soft: var(--lk-household-tint-dark);
+    --household-graphic: var(--lk-household-ink-dark);
+    --household-canvas: var(--lk-night-950);
+    --household-text: var(--lk-night-50);
+    --household-line: var(--lk-night-650);
     --organization-accent: var(--lk-organization-ink-dark);
     --organization-soft: var(--lk-organization-tint-dark);
     --travel-accent: var(--lk-travel-ink-dark);
@@ -39,6 +43,18 @@
     --finance-fill: var(--lk-finance-fill-dark);
     --household-fill: var(--lk-household-fill-dark);
     --organization-fill: var(--lk-organization-fill-dark);
+  --calendar-green: var(--lk-cal-green-dark);
+  --calendar-blue: var(--lk-cal-blue-dark);
+  --calendar-amber: var(--lk-cal-amber-dark);
+  --calendar-rose: var(--lk-cal-rose-dark);
+  --calendar-violet: var(--lk-cal-violet-dark);
+  --calendar-slate: var(--lk-cal-slate-dark);
+    --calendar-green: var(--lk-cal-green-dark);
+    --calendar-blue: var(--lk-cal-blue-dark);
+    --calendar-amber: var(--lk-cal-amber-dark);
+    --calendar-rose: var(--lk-cal-rose-dark);
+    --calendar-violet: var(--lk-cal-violet-dark);
+    --calendar-slate: var(--lk-cal-slate-dark);
     --travel-fill: var(--lk-travel-fill-dark);
 
     --success: var(--lk-green-300);
@@ -99,6 +115,10 @@
   --finance-soft: var(--lk-finance-tint-dark);
   --household-accent: var(--lk-household-ink-dark);
   --household-soft: var(--lk-household-tint-dark);
+  --household-graphic: var(--lk-household-ink-dark);
+  --household-canvas: var(--lk-night-950);
+  --household-text: var(--lk-night-50);
+  --household-line: var(--lk-night-650);
   --organization-accent: var(--lk-organization-ink-dark);
   --organization-soft: var(--lk-organization-tint-dark);
   --travel-accent: var(--lk-travel-ink-dark);

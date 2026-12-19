@@ -1,3 +1,4 @@
+import { ScrollHint } from '../../../shared/ui/directives/scroll-hint';
 import { afterNextRender, Component, computed, ElementRef, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -35,14 +36,14 @@ export function travelSectionFor(url: string): TravelSection | null {
 }
 
 /**
- * Untermenü des Bereichs Reisen als Reiterleiste unter dem Seitentitel (Handy und Tablet; am Desktop steht es
- * zusätzlich in der Seitenleiste). Echte Links (Zurück-Taste, Lesezeichen), aktive Seite mit aria-current.
+ * Untermenü des Bereichs Reisen als Reiterleiste unter dem Seitentitel (Handy, Tablet, schmale Seitenleiste; bei
+ * breiter Seitenleiste steht es dort). Echte Links (Zurück-Taste, Lesezeichen), aktive Seite mit aria-current.
  */
 @Component({
   selector: 'app-travel-subnav',
-  imports: [RouterLink, AppIcon],
+  imports: [RouterLink, AppIcon, ScrollHint],
   template: `
-    <nav class="subnav" aria-label="Reisen">
+    <nav class="subnav" appScrollHint aria-label="Reisen">
       @for (page of pages; track page.path) {
         <a
           [routerLink]="base() + (page.path ? '/' + page.path : '')"
@@ -54,9 +55,10 @@ export function travelSectionFor(url: string): TravelSection | null {
     </nav>
   `,
   styles: `
-    /* Am Desktop steht das Untermenü in der Seitenleiste (app-shell); hier nur Tablet und Handy */
+    /* Bei breiter Seitenleiste steht das Untermenü dort eingerückt (app-shell); hier sonst – Handy, Tablet und
+       schmale Leiste am Laptop (18.12.2026), wie die Reiter der anderen Bereiche */
     @media (min-width: 1101px) {
-      :host {
+      :host-context(.shell.is-wide) {
         display: none;
       }
     }

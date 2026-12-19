@@ -37,6 +37,13 @@ export const APP_AREA_ROUTES: Routes = [
         pathMatch: 'full',
       },
       {
+        // Haushalt V2: Stammdaten (Räume, Lagerorte, Kategorien, Einheiten, Einstellungen)
+        path: 'haushalt/einrichten',
+        title: brandTitle('Räume & Einstellungen'),
+        loadComponent: () => import('./features/household/masterdata/masterdata-page').then((m) => m.MasterDataPage),
+        data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
         path: 'haushalt',
         title: brandTitle('Haushalt'),
         loadComponent: () => import('./features/household/household').then((m) => m.Haushalt),

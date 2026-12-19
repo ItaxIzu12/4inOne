@@ -20,7 +20,7 @@
   gap: 12px;
   padding: 20px;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface-card, #fff);
 }
 .off__kicker {
@@ -149,7 +149,7 @@ h1 {
     color: var(--text-link, currentColor);
   }
   &:focus-visible {
-    outline: 3px solid var(--focus-ring, var(--brand-primary, #101820));
+    outline: var(--focus-ring); // Token ist schon „3px solid Farbe“ (A11y-Audit 18.12.2026)
     outline-offset: 2px;
   }
 }

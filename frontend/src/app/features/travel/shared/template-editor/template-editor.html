@@ -1,0 +1,49 @@
+<app-modal-form
+  icon="clipboard"
+  [formGroup]="form"
+  [title]="heading()"
+  [open]="!!request()"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="editing() ? 'Vorlage löschen' : ''"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  <app-field label="Name" [error]="submitted() && !form.controls.title.value.trim() ? 'Bitte gib einen Namen an.' : ''">
+    <input id="tpl-title" formControlName="title" maxlength="80" [placeholder]="kind() === 'PACKING' ? 'z. B. Städtetrip Winter' : 'z. B. Fernreise vorbereiten'" data-autofocus />
+  </app-field>
+
+  <p class="tpl-note"><app-icon name="info" aria-hidden="true" />Änderungen gelten nur, wenn du die Vorlage künftig anwendest. Reisen, die sie schon nutzen, behalten ihre eigenen Einträge.</p>
+
+  <fieldset class="tpl-rows">
+    <legend>Einträge</legend>
+    @if (kind() === 'TASKS') {
+      <p class="tpl-rows__hint">„Tage vorher“ wird beim Anwenden zum Datum der Reise – leer lassen für Aufgaben ohne Termin.</p>
+    }
+    <ol class="tpl-rows__list">
+      @for (row of rows(); track $index; let i = $index) {
+        <li class="tpl-row" [class.tpl-row--tasks]="kind() === 'TASKS'">
+          <label class="sr-only" [for]="'tpl-row-' + i">Eintrag {{ i + 1 }}</label>
+          <input class="tpl-row__title" [id]="'tpl-row-' + i" maxlength="120" autocomplete="off" [placeholder]="i === rows().length - 1 ? 'Neuer Eintrag' : ''" [value]="row.title" (input)="update(i, { title: $any($event.target).value })" />
+          @if (kind() === 'PACKING') {
+            <span class="sr-only" [id]="'tpl-cat-label-' + i">Kategorie für Eintrag {{ i + 1 }}</span>
+            <app-select class="tpl-row__cat" [options]="categoryOptions" [value]="row.category" (valueChange)="setCategory(i, $event)" [inputId]="'tpl-cat-' + i" [ariaLabelledby]="'tpl-cat-label-' + i" />
+            <label class="sr-only" [for]="'tpl-qty-' + i">Menge für Eintrag {{ i + 1 }}</label>
+            <input class="tpl-row__num" [id]="'tpl-qty-' + i" type="number" inputmode="numeric" min="1" max="99" placeholder="1" [value]="row.quantity" (input)="update(i, { quantity: $any($event.target).value })" />
+          } @else {
+            <label class="tpl-row__days">
+              <span class="sr-only">Tage vor Reisebeginn für Eintrag {{ i + 1 }}</span>
+              <input class="tpl-row__num" type="number" inputmode="numeric" min="0" max="365" placeholder="–" [value]="row.daysBefore" (input)="update(i, { daysBefore: $any($event.target).value })" />
+              <span aria-hidden="true">Tage vorher</span>
+            </label>
+          }
+          <button type="button" class="tpl-row__remove" (click)="removeRow(i)" [attr.aria-label]="'Eintrag ' + (row.title || i + 1) + ' entfernen'"><app-icon name="close" /></button>
+        </li>
+      }
+    </ol>
+    @if (rows().length < max) {
+      <button type="button" class="link" (click)="addRow()"><app-icon name="plus" aria-hidden="true" />Zeile hinzufügen</button>
+    }
+  </fieldset>
+</app-modal-form>

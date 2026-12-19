@@ -1,38 +1,10 @@
-// Reiter „Heute“: Heute fällig über die volle Breite (wichtigster Bereich), darunter Demnächst und Einkauf
-// nebeneinander; am Handy alles untereinander. Ohne jede Angabe ein einladender leerer Zustand.
+// Unterseite „Übersicht“ (bis 11.12.2026 Reiter „Heute“, seit Home Phase 09 Dashboard): Karten und Zeilen; das Raster
+// steht in dashboard.scss. Ohne jede Angabe ein einladender leerer Zustand.
 :host {
   display: block;
 }
 
-// ---------- Raster ----------
-.today {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas:
-    'tasks tasks'
-    'soon shop';
-  gap: var(--space-5);
-  align-items: start;
-}
-.today__tasks {
-  grid-area: tasks;
-}
-.today__soon {
-  grid-area: soon;
-}
-.today__shop {
-  grid-area: shop;
-}
-// Reisen V2 Stufe 6: „Unterwegs“ nur, wenn jemand seine Abwesenheit teilt – dann über Demnächst und Einkauf
-.today:has(.today__away) {
-  grid-template-areas:
-    'tasks tasks'
-    'away away'
-    'soon shop';
-}
-.today__away {
-  grid-area: away;
-}
+// Raster: dashboard.scss (Home Phase 09)
 .away {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
@@ -63,7 +35,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap; // 320 px: der Link rutscht unter die Überschrift statt aus der Karte (Home Phase 10)
+  gap: 4px 12px;
   min-height: 44px;
   margin-bottom: 6px;
 }
@@ -375,24 +348,18 @@ ul {
 }
 
 // ---------- Responsiv ----------
-@media (max-width: 960px) {
-  .today {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'tasks' 'soon' 'shop';
-  }
-  .today:has(.today__away) {
-    grid-template-areas: 'tasks' 'away' 'soon' 'shop';
-  }
-}
 @media (max-width: 560px) {
   .card {
     padding: 16px;
   }
+  // Fälligkeit und Priorität unter den Titel: daneben blieb bei 320 px kaum Platz, „Pflanzen gießen“ brach
+  // Buchstabe für Buchstabe um (Home Phase 10). Die Fälligkeit steht weiter in Worten, nicht nur als Farbe.
   .task {
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-columns: 22px minmax(0, 1fr);
     row-gap: 4px;
     padding: 8px 0;
   }
+  .task .tag,
   .task .tag--prio {
     grid-column: 2;
     justify-self: start;

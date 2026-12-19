@@ -1,73 +1,316 @@
-<div class="views" role="group" aria-label="Aufgaben anzeigen">
-  @for (v of views; track v.key) {
-    <button type="button" class="view-chip" [attr.aria-pressed]="view() === v.key" (click)="view.set(v.key)">
-      {{ v.label }}
-      @if (counts()[v.key] && v.key !== 'all') {
-        <span class="view-chip__count" [class.is-late]="v.key === 'overdue'">{{ counts()[v.key] }}</span>
-      }
-    </button>
-  }
-</div>
 <app-scope-note scope="private"
   >Deine persönlichen Aufgaben – nur für dich sichtbar. Gemeinsames für den Haushalt:
   <a routerLink="../haushalt" [queryParams]="{ tab: 'aufgaben' }">Haushalt → Aufgaben</a></app-scope-note
 >
 
-<section class="card list" aria-labelledby="tasks-h">
-  <h2 id="tasks-h" class="sr-only">Aufgaben</h2>
-  <label class="search">
-    <app-icon name="search" aria-hidden="true" />
-    <span class="sr-only">Aufgaben durchsuchen</span>
-    <input type="search" placeholder="Aufgaben durchsuchen …" autocomplete="off" [value]="search()" (input)="search.set($any($event.target).value)" />
-  </label>
-
-  @if (hasProjects() && (view() === 'all' || view() === 'recurring') && visible().length) {
-    <div class="group-by" role="group" aria-label="Aufgaben gliedern">
-      <button type="button" [attr.aria-pressed]="grouping() === 'day'" (click)="setGrouping('day')">Nach Tag</button>
-      <button type="button" [attr.aria-pressed]="grouping() === 'project'" (click)="setGrouping('project')">Nach Projekt</button>
-    </div>
-  }
-
-  @for (g of groups(); track g.key) {
-    @if (g.label) {
-      <h3 class="group-h" [class.is-late]="g.late">{{ g.label }} <span>{{ g.tasks.length }}</span></h3>
-    }
-    <ul class="tasks">
-      @for (t of g.tasks; track t.id) {
-        @let m = meta(t, g.key);
-        @let ticking = justDone() === t.id;
-        <li class="task" [class.is-done]="t.status === 'DONE' || ticking" [class.is-ticking]="ticking">
-          <app-done-toggle class="check" [done]="t.status === 'DONE' || ticking"
-            [label]="t.status === 'DONE' ? t.title + ' wieder öffnen' : t.title + ' erledigen'"
-            [disabled]="busy() || ticking" (toggle)="toggle(t)" />
-          <button type="button" class="task__main" (click)="openTask.emit(t)">
-            <span class="task__title">{{ t.title }}</span>
-            @if (m.due || m.parts.length) {
-              <small class="task__meta">
-                @if (m.due) {
-                  <span [class.late]="m.late">{{ m.late && g.key !== 'late' ? 'Überfällig · ' : '' }}{{ m.due }}</span>
-                }
-                @for (p of m.parts; track p) {
-                  <span [class.is-high]="p === 'Hoch'">{{ p }}</span>
-                }
-              </small>
+<div class="tasks-layout">
+  <!-- Ansichten und Listen: am Rechner links, am Handy als wischbare Zeile -->
+  <nav class="tnav" aria-label="Aufgaben-Ansichten">
+    <ul class="tnav__views">
+      @for (v of views; track v.key) {
+        @let target = v.key;
+        <li>
+          <button
+            type="button"
+            class="tnav__item"
+            [class.is-drop]="dropTarget() === target"
+            [attr.aria-current]="isScope({ kind: 'view', key: v.key }) ? 'page' : null"
+            (click)="setScope({ kind: 'view', key: v.key })"
+            (dragover)="v.key !== 'done' && v.key !== 'overdue' && v.key !== 'all' && dragOver($event, target)"
+            (dragleave)="dropTarget.set(null)"
+            (drop)="dropOnNav($event, target)"
+          >
+            <app-icon [name]="v.icon" aria-hidden="true" />
+            <span class="tnav__label">{{ v.label }}</span>
+            @if (counts()[v.key] && v.key !== 'done' && v.key !== 'archive') {
+              <span class="tnav__count" [class.is-late]="v.key === 'overdue'">{{ counts()[v.key] }}</span>
             }
-            <app-link-hints [items]="links()[t.id]" />
           </button>
         </li>
       }
     </ul>
-  } @empty {
-    <ul class="tasks">
-      <li class="empty">
-        @if (emptyText(); as text) {
-          <p class="muted">{{ text }}</p>
+    <h3 class="tnav__h" id="tnav-lists">Listen</h3>
+    <ul class="tnav__lists" aria-labelledby="tnav-lists">
+      @for (l of lists(); track l.id) {
+        <li class="tnav__list">
+          @if (renamingList() === l.id) {
+            <input
+              class="tnav__input"
+              [id]="'list-rename-' + l.id"
+              [value]="l.name"
+              maxlength="60"
+              aria-label="Neuer Name der Liste"
+              (keydown.enter)="$any($event.target).blur()"
+              (keydown.escape)="renamingList.set(null)"
+              (blur)="renamingList() === l.id && renameList(l, $any($event.target).value)"
+            />
+          } @else {
+            <button
+              type="button"
+              class="tnav__item"
+              [class.is-drop]="dropTarget() === 'list:' + l.id"
+              [attr.aria-current]="isScope({ kind: 'list', id: l.id }) ? 'page' : null"
+              (click)="setScope({ kind: 'list', id: l.id })"
+              (dragover)="dragOver($event, 'list:' + l.id)"
+              (dragleave)="dropTarget.set(null)"
+              (drop)="dropOnNav($event, 'list:' + l.id)"
+            >
+              <span class="tnav__dot" [attr.data-color]="l.color" aria-hidden="true"></span>
+              <span class="tnav__label">{{ l.name }}</span>
+              @if (listCounts()[l.id]) {
+                <span class="tnav__count">{{ listCounts()[l.id] }}</span>
+              }
+            </button>
+            <app-row-menu class="tnav__menu" [items]="listMenu" [label]="'Liste ' + l.name + ' bearbeiten'" (selected)="listChoice(l, $event)" />
+          }
+        </li>
+      }
+      <li>
+        @if (newList() !== null) {
+          <form class="tnav__new" (submit)="saveList($event)">
+            <input
+              id="new-list"
+              class="tnav__input"
+              maxlength="60"
+              placeholder="Name der Liste"
+              aria-label="Name der neuen Liste"
+              [value]="newList()"
+              (input)="newList.set($any($event.target).value)"
+              (keydown.escape)="newList.set(null); listError.set('')"
+            />
+            @if (listError()) {
+              <p class="field-error" role="alert">{{ listError() }}</p>
+            }
+          </form>
         } @else {
-          <h3>Noch keine Aufgaben</h3>
-          <p class="muted">Erstelle eine Aufgabe, die du im Blick behalten möchtest.</p>
-          <button type="button" class="link-btn" (click)="addTask.emit()"><app-icon name="plus" />Aufgabe hinzufügen</button>
+          <button type="button" class="tnav__item tnav__add" (click)="newList.set(''); listError.set('')">
+            <app-icon name="plus" aria-hidden="true" /><span class="tnav__label">Neue Liste</span>
+          </button>
         }
       </li>
     </ul>
-  }
-</section>
+  </nav>
+
+  <section class="card tmain" aria-labelledby="tasks-h">
+    <header class="tmain__head">
+      <h2 id="tasks-h">{{ title() }}</h2>
+      <span class="tmain__count num">{{ visible().length }}</span>
+      <span class="tmain__tools">
+        <label class="tmain__sort">
+          <app-icon name="sort" aria-hidden="true" />
+          <span class="sr-only">Sortieren nach</span>
+          <select [value]="sort()" (change)="setSort($any($event.target).value)">
+            @for (o of sortOptions; track o.value) {
+              <option [value]="o.value" [selected]="o.value === sort()">{{ o.label }}</option>
+            }
+          </select>
+        </label>
+        @if (visible().length) {
+          <button type="button" class="link-btn" [attr.aria-pressed]="selecting()" (click)="selecting() ? clearSelection() : selecting.set(true)">
+            <app-icon name="check" aria-hidden="true" />{{ selecting() ? 'Fertig' : 'Auswählen' }}
+          </button>
+        }
+      </span>
+    </header>
+
+    @if (canCapture()) {
+      <form class="capture" (submit)="submitCapture($event)">
+        <app-icon name="plus" aria-hidden="true" />
+        <label class="sr-only" for="task-capture">Neue Aufgabe in „{{ title() }}“</label>
+        <input
+          id="task-capture"
+          autocomplete="off"
+          maxlength="200"
+          enterkeyhint="done"
+          [placeholder]="'Aufgabe hinzufügen …'"
+          aria-describedby="task-capture-hint"
+          [value]="capture()"
+          [disabled]="saving()"
+          (input)="capture.set($any($event.target).value)"
+          (keydown.escape)="capture.set('')"
+        />
+        @if (capture().trim()) {
+          <button type="submit" class="capture__go" [disabled]="saving()">Hinzufügen</button>
+        }
+      </form>
+      <p class="capture__hint" id="task-capture-hint">
+        @if (parsed().chips.length) {
+          Erkannt:
+          @for (c of parsed().chips; track c) {
+            <span class="capture__chip">{{ c }}</span>
+          }
+        } @else {
+          Tipp: „morgen“, „!hoch“, „#schlagwort“ oder „~30m“ mitschreiben.
+        }
+      </p>
+    }
+
+    <app-planner-filter-bar
+      label="Aufgaben filtern"
+      searchLabel="Aufgaben durchsuchen"
+      placeholder="Suchen …"
+      [chips]="chips()"
+      [results]="visible().length"
+      [(query)]="query"
+      [(active)]="active"
+    />
+
+    @if (selecting()) {
+      <div class="bulk" role="toolbar" aria-label="Aktionen für die Auswahl">
+        <span class="bulk__count" aria-live="polite">{{ selected().size }} ausgewählt</span>
+        @if (selected().size < visible().length) {
+          <button type="button" class="link-btn" (click)="selectAll()">Alle</button>
+        }
+        @if (selected().size) {
+          @if (isArchive()) {
+            <button type="button" class="bulk__btn" (click)="act('restore', selectedTasks())"><app-icon name="arrow-left" aria-hidden="true" />Wiederherstellen</button>
+            <button type="button" class="bulk__btn is-danger" (click)="confirmDelete([...selected()])"><app-icon name="trash" aria-hidden="true" />Löschen</button>
+          } @else {
+            <button type="button" class="bulk__btn" (click)="act('complete', selectedTasks())"><app-icon name="check" aria-hidden="true" />Erledigen</button>
+            <button type="button" class="bulk__btn" (click)="act('start', selectedTasks())"><app-icon name="clock" aria-hidden="true" />In Bearbeitung</button>
+            <app-row-menu [items]="dueItems" text="Fällig" icon="calendar" label="Fälligkeit setzen" (selected)="bulkDue($event)" />
+            <app-row-menu [items]="prioItems" text="Priorität" icon="flag" label="Priorität setzen" (selected)="bulkPrio($event)" />
+            <app-row-menu [items]="listItems()" text="Liste" icon="list" label="In Liste verschieben" (selected)="bulkList($event)" />
+            <button type="button" class="bulk__btn" (click)="act('archive', selectedTasks())"><app-icon name="archive" aria-hidden="true" />Archivieren</button>
+            <button type="button" class="bulk__btn is-danger" (click)="confirmDelete([...selected()])"><app-icon name="trash" aria-hidden="true" />Löschen</button>
+          }
+        }
+      </div>
+    }
+
+    @if (isArchive() && archived() === null) {
+      <p class="state" role="status">Archiv wird geladen …</p>
+    } @else {
+      @for (g of groups(); track g.key) {
+        @if (g.label) {
+          <h3 class="group-h" [class.is-late]="g.late">{{ g.label }} <span>{{ g.tasks.length }}</span></h3>
+        }
+        <ul class="rows">
+          @for (t of g.tasks; track t.id; let i = $index; let last = $last) {
+            @let d = due(t, g.key);
+            @let ticking = justDone() === t.id;
+            @let children = subtasksOf().get(t.id) ?? [];
+            <li
+              class="row"
+              [class.is-dragging]="dragging() === t.id"
+              [attr.draggable]="!selecting() && !t.archived_at ? 'true' : null"
+              (dragstart)="dragStart($event, t)"
+              (dragend)="dragEnd()"
+              (dragover)="sort() === 'manual' && dragOver($event, 'row:' + t.id)"
+              (drop)="dropOnRow($event, t)"
+            >
+              @if (renaming() === t.id) {
+                <div class="rename">
+                  <input
+                    class="rename__input"
+                    [id]="'rename-' + t.id"
+                    [value]="t.title"
+                    maxlength="120"
+                    aria-label="Neuer Titel"
+                    (keydown.enter)="$any($event.target).blur()"
+                    (keydown.escape)="renaming.set(null)"
+                    (blur)="renaming() === t.id && saveRename(t, $any($event.target).value)"
+                  />
+                  <small class="muted">Enter speichert, Esc bricht ab</small>
+                </div>
+              } @else {
+                <app-planner-task-row
+                  [title]="t.title"
+                  [done]="t.status === 'DONE' || ticking"
+                  [due]="d.text"
+                  [late]="d.late"
+                  [priority]="t.priority"
+                  [project]="projectName(t)"
+                  [subtasks]="t.subtasks ?? null"
+                  [links]="links()[t.id]"
+                  [extra]="extra(t)"
+                  [status]="t.archived_at ? 'Archiviert' : statusWord(t)"
+                  [busy]="busy() || saving() || ticking || !!t.archived_at"
+                  [selectable]="selecting()"
+                  [selected]="selected().has(t.id)"
+                  (selectedChange)="setSelected(t.id, $event)"
+                  (toggle)="toggle(t)"
+                  (open)="selecting() ? setSelected(t.id, !selected().has(t.id)) : openTask.emit(t)"
+                >
+                  <span ptrActions class="row__actions">
+                    @if (children.length) {
+                      <button
+                        type="button"
+                        class="row__icon"
+                        [attr.aria-expanded]="expanded().has(t.id)"
+                        [attr.aria-label]="(expanded().has(t.id) ? 'Unteraufgaben von ' : 'Unteraufgaben zeigen: ') + t.title"
+                        (click)="toggleExpanded(t.id)"
+                      >
+                        <app-icon [name]="expanded().has(t.id) ? 'chevron-up' : 'chevron-down'" aria-hidden="true" />
+                      </button>
+                    }
+                    @if (sort() === 'manual' && !selecting()) {
+                      <button type="button" class="row__icon row__move" [disabled]="i === 0" [attr.aria-label]="t.title + ' nach oben'" (click)="moveBy(t, -1)">
+                        <app-icon name="chevron-up" aria-hidden="true" />
+                      </button>
+                      <button type="button" class="row__icon row__move" [disabled]="last" [attr.aria-label]="t.title + ' nach unten'" (click)="moveBy(t, 1)">
+                        <app-icon name="chevron-down" aria-hidden="true" />
+                      </button>
+                    }
+                    @if (!selecting()) {
+                      <app-row-menu [items]="menu(t)" [label]="'Aktionen für ' + t.title" (selected)="menuChoice(t, $event)" />
+                    }
+                  </span>
+                </app-planner-task-row>
+              }
+              @if (children.length && expanded().has(t.id)) {
+                <ul class="rows rows--nested" [attr.aria-label]="'Unteraufgaben von ' + t.title">
+                  @for (c of children; track c.id) {
+                    <li>
+                      <app-planner-task-row
+                        [title]="c.title"
+                        [done]="c.status === 'DONE' || justDone() === c.id"
+                        [nested]="true"
+                        [due]="c.due_date ? due(c, '').text : ''"
+                        [late]="due(c, '').late"
+                        [busy]="busy() || saving() || !!c.archived_at"
+                        (toggle)="toggle(c)"
+                        (open)="openTask.emit(c)"
+                      />
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+      } @empty {
+        <div class="empty">
+          @if (tasks().length || isArchive() || scope().kind === 'list') {
+            <p class="muted">{{ emptyText() }}</p>
+          } @else {
+            <h3>Noch keine Aufgaben</h3>
+            <p class="muted">Schreib oben eine Aufgabe hinein – oder lege sie mit allen Angaben an.</p>
+            <button type="button" class="link-btn" (click)="addTask.emit({})"><app-icon name="plus" />Aufgabe mit Details anlegen</button>
+          }
+        </div>
+      }
+    }
+  </section>
+</div>
+
+<app-confirm-dialog
+  [open]="deleting() !== null"
+  [title]="(deleting()?.length ?? 0) > 1 ? deleting()!.length + ' Aufgaben löschen?' : 'Aufgabe löschen?'"
+  text="Gelöschte Aufgaben, ihre Unteraufgaben und Zeitblöcke lassen sich nicht wiederherstellen. Archivieren hebt sie stattdessen auf."
+  confirmLabel="Endgültig löschen"
+  tone="danger"
+  icon="trash"
+  (confirmed)="doDelete()"
+  (closed)="deleting.set(null)"
+/>
+<app-confirm-dialog
+  [open]="deletingList() !== null"
+  [title]="'Liste „' + (deletingList()?.name ?? '') + '“ löschen?'"
+  text="Die Aufgaben der Liste bleiben erhalten und stehen danach in der Inbox."
+  confirmLabel="Liste löschen"
+  tone="danger"
+  icon="trash"
+  (confirmed)="doDeleteList()"
+  (closed)="deletingList.set(null)"
+/>

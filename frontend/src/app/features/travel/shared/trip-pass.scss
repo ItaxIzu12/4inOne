@@ -17,7 +17,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 22px var(--radius-sm) 22px 22px;
+  border-radius: 16px var(--radius-sm) 16px 16px;
   background: var(--pass);
   color: var(--travel-on);
   font: inherit;
@@ -146,8 +146,15 @@
   white-space: nowrap;
 }
 button.pass__chip {
+  position: relative;
   min-height: 36px;
   cursor: pointer;
+}
+// Optisch 36 px, Klickfläche unsichtbar 44 px (Abstand zwischen den Chips 8 px; Responsive-Audit 18.12.2026).
+button.pass__chip::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 button.pass__chip:hover {
   background: var(--travel-hero-deep, var(--travel-fill-deeper));
@@ -238,7 +245,7 @@ button.pass__chip:hover {
 @container (max-width: 620px) {
   .pass {
     grid-template-columns: minmax(0, 1fr);
-    border-radius: 20px var(--radius-sm) 20px 20px;
+    border-radius: 16px var(--radius-sm) 16px 16px;
   }
   .pass__main {
     gap: 12px;

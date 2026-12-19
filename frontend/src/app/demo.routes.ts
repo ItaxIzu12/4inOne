@@ -1,6 +1,9 @@
 import { AutoLinksApi } from './shared/features/connections/auto-links-api.service';
 import { TRAVEL_ROUTE_OPTIONS } from './features/travel/shared/travel-route-options';
 import { DemoAutoLinksApi } from './shared/features/connections/demo-auto-links-api';
+import { DemoHomeLinksApi } from './shared/features/connections/demo-home-links-api';
+import { HomeLinksApi } from './shared/features/connections/home-links-api.service';
+import { DemoHomeDashboardApi, HomeDashboardApi } from './features/household/data/dashboard-api.service';
 import { PlacesService } from './core/places/places.service';
 import { DemoPlacesService } from './core/places/demo-places.service';
 import { Provider } from '@angular/core';
@@ -13,12 +16,20 @@ import { DemoHouseholdApiService } from './core/household/demo-household-api.ser
 import { DemoContactsApiService } from './core/contacts/demo-contacts-api.service';
 import { ConnectionsApi } from './shared/features/connections/connections-api.service';
 import { DemoConnectionsApi } from './shared/features/connections/demo-connections-api';
+import { DemoSuggestionsApi } from './shared/features/connections/demo-suggestions-api';
+import { SuggestionsApi } from './shared/features/connections/suggestions-api.service';
 import { DemoFxService, FxService } from './core/fx/fx.service';
 import { DemoHomeCurrency, HomeCurrency } from './core/fx/home-currency';
 import { DemoPrivateFinanceApi } from './features/finance/data/demo-private-finance-api';
 import { PrivateFinanceApi } from './features/finance/data/private-finance-api.service';
 import { DemoHaushaltDataProvider } from './features/household/data/demo-household-data-provider';
 import { HAUSHALT_DATA_PROVIDER } from './features/household/data/household-data-provider';
+import { HomeMasterDataApi } from './features/household/data/masterdata-api.service';
+import { DemoHomeMasterDataApi } from './features/household/data/demo-masterdata';
+import { DemoInventoryApi } from './features/household/data/demo-inventory';
+import { DemoPantryApi } from './features/household/data/demo-pantry';
+import { InventoryApi } from './features/household/data/inventory-api.service';
+import { PantryApi } from './features/household/data/pantry-api.service';
 import { DemoOrganisationApi } from './features/organization/data/demo-organization-api';
 import { OrganisationApi } from './features/organization/data/organization-api.service';
 import { DemoReisenApi } from './features/travel/data/demo-travel-api';
@@ -29,6 +40,10 @@ import { TripOfflineSync } from './features/travel/shared/trip-offline-sync';
 export const DEMO_PROVIDERS: Provider[] = [
   { provide: DEMO_MODE, useValue: true },
   { provide: HAUSHALT_DATA_PROVIDER, useClass: DemoHaushaltDataProvider },
+  { provide: HomeMasterDataApi, useClass: DemoHomeMasterDataApi },
+  // Home Phase 06: Vorräte der Demo im Speicher (Chargen, Bewegungen, Rücknahme wie das Backend)
+  { provide: PantryApi, useClass: DemoPantryApi },
+  { provide: InventoryApi, useClass: DemoInventoryApi },
   { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
   { provide: OrganisationApi, useClass: DemoOrganisationApi },
   { provide: ReisenApi, useClass: DemoReisenApi },
@@ -42,8 +57,12 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: PlacesService, useClass: DemoPlacesService },
   // Verknüpfungen in der Demo: Bestand live aus den Demo-Bereichen, nur im Browser (14.11.2026)
   { provide: ConnectionsApi, useClass: DemoConnectionsApi },
+  // Travel TC2: Vorschläge zur Reise aus den Demo-Reisedaten (Packliste, gebuchte Kosten), nur im Browser
+  { provide: SuggestionsApi, useClass: DemoSuggestionsApi },
   // Connection Engine V2 in der Demo: abgeleitete Verbindungen aus den Demo-Daten (nur im Browser)
   { provide: AutoLinksApi, useClass: DemoAutoLinksApi },
+  { provide: HomeLinksApi, useClass: DemoHomeLinksApi },
+  { provide: HomeDashboardApi, useClass: DemoHomeDashboardApi },
 ];
 
 /**
@@ -67,6 +86,12 @@ export const DEMO_ROUTES: Routes = [
         title: brandTitle('Finanzen – Demo'),
         loadComponent: () =>
           import('./features/finance/private-finance').then((m) => m.PrivateFinance),
+        data: { dashboardNav: true, sidebarNav: true },
+      },
+      {
+        path: 'haushalt/einrichten',
+        title: brandTitle('Räume & Einstellungen – Demo'),
+        loadComponent: () => import('./features/household/masterdata/masterdata-page').then((m) => m.MasterDataPage),
         data: { dashboardNav: true, sidebarNav: true },
       },
       {

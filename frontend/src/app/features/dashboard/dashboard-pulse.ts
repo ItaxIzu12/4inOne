@@ -79,7 +79,7 @@ export function householdAnswer(h: HaushaltOverviewDto | null, base: string): Ar
   // In Worten statt Feldern: „1 überfällig (Wohnzimmer) · 2 heute fällig“
   const late = today.filter((t) => t.is_overdue);
   const due = today.length - late.length;
-  const where = late.length === 1 ? room(late[0].room)?.label : null;
+  const where = late.length === 1 ? room(late[0])?.label : null;
   const parts = [
     ...(late.length ? [`${late.length} überfällig${where ? ` (${where})` : ''}`] : []),
     ...(due ? [`${due} heute fällig`] : []),

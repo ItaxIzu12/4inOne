@@ -1,8 +1,5 @@
 @if (loadError()) {
-  <div class="load-error">
-    <p [appErrorNotice]="'Die Routinen konnten nicht geladen werden.'">Die Routinen konnten nicht geladen werden.</p>
-    <button type="button" class="btn-primary" (click)="load()">Erneut versuchen</button>
-  </div>
+  <app-state-block kind="error" [title]="'Die Routinen konnten nicht geladen werden.'" (action)="load()" />
 } @else if (tasks()) {
   <!-- Kennzahlen -->
   <div class="stats">
@@ -108,7 +105,7 @@
               <span class="row__icon" aria-hidden="true"><app-icon [name]="routineIconFor(task)" /></span>
               <div class="row__title">
                 <span class="title-text">{{ task.title }}</span>
-                <small class="row__desc">{{ task.description || room(task.room)?.label || '' }}</small>
+                <small class="row__desc">{{ task.description || room(task)?.label || '' }}</small>
                 <small class="row__meta">{{ mobileMeta(task) }}</small>
               </div>
               <div class="row__rhythm">
@@ -184,7 +181,7 @@
     }
   </section>
 } @else {
-  <p class="muted" aria-live="polite">Routinen werden geladen …</p>
+  <app-state-block kind="loading" shape="list" [rows]="5" title="Routinen werden geladen …" />
 }
 
 <app-task-form #taskForm kind="routine" [members]="members()" (changed)="onFormChanged($event)" />

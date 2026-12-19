@@ -70,6 +70,26 @@ export class DocumentList {
       });
   }
 
+  /** Herunterladen mit dem gespeicherten Dateinamen – ebenfalls über den geprüften Abruf, nie über eine öffentliche Adresse. */
+  download(d: TravelDocument): void {
+    this.message.set('');
+    this.api
+      .documentFile(d.id)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = d.file_name || d.title;
+          a.rel = 'noopener';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        },
+        error: () => this.message.set(`„${d.title}“ ließ sich nicht herunterladen. In der Demo gibt es keine Dateien.`),
+      });
+  }
+
   protected sensitive(d: TravelDocument): boolean {
     return SENSITIVE.includes(d.category);
   }

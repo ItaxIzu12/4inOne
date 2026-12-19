@@ -54,6 +54,17 @@ export function cancellationDeadline(endDate: string | null, noticeDays: number 
   return isoDate(new Date(y, m - 1, d - (noticeDays ?? 0)));
 }
 
+/**
+ * Veraltete Laufzeit wie backend services.term_outdated: ein laufender Vertrag mit automatischer Verlängerung,
+ * dessen eingetragenes Ende vorbei ist. Die neue Laufzeit wird nicht geraten — die Person trägt das neue Ende ein.
+ */
+export function termOutdated(
+  entry: { kind?: string; status: string; end_date: string | null; auto_renewal: boolean },
+  today: Date = new Date(),
+): boolean {
+  return (entry.kind ?? 'vertrag') === 'vertrag' && entry.auto_renewal && entry.status === 'ACTIVE' && !!entry.end_date && entry.end_date.slice(0, 10) < isoDate(today);
+}
+
 /** Wirksamer Status wie backend services.contract_status. */
 export function computeContractStatus(
   entry: { status: string; end_date: string | null; notice_period_days: number | null; notice_period_months?: number | null; auto_renewal: boolean },

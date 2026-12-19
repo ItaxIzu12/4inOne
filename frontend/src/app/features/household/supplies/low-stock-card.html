@@ -1,0 +1,71 @@
+@if (loadError()) {
+  <section class="card lsc" aria-labelledby="lsc-h">
+    <h2 id="lsc-h" class="lsc__title"><app-icon name="cart" aria-hidden="true" />Wird knapp</h2>
+    <p class="muted small">{{ loadError() }} <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+  </section>
+} @else if (state(); as s) {
+  @if (s.suggestions.length || s.auto.list) {
+    <section class="card lsc" aria-labelledby="lsc-h" [attr.aria-busy]="busy()">
+      <h2 id="lsc-h" class="lsc__title"><app-icon name="cart" aria-hidden="true" />Wird knapp</h2>
+
+      @if (open().length) {
+        <ul class="lsc__list">
+          @for (p of open(); track p.product) {
+            <li>
+              <label class="lsc__row">
+                <input type="checkbox" [checked]="picked().has('' + p.product)" (change)="toggle(p.product, $any($event.target).checked)" />
+                <span>
+                  <b>{{ p.name }}</b>
+                  <small>{{ p.state === 'leer' ? 'Leer' : 'Noch ' + p.stock_text }}@if (p.min_stock_text) { · Mindestens {{ p.min_stock_text }}}</small>
+                </span>
+              </label>
+            </li>
+          }
+        </ul>
+        @if (s.lists.length) {
+          <div class="lsc__add">
+            <span id="lsc-list-l" class="hl__label">Auf welche Liste?</span>
+            <app-select ariaLabelledby="lsc-list-l" [options]="listOptions()" [value]="list()" (valueChange)="list.set($event)" />
+            <button type="button" class="btn-secondary" [disabled]="busy() || !count()" (click)="add()">
+              <app-icon name="plus" aria-hidden="true" />{{ busy() ? 'Wird eingetragen …' : count() === 1 ? '1 Produkt eintragen' : count() + ' Produkte eintragen' }}
+            </button>
+          </div>
+        } @else {
+          <p class="muted small">Leg zuerst eine Einkaufsliste an.</p>
+        }
+      } @else if (s.suggestions.length) {
+        <p class="muted small">Alles Knappe steht schon auf einer Einkaufsliste.</p>
+      }
+
+      @if (listed().length) {
+        <p class="muted small lsc__listed">Schon auf der Liste: @for (p of listed(); track p.product; let last = $last) {{{ p.name }} ({{ p.on_list!.name }}){{ last ? '' : ', ' }}}</p>
+      }
+
+      <div class="lsc__auto">
+        <p class="muted small">
+          @if (s.auto.list) {
+            Automatik an: Was unter den Mindestbestand fällt, kommt von selbst auf „{{ s.auto.list.name }}“ – nie doppelt.
+          } @else {
+            Automatik aus: Nichts kommt von selbst auf eine Liste.
+          }
+        </p>
+        @if (s.can_configure) {
+          @if (!autoOpen()) {
+            <button type="button" class="btn-link" (click)="autoOpen.set(true)">Automatik ändern</button>
+          } @else {
+            <div class="lsc__add">
+              <span id="lsc-auto-l" class="hl__label">Von selbst auf</span>
+              <app-select ariaLabelledby="lsc-auto-l" [options]="autoOptions()" [value]="autoList()" (valueChange)="autoList.set($event)" />
+              <button type="button" class="btn-secondary" [disabled]="busy()" (click)="saveAuto()">Speichern</button>
+              <button type="button" class="btn-link" (click)="autoOpen.set(false)">Abbrechen</button>
+            </div>
+          }
+        }
+      </div>
+
+      @if (error()) {
+        <p class="field-error" role="alert">{{ error() }}</p>
+      }
+    </section>
+  }
+}

@@ -92,7 +92,7 @@ export class PlaceInput implements ControlValueAccessor, AfterViewInit {
   protected readonly consentOptions = computed<PlaceOption[]>(() => {
     if (this.demo || this.consent() !== null || !this.available() || this.value().trim().length < MIN_EXTERNAL) return [];
     return [
-      { kind: 'allow', name: 'Orte weltweit vorschlagen', detail: 'Dein Suchtext geht dafür über Lumiknot an die Ortssuche von OpenStreetMap (Photon) – ohne dein Konto und deine IP-Adresse.', value: '' },
+      { kind: 'allow', name: 'Orte weltweit vorschlagen', detail: 'Dein Suchtext geht dafür über Lumiknot an die Ortssuche von OpenStreetMap (Photon), ohne dein Konto und ohne deine IP-Adresse.', value: '' },
       { kind: 'deny', name: 'Nur meine Orte', detail: 'Nichts verlässt Lumiknot. Änderbar unter Einstellungen › Profil.', value: '' },
     ];
   });

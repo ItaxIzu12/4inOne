@@ -12,7 +12,7 @@
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) 128px 40px;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .head {
   padding: 0 2px;
@@ -25,7 +25,7 @@
 }
 .cats {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -47,8 +47,8 @@
 input {
   width: 100%;
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border-default);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: inherit;
@@ -66,7 +66,7 @@ input[readonly] {
   font-weight: 600;
 }
 .limit input {
-  padding-right: 28px;
+  padding-right: var(--space-6);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -109,18 +109,18 @@ input[readonly] {
 }
 .is-removed {
   grid-template-columns: 10px minmax(0, 1fr) auto;
-  padding: 8px 10px 8px 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
   border-radius: var(--radius-md);
   background: light-dark(#fdf3f5, #3a1d23);
 }
 .is-removed .dot {
   opacity: 0.45;
-  margin-left: 10px;
+  margin-left: var(--space-2);
 }
 .removed {
   display: grid;
   gap: 2px;
-  margin: 0 0 0 10px;
+  margin: 0 0 0 var(--space-2);
 }
 .removed b {
   color: light-dark(#575e6e, #b5bac4);
@@ -132,7 +132,7 @@ input[readonly] {
 }
 .undo {
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--surface-card);
@@ -144,10 +144,10 @@ input[readonly] {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px dashed var(--accent);
+  padding: 0 var(--space-3);
+  border: var(--border-width) dashed var(--accent);
   border-radius: var(--radius-md);
   background: none;
   color: var(--text-link-hover);
@@ -172,6 +172,6 @@ input[readonly] {
   .head,
   .cat {
     grid-template-columns: 10px minmax(0, 1fr) 96px 40px;
-    gap: 8px;
+    gap: var(--space-2);
   }
 }

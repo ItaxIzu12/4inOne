@@ -1,21 +1,23 @@
 // Fotos & PDF in Dialogen (Notiz, Gerät, Vertrag; 31.10.2026): Kacheln 96 px, Auswahl als gestrichelte Schaltfläche,
-// Hinweis mit Schloss. Bereichsfarbe über --att-accent/--att-soft/--att-on (Standard Organisation; der Haushalt setzt
+// Hinweis mit Schloss. Bereichsfarbe über --att-accent/--att-soft/--att-fill/--att-on (Standard Organisation; der Haushalt setzt
 // seine eigene Farbe, siehe haushalt/home-tab.scss).
 :host {
   --att-accent: var(--organization-accent);
   --att-soft: var(--organization-soft);
+  // Gefüllte Flächen (Badge „neu“) auf --*-fill: der Accent ist im Dunkelmodus hell und taugt nur als Schriftfarbe
+  --att-fill: var(--organization-fill);
   --att-on: var(--organization-on);
 }
 .na {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .na__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .na__label {
   margin: 0;
@@ -31,11 +33,11 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px dashed var(--att-accent);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) dashed var(--att-accent);
+  border-radius: var(--radius-pill);
   background: var(--att-soft);
   color: var(--att-accent);
   font-size: var(--fs-secondary);
@@ -47,13 +49,13 @@
   height: 16px;
 }
 .na__add:focus-within {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 .na__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 10px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -63,7 +65,7 @@
 }
 .na__open {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   width: 100%;
   padding: 0;
   border: 0;
@@ -76,8 +78,8 @@
 .na__thumb {
   width: 100%;
   aspect-ratio: 1;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md, 12px);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md, var(--radius-md));
 }
 .na__pdf {
   display: grid;
@@ -103,7 +105,7 @@
 }
 .na__open:focus-visible,
 .na__remove:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 .na__remove {
@@ -114,7 +116,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border-default);
+  border: var(--border-width) solid var(--border-default);
   border-radius: 50%;
   background: var(--surface-card);
   color: var(--text-primary);
@@ -134,9 +136,9 @@
   position: absolute;
   top: 6px;
   left: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--att-accent);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--att-fill);
   color: var(--att-on);
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -150,7 +152,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--fs-meta);

@@ -2,7 +2,7 @@
 
 // Öffentliche Startseite (22.10.2026, „Produkt im Mittelpunkt“) — Grundgerüst: Tokens, Browser-Flächen, Kopf, Knöpfe,
 // Hero mit der Produktbühne (echtes Dashboard am Rechner, davor das Handy). Welt „Editorial hell“: warmweißer Grund,
-// Tinte, Manrope/Inter, die vier Bereichsfarben nur dort, wo sie etwas bedeuten.
+// Tinte, Figtree, die vier Bereichsfarben nur dort, wo sie etwas bedeuten.
 // Abschnitte: landing-sections.scss · Fragen, Abschluss und Breiten: landing-end.scss.
 :host {
   @include editorial.tokens;
@@ -220,7 +220,7 @@ h1 {
   overflow: hidden;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 16px;
   background: var(--ground-2);
   box-shadow: 0 30px 60px -30px rgb(16 24 32 / 0.28);
 }
@@ -228,7 +228,7 @@ h1 {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 14px;
+  border-radius: 8px;
 }
 .stage__desk {
   max-width: 1160px;

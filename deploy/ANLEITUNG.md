@@ -301,6 +301,13 @@ Einmal von Hand auslösen und das Ergebnis ansehen (Probeläufe ohne Wirkung: `-
 sudo systemctl start 4inone-cleanup.service && journalctl -u 4inone-cleanup -n 20 --no-pager
 ```
 
+Konsistenzprüfung der Verbindungen (Planner Phase 09, ohne Zeitplan – nach Datenimporten oder bei Verdacht): zählt
+Reste ohne Quelle; erst `--fix` repariert, Quelldaten der Bereiche bleiben unberührt.
+
+```bash
+cd /srv/4inone/backend && .venv/bin/python manage.py check_connections   # mit --fix reparieren
+```
+
 Ein neuer Wartungsbefehl braucht immer einen Zeitplan hier; der Test `backend/core/test_deploy_schedule.py` schlägt
 sonst fehl.
 

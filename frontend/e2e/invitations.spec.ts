@@ -275,3 +275,70 @@ test('Einladende Person: Annahme als Erfolg mit nächstem Schritt, Ablehnung nur
   await expect(invites).toContainText('Nicht angenommen');
   await expect(invites).toContainText('An Mia · Reise · Nicht angenommen');
 });
+
+test('Reise-Erinnerungen (Travel R1): eigener Abschnitt mit Fälligkeit in Ortszeit, Link zur Reise, verspätet markiert', async ({ page }) => {
+  const reminder = (id: number, topic: string, title: string, text: string, label: string, icon: string, late = false) => ({
+    id, kind: 'REMINDER', created_at: minutesAgo(id),
+    reminder: { topic, title, text, due_at: minutesAgo(id), due_label: label, icon, link: '/reisen/meine-reisen',
+      query: { trip: 9, tab: 'buchungen' }, late },
+  });
+  const state: State = {
+    received: [], sent: [], unread: true, calls: [],
+    accepted: [
+      reminder(2, 'CHECKIN', 'Online-Check-in ist offen', 'Flug VRN → MUC · LH 1234 am 17.07. um 18:05 Uhr Ortszeit VRN.', 'fällig 16.07., 18:05 Ortszeit VRN', 'ticket'),
+      reminder(200, 'DEPARTURE', 'Zug in 3 Stunden', 'Zug Köln → Berlin um 09:12 Uhr Ortszeit Köln.', 'fällig 17.07., 06:12 Ortszeit Köln', 'train', true),
+    ],
+  };
+  await mockApi(page, state);
+  await page.goto('/');
+  // Startseite zeigt Erinnerungen nicht als Annahme-Meldung
+  await expect(page.getByText('Online-Check-in ist offen')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Benachrichtigungen, 2 ungelesen' }).click();
+  const panel = page.getByRole('dialog', { name: 'Benachrichtigungen' });
+  await expect(panel.getByText('Erinnerungen', { exact: true })).toBeVisible();
+  await expect(panel).toContainText('Online-Check-in ist offen Flug VRN → MUC · LH 1234 am 17.07. um 18:05 Uhr Ortszeit VRN.');
+  await expect(panel).toContainText('Reise · fällig 16.07., 18:05 Ortszeit VRN');
+  await expect(panel).toContainText('fällig 17.07., 06:12 Ortszeit Köln · verspätet zugestellt');
+  await expect(panel).not.toContainText('Keine neuen Benachrichtigungen.');
+  await expect(panel.getByRole('link', { name: 'Alle Einladungen in Personen & Gruppen' })).toHaveCount(0);
+  const links = panel.getByRole('link', { name: 'Zur Reise' });
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute('href', '/reisen/meine-reisen?trip=9&tab=buchungen');
+  await expect.poll(() => state.calls).toContain('read');
+  expect((await new AxeBuilder({ page }).include('.bell-panel').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+
+  await links.first().click();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/reisen\/meine-reisen\?trip=9&tab=buchungen/);
+});
+
+test('Reise-Erinnerungen (Travel R3): Unterkunft und Dokument mit eigenem Symbol und passendem Reiter', async ({ page }) => {
+  const reminder = (id: number, topic: string, title: string, text: string, label: string, icon: string, tab: string) => ({
+    id, kind: 'REMINDER', created_at: minutesAgo(id),
+    reminder: { topic, title, text, due_at: minutesAgo(id), due_label: label, icon, link: '/reisen/meine-reisen',
+      query: { trip: 9, tab }, late: false },
+  });
+  const state: State = {
+    received: [], sent: [], unread: true, calls: [],
+    accepted: [
+      reminder(3, 'STAY_IN', 'Check-in in der Unterkunft', 'Casa Lisboa am 10.05. um 15:00 Uhr.', 'fällig 10.05., 12:00 Ortszeit Lissabon', 'bed', 'buchungen'),
+      reminder(4, 'DOCUMENT', 'Reisedokument prüfen', 'Reisepass läuft vor dem Ende der Reise ab (gültig bis 12.06.2027).', 'fällig 10.05., 09:00 Uhr', 'file-text', 'dokumente'),
+    ],
+  };
+  await mockApi(page, state);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Benachrichtigungen, 2 ungelesen' }).click();
+  const panel = page.getByRole('dialog', { name: 'Benachrichtigungen' });
+  await expect(panel).toContainText('Check-in in der Unterkunft Casa Lisboa am 10.05. um 15:00 Uhr.');
+  await expect(panel).toContainText('Reisedokument prüfen');
+  const links = panel.getByRole('link', { name: 'Zur Reise' });
+  await expect(links.nth(1)).toHaveAttribute('href', '/reisen/meine-reisen?trip=9&tab=dokumente');
+  // eigenes Symbol statt der Glocke als Ersatz
+  const bellPath = await page.locator('.bell-trigger app-icon path').first().getAttribute('d');
+  const icons = await panel.locator('.bell-item__icon app-icon path').evaluateAll((paths) => paths.map((p) => p.getAttribute('d')));
+  expect(icons).toHaveLength(2);
+  expect(icons.every((d) => d && d !== bellPath)).toBe(true);
+  expect(new Set(icons).size).toBe(2);
+  expect((await new AxeBuilder({ page }).include('.bell-panel').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+});

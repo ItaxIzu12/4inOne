@@ -39,7 +39,7 @@
     transform 160ms ease;
 }
 .next__item:hover {
-  border-color: color-mix(in srgb, var(--household-accent, #955e28) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--household-accent, #a85212) 45%, var(--border));
   transform: translateY(-1px);
 }
 .next__item:focus-visible {
@@ -97,7 +97,7 @@
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--household-accent, #955e28);
+  color: var(--household-accent, #a85212);
 }
 .next__text small {
   color: var(--text-secondary);
@@ -123,7 +123,7 @@
 .room-head app-icon {
   width: 16px;
   height: 16px;
-  color: var(--household-accent, #955e28);
+  color: var(--household-accent, #a85212);
 }
 .room-head span {
   color: var(--text-muted);

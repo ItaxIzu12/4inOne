@@ -4,6 +4,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Trip, TripParticipant, TripTask } from '../data/travel-api.service';
 import { TRANSPORT_LABELS, TaskView, dueLabel, filterTasks, initials, localDay, planningTips, taskTimeline, transportIcon, tripPhase } from '../shared/travel-logic';
+import { progressOf } from '../shared/checklist-template-logic';
 
 const ROLE_LABELS: Record<TripParticipant['role'], string> = { OWNER: 'Besitzer', EDITOR: 'Bearbeiter', VIEWER: 'Betrachter' };
 
@@ -47,6 +48,7 @@ export class TripPlanning {
   readonly shared = computed(() => this.trip().participants.length > 1);
   readonly openCount = computed(() => this.tasks().filter((t) => t.status === 'OPEN').length);
   readonly doneCount = computed(() => this.tasks().length - this.openCount());
+  readonly taskPercent = computed(() => progressOf(this.tasks(), (t) => t.status === 'DONE').percent);
   readonly mineCount = computed(() => filterTasks(this.tasks(), 'mine', this.me()).length);
   readonly shown = computed(() => filterTasks(this.tasks(), this.view(), this.me()));
   readonly tips = computed(() => planningTips(this.trip()));

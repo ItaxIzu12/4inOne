@@ -12,7 +12,7 @@
   gap: 16px;
   padding: 20px;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface-card);
 }
 .share-card[data-area='finance'] { --c: var(--finance-accent); --soft: var(--finance-soft); }

@@ -1,0 +1,49 @@
+.rem {
+  display: grid;
+  gap: 8px;
+}
+.rem__label {
+  margin: 0;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+}
+.rem__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rem__chip {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  cursor: pointer;
+}
+.rem__chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft, #f1eefb);
+  color: var(--text-link-hover);
+  font-weight: 600;
+}
+.rem__chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.rem__hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.rem__hint app-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
