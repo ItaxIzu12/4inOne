@@ -79,7 +79,9 @@
 }
 @media (max-width: 760px) {
   // Maße wie in allen Bereichen (domain-layout.scss, geprüft von mobile-domain-controls.spec.ts); Reiter: app-area-tabs
-  .domain-sticky { padding: var(--space-2); border: var(--border-width) solid transparent; }
+  // 10 px wie Haushalt und Organisation (household.scss, organization.scss): Titel und Reiter stehen in allen Bereichen
+  // an derselben Stelle (mobile-domain-controls.spec.ts); --space-2 (8 px) verschob sie um 2 px.
+  .domain-sticky { padding: 10px; border: var(--border-width) solid transparent; }
   .domain-heading {
     min-height: 44px;
   }

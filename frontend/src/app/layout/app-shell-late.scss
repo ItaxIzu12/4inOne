@@ -384,7 +384,7 @@ app-global-search + .dashboard-date {
   .profile-button {
     gap: var(--space-1);
     min-height: 44px;
-    padding: var(--space-1); /* genau: 36-px-Avatar + 2 × 3 + 2 × 1 px Rand = 44 px Klickfläche */
+    padding: 3px; /* genau: 36-px-Avatar + 2 × 3 + 2 × 1 px Rand = 44 px Klickfläche (nicht --space-1: das gäbe 46) */
     border-radius: var(--radius-pill);
   }
   .profile-text,

@@ -49,7 +49,8 @@ export interface SegmentOption<T extends string = string> {
     }
     /* Optisch 38 px in der 44-px-Spur, Klickfläche über den Innenabstand auf 44 px (O16, 18.12.2026) */
     .seg__option::before { content: ''; position: absolute; inset: -3px 0; }
-    @media (max-width: 480px) { .seg__option { padding: 0 var(--space-2); } }
+    /* 10 px statt --space-2: so bleibt auch „Alle“ mindestens 44 px breit (Touch-Ziel, reisen-a11y.spec.ts) */
+    @media (max-width: 480px) { .seg__option { padding: 0 10px; } }
     .seg__option:hover { color: var(--text-primary); }
     .seg__option[aria-checked='true'] {
       background: var(--state-selected-bg, var(--surface-card)); color: var(--text-primary); font-weight: var(--fw-semibold);
