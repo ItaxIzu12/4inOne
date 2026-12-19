@@ -1,7 +1,8 @@
 // O4 – Globale Suche: Feld wie die frühere Kopfzeilen-Suche (weiß, Rand, Radius 12), Trefferliste als schwebende
 // Karte darunter; je Treffer Bereichssymbol in der Bereichsfarbe, Titel und Kontext.
-// Seit 19.12.2026: zu nur eine Lupe neben der Glocke (gleiche 44-px-Kreisform); offen legt sich das Feld an derselben
-// Stelle nach links über die Kopfzeile, am Handy über die ganze Kopfzeile.
+// Seit 19.12.2026: zu nur eine Lupe links neben dem Datum (gleiche 44-px-Kreisform wie die Glocke). Offen steht das
+// Feld an ihrer Stelle und wächst in den freien Platz nach links – nichts wird verdeckt. Am Handy eigene Zeile unter
+// Logo, Glocke und Profil.
 :host {
   display: block;
   position: relative;
@@ -28,12 +29,8 @@
   height: 20px;
 }
 .gs {
-  position: absolute;
-  z-index: 61;
-  top: 50%;
-  right: 0;
-  width: min(480px, calc(100vw - 420px));
-  transform: translateY(-50%);
+  position: relative;
+  width: min(420px, 40vw);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -208,19 +205,13 @@
     font-size: 16px;
   }
 }
-// Handy: offenes Feld über der ganzen ersten Zeile der Kopfzeile, Trefferliste darunter
+// Handy: offen eine eigene Zeile unter Logo, Glocke und Profil (die Kopfzeile bricht um), Trefferliste darunter
 @media (max-width: 760px) {
-  .gs {
-    position: fixed;
-    top: calc(env(safe-area-inset-top, 0px) + 14px);
-    right: 16px;
-    left: 16px;
-    width: auto;
-    transform: none;
-    // deckt die Kopfzeile ringsum ab, damit Glocke und Profil nicht hervorschauen
-    box-shadow: 0 0 0 16px var(--surface-card), 0 16px 0 16px var(--surface-card);
+  :host(.is-open) {
+    order: 3;
+    flex: 1 1 100%;
   }
-  .gs:focus-within {
-    box-shadow: 0 0 0 3px rgb(16 24 32 / 0.1), 0 0 0 16px var(--surface-card), 0 16px 0 16px var(--surface-card);
+  .gs {
+    width: 100%;
   }
 }

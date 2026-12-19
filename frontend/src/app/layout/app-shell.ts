@@ -163,7 +163,7 @@ export class AppShell {
     };
     const travelBase = byIcon.get('travel') ?? '';
     const travelActive = travelSectionFor(url);
-    return {
+    const menus: Record<string, SubpageLink[]> = {
       finance: tabs('finance', FINANCE_SUBPAGES),
       household: tabs('household', HOUSEHOLD_SUBPAGES),
       calendar: tabs('calendar', ORGANIZATION_SUBPAGES),
@@ -175,6 +175,11 @@ export class AppShell {
         active: p.path === travelActive,
       })),
     };
+    // Kein Untermenü für den Bereich, in dem man gerade ist (19.12.2026): dort stehen dieselben Unterseiten schon als
+    // Reiter auf der Seite (Reisen bei breiter Leiste eingerückt darunter) – doppelt wäre nur Rauschen.
+    const current = travelActive !== null ? 'travel' : [...byIcon].find(([, base]) => base && path === base)?.[0];
+    if (current) delete menus[current];
+    return menus;
   });
   /** Untermenü unter dem Bereich in die Höhe des Bereichs legen (die Leiste scrollt selbst, daher fest positioniert). */
   placeFlyout(event: Event) {

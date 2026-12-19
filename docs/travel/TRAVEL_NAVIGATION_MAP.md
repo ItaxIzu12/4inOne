@@ -30,7 +30,8 @@ Die Liste steht genau einmal im Code: `TRAVEL_SUBPAGES` in `features/travel/shar
 Reihenfolge (`travel-subnav.spec.ts`).
 Seit 18.12.2026 erscheint die Liste in der schmalen Seitenleiste (Laptop, bis 1599 px) als Untermenü beim Darüberfahren,
 dazu steht die Reiterleiste unter dem Titel wie am Tablet; eingerückt unter „Reisen“ steht sie nur bei breiter Leiste
-(dann ohne Reiterleiste). In einer Reise gibt es keine Reiterleiste, der Pfad zeigt „Reisen › Meine Reisen“.
+(dann ohne Reiterleiste). In einer Reise gibt es keine Reiterleiste, der Pfad zeigt „Reisen › Meine Reisen“. Ist man in Reisen, hat das Symbol
+kein Untermenü (19.12.2026) – die Unterseiten stehen auf der Seite.
 
 **Nicht global:** Unterkünfte, Aktivitäten, Transport, Notizen und Reisebudget gehören zu einer einzelnen Reise und
 stehen dort als Reiter bzw. Abschnitt (Notizen: Übersicht der Reise). Es gibt keine Menüpunkte und keine Adressen wie

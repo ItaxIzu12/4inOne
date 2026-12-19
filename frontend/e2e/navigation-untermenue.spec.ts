@@ -26,23 +26,19 @@ test.describe('Laptop 1280 px', () => {
     // nach dem Klick bleibt das Untermenü zu, auch wenn die Maus noch auf der Leiste steht
     await expect(menu).toBeHidden();
 
-    // innerhalb von Finanzen: anderer Reiter über das Untermenü, Zurück-Taste führt zurück
+    // in Finanzen selbst kein Untermenü bei Finanzen – die Reiter stehen auf der Seite (19.12.2026)
     await page.mouse.move(700, 700);
-    await finance.locator(':scope > a').hover();
-    await menu.getByRole('link', { name: 'Sparziele' }).click();
+    await expect(finance.locator('.flyout')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Sparziele' }).click();
     await expect(page.getByRole('tab', { name: 'Sparziele', selected: true })).toBeVisible();
-    await page.goBack();
-    await expect(page.getByRole('tab', { name: 'Budgets', selected: true })).toBeVisible();
 
-    // Klick auf das Bereichssymbol: das Untermenü bleibt zu, solange die Maus darauf steht; danach öffnet es wieder
+    // Klick auf das Bereichssymbol: dort dann kein Untermenü, bei Finanzen wieder eins
     const household = page.locator('.nav-item').filter({ has: page.locator('a[data-domain="household"]') });
     await household.locator(':scope > a').click();
     await expect(page).toHaveURL(/\/demo\/haushalt$/);
-    await expect(household.locator('.flyout')).toBeHidden();
+    await expect(household.locator('.flyout')).toHaveCount(0);
     await finance.locator(':scope > a').hover();
-    await expect(menu).toBeVisible();
-    await household.locator(':scope > a').hover();
-    await expect(household.locator('.flyout')).toBeVisible();
+    await expect(finance.locator('.flyout')).toBeVisible();
   });
 
   test('keyboard: focus opens the sub-menu, Tab walks into it, Escape closes it and returns to the area', async ({ page }) => {
@@ -58,12 +54,12 @@ test.describe('Laptop 1280 px', () => {
     await expect(menu).toBeHidden();
     await expect(page.locator(':focus')).toHaveAttribute('data-domain', 'finance');
 
-    // Organisation: Reiterwechsel über das Untermenü, während die Seite offen ist
-    const org = page.getByRole('group', { name: 'Organisation: Unterseiten' });
-    await page.locator('.sidebar a[data-domain="calendar"]').hover();
-    await org.getByRole('link', { name: 'Notizen' }).click();
-    await expect(page).toHaveURL(/tab=notes/);
-    await expect(page.getByRole('tab', { name: 'Notizen', selected: true })).toBeVisible();
+    // Aus Organisation direkt zu Haushalt › Vorräte; Organisation selbst hat hier kein Untermenü
+    await expect(page.getByRole('group', { name: 'Organisation: Unterseiten' })).toHaveCount(0);
+    await page.locator('.sidebar a[data-domain="household"]').hover();
+    await page.getByRole('group', { name: 'Haushalt: Unterseiten' }).getByRole('link', { name: 'Vorräte' }).click();
+    await expect(page).toHaveURL(/\/demo\/haushalt\?tab=vorraete$/);
+    await expect(page.getByRole('tab', { name: 'Vorräte', selected: true })).toBeVisible();
   });
 
   test('the sidebar can be widened and the choice is remembered', async ({ page }) => {

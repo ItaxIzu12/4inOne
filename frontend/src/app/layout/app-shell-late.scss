@@ -178,6 +178,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   white-space: nowrap;
 }
 // Datum: Kalender-Kachel, Wochentag klein, Datum kräftig
+// Die Suche (Lupe/Feld) schiebt Datum, Glocke und Profil nach rechts; ohne Suche tut es das Datum selbst
+.topbar app-global-search {
+  margin-left: auto;
+}
 .dashboard-date {
   display: flex;
   align-items: center;
@@ -221,7 +225,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   padding-left: 14px;
   border-left: 1px solid var(--border-default);
 }
-.topbar:not(:has(.dashboard-date)) .profile {
+app-global-search + .dashboard-date {
+  margin-left: 0;
+}
+.topbar:not(:has(.dashboard-date, app-global-search)) .profile {
   margin-left: auto;
 }
 .icon-button {
@@ -312,7 +319,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--text-primary); 
   .profile-text {
     display: none;
   }
-  .profile {
+  .topbar:not(:has(app-global-search)) .profile {
     margin-left: auto;
   }
   .profile-button {

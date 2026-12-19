@@ -71,8 +71,7 @@ test('Reise per Deep Link: Meine Reisen aktiv, Pfad, Titel, Neuladen und Zurück
   await go(page, '/demo/reisen');
   await go(page, '/demo/reisen?trip=1&tab=budget');
   const title = (await page.locator('main h1').textContent())!.trim();
-  // In einer Reise gibt es keine Reiterleiste (wie am Tablet); die schmale Seitenleiste markiert „Meine Reisen“ im Untermenü
-  await expect(page.locator('.flyout[data-domain="travel"] [aria-current="page"]')).toHaveText('Meine Reisen');
+  // In einer Reise gibt es keine Reiterleiste (wie am Tablet); der Pfad „Reisen › Meine Reisen“ zeigt den Ort
   const crumbs = page.getByRole('navigation', { name: 'Pfad' });
   await expect(crumbs.getByRole('link')).toHaveText(['Reisen', 'Meine Reisen']);
   await expect(crumbs.locator('[aria-current="page"]')).toHaveText(title);

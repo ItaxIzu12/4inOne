@@ -253,11 +253,14 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 ### Referenz und Migrationsstand
 
 - **Suche als Lupe (19.12.2026, `shared/features/global-search`):** Das breite Suchfeld in der Kopfzeile ist zu einer
-  Lupe neben der Glocke geworden (44-px-Kreis wie Glocke, `--surface-card`, Rand `--border-default`). Klick oder ⌘K
-  öffnet das Feld an derselben Stelle: am Rechner rechtsbündig nach links über die Kopfzeile (bis 480 px), am Handy
-  fest über die ganze Kopfzeile (Fläche ringsum per `box-shadow` in `--surface-card` abgedeckt). Ein „Suche
-  schließen“-× statt des eingebauten Leeren-Knopfs; Esc schließt erst die Liste, dann das Feld. Am Handy spart das
-  die eigene Suchzeile unter dem Logo. Keine neuen Token.
+  Lupe links neben dem Datum geworden (44-px-Kreis wie die Glocke, `--surface-card`, Rand `--border-default`). Klick
+  oder ⌘K öffnet das Feld an ihrer Stelle; es wächst in den freien Platz nach links (bis 420 px / 40vw), Datum,
+  Glocke und Profil bleiben stehen. Am Handy steht das offene Feld als eigene Zeile unter Logo, Glocke und Profil
+  (`:host(.is-open)` bricht die Kopfzeile um); geschlossen entfällt diese Zeile. Ein „Suche schließen“-× statt des
+  eingebauten Leeren-Knopfs; Esc schließt erst die Liste, dann das Feld. Keine neuen Token.
+- **Kein Untermenü beim aktuellen Bereich (19.12.2026):** Das Untermenü der Seitenleiste erscheint nur bei den
+  anderen Bereichen; im aktuellen stehen dieselben Unterseiten als Reiter auf der Seite (Reisen bei breiter Leiste
+  eingerückt darunter). Das Symbol des aktuellen Bereichs hat dann einen normalen Tooltip.
 - **Seitenleiste schmal am Laptop, Untermenü je Bereich (18.12.2026, `layout/app-shell-nav.scss`):** Bis 1599 px ist
   die Leiste schmal (80 px, nur Symbole, Namen für Screenreader) – am Laptop rund 200 px mehr Inhalt; ab 1600 px breit.
   Knopf unten in der Leiste „Seitenleiste ausklappen/einklappen“, Wahl je Gerät (`localStorage` `4io-seitenleiste`);

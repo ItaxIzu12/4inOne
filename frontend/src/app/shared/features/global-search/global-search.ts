@@ -12,7 +12,7 @@ const DOMAIN_ICON: Record<string, IconName> = { finanzen: 'finance', haushalt: '
  * symbol, Titel und kurzem Kontext. Tastatur: ↑/↓ wählen, Enter öffnet, Esc schließt (Combobox-Muster, WCAG).
  * Ein Treffer führt über seinen Link direkt zum Eintrag (Deep-Link der Bereichsseite).
  *
- * Seit 19.12.2026 zu: nur eine Lupe neben der Glocke. Klick oder ⌘K/Strg+K öffnet das Feld an derselben Stelle;
+ * Seit 19.12.2026 zu: nur eine Lupe links neben dem Datum. Klick oder ⌘K/Strg+K öffnet das Feld an ihrer Stelle;
  * Esc (bei geschlossener Trefferliste), „Suche schließen“ oder ein Klick daneben macht es wieder zu.
  */
 @Component({
@@ -21,6 +21,7 @@ const DOMAIN_ICON: Record<string, IconName> = { finanzen: 'finance', haushalt: '
   providers: [GlobalSearchService],
   templateUrl: './global-search.html',
   styleUrl: './global-search.scss',
+  host: { '[class.is-open]': 'expanded()' },
 })
 export class GlobalSearch {
   readonly demo = input(false);

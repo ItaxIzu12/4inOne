@@ -122,26 +122,29 @@ describe('AppShell', () => {
   describe('Untermenü und schmale Seitenleiste (18.12.2026)', () => {
     afterEach(() => localStorage.removeItem('4io-seitenleiste'));
 
-    it('lists the sub-pages of each area next to it, as real links to the matching tab', async () => {
+    it('lists the sub-pages of the other areas next to them, as real links to the matching tab', async () => {
       const fixture = await renderAt('/demo/haushalt?tab=vorraete', new FakeAuthService());
       const el = fixture.nativeElement as HTMLElement;
-      const menu = (domain: string) => el.querySelector(`.flyout[data-domain="${domain}"]`)!;
-      const links = (domain: string) => Array.from(menu(domain).querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
+      const menu = (domain: string) => el.querySelector(`.flyout[data-domain="${domain}"]`);
+      const links = (domain: string) => Array.from(menu(domain)!.querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
 
       expect(links('finance')).toContainEqual(['Budgets', '/demo/finanzen?tab=budgets']);
-      expect(links('household')).toContainEqual(['Vorräte', '/demo/haushalt?tab=vorraete']);
       expect(links('calendar')).toContainEqual(['Kalender', '/demo/organisation?tab=calendar']);
       expect(links('travel')).toContainEqual(['Flüge & Bordkarten', '/demo/reisen/fluege']);
-      // die geöffnete Unterseite ist markiert, sonst keine
-      expect(menu('household').querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Vorräte');
-      expect(menu('finance').querySelector('[aria-current="page"]')).toBeNull();
-      expect(menu('household').getAttribute('aria-label')).toBe('Haushalt: Unterseiten');
+      expect(menu('finance')!.getAttribute('aria-label')).toBe('Finanzen: Unterseiten');
+      expect(el.querySelector('.flyout [aria-current="page"]')).toBeNull();
     });
 
-    it('marks the first sub-page as current when the area is open without ?tab', async () => {
-      const fixture = await renderAt('/finanzen', new FakeAuthService());
-      const current = (fixture.nativeElement as HTMLElement).querySelector('.flyout[data-domain="finance"] [aria-current="page"]');
-      expect(current?.textContent?.trim()).toBe('Übersicht');
+    it('shows no sub-menu for the area you are in – its tabs are on the page (19.12.2026)', async () => {
+      const household = await renderAt('/demo/haushalt?tab=vorraete', new FakeAuthService());
+      const hEl = household.nativeElement as HTMLElement;
+      expect(hEl.querySelector('.flyout[data-domain="household"]')).toBeNull();
+      expect(hEl.querySelector('.sidebar a[data-domain="household"]')?.getAttribute('title')).toBe('Haushalt');
+
+      const trip = await renderAt('/demo/reisen?trip=1', new FakeAuthService());
+      const tEl = trip.nativeElement as HTMLElement;
+      expect(tEl.querySelector('.flyout[data-domain="travel"]')).toBeNull();
+      expect(tEl.querySelector('.flyout[data-domain="finance"]')).toBeTruthy();
     });
 
     it('remembers the chosen sidebar width on this device', async () => {
