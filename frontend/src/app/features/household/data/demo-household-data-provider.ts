@@ -57,6 +57,12 @@ const MAX: MemberLoadDto = { user_id: 'demo-member-max', name: 'Max', points: 0,
 const MEMBERS = [SOPHIE, MAX];
 const memberName = (id: Id | null) => MEMBERS.find((m) => m.user_id === id)?.name ?? null;
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+/** „Heute vor ein paar Stunden“ – höchstens bis Mitternacht zurück, damit heute Erledigtes auch kurz nach Mitternacht
+ * auf heute fällt (sonst zeigte die Übersicht zwischen 0 und 3 Uhr „0 von 3 erledigt“ statt „2 von 5“). */
+export const earlierToday = (hours: number, now = new Date()) => {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return new Date(Math.max(midnight, now.getTime() - hours * 3_600_000)).toISOString();
+};
 const DEMO_DEFAULT_PRICE = 3.5;
 // „Lebensmittel“ in demo-private-finance-api.ts CATEGORIES.
 const DEMO_GROCERIES_CATEGORY = 2;
@@ -296,8 +302,8 @@ export class DemoHaushaltDataProvider implements HaushaltDataProvider {
     task({ id: 'demo-task-5', title: 'Kühlschrank reinigen', effort: 2, due_date: addDaysIso(3), room: 'kueche', duration_minutes: 20, priority: 'niedrig' }),
     task({ id: 'demo-task-6', title: 'Bettwäsche wechseln', description: 'Alle Betten', recurrence: 'weekly', recurrence_days: 7, due_date: addDaysIso(4), room: 'schlafzimmer', duration_minutes: 15, assigned_to: null, assigned_to_name: null, streak: 3 }),
     // Weitere Routinen — erst ab morgen fällig, damit „Heute“ ruhig bleibt.
-    task({ id: 'demo-task-7', title: 'Küche sauber halten', description: 'Arbeitsflächen, Spüle, Herd', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(1), due_time: '20:00:00', room: 'kueche', duration_minutes: 15, streak: 12, last_done_at: hoursAgo(3), last_done_by_name: 'Sophie' }),
-    task({ id: 'demo-task-8', title: 'Wäsche waschen', description: 'Bei Bedarf, mind. 1× täglich', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(1), due_time: '22:00:00', room: 'waschkueche', duration_minutes: 10, category_id: 'demo-cat-waesche', assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 5, last_done_at: hoursAgo(2), last_done_by_name: 'Max' }),
+    task({ id: 'demo-task-7', title: 'Küche sauber halten', description: 'Arbeitsflächen, Spüle, Herd', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(1), due_time: '20:00:00', room: 'kueche', duration_minutes: 15, streak: 12, last_done_at: earlierToday(3), last_done_by_name: 'Sophie' }),
+    task({ id: 'demo-task-8', title: 'Wäsche waschen', description: 'Bei Bedarf, mind. 1× täglich', recurrence: 'daily', recurrence_days: 1, due_date: addDaysIso(1), due_time: '22:00:00', room: 'waschkueche', duration_minutes: 10, category_id: 'demo-cat-waesche', assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 5, last_done_at: earlierToday(2), last_done_by_name: 'Max' }),
     task({ id: 'demo-task-9', title: 'Staubsaugen', description: 'Alle Wohnräume', recurrence: 'weekly', recurrence_days: 7, effort: 2, due_date: addDaysIso(2), room: 'alle', duration_minutes: 30, category_id: 'demo-cat-reinigung', assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 6 }),
     task({ id: 'demo-task-10', title: 'Rauchmelder prüfen', description: 'Testknopf drücken', recurrence: 'monthly', recurrence_months: 1, due_date: addDaysIso(25), room: 'flur', duration_minutes: 5, assigned_to: MAX.user_id, assigned_to_name: MAX.name, streak: 3 }),
     // Home Phase 04: Beispiel „Nach Erledigung“ – zwei Monate nach dem letzten Putzen wieder dran
