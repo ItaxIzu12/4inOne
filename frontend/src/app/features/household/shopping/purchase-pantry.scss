@@ -2,7 +2,7 @@
 .pp__taken,
 .pp__lines {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -10,7 +10,7 @@
 .pp__taken li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .pp__taken li > span {
   display: grid;
@@ -34,25 +34,25 @@
 }
 .pp__form {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .pp__line {
   display: grid;
-  gap: 8px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: var(--border-width) solid var(--line);
 }
 .pp__line:first-child {
   border-top: 0;
 }
 .pp__line.is-failed {
-  padding-left: 10px;
+  padding-left: var(--space-2);
   border-left: 3px solid var(--danger);
 }
 .pp__check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 44px;
   cursor: pointer;
 }
@@ -67,7 +67,7 @@
 .pp__grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--space-2);
 }
 .pp__product,
 .pp__location,
@@ -84,7 +84,7 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-inputs, var(--radius-md));
   background: var(--surface);
@@ -94,13 +94,13 @@
 }
 .pp__input:focus-visible {
   border-color: var(--text-link);
-  outline: 2px solid var(--accent);
+  outline: var(--border-width-strong) solid var(--accent);
   outline-offset: -1.5px;
 }
 .pp__result {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--fs-meta);
   font-weight: var(--fw-semibold);

@@ -5,17 +5,17 @@
 }
 .hl {
   display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
 }
 .hl__title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--fs-secondary);
   font-weight: var(--fw-semibold);
@@ -28,7 +28,7 @@
 .hl__status {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
 }
 .hl__status > span {
@@ -58,24 +58,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .hl__form {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .hl__field {
   display: grid;
   align-content: start; // Zeilen nicht strecken, wenn ein Nachbarfeld höher ist
-  gap: 6px;
+  gap: var(--space-2);
 }
 .hl__label {
   font-size: var(--fs-meta);
   font-weight: var(--fw-semibold);
 }
 .hl__match {
-  padding: 12px 14px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--canvas);
 }
@@ -83,12 +83,12 @@
   border-color: var(--warning);
 }
 .hl__match-title {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-weight: var(--fw-semibold);
 }
 .hl__suggestions {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -97,7 +97,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .hl__suggestions span {
   display: grid;
@@ -118,7 +118,7 @@
 }
 .hl__history {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--space-4);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
@@ -130,14 +130,14 @@
 }
 .mp__row {
   display: grid;
-  gap: 6px;
-  padding: 8px 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
 }
 .mp__row + .mp__row {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .mp__confirm {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
 }

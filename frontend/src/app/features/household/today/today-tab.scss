@@ -9,10 +9,10 @@
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 56px;
-  padding: 6px 0;
-  border-top: 1px solid var(--surface-sunken);
+  padding: var(--space-2) 0;
+  border-top: var(--border-width) solid var(--surface-sunken);
 }
 .soon-list li.away:first-child {
   border-top: 0;
@@ -26,8 +26,8 @@
 }
 .card {
   min-width: 0;
-  padding: 20px 22px;
-  border: 1px solid var(--border);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
@@ -36,14 +36,14 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap; // 320 px: der Link rutscht unter die Überschrift statt aus der Karte (Home Phase 10)
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   min-height: 44px;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-2);
 }
 .card-head h2 {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
   font-size: var(--fs-subsection);
   line-height: 1.3;
@@ -55,8 +55,8 @@
 }
 .count {
   min-width: 24px;
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--text-link-hover);
   font-size: var(--fs-meta);
@@ -65,9 +65,9 @@
 .head-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: var(--text-muted);
@@ -99,15 +99,15 @@ ul {
 .empty {
   display: grid;
   justify-items: center;
-  gap: 8px;
-  padding: 18px 0 6px;
+  gap: var(--space-2);
+  padding: var(--space-4) 0 var(--space-2);
   text-align: center;
 }
 .field-error {
-  margin: 0 0 14px;
+  margin: 0 0 var(--space-3);
 }
 .hint {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: var(--fs-secondary);
 }
 .hint--warn {
@@ -119,9 +119,9 @@ ul {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto auto;
   align-items: center;
-  column-gap: 14px;
+  column-gap: var(--space-3);
   min-height: 56px;
-  border-top: 1px solid var(--surface-sunken);
+  border-top: var(--border-width) solid var(--surface-sunken);
 }
 .task:first-child {
   border-top: 0;
@@ -135,7 +135,7 @@ ul {
 .task__title small {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--text-muted);
   font-size: var(--fs-caption);
 }
@@ -144,7 +144,7 @@ ul {
   height: 13px;
 }
 .tag {
-  padding: 3px 10px;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--text-link-hover);
@@ -163,7 +163,7 @@ ul {
 .add {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -184,12 +184,12 @@ ul {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 56px;
-  padding: 6px 0;
+  padding: var(--space-2) 0;
   border: 0;
-  border-top: 1px solid var(--surface-sunken);
+  border-top: var(--border-width) solid var(--surface-sunken);
   background: none;
   color: inherit;
   font: inherit;
@@ -240,7 +240,7 @@ ul {
 
 // ---------- Einkauf ----------
 .shop__count {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   font-size: var(--fs-body);
 }
 .shop__count b {
@@ -249,12 +249,12 @@ ul {
 .shop__preview {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .shop__preview li {
-  padding: 4px 10px;
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--surface-sunken);
   font-size: var(--fs-meta);
 }
@@ -265,8 +265,8 @@ ul {
 .shop__open {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 .shop__open app-icon {
   width: 16px;
@@ -277,8 +277,8 @@ ul {
 .welcome {
   display: grid;
   justify-items: center;
-  gap: 10px;
-  padding: 40px 24px;
+  gap: var(--space-2);
+  padding: var(--space-7) var(--space-5);
   text-align: center;
 }
 .welcome h2 {
@@ -305,13 +305,13 @@ ul {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 .welcome__actions button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .welcome__actions app-icon {
   width: 18px;
@@ -350,14 +350,14 @@ ul {
 // ---------- Responsiv ----------
 @media (max-width: 560px) {
   .card {
-    padding: 16px;
+    padding: var(--space-4);
   }
   // Fälligkeit und Priorität unter den Titel: daneben blieb bei 320 px kaum Platz, „Pflanzen gießen“ brach
   // Buchstabe für Buchstabe um (Home Phase 10). Die Fälligkeit steht weiter in Worten, nicht nur als Farbe.
   .task {
     grid-template-columns: 22px minmax(0, 1fr);
-    row-gap: 4px;
-    padding: 8px 0;
+    row-gap: var(--space-1);
+    padding: var(--space-2) 0;
   }
   .task .tag,
   .task .tag--prio {

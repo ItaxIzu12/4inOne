@@ -12,19 +12,19 @@
   padding: 0;
   overflow-y: auto;
   list-style: none;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
 }
 .line {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 96px;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 52px;
-  padding: 4px 10px 4px 4px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
 }
 .line + .line {
-  border-top: 1px solid var(--border-subtle);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .line__name {
   display: flex;
@@ -42,7 +42,7 @@
 .line__qty {
   width: 100%;
   min-height: 40px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -74,16 +74,16 @@
 .store-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   margin: -8px 0 0;
   padding: 0;
   list-style: none;
 }
 .store-chip {
   min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -91,7 +91,7 @@
   cursor: pointer;
 }
 .amount-box {
-  padding: 20px;
+  padding: var(--space-5);
   border-radius: var(--radius-lg);
   background: var(--lavender);
   text-align: center;
@@ -102,7 +102,7 @@
   font-size: var(--fs-body);
 }
 .amount-value {
-  margin: 4px 0 12px;
+  margin: var(--space-1) 0 var(--space-3);
   font-size: 38px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -111,7 +111,7 @@
 .amount-slider {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .amount-slider input {
   flex: 1;
@@ -126,7 +126,7 @@
   font-weight: 700;
 }
 .exact-field {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   text-align: left;
 }
 .book-btn {
@@ -136,7 +136,7 @@
 .centered {
   display: flex;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   text-align: center;
 }

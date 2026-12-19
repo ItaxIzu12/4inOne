@@ -23,12 +23,12 @@
   --text-muted: var(--text-secondary);
   max-width: var(--content-max-width);
   margin: 0 auto;
-  padding: 34px var(--content-padding-x) var(--space-8);
+  padding: var(--space-6) var(--content-padding-x) var(--space-8);
 }
 .page-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
 }
 .page-head__icon {
   display: grid;
@@ -53,8 +53,8 @@
 .page-head__action {
   // Wie der Hauptknopf in Finanzen und Organisation.
   min-height: var(--control-height);
-  padding: 0 16px;
-  border: 1px solid var(--accent);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--accent);
   border-radius: var(--radius-md);
   background: var(--accent);
   color: var(--accent-ink);
@@ -66,7 +66,7 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -91,7 +91,7 @@
   width: var(--control-height);
   height: var(--control-height);
   flex-shrink: 0;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text-secondary);
@@ -136,7 +136,7 @@
 
 @media (max-width: 959px) {
   .hh-main {
-    padding: 16px 24px 190px;
+    padding: var(--space-4) var(--space-5) 190px;
   }
   .page-head h1 {
     font-size: var(--fs-metric);
@@ -152,7 +152,7 @@
 @media (max-width: 560px) {
   .page-head {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--space-2);
   }
   .page-head__text {
     flex: 1 0 auto;
@@ -165,7 +165,7 @@
 }
 @media (max-width: 380px) {
   .hh-main {
-    padding-inline: 16px;
+    padding-inline: var(--space-4);
   }
 }
 /* Sehr schmal (320 px): die Mitglieder-Kreise weichen dem Titel – der Kopf bleibt so hoch wie in den anderen Bereichen,
@@ -180,7 +180,7 @@
    der Bereiche nichts springt (Titel und Button stehen auf derselben Höhe). */
 @media (min-width: 761px) {
   .page-head {
-    gap: 16px;
+    gap: var(--space-4);
   }
   .page-head__icon {
     width: 60px;
@@ -198,7 +198,7 @@
 // Kopf in allen Bereichen gleich hoch bleibt (nichts springt beim Wechseln).
 @media (max-width: 760px) {
   .hh-main {
-    padding: 14px 18px 26px;
+    padding: var(--space-3) var(--space-4) var(--space-5);
   }
   .page-subtitle {
     display: none;
@@ -215,11 +215,11 @@
   border-color: transparent;
   background: transparent;
   padding: 0;
-  margin-bottom: 16px; // wie Finanzen, Organisation und Reisen
+  margin-bottom: var(--space-4); // wie Finanzen, Organisation und Reisen
 }
 @media (max-width: 760px) {
   .domain-sticky {
-    padding: 10px 10px 0;
-    margin-bottom: 12px;
+    padding: 10px 10px 0; // genau 10 px wie Finanzen und Organisation (Titel und Reiter an derselben Stelle)
+    margin-bottom: var(--space-3);
   }
 }

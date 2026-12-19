@@ -37,7 +37,7 @@
   gap: var(--space-3);
   min-height: 52px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   cursor: pointer;
@@ -110,7 +110,7 @@
 .expiry-kind {
   min-height: var(--control-height);
   padding: 0 var(--space-4);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-primary);

@@ -6,17 +6,17 @@
   z-index: 6;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin-top: 16px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 .mode-undo {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 48px;
-  padding: 0 6px 0 16px;
-  border: 1px solid var(--border-subtle);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-elevated, var(--surface-card));
   box-shadow: var(--shadow-overlay);
@@ -35,9 +35,9 @@
 .mode-add {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 52px;
-  gap: 8px;
-  padding: 6px;
-  border: 1px solid var(--border);
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   box-shadow: var(--shadow-overlay);
@@ -45,7 +45,7 @@
 .mode-add input {
   min-width: 0;
   min-height: 48px;
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--surface);

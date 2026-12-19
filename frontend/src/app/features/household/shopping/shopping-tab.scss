@@ -3,11 +3,11 @@
 .shop {
   display: grid;
   grid-template-columns: minmax(220px, 0.78fr) minmax(0, 1.45fr) minmax(250px, 0.9fr);
-  gap: 20px;
+  gap: var(--space-5);
   align-items: start;
 }
 .card {
-  padding: 20px 22px;
+  padding: var(--space-5);
   border-radius: var(--radius-lg);
 }
 .card + .card {
@@ -23,9 +23,9 @@ small {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .lists__head h2 {
   font-size: var(--fs-subsection);
@@ -35,7 +35,7 @@ small {
 }
 .list-cards {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -43,9 +43,9 @@ small {
 .archive-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  margin-top: 6px;
+  margin-top: var(--space-2);
 }
 .archive-toggle app-icon {
   width: 16px;
@@ -60,9 +60,9 @@ small {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 48px;
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
 }
 .archived span {
   display: grid;
@@ -74,7 +74,7 @@ small {
 }
 .list-card {
   position: relative;
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
@@ -85,9 +85,9 @@ small {
 .list-card__main {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
-  gap: 4px 14px;
+  gap: var(--space-1) var(--space-3);
   width: 100%;
-  padding: 16px 48px 16px 16px;
+  padding: var(--space-4) var(--space-8) var(--space-4) var(--space-4);
   border: 0;
   background: none;
   color: var(--text);
@@ -122,7 +122,7 @@ small {
 }
 .list-card .bar {
   grid-column: 2;
-  margin-top: 6px;
+  margin-top: var(--space-2);
 }
 .list-card__menu {
   position: absolute;
@@ -132,7 +132,7 @@ small {
 .bar {
   display: block;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: light-dark(#f1e4ea, #33242b);
   overflow: hidden;
 }
@@ -147,7 +147,7 @@ small {
 .current__head {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 14px;
+  gap: var(--space-3);
   align-items: start;
 }
 .current__icon app-icon {
@@ -156,13 +156,13 @@ small {
 }
 .current__title {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 .current__name {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .current__name h2 {
   font-size: var(--fs-subsection);
@@ -210,12 +210,12 @@ small {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin: 14px 0 16px;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-4);
 }
 .avatars {
   display: flex;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -239,7 +239,7 @@ small {
   color: var(--household-accent);
 }
 .avatar--add {
-  border: 1px dashed var(--border-strong, #c9ced8);
+  border: var(--border-width) dashed var(--border-strong, #c9ced8);
   background: var(--surface);
   color: var(--text-muted);
   cursor: pointer;
@@ -257,8 +257,8 @@ small {
   grid-template-columns: minmax(0, 1fr) minmax(150px, auto) auto;
   align-items: center;
   gap: 0;
-  padding: 4px;
-  border: 1px solid var(--border);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
@@ -271,9 +271,9 @@ small {
 .add__field {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
-  padding: 0 12px 0 14px;
+  padding: 0 var(--space-3) 0 var(--space-3);
 }
 .add__field input {
   flex: 1;
@@ -289,7 +289,7 @@ small {
 // Bereich im Laden: optional und leise — ohne eigenen Rahmen, nur durch einen Strich getrennt.
 .add__section {
   min-width: 0;
-  border-left: 1px solid var(--border);
+  border-left: var(--border-width) solid var(--border);
 }
 .add__section ::ng-deep .select__trigger {
   min-height: 44px;
@@ -309,8 +309,8 @@ small {
 .add__submit {
   position: relative;
   min-height: 40px;
-  margin-left: 4px;
-  padding: 0 16px;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--accent);
@@ -341,7 +341,7 @@ small {
   }
   .add__field {
     grid-column: 1 / -1;
-    border-bottom: 1px solid var(--border);
+    border-bottom: var(--border-width) solid var(--border);
   }
   .add__section {
     border-left: 0;
@@ -358,13 +358,13 @@ small {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -372,11 +372,11 @@ small {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -391,8 +391,8 @@ small {
 .mode-hint {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--lavender);
 }
@@ -404,7 +404,7 @@ small {
 .mode-hint__text {
   display: grid;
   flex: 1;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 .mode-hint__count {
@@ -429,13 +429,13 @@ small {
 .side-card__links {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 10px;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-2);
 }
 .side-card__links .btn-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
 }
 .side-card__links app-icon {
@@ -443,22 +443,22 @@ small {
   height: 16px;
 }
 .action-error {
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
 }
 
 // Ladenbereiche
 .group {
-  margin-top: 16px;
-  border: 1px solid var(--border);
+  margin-top: var(--space-4);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
 }
 .group__head {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) auto 44px 44px; // Zuklappen und Menü je 44 px, ohne Überlappung (WCAG 2.5.8)
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 48px;
-  padding: 0 4px 0 12px;
+  padding: 0 var(--space-1) 0 var(--space-3);
 }
 .group__head h3 {
   font-size: var(--fs-body);
@@ -472,7 +472,7 @@ small {
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
 }
 .group__icon app-icon {
   width: 19px;
@@ -532,16 +532,16 @@ small {
 }
 .items {
   margin: 0;
-  padding: 0 4px 6px 4px;
+  padding: 0 var(--space-1) var(--space-2) var(--space-1);
   list-style: none;
 }
 .item {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) 56px 64px 44px;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  border-top: 1px solid var(--surface-sunken);
+  border-top: var(--border-width) solid var(--surface-sunken);
   font-size: var(--fs-secondary);
 }
 .item__name {
@@ -572,29 +572,29 @@ small {
   grid-template-columns: 44px minmax(0, 1fr) auto;
 }
 .cart {
-  margin-top: 16px;
-  padding: 0 4px;
-  border-top: 1px solid var(--border);
+  margin-top: var(--space-4);
+  padding: 0 var(--space-1);
+  border-top: var(--border-width) solid var(--border);
 }
 .cart summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 48px;
   font-size: var(--fs-secondary);
   font-weight: 700;
   cursor: pointer;
 }
 .pill {
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--text-link-hover);
   font-size: var(--fs-caption);
 }
 .empty {
-  margin-top: 16px;
-  padding: 24px 12px;
+  margin-top: var(--space-4);
+  padding: var(--space-5) var(--space-3);
   text-align: center;
 }
 .checkout-bar {
@@ -604,9 +604,9 @@ small {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 16px;
-  padding: 10px 10px 10px 18px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--brand-primary);
   color: #fff;
@@ -624,201 +624,4 @@ small {
   background: var(--surface-card);
   color: var(--text-link);
   white-space: nowrap;
-}
-
-// ---------- Rechte Spalte ----------
-.side {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-.side-card {
-  padding: 20px 22px;
-}
-// Hinweiskarte: neutrale Fläche wie alle Karten, Coral nur als schmaler Akzent (keine Pastellfläche).
-.side-card--soft {
-  border-color: var(--border-subtle);
-  background: var(--surface-card);
-}
-.side-card--soft h2 {
-  color: var(--text-link-hover);
-}
-.side-card--soft p {
-  margin-top: 6px;
-}
-.side-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 40px;
-  margin-bottom: 6px;
-}
-.side-card h2 {
-  font-size: var(--fs-subsection);
-}
-// Symbolwahl im Listenformular
-.icon-choice {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.icon-choice legend {
-  margin-bottom: 8px;
-  font-size: var(--fs-secondary);
-  font-weight: 600;
-}
-.icon-choice__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.icon-choice__row button {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.icon-choice__row button[aria-checked='true'] {
-  border-color: var(--household-accent);
-  background: light-dark(#fef4f1, #3a241d);
-  color: var(--household-accent);
-}
-.icon-choice__row app-icon {
-  width: 24px;
-  height: 24px;
-}
-
-.list-card__main:focus-visible,
-.pen:focus-visible,
-.avatar--add:focus-visible,
-.add__plus:focus-visible,
-.chip:focus-visible,
-.group__toggle:focus-visible,
-.invite:focus-visible,
-.icon-choice__row button:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-
-// ---------- Responsiv ----------
-@media (max-width: 1360px) {
-  .shop {
-    grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.6fr);
-  }
-  .side {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-}
-@media (max-width: 960px) {
-  .checkout-bar {
-    // Über der unteren Navigation (Sidebar wird mobil zur Leiste unten).
-    bottom: calc(96px + env(safe-area-inset-bottom));
-  }
-
-}
-@media (max-width: 900px) {
-  .shop {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lists__edit {
-    display: inline-flex;
-    align-items: center;
-  }
-  // Listen als waagerechte Kartenreihe
-  .list-cards {
-    display: flex;
-    gap: 10px;
-    margin: 0 -16px;
-    padding: 2px 16px 6px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .list-card {
-    flex: 0 0 128px;
-    scroll-snap-align: start;
-  }
-  .list-card__main {
-    grid-template-columns: 1fr;
-    gap: 6px;
-    padding: 12px;
-  }
-  .list-card__icon {
-    grid-row: auto;
-    width: 26px;
-    height: 26px;
-  }
-  .list-card__icon app-icon {
-    width: 22px;
-    height: 22px;
-  }
-  .list-card__text b {
-    font-size: var(--fs-meta);
-  }
-  .list-card__text small {
-    font-size: var(--fs-caption);
-  }
-  .list-card__done {
-    display: none;
-  }
-  .list-card .bar {
-    grid-column: 1;
-    margin-top: 0;
-  }
-  .list-card__menu {
-    display: none;
-  }
-  .list-card--new {
-    display: block;
-    border-style: dashed;
-  }
-  .list-card--new .list-card__icon {
-    color: var(--text-link);
-  }
-  .current__count,
-  .current__bar {
-    display: block;
-  }
-  .current__count {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: var(--fs-meta);
-  }
-  .current__bar {
-    height: 5px;
-    margin: 12px 0 0 54px;
-  }
-  .current__title .muted.small {
-    display: none;
-  }
-  .side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-}
-@media (max-width: 560px) {
-  .card {
-    padding: 16px;
-  }
-  .group__head {
-    grid-template-columns: 28px minmax(0, 1fr) auto 32px 36px;
-    padding-left: 8px;
-  }
-  .group__done {
-    display: none;
-  }
-  // Abhaken und Menü behalten am Handy ihre 44 px (Home Phase 10: Abhaken ist im Laden die Hauptaktion)
-  .item {
-    grid-template-columns: 44px minmax(0, 1fr) 40px 44px 44px;
-    gap: 4px;
-    font-size: var(--fs-meta);
-  }
-
 }

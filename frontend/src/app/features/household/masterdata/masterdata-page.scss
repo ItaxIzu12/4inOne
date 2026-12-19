@@ -7,7 +7,7 @@
   min-width: 0;
   max-width: 860px;
   margin: 0 auto;
-  padding: 34px var(--content-padding-x) var(--space-8);
+  padding: var(--space-6) var(--content-padding-x) var(--space-8);
 }
 .page-head {
   display: flex;
@@ -57,10 +57,10 @@
   height: 18px;
 }
 .md-list {
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
 }
 .md-row {
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-width) solid var(--border);
 }
 .md-row.is-archived .md-row__text b {
   color: var(--text-muted);
@@ -125,7 +125,7 @@
   display: grid;
   gap: var(--space-3);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
+  border-top: var(--border-width) solid var(--border);
 }
 .md-add__fields {
   display: grid;
@@ -150,13 +150,13 @@
 }
 .md-chips li {
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-pill);
   font-size: var(--fs-secondary);
 }
 @media (max-width: 959px) {
   .md-main {
-    padding: 16px 24px 120px;
+    padding: var(--space-4) var(--space-5) 120px;
   }
   .page-head h1 {
     font-size: var(--fs-metric);
@@ -164,7 +164,7 @@
 }
 @media (max-width: 600px) {
   .md-main {
-    padding-inline: 16px;
+    padding-inline: var(--space-4);
   }
   .md-card {
     padding: var(--space-4);

@@ -5,7 +5,7 @@
 }
 .tpl-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -14,10 +14,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 40px;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 60px;
-  padding: 8px 4px 8px 14px;
-  border: 1px solid var(--border);
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
 }
 .tpl__text {
@@ -35,7 +35,7 @@
 .tpl__apply {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
   white-space: nowrap;
 }
@@ -49,13 +49,13 @@
   flex-wrap: wrap;
   grid-column: 1 / -1;
   align-items: center;
-  gap: 8px;
-  padding-right: 10px;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
 }
 .tpl__rename input {
   flex: 1 1 160px;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -69,9 +69,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .tpl-save .btn-primary {
   min-height: 44px;
@@ -84,6 +84,6 @@
     grid-row: 2;
     grid-column: 1 / -1;
     justify-content: center;
-    margin-right: 10px;
+    margin-right: var(--space-2);
   }
 }

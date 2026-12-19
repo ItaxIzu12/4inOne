@@ -101,7 +101,7 @@ const UNDO_HINT_MS = 5000;
   standalone: true,
   imports: [StateBlock, DoneToggle, ErrorNoticeDirective, DatePipe, DecimalPipe, NgTemplateOutlet, AppIcon, Field, ModalForm, AppSelect, RowMenu, ScopeNote, ShoppingCheckout, ShoppingHistory, ShoppingTemplates],
   templateUrl: './shopping-tab.html',
-  styleUrls: ['../shared/household-common.scss', './shopping-tab.scss', './shopping-tiles.scss', './shopping-offline.scss', './shopping-mode.scss'],
+  styleUrls: ['../shared/household-common.scss', './shopping-tab.scss', './shopping-tab-late.scss', './shopping-tiles.scss', './shopping-offline.scss', './shopping-mode.scss'],
 })
 export class EinkaufTab {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);

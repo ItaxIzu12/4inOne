@@ -189,8 +189,10 @@ Kanten werden auf diese Tokens gesetzt; Werte außerhalb des Rasters auf die nä
 `--radius-md`, 16–22 → `--radius-lg`, 999 → `--radius-pill`; Kanten `1px`/`2px` → `--border-width`/`--border-width-strong`.
 Roh bleiben nur 1-/2-px-Feinwerte, Platzhalter für feste Leisten (z. B. 72/88 px) und bewusste Formen (Blüte im
 Bereichsdeck), genau abgezählte Werte (Profilknopf am Handy: 3 px um den 36-px-Avatar = 44 px) und negative
-Ausgleichsabstände. Gilt auch für Einzeiler und Komponenten-Stile in `.ts`. Etappe 1 (Tokens), 2 (Shell, `shared`) und
-3 (Finanzen) erledigt; offen: Haushalt, Organisation, öffentliche Seiten, Reisen.
+Ausgleichsabstände. Gilt auch für Einzeiler und Komponenten-Stile in `.ts`. Ein begründeter Rohwert trägt einen Kommentar
+(„genau …“ oder mit Verweis auf `--space-*`) und wird nicht umgestellt; so bleibt der Bereichskopf am Handy in Finanzen,
+Haushalt und Organisation bei 10 px (Titel und Reiter an derselben Stelle). Etappe 1 (Tokens), 2 (Shell, `shared`),
+3 (Finanzen) und 4 (Haushalt) erledigt; offen: Organisation, öffentliche Seiten, Reisen.
 
 ## 5. Schatten, Ebenen, z-Index
 
