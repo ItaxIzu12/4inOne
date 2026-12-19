@@ -86,15 +86,15 @@ import { formatMinutes } from '../shared/task-logic';
     }
   `,
   styles: `
-    :host { display: grid; gap: var(--space-4, 16px); margin-top: var(--space-2, 8px); }
-    .td { display: grid; gap: 6px; }
-    .td__h { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: var(--fs-secondary); font-weight: var(--fw-semibold); color: var(--text-primary); }
+    :host { display: grid; gap: var(--space-4); margin-top: var(--space-2, 8px); }
+    .td { display: grid; gap: var(--space-2); }
+    .td__h { display: flex; gap: var(--space-2); align-items: baseline; margin: 0; font-size: var(--fs-secondary); font-weight: var(--fw-semibold); color: var(--text-primary); }
     .td__h span { color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
     .td__hint { margin: 0; color: var(--text-muted); font-size: var(--fs-caption); }
     .td__list, .td__history { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-    .td__row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border-radius: var(--radius-md); }
+    .td__row { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-1); border-radius: var(--radius-md); }
     .td__row:hover { background: var(--planner-row-hover); }
-    .td__check { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+    .td__check { flex: 1; display: flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; }
     .td__check input { width: 18px; height: 18px; margin: 0; accent-color: var(--organization-accent); }
     .is-done { color: var(--text-muted); text-decoration: line-through; }
     .td__lead { width: 16px; height: 16px; color: var(--organization-accent); }
@@ -102,13 +102,13 @@ import { formatMinutes } from '../shared/task-logic';
     .td__icon { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: pointer; }
     .td__icon app-icon { width: 16px; height: 16px; }
     .td__icon:hover { background: var(--planner-row-hover); color: var(--error); }
-    .td__add { display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 1px dashed var(--border-subtle); border-radius: var(--radius-md); }
+    .td__add { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border: var(--border-width) dashed var(--border-subtle); border-radius: var(--radius-md); }
     .td__add app-icon { width: 16px; height: 16px; color: var(--organization-accent); }
     .td__add input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: var(--text-primary); font: inherit; outline: none; }
-    .td__plan { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+    .td__plan { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
     .td__plan label { display: grid; gap: 2px; color: var(--text-secondary); font-size: var(--fs-caption); }
-    .td__plan input, .td__plan select { min-height: 40px; padding: 0 8px; border: 1px solid var(--field-border, var(--border-strong)); border-radius: var(--radius-md); background: var(--field-bg, var(--surface-card)); color: var(--text-primary); font: inherit; font-size: var(--fs-secondary); }
-    .td__go { min-height: 40px; padding: 0 12px; border: 1px solid var(--organization-accent); border-radius: var(--radius-md); background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: var(--fs-secondary); font-weight: var(--fw-semibold); cursor: pointer; }
+    .td__plan input, .td__plan select { min-height: 40px; padding: 0 var(--space-2); border: var(--border-width) solid var(--field-border, var(--border-strong)); border-radius: var(--radius-md); background: var(--field-bg, var(--surface-card)); color: var(--text-primary); font: inherit; font-size: var(--fs-secondary); }
+    .td__go { min-height: 40px; padding: 0 var(--space-3); border: var(--border-width) solid var(--organization-accent); border-radius: var(--radius-md); background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: var(--fs-secondary); font-weight: var(--fw-semibold); cursor: pointer; }
     .td__error { margin: 0; color: var(--error); font-size: var(--fs-caption); }
     .td__history li { color: var(--text-secondary); font-size: var(--fs-secondary); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

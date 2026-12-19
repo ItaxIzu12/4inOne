@@ -1,10 +1,10 @@
 // Eigene Wiederholung: kompakt unter der Auswahl „Wiederholung“, gleiche Formular-Bausteine wie der Rest.
 .rec {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-hover);
 }
@@ -13,7 +13,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rec__label {
   font-weight: 600;
@@ -23,9 +23,9 @@
   box-sizing: border-box;
   width: 80px;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 var(--space-2);
   border: 1.5px solid var(--border-strong, #b9c0ce);
-  border-radius: var(--radius-inputs, 10px);
+  border-radius: var(--radius-inputs, var(--radius-sm));
   background: var(--surface, #fff);
   color: var(--text);
   font: inherit;
@@ -33,7 +33,7 @@
 }
 .rec__num:focus-visible {
   border-color: var(--text-link);
-  outline: 2px solid var(--accent);
+  outline: var(--border-width-strong) solid var(--accent);
   outline-offset: -1.5px;
 }
 .rec__num:disabled {
@@ -50,13 +50,13 @@
 .rec__days {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .rec__day {
   min-width: 44px;
   min-height: 44px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text);
   font: inherit;
@@ -70,12 +70,12 @@
 }
 .rec__end {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rec__end label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
 }
 .rec__summary {

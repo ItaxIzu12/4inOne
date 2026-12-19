@@ -12,8 +12,8 @@
 }
 .card {
   min-width: 0;
-  padding: 20px 22px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
@@ -21,8 +21,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 h2 {
   margin: 0;
@@ -41,7 +41,7 @@ h3 {
 .link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: var(--control-height);
   padding: 0;
   border: 0;
@@ -70,15 +70,15 @@ h3 {
   list-style: none;
 }
 .rows > li + li {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .row-btn {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 56px;
-  padding: 8px 4px;
+  padding: var(--space-2) var(--space-1);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -149,8 +149,8 @@ small {
 .tag {
   display: inline-block;
   justify-self: start;
-  padding: 2px 9px;
-  border-radius: 999px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--cat, #8a93a3) 13%, var(--surface-card));
   color: color-mix(in srgb, var(--cat, #8a93a3) 55%, light-dark(#1a1d2b, #acb2cd));
   font-size: var(--fs-caption);
@@ -161,7 +161,7 @@ small {
 }
 .prio {
   display: inline-block;
-  padding: 2px 9px;
+  padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -201,7 +201,7 @@ small {
   --cat: #1b8a8a;
 }
 .empty {
-  padding: 24px 8px;
+  padding: var(--space-5) var(--space-2);
   color: var(--text-muted);
   text-align: center;
 }
@@ -216,11 +216,11 @@ textarea:focus-visible {
 .cal-tag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   max-width: 100%;
   min-height: 22px;
-  padding: 1px 9px;
-  border-radius: 12px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--cal, #5b6b7f) 13%, var(--surface-card));
   color: color-mix(in srgb, var(--cal, #5b6b7f) 60%, var(--text-primary));
   font-size: var(--fs-meta, 13px);

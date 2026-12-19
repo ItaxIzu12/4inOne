@@ -71,7 +71,7 @@ export type PlannerEventVariant = 'block' | 'chip';
     :host { display: block; min-width: 0; }
     .pe {
       position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: var(--control-height); height: 100%;
-      padding: var(--space-2) var(--space-2) var(--space-2) calc(var(--space-2) + 4px); overflow: hidden;
+      padding: var(--space-2) var(--space-2) var(--space-2) calc(var(--space-2) + var(--space-1)); overflow: hidden;
       border: var(--border-width) solid color-mix(in srgb, var(--cal) 28%, transparent); border-radius: var(--planner-event-radius);
       background: color-mix(in srgb, var(--cal) var(--planner-event-tint), var(--surface-card));
       color: var(--text-primary); font: inherit; text-align: left; cursor: pointer;

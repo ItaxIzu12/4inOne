@@ -71,7 +71,7 @@ import { ConnectedObject } from '../../../../shared/features/connections/connect
     .pa__time { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; font-size: var(--fs-secondary); font-weight: var(--fw-semibold); color: var(--text-primary); }
     .pa__allday { max-width: 100%; text-align: right; font-size: var(--fs-caption); hyphens: manual; }
     .pa__time small { font-size: var(--fs-caption); font-weight: var(--fw-regular); color: var(--text-secondary); }
-    .pa__bar { justify-self: center; width: 4px; margin: var(--space-2) 0; border-radius: 2px; background: var(--cal); }
+    .pa__bar { justify-self: center; width: 4px; margin: var(--space-2) 0; border-radius: var(--radius-xs); background: var(--cal); }
     .pa__check { align-self: center; justify-self: center; margin: 0 -10px; }
     .pa__main { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: var(--space-2) 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .pa__main::after { content: ''; position: absolute; inset: 0 0 0 calc(64px + 24px + 2 * var(--space-3)); border-radius: var(--radius-md); }

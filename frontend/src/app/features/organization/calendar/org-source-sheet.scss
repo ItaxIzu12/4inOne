@@ -1,13 +1,13 @@
 // Planner Phase 09: Herkunft eines verknüpften Eintrags – gleicher Aufbau wie das Tagesblatt (org-day-sheet.scss).
 .ss {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .ss__head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-right: 44px; // Platz für das Schließen-Kreuz
+  gap: var(--space-3);
+  padding-right: var(--space-8); // Platz für das Schließen-Kreuz
 }
 .ss__icon {
   display: grid;
@@ -15,7 +15,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
 }
 .ss__icon app-icon {
   width: 20px;
@@ -47,13 +47,13 @@
 }
 .ss__facts {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
 }
 .ss__facts div {
   display: grid;
   grid-template-columns: 72px 1fr;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .ss__facts dt {
   color: var(--text-secondary);
@@ -73,16 +73,16 @@
 .ss__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 // Knöpfe wie die Seitenaktionen der Organisation (organization.scss › .primary/.secondary), hier gekapselt
 .ss__actions button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: var(--control-height);
-  padding: 10px 16px;
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   font: inherit;
   font-size: var(--fs-button);
@@ -91,7 +91,7 @@
   transition: background-color var(--motion-fast) ease-out, border-color var(--motion-fast) ease-out;
 }
 .ss__actions .primary {
-  border: 1px solid var(--accent);
+  border: var(--border-width) solid var(--accent);
   background: var(--accent);
   color: var(--text-on-accent);
 }
@@ -99,7 +99,7 @@
   background: var(--accent-hover);
 }
 .ss__actions .secondary {
-  border: 1px solid light-dark(#e4d9f4, #3b3149);
+  border: var(--border-width) solid light-dark(#e4d9f4, #3b3149);
   background: var(--accent-soft);
   color: light-dark(#5a3388, #ba9fdb);
 }

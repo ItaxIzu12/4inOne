@@ -45,7 +45,7 @@ export interface ProgressMeasure {
   styles: `
     :host { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
     .pg { flex: 1 1 auto; min-width: 0; }
-    .pg__track-bar { display: block; height: 6px; border-radius: 3px; background: var(--planner-progress-track); overflow: hidden; }
+    .pg__track-bar { display: block; height: 6px; border-radius: var(--radius-xs); background: var(--planner-progress-track); overflow: hidden; }
     .pg__fill-bar { display: block; height: 100%; border-radius: inherit; background: var(--planner-progress-fill); transition: width var(--motion-base) var(--ease-standard); }
     :host([data-variant='ring']) .pg { position: relative; flex: 0 0 auto; width: 44px; height: 44px; }
     .pg__ring { width: 100%; height: 100%; transform: rotate(-90deg); }

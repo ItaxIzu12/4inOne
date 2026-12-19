@@ -89,7 +89,7 @@ export function mondayOf(iso: string): string {
     .pds__day { position: relative; }
     @media (max-width: 480px) { .pds__day { min-height: 56px; } .pds__today { padding: 0 var(--space-2); } }
     @media (prefers-reduced-motion: reduce) { .pds__day { transition: none; } }
-    @media (forced-colors: active) { .pds__day[aria-pressed='true'] { outline: 2px solid Highlight; } }
+    @media (forced-colors: active) { .pds__day[aria-pressed='true'] { outline: var(--border-width-strong) solid Highlight; } }
   `,
 })
 export class PlannerDateSelector {

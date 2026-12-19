@@ -87,7 +87,7 @@ import { PlannerPriority, PlannerPriorityLevel } from './planner-priority';
     :host(.is-selectable) { grid-template-columns: 44px minmax(0, 1fr) auto auto; }
     :host(.is-selectable) .ptr__check { display: none; }
     .ptr__select { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
-    .ptr__select input { appearance: auto; width: 18px; height: 18px; margin: 0; border-radius: 4px; accent-color: var(--organization-accent); cursor: pointer; }
+    .ptr__select input { appearance: auto; width: 18px; height: 18px; margin: 0; border-radius: var(--radius-xs); accent-color: var(--organization-accent); cursor: pointer; }
     .ptr__status { font-weight: var(--fw-semibold); color: var(--organization-accent); }
     .ptr__actions { position: relative; display: inline-flex; align-items: center; }
     .ptr__actions:empty { display: none; }

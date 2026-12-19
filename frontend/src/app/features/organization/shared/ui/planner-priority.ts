@@ -33,7 +33,7 @@ export const PRIORITY_LABEL: Record<PlannerPriorityLevel, string> = { LOW: 'Nied
     :host([data-level='MEDIUM']) { --pp-color: var(--planner-priority-medium); }
     :host([data-level='LOW']) { --pp-color: var(--planner-priority-low); }
     .pp__bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
-    .pp__bars i { display: block; width: 3px; border-radius: 1px; background: var(--border-strong); }
+    .pp__bars i { display: block; width: 3px; border-radius: var(--radius-xs); background: var(--border-strong); }
     .pp__bars i:nth-child(1) { height: 5px; }
     .pp__bars i:nth-child(2) { height: 8px; }
     .pp__bars i:nth-child(3) { height: 12px; }

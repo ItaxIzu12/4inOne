@@ -1,6 +1,6 @@
 .rem {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rem__label {
   margin: 0;
@@ -10,13 +10,13 @@
 .rem__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .rem__chip {
   min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text);
   font: inherit;
@@ -36,7 +36,7 @@
 .rem__hint {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--fs-meta);

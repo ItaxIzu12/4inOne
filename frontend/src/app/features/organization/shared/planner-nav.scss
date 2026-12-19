@@ -14,9 +14,9 @@
   width: 100%;
   min-height: 40px;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  border: 1px solid transparent;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid transparent;
   border-radius: var(--radius-md);
   background: none;
   color: var(--text-secondary);
@@ -67,7 +67,7 @@
   font-weight: var(--fw-semibold);
 }
 .tnav__h {
-  margin: var(--space-5, 20px) 10px var(--space-1, 4px);
+  margin: var(--space-5) var(--space-2) var(--space-1);
   color: var(--text-muted);
   font-size: var(--fs-caption);
   font-weight: 700;
@@ -88,7 +88,7 @@
   flex: 0 0 10px;
   width: 10px;
   height: 10px;
-  margin: 0 4px;
+  margin: 0 var(--space-1);
   border-radius: 50%;
   background: var(--cal-color, var(--organization-accent));
 }
@@ -104,8 +104,8 @@
 .tnav__input {
   width: 100%;
   min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--field-border, var(--border-strong));
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--field-border, var(--border-strong));
   border-radius: var(--radius-md);
   background: var(--field-bg, var(--surface-card));
   color: var(--text-primary);
@@ -118,14 +118,14 @@
   .tnav {
     position: static;
     display: flex;
-    gap: 6px;
+    gap: var(--space-2);
     overflow-x: auto;
     scrollbar-width: none;
     padding-bottom: 2px;
   }
   .tnav ul {
     display: flex;
-    gap: 6px;
+    gap: var(--space-2);
   }
   .tnav__h {
     display: none;
@@ -134,7 +134,7 @@
     width: auto;
     min-height: 44px;
     border-color: var(--border-subtle);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--surface-card);
     white-space: nowrap;
   }

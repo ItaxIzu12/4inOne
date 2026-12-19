@@ -21,9 +21,9 @@
   --pd-color: var(--organization-graphic);
   position: relative;
   display: grid;
-  gap: var(--space-4, 16px);
-  padding: var(--space-5, 20px) var(--space-6, 24px) var(--space-6, 24px);
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6, var(--space-5)) var(--space-6, var(--space-5));
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   overflow: hidden;
@@ -47,7 +47,7 @@
 .pd__bar {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   min-height: 44px;
 }
 .pd__back,
@@ -57,10 +57,10 @@
 .pd__primary {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid transparent;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid transparent;
   border-radius: var(--radius-md);
   background: none;
   color: var(--text-secondary);
@@ -120,8 +120,8 @@
 .pd__banner {
   display: flex;
   align-items: center;
-  gap: var(--space-3, 12px);
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
   color: var(--text-primary);
@@ -149,7 +149,7 @@
   line-height: 1.5;
 }
 .pd__hint {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--text-muted);
   font-size: var(--fs-caption);
 }
@@ -157,13 +157,13 @@
 // ---- Kopf ----
 .pd__head {
   display: grid;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
 }
 .pd__kind {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--planner-meta-size);
@@ -185,7 +185,7 @@
   min-width: 0;
   padding: 2px 0;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: var(--border-width-strong) solid transparent;
   background: none;
   color: var(--text-primary);
   font-family: var(--font-display);
@@ -208,31 +208,31 @@
 .pd__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
-  gap: var(--space-6, 24px);
+  gap: var(--space-6, var(--space-5));
   align-items: start;
 }
 .pd__main,
 .pd__side {
   display: grid;
-  gap: var(--space-5, 20px);
+  gap: var(--space-5);
   min-width: 0;
 }
 .pd__section {
   display: grid;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
 }
 .pd__card {
   display: grid;
-  gap: var(--space-2, 8px);
-  padding: var(--space-4, 16px);
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-page, var(--surface-card));
 }
 .pd__h {
   display: flex;
   align-items: baseline;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-primary);
   font-size: var(--fs-card-heading);
@@ -250,14 +250,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
 }
 .pd__desc,
 .pd__input {
   width: 100%;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--field-border, var(--border-strong));
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--field-border, var(--border-strong));
   border-radius: var(--radius-md);
   background: var(--field-bg, var(--surface-card));
   color: var(--text-primary);
@@ -291,9 +291,9 @@
 .ms__row {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   min-height: 48px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border-radius: var(--radius-md);
 }
 .ms__row:hover {
@@ -323,7 +323,7 @@
   width: 20px;
   height: 20px;
   place-items: center;
-  border: 2px solid var(--border-strong);
+  border: var(--border-width-strong) solid var(--border-strong);
   border-radius: 50%;
   color: var(--organization-on);
 }
@@ -358,9 +358,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   width: 100%;
-  padding: 6px 0;
+  padding: var(--space-2) 0;
 }
 .ms__edit .pd__input {
   flex: 1 1 200px;
@@ -373,10 +373,10 @@
 .pd__add {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 4px 0 16px;
-  border: 1px dashed var(--border-subtle);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border: var(--border-width) dashed var(--border-subtle);
   border-radius: var(--radius-md);
   color: var(--text-muted);
 }
@@ -457,10 +457,10 @@
 // ---- Eckdaten ----
 .pd__field {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .pd__label {
-  margin: var(--space-1, 4px) 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--text-secondary);
   font-size: var(--fs-caption);
   font-weight: var(--fw-semibold);
@@ -468,7 +468,7 @@
 .pd__colors {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .pd__swatch {
   --sw: var(--calendar-violet);
@@ -516,10 +516,10 @@
 .pd__note {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
   min-height: 40px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -551,7 +551,7 @@
 // ---- Zuordnen ----
 .pd-assign {
   display: grid;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
   min-width: min(480px, 80vw);
 }
 .pd-assign h2 {
@@ -569,10 +569,10 @@
 .pd-assign__item {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   width: 100%;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -602,13 +602,13 @@
 .pd__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4, 16px);
+  gap: var(--space-4);
 }
 .pd__mode {
   display: grid;
   grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
 }
 .pd__mode .pd__muted {
   margin: 0;
@@ -616,17 +616,17 @@
 .pd__metric {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3, 12px);
-  margin-top: var(--space-3, 12px);
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 .pd__estimate {
   max-width: 220px;
-  margin-top: var(--space-3, 12px);
+  margin-top: var(--space-3);
 }
 .pd__manual {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--text-secondary);
 }
 .pd__manual app-icon {
@@ -634,7 +634,7 @@
   height: 14px;
 }
 .ms__weight {
-  padding: 0 6px;
+  padding: 0 var(--space-2);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
@@ -644,7 +644,7 @@
 .ms__weight-edit {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--text-secondary);
   font-size: var(--fs-caption);
 }
@@ -672,11 +672,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .pd {
-    padding: var(--space-3, 12px) var(--space-4, 16px) var(--space-5, 20px);
+    padding: var(--space-3) var(--space-4) var(--space-5);
     border-radius: var(--radius-md);
   }
   .pd__primary {
-    padding: 0 10px;
+    padding: 0 var(--space-2);
   }
   .ms__row {
     padding: 0;

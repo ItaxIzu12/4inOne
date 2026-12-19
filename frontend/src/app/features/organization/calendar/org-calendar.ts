@@ -33,7 +33,7 @@ const SHORT_WEEKDAY = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   standalone: true,
   imports: [AppIcon, LinkHints, AppDatePicker, OrgTimeGrid],
   templateUrl: './org-calendar.html',
-  styleUrls: ['../shared/org-common.scss', './org-calendar.scss'],
+  styleUrls: ['../shared/org-common.scss', './org-calendar.scss', './org-calendar-late.scss'],
 })
 export class OrgCalendar {
   readonly events = input<PersonalEvent[]>([]);
