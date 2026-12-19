@@ -83,7 +83,7 @@ def test_bell_reaches_all_travellers_without_devices_and_only_them():
         ('ben', 'departure', private.pk),  # „Nur ich“: nur Ben
     }
     # Reisebeginn heute: „Morgen geht’s los“ (gestern 18:00) galt bis Mitternacht und ist verfallen
-    assert stats == {'due': 3, 'created': 5, 'skipped': 0, 'expired': 1}
+    assert stats == {'due': 3, 'created': 5, 'skipped': 0, 'expired': 1, 'removed': 0}
     assert _bell(eve) == []
 
 

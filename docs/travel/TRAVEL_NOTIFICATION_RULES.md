@@ -68,6 +68,11 @@ Bus, Fähre und Transfer haben 1 Stunde.
 Vorlaufzeiten sind zuerst feste Standards (Entscheidung R-E1 in `TRAVEL_REMINDER_SYSTEM.md` § 7). Eigene
 Erinnerungen und Dokumente haben ihren Zeitpunkt schon in den Daten.
 
+**„Heute“ und E-Mail (R6, 20.12.2026):** Sie folgen bei Vorbereitungsaufgaben und eigenen Erinnerungen denselben
+Empfänger-Regeln wie diese Tabelle (`reisen/due_rules.py`): Aufgaben ohne Zuständigkeit nur mit Schreibrecht, eigene
+Erinnerungen nur bei der Besitzerin und ohne Notiz. Die Schalter aus R4 gelten nur für Glocke und Push; „Heute“ ist ein
+Überblick und zeigt alles, was ansteht.
+
 ## 3. Datenschutz in Vorschauen
 
 Push-Texte erscheinen auf dem Sperrbildschirm und in Benachrichtigungszentralen anderer Geräte. Darum:

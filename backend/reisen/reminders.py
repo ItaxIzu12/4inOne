@@ -35,10 +35,8 @@ AREA = 'reisen'
 
 def deliver_inapp(now: datetime | None = None, dry_run: bool = False) -> dict:
     """Fällige Erinnerungen in die Glocke. Doppelte oder gleichzeitige Läufe sind sicher (eindeutiger Schlüssel)."""
-    from core.notifications import KEEP_REMINDERS
-
     now = now or timezone.now()
-    stats = {'due': 0, 'created': 0, 'skipped': 0, 'expired': 0}
+    stats = {'due': 0, 'created': 0, 'skipped': 0, 'expired': 0, 'removed': 0}
     # Nachholen nach einem Ausfall: nur, was noch gilt (Regel 9); Verfallenes nur zählen.
     reminders, stats['expired'] = still_valid(now)
     for reminder in reminders:
@@ -60,9 +58,27 @@ def deliver_inapp(now: datetime | None = None, dry_run: bool = False) -> dict:
                 continue
             stats['created'] += 1
     if not dry_run:
-        Notification.objects.filter(kind=Notification.Kind.REMINDER, area=AREA,
-                                    created_at__lt=timezone.now() - KEEP_REMINDERS).delete()
+        stats['removed'] = cleanup()
     return stats
+
+
+def cleanup() -> int:
+    """Aufräumen der Glocke (R1: nach 60 Tagen; Travel R6: auch sofort, wenn die Reise gelöscht ist oder die Person
+    nicht mehr dazugehört). Solche Zeilen waren schon unsichtbar (`notices` liefert für sie nichts), belegten aber
+    Plätze in der Liste (`core.notifications.REMINDER_LIMIT`). Die Glocke speichert keinen Inhalt, nur Verweise."""
+    from django.db.models import Exists, OuterRef, Q
+
+    from core.notifications import KEEP_REMINDERS
+
+    from .models import Trip
+
+    rows = Notification.objects.filter(kind=Notification.Kind.REMINDER, area=AREA)
+    member = Trip.objects.filter(pk=OuterRef('ref_id')).filter(
+        Q(owner_id=OuterRef('user_id')) | Q(participants__user_id=OuterRef('user_id')))
+    # Alter nach der echten Uhr: `created_at` ist die echte Anlagezeit, auch wenn der Lauf mit anderem `now` rechnet
+    old, _ = rows.filter(created_at__lt=timezone.now() - KEEP_REMINDERS).delete()
+    gone, _ = rows.exclude(Exists(member)).delete()
+    return old + gone
 
 
 def _ts(at: datetime) -> int:

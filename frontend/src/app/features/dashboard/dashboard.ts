@@ -841,10 +841,12 @@ export class Dashboard {
           title: event.title,
           mobile: event.title,
           time: hhmm(event.at),
-          note: event.location ? `${event.trip_title} · ${event.location}` : event.trip_title,
+          note: event.reminder ? `Deine Erinnerung · ${event.trip_title}` : event.location ? `${event.trip_title} · ${event.location}` : event.trip_title,
+          // Travel R6: eigene Erinnerungen am Hinweis erkennbar (Symbol bleibt das des Bereichs), sie führen in die
+          // Vorbereitung, wo sie stehen
           icon: 'travel',
           tone: 'travel',
-          link: { path: ['/reisen'], query: { trip: event.trip_id } },
+          link: { path: ['/reisen'], query: event.reminder ? { trip: event.trip_id, tab: 'planung' } : { trip: event.trip_id } },
         },
       });
     }

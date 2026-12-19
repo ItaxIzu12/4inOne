@@ -7,7 +7,9 @@ Jeder Abschnitt nutzt dieselbe Sichtbarkeitsregel wie seine Domain
 - Haushalt: fällige Aufgaben für mich oder niemanden, Ordnerfristen der
   nächsten Tage (nicht für Kind-Konten, wie im Haushaltsordner selbst),
   offene Einkäufe.
-- Reisen: Termine heute, fällige Reiseaufgaben (für mich oder niemanden), laufende und bald beginnende Reisen.
+- Reisen: Termine heute, fällige Reiseaufgaben (für mich, oder niemandem zugeteilt und ich darf die Reise bearbeiten –
+  dieselbe Regel wie die Erinnerung, reisen/due_rules.py), eigene Erinnerungen von heute, laufende und bald
+  beginnende Reisen.
 - Finanzen: nur die EIGENEN privaten Zahlen des Monats.
 - Vorschläge: die wichtigsten offenen (connections/suggestions.py).
 
@@ -101,10 +103,13 @@ def _reisen(user, today, tz):
         .order_by('starts_at', 'id')[:LIST_LIMIT]
     )
 
-    # Fällige Reiseaufgaben (heute oder überfällig) — wie im Haushalt nur meine oder noch niemandem zugeteilte.
+    # Fällige Reiseaufgaben (heute oder überfällig): meine, oder niemandem zugeteilt und ich darf die Reise bearbeiten –
+    # Travel R6: dieselbe Regel wie die Erinnerung „Vorbereitung“ (reisen/due_rules.py)
+    from reisen.due_rules import own_reminders_between, task_audience_q
+
     due_tasks = (
         TripTask.objects.filter(trip__in=trips, status=TripTask.Status.OPEN, due_date__lte=today)
-        .filter(Q(assignee=user) | Q(assignee__isnull=True))
+        .filter(task_audience_q(user))
         .select_related('trip')
         .order_by('due_date', 'due_time', 'id')[:LIST_LIMIT]
     )
@@ -133,6 +138,10 @@ def _reisen(user, today, tz):
             if m.starts_at and start <= m.starts_at < end:
                 booking_rows.append({'id': booking.pk, 'booking': True, 'trip_id': booking.trip_id, 'trip_title': booking.trip.title,
                                      'title': m.title, 'at': m.starts_at.isoformat(), 'location': m.location})
+    # Travel R6: eigene Erinnerungen (R5) mit Zeitpunkt heute – Titel ja, die Notiz nie (wie in der Glocke)
+    reminder_rows = [{'id': r.pk, 'reminder': True, 'trip_id': r.trip_id, 'trip_title': r.trip.title, 'title': r.title,
+                      'at': r.remind_at.isoformat(), 'location': ''}
+                     for r in own_reminders_between(user, trips, start, end)[:LIST_LIMIT]]
     event_rows = [
         {
             'id': event.pk,
@@ -154,7 +163,7 @@ def _reisen(user, today, tz):
                       for d in expiring],
         'current': trip_info(current),
         'upcoming': trip_info(upcoming),
-        'events': sorted(event_rows + booking_rows, key=lambda r: r['at'])[:LIST_LIMIT],
+        'events': sorted(event_rows + booking_rows + reminder_rows, key=lambda r: r['at'])[:LIST_LIMIT],
         'tasks': [
             {
                 'id': task.pk,

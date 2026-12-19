@@ -39,9 +39,14 @@ export interface TodayTripEvent {
   title: string;
   at: string;
   location: string;
+  /** Buchungsmoment (Abflug, Check-in …) statt Programmpunkt */
+  booking?: boolean;
+  /** Travel R6: eigene Erinnerung (R5) mit Zeitpunkt heute – nur meine, ohne Notiz */
+  reminder?: boolean;
 }
 
-/** Fällige Reiseaufgabe (heute oder überfällig), für mich oder noch niemandem zugeteilt. */
+/** Fällige Reiseaufgabe (heute oder überfällig): mir zugeteilt, oder niemandem und ich darf die Reise bearbeiten
+ * (Travel R6, dieselbe Regel wie die Erinnerung – backend/reisen/due_rules.py). */
 export interface TodayTripTask {
   id: number;
   trip_id: number;

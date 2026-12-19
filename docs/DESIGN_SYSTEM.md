@@ -1016,6 +1016,9 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   Seitenspalte (`.card`, Kopf `bell`, Hinweis mit `lock`), Zeilen `.reminders__item` (min. 52 px, Trennlinie
   `--border-subtle`, Stift `.icon-btn` 44 × 44 wie bei den Aufgaben), vergangene gedämpft. Dialog über `app-modal-form`
   mit `app-date-picker`/`app-time-picker`; Rückmeldung über eine `sr-only`-Statuszeile. Nur bestehende Tokens.
+- **Start › Heute: eigene Reiseerinnerungen (20.12.2026, R6):** Zeile wie jeder Reise-Eintrag (Symbol nach Bereich,
+  `areaIcon`), Hinweis „Deine Erinnerung · Reisetitel“, Ziel `?trip=…&tab=planung`. „Heute“ bleibt bei einem Symbol je
+  Bereich; die Art erklärt der Hinweis.
 - **Profil: Reise-Erinnerungen (Travel R4, 18.12.2026):** `features/profile/travel-reminder-settings` – Karte
   `.data-export.reminders` nach „Push-Mitteilungen“, echte `<table>` (Kopf „Erinnerung / Glocke / Push“, Zeilenkopf
   `th scope=row` mit Name und `small`-Hinweis), Haken = projektweite runde Checkbox in `.reminders__hit` (44 × 44 px),

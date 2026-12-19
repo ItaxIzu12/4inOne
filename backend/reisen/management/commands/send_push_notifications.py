@@ -26,7 +26,8 @@ class Command(BaseCommand):
         calendar = send_calendar_due(dry_run=options['dry_run'])
         household = send_household_due(dry_run=options['dry_run'])
         self.stdout.write(
-            f"Glocke (Reisen): {inapp['due']} fällig, {inapp['created']} zugestellt, {inapp['skipped']} schon zugestellt"
+            f"Glocke (Reisen): {inapp['due']} fällig, {inapp['created']} zugestellt, {inapp['skipped']} schon zugestellt, "
+            f"{inapp['removed']} aufgeräumt"
             + (' (Probelauf)' if options['dry_run'] else '')
         )
         self.stdout.write(
