@@ -1,0 +1,47 @@
+"""Travel TC4: Werktage Mo–Fr im Reisezeitraum (reisen/workdays.py) und ihre Anzeige im Kalendereintrag der Reise."""
+
+from datetime import date
+
+import pytest
+
+from reisen.workdays import workdays, workdays_label
+
+
+@pytest.mark.parametrize('start, end, expected', [
+    (date(2027, 5, 7), date(2027, 5, 9), 1),     # Fr–So
+    (date(2027, 5, 8), date(2027, 5, 9), 0),     # Sa–So: nur Wochenende
+    (date(2027, 5, 10), date(2027, 5, 10), 1),   # ein Montag
+    (date(2027, 5, 10), date(2027, 5, 23), 10),  # zwei volle Wochen
+    (date(2026, 12, 31), date(2027, 1, 2), 2),   # Do–Sa über den Jahreswechsel; Neujahr zählt (keine Feiertage, E3)
+    (date(2027, 2, 26), date(2027, 3, 3), 4),    # über das Monatsende Februar
+    (date(2027, 5, 9), date(2027, 5, 8), 0),     # vertauscht
+    (None, date(2027, 5, 8), 0),
+])
+def test_workdays_count_monday_to_friday_inclusive(start, end, expected):
+    assert workdays(start, end) == expected
+
+
+def test_label():
+    assert workdays_label(1) == '1 Werktag'
+    assert workdays_label(5) == '5 Werktage'
+
+
+@pytest.mark.django_db
+def test_calendar_entry_of_the_trip_names_the_workdays():
+    from django.contrib.auth import get_user_model
+
+    from rest_framework.test import APIClient
+
+    from connections import auto_links
+    from reisen.models import Trip
+
+    anna = get_user_model().objects.create_user(username='anna@example.com', email='anna@example.com', password='irrelevant-1A')
+    weekend = Trip.objects.create(owner=anna, title='Wochenende', start_date=date(2030, 6, 8), end_date=date(2030, 6, 9))
+    week = Trip.objects.create(owner=anna, title='Woche', travel_type='CITY_TRIP', start_date=date(2030, 6, 10), end_date=date(2030, 6, 16))
+    client = APIClient()
+    client.force_authenticate(anna)
+    for trip in (weekend, week):
+        assert client.post('/api/v1/connections/auto/', {'kind': 'TRIP_CALENDAR', 'source_id': trip.pk}, format='json').status_code in (200, 201)
+    rows = {i['key']: i['context'] for i in auto_links.calendar_items(anna, date(2030, 6, 1), date(2030, 6, 30))}
+    assert rows[f'trip:{weekend.pk}'] == ''  # nur Wochenende: keine Zahl
+    assert rows[f'trip:{week.pk}'] == 'Städtereise · 5 Werktage'

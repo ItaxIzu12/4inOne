@@ -7,7 +7,7 @@ import { tripOpenPoints } from '../shared/overview-logic';
 import { canArchive } from '../shared/trip-lifecycle';
 import { TripCoverImage } from '../shared/trip-cover-image';
 import { TripPrivateNote } from './trip-private-note';
-import { TRANSPORT_LABELS, cancellationInfo, dueLabel, filterTasks, formatMoney, initials, localDay, nights, peopleLabel, percent, transportIcon, itinerary, tripDays, tripPhase, urgentTasks } from '../shared/travel-logic';
+import { TRANSPORT_LABELS, cancellationInfo, dueLabel, filterTasks, formatMoney, initials, localDay, nights, peopleLabel, workdays, percent, transportIcon, itinerary, tripDays, tripPhase, urgentTasks } from '../shared/travel-logic';
 import { lifecycleAction, tripLifecycle } from '../shared/trip-lifecycle';
 import { TripPass } from '../shared/trip-pass';
 import { BoardingPasses } from '../shared/boarding/boarding-passes';
@@ -97,6 +97,11 @@ export class TripOverview {
     const days = tripDays(this.trip());
     const n = nights(this.trip());
     return `${days === 1 ? '1 Tag' : days + ' Tage'}${n ? ' · ' + (n === 1 ? '1 Nacht' : n + ' Nächte') : ''}`;
+  });
+  /** Travel TC4: „3 Werktage“ – Mo–Fr im Zeitraum, ohne Feiertage; nur Wochenende sagt das. */
+  readonly workdaysText = computed(() => {
+    const n = workdays(this.trip());
+    return n === 0 ? 'Keine – nur Wochenende' : n === 1 ? '1 Werktag' : `${n} Werktage`;
   });
   readonly people = computed(() => this.trip().participants);
   readonly peopleText = computed(() => peopleLabel(this.people().length || 1));

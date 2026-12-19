@@ -637,8 +637,13 @@ def _calendar_items(user, start: date, end: date) -> list[DerivedItem]:
     trips = _visible_sources(user, AutoKind.TRIP_CALENDAR, set(_active(user, AutoKind.TRIP_CALENDAR)))
     for trip in trips.values():
         if not trip_problem(trip) and trip.start_date <= end and trip.end_date >= start:
+            # Travel TC4: Werktage Mo–Fr im Zeitraum als Anhaltspunkt für Urlaubstage (Feiertage zählen nicht, E3)
+            from reisen.workdays import workdays, workdays_label
+
+            off = workdays(trip.start_date, trip.end_date)
             kind_of_trip = ' · '.join(x for x in (trip.get_travel_type_display() if trip.travel_type else '',
-                                                  trip.get_transport_type_display() if trip.transport_type else '') if x)
+                                                  trip.get_transport_type_display() if trip.transport_type else '',
+                                                  workdays_label(off) if off else '') if x)
             items.append(DerivedItem(f'trip:{trip.pk}', AutoKind.TRIP_CALENDAR, trip.title, trip.start_date, trip.end_date, ObjectType.TRIP, trip.pk, 'reisen',
                                      location=trip.destination, context=kind_of_trip))
         # Erinnerung an die kostenlose Stornierung: am letzten Tag, solange er noch kommt (vorbei = nichts mehr zu tun)

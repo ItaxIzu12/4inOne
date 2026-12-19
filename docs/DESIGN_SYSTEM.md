@@ -1019,6 +1019,8 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 - **Start › Heute: eigene Reiseerinnerungen (20.12.2026, R6):** Zeile wie jeder Reise-Eintrag (Symbol nach Bereich,
   `areaIcon`), Hinweis „Deine Erinnerung · Reisetitel“, Ziel `?trip=…&tab=planung`. „Heute“ bleibt bei einem Symbol je
   Bereich; die Art erklärt der Hinweis.
+- **Reise › Übersicht: Urlaubstage (20.12.2026, TC4):** Fakt in `.facts` der Reisedetails, Wert plus gedämpfte
+  Erklärung in `.muted` „(Mo–Fr, ohne Feiertage)“ – die Zahl ist ein Anhaltspunkt, keine Urlaubsberechnung.
 - **Profil: Reise-Erinnerungen (Travel R4, 18.12.2026):** `features/profile/travel-reminder-settings` – Karte
   `.data-export.reminders` nach „Push-Mitteilungen“, echte `<table>` (Kopf „Erinnerung / Glocke / Push“, Zeilenkopf
   `th scope=row` mit Name und `small`-Hinweis), Haken = projektweite runde Checkbox in `.reminders__hit` (44 × 44 px),

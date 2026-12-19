@@ -52,6 +52,22 @@ export function dateRange(trip: Pick<Trip, 'start_date' | 'end_date'>): string {
 export function tripDays(trip: Pick<Trip, 'start_date' | 'end_date'>): number {
   return Math.round((noon(trip.end_date).getTime() - noon(trip.start_date).getTime()) / 86_400_000) + 1;
 }
+/**
+ * Travel TC4: Werktage Mo–Fr zwischen erstem und letztem Reisetag (beide eingeschlossen) – Anhaltspunkt für Urlaubstage.
+ * Feiertage zählen nicht (Entscheidung E3). Gegenstück im Backend: `reisen/workdays.py` (Kalendereintrag der Reise).
+ */
+export function workdays(trip: Pick<Trip, 'start_date' | 'end_date'>): number {
+  if (!trip.start_date || !trip.end_date) return 0;
+  const days = tripDays(trip);
+  if (days < 1) return 0;
+  const first = noon(trip.start_date).getDay(); // 0 = Sonntag
+  let count = Math.floor(days / 7) * 5;
+  for (let i = 0; i < days % 7; i++) {
+    const weekday = (first + i) % 7;
+    if (weekday !== 0 && weekday !== 6) count++;
+  }
+  return count;
+}
 export function nights(trip: Pick<Trip, 'start_date' | 'end_date'>): number {
   return Math.max(0, tripDays(trip) - 1);
 }
