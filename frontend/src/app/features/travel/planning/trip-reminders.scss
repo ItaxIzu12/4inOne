@@ -5,7 +5,7 @@
 .reminders__scope {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0 0 var(--space-3);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
@@ -24,7 +24,7 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 52px;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: var(--border-width) solid var(--border-subtle);
 }
 .reminders__item:last-child {
   border-bottom: 0;
@@ -34,7 +34,7 @@
   flex: 1;
   min-width: 0;
   gap: 2px;
-  padding: 6px 0;
+  padding: var(--space-2) 0;
 }
 .reminders__text b {
   color: var(--text-primary);

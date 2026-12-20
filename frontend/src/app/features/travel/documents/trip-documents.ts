@@ -37,8 +37,8 @@ import { localDay } from '../shared/travel-logic';
   `,
   styleUrls: ['../shared/trip-common.scss'],
   styles: `
-    .docs-intro { margin: 4px 0 0; }
-    .docs-warn { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--error); font-size: var(--fs-meta); font-weight: 600; }
+    .docs-intro { margin: var(--space-1) 0 0; }
+    .docs-warn { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--error); font-size: var(--fs-meta); font-weight: 600; }
     .docs-warn app-icon { width: 16px; height: 16px; flex: none; }
   `,
 })

@@ -4,7 +4,7 @@
   max-width: 920px;
 }
 .it-count {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   max-width: 60ch;
 }
 .days {
@@ -16,20 +16,20 @@
 .day {
   display: grid;
   grid-template-columns: minmax(130px, 170px) minmax(0, 1fr);
-  gap: 4px 20px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
+  gap: var(--space-1) var(--space-5);
+  padding: var(--space-4) 0;
+  border-top: var(--border-width) solid var(--line);
 }
 .day:first-child {
   border-top: 0;
-  padding-top: 4px;
+  padding-top: var(--space-1);
 }
 .day__head {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding-top: 10px;
+  padding-top: var(--space-2);
 }
 .day__label {
   font-size: var(--fs-body);
@@ -45,8 +45,8 @@
   font-weight: 700;
 }
 .day__today {
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--travel-fill);
   color: var(--travel-on);
   font-size: var(--fs-meta);
@@ -54,7 +54,7 @@
 }
 .is-today {
   margin-inline: -12px;
-  padding-inline: 12px;
+  padding-inline: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--travel-soft);
 }
@@ -62,7 +62,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   min-height: 44px;
 }
 .day__empty .link {
@@ -79,9 +79,9 @@
   display: grid;
   grid-template-columns: 7.5rem 36px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 60px;
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .event:first-child {
   border-top: 0;
@@ -149,7 +149,7 @@
     flex-direction: row;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 10px;
+    gap: var(--space-1) var(--space-2);
     padding-top: 0;
   }
   .event {
@@ -157,8 +157,8 @@
     grid-template-areas:
       'icon time edit'
       'icon text edit';
-    gap: 0 12px;
-    padding: 10px 0;
+    gap: 0 var(--space-3);
+    padding: var(--space-2) 0;
   }
   .event__icon {
     grid-area: icon;
@@ -178,8 +178,8 @@
 // Aus einer Buchung abgeleitet (Reisen V2 Stufe 2): kleine Marke, sonst wie ein Programmpunkt
 .event__badge {
   display: inline-block;
-  margin-right: 6px;
-  padding: 0 6px;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--travel-soft);
   color: var(--text-link);
@@ -208,8 +208,8 @@
 .event__clash {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  margin-top: 4px;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
   color: var(--text-primary);
   font-size: var(--fs-meta);
   font-weight: 600;

@@ -1,14 +1,14 @@
 // Reise › Übersicht › Vorschläge zur Reise (Travel TC2): Zeilen wie „Zuhause vorbereiten“, Grund unter dem Titel.
 :host {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 :host:empty {
   display: none;
 }
 .tsg {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .tsg .card-head {
   margin-bottom: 0;
@@ -24,11 +24,11 @@
 .tsg__item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
 }
 .tsg__item + .tsg__item {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .tsg__icon {
   flex: none;
@@ -40,7 +40,7 @@
 .tsg__body {
   display: grid;
   flex: 1;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 .tsg__reason {
@@ -52,7 +52,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: var(--space-2) var(--space-3);
 }
 .tsg__actions button {
   min-height: 44px;
@@ -61,7 +61,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .tsg__member select {
   min-height: 44px;

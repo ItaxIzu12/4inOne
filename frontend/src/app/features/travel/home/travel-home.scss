@@ -2,7 +2,7 @@
 // nebeneinander ab Tablet. Nur globale Tokens und die Travel-Editorial-Werte (trip-common.scss), keine eigene Farbe.
 :host {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .th-hero {
   min-width: 0;
@@ -11,7 +11,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--space-2) var(--space-4);
 }
 .th-none > app-icon {
   width: 32px;
@@ -22,12 +22,12 @@
   display: flex;
   flex-wrap: wrap;
   grid-column: 1 / -1;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .th-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 // Unterwegs: Budget & Sparen vor der Vorbereitung
@@ -35,7 +35,7 @@
   order: -1;
 }
 .th-none__drafts {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
 }
 // Kurze Zustände in einer Buchungszeile („jetzt“, „noch nicht gebucht“) – Text, Farbe nur zusätzlich
 .th-tag {
@@ -55,16 +55,16 @@
 }
 .th-rows li + li,
 .th-prep li + li {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .th-row {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 56px;
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -122,10 +122,10 @@
 .th-prep__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 12px;
+  gap: var(--space-2) var(--space-3);
   width: 100%;
   min-height: 52px;
-  padding: 10px 0;
+  padding: var(--space-2) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -146,11 +146,11 @@
 // ---------- Budget & Sparen ----------
 .th-money {
   display: grid;
-  gap: 6px;
-  padding: 10px 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
 }
 .th-money + .th-money {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .th-money h3 {
   color: var(--text-muted);
@@ -170,28 +170,28 @@
 // ---------- Flüge ----------
 .th-section {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .th-section__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 // ---------- Schnellzugriff ----------
 .th-quick {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 .th-quick__item {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 48px;
-  padding: 0 12px;
-  border: 1px solid var(--border-subtle);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-primary);
@@ -215,10 +215,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
   color: var(--text-secondary);
@@ -236,7 +236,7 @@
 .th-choose ul {
   position: relative; // hält das unsichtbare Trennzeichen (.sr-only, absolut) im Scrollbereich
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -247,9 +247,9 @@
   display: grid;
   gap: 0;
   min-height: 44px;
-  padding: 6px 14px;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-pill, 999px);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text-primary);
   font: inherit;
@@ -277,13 +277,13 @@
 }
 .th-choose__rule {
   display: block;
-  margin-top: 6px;
+  margin-top: var(--space-2);
   font-size: var(--fs-meta);
 }
 // Eigenes Titelbild: flacher Streifen über der Bordkarte – kein Hero, die Bordkarte bleibt das Wichtigste
 .th-hero {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .th-hero__cover {
   overflow: hidden;
@@ -299,11 +299,11 @@
 .th-today__list li {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
   align-items: baseline;
   min-height: 44px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--border-subtle);
 }
 .th-today__list li:last-child {
   border-bottom: 0;
@@ -326,10 +326,10 @@
 .th-today__stay {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 12px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .th-today__stay app-icon {
   width: 20px;
@@ -343,7 +343,7 @@
 .th-review__trip {
   display: grid;
   gap: 2px;
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   padding: 0;
   border: 0;
   background: none;
@@ -370,7 +370,7 @@
 }
 .th-review__facts {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
 }
 .th-review__facts dt {
@@ -383,7 +383,7 @@
   white-space: pre-line;
 }
 .th-review__h {
-  margin: 16px 0 4px;
+  margin: var(--space-4) 0 var(--space-1);
   font-size: var(--fs-secondary);
   color: var(--text-secondary);
 }
@@ -412,9 +412,9 @@ a.link {
   }
   .th-quick__item {
     flex-direction: column;
-    gap: 4px;
+    gap: var(--space-1);
     min-height: 64px;
-    padding: 8px;
+    padding: var(--space-2);
     text-align: center;
   }
 }

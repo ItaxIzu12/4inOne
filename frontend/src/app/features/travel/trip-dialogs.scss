@@ -9,18 +9,18 @@
   z-index: 2;
   top: 0;
   display: grid;
-  gap: 6px;
-  margin: 0 0 4px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
   box-shadow: var(--shadow-subtle);
-  padding: 16px 18px;
-  border-radius: 16px var(--radius-sm) 16px 16px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg) var(--radius-sm) var(--radius-lg) var(--radius-lg);
   background: var(--travel-hero-bg, var(--travel-fill)); // Live-Bordkarte wie die Bordkarte: Deep Ocean
   color: var(--travel-on);
 }
 .ticket-preview__route {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 .ticket-preview__route b {
@@ -42,7 +42,7 @@
   display: flex;
   flex: 1 1 60px;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 40px;
 }
 .ticket-preview__path i {
@@ -64,8 +64,8 @@
 .form-step {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 10px 0 -2px;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 -2px;
   color: var(--text-primary);
   font-size: var(--fs-body);
   font-weight: 700;
@@ -89,23 +89,23 @@
 // ---------- Chips: Verkehrsmittel und Kategorie ----------
 .transport-field {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .transport-chips,
 .category-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .transport-chip,
 .category-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
@@ -145,7 +145,7 @@
 }
 .transport-chip:focus-visible,
 .category-chip:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -160,7 +160,7 @@
   }
   .transport-chip,
   .category-chip {
-    padding: 0 12px;
+    padding: 0 var(--space-3);
   }
 }
 
@@ -177,22 +177,22 @@
 
 /* Hinweis vor dem Speichern (Reise überschneidet sich, Buchung gibt es vielleicht schon) – rein informativ */
 .overlap-warning {
-  padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
+  padding: var(--space-4);
+  border: var(--border-width) solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
   border-radius: var(--radius-lg);
   background: var(--warning-soft);
   color: var(--warning);
 }
 .overlap-warning p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: inherit;
 }
 .overlap-warning ul {
-  margin: 0 0 10px;
-  padding-left: 20px;
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-5);
 }
 .overlap-warning li {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 .overlap-warning .muted {
   color: var(--warning);
@@ -202,7 +202,7 @@
 .places-field,
 .cover-field {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .places-field__label {
   color: var(--text-primary);
@@ -215,7 +215,7 @@
 .places-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -225,9 +225,9 @@
   align-items: center;
   gap: 2px;
   min-height: 44px;
-  padding-left: 14px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  padding-left: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
   background: var(--travel-soft);
   color: var(--text-primary);
   font-size: var(--fs-secondary);
@@ -239,7 +239,7 @@
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: none;
   color: var(--text-secondary);
   cursor: pointer;
@@ -259,11 +259,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 8px;
+  gap: var(--space-2);
 }
 // Knopf auf Höhe des Eingabefelds (unter der Beschriftung)
 .places-field__add > button {
-  margin-top: 26px;
+  margin-top: var(--space-5);
 }
 @media (max-width: 480px) {
   .places-field__add {
@@ -282,12 +282,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--space-2) var(--space-4);
 }
 .cover-field__pick {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   cursor: pointer;
 }
 .cover-field__pick:focus-within {
@@ -296,13 +296,13 @@
 }
 .duplicate-options {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   border: 0;
 }
 .duplicate-options legend {
-  margin-bottom: 6px;
+  margin-bottom: var(--space-2);
   color: var(--text-primary);
   font-size: var(--fs-secondary);
   font-weight: 700;
@@ -310,7 +310,7 @@
 .list-notice {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: var(--space-4) 0 0;
   color: var(--success-text, var(--success));
   font-size: var(--fs-secondary);

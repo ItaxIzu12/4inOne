@@ -6,9 +6,9 @@
 }
 .flight {
   display: grid;
-  gap: 14px;
-  padding: 18px 20px;
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   box-shadow: var(--travel-card-shadow, none);
@@ -22,7 +22,7 @@
 .flight__trip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
@@ -36,7 +36,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-2);
 }
 .flight__carrier {
   color: var(--text-primary);
@@ -52,12 +52,12 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin-left: auto;
 }
 .flight__leg {
-  padding: 2px 8px;
-  border: 1px solid var(--border-strong);
+  padding: 2px var(--space-2);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-pill);
   color: var(--text-primary);
   font-size: var(--fs-caption);
@@ -66,7 +66,7 @@
 .flight__private {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--text-secondary);
   font-size: var(--fs-caption);
 }
@@ -76,7 +76,7 @@
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(64px, 1fr) minmax(0, auto);
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .flight__end {
   display: grid;
@@ -101,7 +101,7 @@
   font-variant-numeric: tabular-nums;
 }
 .flight__time small {
-  margin-left: 4px;
+  margin-left: var(--space-1);
   color: var(--text-secondary);
   font-size: var(--fs-caption);
   font-weight: 500;
@@ -150,7 +150,7 @@
   position: relative;
   width: 20px;
   height: 20px;
-  padding: 0 6px;
+  padding: 0 var(--space-2);
   background: var(--surface-card);
   box-sizing: content-box;
 }
@@ -159,10 +159,10 @@
 .flight__facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 22px;
+  gap: var(--space-2) var(--space-5);
   margin: 0;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--border-subtle);
+  padding: var(--space-3) 0 0;
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .flight__facts div {
   display: grid;
@@ -183,8 +183,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  padding: 10px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-pressed);
 }
@@ -219,8 +219,8 @@
 }
 .flight__checkin-btn {
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-primary);
@@ -243,7 +243,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .flight__source {
   color: var(--text-secondary);
@@ -251,15 +251,15 @@
 }
 .flight__actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   margin-left: auto;
 }
 .flight__pass {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--travel-fill);
@@ -294,10 +294,10 @@
 
 @media (max-width: 420px) {
   .flight {
-    padding: 16px;
+    padding: var(--space-4);
   }
   .flight__route {
-    gap: 8px;
+    gap: var(--space-2);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

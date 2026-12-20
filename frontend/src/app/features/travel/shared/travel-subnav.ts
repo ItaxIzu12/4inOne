@@ -64,9 +64,9 @@ export function travelSectionFor(url: string): TravelSection | null {
     }
     .subnav {
       display: flex;
-      gap: 4px;
-      margin: 0 0 16px;
-      padding: 4px;
+      gap: var(--space-1);
+      margin: 0 0 var(--space-4);
+      padding: var(--space-1);
       border-radius: var(--radius-md);
       background: var(--surface-pressed);
       overflow-x: auto;
@@ -76,10 +76,10 @@ export function travelSectionFor(url: string): TravelSection | null {
       display: inline-flex;
       flex: none;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       min-height: 44px; /* Touch-Ziel ≥ 44 px (WCAG 2.5.5) */
-      padding: 0 14px;
-      border-radius: 10px;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-sm);
       color: var(--text-secondary);
       font-size: var(--fs-secondary);
       font-weight: 600;

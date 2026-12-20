@@ -1,7 +1,7 @@
 // Vorlagen-Editor (docs/travel/TRAVEL_CHECKLIST_TEMPLATES.md) – ruhige Liste, eine Zeile je Eintrag
 .tpl-note {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
@@ -14,14 +14,14 @@
 }
 .tpl-rows {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 .tpl-rows legend {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
   padding: 0;
   font-weight: 600;
 }
@@ -32,7 +32,7 @@
 }
 .tpl-rows__list {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -40,7 +40,7 @@
 .tpl-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(176px, 0.8fr) 60px 44px;
-  gap: 6px;
+  gap: var(--space-2);
   align-items: center;
 }
 .tpl-row--tasks {
@@ -49,8 +49,8 @@
 .tpl-row input {
   width: 100%;
   min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--border-control);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--border-control);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-primary);
@@ -59,7 +59,7 @@
 .tpl-row__days {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
   white-space: nowrap;

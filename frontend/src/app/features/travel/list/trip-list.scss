@@ -11,13 +11,13 @@
 .group__title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
   font-size: var(--fs-body);
 }
 .group__count {
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--surface-sunken);
   color: var(--text-secondary);
   font-size: var(--fs-caption);
@@ -26,7 +26,7 @@
 .group__toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -44,11 +44,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-2);
 }
 .passes {
   display: grid;
-  gap: 14px;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -116,7 +116,7 @@
   position: relative;
 }
 .card-item:has(.item-menu) .later-card__head {
-  padding-right: 40px;
+  padding-right: var(--space-7);
 }
 .card-item .item-menu {
   position: absolute;
@@ -125,7 +125,7 @@
 }
 .card-item:has(.later-card__cover) .item-menu {
   // Auf einem Foto: Knopf auf eigener Fläche, damit er auf jedem Bild lesbar bleibt
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-card);
   box-shadow: var(--elevation-1);
 }
@@ -143,8 +143,8 @@
 .later {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 12px;
-  margin: 14px 0 0;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -154,11 +154,11 @@
 .later-card {
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 150px;
-  padding: 16px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   color: inherit;
@@ -174,13 +174,13 @@
 }
 .later-card:focus-visible,
 .row:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 .later-card__head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 .later-card__title {
@@ -219,14 +219,14 @@
 }
 .later-card__prep {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   margin-top: auto;
 }
 .later-card__prep .bar {
   display: block;
   height: 4px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--travel-soft);
 }
 .later-card__prep .bar > span {
@@ -267,8 +267,8 @@
   flex: 0 0 48px;
   overflow: hidden;
   width: 48px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-sm);
   background: var(--surface-card);
   text-align: center;
 }
@@ -281,7 +281,7 @@
   letter-spacing: 0.04em;
 }
 .leaf b {
-  padding: 3px 0 4px;
+  padding: var(--space-1) 0 var(--space-1);
   color: var(--text-primary);
   font-family: var(--font-display);
   font-size: 20px;
@@ -299,13 +299,13 @@
 .rows {
   margin: 0;
   padding: 0 var(--space-4);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   list-style: none;
 }
 .rows li + li {
-  border-top: 1px solid var(--border-subtle);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .row {
   display: grid;
@@ -392,8 +392,8 @@
 
 .empty--first {
   max-width: 560px;
-  margin: 24px auto 0;
-  padding: 40px 24px;
+  margin: var(--space-5) auto 0;
+  padding: var(--space-7) var(--space-5);
 }
 .empty--first p {
   max-width: 40ch;

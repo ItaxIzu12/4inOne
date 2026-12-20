@@ -1,20 +1,20 @@
 // Reise › Übersicht › Bordkarten (Schritt 1): Liste der eigenen Karten, ein Knopf zum Hinzufügen (Datei-Auswahl).
 .bp__list {
   display: grid;
-  gap: 8px;
-  margin: 0 0 12px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
   padding: 0;
   list-style: none;
 }
 .bp__item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 56px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md, 12px);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
   background: var(--surface-card);
   color: inherit;
   font: inherit;
@@ -54,7 +54,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--text-link, var(--travel-accent));
   font-size: var(--fs-meta);
   font-weight: 600;
@@ -65,21 +65,21 @@
 }
 .bp__empty,
 .bp__note {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
 .bp__note {
-  margin: 10px 0 0;
+  margin: var(--space-2) 0 0;
 }
 .bp__add {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
   background: var(--travel-fill, var(--brand-primary));
   color: var(--travel-on);
   font-weight: 600;
@@ -106,7 +106,7 @@
   }
 }
 .bp__msg {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-meta);
   &:empty {
     margin: 0;
@@ -116,10 +116,10 @@
 // Vorschlag „Als Flug übernehmen“ (Reisen V2 Stufe 3): leise Fläche, die Entscheidung liegt bei der Person
 .bp__suggest {
   display: grid;
-  gap: 10px;
-  margin-top: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--travel-soft);
 }
@@ -132,11 +132,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .bp__take {
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--travel-fill);
@@ -159,10 +159,10 @@
   }
 }
 .bp__old {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   summary {
     min-height: 44px;
-    padding: 10px 0;
+    padding: var(--space-2) 0;
     color: var(--text-link, var(--travel-accent));
     font-size: var(--fs-meta);
     font-weight: 600;

@@ -3,7 +3,7 @@
 .bpi__loading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   app-icon {
@@ -14,11 +14,11 @@
 .bpi__file {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 0 0 12px;
-  padding: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md, 12px);
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
   background: var(--surface-card);
   > app-icon {
     flex: none;
@@ -40,16 +40,16 @@
   }
 }
 .bpi__note {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
 .bpi__warn,
 .bpi__flag {
-  margin: 0 0 12px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
-  border-radius: var(--radius-md, 12px);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
+  border-radius: var(--radius-md);
   background: var(--warning-soft);
   color: var(--warning);
   p {
@@ -59,17 +59,17 @@
 }
 .bpi__segments {
   display: grid;
-  gap: 14px;
-  margin: 4px 0 12px;
+  gap: var(--space-3);
+  margin: var(--space-1) 0 var(--space-3);
 }
 .bpi__seg {
   min-width: 0;
   margin: 0;
-  padding: 12px 14px 4px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   legend {
-    padding: 0 6px;
+    padding: 0 var(--space-2);
     font-weight: 600;
   }
   &.is-off {
@@ -80,9 +80,9 @@
 .bpi__check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 44px;
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--text-primary);
   font-size: var(--fs-secondary);
   cursor: pointer;
@@ -94,7 +94,7 @@
   }
 }
 .bpi__pnr {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   font-size: var(--fs-secondary);
   small {
     color: var(--text-secondary);
@@ -104,14 +104,14 @@
 .bpi__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 14px 12px;
-  margin-bottom: 14px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 // Unsicher oder fehlt: linker Randstrich in Warnfarbe; der Hinweistext unter dem Feld sagt, was zu prüfen ist
 .bpi__field {
   min-width: 0;
   &.is-uncertain {
-    padding-left: 10px;
+    padding-left: var(--space-2);
     border-left: 3px solid var(--warning);
   }
   &.is-missing:not(.is-uncertain) {
@@ -119,7 +119,7 @@
   }
 }
 .bpi__error {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   color: var(--danger);
   font-size: var(--fs-secondary);
 }

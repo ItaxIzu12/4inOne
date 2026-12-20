@@ -3,7 +3,7 @@
 // ../trip-dialogs.scss.
 .field-row {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .field-row > * {
   flex: 1;

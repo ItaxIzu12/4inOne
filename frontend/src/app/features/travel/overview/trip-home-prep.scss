@@ -1,14 +1,14 @@
 // Reise › Übersicht › Zuhause vorbereiten (Home Phase 08 § 6): feste Vorlagen, Aufgaben landen im Haushalt.
 :host {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 :host:empty {
   display: none;
 }
 .thp {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .thp .card-head {
   margin-bottom: 0;
@@ -23,12 +23,12 @@
 .thp__list li {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 52px;
 }
 .thp__list li + li,
 .thp__choices li + li {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .thp__list li > span,
 .thp__choice span {
@@ -44,17 +44,17 @@
 }
 .thp__form {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .thp__choices li {
   display: grid;
-  gap: 6px;
-  padding: 6px 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
 }
 .thp__choice {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 48px;
   cursor: pointer;
 }
@@ -66,8 +66,8 @@
 }
 .thp__due {
   display: grid;
-  gap: 4px;
-  padding-left: 30px;
+  gap: var(--space-1);
+  padding-left: calc(20px + var(--space-2)); // genau unter dem Text: Kästchen (20 px) + Abstand von .thp__choice
   max-width: 280px;
 }
 .thp__label {
@@ -78,12 +78,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .thp__note {
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border-left: 3px solid var(--warning);
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
   font-size: var(--fs-secondary);
 }
@@ -93,7 +93,7 @@
   font-weight: 600;
 }
 .thp__history {
-  padding-left: 18px;
+  padding-left: var(--space-4);
   list-style: disc;
   color: var(--text-secondary);
   font-size: var(--fs-meta);

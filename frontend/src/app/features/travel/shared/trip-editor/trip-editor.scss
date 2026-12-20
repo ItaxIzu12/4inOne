@@ -3,7 +3,7 @@
 .more-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -24,13 +24,13 @@
 .more {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
 }
 .overlap-warning .small {
   font-size: var(--fs-meta);
 }
 .field-error {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--error);
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -39,7 +39,7 @@
 // Gepäck: kombinierbare Chips (wie die Kategorie-Chips in Finanzen), ausgewählt mit Häkchen — nicht nur über Farbe.
 .baggage-field {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .baggage-field__label {
   color: var(--text, var(--text-primary));
@@ -52,16 +52,16 @@
 .baggage-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .baggage-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;

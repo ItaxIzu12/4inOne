@@ -6,22 +6,22 @@
 .flights-page {
   max-width: var(--content-max-width);
   margin: auto;
-  padding: 34px var(--content-padding-x) var(--space-8);
+  padding: var(--space-6) var(--content-padding-x) var(--space-8);
 }
 .subtitle {
-  margin: 4px 0 16px;
+  margin: var(--space-1) 0 var(--space-4);
 }
 .fl-section {
   display: grid;
-  gap: 12px;
-  margin-bottom: 24px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 .fl-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .fl-head h2,
 .fl-year {
@@ -29,12 +29,12 @@
   font-size: var(--fs-section);
 }
 .fl-year {
-  margin: 16px 0 6px;
+  margin: var(--space-4) 0 var(--space-2);
   font-size: var(--fs-subsection);
 }
 .fl-trip {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   max-width: 420px;
 }
 .fl-trip label {
@@ -47,13 +47,13 @@
 }
 .fl-error {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   justify-items: start;
 }
 .fl-archive summary {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 44px;
   font-weight: 700;
   cursor: pointer;
@@ -68,7 +68,7 @@
 }
 .fl-archive-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -76,9 +76,9 @@
 .fl-archive-list li {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-subtle);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--border-subtle);
 }
 .field-error {
   color: var(--error);
@@ -86,17 +86,17 @@
 }
 @media (max-width: 760px) {
   .flights-page {
-    padding-top: 20px;
+    padding-top: var(--space-5);
   }
 }
 
 // Verbindungen (Flight Management 05.12.2026): Segmente einer Verbindung mit Umstieg dazwischen
 .fl-journey {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .fl-journey__title {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--text-secondary);
   font-size: var(--fs-caption);
   font-weight: 700;
@@ -104,11 +104,11 @@
 .fl-layover {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
-  padding: 2px 0 2px 20px;
-  border-left: 2px dashed var(--border-strong);
-  margin-left: 20px;
+  padding: 2px 0 2px var(--space-5);
+  border-left: var(--border-width-strong) dashed var(--border-strong);
+  margin-left: var(--space-5);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
@@ -122,8 +122,8 @@
 .fl-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 28px;
-  margin: 8px 0 4px;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-2) 0 var(--space-1);
 }
 .fl-stats div {
   display: grid;

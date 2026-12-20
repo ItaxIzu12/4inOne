@@ -103,7 +103,7 @@ import { ReisenApi } from '../data/travel-api.service';
     .pnote__saved {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       margin: var(--space-2) 0 0;
       color: var(--success-text, var(--success));
       font-size: var(--fs-meta);

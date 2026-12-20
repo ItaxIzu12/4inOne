@@ -15,14 +15,14 @@
 .reisen-page {
   max-width: var(--content-max-width);
   margin: auto;
-  padding: 34px var(--content-padding-x) var(--space-8);
+  padding: var(--space-6) var(--content-padding-x) var(--space-8);
 }
 .page-heading,
 .heading-copy {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .heading-copy {
   justify-content: flex-start;
@@ -57,7 +57,7 @@ small {
   line-height: 1.6;
 }
 .subtitle {
-  margin: 5px 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--fs-body);
 }
 button,
@@ -86,15 +86,15 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 10px 16px;
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   font-size: var(--fs-secondary);
 }
 .primary,
 .btn-primary {
-  border: 1px solid var(--accent-hover);
+  border: var(--border-width) solid var(--accent-hover);
   background: var(--accent);
   color: var(--travel-on);
   font-weight: 600;
@@ -110,7 +110,7 @@ textarea:focus-visible {
 }
 .secondary {
   font-weight: 600; // wie Sekundär-Buttons in allen Bereichen
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   background: var(--travel-soft);
   color: var(--text-link-hover);
 }
@@ -120,7 +120,7 @@ textarea:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 0;
-  margin: -10px 0 6px;
+  margin: -10px 0 var(--space-2);
   padding: 0;
   list-style: none;
   font-size: var(--fs-secondary);
@@ -132,13 +132,13 @@ textarea:focus-visible {
 }
 .crumbs li + li::before {
   content: '›' / '';
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   color: var(--text-secondary);
 }
 .crumbs a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
   color: var(--text-link-hover);
   font-weight: 600;
@@ -181,7 +181,7 @@ textarea:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
 }
 .subtitle__sep {
   color: var(--text-secondary);
@@ -189,11 +189,11 @@ textarea:focus-visible {
 .card-state {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   max-width: 520px;
-  margin: 24px auto 0;
-  padding: 36px 20px;
-  border: 1px solid var(--border-subtle);
+  margin: var(--space-5) auto 0;
+  padding: var(--space-7) var(--space-5);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   text-align: center;
@@ -236,21 +236,21 @@ textarea:focus-visible {
 }
 .empty {
   text-align: center;
-  padding: 40px 16px;
+  padding: var(--space-7) var(--space-4);
 }
 .empty > app-icon {
   width: 34px;
   height: 34px;
   color: var(--text-link);
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3);
 }
 .empty p {
   max-width: 40ch;
-  margin: 10px auto 18px;
+  margin: var(--space-2) auto var(--space-4);
 }
 .state {
   text-align: center;
-  padding: 40px 16px;
+  padding: var(--space-7) var(--space-4);
 }
 .icon-btn {
   display: grid;
@@ -272,17 +272,17 @@ textarea:focus-visible {
   height: 20px;
 }
 .list {
-  margin: 16px 0 0;
+  margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;
 }
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 56px;
-  padding: 4px 0;
-  border-top: 1px solid var(--border-subtle);
+  padding: var(--space-1) 0;
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .list > .row:first-child {
   border-top: 0;
@@ -290,15 +290,15 @@ textarea:focus-visible {
 .add-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 16px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 .add-form input[type='text'],
 .add-form input[type='number'] {
   flex: 1 1 200px;
   min-width: 0;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
@@ -312,14 +312,14 @@ textarea:focus-visible {
   flex: 1 1 160px;
 }
 .field-error {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--error);
   font-size: var(--fs-meta);
   font-weight: 700;
 }
 .field-row {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .field-row > * {
   flex: 1;
@@ -328,12 +328,12 @@ textarea:focus-visible {
 .form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .smart-setup {
   text-align: center;
   align-items: center;
-  padding: 8px 4px;
+  padding: var(--space-2) var(--space-1);
 }
 .smart-setup-icon {
   display: grid;
@@ -351,9 +351,9 @@ textarea:focus-visible {
 .smart-setup-actions {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
   width: 100%;
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 .smart-setup-actions .primary,
 .smart-setup-actions .secondary {
@@ -364,8 +364,8 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin: 0 8px 8px 0;
-  padding: 0 16px;
+  margin: 0 var(--space-2) var(--space-2) 0;
+  padding: 0 var(--space-4);
   border-radius: var(--radius-md);
   text-decoration: none;
 }

@@ -1,14 +1,14 @@
 // Reise › Budget: Übersicht, Kategorien, Ausgaben. Alles in einer Spalte, damit es am Handy gleich bleibt.
 :host {
   display: grid;
-  gap: 14px;
+  gap: var(--space-3);
   max-width: 880px;
 }
 .kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0 0 14px;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
 }
 .kpis dt {
   color: var(--text-muted);
@@ -32,31 +32,31 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .calc {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-size: var(--fs-meta);
 }
 .rate-note {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-caption);
   line-height: 1.45;
 }
 .cats {
   display: grid;
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
 .cats li + li {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 // Jede Zeile ist ein Knopf: öffnet „Kategorie planen“ (Betrag ändern oder Planung entfernen).
 .cat {
   display: grid;
   // Feste rechte Spalte, damit alle Balken gleich lang sind.
   grid-template-columns: minmax(0, 1fr) 10.5rem;
-  gap: 6px 12px;
+  gap: var(--space-2) var(--space-3);
   width: 100%;
-  padding: 12px 0;
+  padding: var(--space-3) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -75,7 +75,7 @@
 .cat__name {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
   color: var(--text-primary);
 }
@@ -113,15 +113,15 @@
   list-style: none;
 }
 .exp li + li {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .exp__row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 56px;
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -148,13 +148,13 @@
   height: 18px;
 }
 .exp-day {
-  margin: 16px 0 2px;
+  margin: var(--space-4) 0 2px;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
   font-weight: 700;
 }
 .card-head + .exp-day {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .exp__title {
   display: grid;
@@ -185,17 +185,17 @@
   font-weight: 500;
 }
 .more {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 // Prognose „Mit Gebuchtem“ (Reisebudget 05.12.2026): eine ruhige Zeile unter der Rechnung, kein vierter KPI.
 .outlook {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 12px;
-  margin: 10px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--line);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
@@ -205,7 +205,7 @@
 }
 // Gebucht, noch nicht erfasst: Zeilen wie Ausgaben, rechts „Als Ausgabe übernehmen“.
 .open-lead {
-  margin: 4px 0 6px;
+  margin: var(--space-1) 0 var(--space-2);
   font-size: var(--fs-meta);
 }
 .open {
@@ -216,12 +216,12 @@
 .open li {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 56px;
-  padding: 8px 0;
+  padding: var(--space-2) 0;
 }
 .open li + li {
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
 }
 .open__adopt {
   flex: none;
@@ -230,13 +230,13 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
-  margin-top: 6px;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 .note {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--text-muted);
   font-size: var(--fs-meta);
   line-height: 1.45;
@@ -272,7 +272,7 @@
   gap: 2px;
   height: 14px;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--travel-soft);
 }
 .stack i {
@@ -286,8 +286,8 @@
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 10px 0 0;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
   color: var(--text-secondary);
@@ -296,12 +296,12 @@
 .legend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .legend i {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .legend b {
   color: var(--text-primary);
@@ -335,5 +335,5 @@
 }
 
 .savings__line {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
