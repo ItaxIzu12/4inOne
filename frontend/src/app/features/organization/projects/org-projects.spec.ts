@@ -221,6 +221,23 @@ describe('OrgProjectDetail via OrgProjects', () => {
     fixture.detectChanges();
     expect(calls[1]).toEqual({ description: 'Text', color: 'green', version: 2 });
   });
+  it('a change right after a save answer uses the saved version, even before the view has caught up', () => {
+    // Antwort kommt sofort (Demo); ohne neues Rendern dazwischen hätte die zweite Änderung noch Version 1 → 409
+    const calls: { version?: number }[] = [];
+    const { el } = openDetail({
+      milestones: () => of([]),
+      updateProject: (_id, data) => (calls.push(data), of(project(1, { title: 'Neu', version: calls.length + 1 }))),
+    }, project(1, { title: 'Alt' }));
+    const title = el.querySelector('#pd-title') as HTMLInputElement;
+    title.value = 'Neu';
+    title.dispatchEvent(new Event('input'));
+    title.dispatchEvent(new Event('blur'));
+    const desc = el.querySelector('#pd-desc') as HTMLTextAreaElement;
+    desc.value = 'Text';
+    desc.dispatchEvent(new Event('input'));
+    desc.dispatchEvent(new Event('blur'));
+    expect(calls.map((c) => c.version)).toEqual([1, 2]);
+  });
   // ---------- Ziele und Fortschritt (Planner Phase 08, Ausbau 14.12.2026) ----------
 
   function openFrom(api: Partial<OrganisationApi>, list: PlannerProject[], id: number) {

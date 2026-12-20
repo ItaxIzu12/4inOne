@@ -297,6 +297,13 @@ export class OrgProjectDetail {
 
   /** Wartende Änderungen, solange eine Anfrage läuft – danach in einer Anfrage mit der neuen Version. */
   private pending: { changes: ProjectChanges; after: ((saved: PlannerProject) => void)[] } | null = null;
+  /** Zuletzt gespeicherte Version: das Input `project` kommt erst beim nächsten Rendern nach. Eine Änderung direkt
+   * nach einer Antwort (Beschreibung verlassen, gleich Farbe tippen) ginge sonst mit der alten Version raus → 409. */
+  private savedVersion: { id: number; version: number } | null = null;
+  private currentVersion(): number {
+    const p = this.project();
+    return this.savedVersion?.id === p.id && this.savedVersion.version > p.version ? this.savedVersion.version : p.version;
+  }
 
   /** Eine Änderung mit Version speichern. Nie zwei Anfragen gleichzeitig: was während einer Anfrage geändert wird,
    * geht danach gesammelt raus (sonst ginge es verloren oder liefe in einen falschen Konflikt).
@@ -309,12 +316,13 @@ export class OrgProjectDetail {
     }
     this.send(changes, after ? [after] : []);
   }
-  private send(changes: ProjectChanges, after: ((saved: PlannerProject) => void)[], version = this.project().version): void {
+  private send(changes: ProjectChanges, after: ((saved: PlannerProject) => void)[], version = this.currentVersion()): void {
     const p = this.project();
     this.projectSaving.set(true);
     this.error.set('');
     this.api.updateProject(p.id, { ...changes, version }).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (saved) => {
+        this.savedVersion = { id: saved.id, version: saved.version };
         this.changed.emit({ project: saved });
         after.forEach((fn) => fn(saved));
         const next = this.pending;
