@@ -192,7 +192,9 @@ Bereichsdeck), genau abgezählte Werte (Profilknopf am Handy: 3 px um den 36-px-
 Ausgleichsabstände. Gilt auch für Einzeiler und Komponenten-Stile in `.ts`. Ein begründeter Rohwert trägt einen Kommentar
 („genau …“ oder mit Verweis auf `--space-*`) und wird nicht umgestellt; so bleibt der Bereichskopf am Handy in Finanzen,
 Haushalt und Organisation bei 10 px (Titel und Reiter an derselben Stelle). Etappe 1 (Tokens), 2 (Shell, `shared`),
-3 (Finanzen), 4 (Haushalt) und 5 (Organisation) erledigt; offen: öffentliche Seiten, Reisen. Abgeleitete Maße
+3 (Finanzen), 4 (Haushalt), 5 (Organisation) und 6 (öffentliche Seiten: Landingpage, Anmeldung, Einladung, 404,
+Offline) erledigt; offen: Reisen. Große Abstände der Landingpage über 64 px (Sektionen) und die Radien des
+Telefonrahmens bleiben roh, weil die Skala dort endet. Abgeleitete Maße
 werden als `calc()` aus Tokens geschrieben (mehrtägige Kalendertermine: `calc(-1 * (var(--space-2) + 1px))`).
 
 ## 5. Schatten, Ebenen, z-Index
