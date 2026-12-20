@@ -151,3 +151,35 @@ def _connect_home_phase08():
 
 
 _connect_home_phase08()
+
+
+def _connect_trip_shopping():
+    """Travel TC5: Packliste → Einkaufsliste. Häkchen im Haushalt = gekauft (connections/trip_shopping.py)."""
+    from django.db.models.signals import post_save
+
+    from haushalt.models import ShoppingItem
+    from reisen.models import PackingItem
+
+    def shopping_saved(sender, instance, created, raw=False, **kwargs):
+        if raw or created:
+            return
+        from connections import trip_shopping
+
+        trip_shopping.shopping_item_saved(instance)
+
+    def shopping_gone(sender, instance, **kwargs):
+        from connections import trip_shopping
+
+        trip_shopping.shopping_item_deleted(instance)
+
+    def packing_gone(sender, instance, **kwargs):
+        from connections import trip_shopping
+
+        trip_shopping.packing_item_deleted(instance.pk)
+
+    post_save.connect(shopping_saved, sender=ShoppingItem, weak=False, dispatch_uid='tc5-shopping-saved')
+    post_delete.connect(shopping_gone, sender=ShoppingItem, weak=False, dispatch_uid='tc5-shopping-gone')
+    post_delete.connect(packing_gone, sender=PackingItem, weak=False, dispatch_uid='tc5-packing-gone')
+
+
+_connect_trip_shopping()

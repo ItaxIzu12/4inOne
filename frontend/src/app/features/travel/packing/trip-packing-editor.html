@@ -24,4 +24,9 @@
   <app-field label="Notiz" [optional]="true">
     <input id="packing-item-note" formControlName="note" maxlength="240" />
   </app-field>
+  <!-- Travel TC5: Grundlage für „Auf Einkaufsliste“ in der Packliste -->
+  <label class="check-row">
+    <input type="checkbox" formControlName="to_buy" />
+    <span>Muss ich noch kaufen<small>In der Packliste lässt es sich dann auf die Einkaufsliste deines Haushalts setzen.</small></span>
+  </label>
 </app-modal-form>

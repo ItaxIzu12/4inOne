@@ -205,6 +205,8 @@ export class DemoReisenApi {
       category,
       note: '',
       packed_at: ago !== null ? at(-ago, '19:00') : null,
+      // Travel TC5: zwei Sachen fehlen noch – „Auf Einkaufsliste“ in der Packliste
+      to_buy: title === 'Sonnencreme' || title === 'Regenschirm',
     })),
     ...(['Reisepass', 'Badesachen', 'Sonnenbrille', 'Sonnencreme', 'Sandalen', 'Ladegerät', 'Strandtuch', 'Reiseadapter'] as const).map(
       (title, index) => ({

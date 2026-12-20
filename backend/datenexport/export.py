@@ -34,7 +34,7 @@ from django_otp import devices_for_user
 from connections.models import (
     AssetPurchaseBooking, AutoLink, AutoLinkEvent, Connection, HiddenDerivedItem, HomeLinkEvent, MaintenanceEventLink,
     SuggestionDismissal,
-    TripCheckinTask, TripExpenseBooking, TripHomeTask,
+    TripCheckinTask, TripExpenseBooking, TripHomeTask, TripShoppingItem,
 )
 from core.households import own_household
 from core.models import (
@@ -338,6 +338,7 @@ class _Export:
             'anschaffungen_in_finanzen': self.rows(AssetPurchaseBooking._base_manager.filter(owner=user)),
             'wartungen_im_kalender': self.rows(MaintenanceEventLink._base_manager.filter(owner=user)),
             'reisevorbereitung_zuhause': self.rows(TripHomeTask._base_manager.filter(created_by=user)),
+            'packliste_einkauf': self.rows(TripShoppingItem._base_manager.filter(created_by=user)),
             'home_verbindungen_verlauf': self.rows(HomeLinkEvent._base_manager.filter(owner=user)),
             # Travel TC3: Check-in eines Flugs als Reiseaufgabe (nur Kennungen)
             'checkin_aufgaben': self.rows(TripCheckinTask._base_manager.filter(created_by=user)),

@@ -1021,6 +1021,9 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
   Bereich; die Art erklärt der Hinweis.
 - **Reise › Übersicht: Urlaubstage (20.12.2026, TC4):** Fakt in `.facts` der Reisedetails, Wert plus gedämpfte
   Erklärung in `.muted` „(Mo–Fr, ohne Feiertage)“ – die Zahl ist ein Anhaltspunkt, keine Urlaubsberechnung.
+- **Reise › Packliste: Einkaufsliste (20.12.2026, TC5):** Zustand je Punkt nur mit `app-status-label` (neutral „Kaufen“,
+  info „Auf der Einkaufsliste“, success „Gekauft“), Aktion in einer ruhigen Karte `.buy` statt eines Banners. Fokus am
+  Handy: solange „Nach oben“ sichtbar ist, gilt `scroll-padding-bottom: 132px` (styles.css), damit nichts darunter liegt.
 - **Profil: Reise-Erinnerungen (Travel R4, 18.12.2026):** `features/profile/travel-reminder-settings` – Karte
   `.data-export.reminders` nach „Push-Mitteilungen“, echte `<table>` (Kopf „Erinnerung / Glocke / Push“, Zeilenkopf
   `th scope=row` mit Name und `small`-Hinweis), Haken = projektweite runde Checkbox in `.reminders__hit` (44 × 44 px),

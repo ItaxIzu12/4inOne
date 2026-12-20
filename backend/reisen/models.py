@@ -193,6 +193,8 @@ class PackingItem(TripScopedModel):
     note = models.CharField(max_length=240, blank=True, default='')
     # Wann zuletzt abgehakt („Erledigt am 10. März“) — vom Serializer gesetzt, beim Zurücknehmen wieder leer.
     packed_at = models.DateTimeField(null=True, blank=True)
+    # Travel TC5: „Muss ich noch kaufen“ – Grundlage für „Auf Einkaufsliste“ (connections/trip_shopping.py).
+    to_buy = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['is_packed', 'id']

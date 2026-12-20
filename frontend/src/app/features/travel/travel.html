@@ -188,6 +188,7 @@
           @case ('packliste') {
             <app-trip-packing
               [items]="packing()"
+              [tripId]="trip?.id ?? null"
               [canEdit]="canEdit()"
               [busy]="quickBusy()"
               (quickAdd)="quickAddPacking($event)"

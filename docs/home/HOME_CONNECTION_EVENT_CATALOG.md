@@ -47,3 +47,7 @@ eigenen Verlauf: die Bewegungshistorie des Vorrats (`StockOperation`, Herkunft `
 | Reise abgesagt | `Trip` gespeichert | nichts ändert sich; Hinweis + „Alle offenen Aufgaben entfernen“ | – |
 | Aufgaben entfernt | Klick | offene Aufgaben archiviert, Verknüpfung weg | `UNLINK` |
 | Reise / Aufgabe gelöscht | Reisen / Haushalt | Verknüpfung weg, andere Seite bleibt | `SOURCE_GONE` / `TARGET_GONE` |
+| Packliste → Einkaufsliste (Travel TC5) | Klick „Auf Einkaufsliste“ | `ShoppingItem` je markiertem Punkt + `TripShoppingItem` | `TRIP_SHOPPING` · `CREATE` |
+| Eintrag abgehakt / Haken zurück | `ShoppingItem` gespeichert | Reise zeigt „Gekauft“ / wieder „Auf der Einkaufsliste“ | `DONE` / `UPDATE` |
+| Einkauf abgeschlossen (abgehakt entfernt) | `ShoppingItem` gelöscht | bleibt „Gekauft“ | – |
+| Offener Eintrag / Packlisten-Punkt gelöscht | Haushalt / Reisen | Zuordnung weg, Eintrag bzw. Punkt bleibt | `TARGET_GONE` / `SOURCE_GONE` |

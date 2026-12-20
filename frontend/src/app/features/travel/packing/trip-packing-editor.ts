@@ -42,6 +42,7 @@ export class TripPackingEditor {
     category: ['SONSTIGES'],
     quantity: ['1'],
     note: ['', Validators.maxLength(240)],
+    to_buy: [false],
   });
 
   constructor() {
@@ -57,6 +58,7 @@ export class TripPackingEditor {
       category: item?.category ?? 'SONSTIGES',
       quantity: String(item?.quantity ?? 1),
       note: item?.note ?? '',
+      to_buy: item?.to_buy ?? false,
     });
     this.error.set('');
   }
@@ -78,7 +80,7 @@ export class TripPackingEditor {
     this.error.set('');
     const id = this.editId();
     this.api
-      .savePackingItem({ trip: this.trip().id, title: v.title.trim(), category: v.category as PackingCategory, quantity, note: v.note.trim() }, id)
+      .savePackingItem({ trip: this.trip().id, title: v.title.trim(), category: v.category as PackingCategory, quantity, note: v.note.trim(), to_buy: v.to_buy }, id)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (saved) => {

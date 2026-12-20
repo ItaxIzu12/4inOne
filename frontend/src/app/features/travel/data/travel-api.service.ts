@@ -128,6 +128,8 @@ export interface PackingItem {
   note: string;
   /** Wann abgehakt („Erledigt am 10. März“) — setzt das Backend, null solange offen. */
   packed_at?: string | null;
+  /** Travel TC5: „Muss ich noch kaufen“ – Grundlage für „Auf Einkaufsliste“. */
+  to_buy?: boolean;
   created_at?: string;
   updated_at?: string;
 }

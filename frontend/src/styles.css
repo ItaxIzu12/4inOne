@@ -487,6 +487,11 @@ html:has(app-einkauf-tab .mode-dock) {
   html:has(.mobile-action) {
     scroll-padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
   }
+  /* Sichtbarer Knopf „Nach oben“ (bis 118 px über dem Rand, layout/back-to-top): fokussierte Elemente rechts unten
+     sollen nicht darunter liegen (WCAG 2.4.11, gefunden mit Travel TC5 am 20.12.2026). */
+  html:has(.back-to-top.visible):not(:has(.mobile-action)) {
+    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+  }
   /* über dem festen Hauptknopf unten (shared/ui/mobile-action) */
   body:has(.mobile-action) app-back-to-top .back-to-top {
     bottom: calc(142px + env(safe-area-inset-bottom, 0px));

@@ -286,7 +286,7 @@ class TripScopedSerializer(serializers.ModelSerializer):
 class PackingItemSerializer(TripScopedSerializer):
     class Meta:
         model = PackingItem
-        fields = ['id', 'trip', 'title', 'is_packed', 'quantity', 'category', 'note', 'packed_at', 'created_at', 'updated_at']
+        fields = ['id', 'trip', 'title', 'is_packed', 'quantity', 'category', 'note', 'to_buy', 'packed_at', 'created_at', 'updated_at']
         read_only_fields = ['id', 'packed_at', 'created_at', 'updated_at']
 
     def _stamp(self, validated_data, before: bool):

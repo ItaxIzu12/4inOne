@@ -221,6 +221,21 @@ export interface HomePreparation {
   next_title: string | null;
 }
 
+// --------------------------------------------------------------------------- Packliste → Einkaufsliste (Travel TC5)
+
+export type TripShoppingStatus = 'on_list' | 'bought';
+
+export interface TripShoppingState {
+  trip: Id;
+  available: boolean;
+  problem: string;
+  /** Markierte Punkte („muss ich kaufen“), die noch nicht auf einer Einkaufsliste stehen. */
+  to_buy_open: number;
+  /** Name der Liste nur für den eigenen Haushalt, sonst leer. */
+  items: { packing_item: Id; status: TripShoppingStatus; list_name: string }[];
+  results?: { packing_item: Id; status: 'created' | 'exists' }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class HomeLinksApi {
   private readonly http = inject(HttpClient);
@@ -301,6 +316,15 @@ export class HomeLinksApi {
   }
   removeTripPreparation(tripId: Id, key: string | null): Observable<TripPrepState> {
     return this.http.delete<TripPrepState>(`${this.engine}/reisen/${tripId}/vorbereitung/`, { params: key ? { vorlage: key } : {} });
+  }
+
+  // 7. Packliste → Einkaufsliste (Travel TC5)
+  tripShopping(tripId: Id): Observable<TripShoppingState> {
+    return this.http.get<TripShoppingState>(`${this.engine}/reisen/${tripId}/einkauf/`);
+  }
+  /** Ohne Auswahl alle markierten Punkte, die noch auf keiner Liste stehen. */
+  addTripShopping(tripId: Id, packingItems?: Id[]): Observable<TripShoppingState> {
+    return this.http.post<TripShoppingState>(`${this.engine}/reisen/${tripId}/einkauf/`, packingItems ? { packing_items: packingItems } : {});
   }
 }
 

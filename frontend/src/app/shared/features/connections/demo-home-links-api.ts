@@ -20,6 +20,7 @@ import {
   TakeoverResult,
   TripPrepChoice,
   TripPrepState,
+  TripShoppingState,
   HomePreparation,
 } from './home-links-api.service';
 
@@ -73,6 +74,8 @@ export class DemoHomeLinksApi {
   private autoList: { id: Id; name: string } | null = null;
   private readonly events = new Map<string, { link: MaintenanceEventLink; history: HistoryEntry[] }>();
   private readonly prep = new Map<string, { key: string; taskId: Id; title: string; due: string; created: string }[]>();
+  /** TC5: Packlisten-Punkt → Eintrag auf der Standardliste; `checked` zuletzt gesehen (abgehakt entfernt = gekauft). */
+  private readonly shopping = new Map<string, { trip: string; item: Id; checked: boolean }>();
 
   private log(key: string, action: string, label: string): void {
     this.history.set(key, [{ action, label, at: now() }, ...(this.history.get(key) ?? [])].slice(0, 20));
@@ -526,5 +529,66 @@ export class DemoHomeLinksApi {
     const removals = gone.map((r) => this.household.deleteTask(r.taskId));
     if (gone.length) this.log(`t${tripId}`, 'UNLINK', 'Aufgaben entfernt');
     return (removals.length ? forkJoin(removals) : of([])).pipe(switchMap(() => this.tripPreparation(tripId)));
+  }
+
+  // ------------------------------------------------------------------ Packliste → Einkaufsliste (Travel TC5)
+
+  tripShopping(tripId: Id): Observable<TripShoppingState> {
+    return forkJoin({ trips: this.travel.trips(), packing: this.travel.packingItems(Number(tripId)), list: this.household.getShopping(null) }).pipe(
+      switchMap(({ trips, packing, list }) => {
+        const trip = trips.find((t) => String(t.id) === String(tripId));
+        if (!trip) return throwError(() => ({ status: 404, error: { detail: 'Diese Reise gibt es nicht.' } }));
+        const items: TripShoppingState['items'] = [];
+        for (const [packingId, rec] of [...this.shopping]) {
+          if (rec.trip !== String(tripId)) continue;
+          if (!packing.some((p) => String(p.id) === packingId)) {
+            this.shopping.delete(packingId);
+            continue;
+          }
+          const entry = list.items.find((i) => String(i.id) === String(rec.item));
+          if (entry) rec.checked = entry.is_checked;
+          else if (!rec.checked) {
+            this.shopping.delete(packingId); // offen gelöscht: Punkt lässt sich wieder hinzufügen
+            continue;
+          }
+          items.push({ packing_item: Number(packingId), status: rec.checked ? 'bought' : 'on_list', list_name: entry ? list.list.name : '' });
+        }
+        const editable = trip.my_role !== 'VIEWER';
+        return of({
+          trip: trip.id, available: editable, problem: editable ? '' : 'Nur wer die Reise bearbeiten darf, kann Sachen auf die Einkaufsliste setzen.',
+          to_buy_open: packing.filter((p) => p.to_buy && !this.shopping.has(String(p.id))).length, items,
+        });
+      }),
+    );
+  }
+
+  addTripShopping(tripId: Id, packingItems?: Id[]): Observable<TripShoppingState> {
+    return forkJoin({ state: this.tripShopping(tripId), packing: this.travel.packingItems(Number(tripId)), trips: this.travel.trips() }).pipe(
+      switchMap(({ state, packing, trips }) => {
+        const tripTitle = trips.find((t) => String(t.id) === String(tripId))?.title ?? '';
+        if (!state.available) return throwError(() => ({ status: 403, error: { detail: state.problem } }));
+        const chosen = packingItems ? packing.filter((p) => packingItems.map(String).includes(String(p.id))) : packing.filter((p) => p.to_buy && !this.shopping.has(String(p.id)));
+        if (!chosen.length) return bad('Markiere erst, was du noch kaufen musst.');
+        const results: NonNullable<TripShoppingState['results']> = [];
+        const adds = chosen.map((p) => {
+          if (this.shopping.has(String(p.id))) {
+            results.push({ packing_item: p.id, status: 'exists' });
+            return of(null);
+          }
+          this.shopping.set(String(p.id), { trip: String(tripId), item: -1, checked: false }); // gleich belegt: nie doppelt
+          return this.household.addItem(p.title, p.quantity > 1 ? String(p.quantity) : '', null, null, `Für die Reise „${tripTitle}“`).pipe(
+            switchMap((item) => {
+              this.shopping.set(String(p.id), { trip: String(tripId), item: item.id, checked: false });
+              results.push({ packing_item: p.id, status: 'created' });
+              return p.to_buy ? of(null) : this.travel.savePackingItem({ to_buy: true }, p.id);
+            }),
+          );
+        });
+        return forkJoin(adds).pipe(
+          switchMap(() => this.tripShopping(tripId)),
+          map((next) => ({ ...next, results })),
+        );
+      }),
+    );
   }
 }

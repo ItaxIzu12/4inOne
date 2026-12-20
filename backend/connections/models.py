@@ -234,6 +234,7 @@ class HomeLinkKind(models.TextChoices):
     ASSET_FINANCE = 'ASSET_FINANCE', 'Anschaffung → Finanzen'
     MAINTENANCE_PLANNER = 'MAINTENANCE_PLANNER', 'Wartung → Planner'
     TRIP_HOME = 'TRIP_HOME', 'Reise → Haushaltsvorbereitung'
+    TRIP_SHOPPING = 'TRIP_SHOPPING', 'Packliste → Einkaufsliste'
 
 
 class HomeLinkAction(models.TextChoices):
@@ -361,3 +362,24 @@ class TripCheckinTask(models.Model):
         indexes = [models.Index(fields=['trip_id'])]
         constraints = [models.UniqueConstraint(fields=['booking_id'], name='unique_trip_checkin_task')]
 
+
+
+class TripShoppingItem(models.Model):
+    """„Dieser Packlisten-Punkt steht im Haushalt auf der Einkaufsliste.“ (Travel TC5, 20.12.2026) Je Punkt höchstens
+    einer – so entsteht derselbe Eintrag nie zweimal, auch nicht bei zwei Klicks. `bought_at` folgt dem Häkchen im
+    Haushalt (abgehakt = in Reisen „gekauft“) und bleibt, wenn der Einkauf abgeschlossen und der Eintrag dabei entfernt
+    wird. Nur Kennungen, keine Inhalte."""
+
+    trip_id = models.PositiveBigIntegerField()
+    packing_item_id = models.PositiveBigIntegerField()
+    household_id = models.PositiveBigIntegerField()
+    shopping_item_id = models.PositiveBigIntegerField(null=True, blank=True)
+    bought_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['id']
+        indexes = [models.Index(fields=['trip_id']), models.Index(fields=['shopping_item_id'])]
+        constraints = [models.UniqueConstraint(fields=['packing_item_id'], name='unique_trip_shopping_item')]

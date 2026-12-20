@@ -8,6 +8,7 @@ from connections.home_views import (
     MaintenancePlannerView,
     ShoppingTripFinanceView,
     TripHomeView,
+    TripShoppingView,
     HomePreparationsView,
 )
 from connections.views import (
@@ -58,6 +59,8 @@ urlpatterns = [
     path('home/wartungen/<id:plan_id>/planner/', MaintenancePlannerView.as_view(), name='home-maintenance-planner'),
     path('home/reisen/<id:trip_id>/vorbereitung/', TripHomeView.as_view(), name='home-trip-preparation'),
     path('home/vorbereitung/', HomePreparationsView.as_view(), name='home-preparations'),
+    # Travel TC5: Packliste → Einkaufsliste
+    path('home/reisen/<id:trip_id>/einkauf/', TripShoppingView.as_view(), name='home-trip-shopping'),
     # Connection Engine V2: abgeleitete Verbindungen (connections/auto_links.py)
     path('auto/', AutoLinkListCreateView.as_view(), name='auto-links'),
     path('auto/calendar/', AutoCalendarView.as_view(), name='auto-links-calendar'),

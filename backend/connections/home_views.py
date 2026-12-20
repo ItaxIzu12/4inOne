@@ -24,10 +24,11 @@ class _HomeView(ConnectionsView):
         from connections.home_finance import HomeFinanceError
         from connections.maintenance_planner import MaintenancePlannerError
         from connections.trip_home import TripHomeError
+        from connections.trip_shopping import TripShoppingError
 
         if isinstance(exc, HomeFinanceError):
             return Response({'detail': exc.message, 'code': exc.code, **exc.extra}, status=exc.status)
-        if isinstance(exc, (MaintenancePlannerError, TripHomeError)):
+        if isinstance(exc, (MaintenancePlannerError, TripHomeError, TripShoppingError)):
             return Response({'detail': exc.message}, status=exc.status)
         return super().handle_exception(exc)
 
@@ -131,6 +132,23 @@ class TripHomeView(_HomeView):
 
         key = request.query_params.get('vorlage') or None
         return Response(trip_home.remove(request.user, trip_id, key))
+
+
+class TripShoppingView(_HomeView):
+    """/home/reisen/<id>/einkauf/ — Travel TC5. GET: welche Packlisten-Punkte auf der Einkaufsliste stehen oder gekauft
+    sind · POST {packing_items?: [id]} – ohne Auswahl alle markierten Punkte ohne Eintrag."""
+
+    def get(self, request, trip_id):
+        from connections import trip_shopping
+
+        return Response(trip_shopping.state(request.user, trip_id))
+
+    def post(self, request, trip_id):
+        from connections import trip_shopping
+
+        state, results = trip_shopping.add(request.user, trip_id, self.body(request).get('packing_items'))
+        created = any(r['status'] == 'created' for r in results)
+        return Response({**state, 'results': results}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
 class HomePreparationsView(_HomeView):
