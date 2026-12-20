@@ -5,6 +5,13 @@ import { isPlatformBrowser } from '@angular/common';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 const KEY = '4io-darstellung';
+
+/** Die drei Wahlmöglichkeiten, gleich in Profilmenü und Einstellungen (Symbole aus dem App-Symbolsatz). */
+export const THEME_OPTIONS = [
+  { value: 'light', label: 'Hell', icon: 'sun' },
+  { value: 'dark', label: 'Dunkel', icon: 'moon' },
+  { value: 'system', label: 'System', icon: 'monitor' },
+] as const satisfies readonly { value: ThemeChoice; label: string; icon: string }[];
 const DEFAULT_THEME: ThemeChoice = 'dark';
 
 /**
@@ -23,6 +30,9 @@ export class ThemeService {
   private forcedLight = false;
 
   constructor() {
+    // Vom Server hell gerenderte Website-Seite: hell bleiben, bis der Router die Route kennt (NavigationEnd unten).
+    // Sonst schaltet der Start kurz auf die gespeicherte/Standard-Darstellung (dunkel) und gleich wieder zurück.
+    this.forcedLight = this.browser && this.document.documentElement?.getAttribute('data-theme') === 'light';
     this.apply(this.choice());
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe(() => {

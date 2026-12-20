@@ -84,8 +84,8 @@ describe('Profil', () => {
     expect(dialog).toBeTruthy();
     expect(dialog!.textContent).toContain('endgültig gelöscht');
     expect(dialog!.textContent).toContain('nicht rückgängig machen');
-    // Die Glocke der Kopfzeile lädt Einladungen; gemeint ist hier: kein Aufruf zum Löschen o. Ä.
-    TestBed.inject(HttpTestingController).expectNone((r) => !/\/(notifications|invitations)\//.test(r.url));
+    // Glocke (Einladungen) und Reise-Erinnerungen laden mit; gemeint ist hier: kein Aufruf zum Löschen o. Ä.
+    TestBed.inject(HttpTestingController).expectNone((r) => !/\/(notifications|invitations|reminder-settings)\//.test(r.url));
   });
 
   it('"Abbrechen" closes the modal without calling the backend', () => {
@@ -99,8 +99,8 @@ describe('Profil', () => {
     fixture.detectChanges();
     el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[role="dialog"]')).toBeNull();
-    // Die Glocke der Kopfzeile lädt Einladungen; gemeint ist hier: kein Aufruf zum Löschen o. Ä.
-    TestBed.inject(HttpTestingController).expectNone((r) => !/\/(notifications|invitations)\//.test(r.url));
+    // Glocke (Einladungen) und Reise-Erinnerungen laden mit; gemeint ist hier: kein Aufruf zum Löschen o. Ä.
+    TestBed.inject(HttpTestingController).expectNone((r) => !/\/(notifications|invitations|reminder-settings)\//.test(r.url));
   });
 
   it('confirming deletes the account and leaves the authenticated area', () => {

@@ -240,6 +240,15 @@ class TabsHost {
   readonly tab = signal<'a' | 'b' | 'c'>('a');
 }
 
+@Component({
+  standalone: true,
+  imports: [AreaTabs],
+  template: `<app-area-tabs [tabs]="tabs" selected="a" label="Finanzansichten" idPrefix="s-" panelId="p" />`,
+})
+class ShortTabsHost {
+  readonly tabs: AreaTab<'a' | 'b'>[] = [{ key: 'a', label: 'Verträge & Abos', short: 'Verträge' }, { key: 'b', label: 'Budgets' }];
+}
+
 describe('AreaTabs', () => {
   it('is a labelled tablist with roving tabindex, ids for the panel and arrow/Home/End keys', () => {
     const { el, fixture, host } = render(TabsHost);
@@ -257,5 +266,33 @@ describe('AreaTabs', () => {
     fixture.detectChanges();
     expect(host.tab()).toBe('b');
     expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('renders a short label next to the full one for phones (09.12.2026)', () => {
+    const { el } = render(ShortTabsHost);
+    const first = el.querySelector('[role="tab"]')!;
+    expect(first.querySelector('.area-tabs__full')!.textContent).toBe('Verträge & Abos');
+    expect(first.querySelector('.area-tabs__short')!.textContent).toBe('Verträge');
+    expect(el.querySelectorAll('[role="tab"]')[1].querySelector('.area-tabs__short')).toBeNull();
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [StateBlock],
+  template: `<app-state-block kind="loading" shape="list" [rows]="2" /><app-state-block kind="loading" shape="cards" [rows]="3" /><app-state-block kind="loading" />`,
+})
+class SkeletonHost {}
+
+describe('StateBlock skeleton shapes (Planner Phase 03)', () => {
+  it('draws list rows with a check circle, a card grid, or plain lines', () => {
+    const { el } = render(SkeletonHost);
+    const [list, cards, lines] = Array.from(el.querySelectorAll<HTMLElement>('.state__skeleton'));
+    expect(list.getAttribute('data-shape')).toBe('list');
+    expect(list.querySelectorAll('.state__row .state__dot').length).toBe(2);
+    expect(cards.querySelectorAll('.state__card').length).toBe(3);
+    expect(lines.getAttribute('data-shape')).toBe('lines');
+    expect(lines.querySelectorAll(':scope > .state__bar').length).toBe(3);
+    for (const s of [list, cards, lines]) expect(s.getAttribute('aria-busy')).toBe('true');
   });
 });

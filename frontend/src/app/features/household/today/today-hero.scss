@@ -5,10 +5,10 @@
 // ---------- Kopfkarte ----------
 .hero {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   margin-bottom: var(--space-5);
-  padding: 26px 28px 24px;
-  border-radius: 20px var(--radius-sm) 20px 20px;
+  padding: var(--space-5) var(--space-6) var(--space-5);
+  border-radius: var(--radius-lg) var(--radius-sm) var(--radius-lg) var(--radius-lg);
   background: var(--household-fill);
   color: #fff;
 }
@@ -33,18 +33,18 @@
 .hero__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0 0;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
 }
 .hero__chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, #000 22%, var(--household-fill));
   color: #fff;
   font-size: var(--fs-meta);
@@ -61,9 +61,9 @@
 }
 .hero__fair {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   max-width: 420px;
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 .hero__fair p {
   margin: 0;
@@ -75,7 +75,7 @@
 }
 .hero__fairbar {
   display: flex;
-  gap: 3px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -87,8 +87,8 @@
   align-items: center;
   min-width: max-content;
   height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--surface-card);
   color: var(--error);
   font-size: var(--fs-meta);
@@ -99,7 +99,7 @@
   color: #fff;
 }
 .hero__fairbar li b {
-  margin-left: 4px;
+  margin-left: var(--space-1);
   color: inherit;
 }
 
@@ -107,7 +107,7 @@
 @media (min-width: 1100px) {
   .hero {
     grid-template-columns: minmax(0, 1fr) minmax(220px, 340px);
-    column-gap: 40px;
+    column-gap: var(--space-7);
   }
   .hero > :not(.hero__fair) {
     grid-column: 1;
@@ -125,13 +125,13 @@
   margin-bottom: var(--space-5);
 }
 .rooms__title {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   font-size: var(--fs-subsection);
 }
 .rooms__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 10px;
+  gap: var(--space-2);
 }
 .room {
   display: grid;
@@ -146,8 +146,8 @@
   row-gap: 2px;
   width: 100%;
   min-height: 124px;
-  padding: 14px;
-  border: 1px solid var(--border);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
   color: inherit;
@@ -159,11 +159,11 @@
     transform 160ms ease;
 }
 .room:hover {
-  border-color: color-mix(in srgb, var(--household-accent, #955e28) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--household-accent, #a85212) 45%, var(--border));
   transform: translateY(-1px);
 }
 .room:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: var(--border-width-strong) solid var(--brand-primary, #101820);
   outline-offset: 2px;
 }
 .room__icon {
@@ -173,8 +173,8 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
-  background: var(--household-soft, #fef3e8);
-  color: var(--household-accent, #955e28);
+  background: var(--household-soft, #fff0e3);
+  color: var(--household-accent, #a85212);
 }
 .room__icon app-icon {
   width: 20px;
@@ -182,7 +182,7 @@
 }
 .room__name {
   grid-area: name;
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-weight: 600;
   hyphens: auto; // lange Raumnamen nur an Silbengrenzen trennen
 }
@@ -196,7 +196,7 @@
   font-weight: 600;
 }
 .rooms__title small {
-  margin-left: 8px;
+  margin-left: var(--space-2);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
   font-weight: 500;
@@ -204,9 +204,9 @@
 // Wie viel im Raum offen ist — eine Zahl mit Wort statt eines mehrdeutigen Balkens
 .room__count {
   grid-area: bar;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--surface-sunken, #eef0ec);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--surface-sunken, #eef0ec);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
@@ -228,17 +228,17 @@
 }
 .task__title small {
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-2);
 }
 .task__title small span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 // ---------- Erledigt-Moment: Kästchen füllt sich mit Haken, Titel wird durchgestrichen, Zeile blendet aus ----------
 .task.is-done .box {
-  border-color: var(--household-accent, #955e28);
+  border-color: var(--household-accent, #a85212);
   background: var(--household-fill);
   opacity: 1;
 }
@@ -289,16 +289,16 @@
 }
 @media (max-width: 560px) {
   .hero {
-    padding: 20px 18px;
-    border-radius: 18px var(--radius-sm) 18px 18px;
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-lg) var(--radius-sm) var(--radius-lg) var(--radius-lg);
   }
   .rooms__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
   }
   .room {
     min-height: 112px;
-    padding: 12px;
+    padding: var(--space-3);
   }
   .room__icon {
     width: 30px;

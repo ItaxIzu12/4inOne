@@ -2,26 +2,42 @@
   <div class="card-head">
     <h2 id="bp-title" class="card-title"><app-icon name="ticket" aria-hidden="true" />Bordkarten</h2>
   </div>
-  @if (passes().length) {
+  @if (current().length) {
     <ul class="bp__list">
-      @for (p of passes(); track p.id) {
+      @for (p of current(); track p.id) {
         <li>
           <button type="button" class="bp__item" (click)="openId.set(p.id)">
             <app-icon name="ticket" aria-hidden="true" />
-            <span class="bp__text"><b>{{ route(p) }}</b>@if (meta(p)) {<small class="num">{{ meta(p) }}</small>}</span>
+            <span class="bp__text"><b>{{ route(p) }}</b>@if (meta(p)) {<small class="num">{{ meta(p) }}</small>}<small class="bp__status" [class.is-open]="!p.booking">{{ status(p) }}</small></span>
             <span class="bp__go">Zeigen<app-icon name="arrow" aria-hidden="true" /></span>
           </button>
         </li>
       }
     </ul>
   } @else if (loaded()) {
-    <p class="bp__empty">Nach dem Online-Check-in die Bordkarte der Airline hinzufügen – als Wallet-Datei (.pkpass), PDF oder Screenshot. Sie ist dann auch ohne Netz da.</p>
+    <p class="bp__empty">Nach dem Online-Check-in die Bordkarte der Airline hinzufügen – als PDF, Wallet-Datei (.pkpass) oder Screenshot. Der Code ist dann auch ohne Netz da.</p>
+  }
+  @if (replaced().length) {
+    <details class="bp__old">
+      <summary>Frühere Versionen ({{ replaced().length }})</summary>
+      <ul class="bp__list">
+        @for (p of replaced(); track p.id) {
+          <li>
+            <button type="button" class="bp__item bp__item--old" (click)="openId.set(p.id)">
+              <app-icon name="archive" aria-hidden="true" />
+              <span class="bp__text"><b>{{ route(p) }}</b>@if (meta(p)) {<small class="num">{{ meta(p) }}</small>}<small class="bp__status">{{ status(p) }}</small></span>
+              <span class="bp__go">Zeigen<app-icon name="arrow" aria-hidden="true" /></span>
+            </button>
+          </li>
+        }
+      </ul>
+    </details>
   }
   <label class="bp__add" [class.is-busy]="busy()">
     <input type="file" accept=".pkpass,application/vnd.apple.pkpass,.pdf,application/pdf,image/*" (change)="pick($event)" [disabled]="busy()" />
     <app-icon name="plus" aria-hidden="true" />{{ busy() ? 'Wird gelesen …' : 'Bordkarte hinzufügen' }}
   </label>
-  <p class="bp__note">Nur du siehst deine Bordkarten, auch bei geteilten Reisen. Gespeichert wird nur der Code, nicht das Bild oder PDF; nach der Reise wird er gelöscht. Für unterwegs liegt er auch auf diesem Gerät – bis einen Tag nach dem Flug, beim Abmelden sofort gelöscht.</p>
+  <p class="bp__note">Nur du siehst deine Bordkarten, auch bei geteilten Reisen. PDF und Wallet-Datei speichert Lumiknot nach deiner Prüfung unverändert und verschlüsselt; von Screenshots nur den Code. Nach der Reise wird alles gelöscht. Für unterwegs liegt der Code auch auf diesem Gerät (bis einen Tag nach dem Flug, beim Abmelden sofort gelöscht) – das Original öffnet sich nur mit Netz.</p>
   <p class="bp__msg" role="status" aria-live="polite">{{ message() }}</p>
   @if (suggestion(); as s) {
     <div class="bp__suggest">
@@ -35,5 +51,6 @@
 </section>
 
 @if (open(); as p) {
-  <app-boarding-pass-view [pass]="p" [tripTitle]="trip().title" (closed)="openId.set(null)" (remove)="remove($event)" />
+  <app-boarding-pass-view [pass]="p" [tripTitle]="trip().title" (closed)="openId.set(null)" (remove)="remove($event)" (assign)="assign($event)" />
 }
+<app-boarding-import [trip]="trip()" [file]="importFile()" (closed)="importFile.set(null)" (imported)="imported($event)" />

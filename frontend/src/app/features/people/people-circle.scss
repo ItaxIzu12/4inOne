@@ -7,7 +7,7 @@
   align-items: center;
   gap: 24px;
   padding: 28px 30px;
-  border-radius: 22px var(--radius-sm) 22px 22px;
+  border-radius: 16px var(--radius-sm) 16px 16px;
   background: var(--brand-primary, #101820);
   color: #fff;
 }
@@ -21,8 +21,6 @@
   color: color-mix(in srgb, #fff 80%, transparent);
   font-size: var(--fs-meta);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .circle h1 {
   margin: 0;
@@ -179,7 +177,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     padding: 22px 20px;
-    border-radius: 20px var(--radius-sm) 20px 20px;
+    border-radius: 16px var(--radius-sm) 16px 16px;
   }
   .circle__faces {
     grid-row: 1;

@@ -52,7 +52,7 @@ input[type='checkbox'][aria-invalid='true'] {
   border-color: var(--danger);
 }
 input[type='checkbox']:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 input[type='checkbox']:disabled {
@@ -65,7 +65,7 @@ input[type='checkbox']:disabled {
   display: flex;
   flex-shrink: 0; /* in scrollbaren Dialog-Spalten nie unter die Höhe des Hinweistexts schrumpfen */
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 44px;
   padding: 2px 0;
   cursor: pointer;

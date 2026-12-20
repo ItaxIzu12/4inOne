@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, DestroyRef, ElementRef, HostListener, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { BWIP_FORMATS, BoardingPass, passDate } from '../boarding-logic';
+import { BoardingPassMore } from './boarding-pass-more';
 
 interface WakeLockLike {
   release(): Promise<void>;
@@ -14,7 +15,7 @@ interface WakeLockLike {
  */
 @Component({
   selector: 'app-boarding-pass-view',
-  imports: [AppIcon],
+  imports: [AppIcon, BoardingPassMore],
   templateUrl: './boarding-pass-view.html',
   styleUrl: './boarding-pass-view.scss',
 })
@@ -22,8 +23,13 @@ export class BoardingPassView implements AfterViewInit {
   readonly pass = input.required<BoardingPass>();
   readonly tripTitle = input('');
   readonly canDelete = input(true);
+  /** Original öffnen und Flug zuordnen – nur mit Netz (auf /offline aus). */
+  readonly online = input(true);
   readonly closed = output<void>();
   readonly remove = output<BoardingPass>();
+  /** Flug bestätigen oder lösen (Eltern speichern). */
+  readonly assign = output<{ pass: BoardingPass; booking: number | null }>();
+
 
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('code');
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeBtn');
@@ -68,13 +74,36 @@ export class BoardingPassView implements AfterViewInit {
     if (event.target instanceof Node && !this.host.nativeElement.contains(event.target)) this.closeButton()?.nativeElement.focus();
   }
 
+  /**
+   * Tab am letzten bzw. Shift+Tab am ersten Bedienelement springt zurück an den Anfang bzw. das Ende (A11y-Audit
+   * 18.12.2026: vorher verließ der Fokus am Ende die Seite in die Browserleiste, `keepFocus` greift dort nicht).
+   */
+  @HostListener('keydown.tab', ['$event'])
+  @HostListener('keydown.shift.tab', ['$event'])
+  cycleFocus(event: Event): void {
+    const items = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )).filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const back = (event as KeyboardEvent).shiftKey;
+    if (back && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!back && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   @HostListener('document:keydown.escape')
   close(): void {
     this.closed.emit();
   }
 
   private async draw(canvas: HTMLCanvasElement, pass: BoardingPass): Promise<void> {
-    if (!pass.message) {
+    if (!pass.message || !pass.format) {
       this.codeError.set(true);
       return;
     }

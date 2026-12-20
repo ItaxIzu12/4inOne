@@ -37,7 +37,7 @@ let nextField = 0;
     .field__control {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: var(--space-2);
     }
     .field__label {
       font-size: 14px;
@@ -50,7 +50,7 @@ let nextField = 0;
     }
     .field__hint,
     .field__error {
-      margin: 6px 0 0;
+      margin: var(--space-2) 0 0;
       font-size: 14px;
     }
     .field__hint {

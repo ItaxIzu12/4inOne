@@ -1,5 +1,5 @@
-/* Schriften (Lumiknot, 28.11.2026; docs/BRAND_GUIDELINES.md): Manrope für Marke und Überschriften, Inter für die
-   Oberfläche. Beide OFL, variable Schriften, selbst gehostet statt über das Google-CDN (keine IP-Übertragung an
+/* Schriften (Lumiknot, 19.12.2026; docs/BRAND_GUIDELINES.md): Figtree für Überschriften und Oberfläche, Manrope nur
+   noch für die Wortmarke im Logo. Beide OFL, variable Schriften, selbst gehostet statt über das Google-CDN (keine IP-Übertragung an
    Dritte, LG München 20.01.2022); je zwei Teildateien nach Zeichenbereich, swap zeigt sofort die Ersatzschrift.
    Bewusst ohne Kursiv. */
 @font-face {
@@ -23,20 +23,20 @@
     U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Inter';
-  src: url('/fonts/inter/Inter-Variable.woff2') format('woff2-variations'),
-    url('/fonts/inter/Inter-Variable.woff2') format('woff2');
-  font-weight: 100 900;
+  font-family: 'Figtree';
+  src: url('/fonts/figtree/Figtree-Variable.woff2') format('woff2-variations'),
+    url('/fonts/figtree/Figtree-Variable.woff2') format('woff2');
+  font-weight: 300 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Inter';
-  src: url('/fonts/inter/Inter-Variable-ext.woff2') format('woff2-variations'),
-    url('/fonts/inter/Inter-Variable-ext.woff2') format('woff2');
-  font-weight: 100 900;
+  font-family: 'Figtree';
+  src: url('/fonts/figtree/Figtree-Variable-ext.woff2') format('woff2-variations'),
+    url('/fonts/figtree/Figtree-Variable-ext.woff2') format('woff2');
+  font-weight: 300 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
@@ -123,6 +123,31 @@ cite {
   --travel-fill-hover: color-mix(in srgb, var(--travel-fill) 85%, var(--lk-midnight));
   --travel-fill-deep: color-mix(in srgb, var(--travel-fill) 76%, var(--lk-midnight));
   --travel-fill-deeper: color-mix(in srgb, var(--travel-fill) 66%, var(--lk-midnight));
+  /* Organisation (Planner, 08.12.2026): Grafik = Accent (auf Weiß 4,34:1 – nie für Text); Deep Iris als ruhige
+     Kopfkartenfläche in beiden Modi, Schrift darauf --organization-on-deep (Weiß 13,85:1, Lavender 12,05:1).
+     Im Dunkelmodus hebt sich Deep Iris kaum von Karten ab (1,21:1) – dort immer mit --border-subtle. */
+  /* Haushalt (Home-Farbwelt, 11.12.2026): Grafik hell = Primary (Amber auf Weiß nur 2,19:1), dunkel = Amber;
+     Walnut als Kopfkartenfläche in beiden Modi mit Weiß/Peach darauf; Canvas, Schrift und Linie nur im Haushalt
+     ([data-area='household'] in tokens.css). */
+  --household-graphic: var(--lk-household-ink);
+  --household-deep: var(--lk-household-deep);
+  --household-on-deep: var(--lk-white);
+  --household-on-deep-2: var(--lk-household-tint);
+  --household-on-deep-graphic: var(--lk-household-brand);
+  --household-canvas: var(--lk-household-canvas);
+  --household-text: var(--lk-household-text);
+  --household-line: var(--lk-household-border);
+  --organization-graphic: var(--lk-organization-accent);
+  --organization-deep: var(--lk-organization-deep);
+  --organization-on-deep: var(--lk-white);
+  --organization-on-deep-2: var(--lk-organization-tint);
+  /* Kalenderfarben (09.12.2026): Punkt/Leiste eines Termins; als data-color="green|…" über .cal-color (unten). */
+  --calendar-green: var(--lk-cal-green);
+  --calendar-blue: var(--lk-cal-blue);
+  --calendar-amber: var(--lk-cal-amber);
+  --calendar-rose: var(--lk-cal-rose);
+  --calendar-violet: var(--lk-cal-violet);
+  --calendar-slate: var(--lk-cal-slate);
 
   /* ---------- Links und Diagrammfarben (22.11.2026, Dunkelmodus: dunkle Werte in shared/styles/theme-dark.css) ---------- */
   --text-link: var(--lk-midnight);
@@ -147,7 +172,8 @@ cite {
   --info: var(--lk-blue-700);
   --info-soft: var(--lk-blue-50);
 
-  /* ---------- Radien: drei Stufen (+ Pille für kleine Chips) ---------- */
+  /* ---------- Radien: vier Stufen + Pille (19.12.2026: auch --radius-xs für Balken, Tasten, Mini-Marken) ---------- */
+  --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -270,10 +296,10 @@ cite {
   --color-dusk-sage: var(--text-muted);
   --color-amber: var(--color-amber-glow);
 
-  /* Manrope (Marke, Überschriften) und Inter (Oberfläche), selbst gehostet unter public/fonts. */
+  /* Figtree (Überschriften, Oberfläche; 19.12.2026), Manrope nur für die Wortmarke; selbst gehostet unter public/fonts. */
   --font-brand: var(--lk-font-manrope);
-  --font-display: var(--font-brand);
-  --font-body: var(--lk-font-inter);
+  --font-display: var(--lk-font-figtree);
+  --font-body: var(--lk-font-figtree);
 
   --text-caption: 12px;
   --leading-caption: 1.3;
@@ -303,22 +329,8 @@ cite {
   --leading-display-xl: 1.02;
   --tracking-display-xl: -0.015em;
 
-  /* Ältere Pixel-Namen. --space-4/--space-8 gibt es hier bewusst NICHT mehr: sie überschrieben die
-     V3-Stufen oben (16/48 px) mit 4/8 px. Für 4/8 px: --space-1/--space-2. */
-  --space-10: 10px;
-  --space-16: 16px;
-  --space-20: 20px;
-  --space-24: 24px;
-  --space-32: 32px;
-  --space-40: 40px;
-  --space-56: 56px;
-  --space-64: 64px;
-  --space-80: 80px;
-
-  --radius-cards: var(--radius-lg);
-  --radius-buttons: var(--radius-md);
-  --radius-tags: var(--radius-pill);
-  --radius-inputs: var(--radius-md);
+  /* Ältere Doppelnamen (--space-10…80, --radius-cards/-buttons/-tags/-inputs) am 19.12.2026 entfernt: es gibt nur
+     noch die Skala --space-1…9 und die Radien --radius-xs/sm/md/lg/pill. */
 
   --shadow-md: var(--shadow-overlay);
   --shadow-glow: var(--shadow-subtle);
@@ -348,6 +360,12 @@ html {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  /* Die Dauer oben macht aus jedem Element „transition: all 0.01ms“ – auch visibility. Aufklappfelder (Menü, Auswahl,
+     Kalender) samt Inhalt wären im Moment des Öffnens noch unsichtbar und verwürfen den Fokus (Travel-A11y-Audit 19.12.2026). */
+  [popover],
+  [popover] * {
+    transition: none !important;
   }
 }
 
@@ -452,13 +470,37 @@ button[aria-busy='true'] { cursor:progress; }
 body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top {
   bottom: 96px;
 }
+/* Tastatur (WCAG 2.4.11): fokussierte Zeilen scrollen über die feste Leiste „Einkauf abschließen“ bzw. die Daumenleiste
+   des Einkaufsmodus statt darunter zu verschwinden (Home Phase 10). */
+html:has(app-einkauf-tab .checkout-bar),
+html:has(app-einkauf-tab .mode-dock) {
+  scroll-padding-bottom: 112px;
+}
 @media (max-width: 760px) {
+  /* Tastatur (WCAG 2.4.11, Travel-A11y-Audit 18.12.2026): fokussierte Elemente scrollen am Handy zwischen die klebende
+     Kopfzeile (bis 156 px) und die feste Navigation unten (73 px) bzw. den Hauptknopf darüber, statt darunter zu
+     liegen. Die Regeln für Einkaufen oben sind spezifischer und gelten weiter. */
+  html {
+    scroll-padding-top: 168px;
+    scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.mobile-action) {
+    scroll-padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Sichtbarer Knopf „Nach oben“ (bis 118 px über dem Rand, layout/back-to-top): fokussierte Elemente rechts unten
+     sollen nicht darunter liegen (WCAG 2.4.11, gefunden mit Travel TC5 am 20.12.2026). */
+  html:has(.back-to-top.visible):not(:has(.mobile-action)) {
+    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+  }
   /* über dem festen Hauptknopf unten (shared/ui/mobile-action) */
   body:has(.mobile-action) app-back-to-top .back-to-top {
     bottom: calc(142px + env(safe-area-inset-bottom, 0px));
   }
-  body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top {
-    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  /* Einkaufen am Handy: „Einkauf abschließen“ und die Daumenleiste des Einkaufsmodus sind die Hauptaktion – „Nach oben“
+     lag am Listenende auf „Abschließen“ (Home Phase 05), also dort ausblenden. */
+  body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top,
+  body:has(app-einkauf-tab .mode-dock) app-back-to-top .back-to-top {
+    display: none;
   }
   /* offene Dialoge und Blätter von unten verdecken nichts mit festen Knöpfen */
   body:has(.detail.is-open) app-back-to-top .back-to-top,
@@ -466,6 +508,17 @@ body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top {
   body:has(.modal-panel) app-mobile-action,
   /* Einkaufen: liegt etwas im Wagen, ersetzt „Einkauf abschließen“ den festen Knopf — nie zwei Leisten übereinander */
   body:has(app-einkauf-tab .checkout-bar) app-mobile-action {
+    display: none;
+  }
+}
+
+/* Bildschirmtastatur (Planner Phase 10, 17.12.2026): Solange am Touchgerät ein Textfeld den Fokus hat, verschwinden
+   die feste Hauptaktion und die untere Navigation. Android schiebt feste Leisten sonst über die Tastatur und deckt das
+   Feld und seine Vorschläge zu; nach dem Tippen (Fokus weg) sind beide sofort wieder da. */
+@media (max-width: 760px) and (pointer: coarse) {
+  body:has(input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='range'], [type='color'], [type='file'], [type='date'], [type='time']):focus, textarea:focus, select:focus, [contenteditable='true']:focus) app-mobile-action,
+  body:has(input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='range'], [type='color'], [type='file'], [type='date'], [type='time']):focus, textarea:focus, select:focus, [contenteditable='true']:focus) app-bottom-nav,
+  body:has(input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='range'], [type='color'], [type='file'], [type='date'], [type='time']):focus, textarea:focus, select:focus, [contenteditable='true']:focus) .mobile-nav {
     display: none;
   }
 }
@@ -486,3 +539,25 @@ body:has(app-einkauf-tab .checkout-bar) app-back-to-top .back-to-top {
 /* Ziffern: Inter und Manrope setzen mit tabular-nums nur die Ziffern auf gleiche Breite (Satzzeichen bleiben schmal,
    gemessen 28.11.2026). Die frühere globale Sperre für die alte Hausschrift ist deshalb entfallen; Beträge und Spalten
    nutzen .num (shared/styles/tokens.css) oder font-variant-numeric: var(--font-numeric-tabular). */
+
+/* Kalenderfarbe an einem Element: data-color setzt --cal (Planner Phase 03, 09.12.2026). Ersetzt die festen Werte in
+   den Organisation-Stylesheets; ohne data-color gilt Schiefer. */
+[data-color] { --cal: var(--calendar-slate); }
+[data-color='green'] { --cal: var(--calendar-green); }
+[data-color='blue'] { --cal: var(--calendar-blue); }
+[data-color='amber'] { --cal: var(--calendar-amber); }
+[data-color='rose'] { --cal: var(--calendar-rose); }
+[data-color='violet'] { --cal: var(--calendar-violet); }
+[data-color='slate'] { --cal: var(--calendar-slate); }
+
+/* Wischleisten (`appScrollHint`, shared/ui/directives/scroll-hint.ts; O16, 18.12.2026): weicher Rand von 24 px nur auf
+   der Seite, hinter der noch Inhalt liegt. Maske statt Farbfläche: funktioniert auf jedem Hintergrund, hell und dunkel. */
+[data-scroll-hint][data-more-end]:not([data-more-start]) {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+[data-scroll-hint][data-more-start]:not([data-more-end]) {
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+[data-scroll-hint][data-more-start][data-more-end] {
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}

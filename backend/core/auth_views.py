@@ -17,7 +17,7 @@ from rest_framework.exceptions import Throttled
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenBackendError, TokenError
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
@@ -30,7 +30,7 @@ from core.mfa_views import MfaVerifyRateThrottle, user_has_mfa_enabled, verify_m
 from core.models import Household, HouseholdMembership, PasswordResetToken, UserSession
 from core.throttling import LocalCacheThrottle
 from .currencies import CURRENCY_CHOICES
-from .models import UserPreference, external_places_for, home_currency_for, reminder_email_for
+from .models import UserPreference, external_places_for, home_currency_for, reminder_email_for, week_start_for
 
 REFRESH_COOKIE_NAME = 'refresh_token'
 PASSWORD_RESET_TOKEN_LIFETIME = timezone.timedelta(minutes=30)
@@ -102,6 +102,8 @@ def _user_payload(user) -> dict:
         'reminder_email': reminder_email_for(user),
         # D41: weltweite Ortssuche – None (noch nicht gefragt), False, True.
         'external_places': external_places_for(user),
+        # Planner Phase 05: erster Wochentag im Kalender (1 = Montag, 6 = Samstag, 7 = Sonntag).
+        'week_start': week_start_for(user),
         # Ob Kontakt-Einladungen schon in der App erscheinen dürfen (core/email_verification.py).
         'email_verified': is_verified(user),
         # Admin-Panel (monitoring/): nur der Schalter fürs Menü — die Rechte prüft jeder Admin-Endpunkt selbst.
@@ -311,6 +313,76 @@ class LoginView(APIView):
         return response
 
 
+def _end_session_of_rotated_token(raw_token: str) -> None:
+    """Abmelden mit einem schon rotierten (gesperrten) Token – der Browser hat die Antwort der Rotation verloren
+    (Planner Phase 11, R1). Bei gültiger Signatur endet die Sitzung trotzdem: ihr aktuelles Token wird gesperrt und
+    die Sitzung gelöscht, damit auch die Gnadenfrist sie nicht wiederbelebt."""
+    try:
+        presented = RefreshToken(raw_token, verify=False)
+        presented.get_token_backend().decode(raw_token, verify=True)
+        presented.verify_token_type()
+    except (TokenError, TokenBackendError):
+        return
+    session = UserSession.objects.filter(sid=presented.get('sid'), user_id=presented.get('user_id')).first()
+    if session is not None:
+        _revoke(session)
+
+
+def _refresh_response(refresh: RefreshToken, user) -> Response:
+    """Antwort mit Access-Token, Profil und Refresh-Cookie – gemeinsam für Rotation und Gnadenfrist."""
+    response = Response({'access': str(refresh.access_token), 'user': _user_payload(user)})
+    cookie_kwargs = dict(REFRESH_COOKIE_KWARGS)
+    if bool(refresh.get('remember', True)):
+        cookie_kwargs['max_age'] = int(refresh.lifetime.total_seconds())
+    response.set_cookie(REFRESH_COOKIE_NAME, str(refresh), **cookie_kwargs)
+    return response
+
+
+def _graced_refresh(raw_token: str) -> Response | None:
+    """Gnadenfrist für das gerade rotierte Refresh-Token (Planner Phase 11, R1).
+
+    Lädt der Browser die Seite neu, während die Antwort einer Rotation unterwegs ist, verwirft er das neue Cookie und
+    schickt beim nächsten Mal das alte – bisher war die Person dann abgemeldet. Kommt genau das unmittelbar vorige
+    Token der Sitzung binnen REFRESH_REUSE_GRACE_SECONDS nach der Rotation, erhält der Browser das **aktuelle** Token
+    der Sitzung noch einmal (kein neues: so entsteht kein zusätzliches gültiges Token, und zwei Tabs im Wettlauf
+    sperren sich nicht gegenseitig). Sonst None → wie bisher 401.
+
+    Bedingungen: Signatur und Ablauf gültig, Typ refresh, Sitzung besteht noch (Abmelden/Gerät abmelden löschen sie),
+    Passwort unverändert, Konto aktiv, aktuelles Token der Sitzung weder gesperrt noch abgelaufen. Die Frist läuft ab
+    der Rotation und wird nicht verlängert."""
+    grace = getattr(settings, 'REFRESH_REUSE_GRACE_SECONDS', 0)
+    if grace <= 0:
+        return None
+    try:
+        presented = RefreshToken(raw_token, verify=False)
+        presented.get_token_backend().decode(raw_token, verify=True)  # Signatur und Ablauf prüfen
+        presented.verify_token_type()
+    except (TokenError, TokenBackendError):
+        return None
+    sid, jti = presented.get('sid'), presented.get(jwt_settings.JTI_CLAIM)
+    if not sid or not jti:
+        return None
+    session = UserSession.objects.select_related('user').filter(sid=sid, user_id=presented.get('user_id')).first()
+    if (
+        session is None or session.previous_jti != str(jti) or session.rotated_at is None
+        or timezone.now() - session.rotated_at > timezone.timedelta(seconds=grace)
+    ):
+        return None
+    user = session.user
+    if not user.is_active or presented.get(jwt_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(user.password):
+        return None
+    current = OutstandingToken.objects.filter(jti=session.current_jti, user=user).first()
+    if current is None:
+        return None
+    try:
+        refresh = RefreshToken(current.token)  # prüft Sperre und Ablauf des aktuellen Tokens
+    except TokenError:
+        return None
+    UserSession.objects.filter(pk=session.pk).update(last_seen=timezone.now())
+    logger.info('Refresh in der Gnadenfrist: Sitzung %s erhält ihr aktuelles Token erneut', session.pk)
+    return _refresh_response(refresh, user)
+
+
 @method_decorator(csrf_protect, name='dispatch')
 class RefreshView(APIView):
     """Liest das Refresh-Token aus dem httpOnly-Cookie statt aus dem
@@ -338,7 +410,10 @@ class RefreshView(APIView):
                 raise InvalidToken('Die Sitzung ist abgelaufen. Bitte erneut anmelden.')
             serializer.is_valid(raise_exception=True)
         except TokenError as exc:
-            raise InvalidToken('Die Sitzung ist abgelaufen. Bitte erneut anmelden.') from exc
+            graced = _graced_refresh(raw_token)
+            if graced is None:
+                raise InvalidToken('Die Sitzung ist abgelaufen. Bitte erneut anmelden.') from exc
+            return graced
 
         payload = {'access': serializer.validated_data['access']}
         new_refresh_str = serializer.validated_data.get('refresh')
@@ -360,8 +435,10 @@ class RefreshView(APIView):
             new_refresh = RefreshToken(new_refresh_str)
             user = get_user_model().objects.get(pk=new_refresh.payload.get('user_id'))
             if new_refresh.payload.get('sid'):
+                now = timezone.now()
                 UserSession.objects.filter(sid=new_refresh.payload['sid'], user=user).update(
-                    current_jti=str(new_refresh['jti']), last_seen=timezone.now()
+                    current_jti=str(new_refresh['jti']), last_seen=now,
+                    previous_jti=str(old_refresh['jti']), rotated_at=now,  # Gnadenfrist, siehe _graced_refresh
                 )
             payload['user'] = _user_payload(user)
             remember = bool(new_refresh.get('remember', True))
@@ -392,7 +469,7 @@ class LogoutView(APIView):
                 UserSession.objects.filter(sid=token.payload.get('sid'), user_id=token.payload.get('user_id')).delete()
                 token.blacklist()
             except TokenError:
-                pass
+                _end_session_of_rotated_token(raw_token)
 
         response = Response(status=status.HTTP_204_NO_CONTENT)
         response.delete_cookie(REFRESH_COOKIE_NAME, path=REFRESH_COOKIE_KWARGS['path'])
@@ -593,6 +670,7 @@ class ProfileSerializer(serializers.Serializer):
     home_currency = serializers.ChoiceField(choices=CURRENCY_CHOICES, required=False)
     reminder_email = serializers.ChoiceField(choices=UserPreference.ReminderEmail.choices, required=False)
     external_places = serializers.BooleanField(required=False)
+    week_start = serializers.ChoiceField(choices=UserPreference.WeekStart.choices, required=False)
 
     def validate(self, attrs):
         if not attrs:
@@ -622,6 +700,8 @@ class ProfileView(APIView):
             UserPreference.objects.update_or_create(user=request.user, defaults={'reminder_email': data['reminder_email']})
         if 'external_places' in data:
             UserPreference.objects.update_or_create(user=request.user, defaults={'external_places': data['external_places']})
+        if 'week_start' in data:
+            UserPreference.objects.update_or_create(user=request.user, defaults={'week_start': data['week_start']})
         return Response(_user_payload(request.user))
 
     def get_throttles(self):

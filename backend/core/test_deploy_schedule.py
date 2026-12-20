@@ -20,6 +20,8 @@ MANUAL = {
     'beta_usage_report': 'Bericht für die Beta-Auswertung',
     'monitoring_admin': 'legt den Monitoring-Zugang einmalig an',
     'generate_vapid_keys': 'erzeugt einmalig die Schlüssel für Web Push (E8)',
+    # Planner Phase 09: Prüfung für Menschen (nach Importen, bei Verdacht); das tägliche Aufräumen macht prune_connections
+    'check_connections': 'Konsistenzprüfung der Connection Engine, Reparatur bewusst von Hand (--fix)',
 }
 
 

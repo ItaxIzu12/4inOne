@@ -15,7 +15,8 @@ const PAGES = [
 const VIEWPORTS = [
   { name: 'Handy', width: 390, height: 844 },
   { name: 'Tablet', width: 820, height: 1180 },
-  { name: 'Rechner', width: 1440, height: 900 },
+  { name: 'Rechner', width: 1440, height: 900 }, // schmale Seitenleiste → Reiterleiste unter dem Titel
+  { name: 'Großer Bildschirm', width: 1680, height: 950 }, // breite Seitenleiste → Untermenü eingerückt dort
 ];
 
 async function go(page: Page, path: string) {
@@ -23,7 +24,7 @@ async function go(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator('main h1')).toBeVisible();
 }
-/** Das gerade sichtbare Reisen-Untermenü: Seitenleiste am Rechner, Reiterleiste darunter. */
+/** Das gerade sichtbare Reisen-Untermenü: eingerückt in der breiten Seitenleiste, sonst Reiterleiste unter dem Titel. */
 function travelNav(page: Page) {
   return page.locator(':is(nav[aria-label="Reisen"], [role="group"][aria-label="Reisen"]):visible');
 }
@@ -70,7 +71,7 @@ test('Reise per Deep Link: Meine Reisen aktiv, Pfad, Titel, Neuladen und Zurück
   await go(page, '/demo/reisen');
   await go(page, '/demo/reisen?trip=1&tab=budget');
   const title = (await page.locator('main h1').textContent())!.trim();
-  await expect(travelNav(page).locator('[aria-current="page"]')).toHaveText('Meine Reisen');
+  // In einer Reise gibt es keine Reiterleiste (wie am Tablet); der Pfad „Reisen › Meine Reisen“ zeigt den Ort
   const crumbs = page.getByRole('navigation', { name: 'Pfad' });
   await expect(crumbs.getByRole('link')).toHaveText(['Reisen', 'Meine Reisen']);
   await expect(crumbs.locator('[aria-current="page"]')).toHaveText(title);

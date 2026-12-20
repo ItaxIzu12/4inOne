@@ -3,43 +3,50 @@
 :host {
   --c: var(--text-link);
   --c-fill: var(--brand-primary);
+  /* Schrift auf --c-fill: je Bereich das passende „on“-Token – im dunklen Finanzbereich ist die Füllfläche hell
+     (Evergreen) und die Schrift darauf dunkel, festes Weiß wäre dort unlesbar. */
+  --c-on: var(--text-on-accent);
   --soft: var(--surface-sunken);
   display: block;
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 :host(.guide--finanzen) {
   --c: var(--finance-accent);
   --c-fill: var(--finance-fill);
+  --c-on: var(--finance-on);
   --soft: var(--finance-soft);
 }
 :host(.guide--haushalt) {
   --c: var(--household-accent);
   --c-fill: var(--household-fill);
+  --c-on: var(--household-on);
   --soft: var(--household-soft);
 }
 :host(.guide--organisation) {
   --c: var(--organization-accent);
   --c-fill: var(--organization-fill);
+  --c-on: var(--organization-on);
   --soft: var(--organization-soft);
 }
 :host(.guide--reisen) {
   --c: var(--travel-accent);
   --c-fill: var(--travel-fill);
+  --c-on: var(--travel-on);
   --soft: var(--travel-soft);
 }
 .guide__card {
   display: grid;
-  gap: 4px;
-  padding: 24px 28px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg, 16px);
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-6);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg, var(--radius-lg));
   background: var(--surface-card);
 }
 .guide__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 h2 {
   margin: 0;
@@ -57,7 +64,7 @@ h2 {
   height: 44px;
   margin: -10px -12px 0 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text-secondary);
   cursor: pointer;
@@ -75,14 +82,14 @@ h2 {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  gap: 4px;
-  margin: 8px 0 0;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
 }
 .guide__bar li {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--border-default);
   transition: background-color 240ms ease-out;
 }
@@ -91,7 +98,7 @@ h2 {
 }
 .guide__intro {
   max-width: 60ch;
-  margin: 12px 0 8px;
+  margin: var(--space-3) 0 var(--space-2);
   color: var(--text-secondary);
   font-size: 15px;
   line-height: 1.5;
@@ -104,17 +111,17 @@ h2 {
 }
 .guide__list li {
   display: grid;
-  border-top: 1px solid var(--border-subtle);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .guide__item {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) 16px;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 64px;
-  padding: 12px 4px;
+  padding: var(--space-3) var(--space-1);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -139,7 +146,7 @@ h2 {
 .is-done .guide__check {
   border-color: var(--c-fill);
   background: var(--c-fill);
-  color: #fff;
+  color: var(--c-on);
 }
 .guide__check app-icon {
   width: 16px;
@@ -164,11 +171,11 @@ h2 {
   line-height: 1.4;
 }
 .guide__opt {
-  margin-left: 6px;
+  margin-left: var(--space-2);
   vertical-align: 1px;
   white-space: nowrap;
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--surface-sunken);
   color: var(--text-secondary);
   font-size: 12px;
@@ -185,10 +192,10 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  margin: -10px 0 4px 46px;
-  padding: 0 4px;
+  margin: -10px 0 var(--space-1) var(--space-8);
+  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: var(--c);
@@ -207,20 +214,20 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 20px;
-  margin-top: 14px;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-3);
 }
 .guide__cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 48px;
-  padding: 0 20px;
+  padding: 0 var(--space-5);
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--c-fill);
-  color: #fff;
+  color: var(--c-on);
   font: inherit;
   font-size: 16px;
   font-weight: 600;
@@ -251,7 +258,7 @@ h2 {
 .guide__alt:focus-visible,
 .guide__cta:focus-visible,
 .guide__demo:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -270,7 +277,7 @@ h2 {
 }
 @media (max-width: 560px) {
   .guide__card {
-    padding: 20px 18px;
+    padding: var(--space-5) var(--space-4);
   }
   h2 {
     font-size: 20px;

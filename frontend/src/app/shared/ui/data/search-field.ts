@@ -38,7 +38,7 @@ import { AppIcon } from '../icons/app-icon';
     }
     .search__input::-webkit-search-cancel-button { display: none; }
     .search__input::placeholder { color: var(--field-placeholder, var(--text-secondary)); }
-    @media (max-width: 760px) { .search__input { font-size: 16px; } }
+    @media (max-width: 760px), (pointer: coarse) { .search__input { font-size: 16px; } }
     .search__clear {
       display: grid; place-items: center; width: var(--control-height); height: var(--control-height); flex: none;
       border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; border-radius: var(--radius-md);

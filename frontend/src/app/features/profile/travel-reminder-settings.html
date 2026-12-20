@@ -1,0 +1,46 @@
+<section class="data-export reminders" aria-labelledby="reminders-heading">
+  <h2 id="reminders-heading">Reise-Erinnerungen</h2>
+  <p>Was in der Glocke erscheint und was als Push-Mitteilung kommt. Push erreicht nur Geräte, auf denen du Push-Mitteilungen eingeschaltet hast.</p>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p role="status">Wird geladen …</p>
+    }
+    @case ('failed') {
+      <p class="data-export__error" role="alert">Die Einstellungen konnten nicht geladen werden.</p>
+    }
+    @default {
+      @if (error()) {
+        <p class="data-export__error" role="alert">{{ error() }}</p>
+      }
+      <table class="reminders__table" aria-labelledby="reminders-heading">
+        <thead>
+          <tr>
+            <th scope="col">Erinnerung</th>
+            <th scope="col" class="reminders__channel">Glocke</th>
+            <th scope="col" class="reminders__channel">Push</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (k of kinds(); track k.key) {
+            <tr>
+              <th scope="row"><span>{{ k.label }}</span><small>{{ k.hint }}</small></th>
+              <td class="reminders__channel">
+                <label class="reminders__hit">
+                  <input type="checkbox" [checked]="value(k.key, 'inapp')" [attr.aria-label]="k.label + ' in der Glocke'"
+                         (change)="toggle(k.key, 'inapp', $any($event.target).checked)" />
+                </label>
+              </td>
+              <td class="reminders__channel">
+                <label class="reminders__hit">
+                  <input type="checkbox" [checked]="value(k.key, 'push')" [attr.aria-label]="k.label + ' als Push'"
+                         (change)="toggle(k.key, 'push', $any($event.target).checked)" />
+                </label>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>

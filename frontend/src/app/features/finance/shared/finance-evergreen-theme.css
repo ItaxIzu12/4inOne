@@ -2,7 +2,7 @@
 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
   --card-bg: var(--surface-card);
   --card-border: var(--border-subtle);
-  --card-radius: 20px;
+  --card-radius: 16px;
   --dialog-radius: var(--card-radius);
   --dialog-bg: var(--surface-elevated);
   --field-bg: var(--surface-card);
@@ -13,7 +13,7 @@
   --button-secondary-bg-hover: var(--surface-hover);
   --button-secondary-fg: var(--text-primary);
   --button-secondary-border: var(--border-control);
-  --fin-panel-radius: 24px;
+  --fin-panel-radius: 16px;
   --fin-panel-bg: var(--finance-soft);
   --fin-panel-shadow: var(--card-shadow);
   --fin-stat-bg: var(--surface-card);
@@ -56,12 +56,10 @@
     --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
     --error: var(--lk-red-300);
     --error-soft: color-mix(in srgb, var(--error) 14%, transparent);
-    --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 8px 24px rgb(0 0 0 / 0.24);
+    --card-shadow: none;
     --mobile-action-shadow: 0 0 0 4px var(--surface-app), 0 8px 24px rgb(0 0 0 / 0.42);
-    --fin-panel-bg: linear-gradient(135deg,
-      color-mix(in srgb, var(--finance-accent) 20%, var(--surface-app)),
-      var(--surface-elevated) 46%, var(--surface-sunken));
-    --fin-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 36px rgb(0 0 0 / 0.30);
+    --fin-panel-bg: var(--finance-soft);
+    --fin-panel-shadow: none;
     --fin-stat-bg: color-mix(in srgb, var(--surface-sunken) 80%, transparent);
     --fin-red: var(--error);
     --color-card-white: var(--lk-evergreen-850);
@@ -107,12 +105,10 @@
   --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
   --error: var(--lk-red-300);
   --error-soft: color-mix(in srgb, var(--error) 14%, transparent);
-  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 8px 24px rgb(0 0 0 / 0.24);
+  --card-shadow: none;
   --mobile-action-shadow: 0 0 0 4px var(--surface-app), 0 8px 24px rgb(0 0 0 / 0.42);
-  --fin-panel-bg: linear-gradient(135deg,
-    color-mix(in srgb, var(--finance-accent) 20%, var(--surface-app)),
-    var(--surface-elevated) 46%, var(--surface-sunken));
-  --fin-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 36px rgb(0 0 0 / 0.30);
+  --fin-panel-bg: var(--finance-soft);
+  --fin-panel-shadow: none;
   --fin-stat-bg: color-mix(in srgb, var(--surface-sunken) 80%, transparent);
   --fin-red: var(--error);
   --color-card-white: var(--lk-evergreen-850);
@@ -138,9 +134,11 @@
   height: 1em;
 }
 
-/* Anzeigemodus: relative Werte bleiben auch als Kurven, Balken und Diagrammtexte verborgen. */
+/* Anzeigemodus: relative Werte bleiben auch als Kurven, Balken und Diagrammtexte verborgen. Der Datenschutz-Zustand muss
+   jede Layout-Regel schlagen – gekapselte Komponentenregeln wie `.goal-cards .goal__progress { display: block }` sind
+   spezifischer und ließen die Sparziel-Balken sonst sichtbar (12.12.2026). */
 .finance-page.finance-amounts-hidden [data-finance-chart] {
-  display: none;
+  display: none !important;
 }
 
 .finance-page.finance-amounts-hidden .year__bars .bar {

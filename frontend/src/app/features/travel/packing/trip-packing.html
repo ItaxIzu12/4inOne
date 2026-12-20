@@ -41,7 +41,7 @@
     <span class="bar" role="progressbar" aria-label="Packliste" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pct()"><span [style.width.%]="pct()"></span></span>
 
     @if (allPacked()) {
-      <p class="all-packed" role="status"><span aria-hidden="true"><app-icon name="check" /></span>Alles gepackt – gute Reise!</p>
+      <p class="all-packed" role="status"><span aria-hidden="true"><app-icon name="check" /></span>Alles gepackt</p>
     }
 
     @if (canEdit()) {
@@ -57,9 +57,41 @@
     }
   </section>
 
+  <!-- Travel TC5: markierte Punkte („muss ich kaufen“) auf die Einkaufsliste des eigenen Haushalts -->
+  @if (shopping(); as s) {
+    @if (canEdit() && (toBuyOpen() > 0 || shoppingStatus() || shoppingError())) {
+      <section class="card buy" aria-labelledby="pk-buy">
+        <app-icon class="buy__icon" name="cart" aria-hidden="true" />
+        <div class="buy__text">
+          <h2 id="pk-buy" class="buy__title">
+            @if (toBuyOpen() > 0) {
+              {{ toBuyOpen() === 1 ? '1 Sache musst' : toBuyOpen() + ' Sachen musst' }} du noch kaufen
+            } @else {
+              Einkaufsliste
+            }
+          </h2>
+          @if (toBuyOpen() > 0 && !s.available) {
+            <p class="muted">{{ s.problem }}</p>
+          } @else if (toBuyOpen() > 0) {
+            <p class="muted">Sie landen auf der Einkaufsliste deines Haushalts. Abgehakt beim Einkauf heißt hier „Gekauft“.</p>
+          }
+          <p class="buy__status" role="status">{{ shoppingStatus() }}</p>
+          @if (shoppingError()) {
+            <p class="buy__error" role="alert">{{ shoppingError() }}</p>
+          }
+        </div>
+        @if (toBuyOpen() > 0 && s.available) {
+          <button type="button" class="soft buy__action" [disabled]="shoppingBusy()" (click)="addToShopping()">
+            <app-icon name="plus" aria-hidden="true" />Auf Einkaufsliste
+          </button>
+        }
+      </section>
+    }
+  }
+
   <!-- Kategorien auf einen Blick: Ring je Kategorie, antippen springt zur Gruppe -->
   @if (tiles().length > 1) {
-    <ul class="cat-tiles" aria-label="Kategorien">
+    <ul class="cat-tiles" appScrollHint aria-label="Kategorien">
       @for (c of tiles(); track c.category) {
         <li>
           <button type="button" class="cat-tile" [class.is-full]="c.packed === c.total" (click)="jump(c.category)">
@@ -95,6 +127,9 @@
                 <input type="checkbox" [checked]="item.is_packed" [disabled]="!canEdit()" (change)="toggle.emit(item)" />
                 <span class="item__title">{{ item.title }}@if (item.quantity > 1) { <span class="qty">× {{ item.quantity }}</span> }</span>
               </label>
+              @if (buyLabel(item); as buy) {
+                <app-status-label class="item__buy" [text]="buy.text" [tone]="buy.tone" />
+              }
               @if (canEdit()) {
                 <button type="button" class="icon-btn" [attr.aria-label]="item.title + ' bearbeiten'" (click)="edit.emit(item)"><app-icon name="edit" /></button>
               }

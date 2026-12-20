@@ -24,6 +24,9 @@ function item(id: number, name: string, section: ShoppingItemDto['section'], che
     added_by_name: null,
     created_at: '',
     updated_at: '',
+    amount: null,
+    unit: '',
+    client_id: null,
   };
 }
 

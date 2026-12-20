@@ -4,16 +4,19 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Trip, TripParticipant, TripTask } from '../data/travel-api.service';
 import { TRANSPORT_LABELS, TaskView, dueLabel, filterTasks, initials, localDay, planningTips, taskTimeline, transportIcon, tripPhase } from '../shared/travel-logic';
+import { progressOf } from '../shared/checklist-template-logic';
+import { TripReminders } from './trip-reminders';
 
 const ROLE_LABELS: Record<TripParticipant['role'], string> = { OWNER: 'Besitzer', EDITOR: 'Bearbeiter', VIEWER: 'Betrachter' };
 
 /** Reise › Planung: Aufgaben dieser Reise (Offen / Erledigt / Meine), Teilnehmer, Transport und Unterkunft sowie
- * wenige allgemeine Hinweise. Erinnerungen sind hier einfach Aufgaben mit Datum und Uhrzeit — keine zweite Welt.
+ * wenige allgemeine Hinweise. Gemeinsame Erinnerungen sind Aufgaben mit Datum und Uhrzeit; dazu „Meine Erinnerungen“
+ * nur für mich (Travel R5, `trip-reminders.ts`).
  * Seit 31.10.2026 als Countdown-Linie: Überfällig · Vor der Abreise · [Abreise] · Unterwegs · Nach der Reise · Ohne
  * Datum (Erledigt bleibt eine schlichte Liste). */
 @Component({
   selector: 'app-trip-planning',
-  imports: [TemplateMenu, AppIcon, NgTemplateOutlet],
+  imports: [TemplateMenu, AppIcon, NgTemplateOutlet, TripReminders],
   templateUrl: './trip-planning.html',
   styleUrls: ['../shared/trip-common.scss', './trip-planning.scss'],
 })
@@ -47,6 +50,7 @@ export class TripPlanning {
   readonly shared = computed(() => this.trip().participants.length > 1);
   readonly openCount = computed(() => this.tasks().filter((t) => t.status === 'OPEN').length);
   readonly doneCount = computed(() => this.tasks().length - this.openCount());
+  readonly taskPercent = computed(() => progressOf(this.tasks(), (t) => t.status === 'DONE').percent);
   readonly mineCount = computed(() => filterTasks(this.tasks(), 'mine', this.me()).length);
   readonly shown = computed(() => filterTasks(this.tasks(), this.view(), this.me()));
   readonly tips = computed(() => planningTips(this.trip()));

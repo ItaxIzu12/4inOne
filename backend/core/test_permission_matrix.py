@@ -30,9 +30,9 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
 from finanzen.models import Account, Category, MonthlyBudget, PaymentRule, PeriodBudget, RecurringDeduction, SavingsContribution, SavingsGoal, Transaction
 from finanzen.models import Category as LegacyCategory
-from haushalt.models import FolderEntry, ShoppingItem, ShoppingList, Task
+from haushalt.models import FolderEntry, HomeCategory, HomeUnit, HouseholdRoom, ShoppingItem, ShoppingList, StorageLocation, Task
 from organisation.models import PersonalEvent, PersonalFile, PersonalNote, PersonalTask
-from reisen.models import ChecklistTemplate, PackingItem, TravelDocument, Trip, TripIdea, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from reisen.models import ChecklistTemplate, PackingItem, TravelDocument, Trip, TripIdea, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripReminder, TripSettlement, TripTask
 
 pytestmark = pytest.mark.django_db
 
@@ -94,6 +94,11 @@ def world(tmp_path, monkeypatch):
     device = objs['device'] = FolderEntry.objects.create(household=home, kind='geraet', name=f'{HOUSEHOLD}-Waschmaschine',
                                                          created_by=sophie)
     objs['contract'] = FolderEntry.objects.create(household=home, kind='vertrag', name=f'{HOUSEHOLD}-Strom', created_by=sophie)
+    # Haushalt V2 – Stammdaten gehören dem Haushalt (docs/home/HOME_DOMAIN_ARCHITECTURE.md)
+    objs['home_room'] = HouseholdRoom.objects.create(household=home, name=f'{HOUSEHOLD}-Hobbykeller')
+    objs['home_storage'] = StorageLocation.objects.create(household=home, name=f'{HOUSEHOLD}-Vorratsregal', room=objs['home_room'])
+    objs['home_category'] = HomeCategory.objects.create(household=home, scope='geraet', name=f'{HOUSEHOLD}-Küchengeräte')
+    objs['home_unit'] = HomeUnit.objects.create(household=home, name=f'{HOUSEHOLD}-Kiste', symbol='Ki', dimension='COUNT', factor=6)
     # Organisation (privat)
     objs['event'] = PersonalEvent.objects.create(owner=sophie, title=f'{PRIVATE}-Arzt', starts_at=now + timedelta(days=1))
     objs['org_task'] = PersonalTask.objects.create(owner=sophie, title=f'{PRIVATE}-Steuer', due_date=today)
@@ -135,6 +140,11 @@ def world(tmp_path, monkeypatch):
     # Wer schuldet wem: Begleichungen (Beträge tragen keinen Marker – geprüft wird der Statuscode)
     objs['settlement'] = TripSettlement.objects.create(trip=berlin, from_user=ben, to_user=sophie, amount=Decimal('30'))
     objs['settlement_secret'] = TripSettlement.objects.create(trip=secret, from_user=alex, to_user=sophie, amount=Decimal('30'))
+    # Travel R5: eigene Erinnerung auf der geteilten Reise – nur Sophie, auch Ben (Mitreisender) sieht sie nicht
+    at = now + timedelta(days=9)
+    objs['own_reminder'] = TripReminder.objects.create(trip=berlin, owner=sophie, title=f'{PRIVATE}-Erinnerung', note=f'{PRIVATE}-Notiz',
+                                                       local_date=at.date(), local_time=at.time().replace(microsecond=0),
+                                                       timezone='UTC', remind_at=at.replace(microsecond=0))
     # Verbindungen: geteiltes Gerät ↔ privates Sparziel, geteilte Reise ↔ privates Sparziel
     objs['connection'] = Connection.objects.create(source_type='DEVICE', source_id=device.pk, target_type='SAVINGS_GOAL',
                                                    target_id=goal.pk, relation_type='FUNDED_BY', created_by=sophie)
@@ -183,11 +193,16 @@ DETAIL = {
     'legacy_category': ('/api/v1/finanzen/kategorien/{}/', PRIVATE),
     'legacy_deduction': ('/api/v1/finanzen/abzuege/{}/', PRIVATE),
     'shopping_list': ('/api/v1/haushalt/einkauf/listen/{}/', HOUSEHOLD),
+    'home_room': ('/api/v1/haushalt/stammdaten/raeume/{}/', HOUSEHOLD),
+    'home_storage': ('/api/v1/haushalt/stammdaten/lagerorte/{}/', HOUSEHOLD),
+    'home_category': ('/api/v1/haushalt/stammdaten/kategorien/{}/', HOUSEHOLD),
+    'home_unit': ('/api/v1/haushalt/stammdaten/einheiten/{}/', HOUSEHOLD),
     'file': ('/api/v1/organisation/files/{}/', PRIVATE),
     'file_content': ('/api/v1/organisation/files/{}/inhalt/', PRIVATE),
     'participant': ('/api/v1/reisen/participants/{}/', TRIP),
     'settlement': ('/api/v1/reisen/settlements/{}/', TRIP),
     'settlement_secret': ('/api/v1/reisen/settlements/{}/', PRIVATE),
+    'own_reminder': ('/api/v1/reisen/trip-reminders/{}/', PRIVATE),
 }
 DETAIL_OBJECT = {'file_content': 'file'}  # Inhalt-Endpunkt nutzt dasselbe Objekt wie „file“
 
@@ -516,6 +531,19 @@ DETAIL_VIEW_COVERAGE = {
     'RecurringDeductionViewSet': 'DETAIL legacy_deduction',
     'TaskViewSet': 'DETAIL household_task + org_task', 'ShoppingListViewSet': 'DETAIL shopping_list',
     'ShoppingItemViewSet': 'DETAIL shopping_item', 'FolderEntryViewSet': 'DETAIL device + contract',
+    # Home Phase 05 (12.12.2026): Vorlagen und Einkaufshistorie – fremder Haushalt 404, anonym 401
+    'ShoppingTemplateViewSet': 'haushalt/test_einkauf_phase05.py::test_foreign_household_cannot_touch_lists_templates_or_history',
+    'ShoppingTripViewSet': 'haushalt/test_einkauf_phase05.py::test_foreign_household_cannot_touch_lists_templates_or_history',
+    # Home Phase 06 (12.12.2026): Vorräte – fremder Haushalt 404, Kind-Konten eingeschränkt
+    'PantryProductViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
+    'PantryBatchViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
+    'StockOperationViewSet': 'haushalt/test_vorraete_phase06.py::test_foreign_household_sees_nothing_and_cannot_touch_anything',
+    # Home Phase 07 (13.12.2026): Inventar – fremder Haushalt 404, Kind-Konten 403
+    'CoverageViewSet': 'haushalt/test_inventar_phase07.py::test_foreign_household_and_children_cannot_reach_inventory',
+    'MaintenancePlanViewSet': 'haushalt/test_inventar_phase07.py::test_foreign_household_and_children_cannot_reach_inventory',
+    'MaintenanceRecordViewSet': 'haushalt/test_inventar_phase07.py::test_foreign_household_and_children_cannot_reach_inventory',
+    'HomeRoomViewSet': 'DETAIL home_room', 'HomeStorageLocationViewSet': 'DETAIL home_storage',
+    'HomeCategoryViewSet': 'DETAIL home_category', 'HomeUnitViewSet': 'DETAIL home_unit',
     'EventViewSet': 'DETAIL event', 'NoteViewSet': 'DETAIL note', 'FileViewSet': 'DETAIL file + file_content',
     'TripViewSet': 'DETAIL trip + secret_trip', 'PackingItemViewSet': 'DETAIL packing', 'TripTaskViewSet': 'DETAIL trip_task',
     'TripEventViewSet': 'DETAIL trip_event', 'TripExpenseViewSet': 'DETAIL expense',
@@ -526,6 +554,7 @@ DETAIL_VIEW_COVERAGE = {
     'TripDraftViewSet': 'DETAIL draft + reisen/test_drafts.py',
     'TripBudgetCategoryViewSet': 'DETAIL budget_category', 'TripParticipantViewSet': 'DETAIL participant + role test',
     'TripSettlementViewSet': 'DETAIL settlement + settlement_secret + reisen/test_split.py',
+    'TripReminderViewSet': 'DETAIL own_reminder + reisen/test_trip_reminders.py',
     'ConnectionDetailView': 'DETAIL connection + test_connections_never_reveal_a_private_target',
     'ContactDetailView': 'test_contact_rows_belong_to_their_owner',
     'InviteCancelView': 'test_contact_rows_belong_to_their_owner',
@@ -541,10 +570,21 @@ DETAIL_VIEW_COVERAGE = {
     'ShareReceivedView': 'organisation/test_calendar_shares.py (only shares made for me)',
     'SubscriptionDetailView': 'organisation/test_subscriptions.py (foreign ids → 404, only own subscriptions)',
     'SubscriptionRefreshView': 'organisation/test_subscriptions.py (foreign ids → 404)',
-    'BoardingPassDetailView': 'reisen/test_boarding.py (only the owner deletes, also on shared trips)',
+    'BoardingPassDetailView': 'reisen/test_boarding.py + test_boarding_import.py (only the owner assigns/deletes, also on shared trips)',
+    'BoardingPassOriginalView': 'reisen/test_boarding_import.py (only the owner downloads; fellow traveller/foreign → 404)',
     'TripFinanceStatesView': 'connections/tests/test_trip_finance.py (only own bookings, foreign trip → 404)',
     'PushSubscriptionDetailView': 'core/test_webpush.py::test_devices_belong_to_their_owner (foreign device → 404)',
     'TripExpenseFinanceView': 'connections/tests/test_trip_finance.py (only the payer, foreign expense → 404)',
+    # Planner Phase 02 (08.12.2026): fremde IDs → 404, fremde Verweise im Body → „Nicht gefunden.“
+    'TaskListViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'TagViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'NoteFolderViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'ProjectViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'MilestoneViewSet': 'organisation/test_planner_api.py::test_foreign_references_are_not_found_everywhere',
+    'TaskTimeBlockViewSet': 'organisation/test_planner_tasks.py::test_isolation_blocks_bulk_and_views',
+    'ReminderViewSet': 'organisation/test_planner_api.py (foreign refs) + test_planner_calendar.py (private on shared calendars)',
+    'DailyFocusViewSet': 'organisation/test_planner_focus.py (foreign tasks, foreign entries, per-user day lists)',
+    'EventExceptionViewSet': 'organisation/test_planner_calendar.py (foreign series → 404, viewer → 403, editor allowed)',
 }
 
 

@@ -1,17 +1,14 @@
-<div class="section-switch" role="group" aria-label="Bereich in Zuhause">
-  <button type="button" [attr.aria-pressed]="!isContracts()" (click)="selectSection('geraete')"><app-icon name="smartphone" aria-hidden="true" />Geräte</button>
-  <button type="button" [attr.aria-pressed]="isContracts()" (click)="selectSection('vertraege')"><app-icon name="finance" aria-hidden="true" />Verträge</button>
-</div>
+@if (!fixedSection()) {
+  <div class="section-switch" role="group" aria-label="Bereich in Zuhause">
+    <button type="button" [attr.aria-pressed]="!isContracts()" (click)="selectSection('geraete')"><app-icon name="smartphone" aria-hidden="true" />Geräte</button>
+    <button type="button" [attr.aria-pressed]="isContracts()" (click)="selectSection('vertraege')"><app-icon name="finance" aria-hidden="true" />Verträge</button>
+  </div>
+}
 
 @if (forbidden()) {
-  <div class="load-error">
-    <p>Geräte und Verträge enthalten Kosten und sind deshalb nur für Erwachsene im Haushalt sichtbar.</p>
-  </div>
+  <app-state-block kind="empty" title="Nur für Erwachsene" text="Geräte und Verträge enthalten Kosten und sind deshalb nur für Erwachsene im Haushalt sichtbar." />
 } @else if (loadError()) {
-  <div class="load-error">
-    <p [appErrorNotice]="'Zuhause konnte nicht geladen werden.'">Zuhause konnte nicht geladen werden.</p>
-    <button type="button" class="btn-primary" (click)="load()">Erneut versuchen</button>
-  </div>
+  <app-state-block kind="error" [title]="isContracts() ? 'Die Verträge konnten nicht geladen werden.' : 'Das Inventar konnte nicht geladen werden.'" (action)="load()" />
 } @else if (entries()) {
   @if (linkedContractMissing()) {
     <p class="load-error" role="status">Dieser Vertrag existiert nicht.</p>
@@ -131,17 +128,12 @@
       </div>
 
       <div class="filters">
-        <label class="search">
-          <app-icon name="search" aria-hidden="true" />
-          <span class="sr-only">{{ isContracts() ? 'Verträge suchen' : 'Geräte suchen' }}</span>
-          <input
-            type="search"
-            [placeholder]="isContracts() ? 'Verträge suchen …' : 'Geräte suchen …'"
-            autocomplete="off"
-            [value]="query()"
-            (input)="query.set($any($event.target).value)"
-          />
-        </label>
+        <app-search-field
+          class="search"
+          [label]="isContracts() ? 'Verträge suchen' : 'Geräte suchen'"
+          [placeholder]="isContracts() ? 'Verträge suchen …' : 'Geräte suchen …'"
+          [(value)]="query"
+        />
         <span class="sr-only" id="zh-status">Nach Status filtern</span>
         <app-select class="filters__status" ariaLabelledby="zh-status" [options]="statusOptions()" [value]="status()" (valueChange)="status.set($event)" />
       </div>
@@ -186,7 +178,9 @@
                 </span>
                 <span class="row__cost amount">{{ costLabel(c) || '—' }}</span>
                 <span class="row__date">
-                  @if (c.cancellation_deadline) {
+                  @if (c.term_outdated) {
+                    <small class="is-due">Laufzeitende eintragen</small>
+                  } @else if (c.cancellation_deadline) {
                     <span [class.is-due]="st.status === 'EXPIRING'">{{ formatDate(c.cancellation_deadline) }}</span>
                     <small [class.is-due]="st.status === 'EXPIRING'">{{ fromNow(c.cancellation_deadline) }}</small>
                   } @else {
@@ -315,7 +309,9 @@
                   <dt><app-icon name="check-circle" aria-hidden="true" />Status</dt>
                   <dd>
                     <span [class]="'state state--' + st.state"><i aria-hidden="true"></i>{{ st.label }}</span>
-                    @if (c.cancellation_deadline && (st.status === 'ACTIVE' || st.status === 'EXPIRING')) {
+                    @if (c.term_outdated) {
+                      <small class="is-due">Vertragsende vorbei, Vertrag verlängert sich: neues Laufzeitende eintragen</small>
+                    } @else if (c.cancellation_deadline && (st.status === 'ACTIVE' || st.status === 'EXPIRING')) {
                       <small>Letzter Kündigungstag {{ fromNow(c.cancellation_deadline) }}</small>
                     }
                   </dd>
@@ -344,7 +340,10 @@
                 <div class="fact">
                   <dt><app-icon name="calendar-check" aria-hidden="true" />Kündbar bis</dt>
                   <dd>
-                    @if (c.cancellation_deadline) {
+                    @if (c.term_outdated) {
+                      <span class="is-due">unbekannt</span>
+                      <small>erst mit neuem Laufzeitende</small>
+                    } @else if (c.cancellation_deadline) {
                       <span [class.is-due]="st.status === 'EXPIRING'">{{ formatDate(c.cancellation_deadline) }}</span>
                       <small>({{ fromNow(c.cancellation_deadline) }})</small>
                     } @else {
@@ -444,7 +443,7 @@
     }
   </div>
 } @else {
-  <p class="muted" aria-live="polite">{{ isContracts() ? 'Verträge' : 'Geräte' }} werden geladen …</p>
+  <app-state-block kind="loading" shape="list" [rows]="5" [title]="isContracts() ? 'Verträge werden geladen …' : 'Inventar wird geladen …'" />
 }
 
 <app-modal-form
@@ -501,9 +500,15 @@
         type="text"
         maxlength="60"
         [placeholder]="formKind() === 'vertrag' ? 'z. B. Versicherung' : 'z. B. Küche'"
+        list="folder-category-list"
         [value]="formCategory()"
         (input)="formCategory.set($any($event.target).value)"
       />
+      <datalist id="folder-category-list">
+        @for (name of categorySuggestions(); track name) {
+          <option [value]="name"></option>
+        }
+      </datalist>
     </app-field>
     <app-field label="Status">
       <app-select [options]="formStatusOptions()" [value]="formStatus()" (valueChange)="formStatus.set($any($event))" />
@@ -576,6 +581,11 @@
         </app-field>
         <app-field label="Seriennummer" [optional]="true" hint="Nur in der Detailansicht sichtbar.">
           <input id="folder-serial" type="text" maxlength="60" autocomplete="off" [value]="formSerial()" (input)="formSerial.set($any($event.target).value)" />
+        </app-field>
+      </div>
+      <div class="field-row">
+        <app-field label="Raum" [optional]="true">
+          <app-room-select [(value)]="formRoomId" />
         </app-field>
       </div>
       <div class="field-row">

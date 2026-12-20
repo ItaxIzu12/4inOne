@@ -183,6 +183,10 @@ class Notification(models.Model):
         # an die einladende Person, wenn angenommen wurde (Ablehnungen werden bewusst nicht gemeldet)
         CONTACT_ACCEPTED = 'CONTACT_ACCEPTED', 'Kontaktanfrage angenommen'
         INVITATION_ACCEPTED = 'INVITATION_ACCEPTED', 'Einladung angenommen'
+        # Travel R1 (18.12.2026, docs/travel/TRAVEL_REMINDER_SYSTEM.md): fällige Erinnerung aus einem Bereich. Kein Text,
+        # nur Verweis und Fälligkeit; den Text baut der Bereich beim Anzeigen aus der Quelle (Anmeldepunkt
+        # `reminder_notices` in core/registry.py) und blendet die Zeile aus, wenn die Quelle nicht mehr passt.
+        REMINDER = 'REMINDER', 'Erinnerung'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
     kind = models.CharField(max_length=32, choices=Kind.choices)
@@ -191,6 +195,14 @@ class Notification(models.Model):
     contact_invite = models.ForeignKey(
         'ContactInvite', on_delete=models.CASCADE, null=True, blank=True, related_name='notifications'
     )
+    # Nur für REMINDER: Schlüssel „<art>:<quelle>:<unix-zeit>“ (je Person höchstens einmal), Bereich, Art, Fälligkeit
+    # und IDs von Reise bzw. Quelle – keine Inhalte.
+    key = models.CharField(max_length=120, blank=True, default='')
+    area = models.CharField(max_length=20, blank=True, default='')
+    topic = models.CharField(max_length=20, blank=True, default='')
+    due_at = models.DateTimeField(null=True, blank=True)
+    ref_id = models.PositiveBigIntegerField(null=True, blank=True)
+    source_id = models.PositiveBigIntegerField(null=True, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -198,6 +210,9 @@ class Notification(models.Model):
         ordering = ['-created_at', '-id']
         indexes = [models.Index(fields=['user', 'read_at'], name='core_notif_user_read_idx')]
         constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'key'], condition=~models.Q(key=''), name='one_notification_per_reminder_key',
+            ),
             models.UniqueConstraint(
                 fields=['user', 'contact_invite'], condition=models.Q(contact_invite__isnull=False),
                 name='one_notification_per_contact_invite',
@@ -229,6 +244,11 @@ class UserSession(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='login_sessions')
     sid = models.CharField(max_length=32, unique=True)
     current_jti = models.CharField(max_length=64)
+    # Gnadenfrist (Planner Phase 11, R1): das zuletzt ersetzte Refresh-Token und wann es ersetzt wurde. Lädt der Browser
+    # die Seite neu, während die Antwort mit dem neuen Cookie unterwegs ist, kommt das alte Token noch einmal – binnen
+    # REFRESH_REUSE_GRACE_SECONDS gilt es dann als dasselbe Gerät statt als Abmeldung (core/auth_views.RefreshView).
+    previous_jti = models.CharField(max_length=64, blank=True, default='')
+    rotated_at = models.DateTimeField(null=True, blank=True)
     user_agent = models.CharField(max_length=300, blank=True)
     # Mit zweitem Faktor angemeldet? Das Admin-Panel (monitoring/permissions.py) verlangt das für DIESE Sitzung —
     # Sitzungen von vor dem Einschalten der Zwei-Faktor-Anmeldung zählen nicht.
@@ -302,6 +322,11 @@ class UserPreference(models.Model):
     """Persönliche Anzeige-Einstellungen eines Nutzers — die einzige Stelle für die Heimatwährung (Umrechnungen in
     Reisen). Fehlt der Datensatz, gilt DEFAULT_HOME_CURRENCY."""
 
+    class WeekStart(models.IntegerChoices):
+        MONDAY = 1, 'Montag'
+        SATURDAY = 6, 'Samstag'
+        SUNDAY = 7, 'Sonntag'
+
     class ReminderEmail(models.TextChoices):
         OFF = 'off', 'Aus'
         DAILY = 'daily', 'Täglich'
@@ -317,6 +342,17 @@ class UserPreference(models.Model):
     push_checkin = models.BooleanField(default=True)
     push_departure = models.BooleanField(default=True)
     push_trip_start = models.BooleanField(default=True)
+    # Planner Phase 05 (09.12.2026): Termin-Erinnerungen aus dem Kalender (organisation/reminder_push.py).
+    push_calendar = models.BooleanField(default=True)
+    # Planner Phase 06: Erinnerungen an Aufgaben (organisation/reminder_push.py)
+    push_tasks = models.BooleanField(default=True)
+    # Home Phase 04: Erinnerungen an Haushaltsaufgaben (haushalt/reminders.py), getrennt vom Planner-Thema
+    push_household = models.BooleanField(default=True)
+    # Travel R4 (18.12.2026): Reise-Erinnerungen je Art Glocke/Push, nur Abweichungen vom Standard
+    # ({art: {"inapp": bool, "push": bool}}, geprüft in reisen/reminder_prefs.py; Entscheidung R-E2)
+    travel_reminders = models.JSONField(default=dict, blank=True)
+    # Planner Phase 05: erster Tag der Kalenderwoche (ISO-Wochentag: 1 = Montag, 6 = Samstag, 7 = Sonntag).
+    week_start = models.PositiveSmallIntegerField(choices=WeekStart.choices, default=WeekStart.MONDAY)
     # D41 (04.12.2026): weltweite Ortssuche (Photon/OpenStreetMap) nur mit ausdrücklicher Zustimmung.
     # None = noch nicht gefragt (das Ort-Feld fragt einmal), False = abgelehnt, True = zugestimmt.
     external_places = models.BooleanField(null=True, blank=True, default=None)
@@ -325,6 +361,11 @@ class UserPreference(models.Model):
 def reminder_email_for(user) -> str:
     preference = UserPreference.objects.filter(user=user).only('reminder_email').first()
     return preference.reminder_email if preference else UserPreference.ReminderEmail.OFF
+
+
+def week_start_for(user) -> int:
+    preference = UserPreference.objects.filter(user=user).only('week_start').first()
+    return preference.week_start if preference else UserPreference.WeekStart.MONDAY
 
 
 def external_places_for(user) -> bool | None:

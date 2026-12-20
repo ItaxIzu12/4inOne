@@ -3,8 +3,9 @@
 documents/                GET (?trip=<id> Dokumente dieser Reise, sonst alle eigenen), POST (multipart mit optionaler
                           Datei oder JSON)
 documents/<id>/           GET, PATCH (nur Eigentümer:in), DELETE (nur Eigentümer:in; Datei wird gelöscht)
-documents/<id>/file/      Datei (geprüft, no-store; Ausweis/Visum entschlüsselt)
+documents/<id>/file/      Datei (geprüft, no-store, CSP sandbox; Ausweis/Visum entschlüsselt; ?download=1 als Anhang)
 checklist-templates/      eigene Vorlagen (CRUD), POST mit `from_trip` übernimmt die aktuelle Liste
+checklist-templates/<id>/duplicate/  Kopie einer Vorlage (docs/travel/TRAVEL_CHECKLIST_TEMPLATES.md)
 """
 
 from __future__ import annotations
@@ -22,24 +23,31 @@ from rest_framework.response import Response
 from core import files as file_rules
 
 from . import documents
-from .models import ChecklistTemplate, PackingItem, TravelDocument, TripTask
+from .models import ChecklistTemplate, PackingItem, TravelDocument, TripBooking, TripTask
 from .access import trip_id_param, trips_visible_to
 from .api_query import OptionalPagination, StrictOrderingFilter, choice_param
 from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 
 MAX_TEMPLATE_ITEMS = 300
 MAX_TEMPLATES = 100
+MAX_DAYS_BEFORE = 365
+
+
+MAX_REMIND_DAYS = 365
 
 
 class TravelDocumentSerializer(serializers.ModelSerializer):
     has_file = serializers.SerializerMethodField()
+    # PATCH {remove_file: true}: nur die Datei löschen, Angaben bleiben (z. B. Ausweis-Scan entfernen, Ablaufdatum behalten)
+    remove_file = serializers.BooleanField(write_only=True, required=False, default=False)
     mine = serializers.SerializerMethodField()
     trip_title = serializers.CharField(source='trip.title', read_only=True, default='')
 
     class Meta:
         model = TravelDocument
-        fields = ['id', 'trip', 'trip_title', 'category', 'custom_category', 'title', 'valid_until', 'issuing_country', 'note',
-                  'visibility', 'has_file', 'file_name', 'content_type', 'size', 'encrypted', 'mine', 'created_at']
+        fields = ['id', 'trip', 'trip_title', 'booking', 'category', 'custom_category', 'title', 'valid_until', 'remind_days_before',
+                  'issuing_country', 'note', 'visibility', 'has_file', 'remove_file', 'file_name', 'content_type', 'size', 'encrypted',
+                  'mine', 'created_at']
         read_only_fields = ['id', 'file_name', 'content_type', 'size', 'encrypted', 'created_at']
 
     def get_has_file(self, obj) -> bool:
@@ -55,14 +63,35 @@ class TravelDocumentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Reise nicht gefunden.')
         return trip
 
+    def validate_booking(self, booking):
+        # Nur Buchungen, die die Person sieht (für Mitreisende oder eigene „Nur ich“)
+        request = self.context['request']
+        visible = TripBooking.objects.filter(trip__in=trips_visible_to(request.user)).filter(
+            Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=request.user)
+        )
+        if booking is not None and not visible.filter(pk=booking.pk).exists():
+            raise serializers.ValidationError('Buchung nicht gefunden.')
+        return booking
+
     def validate(self, attrs):
         category = attrs.get('category', getattr(self.instance, 'category', 'OTHER'))
         trip = attrs.get('trip', getattr(self.instance, 'trip', None))
+        booking = attrs.get('booking', getattr(self.instance, 'booking', None))
+        if booking is not None and (trip is None or booking.trip_id != trip.id):
+            raise serializers.ValidationError({'booking': 'Die Buchung gehört zu einer anderen Reise.'})
         visibility = attrs.get('visibility', getattr(self.instance, 'visibility', 'PRIVATE'))
         if visibility == TravelDocument.Visibility.TRIP and (category in documents.PRIVATE_CATEGORIES or trip is None):
             raise serializers.ValidationError({'visibility': 'Ausweis- und Visum-Dokumente und Dokumente ohne Reise bleiben privat.'})
         if not attrs.get('title', getattr(self.instance, 'title', '')).strip():
             raise serializers.ValidationError({'title': 'Bitte gib einen Namen an.'})
+        valid_until = attrs.get('valid_until', getattr(self.instance, 'valid_until', None))
+        remind = attrs.get('remind_days_before', getattr(self.instance, 'remind_days_before', None))
+        if remind is not None and not 1 <= remind <= MAX_REMIND_DAYS:
+            raise serializers.ValidationError({'remind_days_before': f'Zwischen 1 und {MAX_REMIND_DAYS} Tagen.'})
+        if valid_until is None and remind is not None:
+            if 'remind_days_before' in attrs:
+                raise serializers.ValidationError({'remind_days_before': 'Eine Erinnerung braucht ein Ablaufdatum.'})
+            attrs['remind_days_before'] = None  # Ablaufdatum entfernt → Erinnerung entfällt
         return attrs
 
 
@@ -111,6 +140,7 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
     def perform_create(self, serializer):
         if TravelDocument.objects.filter(owner=self.request.user).count() >= documents.MAX_PER_PERSON:
             raise ValidationError({'detail': f'Höchstens {documents.MAX_PER_PERSON} Reisedokumente je Konto.'})
+        serializer.validated_data.pop('remove_file', None)
         with transaction.atomic():
             doc = serializer.save(owner=self.request.user)
             upload = self.request.FILES.get('file')
@@ -125,8 +155,17 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
     def perform_update(self, serializer):
         self._own(serializer.instance)
         before = serializer.instance.category
+        remove_file = serializer.validated_data.pop('remove_file', False)
         doc = serializer.save()
         upload = self.request.FILES.get('file')
+        if remove_file and upload is None and doc.file:
+            # Sicher löschen: Datei aus dem privaten Speicher entfernen, erst nach dem Commit (wie beim Löschen)
+            storage, name = doc.file.storage, doc.file.name
+            transaction.on_commit(lambda: storage.delete(name))
+            doc.file = ''
+            doc.file_name, doc.content_type, doc.size, doc.encrypted = '', '', 0, False
+            doc.save()
+            return
         if upload is not None:
             self._attach(doc, upload)
             doc.save()
@@ -158,6 +197,9 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
         safe = doc.file_name.replace('"', '') or 'dokument'
         response['Content-Disposition'] = f'{disposition}; filename="{safe}"'
         response['X-Content-Type-Options'] = 'nosniff'
+        # Vorschau im Browser ohne aktive Inhalte und ohne Referrer (TRAVEL_DOCUMENT_MANAGEMENT.md § 4)
+        response['Content-Security-Policy'] = "default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; sandbox"
+        response['Referrer-Policy'] = 'no-referrer'
         return response
 
     @action(detail=False, methods=['get'])
@@ -184,8 +226,11 @@ class ChecklistTemplateSerializer(serializers.ModelSerializer):
             row = {'title': title}
             if isinstance(item, dict) and item.get('category') in PackingItem.Category.values:
                 row['category'] = item['category']
-            if isinstance(item, dict) and isinstance(item.get('quantity'), int) and 1 <= item['quantity'] <= 99:
+            if isinstance(item, dict) and isinstance(item.get('quantity'), int) and not isinstance(item['quantity'], bool) and 1 <= item['quantity'] <= 99:
                 row['quantity'] = item['quantity']
+            days = item.get('days_before') if isinstance(item, dict) else None
+            if isinstance(days, int) and not isinstance(days, bool) and 0 <= days <= MAX_DAYS_BEFORE:
+                row['days_before'] = days
             clean.append(row)
         return clean
 
@@ -199,10 +244,27 @@ class ChecklistTemplateSerializer(serializers.ModelSerializer):
                 attrs['items'] = [{'title': p.title, 'category': p.category, 'quantity': p.quantity}
                                   for p in PackingItem.objects.filter(trip=trip).order_by('category', 'id')][:MAX_TEMPLATE_ITEMS]
             else:
-                attrs['items'] = [{'title': t.title} for t in TripTask.objects.filter(trip=trip).order_by('id')][:MAX_TEMPLATE_ITEMS]
+                attrs['items'] = [_task_row(t, trip) for t in TripTask.objects.filter(trip=trip).order_by('id')][:MAX_TEMPLATE_ITEMS]
+        kind = attrs.get('kind', getattr(self.instance, 'kind', None))
+        if 'items' in attrs:
+            # Packliste: Kategorie und Menge; Reisevorbereitung: Fälligkeit relativ zum Reisebeginn
+            keep = ('title', 'category', 'quantity') if kind == ChecklistTemplate.Kind.PACKING else ('title', 'days_before')
+            attrs['items'] = [{k: v for k, v in row.items() if k in keep} for row in attrs['items']]
         if not attrs.get('items', getattr(self.instance, 'items', [])):
             raise serializers.ValidationError({'items': 'Die Vorlage braucht mindestens einen Eintrag.'})
+        if self.instance is not None and 'kind' in attrs and attrs['kind'] != self.instance.kind:
+            raise serializers.ValidationError({'kind': 'Die Art einer Vorlage lässt sich nicht ändern.'})
         return attrs
+
+
+def _task_row(task, trip) -> dict:
+    """Aufgabe → Vorlagen-Eintrag; ein Datum wird relativ zum Reisebeginn gemerkt (14 Tage vorher), nie absolut."""
+    row = {'title': task.title}
+    if task.due_date and trip.start_date and task.due_date <= trip.start_date:
+        days = (trip.start_date - task.due_date).days
+        if days <= MAX_DAYS_BEFORE:
+            row['days_before'] = days
+    return row
 
 
 class ChecklistTemplateViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSet):
@@ -222,3 +284,14 @@ class ChecklistTemplateViewSet(WriteThrottleMixin, PrivateResponseMixin, viewset
         if ChecklistTemplate.objects.filter(owner=self.request.user).count() >= MAX_TEMPLATES:
             raise ValidationError({'detail': f'Höchstens {MAX_TEMPLATES} Vorlagen.'})
         serializer.save(owner=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def duplicate(self, request, pk=None):
+        """Kopie mit „(Kopie)“ im Namen – eigenständig, Änderungen an der einen ändern die andere nicht."""
+        template = self.get_object()
+        if ChecklistTemplate.objects.filter(owner=request.user).count() >= MAX_TEMPLATES:
+            raise ValidationError({'detail': f'Höchstens {MAX_TEMPLATES} Vorlagen.'})
+        title = f'{template.title[:72]} (Kopie)'
+        copy = ChecklistTemplate.objects.create(owner=request.user, kind=template.kind, title=title,
+                                                items=[dict(row) for row in template.items])
+        return Response(self.get_serializer(copy).data, status=201)

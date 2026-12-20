@@ -306,7 +306,7 @@ Datensatz verschwindet. Bestehende Mechanismen, keine neuen Tabellen:
 | Bereich | Was | Mechanismus | Quelle des Datensatzes |
 |---|---|---|---|
 | Reisen | Reisekosten, zugeordnete Erstattungen | manuelles Paar `TRIP`–`TRANSACTION` („Finanziert durch“) | Transaktion in Finanzen |
-| Reisen | Reiseausgabe übernehmen (E11, 03.12.2026, D36) | `connections/trip_finance.py`: nur wer bezahlt hat, neue Ausgabe in Euro (Kategorie „Reisen“, `source='TRIP'`) oder Verknüpfung mit vorhandener Buchung; je Ausgabe/Buchung höchstens einmal (`TripExpenseBooking`); legt die Verbindung `TRIP`–`TRANSACTION` automatisch an (`services.ensure_automated_connection`, ohne Limit) | Transaktion in Finanzen |
+| Reisen | Reiseausgabe übernehmen (E11, 03.12.2026, D36) | `connections/trip_finance.py`: nur wer bezahlt hat, neue Ausgabe in Euro (Kategorie „Reisen“, `source='TRIP'`) oder Verknüpfung mit vorhandener Buchung; je Ausgabe/Buchung höchstens einmal (`TripExpenseBooking`); legt die Verbindung `TRIP`–`TRANSACTION` automatisch an (`services.ensure_automated_connection`, ohne Limit). Seit TC1 (18.12.2026) wird eine Reise-Erstattung eine Erstattung (`REFUND`, `finanzen.public.book_trip_refund`, bezogen auf die gebuchte Ausgabe; `docs/travel/TRAVEL_FINANCE_INTEGRATION.md` § 3) | Transaktion in Finanzen |
 | Reisen | Reisebudget | `TRIP_FINANCE` (R3): geplant ist nur noch **Budget − verknüpfte Ausgaben + verknüpfte Erstattungen**, nie unter 0 | Reise |
 | Reisen | reisebezogenes Sparziel | bestehend `TRIP`–`SAVINGS_GOAL` | Sparziel in Finanzen |
 | Haushalt | Anschaffung (Kauf eines Geräts) | manuelles Paar `DEVICE`–`TRANSACTION` („Finanziert durch“) | Transaktion; Gerät im Haushaltsordner |
@@ -384,3 +384,43 @@ Name und Zeitraum (D34). Lesen: `auto_links.household_absences(user)` bzw. `GET 
 (laufend oder Beginn in 30 Tagen, nicht abgesagt, Reise für die einschaltende Person sichtbar, gleicher aktiver
 Haushalt). Ohne Haushalt: Vorschau erklärt, warum nichts erscheint; Anlegen bleibt erlaubt. Löschen der Reise entfernt
 die Verbindung (`connections/signals.py`). Migration `connections/0008_trip_absence_auto_link` (nur Auswahlwerte).
+
+## Projekte & Ziele in der Zeit – Planner Phase 09 (11.12.2026)
+
+Keine neuen Paare. Projekt ↔ Reise und Projekt ↔ Sparziel (seit Planner Phase 02) bekommen „passt dazu“ in
+`relevance.py`: Projekt ↔ Reise wie Aufgaben (Reisebezug wie bei Sparzielen oder Zieldatum bis 30 Tage vor der Reise),
+Projekt ↔ Sparziel bei gleichem Stichwort oder Zieldaten höchstens `PROJECT_GOAL_DAYS = 30` Tage auseinander; die Demo
+spiegelt das (`connection-relevance.ts`, `test_demo_mirror.py`). Projekte stehen jetzt im Demo-Katalog. Projektkarte und
+Übersicht zeigen verknüpfte Reise/Sparziel über `summary/` (`connectionHints` mit `refresh`). Fristen der Projekte im
+Kalender sind wie V2 berechnet, nicht gespeichert, liegen aber in Organisation (`GET organisation/deadlines/`), nicht in
+`auto_links.py`: sie haben keine fremde Quelle und nichts zum Pausieren. Doku: `docs/planner/09-time-coordination.md`.
+
+## Lumiknot Home – Home Phase 08 (13.12.2026)
+
+Ein neues Paar: **Gerät ↔ Termin** (`DEVICE` → `CALENDAR_EVENT`, `SCHEDULED_AS` „Eingeplant als“), automatisch angelegt,
+wenn eine Wartung als echter Termin im eigenen Planner steht (Demo-Spiegel `DEMO_PAIRS`). Dazu sechs freiwillige
+Verbindungen aus dem Haushalt – Einkauf → Finanzen, Einkauf → Vorräte, knapp → Einkaufsliste, Anschaffung → Finanzen
+(`AssetPurchaseBooking` nach dem Muster von `TripExpenseBooking`, automatische `FUNDED_BY`-Verbindung), Wartung →
+Planner (`MaintenanceEventLink` mit Status), Reise → Haushaltsvorbereitung (`TripHomeTask`, `AFFECTS`) – mit Verlauf
+ohne Inhalte (`HomeLinkEvent`). Keine Ereignis-Infrastruktur; Nachziehen über `signals.py`. Doku:
+`docs/home/HOME_CONNECTION_ENGINE.md` (+ Ereigniskatalog, Lebenszyklus, Integrationstests).
+
+## Projekte & Ziele – Termine und Haushaltsaufgaben (Planner Phase 08, Ausbau, 14.12.2026)
+
+Zwei neue Paare (jetzt 25): **Projekt ↔ Termin** (`RELATED_TO`, „relevante Termine“ eines Vorhabens) und
+**Projekt ↔ Haushaltsaufgabe** (`RELATED_TO`, z. B. Wartungsaufgaben eines Haushaltsprojekts). Termin und
+Haushaltsaufgabe bleiben in ihrem Bereich, das Projekt verweist nur darauf; Rechte und Sichtbarkeit wie bei allen Paaren
+(`tests/test_matrix.py` prüft beide automatisch, `test_demo_mirror.py` die Demo). Keine Vorschlagsregel („passt dazu“)
+für die neuen Paare. Doku: `docs/planner/08-projects.md` § 9.
+
+
+## Cross-Domain im Planner – Planner Phase 09 (17.12.2026)
+
+Keine zweite Engine, keine neuen Paare (bleibt 25), keine neue Art abgeleiteter Verbindung. Erweitert wurde
+`auto_links.py`: Vertragsverlängerung (`contract-renew`), Garantieende (`warranty`), Ablauf und Erinnerung von
+Reisedokumenten (`document`, `document-remind`), Tag in Ortszeit plus `timezone` je Eintrag (Buchungen,
+Programmpunkte; `reisen/booking_moments.place_day`). Neu: **Ausblenden** einzelner abgeleiteter Einträge im eigenen
+Kalender (`HiddenDerivedItem`, Migration `0013`; `GET auto/calendar/?hidden=1`, `POST/DELETE auto/hidden/`) – Quelle
+und Verbindung bleiben – und die **Konsistenzprüfung** `manage.py check_connections [--fix]` (`consistency.py`:
+Verbindungen, abgeleitete Verbindungen und Ausgeblendetes ohne Quelle, Wartungstermine ohne Termin). Datenverantwortung,
+Ereignisflüsse, Referenzmodell und Grenzen: `docs/planner/09-cross-domain.md`.

@@ -2,7 +2,7 @@
 // Füllung = Ausgaben. Farben aus dem Finanzen-Host (--finance-accent, --fin-red); Fallbacks, falls die Karte woanders steht.
 :host {
   display: block;
-  margin-top: 24px;
+  margin-top: var(--space-5);
   --year-held: var(--finance-accent, #0e7957);
   --year-over: var(--fin-red, #c6324b);
   --year-current: color-mix(in srgb, var(--finance-accent, #0e7957) 45%, var(--surface-card));
@@ -15,9 +15,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 16px;
-  padding: 24px 28px 20px;
-  border: 1px solid var(--border-subtle);
+  column-gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-5);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
@@ -35,7 +35,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -55,9 +55,9 @@
   text-underline-offset: 3px;
 }
 .year__edit:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: var(--border-width-strong) solid var(--brand-primary, #101820);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 // ---------- Kopf: große Zahl + Urteil ----------
@@ -65,8 +65,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 10px;
-  margin: 10px 0 0;
+  gap: 2px var(--space-2);
+  margin: var(--space-2) 0 0;
   color: var(--text-secondary);
   font-size: 15px;
 }
@@ -82,8 +82,8 @@
 .year__verdict {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 0 0;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
   color: var(--text-primary);
   font-size: 14px;
   font-weight: 500;
@@ -102,18 +102,18 @@
 .year__bars {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 4px;
-  margin: 20px 0 0;
+  gap: var(--space-1);
+  margin: var(--space-5) 0 0;
   padding: 0;
   list-style: none;
 }
 .bar {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
-  padding: 6px 0 4px;
+  padding: var(--space-2) 0 var(--space-1);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-secondary);
   font: inherit;
@@ -124,7 +124,7 @@
   background: var(--surface-hover);
 }
 .bar:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: var(--border-width-strong) solid var(--brand-primary, #101820);
   outline-offset: 1px;
 }
 .bar__track {
@@ -141,7 +141,7 @@
   left: -3px;
   right: -3px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--radius-xs);
   background: var(--border-subtle);
 }
 .bar__plan,
@@ -150,7 +150,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  border-radius: 6px 6px 2px 2px;
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-xs) var(--radius-xs);
 }
 .bar__plan {
   background: var(--year-plan);
@@ -165,14 +165,14 @@
   position: absolute;
   left: 0;
   right: 0;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: var(--year-save);
   box-shadow: 0 1px 0 var(--surface-card);
   transform-origin: bottom;
   animation: rise 520ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .bar__fill:has(+ .bar__save) {
-  border-radius: 0 0 2px 2px;
+  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
 }
 .bar--held .bar__fill {
   background: var(--year-held);
@@ -213,8 +213,8 @@
 .year__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 14px 0 0;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
   padding: 0;
   color: var(--text-secondary);
   font-size: 13px;
@@ -223,12 +223,12 @@
 .year__legend li {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
 }
 .key {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .key--held {
   background: var(--year-held);
@@ -253,7 +253,7 @@
 // ---------- Handy: eine Reihe, Anfangsbuchstaben; „Budgets je Monat“ als Fußzeile der Karte ----------
 @media (max-width: 760px) {
   .year {
-    padding: 20px 16px 4px;
+    padding: var(--space-5) var(--space-4) var(--space-1);
   }
   .year h2 {
     font-size: 20px;
@@ -261,8 +261,8 @@
   .year__edit {
     order: 10;
     width: calc(100% + 32px);
-    margin: 14px -16px 0;
-    border-top: 1px solid var(--border-subtle);
+    margin: var(--space-3) -16px 0;
+    border-top: var(--border-width) solid var(--border-subtle);
   }
   .year__total b {
     font-size: 26px;
@@ -277,18 +277,18 @@
     margin-inline: -6px;
   }
   .bar {
-    gap: 6px;
-    border-radius: 8px;
+    gap: var(--space-2);
+    border-radius: var(--radius-sm);
   }
   .bar__track {
     width: min(14px, 62%);
   }
   .bar__plan,
   .bar__fill {
-    border-radius: 4px 4px 2px 2px;
+    border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) var(--radius-xs);
   }
   .bar__save {
-    border-radius: 4px 4px 0 0;
+    border-radius: var(--radius-xs) var(--radius-xs) 0 0;
   }
   .bar__short {
     display: none;
@@ -299,7 +299,7 @@
   .year__legend {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 12px;
+    gap: var(--space-2) var(--space-3);
   }
 }
 @media (prefers-reduced-motion: reduce) {

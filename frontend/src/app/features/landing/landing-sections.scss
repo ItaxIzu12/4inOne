@@ -12,9 +12,9 @@ h2 {
 }
 .section__head {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   max-width: 760px;
-  margin-bottom: clamp(32px, 4vw, 48px);
+  margin-bottom: clamp(var(--space-6), 4vw, var(--space-8));
 }
 .section__head p {
   max-width: 52ch;
@@ -27,11 +27,11 @@ h2 {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   align-items: start;
-  gap: clamp(40px, 6vw, 88px);
+  gap: clamp(var(--space-7), 6vw, 88px);
 }
 .problem__head {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .problem__head p {
   max-width: 44ch;
@@ -46,31 +46,31 @@ h2 {
 }
 .compare {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .compare__item {
-  padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--card);
 }
 .compare__item h3 {
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3);
   font-size: 18px;
   font-weight: 650;
 }
 .compare dl {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
 }
 .compare dl > div {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
 }
 .compare dt {
   font-size: 14px;
@@ -98,14 +98,14 @@ h2 {
 }
 .tabs {
   display: flex;
-  gap: 8px;
-  margin-bottom: 20px;
-  padding: 6px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding: var(--space-2);
   width: fit-content;
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-pill);
   background: var(--ground);
   scrollbar-width: none;
 }
@@ -123,7 +123,7 @@ h2 {
   top: 6px;
   bottom: 6px;
   left: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--card);
   box-shadow: 0 1px 2px rgb(16 24 32 / 0.08);
   transition:
@@ -143,11 +143,11 @@ h2 {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 18px 0 8px;
+  padding: 0 var(--space-4) 0 var(--space-2);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-soft);
   font: inherit;
@@ -163,7 +163,7 @@ h2 {
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--c-tint);
   color: var(--c-deep);
   transition:
@@ -187,19 +187,19 @@ h2 {
   display: grid;
   grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.5fr);
   align-items: center;
-  gap: clamp(32px, 5vw, 72px);
-  padding: clamp(24px, 3vw, 40px);
-  border: 1px solid var(--line);
-  border-radius: 28px;
+  gap: clamp(var(--space-6), 5vw, 72px);
+  padding: clamp(var(--space-5), 3vw, var(--space-7));
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--ground);
 }
 .panel:focus-visible {
-  border-radius: 28px;
+  border-radius: var(--radius-lg);
 }
 .panel__copy {
   display: grid;
   align-content: start;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .panel h3 {
   @include editorial.display;
@@ -217,21 +217,21 @@ h2 {
   content: '“';
 }
 .panel__benefit {
-  padding: 14px 16px;
-  border-radius: 14px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--card);
   color: var(--ink);
   font-size: 16px;
 }
 .panel__features {
   display: grid;
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
 }
 .panel__features > div {
   display: grid;
   gap: 2px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
+  padding: var(--space-3) 0;
+  border-top: var(--border-width) solid var(--line);
 }
 .panel__features dt {
   color: var(--ink);
@@ -285,41 +285,41 @@ h2 {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   align-items: start;
-  gap: clamp(40px, 6vw, 96px);
+  gap: clamp(var(--space-7), 6vw, 96px);
 }
 .privacy__head {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .privacy__head .facts {
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 // in der schmalen Spalte: Titel über dem Text statt zweispaltig
 .privacy__head .fact {
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 18px 0;
+  gap: var(--space-1);
+  padding: var(--space-4) 0;
 }
 // Freigabe-Beispiel: als „Beispiel“ gekennzeichnet, Wer-sieht-was als Text (nicht nur Farbe)
 .share {
   margin: 0;
-  padding: clamp(20px, 3vw, 32px);
-  border: 1px solid var(--line);
-  border-radius: 24px;
+  padding: clamp(var(--space-5), 3vw, var(--space-6));
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--card);
 }
 .share__head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
   color: var(--ink);
   font-size: 18px;
   font-weight: 650;
 }
 .share__head span {
-  padding: 2px 10px;
-  border-radius: 999px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--ground-2);
   color: var(--ink-soft);
   font-size: 13px;
@@ -335,9 +335,9 @@ h2 {
   grid-template-columns: 36px minmax(0, 1fr) auto;
   grid-template-areas: 'icon what who' 'icon note who';
   align-items: center;
-  gap: 0 14px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+  gap: 0 var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-width) solid var(--line);
 }
 .share__icon {
   display: grid;
@@ -345,7 +345,7 @@ h2 {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--c);
   color: var(--c-on);
 }
@@ -365,8 +365,8 @@ h2 {
 }
 .share__who {
   grid-area: who;
-  padding: 4px 12px;
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
   background: var(--ground);
   color: var(--ink);
   font-size: 14px;
@@ -374,7 +374,7 @@ h2 {
   white-space: nowrap;
 }
 .share__link {
-  margin-top: 16px;
+  margin-top: var(--space-4);
   color: var(--ink-soft);
   font-size: 15px;
 }
@@ -392,12 +392,12 @@ h2 {
 .fact {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 8px 32px;
-  padding: 24px 0;
-  border-top: 1px solid var(--line);
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-5) 0;
+  border-top: var(--border-width) solid var(--line);
 }
 .fact:last-child {
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-width) solid var(--line);
 }
 .fact dt {
   color: var(--ink);

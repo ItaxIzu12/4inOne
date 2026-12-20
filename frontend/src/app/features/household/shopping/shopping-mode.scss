@@ -1,0 +1,80 @@
+// Home Phase 05
+// ---------- Einkaufsmodus: Daumenleiste (Rückgängig + schnell hinzufügen) ----------
+.mode-dock {
+  position: sticky;
+  bottom: 12px;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.mode-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated, var(--surface-card));
+  box-shadow: var(--shadow-overlay);
+  font-size: var(--fs-secondary);
+}
+.mode-undo span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mode-undo .btn-link {
+  min-height: 44px;
+  font-weight: 700;
+}
+.mode-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-overlay);
+}
+.mode-add input {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+.mode-add__btn {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--household-accent);
+  color: var(--text-on-accent);
+  cursor: pointer;
+}
+.mode-add__btn app-icon {
+  width: 22px;
+  height: 22px;
+}
+// „Einkauf abschließen“ liegt im Einkaufsmodus in der Daumenleiste (kein eigenes Sticky)
+.mode-dock .checkout-bar {
+  position: static;
+  margin-top: 0;
+}
+@media (max-width: 960px) {
+  // Über der unteren Navigation (Sidebar wird mobil zur Leiste unten), wie .checkout-bar
+  .mode-dock {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}

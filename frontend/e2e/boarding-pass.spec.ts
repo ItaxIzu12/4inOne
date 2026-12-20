@@ -27,7 +27,7 @@ for (const width of [390, 1440]) {
       await page.goto('/demo/reisen?trip=2');
       const card = page.getByRole('region', { name: 'Bordkarten' });
       await card.getByRole('button', { name: /DUS → VRN/ }).click();
-      const view = page.getByRole('dialog', { name: /DUS.*VRN/ });
+      const view = page.getByRole('dialog', { name: 'Bordkarte Düsseldorf nach Verona' });
       await expect(view).toBeVisible();
       await expect(view.getByText('Sophie Muster')).toBeVisible();
       await expect(view.getByText('K7••••')).toBeVisible();
@@ -73,6 +73,8 @@ for (const file of [
     await prepare(page, 'light');
     await page.goto('/demo/reisen?trip=2');
     await page.getByLabel('Bordkarte hinzufügen').setInputFiles({ ...file, buffer: Buffer.from('x') });
-    await expect(page.getByRole('status').filter({ hasText: 'Demo' })).toContainText('Die Demo hat keinen Server');
+    // PDF und Wallet-Datei gehen in den Original-Import; die Demo erklärt dort, dass erst die echte App prüft
+    await expect(page.getByRole('dialog', { name: 'Bordkarte prüfen' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Demo' })).toContainText('Die Demo hat keinen Server');
   });
 }

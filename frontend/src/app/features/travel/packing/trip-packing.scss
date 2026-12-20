@@ -90,6 +90,11 @@
   background: var(--blue-soft);
   color: var(--text-primary);
 }
+// A11y-Audit 18.12.2026: Tastaturfokus nicht nur als zarte Fläche, sondern mit Rand innen (1.4.11 / 2.4.7)
+.quick__category ::ng-deep .select__trigger:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 .quick__submit {
   position: relative;
   min-height: 40px;
@@ -444,4 +449,53 @@
 }
 .copy__item:hover {
   border-color: var(--travel-accent, var(--border-strong));
+}
+
+// Travel TC5: markierte Punkte auf die Einkaufsliste – ruhige Zeile unter dem Fortschritt, Zustand je Punkt als Status.
+.buy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  gap: var(--space-3);
+  margin-bottom: 14px;
+}
+.buy__icon {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 1px;
+  width: 22px;
+  height: 22px;
+  color: var(--blue-text);
+}
+.buy__text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.buy__title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+}
+.buy__text p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-secondary);
+}
+.buy__status:empty {
+  display: none;
+}
+.buy__error {
+  color: var(--error);
+}
+.buy__action {
+  flex: none;
+}
+.item__buy {
+  flex: none;
+}
+@media (max-width: 480px) {
+  .buy__action {
+    width: 100%;
+    justify-content: center;
+  }
 }

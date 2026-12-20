@@ -24,49 +24,30 @@
 .finance-page {
   max-width: var(--content-max-width);
   margin: auto;
-  padding: 34px var(--content-padding-x) var(--space-8);
+  padding: var(--space-6) var(--content-padding-x) var(--space-8);
 }
 // ---------- Kopf ----------
 .identity {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
 }
 .page-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .head-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-.tab-label--short {
-  display: none;
-}
-.tabs button {
-  color: var(--text-secondary);
-}
-.tabs button:hover,
-.tabs button[aria-selected='true'] {
-  background: var(--state-selected-bg);
-  color: var(--text-primary);
-}
-.tabs button[aria-selected='true'] {
-  border-bottom-color: var(--finance-accent);
-  font-weight: var(--fw-bold);
-}
-.tabs button:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: -3px;
+  gap: var(--space-3);
 }
 // ---------- Allgemeine Bausteine ----------
 .alert-note {
-  margin: 0 0 16px;
-  padding: 10px 14px;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--fin-red-soft);
   color: var(--error);
@@ -78,19 +59,9 @@
   color: light-dark(#7a4700, #eec58b);
 }
 
-// Reiter mit Symbolen brauchen die Breite: der Monat rutscht in eine eigene Zeile.
-@media (max-width: 1200px) {
-  .tabs {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .tabs button {
-    flex: 0 0 auto;
-    padding: 0 10px;
-  }}
 @media (max-width: 1100px) {
   .finance-page {
-    padding: 24px 20px 40px;
+    padding: var(--space-5) var(--space-5) var(--space-7);
   }}
 @include domain.layout;
 // Titel, Hauptaktion und Reiter bilden in allen Finanzansichten denselben Kopf.
@@ -107,62 +78,17 @@
   margin-bottom: 0;
 }
 @media (max-width: 760px) {
-  // Aussehen flach (ohne Symbol, unterstrichene Reiter), Maße wie in allen Bereichen (domain-layout.scss,
-  // geprüft von mobile-domain-controls.spec.ts): gleiche Innenabstände und Höhen von Kopf und Reiterleiste
-  .domain-sticky { padding: 10px; border: 1px solid transparent; }
+  // Maße wie in allen Bereichen (domain-layout.scss, geprüft von mobile-domain-controls.spec.ts); Reiter: app-area-tabs
+  // 10 px wie Haushalt und Organisation (household.scss, organization.scss): Titel und Reiter stehen in allen Bereichen
+  // an derselben Stelle (mobile-domain-controls.spec.ts); --space-2 (8 px) verschob sie um 2 px.
+  .domain-sticky { padding: 10px; border: var(--border-width) solid transparent; }
   .domain-heading {
     min-height: 44px;
   }
   .domain-heading .domain-icon,
-  .domain-heading .finance-intro,
-  .tabs button app-icon {
+  .domain-heading .finance-intro {
     display: none;
   }
-  .domain-sticky .domain-tabs {
-    padding: 4px 0; // dieselbe senkrechte Innenkante wie die gemeinsame Reiterleiste (Höhe 54 px, bis 360 px 50 px)
-    gap: 0;
-    min-height: 48px;
-    margin-top: 10px;
-    border: 1px solid transparent;
-    border-radius: 0;
-    overflow: visible;
-  }
-  .tab-label--full {
-    display: none;
-  }
-  .tab-label--short {
-    display: inline;
-  }
-  .domain-sticky .domain-tabs button {
-    flex: 1 1 auto;
-    justify-content: center;
-    min-width: 0;
-    min-height: var(--control-height);
-    gap: 0;
-    margin-bottom: 0;
-    padding: 0 2px;
-    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-    font-size: var(--fs-meta);
-  }
 }
-@media (max-width: 360px) {
-  .domain-sticky .domain-tabs {
-    padding-block: 2px;
-  }
-  .domain-sticky .domain-tabs button {
-    padding-inline: 0;
-    font-size: 12px;
-    letter-spacing: -0.01em;
-  }
-}
-// 320 px: die fünf Bezeichnungen (12 px) brauchen 273 px, die Leiste hat 264 — etwas engere Laufweite statt kleinerer Schrift
-@media (max-width: 340px) {
-  .domain-sticky .domain-tabs button {
-    letter-spacing: -0.025em;
-  }
-}
-@media (min-width: 761px) and (max-width: 1000px) {
-  .tabs button {
-    padding: 0 12px;
-  }
-}
+
+

@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
@@ -234,6 +234,31 @@ describe('Dashboard', () => {
       // Spätere Fristen gehören nicht in „Heute“.
       expect(f.nativeElement.querySelector('.today').textContent).not.toContain('Kündigen bis: Strom');
       vi.useRealTimers();
+    });
+
+    it('Travel R6: eine eigene Erinnerung steht als „Deine Erinnerung“ in „Heute“ und führt in die Vorbereitung der Reise', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 9, 2, 8, 0));
+      try {
+        const f = TestBed.createComponent(Dashboard);
+        f.detectChanges();
+        TestBed.inject(HttpTestingController).expectOne((req) => req.url.endsWith('/api/v1/today/')).flush(
+          overview({
+            reisen: {
+              current: null, upcoming: null,
+              events: [{ id: 5, trip_id: 9, trip_title: 'Wien', title: 'Tickets aufs Handy', at: '2026-10-02T20:00:00+02:00', location: '', reminder: true }],
+            },
+          }),
+        );
+        f.detectChanges();
+        const row = [...(f.nativeElement.querySelectorAll('.today-row') as NodeListOf<HTMLElement>)].find((r) => r.textContent?.includes('Tickets aufs Handy'))!;
+        expect(row.textContent).toContain('Deine Erinnerung · Wien');
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        row.click();
+        expect(navigate).toHaveBeenCalledWith(['/reisen'], { queryParams: { trip: 9, tab: 'planung' } });
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('highlights the next future appointment ahead of overdue tasks, without duplicating or hiding them', () => {

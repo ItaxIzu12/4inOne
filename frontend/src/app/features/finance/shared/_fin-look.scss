@@ -10,8 +10,8 @@
 .kpis.fin-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr); // die alte .kpis-Regel legt vier Spalten an
-  gap: 24px;
-  margin-bottom: 24px;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
   // keine Karte um die gefüllte Fläche (kein Kasten im Kasten): die Fläche selbst ist die Kopfkarte
   padding: 0;
   border: 0;
@@ -25,14 +25,14 @@
   justify-content: space-between;
   gap: var(--space-4) var(--space-6);
   padding: var(--space-6);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--fin-panel-radius, var(--card-radius));
   background: var(--fin-panel-bg, var(--finance-soft));
   box-shadow: var(--fin-panel-shadow, var(--card-shadow));
 }
 .fin-hero .kpi.fin-hero__main {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -57,7 +57,7 @@
   white-space: nowrap; // ein Betrag bricht nie um („702,29 €“); die Größe passt sich der Breite an
 }
 .fin-hero .fin-hero__value small {
-  margin-left: 4px;
+  margin-left: var(--space-1);
   color: var(--text-secondary);
   font-family: var(--font-body);
   font-size: 17px;
@@ -68,7 +68,7 @@
   color: var(--fin-red);
 }
 .fin-hero__sub {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--text-secondary);
   font-size: 15px;
 }
@@ -86,15 +86,15 @@
   list-style: none;
 }
 .fin-hero .hero-stats {
-  gap: 8px;
+  gap: var(--space-2);
 }
 .fin-hero .hero-stat {
   display: grid;
   align-content: start;
   gap: 2px;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--fin-stat-bg, var(--surface-card));
 }
@@ -102,7 +102,7 @@
 .hero-stat .kpi__label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--text-secondary);
   font-size: 14px;
 }
@@ -142,7 +142,7 @@
   display: block;
   height: 8px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text-primary) 18%, var(--surface-card));
 }
 .split-bar__fixed {
@@ -180,16 +180,16 @@
 .day-head {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  margin: 18px 0 2px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border-subtle);
+  gap: var(--space-3);
+  margin: var(--space-4) 0 2px;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--border-subtle);
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
 }
 .day-head:first-of-type {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .day-head__sum {
   font-weight: 500;
@@ -200,16 +200,16 @@
 .seg {
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
   background: var(--surface-pressed, #eeece7);
 }
 .seg button {
   flex: 1 1 auto;
   min-height: 44px; // Projektregel: Umschalter 44 px
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
@@ -236,7 +236,7 @@
 
 @media (max-width: 760px) {
   .kpis.fin-hero {
-    gap: 20px;
+    gap: var(--space-5);
   }
   .fin-hero__top {
     padding: var(--space-4);
@@ -247,7 +247,7 @@
   }
   .fin-hero .hero-stat {
     flex: 1 1 0;
-    padding: 10px 12px;
+    padding: var(--space-2) var(--space-3);
   }
   .hero-stat b,
   .hero-stat .kpi__value {
@@ -263,7 +263,7 @@
     width: 100%;
   }
   .seg button {
-    padding: 0 8px;
+    padding: 0 var(--space-2);
   }
 }
 // Sehr schmale Handys: die Werte als Zeilen (Bezeichnung links, Betrag rechts) statt drei enger Spalten,
@@ -275,8 +275,8 @@
   .fin-hero .hero-stat {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
-    gap: 0 12px;
-    padding: 10px 12px;
+    gap: 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
   }
   .hero-stat dd {
     justify-items: end;
@@ -285,7 +285,7 @@
 }
 @media (max-width: 360px) {
   .seg button {
-    padding: 0 4px;
+    padding: 0 var(--space-1);
     font-size: 13px;
   }
 }
@@ -297,8 +297,8 @@
   justify-content: center;
   width: 100%;
   min-height: 44px;
-  margin-top: 8px;
-  border: 1px solid var(--border-subtle);
+  margin-top: var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-link);
@@ -312,6 +312,6 @@
   background: var(--surface-hover);
 }
 .show-more:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: var(--border-width-strong) solid var(--brand-primary, #101820);
   outline-offset: 2px;
 }

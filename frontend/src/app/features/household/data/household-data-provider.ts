@@ -2,7 +2,13 @@ import { AttachmentItem } from '../../../shared/features/attachments/attachment-
 import { InjectionToken } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  ApplyTemplateResult,
+  CompletePurchaseInput,
   CompleteShoppingResult,
+  NewItemInput,
+  ShoppingTemplateDto,
+  ShoppingTemplateItemDto,
+  ShoppingTripDto,
   HaushaltOverviewDto,
   FolderEntryDto,
   FolderEntryInput,
@@ -18,7 +24,8 @@ import {
   TaskDto,
   TaskInput,
   TaskWeekStatsDto,
-  TaskStatus,
+  TaskHistoryEntryDto,
+  TaskListStatus,
 } from './household-api.service';
 
 /**
@@ -39,9 +46,21 @@ export interface HaushaltDataProvider {
   deleteItem(id: Id): Observable<void>;
   // amount null = Einkauf ohne Ausgabe abschließen.
   completeShopping(amount: number | null, listId?: Id | null): Observable<CompleteShoppingResult>;
+  // Home Phase 05 (docs/home/HOME_SHOPPING_LISTS.md, HOME_SHOPPING_WORKFLOW.md)
+  createItem(input: NewItemInput): Observable<ShoppingItemDto>;
+  duplicateShoppingList(id: Id): Observable<ShoppingListDto>;
+  /** Ausdrücklicher Einkaufsabschluss; gleiche request_id → derselbe Einkauf (replayed). */
+  completePurchase(input: CompletePurchaseInput): Observable<CompleteShoppingResult>;
+  getTemplates(): Observable<ShoppingTemplateDto[]>;
+  createTemplate(name: string, items: ShoppingTemplateItemDto[]): Observable<ShoppingTemplateDto>;
+  updateTemplate(id: Id, patch: { name?: string; items?: ShoppingTemplateItemDto[] }): Observable<ShoppingTemplateDto>;
+  deleteTemplate(id: Id): Observable<void>;
+  templateFromList(listId: Id, name: string): Observable<ShoppingTemplateDto>;
+  applyTemplate(id: Id, listId: Id): Observable<ApplyTemplateResult>;
+  getPurchases(listId?: Id | null): Observable<ShoppingTripDto[]>;
 
   getOverview(): Observable<HaushaltOverviewDto>;
-  getTasks(status?: TaskStatus): Observable<TaskDto[]>;
+  getTasks(status?: TaskListStatus): Observable<TaskDto[]>;
   getTaskLoad(): Observable<MemberLoadDto[]>;
   getTaskWeek(): Observable<TaskWeekStatsDto>;
   getRoutineStats(): Observable<RoutineStatsDto>;
@@ -51,6 +70,15 @@ export interface HaushaltDataProvider {
   deleteTask(id: Id): Observable<void>;
   completeTask(id: Id, dueDate?: string | null): Observable<TaskDto>;
   reopenTask(id: Id): Observable<TaskDto>;
+  // Home Phase 04 (docs/home/HOME_TASKS_AND_ROUTINES.md)
+  /** Ein Vorkommen einer Routine auslassen; `dueDate` = der Termin, der übersprungen wird (Idempotenz). */
+  skipTask(id: Id, dueDate?: string | null): Observable<TaskDto>;
+  /** Nur dieses Vorkommen auf einen anderen Tag legen (Kalender-Rhythmus bleibt). */
+  postponeTask(id: Id, dueDate: string): Observable<TaskDto>;
+  /** Letztes Erledigen/Überspringen zurücknehmen; `entryId` = der gemeinte Eintrag (sonst 409). */
+  undoTask(id: Id, entryId?: Id | null): Observable<TaskDto>;
+  getTaskHistory(id: Id): Observable<TaskHistoryEntryDto[]>;
+  setTaskArchived(id: Id, archived: boolean): Observable<TaskDto>;
 
   getFolder(): Observable<FolderEntryDto[]>;
   getFolderEntry(id: Id): Observable<FolderEntryDto>;

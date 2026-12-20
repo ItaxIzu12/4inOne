@@ -25,8 +25,9 @@ _LINKS = {
     ObjectType.SAVINGS_GOAL: ('/finanzen', {'tab': 'goals'}),
     ObjectType.HOUSEHOLD_TASK: ('/haushalt', {'tab': 'aufgaben'}),
     ObjectType.TRIP: ('/reisen', {}),
-    ObjectType.DEVICE: ('/haushalt', {'tab': 'zuhause', 'bereich': 'geraete'}),
-    ObjectType.CONTRACT: ('/haushalt', {'tab': 'zuhause', 'bereich': 'vertraege'}),
+    # Home Phase 03: Geräte stehen unter Inventar, Verträge unter Übersicht › Verträge
+    ObjectType.DEVICE: ('/haushalt', {'tab': 'inventar'}),
+    ObjectType.CONTRACT: ('/haushalt', {'bereich': 'vertraege'}),
 }
 _ID_PARAM = {
     ObjectType.TASK: 'id',

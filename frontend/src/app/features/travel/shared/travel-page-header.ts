@@ -38,13 +38,13 @@ import { TravelSubnav } from './travel-subnav';
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 16px;
+      gap: var(--space-4);
+      margin-bottom: var(--space-4);
     }
     .heading-copy {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: var(--space-4);
       min-width: 0;
     }
     .heading-icon {
@@ -79,7 +79,7 @@ import { TravelSubnav } from './travel-subnav';
     .head-actions {
       display: flex;
       flex: none;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .head-actions:empty {
       display: none;
@@ -87,10 +87,10 @@ import { TravelSubnav } from './travel-subnav';
     @media (max-width: 760px) {
       .page-heading {
         min-height: 44px;
-        margin-bottom: 12px;
+        margin-bottom: var(--space-3);
       }
       .heading-copy {
-        gap: 10px;
+        gap: var(--space-2);
       }
       .heading-icon {
         width: 44px;

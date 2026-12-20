@@ -1,55 +1,69 @@
 {
-  "version": 1,
   "skills": {
     "frontend-design": {
-      "source": "anthropics/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/frontend-design/SKILL.md",
-      "computedHash": "93f53fd1c0352d3d7ec17b8f73d7351bf76f4821e55d123c9d2abc2c53ba48e4"
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "humanizer": {
+      "commit": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
+      "computedHash": "5b1f74c933f91161808a82179bbd2b93b2d352c7275ca04e74bd4d691651a6ab",
+      "skillPath": "SKILL.md",
+      "source": "blader/humanizer",
+      "sourceType": "github"
     },
     "impeccable": {
-      "source": "pbakaus/impeccable",
-      "sourceType": "github",
+      "computedHash": "d2e6380828d1a202f52e251ea0cacf95d0c2798fc12290fd9d67360ef4637d6c",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
-      "computedHash": "6b5ebc0ee592c7d4620827b20f1554706607e3363835a951c78ee37ac63a7df0"
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
     },
     "ios-design": {
+      "computedHash": "5026ba81b4613941f80c33a41be4c0e56a9eb6e6e945eb00dd41f6a1b87f3635",
       "source": "uizze.sh",
-      "sourceUrl": "https://uizze.sh/",
       "sourceType": "well-known",
-      "computedHash": "5db10aea0f95d69a54cabcfae129ea0e7069b7022de967b2a04acdd9fa1be050",
+      "sourceUrl": "https://uizze.sh/",
       "wellKnownDigest": "sha256:8db9f7cafeda65751e88fcbc1c9e4fc3f93803a438c30fe8e3fc8b00773417bd"
     },
     "magic-ui": {
-      "source": "magicuidesign/magicui",
-      "sourceType": "github",
+      "computedHash": "5536dc35318ccac02b81ed642ec0c4458a6cc8756e89bc667e1469cafe67806f",
       "skillPath": "skills/magic-ui/SKILL.md",
-      "computedHash": "751895d50c76490c6f92a68cdbe61100bd96b4963d1e91e37b5d82c8df0fc2d7"
+      "source": "magicuidesign/magicui",
+      "sourceType": "github"
     },
     "playwright-cli": {
-      "source": "microsoft/playwright-cli",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/playwright-cli/SKILL.md",
-      "computedHash": "ffbd59a973d4e2c19c6ecc31254a14497069c362f1d1820b6a6cfbe62de34a73"
+      "source": "microsoft/playwright-cli",
+      "sourceType": "github"
     },
     "ui-taste": {
+      "computedHash": "e99491e7a94b810f1e887c5c4f736550aafde0a197ec33ea36b37258f3534f71",
       "source": "uizze.sh",
-      "sourceUrl": "https://uizze.sh/",
       "sourceType": "well-known",
-      "computedHash": "b9d9f1f68d2db3316639cf77ad74dae34a2ed2ffb90845e5de6c592095c78a3d",
+      "sourceUrl": "https://uizze.sh/",
       "wellKnownDigest": "sha256:120fd3e899db255454fff61b7e8c22757524ffe31101a22d19346708bd20c4b9"
     },
     "ui-ux-pro-max": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
-      "sourceType": "github",
+      "computedHash": "1deb0bd1247457810a16611b23442d1e9b10d05793a0042e0b5c6b4767076555",
       "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
-      "computedHash": "daa1a7be30edc9cda6b31da821c5285a9f421ee3136dd6335ff47e917215d1a5"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "896748a3220f50b16070b065941d9abba9e9b4f3",
+      "computedHash": "304629915f4c8a94e67a467c3b4d2bfe25d092de900a08441aacf0737b7db604",
+      "skillPath": "skills/unslop/SKILL.md",
+      "source": "heydamir/unslop",
+      "sourceType": "github"
     },
     "web-artifacts-builder": {
-      "source": "anthropics/skills",
-      "sourceType": "github",
+      "computedHash": "7a081b86fd5068d3ca2c4d9c059956634feff65ccbf1c39c3d34a6e5d0971139",
       "skillPath": "skills/web-artifacts-builder/SKILL.md",
-      "computedHash": "d52d422ead3fa26859a6af129609841a8536b230a2d649f86e61771d063e05e2"
+      "source": "anthropics/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

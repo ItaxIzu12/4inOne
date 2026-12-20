@@ -1,15 +1,15 @@
 // Reise › Buchungen (Reisen V2 Stufe 2). Karten und Status aus ../shared/trip-common.scss.
 .bk-intro {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
 }
 .bk-legacy {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 4px 0 16px;
-  padding: 12px 14px;
-  border: 1px dashed var(--border-default);
+  gap: var(--space-3);
+  margin: var(--space-1) 0 var(--space-4);
+  padding: var(--space-3);
+  border: var(--border-width) dashed var(--border-default);
   border-radius: var(--radius-md);
 }
 .bk-legacy > app-icon {
@@ -35,8 +35,8 @@
 .bk-group {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 18px 0 8px;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-2);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -49,7 +49,7 @@
 }
 .bk-list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -57,9 +57,9 @@
 .bk {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
 }
@@ -69,14 +69,14 @@
 .bk__main {
   display: grid;
   flex: 1;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 .bk__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .bk__title {
   font-size: var(--fs-body);
@@ -84,7 +84,7 @@
 .bk__private {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--text-secondary);
   font-size: var(--fs-caption);
 }
@@ -103,8 +103,24 @@
 .bk__when {
   color: var(--text-primary);
 }
+// Adresse mit „Adresse kopieren“ (Usability-Audit U1, 19.12.2026): Text darf umbrechen, Knopf bleibt 44 px hoch.
+.bk__address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+}
+.bk__address-text {
+  overflow-wrap: anywhere;
+}
+.bk__address .link {
+  min-height: 44px;
+}
 .bk__code {
-  margin: 0 6px;
+  margin: 0 var(--space-2);
   color: var(--text-primary);
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -112,7 +128,7 @@
 .bk__gaps {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--warning);
 }
 .bk__gaps app-icon {
@@ -121,7 +137,7 @@
   height: 14px;
 }
 .field-error {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--error);
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -152,8 +168,8 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 10px 16px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--travel-soft);
   color: var(--text-link-hover);
@@ -164,4 +180,77 @@
 }
 .secondary:hover {
   border-color: var(--border-default);
+}
+
+// Planung (05.12.2026): Art der Unterkunft, Nächte, Kontakt, zugeordnete Dokumente
+.bk__type {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.bk__nights,
+.bk__contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.bk__nights app-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--travel-accent);
+}
+.bk__contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-link);
+  overflow-wrap: anywhere;
+}
+.bk__docs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+}
+.bk__docs .link {
+  min-height: 44px;
+}
+.bk__doc {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+// Original direkt aus der Buchung öffnen (unterwegs): optisch 36 px, Klickfläche unsichtbar 44 px
+// (Responsive-Audit 18.12.2026, docs/travel/TRAVEL_MOBILE_UX.md § 3).
+.bk__doc::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0; // −5 ab der Innenkante des 1-px-Rahmens = 4 px über dem Rand → 44 px
+}
+.bk__doc:hover {
+  background: var(--surface-pressed);
+}
+.bk__doc:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.bk__doc app-icon,
+.bk__docs .link app-icon {
+  width: 14px;
+  height: 14px;
 }

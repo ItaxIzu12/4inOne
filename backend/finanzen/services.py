@@ -51,11 +51,8 @@ class BookingRejected(ValueError):
     """Ungültige Angaben für eine Buchung aus einem anderen Bereich (Text ist für Menschen gedacht)."""
 
 
-def book_trip_expense(user, amount: Decimal, datum, description: str) -> Transaction:
-    """Eine bezahlte Reiseausgabe als ganz normale private Ausgabe in Euro (Reisen V2 E11, D36). Kategorie „Reisen“
-    (bei Bedarf angelegt), Herkunft „Aus einer Reise“. Prüft dieselben Grenzen wie die Eingabe in Finanzen; die
-    Zuordnung zur Ausgabe und der Schutz vor doppelten Buchungen liegen in connections/trip_finance.py."""
-    from finanzen.category_colors import color_for_name
+def _check_trip_booking(amount: Decimal, datum) -> None:
+    """Dieselben Grenzen wie die Eingabe in Finanzen (Betrag, Datum)."""
     from finanzen.private_api import BOOKING_YEARS_BACK, booking_date_bounds
 
     if amount is None or amount <= 0:
@@ -67,15 +64,56 @@ def book_trip_expense(user, amount: Decimal, datum, description: str) -> Transac
         raise BookingRejected(f'Das Datum darf höchstens {BOOKING_YEARS_BACK} Jahre zurückliegen.')
     if datum > latest:
         raise BookingRejected('Das Datum darf höchstens ein Jahr in der Zukunft liegen.')
+
+
+def _trip_category(user) -> Category:
+    from finanzen.category_colors import color_for_name
+
     category, _ = Category.objects.get_or_create(
         owner=user, name=TRIP_EXPENSE_CATEGORY, defaults={'color': color_for_name(TRIP_EXPENSE_CATEGORY)},
     )
-    description = (description or 'Reiseausgabe').strip()
-    if len(description) > 255:
-        description = description[:254] + '…'
+    return category
+
+
+def _trip_description(description: str, fallback: str) -> str:
+    description = (description or fallback).strip()
+    return description[:254] + '…' if len(description) > 255 else description
+
+
+def book_trip_expense(user, amount: Decimal, datum, description: str) -> Transaction:
+    """Eine bezahlte Reiseausgabe als ganz normale private Ausgabe in Euro (Reisen V2 E11, D36). Kategorie „Reisen“
+    (bei Bedarf angelegt), Herkunft „Aus einer Reise“. Prüft dieselben Grenzen wie die Eingabe in Finanzen; die
+    Zuordnung zur Ausgabe und der Schutz vor doppelten Buchungen liegen in connections/trip_finance.py."""
+    _check_trip_booking(amount, datum)
     return Transaction.objects.create(
-        owner=user, type='EXPENSE', currency='EUR', category=category, amount=amount.quantize(Decimal('0.01')),
-        description=description, created_by=user, datum=datum, source=Transaction.Source.TRIP,
+        owner=user, type='EXPENSE', currency='EUR', category=_trip_category(user), amount=amount.quantize(Decimal('0.01')),
+        description=_trip_description(description, 'Reiseausgabe'), created_by=user, datum=datum,
+        source=Transaction.Source.TRIP,
+    )
+
+
+def book_trip_refund(user, amount: Decimal, datum, description: str, refund_of: Transaction | None = None) -> Transaction:
+    """Eine erhaltene Reise-Erstattung als private Erstattung in Euro (Travel TC1, 18.12.2026). Sie mindert die Ausgaben
+    ihrer Kategorie wie jede Erstattung in Finanzen (D23). Mit `refund_of` (eigene, nicht gelöschte Ausgabe, vom
+    Aufrufer geprüft) gilt deren Kategorie, und alle Erstattungen zusammen dürfen sie nicht übersteigen – dieselbe
+    Regel wie bei der Eingabe in Finanzen. Ohne `refund_of`: Kategorie „Reisen“. Muss in einer Transaktion laufen
+    (die Ausgabe wird gesperrt, damit zwei gleichzeitige Erstattungen die Grenze nicht gemeinsam überschreiten)."""
+    _check_trip_booking(amount, datum)
+    amount = amount.quantize(Decimal('0.01'))
+    category = None
+    if refund_of is not None:
+        if refund_of.owner_id != user.pk or refund_of.type != 'EXPENSE' or refund_of.deleted_at is not None:
+            raise BookingRejected('Die zugehörige Ausgabe steht nicht in deinen Finanzen.')
+        refund_of = Transaction.objects.select_for_update().get(pk=refund_of.pk)
+        others = refund_of.refunds.filter(deleted_at__isnull=True).aggregate(t=Sum('amount'))['t'] or ZERO
+        if others + amount > refund_of.amount:
+            left = format(max(refund_of.amount - others, ZERO), '.2f').replace('.', ',')
+            raise BookingRejected(f'Erstattungen dürfen die Ausgabe nicht übersteigen (noch {left} € möglich).')
+        category = refund_of.category
+    return Transaction.objects.create(
+        owner=user, type='REFUND', currency='EUR', category=category or _trip_category(user), amount=amount,
+        description=_trip_description(description, 'Reise-Erstattung'), created_by=user, datum=datum,
+        source=Transaction.Source.TRIP, refund_of=refund_of,
     )
 
 
@@ -85,6 +123,7 @@ def book_shopping_expense(
     item_names: list[str],
     category: Category | None = None,
     category_name: str | None = None,
+    datum=None,
 ) -> Transaction:
     """Der Einkauf-zu-Ausgabe-Moment: ein abgeschlossener Einkauf wird eine
     ganz normale Ausgabe von heute in den PRIVATEN Finanzen der Person, die
@@ -119,10 +158,63 @@ def book_shopping_expense(
         amount=amount,
         description=description,
         created_by=user,
-        datum=timezone.localdate(),
+        # Haushalt Phase 05: Einkaufsdatum des Abschlusses (nachgetragene Einkäufe), sonst heute
+        datum=datum or timezone.localdate(),
         # Herkunft sichtbar machen (Finance V1 ↔ Haushalt): der Einkauf bleibt Quelle, Finanzen hält die Buchung
         source=Transaction.Source.SHOPPING,
     )
+
+
+ASSET_EXPENSE_CATEGORY = 'Haushalt'
+HOME_SOURCES = {Transaction.Source.SHOPPING, Transaction.Source.ASSET}
+
+
+def book_household_expense(
+    user,
+    amount: Decimal,
+    datum,
+    description: str,
+    *,
+    source: str,
+    category: Category | None = None,
+    category_name: str | None = None,
+) -> Transaction:
+    """Eine Ausgabe aus Lumiknot Home (Home Phase 08): ein abgeschlossener Einkauf, der nachträglich gebucht wird, oder
+    die Anschaffung eines Inventargegenstands. Immer in die PRIVATEN Finanzen der buchenden Person, in Euro (ADR-001).
+    Prüft dieselben Grenzen wie die Eingabe in Finanzen. `category` muss vom Aufrufer gegen die Person geprüft sein;
+    sonst `category_name` (bei Bedarf angelegt). Schutz vor doppelten Buchungen liegt beim Aufrufer
+    (connections/home_finance.py)."""
+    from finanzen.category_colors import color_for_name
+    from finanzen.private_api import BOOKING_YEARS_BACK, booking_date_bounds
+
+    if source not in HOME_SOURCES:
+        raise BookingRejected('Unbekannte Herkunft der Buchung.')
+    if amount is None or amount <= 0:
+        raise BookingRejected('Bitte gib einen Betrag größer als 0 an.')
+    if amount > MAX_TRIP_BOOKING:
+        raise BookingRejected('Der Betrag darf höchstens 999.999,99 € betragen.')
+    earliest, latest = booking_date_bounds()
+    if datum < earliest:
+        raise BookingRejected(f'Das Datum darf höchstens {BOOKING_YEARS_BACK} Jahre zurückliegen.')
+    if datum > latest:
+        raise BookingRejected('Das Datum darf höchstens ein Jahr in der Zukunft liegen.')
+    if category is None:
+        name = (category_name or '').strip() or (
+            PRIVATE_SHOPPING_CATEGORY if source == Transaction.Source.SHOPPING else ASSET_EXPENSE_CATEGORY
+        )
+        category, _ = Category.objects.get_or_create(owner=user, name=name[:120], defaults={'color': color_for_name(name)})
+    description = (description or '').strip() or 'Ausgabe'
+    if len(description) > 255:
+        description = description[:254] + '…'
+    return Transaction.objects.create(
+        owner=user, type='EXPENSE', currency='EUR', category=category, amount=amount.quantize(Decimal('0.01')),
+        description=description, created_by=user, datum=datum, source=source,
+    )
+
+
+def own_expense_categories(user):
+    """Eigene Kategorien zur Auswahl beim Buchen aus anderen Bereichen (nur die der Person)."""
+    return Category.objects.filter(owner=user).order_by('name', 'id')
 
 
 def month_bounds(today: date | None = None) -> tuple[date, date]:

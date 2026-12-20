@@ -28,9 +28,10 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from connections.models import AutoAction, AutoKind, AutoLink, AutoLinkEvent, AutoStatus, ObjectType
+from connections.models import AutoAction, AutoKind, AutoLink, AutoLinkEvent, AutoStatus, HiddenDerivedItem, ObjectType
 from connections.registry import KINDS
 from core.invitations import display_name
+from reisen.booking_moments import place_day
 
 SOURCE_TYPE = {
     AutoKind.CONTRACT_FINANCE: ObjectType.CONTRACT,
@@ -184,6 +185,28 @@ def savings_day(goal) -> tuple[date | None, str]:
     if goal.plan_end_month is not None:
         return goal.plan_end_month.replace(day=1), ''
     return None, 'Das Sparziel hat kein Ende (offener Zeitraum) — es gibt keinen Termin zum Erinnern.'
+
+
+def renewal_day(entry) -> date | None:
+    """Planner Phase 09: Tag, an dem sich ein laufender Vertrag automatisch verlängert (= eingetragenes Laufzeitende).
+    Gekündigt, beendet, ohne Verlängerung oder ohne Ende → None. Vergangene Tage zeigen nichts mehr an."""
+    from haushalt.models import FolderEntry
+    from haushalt.services import contract_status
+
+    if not entry.auto_renewal or entry.end_date is None or entry.end_date < timezone.localdate():
+        return None
+    if contract_status(entry) in (FolderEntry.Status.CANCELLED, FolderEntry.Status.ENDED):
+        return None
+    return entry.end_date
+
+
+def warranty_day(entry) -> date | None:
+    """Planner Phase 09: Ende der (spätesten) Herstellergarantie eines Geräts, solange es nicht ausgemustert ist."""
+    from haushalt.models import FolderEntry
+
+    if entry.status == FolderEntry.Status.RETIRED:
+        return None
+    return entry.warranty_end_date
 
 
 def trip_problem(trip) -> str:
@@ -408,6 +431,9 @@ def remove_for_source(kinds: list[str], source_id: int) -> None:
     for link in AutoLink.objects.filter(kind__in=kinds, source_id=source_id):
         _log(link.owner, link.kind, link.source_id, AutoAction.SOURCE_GONE)
         link.delete()
+    # Ausgeblendete Einträge dieser Quelle sind gegenstandslos (Planner Phase 09)
+    source_types = {SOURCE_TYPE[k] for k in kinds if SOURCE_TYPE.get(k) != 'HOUSEHOLD'}
+    HiddenDerivedItem.objects.filter(source_type__in=source_types, source_id=source_id).delete()
 
 
 # --------------------------------------------------------------------------- Abgeleitetes lesen
@@ -525,13 +551,15 @@ class DerivedItem:
     # Damit man im Kalender sieht, worum es geht: Ort und Zusammenhang (z. B. „Städtereise · Zug“ oder der Reisename)
     location: str = ''
     context: str = ''
+    # Planner Phase 09: IANA-Zone des Ortes (Reisen), damit der Kalender „Ortszeit“ zeigen kann; leer = keine Angabe
+    timezone: str = ''
 
     def as_dict(self) -> dict:
         return {'key': self.key, 'kind': self.kind, 'title': self.title, 'date': self.date.isoformat(),
                 'end_date': self.end_date.isoformat() if self.end_date else None, 'all_day': self.starts_at is None,
                 'starts_at': self.starts_at.isoformat() if self.starts_at else None,
                 'ends_at': self.ends_at.isoformat() if self.ends_at else None,
-                'location': self.location, 'context': self.context,
+                'location': self.location, 'context': self.context, 'timezone': self.timezone,
                 'source_type': self.source_type, 'source_id': self.source_id, 'domain': self.domain}
 
 
@@ -559,8 +587,24 @@ def _linked_event_keys(user, trip_ids) -> set[tuple[int, str, date]]:
     return keys
 
 
-def calendar_items(user, start: date, end: date) -> list[dict]:
-    """CON-02/04/07/10 für Organisation: abgeleitete, nur lesbare Kalendereinträge im Zeitraum [start, end]."""
+def calendar_items(user, start: date, end: date, include_hidden: bool = False) -> list[dict]:
+    """CON-02/04/07/10 für Organisation: abgeleitete, nur lesbare Kalendereinträge im Zeitraum [start, end].
+
+    Planner Phase 09: Einträge, die die Person ausgeblendet hat (HiddenDerivedItem), fehlen – mit `include_hidden`
+    kommen sie mit `hidden: true` (für „Ausgeblendet“ und das Wiederherstellen). Die Quelle bleibt immer unverändert."""
+    items = _calendar_items(user, start, end)
+    hidden = set(HiddenDerivedItem.objects.filter(owner=user, key__in=[i.key for i in items]).values_list('key', flat=True))
+    rows = []
+    for item in items:
+        if item.key in hidden and not include_hidden:
+            continue
+        row = item.as_dict()
+        row['hidden'] = item.key in hidden
+        rows.append(row)
+    return rows
+
+
+def _calendar_items(user, start: date, end: date) -> list[DerivedItem]:
     from haushalt.services import reminder_lead_day
 
     items: list[DerivedItem] = []
@@ -576,16 +620,30 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
         ends = entry.end_date if entry.end_date and (not entry.auto_renewal or entry.status in ('CANCELLED', 'ENDED')) else None
         if ends and start <= ends <= end:
             items.append(DerivedItem(f'contract-end:{entry.pk}', AutoKind.CONTRACT_REMINDER, f'Vertragsende: {entry.name}', ends, None, ObjectType.CONTRACT, entry.pk, 'haushalt'))
+        # Verlängerung (Planner Phase 09): ein laufender Vertrag mit automatischer Verlängerung verlängert sich am
+        # eingetragenen Laufzeitende – nur dieses Datum, kein Betrag (Datensparsamkeit), nichts geraten.
+        renews = renewal_day(entry)
+        if renews and start <= renews <= end:
+            items.append(DerivedItem(f'contract-renew:{entry.pk}', AutoKind.CONTRACT_REMINDER, f'Verlängert sich: {entry.name}', renews, None, ObjectType.CONTRACT, entry.pk, 'haushalt'))
     devices = _visible_sources(user, AutoKind.DEVICE_MAINTENANCE, set(_active(user, AutoKind.DEVICE_MAINTENANCE)))
     for entry in devices.values():
         day, _ = device_maintenance_day(entry)
         if day and start <= day <= end:
             items.append(DerivedItem(f'device:{entry.pk}', AutoKind.DEVICE_MAINTENANCE, f'Wartung: {entry.name}', day, None, ObjectType.DEVICE, entry.pk, 'haushalt'))
+        # Garantieende (Planner Phase 09): späteste eingetragene Herstellergarantie (Spiegel aus Home Phase 07)
+        warranty = warranty_day(entry)
+        if warranty and start <= warranty <= end:
+            items.append(DerivedItem(f'warranty:{entry.pk}', AutoKind.DEVICE_MAINTENANCE, f'Garantie endet: {entry.name}', warranty, None, ObjectType.DEVICE, entry.pk, 'haushalt'))
     trips = _visible_sources(user, AutoKind.TRIP_CALENDAR, set(_active(user, AutoKind.TRIP_CALENDAR)))
     for trip in trips.values():
         if not trip_problem(trip) and trip.start_date <= end and trip.end_date >= start:
+            # Travel TC4: Werktage Mo–Fr im Zeitraum als Anhaltspunkt für Urlaubstage (Feiertage zählen nicht, E3)
+            from reisen.workdays import workdays, workdays_label
+
+            off = workdays(trip.start_date, trip.end_date)
             kind_of_trip = ' · '.join(x for x in (trip.get_travel_type_display() if trip.travel_type else '',
-                                                  trip.get_transport_type_display() if trip.transport_type else '') if x)
+                                                  trip.get_transport_type_display() if trip.transport_type else '',
+                                                  workdays_label(off) if off else '') if x)
             items.append(DerivedItem(f'trip:{trip.pk}', AutoKind.TRIP_CALENDAR, trip.title, trip.start_date, trip.end_date, ObjectType.TRIP, trip.pk, 'reisen',
                                      location=trip.destination, context=kind_of_trip))
         # Erinnerung an die kostenlose Stornierung: am letzten Tag, solange er noch kommt (vorbei = nichts mehr zu tun)
@@ -606,6 +664,21 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
                 items.append(DerivedItem(f'booking-cancel:{booking.pk}', AutoKind.TRIP_CALENDAR,
                                          f'Letzter Tag: {booking.title} kostenlos stornieren', cancel, None, ObjectType.TRIP,
                                          booking.trip_id, 'reisen', context=calendar_trips[booking.trip_id].title))
+        # Reisedokumente (Planner Phase 09): Ablaufdatum und – falls eingetragen – der Erinnerungstag davor. Nur eigene
+        # Dokumente (auch „Für Mitreisende“ geteilte erinnern nur ihre Besitzerin), nur zu Reisen im Kalender.
+        from reisen.models import TravelDocument
+
+        for doc in TravelDocument.objects.filter(owner=user, trip_id__in=list(calendar_trips), valid_until__isnull=False):
+            context = calendar_trips[doc.trip_id].title
+            if start <= doc.valid_until <= end:
+                items.append(DerivedItem(f'document:{doc.pk}', AutoKind.TRIP_CALENDAR, f'Läuft ab: {doc.title}', doc.valid_until,
+                                         None, ObjectType.TRIP, doc.trip_id, 'reisen', context=context))
+            if doc.remind_days_before:
+                remind = doc.valid_until - timedelta(days=doc.remind_days_before)
+                if remind >= timezone.localdate() and start <= remind <= end:
+                    items.append(DerivedItem(f'document-remind:{doc.pk}', AutoKind.TRIP_CALENDAR,
+                                             f'Erneuern: {doc.title} (läuft am {_de(doc.valid_until)} ab)', remind, None,
+                                             ObjectType.TRIP, doc.trip_id, 'reisen', context=context))
     itinerary = {pk: t for pk, t in _visible_sources(user, AutoKind.TRIP_ITINERARY, set(_active(user, AutoKind.TRIP_ITINERARY))).items()
                  if not trip_problem(t)}
     if itinerary:
@@ -613,24 +686,26 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
 
         linked = _linked_event_keys(user, list(itinerary))
         for event in TripEvent.objects.filter(trip_id__in=itinerary).order_by('starts_at', 'id'):
-            begins = timezone.localtime(event.starts_at)
-            if not start <= begins.date() <= end:
+            # Tag in der Ortszeit des Programmpunkts (Planner Phase 09), ohne Zone wie bisher in der Server-Zeit
+            day = place_day(event.starts_at, event.timezone)
+            if not start <= day <= end:
                 continue
-            if (event.trip_id, event.title.strip().casefold(), begins.date()) in linked:
+            if (event.trip_id, event.title.strip().casefold(), day) in linked:
                 continue
-            items.append(DerivedItem(f'trip-event:{event.pk}', AutoKind.TRIP_ITINERARY, event.title, begins.date(), None,
+            items.append(DerivedItem(f'trip-event:{event.pk}', AutoKind.TRIP_ITINERARY, event.title, day, None,
                                      ObjectType.TRIP, event.trip_id, 'reisen', event.starts_at, event.ends_at,
-                                     location=event.location, context=itinerary[event.trip_id].title))
+                                     location=event.location, context=itinerary[event.trip_id].title,
+                                     timezone=event.timezone))
         # Buchungen (Reisen V2 Stufe 3): Check-in/-out, Abflug, Mietwagen, Check-in-Frist – abgeleitet, eine Quelle
         from reisen.booking_moments import moments, visible_bookings
 
         for booking in visible_bookings(user, list(itinerary)):
             for m in moments(booking):
-                day = timezone.localtime(m.starts_at).date() if m.starts_at else m.day
-                if start <= day <= end:
-                    items.append(DerivedItem(m.key, AutoKind.TRIP_ITINERARY, m.title, day, None, ObjectType.TRIP, booking.trip_id,
+                # m.day ist schon der Tag am Ort (Ortszeit), auch für Abflug nach Mitternacht
+                if start <= m.day <= end:
+                    items.append(DerivedItem(m.key, AutoKind.TRIP_ITINERARY, m.title, m.day, None, ObjectType.TRIP, booking.trip_id,
                                              'reisen', m.starts_at, m.ends_at, location=m.location,
-                                             context=itinerary[booking.trip_id].title))
+                                             context=itinerary[booking.trip_id].title, timezone=m.timezone))
     goals = _visible_sources(user, AutoKind.SAVINGS_REMINDER, set(_active(user, AutoKind.SAVINGS_REMINDER)))
     for goal in goals.values():
         day, _ = savings_day(goal)
@@ -649,7 +724,32 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
             items.append(DerivedItem(f'payment:{o.rule_id}:{o.date.isoformat()}', AutoKind.PAYMENT_CALENDAR, title, o.date, None,
                                      ObjectType.PAYMENT_RULE, o.rule_id, 'finanzen'))
     items.sort(key=lambda i: (i.date, i.title.casefold(), i.key))
-    return [i.as_dict() for i in items]
+    return items
+
+
+def hide_item(user, key: str, day: date) -> tuple[HiddenDerivedItem, bool]:
+    """Planner Phase 09: einen abgeleiteten Eintrag im eigenen Kalender ausblenden. Nur, was die Person an diesem Tag
+    wirklich sieht (sonst 404 – so lässt sich nichts über fremde Quellen erfragen oder Unsinn speichern). Idempotent:
+    erneutes Ausblenden liefert dieselbe Zeile. Die Quelle und die Verbindung bleiben unverändert."""
+    key = (key or '').strip()
+    if not key or len(key) > 80:
+        raise AutoLinkError('Unbekannter Eintrag.', 404)
+    existing = HiddenDerivedItem.objects.filter(owner=user, key=key).first()
+    if existing:
+        return existing, False
+    item = next((i for i in _calendar_items(user, day, day) if i.key == key), None)
+    if item is None:
+        raise AutoLinkError('Diesen Eintrag gibt es an diesem Tag nicht (mehr).', 404)
+    try:
+        with transaction.atomic():
+            return HiddenDerivedItem.objects.create(owner=user, key=key, source_type=item.source_type, source_id=item.source_id), True
+    except IntegrityError:  # gleichzeitig zweimal ausgeblendet
+        return HiddenDerivedItem.objects.get(owner=user, key=key), False
+
+
+def unhide_item(user, key: str) -> None:
+    """Wieder zeigen. Idempotent: ein nicht (mehr) ausgeblendeter Eintrag ist kein Fehler."""
+    HiddenDerivedItem.objects.filter(owner=user, key=(key or '').strip()).delete()
 
 
 ABSENCE_DAYS = 30
@@ -701,5 +801,5 @@ def household_tasks(user):
     household = _household_of(user)
     if household is None or not AutoLink.objects.filter(owner=user, kind=AutoKind.HOUSEHOLD_TASKS, source_id=household.pk, status=AutoStatus.ACTIVE).exists():
         return HouseholdTask.objects.none()
-    return (HouseholdTask.objects.filter(household=household, is_done=False, is_paused=False)
+    return (HouseholdTask.objects.filter(household=household, is_done=False, is_paused=False, archived_at__isnull=True)
             .filter(Q(assigned_to=user) | Q(assigned_to__isnull=True)).order_by('due_date', 'id'))

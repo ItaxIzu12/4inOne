@@ -9,6 +9,23 @@ function iso(offsetDays: number): string {
   d.setDate(d.getDate() + offsetDays);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+// Demo-Reisen liegen an festen Kalendertagen (demo-travel-api.ts: Berlin in 12 Tagen, Ski ab dem nächsten 6. Feb.,
+// Sommer ab dem nächsten 11. Juli, je mindestens 30 Tage voraus). Neue Testreisen weichen ihnen aus, sonst erscheint je
+// nach Tag im Jahr der Überschneidungsdialog (CI-Fehler am 14.12.2026: Japan iso(200–209) traf den 11. Juli).
+function daysToNext(month: number, day: number, min = 30): number {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let target = new Date(now.getFullYear(), month - 1, day);
+  while ((target.getTime() - today.getTime()) / 86_400_000 < min) target = new Date(target.getFullYear() + 1, month - 1, day);
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
+}
+function freeDays(from: number, nights: number): [string, string] {
+  const taken: [number, number][] = [[12, 14], [daysToNext(2, 6), daysToNext(2, 6) + 5], [daysToNext(7, 11), daysToNext(7, 11) + 14]];
+  for (let start = from; ; start++) {
+    const end = start + nights;
+    if (taken.every(([a, b]) => end < a - 1 || start > b + 1)) return [iso(start), iso(end)];
+  }
+}
 async function axe(page: Page) {
   // Erst prüfen, wenn Einblend-Animationen fertig sind (sonst misst axe Zwischenfarben).
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
@@ -24,11 +41,11 @@ async function tab(page: Page, label: string) {
   // Seit Reisen V2 Stufe 1 liegen Planung (jetzt „Aufgaben“) und Packliste unter „Vorbereitung“.
   const prep: Record<string, string> = { Planung: 'Aufgaben', Packliste: 'Packliste' };
   if (prep[label]) {
-    await page.locator('.tabs[role="tablist"] [role="tab"]', { hasText: 'Vorbereitung' }).click();
+    await page.locator('.area-tabs__list[role="tablist"] [role="tab"]', { hasText: 'Vorbereitung' }).click();
     await page.getByRole('radiogroup', { name: 'Vorbereitung' }).getByRole('radio', { name: prep[label] }).click();
     return;
   }
-  await page.locator('.tabs[role="tablist"] [role="tab"]', { hasText: label }).click();
+  await page.locator('.area-tabs__list[role="tablist"] [role="tab"]', { hasText: label }).click();
 }
 // Stufe 6: /demo/reisen ist die Übersicht – die meisten Tests beginnen bei der Liste aller Reisen
 async function openDemo(page: Page, path = '/demo/reisen/meine-reisen') {
@@ -61,7 +78,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('heading', { name: 'Reise erstellt' })).toBeVisible();
     await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
     await expect(page.locator('main h1')).toHaveText('Städtetrip Wien');
-    await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
+    await expect(page.locator('.area-tabs__list[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Ablauf', 'Buchungen', 'Vorbereitung', 'Budget', 'Dokumente']);
     await expect(page.locator('app-trip-overview .facts')).toContainText('DUS');
     await expect(page.locator('app-trip-overview .pass__stub')).toHaveText('20 Tage bis zur Abreise');
     await expect(page.locator('app-trip-overview .pass__route')).toContainText('DUS');
@@ -121,9 +138,10 @@ test('Überschneidung wird erklärt; „Daten prüfen“ führt zurück, „Trot
 
 test('Wetter am Ziel: nach Reisemonat vorgeschlagen, Wintersport → Schnee, eigene Wahl bleibt — und prägt die Vorschläge', async ({ page }) => {
   await openDemo(page);
-  await createTrip(page, 'Bergwoche', 'Arlberg', iso(60), iso(64));
+  const [from, to] = freeDays(60, 4);
+  await createTrip(page, 'Bergwoche', 'Arlberg', from, to);
   await page.getByRole('button', { name: /Weitere Angaben/ }).click();
-  const month = Number(iso(60).slice(5, 7));
+  const month = Number(from.slice(5, 7));
   const expected = month >= 6 && month <= 8 ? 'Warm' : month >= 11 || month <= 2 ? 'Kalt' : 'Mild';
   const weather = page.getByLabel(/^Wetter am Ziel/);
   await expect(weather).toContainText(expected);
@@ -156,7 +174,7 @@ test('Wetter am Ziel: nach Reisemonat vorgeschlagen, Wintersport → Schnee, eig
 
 test('Gepäck ist kombinierbar: Handgepäck und Aufgabegepäck, bleibt beim Bearbeiten erhalten und prägt die Vorschläge', async ({ page }) => {
   await openDemo(page);
-  await createTrip(page, 'Mallorca', 'Palma, Spanien', iso(40), iso(47));
+  await createTrip(page, 'Mallorca', 'Palma, Spanien', ...freeDays(40, 7));
   await page.getByRole('button', { name: /Weitere Angaben/ }).click();
   const group = page.getByRole('group', { name: /Gepäck/ });
   await expect(group.getByRole('button')).toHaveText(['Handgepäck', 'Aufgabegepäck', 'Gepäck im Auto']);
@@ -324,7 +342,7 @@ test('Budget-Kategorie: Zeile antippen, Betrag ändern und Planung wieder entfer
 
 test('Japan: Reisewährung aus dem Ziel, Ausgaben in Yen und Euro, ohne Budget nur „Bisher ausgegeben“', async ({ page }) => {
   await openDemo(page);
-  await createTrip(page, 'Japanreise', 'Tokio, Japan', iso(200), iso(209));
+  await createTrip(page, 'Japanreise', 'Tokio, Japan', ...freeDays(200, 9));
   await submit(page);
   await page.getByRole('button', { name: 'Ohne Vorschläge starten' }).click();
   await tab(page, 'Budget');
@@ -497,7 +515,7 @@ test('alle Ansichten passen bei 360, 390, 430, Tablet und Desktop ohne Querscrol
 
 test('Teilnehmer: einladen und verwalten in der Planung, Hinweis zur Privatsphäre', async ({ page }) => {
   await openDemo(page, '/demo/reisen?trip=1&tab=planung');
-  await expect(page.locator('app-trip-planning .privacy')).toContainText('nie deine Finanzen, deinen Haushalt oder deinen Kalender');
+  await expect(page.locator('app-trip-planning .privacy')).toContainText('nicht deine Finanzen, deinen Haushalt oder deinen Kalender');
   await page.getByRole('button', { name: 'Verwalten' }).click();
   await choose(page, 'Person', 'Lena');
   await page.locator('.participants-editor').getByRole('button', { name: 'Einladen' }).click();
@@ -681,7 +699,7 @@ test('Buchungen: Mietwagen und Flug im Ablauf, Ortszeit mit +1, fehlende Angaben
   await tab(page, 'Buchungen');
   await expect(page).toHaveURL(/tab=buchungen/);
   const list = page.locator('app-trip-bookings');
-  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'Mietwagen']);
+  await expect(list.locator('.bk__title')).toHaveText(['DUS → VRN', 'VRN → MUC', 'MUC → DUS', 'Malcesine → Limone', 'Mietwagen']);
   await expect(list.locator('.bk').first()).toContainText('Nur ich');
   await expect(list.locator('.bk__code').first()).toHaveText('X7••••');
   await list.getByRole('button', { name: /Buchungsnummer anzeigen/ }).click();
@@ -742,11 +760,13 @@ test('Flüge & Bordkarten: Untermenü, Flugkarte mit Bordkarte, Check-in-Hinweis
   await expect(card.locator('.flight__route')).toContainText('DUS');
   await expect(card.locator('.flight__route')).toContainText('VRN');
   await expect(card).toContainText('Italien Sommerurlaub');
-  await expect(card).toContainText('Gate');
-  await expect(card).toContainText('folgt');
-  await expect(card).toContainText('Check-in-Frist nicht hinterlegt');
+  // Nur vorhandene Angaben (kein „Gate folgt“), Check-in aus der eingetragenen Frist samt Quelle
+  await expect(card.locator('.flight__facts')).toContainText('Terminal');
+  await expect(card.locator('.flight__facts')).not.toContainText('Gate');
+  await expect(card).toContainText('laut Airline');
+  await expect(card).not.toContainText('24–48');
   await card.getByRole('button', { name: 'Bordkarte' }).click();
-  await expect(page.getByRole('dialog', { name: /DUS.*VRN/ })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Bordkarte Düsseldorf nach Verona' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.locator('.fl-archive summary').click();
@@ -790,10 +810,37 @@ test('Dokumente: in der Reise ohne Datei anlegen, Ausweis bleibt privat, Seite m
   await expect(page.getByRole('heading', { name: 'Dokumente & Checklisten', level: 1 })).toBeVisible();
   await expect(page.locator('#lib-general').locator('..')).toContainText('Reisepass');
   await expect(page.locator('.lib-templates')).toContainText('Städtetrip Winter');
-  await page.getByRole('button', { name: 'Vorlage Städtetrip Winter umbenennen' }).click();
-  await page.locator('.tpl__rename input').fill('Winter in der Stadt');
-  await page.locator('.tpl__rename').getByRole('button', { name: 'Speichern' }).click();
+  // Suche und Filter
+  const all = await page.locator('.dl__item').count();
+  await page.getByRole('searchbox', { name: 'Suchen' }).fill('fährt');
+  await expect(page.locator('.dl__item')).toHaveCount(1);
+  await expect(page.locator('.dl__item')).toContainText('Fährticket');
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Ohne Datei' }).click();
+  await expect(page.locator('.dl__item')).toHaveCount(all); // Demo: keine Dateien
+  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Mit Datei' }).click();
+  await expect(page.getByText('Nichts gefunden.')).toBeVisible();
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+
+  // Vorlage bearbeiten (Name, Menge), duplizieren – getrennt von den Reisen
+  await page.getByRole('button', { name: 'Vorlage Städtetrip Winter bearbeiten' }).click();
+  const tpl = page.getByRole('dialog');
+  await expect(tpl).toContainText('Reisen, die sie schon nutzen, behalten ihre eigenen Einträge');
+  await tpl.getByLabel('Name').fill('Winter in der Stadt');
+  await tpl.getByLabel('Menge für Eintrag 2').fill('2');
+  await tpl.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.locator('.lib-templates')).toContainText('Winter in der Stadt');
+  await page.getByRole('button', { name: 'Vorlage Winter in der Stadt duplizieren' }).click();
+  await expect(page.locator('.lib-templates')).toContainText('Winter in der Stadt (Kopie)');
+  // Vorbereitung: Termine relativ zum Reisebeginn
+  await expect(page.locator('.lib-templates')).toContainText('Fernreise vorbereiten');
+  await expect(page.locator('.lib-templates')).toContainText('ab 60 Tage vorher');
+  await page.getByRole('button', { name: 'Neue Vorlage für Reisevorbereitung' }).click();
+  await tpl.getByLabel('Name').fill('Kurztrip');
+  await tpl.getByLabel('Eintrag 1', { exact: true }).fill('Tickets drucken');
+  await tpl.getByLabel('Tage vor Reisebeginn für Eintrag 1').fill('3');
+  await tpl.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('.lib-templates')).toContainText('Kurztrip');
   await noOverflow(page, 'Dokumente & Checklisten');
   await axe(page);
 });
@@ -819,11 +866,13 @@ test('Entdecken: Ideen filtern, anlegen, als Programmpunkt übernehmen und Reise
   await openDemo(page, '/demo/reisen/entdecken');
   await expect(page.getByRole('heading', { name: 'Entdecken', level: 1 })).toBeVisible();
   const cards = page.locator('.dc-card');
-  await expect(cards).toHaveCount(5); // vier eigene + „Gardasee“, von Max im Haushalt geteilt (E9)
-  await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Natur' }).click();
+  await expect(cards).toHaveCount(8); // sieben eigene + „Gardasee“, von Max im Haushalt geteilt (E9)
+  const natur = page.getByRole('group', { name: 'Kategorie' }).getByRole('button', { name: 'Natur' });
+  await natur.click();
   await expect(cards).toHaveCount(2);
-  await expect(page.locator('.dc-card', { hasText: 'Wanderführer Lofoten' }).getByRole('link')).toHaveAttribute('rel', /noopener/);
-  await page.getByRole('radiogroup', { name: 'Ideen filtern' }).getByRole('radio', { name: 'Alle' }).click();
+  await expect(page.locator('.dc-card', { hasText: 'Wanderführer Lofoten' }).getByRole('link', { name: /example\.org/ })).toHaveAttribute('rel', /noopener/);
+  await natur.click();
+  await expect(cards).toHaveCount(8);
 
   // Neue Sehenswürdigkeit, Link ohne http wird abgelehnt
   await page.getByRole('button', { name: 'Idee', exact: true }).click();
@@ -840,13 +889,13 @@ test('Entdecken: Ideen filtern, anlegen, als Programmpunkt übernehmen und Reise
   const card = page.locator('.dc-card', { hasText: 'Museumsinsel' });
   await expect(card).toBeVisible();
 
-  // Übernehmen: erst Bestätigung mit Reise, Tag, Uhrzeit
+  // Übernehmen: erst Bestätigung mit Reise und Tag; ohne Uhrzeit steht der Punkt oben im Tag
   await card.getByRole('button', { name: 'In Reise übernehmen' }).click();
   const adopt = page.getByRole('dialog', { name: 'In Reise übernehmen' });
   await expect(adopt).toContainText('als Programmpunkt im Ablauf');
   await submit(page);
-  await expect(page.getByText('Bitte Tag und Uhrzeit wählen.').first()).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('status')).toContainText('„Museumsinsel“ steht jetzt in „Berlin Wochenende“ (Ablauf, ohne Uhrzeit).');
+  await expect(card.getByRole('link', { name: 'Im Ablauf von „Berlin Wochenende“' })).toBeVisible();
 
   // Reiseziel → Reise-Dialog vorbelegt
   await page.locator('.dc-card', { hasText: 'Madeira' }).getByRole('button', { name: 'Reise daraus planen' }).click();
@@ -875,6 +924,9 @@ test('Reisen-Übersicht (Stufe 6): nächste Reise, Hinweise, Vorbereitung, Budge
   await expect(home.getByRole('heading', { name: 'Gespart' })).toBeVisible();
   await expect(home.getByRole('heading', { name: 'Nächste Flüge' })).toBeVisible();
   await expect(home.getByRole('heading', { name: 'Gemerkte Ideen' })).toBeVisible();
+  // Reise beginnt bald: Vorbereitung vor den Flügen (Reihenfolge nach Reisestatus, TRAVEL_OVERVIEW.md)
+  const headings = await home.locator('h2').allTextContents();
+  expect(headings.indexOf('Vorbereitung')).toBeLessThan(headings.indexOf('Nächste Flüge'));
   await axe(page);
 
   // Ein Hinweis führt in die Reise, „Meine Reisen“ in die Liste
@@ -892,6 +944,25 @@ test('Reisen-Übersicht (Stufe 6): nächste Reise, Hinweise, Vorbereitung, Budge
   await noOverflow(page, 'Übersicht 390px');
 });
 
+test('Übersicht: Aufgabe aus einer Vorlage mit Termin vor Reisebeginn erscheint als überfällig', async ({ page }) => {
+  await openDemo(page, '/demo/reisen?trip=1&tab=planung');
+  const menu = page.locator('app-trip-planning app-template-menu');
+  await menu.getByRole('button', { name: 'Eigene Vorlagen' }).click();
+  await menu.getByRole('button', { name: /^Fernreise vorbereiten/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Impfungen prüfen');
+  await dialog.getByRole('button', { name: /Aufgaben? übernehmen/ }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Innerhalb der App wechseln – Neuladen setzt die Demo zurück (in einer Reise führt der Pfad zurück zur Übersicht)
+  await page.getByRole('navigation', { name: 'Pfad' }).getByRole('link', { name: 'Reisen', exact: true }).click();
+  const attention = page.locator('app-travel-home .th-attention');
+  await expect(attention).toContainText('Aufgabe überfällig');
+  await attention.locator('.th-row', { hasText: 'Aufgabe überfällig' }).click();
+  await expect(page).toHaveURL(/trip=1/);
+  await expect(page).toHaveURL(/tab=planung/);
+});
+
 test('Abwesenheit im Haushalt (Stufe 6): erst nach Einschalten, nur Name und Zeitraum', async ({ page }) => {
   await openDemo(page, '/demo/reisen?trip=1');
   await page.getByRole('button', { name: 'Reise bearbeiten' }).click();
@@ -901,7 +972,7 @@ test('Abwesenheit im Haushalt (Stufe 6): erst nach Einschalten, nur Name und Zei
   await expect(dialog).toBeHidden();
   // Ohne Neuladen in den Haushalt (die Demo hält Änderungen nur im Speicher)
   await page.locator('a:visible[href="/demo/haushalt"]').first().click();
-  const away = page.locator('.today__away');
+  const away = page.getByRole('region', { name: 'Unterwegs' });
   await expect(away.getByRole('heading', { name: 'Unterwegs' })).toBeVisible();
   await expect(away).toContainText('Sophie (Du)');
   await expect(away).not.toContainText('Berlin');

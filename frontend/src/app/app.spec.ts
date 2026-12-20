@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { HouseholdInviteModalService } from './core/household/household-invite-modal.service';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
@@ -20,6 +21,20 @@ describe('App', () => {
 
   it('should create the app', () => {
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('loads the shared invite dialog only when someone opens it (kept out of the initial bundle)', async () => {
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-household-invite-modal')).toBeNull();
+
+    TestBed.inject(HouseholdInviteModalService).open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('app-household-invite-modal')).not.toBeNull();
+    expect(compiled.querySelector('#household-invite-heading')?.textContent).toContain('Person einladen');
   });
 
   it('renders legal pages in the public frame, without the app navigation (e.g. /impressum)', async () => {

@@ -1,0 +1,146 @@
+// Seitenleiste schmal/breit und Untermenü der Bereiche (18.12.2026). Eigene Datei wegen des Stilbudgets; wird in
+// app-shell.ts nach app-shell.scss und app-shell-late.scss eingebunden.
+//
+// - Bis 1599 px ist die Leiste schmal (Symbole, 80 px) und gibt dem Inhalt am Laptop rund 200 px mehr Breite; ab
+//   1600 px breit. Die eigene Wahl (Knopf unten in der Leiste) gilt für das Gerät. 761–1100 px bleibt sie immer schmal.
+// - Das Untermenü erscheint beim Darüberfahren (kurz verzögert) oder mit der Tastatur neben dem Bereich; Escape schließt
+//   es, Mausbewegung hinein hält es offen (WCAG 1.4.13). Der Klick auf das Symbol führt weiter zum Bereich.
+
+@mixin rail {
+  .sidebar { align-items: center; padding: var(--space-5) var(--space-2); }
+  .sidebar-brand { display: grid; place-items: center; width: 52px; height: 52px; }
+  .brand-full { display: none; }
+  .brand-symbol { display: block; font-size: 26px; }
+  .claim { display: none; }
+  .sidebar nav { justify-items: center; margin-top: var(--space-6); }
+  .sidebar nav > a,
+  .sidebar nav > .nav-item > a { justify-content: center; width: 52px; min-height: 52px; padding: 0; gap: 0; }
+  .sidebar nav > a .nav-label,
+  .sidebar nav > .nav-item > a .nav-label,
+  .rail-toggle .nav-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .rail-toggle { justify-content: center; width: 52px; padding: 0; }
+  .rail-toggle app-icon { transform: rotate(180deg); }
+  .sidebar .subnav { display: none; }
+}
+
+@media (min-width: 1101px) {
+  .shell.is-rail {
+    grid-template-columns: 80px minmax(0, 1fr);
+    @include rail;
+  }
+}
+
+// ---------- Knopf: Seitenleiste ein- und ausklappen (nur am Rechner, Tablet ist immer schmal) ----------
+.rail-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.rail-toggle:hover { background: var(--surface-sunken); color: var(--text-primary); }
+.rail-toggle app-icon { width: 18px; height: 18px; flex: none; transition: transform 150ms ease-out; }
+@media (max-width: 1100px) {
+  .rail-toggle { display: none; }
+}
+
+// ---------- Untermenü ----------
+// Die festgeheftete Leiste bildet eine eigene Ebene: über Kopfzeile (40) und Seiteninhalt, unter Dialogen (90).
+.sidebar { z-index: 45; }
+.nav-item { position: relative; display: grid; }
+.sidebar nav > .nav-item { width: 100%; }
+.flyout {
+  position: fixed;
+  z-index: 60;
+  top: var(--fly-top, 0);
+  left: calc(var(--fly-left, 0px) + 8px);
+  display: grid;
+  gap: 2px;
+  min-width: 232px;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  box-shadow: 0 8px 24px rgb(16 24 32 / 0.12);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(-4px);
+  pointer-events: none;
+  transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s linear 120ms;
+}
+// Brücke über die Lücke zur Leiste, damit die Maus auf dem Weg ins Menü es nicht schließt
+.flyout::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 32px; }
+.flyout__title {
+  margin: 0;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--nav-accent);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.sidebar nav .flyout a {
+  display: flex;
+  justify-content: flex-start;
+  width: auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.sidebar nav .flyout a app-icon {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-secondary);
+}
+.sidebar nav .flyout a:hover { background: var(--surface-sunken); }
+.sidebar nav .flyout a.active { background: var(--nav-soft); color: var(--nav-accent); font-weight: 600; }
+.sidebar nav .flyout a.active app-icon { background: none; color: var(--nav-accent); }
+.flyout { --nav-accent: var(--text-primary); --nav-soft: var(--surface-sunken); }
+.flyout[data-domain='finance'] { --nav-accent: var(--finance-accent); --nav-soft: var(--finance-soft); }
+.flyout[data-domain='household'] { --nav-accent: var(--household-accent); --nav-soft: var(--household-soft); }
+.flyout[data-domain='calendar'] { --nav-accent: var(--organization-accent); --nav-soft: var(--organization-soft); }
+.flyout[data-domain='travel'] { --nav-accent: var(--travel-accent); --nav-soft: var(--travel-soft); }
+
+@mixin flyout-open($delay) {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity 120ms ease-out $delay, transform 120ms ease-out $delay, visibility 0s linear $delay;
+}
+@media (hover: hover) {
+  .nav-item.has-menu:hover > .flyout { @include flyout-open(150ms); }
+}
+.nav-item.has-menu:has(:focus-visible) > .flyout { @include flyout-open(0s); }
+// Escape hat Vorrang vor „mit Fokus/Maus offen“ (deren Selektoren sind spezifischer)
+nav.flyouts-off .flyout { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; transition: none !important; }
+// Breite Leiste: Reisen zeigt sein Untermenü bereits eingerückt darunter
+.shell.is-wide .nav-item:has(> a.active[data-domain='travel']) > .flyout { display: none; }
+@media (max-width: 760px) {
+  .flyout { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flyout, .rail-toggle app-icon { transition: none; transform: none; }
+}

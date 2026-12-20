@@ -43,7 +43,7 @@ import { canKeepOffline, localToday, offlineStand } from '../trip-offline-logic'
       display: grid;
       grid-template-columns: 40px minmax(0, 1fr) auto;
       align-items: center;
-      gap: 12px 14px;
+      gap: var(--space-3);
     }
     .off__icon {
       display: grid;
@@ -60,7 +60,7 @@ import { canKeepOffline, localToday, offlineStand } from '../trip-offline-logic'
     }
     .off__text {
       display: grid;
-      gap: 4px;
+      gap: var(--space-1);
       min-width: 0;
     }
     .off__error {

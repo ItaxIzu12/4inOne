@@ -97,7 +97,7 @@ const FOR_YOU_DAYS = 30;
 const AREA_ICON: Record<string, IconName> = { finance: 'finance', household: 'household', organisation: 'calendar', family: 'calendar', travel: 'travel' };
 const AREA_LABEL: Record<string, string> = { finance: 'Finanzen', household: 'Haushalt', organisation: 'Organisation', travel: 'Reisen', family: 'Organisation' };
 const FOR_YOU_TONE: Record<string, string> = { finanzen: 'finance', haushalt: 'household', organisation: 'organisation', reisen: 'travel' };
-const DEADLINE_LABEL: Record<string, string> = { kuendigung: 'Kündigungsfrist', wartung: 'Wartung', garantie: 'Garantie endet' };
+const DEADLINE_LABEL: Record<string, string> = { kuendigung: 'Kündigungsfrist', wartung: 'Wartung', garantie: 'Garantie endet', laufzeit: 'Laufzeitende eintragen' };
 
 /** Heute fokussiert halten: höchstens fünf Zeilen, der Rest liegt in den Bereichen. */
 const TODAY_ROWS = 5;
@@ -632,7 +632,7 @@ export class Dashboard {
       rows.push({
         key: 'deadline', tone: 'household', icon: deadline.kind === 'vertrag' ? 'finance' : 'device', when: shortDay(deadline.date), area: 'Haushalt', title: deadline.name,
         meta: `${DEADLINE_LABEL[deadline.art] ?? 'Frist'} · in ${deadline.days} ${deadline.days === 1 ? 'Tag' : 'Tagen'}`,
-        path: this.domainPath('haushalt'), query: { tab: 'zuhause', bereich: deadline.kind === 'vertrag' ? 'vertraege' : 'geraete' },
+        path: this.domainPath('haushalt'), query: deadline.kind === 'vertrag' ? { bereich: 'vertraege' } : { tab: 'inventar' },
       });
     }
     return rows;
@@ -841,10 +841,12 @@ export class Dashboard {
           title: event.title,
           mobile: event.title,
           time: hhmm(event.at),
-          note: event.location ? `${event.trip_title} · ${event.location}` : event.trip_title,
+          note: event.reminder ? `Deine Erinnerung · ${event.trip_title}` : event.location ? `${event.trip_title} · ${event.location}` : event.trip_title,
+          // Travel R6: eigene Erinnerungen am Hinweis erkennbar (Symbol bleibt das des Bereichs), sie führen in die
+          // Vorbereitung, wo sie stehen
           icon: 'travel',
           tone: 'travel',
-          link: { path: ['/reisen'], query: { trip: event.trip_id } },
+          link: { path: ['/reisen'], query: event.reminder ? { trip: event.trip_id, tab: 'planung' } : { trip: event.trip_id } },
         },
       });
     }
@@ -875,7 +877,7 @@ export class Dashboard {
           note: 'Frist · Haushalt',
           icon: 'device',
           tone: 'household',
-          link: { path: ['/haushalt'], query: { tab: 'zuhause', bereich: deadline.art === 'kuendigung' ? 'vertraege' : 'geraete' } },
+          link: { path: ['/haushalt'], query: deadline.art === 'kuendigung' || deadline.art === 'laufzeit' ? { bereich: 'vertraege' } : { tab: 'inventar' } },
         },
       });
     }
@@ -954,10 +956,8 @@ export class Dashboard {
     if (days === 0) return "Heute geht's los";
     return days === 1 ? 'in 1 Tag' : `in ${days} Tagen`;
   }
-  readonly greeting = (() => {
-    const hour = new Date().getHours();
-    return hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend';
-  })();
+  /** Seitentitel: der Tag („Freitag, 18. Dezember“) statt einer Begrüßung (docs/audits/UNSLOP_AUDIT_2026-12-18.md). */
+  readonly title = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   readonly travelPath = computed(() => (this.live() ? '/reisen' : '/demo/reisen'));
   readonly organisationPath = computed(() =>
     this.live() ? '/organisation' : '/demo/organisation',

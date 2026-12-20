@@ -25,8 +25,9 @@ function message(err: ApiError, fallback: string): string {
 
 /**
  * „In deine Finanzen“ unter Reise › Budget (Reisen V2 E11, docs/DECISIONS.md D36): wer eine Ausgabe bezahlt hat,
- * übernimmt sie als eigene Ausgabe in Euro – oder verknüpft sie mit einer schon vorhandenen Buchung. Nie automatisch,
- * nie doppelt (Backend connections/trip_finance.py), nur die eigene Person sieht, was gebucht ist.
+ * übernimmt sie als eigene Ausgabe in Euro – oder verknüpft sie mit einer schon vorhandenen Buchung. Eine erhaltene
+ * Erstattung wird eine Erstattung in Finanzen (Travel TC1, 18.12.2026). Nie automatisch, nie doppelt (Backend
+ * connections/trip_finance.py), nur die eigene Person sieht, was gebucht ist.
  */
 @Component({
   selector: 'app-trip-expense-finance',
@@ -45,7 +46,7 @@ export class TripExpenseFinanceCard {
   readonly states = signal<Record<string, TripExpenseBookingState>>({});
   readonly loaded = signal(false);
   readonly loadError = signal(false);
-  /** Meine Ausgaben (ich habe bezahlt), neueste zuerst */
+  /** Meine Ausgaben und Erstattungen (ich habe bezahlt bzw. bekommen), neueste zuerst */
   readonly mine = computed(() =>
     [...this.expenses()].filter((e) => this.states()[e.id]?.can_book).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id),
   );
@@ -79,6 +80,20 @@ export class TripExpenseFinanceCard {
   booking(e: TripExpense): TripExpenseBookingState['booking'] {
     return this.states()[e.id]?.booking ?? null;
   }
+  isRefund(e: TripExpense | null): boolean {
+    return e?.kind === 'REFUND';
+  }
+  /** Hinweis unter dem Formular: wohin die Buchung in Finanzen geht */
+  readonly bookingNote = computed(() => {
+    const e = this.open();
+    if (!this.isRefund(e)) return 'Kategorie „Reisen“, Herkunft „Aus einer Reise“. Nur du siehst die Buchung.';
+    const of = this.detail()?.refund_of;
+    if (of) {
+      const category = of.category ? `, Kategorie „${of.category}“` : '';
+      return `Als Erstattung zu deiner Buchung über ${this.euro(of.amount)} vom ${this.shortDate(of.date)}${category}. Sie mindert die Ausgaben dieser Kategorie. Nur du siehst die Buchung.`;
+    }
+    return 'Als Erstattung in der Kategorie „Reisen“. Sie mindert deine Ausgaben, Herkunft „Aus einer Reise“. Nur du siehst die Buchung.';
+  });
   original(e: TripExpense): string {
     return formatMoney(e.amount, e.currency || this.trip().currency);
   }

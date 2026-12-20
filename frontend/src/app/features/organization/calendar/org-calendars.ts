@@ -2,20 +2,14 @@ import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, i
 import { ContactDto, ContactsApiService } from '../../../core/contacts/contacts-api.service';
 import { DEMO_MODE } from '../../../core/demo-context';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
+import { CALENDAR_COLORS } from '../shared/planner-colors';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { CalendarColor, CalendarRole, CalendarShares, OrganisationApi, SharedCalendar, ShareRole } from '../data/organization-api.service';
 
 /** 'all' · 'mine' · ID eines gemeinsamen Kalenders · `p<Konto-ID>` = für mich freigegebener Kalender einer Person */
 export type CalendarFilter = 'all' | 'mine' | number | `p${number}`;
 
-export const CALENDAR_COLORS: { value: CalendarColor; label: string }[] = [
-  { value: 'green', label: 'Grün' },
-  { value: 'blue', label: 'Blau' },
-  { value: 'amber', label: 'Bernstein' },
-  { value: 'rose', label: 'Rosé' },
-  { value: 'violet', label: 'Violett' },
-  { value: 'slate', label: 'Schiefer' },
-];
+export { CALENDAR_COLORS } from '../shared/planner-colors';
 const ROLE_LABEL: Record<CalendarRole, string> = { OWNER: 'Besitzer:in', EDITOR: 'Kann bearbeiten', VIEWER: 'Kann ansehen' };
 
 /**

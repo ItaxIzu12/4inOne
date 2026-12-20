@@ -209,12 +209,13 @@ Lumiknot (z. B. „nur IDs aus der Anfrage“, „Fundstelle wörtlich im Text�
 | Fähigkeit | Version | Bereich | Status | Steckbrief |
 |---|---|---|---|---|
 | `categorize_expense` | 1 | finanzen | vorgeschlagen | § 4.4; Basis: Kategorie-Vorschlag aus der eigenen Historie (`finance/shared/category-suggestion.ts`) |
-| `extract_document` | 1 | haushalt, reisen | vorgeschlagen (Smart Scan und Bordkarte Schritt 2 zurückgestellt) | § 4.4, `SMART_SCAN_V1_PLAN.md`, `BORDKARTE_KONZEPT.md` |
+| `extract_document` | 1 | haushalt, reisen | vorgeschlagen (Smart Scan und Bordkarte Schritt 2 zurückgestellt) | § 4.4, `SMART_SCAN_V1_PLAN.md`, `BORDKARTE_KONZEPT.md`; Reisen: `kind` `booking` und `travel_document` (nur Art und Ablaufdatum), `travel/TRAVEL_AI_INTEGRATION.md` § 3 |
 | `ocr` | 1 | haushalt, reisen | vorgeschlagen, nur als Vorstufe von `extract_document` | § 4.4 |
 | `classify_image` | 1 | haushalt | vorgeschlagen | § 4.4 |
 | `suggest_packing` | 1 | reisen | vorgeschlagen; Basis: `travel/shared/trip-suggestions.ts` | § 4.4 |
 | `extract_tasks` | 1 | organisation | vorgeschlagen | § 4.4 |
 | `summarize_today` | 1 | alle (Startseite) | vorgeschlagen | § 4.4 |
+| `suggest_day_plan` | 1 | reisen | vorgeschlagen 18.12.2026, nicht freigegeben; Basis: Ideen und Ablauf der Reise | `travel/TRAVEL_AI_INTEGRATION.md` § 3 (Eingabe: Ideen-Titel, Orte als Text, Datum; Ergebnis nur IDs der gesendeten Ideen mit Uhrzeit) |
 
 Aktiv ist heute **keine** Fähigkeit.
 

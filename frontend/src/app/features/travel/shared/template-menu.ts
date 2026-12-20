@@ -43,22 +43,22 @@ let uid = 0;
     </div>
   `,
   styles: `
-    .tm { margin-top: 6px; }
-    .link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 0; background: none; color: var(--text-link);
+    .tm { margin-top: var(--space-2); }
+    .link { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; border: 0; background: none; color: var(--text-link);
       font: inherit; font-weight: 600; cursor: pointer; }
     .link app-icon, .tm__item app-icon { width: 16px; height: 16px; }
-    .tm__panel { display: grid; gap: 10px; margin-top: 4px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+    .tm__panel { display: grid; gap: var(--space-2); margin-top: var(--space-1); padding: var(--space-3); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-md);
       background: var(--surface-card); }
-    .tm__list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-    .tm__item { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 10px; border: 0;
+    .tm__list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+    .tm__item { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 var(--space-2); border: 0;
       border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
     .tm__item:hover { background: var(--surface-hover); }
     .tm__empty, .tm__note { margin: 0; color: var(--text-secondary); font-size: var(--fs-meta); }
-    .tm__save label { display: block; margin-bottom: 6px; font-size: var(--fs-label); font-weight: 700; }
-    .tm__row { display: flex; gap: 8px; }
-    .tm__row input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-md);
+    .tm__save label { display: block; margin-bottom: var(--space-2); font-size: var(--fs-label); font-weight: 700; }
+    .tm__row { display: flex; gap: var(--space-2); }
+    .tm__row input { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--space-3); border: var(--border-width) solid var(--border-control); border-radius: var(--radius-md);
       background: var(--surface-card); color: var(--text-primary); font: inherit; }
-    .tm__btn { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-md); background: var(--travel-fill); color: var(--travel-on);
+    .tm__btn { min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--travel-fill); color: var(--travel-on);
       font: inherit; font-weight: 600; cursor: pointer; }
   `,
 })

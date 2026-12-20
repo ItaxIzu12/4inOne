@@ -1,7 +1,7 @@
 // Kalender: Ansichten, Monatsraster, Woche (Rechner: Spalten, Handy: Tagesstreifen) und die Agenda des Tags.
 // Ruhig: weiß, dünne Linien, violetter Akzent nur für Auswahl und Heute.
 .cal {
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
@@ -9,22 +9,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--line);
 }
 .views {
   order: 1;
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border-subtle);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-hover);
 }
 .views button {
   min-height: var(--control-height);
-  padding: 0 16px;
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -43,7 +43,7 @@
   order: 3;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin-left: auto;
 }
 // Am Rechner neben den Ansichten, weit weg von den Pfeilen; am Handy in eigener Zeile darunter.
@@ -83,10 +83,10 @@
 .link-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--border-subtle);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-link-hover);
@@ -114,10 +114,10 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   // Ein Balkentitel reicht höchstens bis Sonntag – am rechten Rand trotzdem abschneiden, nie seitlich scrollen
   overflow-x: clip;
-  border-right: 1px solid var(--line);
+  border-right: var(--border-width) solid var(--line);
 }
 .month__wd {
-  padding: 10px 8px 6px;
+  padding: var(--space-2) var(--space-2) var(--space-2);
   color: var(--text-muted);
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -127,12 +127,12 @@
   position: relative;
   display: grid;
   align-content: start;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
   min-height: 96px;
-  padding: 6px;
+  padding: var(--space-2);
   border: 0;
-  border-top: 1px solid var(--line);
+  border-top: var(--border-width) solid var(--line);
   background: none;
   color: var(--text);
   font: inherit;
@@ -140,7 +140,7 @@
   cursor: pointer;
 }
 .cell + .cell:not(:nth-child(7n + 1)) {
-  border-left: 1px solid var(--line);
+  border-left: var(--border-width) solid var(--line);
 }
 .cell:hover {
   background: var(--surface-hover);
@@ -162,7 +162,7 @@
 }
 .cell__num.is-today {
   background: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 .cell__events {
   display: grid;
@@ -173,9 +173,9 @@
 }
 .ev {
   overflow: hidden;
-  padding: 1px 6px;
-  border-left: 2px solid var(--cat, var(--c-sonstiges));
-  border-radius: 4px;
+  padding: 1px var(--space-2);
+  border-left: var(--border-width-strong) solid var(--cat, var(--c-sonstiges));
+  border-radius: var(--radius-xs);
   background: var(--surface-hover);
   font-size: var(--fs-caption);
   text-overflow: ellipsis;
@@ -192,19 +192,21 @@
   font-weight: 600;
 }
 .ev--start {
-  margin-right: -7px;
+  // Mehrtägige Termine laufen über den Zellenabstand: genau Zellen-Innenabstand (--space-2) + 1 px nach außen,
+  // der Text rückt um denselben Betrag plus den Termin-Innenabstand (--space-2) ein.
+  margin-right: calc(-1 * (var(--space-2) + 1px));
   border-left: 3px solid var(--cat, var(--c-sonstiges));
-  border-radius: 4px 0 0 4px;
+  border-radius: var(--radius-xs) 0 0 var(--radius-xs);
 }
 .ev--mid {
-  margin-inline: -7px;
-  padding-left: 13px;
+  margin-inline: calc(-1 * (var(--space-2) + 1px)); // genau, siehe .ev--start
+  padding-left: calc(2 * var(--space-2) + 1px); // genau, siehe .ev--start
   border-radius: 0;
 }
 .ev--end {
-  margin-left: -7px;
-  padding-left: 13px;
-  border-radius: 0 4px 4px 0;
+  margin-left: calc(-1 * (var(--space-2) + 1px)); // genau, siehe .ev--start
+  padding-left: calc(2 * var(--space-2) + 1px); // genau, siehe .ev--start
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
 }
 .ev--quiet {
   color: transparent;
@@ -229,17 +231,52 @@
 .cell__bar {
   display: none;
 }
+// Planner Phase 09: Frist aus Projekte & Ziele – Organisationsfarbe und Fahne
+.is-deadline {
+  --cat: var(--organization-accent);
+}
+.is-deadline .ev__icon,
+.agenda__flag {
+  color: var(--organization-accent);
+}
+.agenda__flag {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+}
 // Reise-Symbol vor dem Titel (Zeitraum und Programm einer Reise)
 .ev__icon {
   display: inline-block;
   width: 12px;
   height: 12px;
-  margin-right: 4px;
+  margin-right: var(--space-1);
   vertical-align: -1px;
   color: var(--travel-accent);
 }
 .ev--quiet .ev__icon {
   color: transparent;
+}
+// Planner Phase 09: verknüpfte Einträge aus Finanzen und Haushalt in ihrer Bereichsfarbe, immer mit Bereichs-Symbol
+// (Farbe nie allein); Reisen behalten .is-trip.
+.is-area-finanzen {
+  --cat: var(--finance-accent);
+}
+.is-area-haushalt {
+  --cat: var(--household-accent);
+}
+.is-area-finanzen .ev__icon,
+.agenda__flag.is-area-finanzen,
+.hidden-list__icon.is-area-finanzen {
+  color: var(--finance-accent);
+}
+.is-area-haushalt .ev__icon,
+.agenda__flag.is-area-haushalt,
+.hidden-list__icon.is-area-haushalt {
+  color: var(--household-accent);
+}
+.agenda__flag.is-trip,
+.hidden-list__icon.is-trip {
+  color: var(--travel-accent);
 }
 // Reisebalken in der Woche: Titel so breit wie der Balken (Reiseart und Ziel stehen in der Agenda daneben)
 .week__ev.week__ev--start {
@@ -262,7 +299,7 @@
 }
 .cell__dots {
   display: none;
-  gap: 3px;
+  gap: var(--space-1);
   justify-content: center;
   min-height: 6px;
 }
@@ -277,10 +314,10 @@
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--line);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width) solid var(--line);
   list-style: none;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
@@ -288,7 +325,7 @@
 .legend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .legend i {
   width: 8px;
@@ -297,46 +334,152 @@
   background: var(--cat);
 }
 
-// ---------- Woche ----------
-.week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  overflow-x: clip;
-  border-right: 1px solid var(--line);
-}
-.week__col {
+// ---------- Datum, Filter (Planner Phase 05) ----------
+.tools {
+  order: 4;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  min-height: 320px;
-  padding: 8px 6px;
+  align-items: center;
+  gap: var(--space-2);
 }
-.week__col + .week__col {
-  border-left: 1px solid var(--line);
+.jump {
+  width: 170px;
 }
-.week__col.is-selected {
-  background: var(--surface-hover);
-}
-.week__head {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-height: 52px;
-  border: 0;
+.filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-md);
-  background: none;
+  background: var(--surface-card);
   color: var(--text);
   font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
   cursor: pointer;
 }
-.week__head small,
+.filter-btn app-icon {
+  width: 16px;
+  height: 16px;
+}
+.filter-btn[aria-expanded='true'] {
+  background: var(--surface-hover);
+}
+.filter-btn__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: var(--fs-caption);
+}
+.filters {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--line);
+}
+.filters[hidden] {
+  display: none;
+}
+.filters__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.filters__label {
+  min-width: 90px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.filters__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  text-decoration: line-through;
+  cursor: pointer;
+}
+/* Planner Phase 10: 36 px sichtbar, 44 px Treffer (wie die Filterleiste der Aufgaben) */
+.filters__chip {
+  position: relative;
+}
+.filters__chip::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.filters__chip[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--cat, var(--accent)) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--cat, var(--accent)) 8%, var(--surface-card));
+  color: var(--text);
+  text-decoration: none;
+}
+.filters > .link-btn {
+  justify-self: start;
+}
+// Planner Phase 09: „Ausgeblendet“ – eine ruhige Liste, kein neues Muster
+.filters__group--hidden {
+  align-items: flex-start;
+}
+.hidden-list {
+  display: grid;
+  flex: 1 1 260px;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hidden-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+}
+.hidden-list__icon {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+}
+.hidden-list__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.hidden-list__text b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hidden-list__text small {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+
+// ---------- Woche und Tag ----------
+// Rechner: Zeitraster (org-time-grid.scss). Handy: Tagesstreifen (unten).
+.strip {
+  display: none;
+}
 .strip__day small {
   color: var(--text-muted);
   font-size: var(--fs-caption);
   font-weight: 600;
 }
-.week__head b,
 .strip__day b {
   display: grid;
   place-items: center;
@@ -344,372 +487,13 @@
   height: 30px;
   border-radius: 50%;
   font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
 }
-.week__head[aria-pressed='true'] b,
 .strip__day[aria-pressed='true'] b {
   background: var(--accent-soft, #f1eefb);
   color: var(--text-link-hover);
 }
-.week__head b.is-today,
 .strip__day b.is-today {
   background: var(--accent);
-  color: #fff;
-}
-// Rest der Spalte: neuer Termin — ruhig, erst bei Zeiger/Fokus sichtbar betont
-.week__add {
-  display: grid;
-  flex: 1 1 44px;
-  justify-items: center;
-  align-items: start;
-  min-height: 44px;
-  padding-top: 12px;
-  border: 1px dashed transparent;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-.week__add app-icon {
-  width: 18px;
-  height: 18px;
-  opacity: 0.45;
-}
-.week__add:hover,
-.week__add:focus-visible {
-  border-color: var(--organization-accent);
-  background: var(--organization-soft);
-  color: var(--organization-accent);
-}
-.week__add:hover app-icon,
-.week__add:focus-visible app-icon {
-  opacity: 1;
-}
-.week__add:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 1px;
-}
-.week__ev {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 0;
-  border-left: 3px solid var(--cat);
-  border-radius: 3px var(--radius-sm) var(--radius-sm) 3px;
-  background: color-mix(in srgb, var(--cat) 10%, var(--surface-card));
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.week__ev--span {
-  position: relative;
-  z-index: 1;
-  background: color-mix(in srgb, var(--cat) 18%, var(--surface-card));
-}
-.week__ev--start {
-  margin-right: -7px;
-  border-radius: 3px 0 0 3px;
-}
-.week__ev--mid {
-  margin-inline: -7px;
-  padding-left: 13px;
-  border-left: 0;
-  border-radius: 0;
-}
-.week__ev--end {
-  margin-left: -7px;
-  padding-left: 13px;
-  border-left: 0;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-// Fortsetzung: Text bleibt für Screenreader und Klickfläche erhalten, sichtbar ist nur die Linie (Titel steht am Anfang)
-.week__ev.week__ev--mid small,
-.week__ev.week__ev--mid b,
-.week__ev.week__ev--end small,
-.week__ev.week__ev--end b {
-  color: transparent;
-}
-.week__ev small {
-  color: var(--text-muted);
-  font-size: var(--fs-caption);
-}
-.week__ev b {
-  overflow: hidden;
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.strip {
-  display: none;
-}
-
-// ---------- Agenda ----------
-.agenda {
-  min-width: 0;
-  padding: 16px 18px;
-}
-.agenda h3 {
-  margin: 0 0 8px;
-  font-size: var(--fs-body);
-}
-.agenda__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.agenda__list > li + li {
-  border-top: 1px solid var(--line);
-}
-.agenda__row {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px;
-  width: 100%;
-  min-height: 56px;
-  padding: 10px 4px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.agenda__row:hover {
-  background: var(--surface-hover);
-}
-.agenda__time {
-  display: grid;
-  align-content: start;
-  gap: 1px;
-  font-variant-numeric: tabular-nums;
-}
-.agenda__time b {
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-// „Ganztägig“ ist keine Uhrzeit — normal gesetzt, nicht fett
-.agenda__time .allday {
-  color: var(--text-secondary);
-  font-size: var(--fs-secondary);
-}
-.agenda__time small {
-  color: var(--text-muted);
-  font-size: var(--fs-caption);
-}
-.agenda__text {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.agenda__text b {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.agenda__text small {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  color: var(--text-muted);
-  font-size: var(--fs-meta);
-}
-.agenda__text small span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.agenda__text small app-icon {
-  width: 14px;
-  height: 14px;
-}
-.agenda__none,
-.empty {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  padding: 12px 4px;
-  text-align: left;
-}
-.empty h4 {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--fs-body);
-}
-.empty p,
-.agenda__none p {
-  margin: 0;
-}
-.body--day .agenda {
-  max-width: 720px;
-}
-
-// Woche und Monat: Tage als Gruppen; am Rechner scrollt die Agenda neben dem Kalender in sich.
-.agenda__day {
-  background: var(--surface-card); // für die mitlaufende Tageszeile beim Scrollen
-}
-.agenda__day + .agenda__day {
-  margin-top: 6px;
-}
-.agenda__day.is-selected {
-  margin-inline: -8px;
-  padding-inline: 8px;
-  border-radius: var(--radius-md);
-  background: var(--surface-hover);
-}
-.agenda__date {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: 0;
-  padding: 10px 0 4px;
-  background: inherit;
-  color: var(--text-muted);
-  font-size: var(--fs-meta);
-  font-weight: 700;
-}
-.agenda__date.is-today {
-  color: var(--text-link-hover);
-}
-.more-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 44px;
-  margin: 4px 0;
-  padding: 0 10px;
-  border: 1px dashed light-dark(#dcd8ea, #3a3744);
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--text-link-hover);
-  font: inherit;
-  font-size: var(--fs-secondary);
-  font-weight: 600;
-  cursor: pointer;
-}
-.more-btn app-icon {
-  width: 16px;
-  height: 16px;
-}
-@media (min-width: 1101px) {
-  .agenda--scroll {
-    max-height: 640px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-}
-
-// ---------- Tablet und Handy ----------
-@media (max-width: 1100px) {
-  .body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .month,
-  .week {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-}
-@media (max-width: 760px) {
-  .toolbar {
-    padding: 12px;
-  }
-  .views {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    width: 100%;
-  }
-  .nav {
-    width: 100%;
-    justify-content: space-between;
-    margin-left: 0;
-  }
-  .today-btn {
-    order: 4;
-    margin: 0 auto;
-  }
-  .nav h2 {
-    flex: 1;
-    min-width: 0;
-    font-size: var(--fs-body);
-  }
-  // Monat: keine Titel in winzigen Zellen, nur ein Punkt für Tage mit Terminen.
-  .cell {
-    justify-items: center;
-    min-height: 52px;
-    padding: 4px 0;
-  }
-  .cell + .cell:not(:nth-child(7n + 1)) {
-    border-left: 0;
-  }
-  .cell__events {
-    display: none;
-  }
-  .cell__dots {
-    display: flex;
-  }
-  // Handy: mehrtägig als durchgehende Linie über die Tage (Zellen haben hier keinen Rand und keinen Seitenabstand)
-  .cell__bar {
-    display: block;
-    justify-self: stretch;
-    height: 4px;
-    background: var(--cat, var(--c-sonstiges));
-  }
-  .cell__bar--start {
-    margin-left: 50%;
-    border-radius: 2px 0 0 2px;
-  }
-  .cell__bar--end {
-    margin-right: 50%;
-    border-radius: 0 2px 2px 0;
-  }
-  // Woche: Tagesstreifen statt sieben Spalten.
-  .week {
-    display: none;
-  }
-  .strip {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 2px;
-    padding: 8px;
-    border-bottom: 1px solid var(--line);
-  }
-  .strip__day {
-    display: grid;
-    justify-items: center;
-    gap: 2px;
-    min-height: 64px;
-    padding: 4px 0;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: none;
-    color: var(--text);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .agenda {
-    padding: 14px 12px;
-  }
-  .agenda__row {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 10px;
-  }
-  .legend {
-    padding: 8px 12px;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cell,
-  .views button,
-  .icon-btn,
-  .agenda__row {
-    transition: background-color 150ms ease-out;
-  }
+  color: var(--text-on-accent);
 }

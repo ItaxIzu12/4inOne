@@ -71,8 +71,18 @@ def member_removed(household, user) -> None:
     remove_member_assignments(household, user)
 
 
+def orphan_files(dry_run: bool) -> dict[str, int]:
+    """Home Phase 07: Dateien von Haushaltsdokumenten ohne Datensatz (docs/home/HOME_DOCUMENT_SECURITY.md § 6)."""
+    from core.files import private_storage
+
+    from . import inventory
+
+    return {'verwaiste Haushaltsdokumente (Dateien)': inventory.remove_orphans(private_storage(), dry_run=dry_run)}
+
+
 def register() -> None:
     registry.register(registry.HAS_USER_DATA, has_user_data, order=20)
     registry.register(registry.GUIDE_STEPS, guide_steps, order=20)
     registry.register(registry.MEMBER_REMOVED, member_removed, order=20)
     registry.register(registry.CONTRACT_SOURCES, contract_sources, order=20)
+    registry.register(registry.ORPHAN_FILES, orphan_files, order=20)

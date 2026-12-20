@@ -1,0 +1,278 @@
+// Haushalt › Übersicht als Dashboard (Home Phase 09, docs/home/HOME_DASHBOARD.md § 5): Raster mit flexiblen Karten,
+// kompakte Zeilen, dezente Akzente. Nur globale Tokens; Muster aus Vorräten/Inventar (Pillenknopf, Zeilen mit Datum).
+
+// ---------- Raster: „Heute“ und Räume über die volle Breite, alles Weitere zweispaltig, dicht gepackt ----------
+.dash {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: var(--space-5);
+  align-items: start;
+}
+.dash__wide {
+  grid-column: 1 / -1;
+}
+.dash .rooms {
+  margin: 0;
+}
+@media (max-width: 960px) {
+  .dash {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// ---------- Schnellaktionen ----------
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+}
+.quick__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+.quick__btn app-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--household-accent);
+}
+.quick__btn:hover {
+  border-color: var(--household-accent);
+}
+.quick__btn:focus-visible,
+.pill:focus-visible,
+.dash-row--button:focus-visible {
+  outline: var(--focus-ring); // Token ist schon „Breite Stil Farbe“ (vorher ungültig, kein Ring – Home Phase 10)
+  outline-offset: 2px;
+}
+
+// ---------- Tagesfortschritt in der Kopfkarte ----------
+.hero__progress {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 420px;
+  margin-top: var(--space-2);
+}
+.hero__progress p {
+  margin: 0;
+  color: color-mix(in srgb, #fff 93%, transparent); // ≥ 4,5:1 auf der Haushaltsfarbe
+  font-size: var(--fs-meta);
+}
+.hero__bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, #000 26%, var(--household-fill));
+}
+.hero__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero__bar span {
+    transition: width var(--motion-base, 200ms) ease-out;
+  }
+}
+
+// ---------- Zeilen ----------
+.dash-list {
+  display: grid;
+}
+.dash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border-top: var(--border-width) solid var(--surface-sunken);
+}
+.dash-list > li:first-child > .dash-row,
+.dash-list > li.dash-row:first-child {
+  border-top: 0;
+}
+.dash-row:has(.soon__icon),
+.dash-row:has(.dash-row__mark) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.dash-row--check {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+}
+.dash-row--button {
+  width: 100%;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.dash-row--button:hover .dash-row__text b {
+  color: var(--text-link-hover);
+}
+.dash-row__text,
+.dash-row__date {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.dash-row__text b {
+  overflow-wrap: anywhere;
+  font-weight: var(--fw-medium);
+}
+.dash-row__text small,
+.dash-row__date small {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+.dash-row__date {
+  justify-items: end;
+  text-align: right;
+  white-space: nowrap;
+}
+.dash-row__date.is-late b {
+  color: var(--danger);
+}
+.dash-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+// Vorrat: Zustand als Kante (Farbe nie allein – der Zustand steht immer als Text daneben)
+.dash-row__mark {
+  align-self: stretch;
+  width: 4px;
+  min-height: 32px;
+  border-radius: var(--radius-xs);
+  background: var(--border-subtle);
+}
+.dash-row__mark--verbrauch_ueberschritten {
+  background: var(--danger);
+}
+.dash-row__mark--mhd_ueberschritten,
+.dash-row__mark--bald {
+  background: var(--warning);
+}
+
+// Pillenknopf wie „Verbrauchen“ in den Vorräten
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pill:hover:not(:disabled) {
+  border-color: var(--household-accent);
+}
+.pill:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.dash-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--success);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+.dash-ok app-icon {
+  width: 16px;
+  height: 16px;
+}
+
+// ---------- Kleinteile ----------
+.count--warn {
+  background: var(--warning-soft);
+  color: var(--text-primary);
+}
+.dash__more {
+  margin-top: var(--space-1);
+  padding-left: 0;
+}
+.dash__action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.dash__action app-icon {
+  width: 18px;
+  height: 18px;
+}
+.dash-preview {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-secondary);
+}
+.dash-error {
+  margin: 0;
+  padding: var(--space-3);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+}
+.dash-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--text-primary);
+  font-size: var(--fs-secondary);
+}
+.dash-stale app-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--warning);
+}
+
+@media (max-width: 560px) {
+  .quick {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .quick__btn {
+    justify-content: center;
+  }
+  .dash-row:has(.dash-row__actions) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .dash-row__actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}

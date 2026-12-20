@@ -39,3 +39,6 @@ export const BAGGAGE_OPTIONS: { value: BaggageType; label: string }[] = [
   { value: 'CHECKED_BAGGAGE', label: 'Aufgabegepäck' },
   { value: 'CAR_LUGGAGE', label: 'Gepäck im Auto' },
 ];
+
+/** Meine Reisen: höchstens so viele weitere Orte je Reise (wie reisen/serializers.py › MAX_PLACES). */
+export const MAX_PLACES = 12;

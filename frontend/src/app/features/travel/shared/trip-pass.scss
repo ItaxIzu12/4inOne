@@ -17,7 +17,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 22px var(--radius-sm) 22px 22px;
+  border-radius: var(--radius-lg) var(--radius-sm) var(--radius-lg) var(--radius-lg);
   background: var(--pass);
   color: var(--travel-on);
   font: inherit;
@@ -41,9 +41,9 @@
 .pass__main {
   display: grid;
   align-content: start;
-  gap: 14px;
+  gap: var(--space-3);
   min-width: 0;
-  padding: 24px 26px 22px;
+  padding: var(--space-5) var(--space-5) var(--space-5);
 }
 .pass__kicker {
   overflow: hidden;
@@ -59,7 +59,7 @@
 .pass__route {
   display: flex;
   align-items: flex-end;
-  gap: 14px;
+  gap: var(--space-3);
   min-width: 0;
 }
 .pass__end {
@@ -92,9 +92,9 @@
   display: flex;
   flex: 0 1 140px;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 44px;
-  margin-bottom: 18px;
+  margin-bottom: var(--space-4);
 }
 .pass__path i {
   flex: 1;
@@ -118,7 +118,7 @@
 }
 .pass__facts span {
   position: relative;
-  padding-left: 18px;
+  padding-left: var(--space-4);
 }
 .pass__facts span::before {
   position: absolute;
@@ -128,16 +128,16 @@
 .pass__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .pass__chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 32px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--pass-deep);
   color: var(--travel-on);
   font: inherit;
@@ -146,8 +146,15 @@
   white-space: nowrap;
 }
 button.pass__chip {
+  position: relative;
   min-height: 36px;
   cursor: pointer;
+}
+// Optisch 36 px, Klickfläche unsichtbar 44 px (Abstand zwischen den Chips 8 px; Responsive-Audit 18.12.2026).
+button.pass__chip::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 button.pass__chip:hover {
   background: var(--travel-hero-deep, var(--travel-fill-deeper));
@@ -166,10 +173,10 @@ button.pass__chip:hover {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 150px;
-  padding: 22px 24px;
-  border-left: 2px dashed color-mix(in srgb, var(--travel-on) 45%, transparent);
+  padding: var(--space-5);
+  border-left: var(--border-width-strong) dashed color-mix(in srgb, var(--travel-on) 45%, transparent);
   text-align: center;
 }
 .pass__stub::before,
@@ -206,7 +213,7 @@ button.pass__chip:hover {
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: 6px;
+  margin-right: var(--space-2);
   border-radius: 50%;
   background: var(--success);
   content: '';
@@ -238,18 +245,18 @@ button.pass__chip:hover {
 @container (max-width: 620px) {
   .pass {
     grid-template-columns: minmax(0, 1fr);
-    border-radius: 20px var(--radius-sm) 20px 20px;
+    border-radius: var(--radius-lg) var(--radius-sm) var(--radius-lg) var(--radius-lg);
   }
   .pass__main {
-    gap: 12px;
-    padding: 20px 18px 18px;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-4) var(--space-4);
   }
   // Abreiseort als kleine Zeile mit Weg, das Ziel darunter groß — nichts wird abgeschnitten
   .pass__route {
     display: grid;
     grid-template-columns: auto minmax(40px, 72px) minmax(0, 1fr);
     align-items: center;
-    gap: 4px 10px;
+    gap: var(--space-1) var(--space-2);
   }
   .pass__route .pass__end:first-child b {
     font-size: 18px;
@@ -272,10 +279,10 @@ button.pass__chip:hover {
     display: flex;
     align-items: baseline;
     justify-content: flex-start;
-    gap: 10px;
+    gap: var(--space-2);
     min-width: 0;
-    padding: 16px 18px 14px;
-    border-bottom: 2px dashed color-mix(in srgb, var(--travel-on) 45%, transparent);
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    border-bottom: var(--border-width-strong) dashed color-mix(in srgb, var(--travel-on) 45%, transparent);
     border-left: 0;
     text-align: left;
   }

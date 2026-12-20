@@ -38,7 +38,7 @@ stehen dort beim Designsystem.
 | **Bildmarke** | Orbit-Zeichen aus `orbit.ts`; vier Elemente, Reihenfolge, Farben und Überlagerung fest; flach; rechtlich noch ungeprüft | `LOGO_USAGE.md` › 1 |
 | **Logo-Varianten** | nur die erzeugten Dateien (`npm run brand:assets`) und `<app-brand>` mit den dokumentierten Zuständen | `LOGO_USAGE.md` › 5–6 |
 | **Farben** | Markenfarben nur für Logo und Dekor; Text und Flächen nur über semantische Tokens; Farbe nie allein bedeutungstragend | `DESIGN_TOKENS.md` › 2 |
-| **Typografie** | Inter für Oberfläche, Manrope für Marke und Überschriften; vier Gewichte; keine Kursive; tabellarische Ziffern für Beträge | `DESIGN_TOKENS.md` › 3 |
+| **Typografie** | Figtree für Überschriften und Oberfläche, Manrope nur für die Wortmarke; vier Gewichte; keine Kursive; tabellarische Ziffern für Beträge | `DESIGN_TOKENS.md` › 3 |
 | **Design-Tokens** | Primitive → Semantik → Komponenten → Bereich; keine Hex-Werte in neuen Komponenten | `DESIGN_TOKENS.md` › 1 |
 | **Komponenten** | erst wiederverwenden (`shared/ui`, `shared/features`), dann erweitern, dann neu – immer mit Tokens; keine Bereichs-Designsysteme | `DESIGN_SYSTEM.md`, `AGENTS.md` § 2.2 |
 | **Bereichsidentitäten** | ein System; ein Bereich individualisiert nur Akzent, Bildsprache und fachliche Darstellungen | `SECTION_IDENTITY.md` |

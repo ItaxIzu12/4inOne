@@ -1,5 +1,8 @@
+import { ScrollHint } from '../../../shared/ui/directives/scroll-hint';
 import { TemplateMenu } from '../shared/template-menu';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { StatusLabel, StatusTone } from '../../../shared/ui/data/status-label';
+import { HomeLinksApi, TripShoppingState, homeLinkError } from '../../../shared/features/connections/home-links-api.service';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { PackingCategory, PackingItem } from '../data/travel-api.service';
@@ -10,12 +13,15 @@ import { PACKING_META, PACKING_ORDER, PackingView, packingGroups, percent } from
  * Fertig-Moment, wenn alles gepackt ist. Kein Inventarsystem. */
 @Component({
   selector: 'app-trip-packing',
-  imports: [TemplateMenu, AppIcon, AppSelect],
+  imports: [TemplateMenu, AppIcon, AppSelect, ScrollHint, StatusLabel],
   templateUrl: './trip-packing.html',
   styleUrls: ['../shared/trip-common.scss', './trip-packing.scss'],
 })
 export class TripPacking {
+  private readonly links = inject(HomeLinksApi);
   readonly items = input.required<PackingItem[]>();
+  /** Travel TC5: Reise, deren markierte Punkte auf die Einkaufsliste können (null = ohne Einkaufsliste). */
+  readonly tripId = input<number | null>(null);
   readonly canEdit = input(true);
   readonly busy = input(false);
   readonly quickAdd = output<{ title: string; category: PackingCategory }>();
@@ -52,6 +58,62 @@ export class TripPacking {
     packingGroups(this.items(), 'all').map((g) => ({ ...g, short: g.label.replace(/^Wichtige /, ''), pct: percent(g.packed, g.total) })),
   );
   readonly allPacked = computed(() => this.items().length > 0 && this.packed() === this.items().length);
+
+  // ------------------------------------------------------------------ Travel TC5: Packliste → Einkaufsliste
+  readonly shopping = signal<TripShoppingState | null>(null);
+  readonly shoppingBusy = signal(false);
+  readonly shoppingStatus = signal('');
+  readonly shoppingError = signal('');
+  private readonly shoppingByItem = computed(() => new Map((this.shopping()?.items ?? []).map((r) => [Number(r.packing_item), r])));
+  /** Zustand eines Punkts in Worten: auf der Liste · gekauft · muss ich kaufen – sonst nichts. */
+  buyLabel(item: PackingItem): { text: string; tone: StatusTone } | null {
+    const row = this.shoppingByItem().get(item.id);
+    if (row?.status === 'bought') return { text: 'Gekauft', tone: 'success' };
+    if (row) return { text: 'Auf der Einkaufsliste', tone: 'info' };
+    return item.to_buy ? { text: 'Kaufen', tone: 'neutral' } : null;
+  }
+  readonly toBuyOpen = computed(() => this.shopping()?.to_buy_open ?? 0);
+
+  constructor() {
+    // Neu laden, wenn sich die Reise oder die Markierungen ändern (Editor, Vorlage, Löschen)
+    effect(() => {
+      const id = this.tripId();
+      this.items().map((i) => `${i.id}:${i.to_buy ? 1 : 0}`).join();
+      untracked(() => this.loadShopping(id));
+    });
+  }
+
+  private loadShopping(id: number | null): void {
+    if (id === null) return this.shopping.set(null);
+    this.links.tripShopping(id).subscribe({
+      next: (s) => this.shopping.set(s),
+      error: () => this.shopping.set(null), // ohne Zustand keine Zusatzanzeige, die Packliste bleibt nutzbar
+    });
+  }
+
+  addToShopping(): void {
+    const id = this.tripId();
+    if (id === null || this.shoppingBusy()) return;
+    this.shoppingBusy.set(true);
+    this.shoppingError.set('');
+    this.shoppingStatus.set('');
+    this.links.addTripShopping(id).subscribe({
+      next: (s) => {
+        this.shoppingBusy.set(false);
+        this.shopping.set(s);
+        const created = (s.results ?? []).filter((r) => r.status === 'created').length;
+        const listName = s.items.find((r) => r.list_name)?.list_name;
+        this.shoppingStatus.set(
+          created === 0 ? 'Stand schon alles auf der Einkaufsliste.'
+            : `${created === 1 ? '1 Sache' : `${created} Sachen`} auf ${listName ? `„${listName}“` : 'die Einkaufsliste'} gesetzt.`,
+        );
+      },
+      error: (e: unknown) => {
+        this.shoppingBusy.set(false);
+        this.shoppingError.set(homeLinkError(e));
+      },
+    });
+  }
 
   /** Kachel antippen: Gruppe aufklappen (bei Bedarf „Alle“ zeigen) und dorthin springen. */
   jump(category: PackingCategory): void {

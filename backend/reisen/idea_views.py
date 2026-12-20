@@ -1,16 +1,24 @@
 """Entdecken (Reisen V2 Stufe 5): persönliche Reiseideen.
 
-ideas/                GET (?category=, ?kind=, ?from=me|household), POST (JSON oder multipart mit `image`)
+ideas/                GET (?category=, ?kind=, ?from=me|household, ?favorite=true, ?tag=, ?search=), POST (JSON oder
+                      multipart mit `image`)
 ideas/<id>/           GET, PATCH (auch `image`, `remove_image`, `trip` = in diese Reise übernommen), DELETE
 ideas/<id>/image/     Foto (geprüft, no-store)
 ideas/<id>/copy/      POST: eine im Haushalt geteilte Idee in die eigenen übernehmen (ohne Foto, ohne Reise)
+ideas/<id>/adopt/     POST: kontrollierte Übernahme als Programmpunkt, geplante Unterkunft oder Entwurf – mit Herkunft
+                      (`source_idea`) und Dublettenschutz (409 mit `existing`, „Trotzdem übernehmen“ = `force`)
+docs/travel/TRAVEL_DISCOVERY_SYSTEM.md
 Eigene Ideen plus (E9, D36) Ideen, die Mitglieder meines aktiven Haushalts dort ausdrücklich teilen – diese nur lesen;
 Reise/Entwurf der anderen bleibt unsichtbar, das Foto nur mit `share_image`. Links werden nie vom Server abgerufen.
 """
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
+from django.conf import settings
 from django.db import transaction
+from django.db.models import Max, Q
 from django.http import HttpResponse
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
@@ -25,13 +33,56 @@ from core.invitations import display_name
 from core.models import HouseholdMembership
 
 from . import documents
-from .models import Trip, TripIdea
-from .access import trips_visible_to
+from .models import Trip, TripBooking, TripEvent, TripIdea
+from .access import trips_editable_by, trips_visible_to
 from .api_query import OptionalPagination, StrictOrderingFilter
 from .view_mixins import PrivateResponseMixin, WriteThrottleMixin
 
 MAX_IDEAS = 1000
 IMAGE_TYPES = {'image/png', 'image/jpeg', 'image/webp'}
+MAX_TAGS = 8
+MAX_TAG_LENGTH = 30
+
+
+def clean_url(value: str) -> str:
+    """Gespeicherte Links sind nicht vertrauenswürdig: nur http(s) mit Rechnername, keine Zugangsdaten in der Adresse
+    (`https://nutzer:pw@…` täuscht Ziele vor), keine Leer- oder Steuerzeichen. Abgerufen wird der Link nie."""
+    value = (value or '').strip()
+    if not value:
+        return ''
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise serializers.ValidationError('Die Adresse darf keine Leer- oder Steuerzeichen enthalten.')
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        raise serializers.ValidationError('Bitte eine gültige Adresse angeben.')
+    if parts.scheme.lower() not in ('http', 'https'):
+        raise serializers.ValidationError('Bitte eine Adresse mit http:// oder https:// angeben.')
+    if not parts.hostname:
+        raise serializers.ValidationError('Bitte eine gültige Adresse angeben.')
+    if parts.username is not None or parts.password is not None:
+        raise serializers.ValidationError('Adressen mit Zugangsdaten werden nicht gespeichert.')
+    return value
+
+
+def clean_tags(value) -> list[str]:
+    """Freie Tags: Text, getrimmt, ohne „#“ vorn, ohne Dubletten (Groß/klein egal), höchstens 8 zu je 30 Zeichen."""
+    if value in (None, ''):
+        return []
+    if not isinstance(value, list) or not all(isinstance(tag, str) for tag in value):
+        raise serializers.ValidationError('Tags bitte als Liste von Wörtern.')
+    tags: list[str] = []
+    for raw in value:
+        tag = ' '.join(raw.replace('#', ' ').split())
+        if not tag:
+            continue
+        if len(tag) > MAX_TAG_LENGTH:
+            raise serializers.ValidationError(f'Ein Tag darf höchstens {MAX_TAG_LENGTH} Zeichen haben.')
+        if tag.casefold() not in {t.casefold() for t in tags}:
+            tags.append(tag)
+    if len(tags) > MAX_TAGS:
+        raise serializers.ValidationError(f'Höchstens {MAX_TAGS} Tags je Idee.')
+    return tags
 
 
 def household_owner_ids(user) -> list[int]:
@@ -65,13 +116,15 @@ class TripIdeaSerializer(serializers.ModelSerializer):
     trip_is_draft = serializers.SerializerMethodField()
     mine = serializers.SerializerMethodField()
     owner_name = serializers.SerializerMethodField()
+    tags = serializers.JSONField(required=False)
+    adoptions = serializers.SerializerMethodField()
 
     class Meta:
         model = TripIdea
         fields = ['id', 'kind', 'title', 'place', 'country', 'category', 'custom_category', 'url', 'note', 'season',
                   'has_image', 'trip', 'trip_title', 'trip_is_draft', 'remove_image', 'shared_household', 'share_image',
-                  'mine', 'owner_name', 'created_at']
-        read_only_fields = ['id', 'created_at']
+                  'mine', 'owner_name', 'favorite', 'tags', 'adoptions', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
     def _is_mine(self, obj) -> bool:
         return obj.owner_id == self.context['request'].user.pk
@@ -85,9 +138,27 @@ class TripIdeaSerializer(serializers.ModelSerializer):
     def to_representation(self, obj):
         data = super().to_representation(obj)
         if not self._is_mine(obj):
-            # Geteilt heißt: die Idee selbst – nicht, in welche Reise oder welchen Entwurf sie gehört
-            data.update(trip=None, trip_title='', trip_is_draft=False, has_image=bool(obj.image) and obj.share_image)
+            # Geteilt heißt: die Idee selbst – nicht, in welche Reise oder welchen Entwurf sie gehört, und nicht, ob sie
+            # für die andere Person ein Favorit ist
+            data.update(trip=None, trip_title='', trip_is_draft=False, has_image=bool(obj.image) and obj.share_image,
+                        favorite=False, adoptions=[])
         return data
+
+    def get_adoptions(self, obj) -> list[dict]:
+        """Wohin die Idee übernommen wurde (Herkunft): Programmpunkte und Unterkünfte in Reisen, die ich noch sehe."""
+        if not self._is_mine(obj):
+            return []
+        visible = self.context.get('visible_trip_ids')
+        if visible is None:
+            visible = self.context['visible_trip_ids'] = set(trips_visible_to(self.context['request'].user).values_list('pk', flat=True))
+        rows = [{'type': 'event', 'id': e.pk, 'trip': e.trip_id, 'trip_title': e.trip.title, 'title': e.title}
+                for e in obj.adopted_events.all() if e.trip_id in visible]
+        rows += [{'type': 'stay', 'id': b.pk, 'trip': b.trip_id, 'trip_title': b.trip.title, 'title': b.title}
+                 for b in obj.adopted_bookings.all() if b.trip_id in visible]
+        return rows
+
+    def validate_tags(self, value):
+        return clean_tags(value)
 
     def get_has_image(self, obj) -> bool:
         return bool(obj.image)
@@ -97,9 +168,7 @@ class TripIdeaSerializer(serializers.ModelSerializer):
 
     def validate_url(self, value):
         # Nur http(s) – kein javascript:, data:, file: (der Link wird in der Oberfläche als normaler Link gezeigt)
-        if value and not value.lower().startswith(('http://', 'https://')):
-            raise serializers.ValidationError('Bitte eine Adresse mit http:// oder https:// angeben.')
-        return value
+        return clean_url(value)
 
     def validate_trip(self, trip):
         user = self.context['request'].user
@@ -126,10 +195,21 @@ class TripIdeaViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelVi
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
 
     def get_queryset(self):
-        queryset = visible_ideas(self.request.user).select_related('trip', 'owner')
-        category = self.request.query_params.get('category')
-        kind = self.request.query_params.get('kind')
-        origin = self.request.query_params.get('from')
+        queryset = visible_ideas(self.request.user).select_related('trip', 'owner').prefetch_related(
+            'adopted_events__trip', 'adopted_bookings__trip')
+        params = self.request.query_params
+        category = params.get('category')
+        kind = params.get('kind')
+        origin = params.get('from')
+        if params.get('favorite') in ('true', '1'):
+            queryset = queryset.filter(owner=self.request.user, favorite=True)
+        if search := ' '.join(params.get('search', '').split())[:80]:
+            queryset = queryset.filter(Q(title__icontains=search) | Q(place__icontains=search) | Q(country__icontains=search)
+                                       | Q(note__icontains=search) | Q(custom_category__icontains=search) | Q(tags__icontains=search))
+        if tag := params.get('tag', '').strip()[:MAX_TAG_LENGTH]:
+            # JSON-Listen sind in SQLite/PostgreSQL unterschiedlich abfragbar – darum hier in Python, höchstens 1000 je Person
+            ids = [pk for pk, tags in queryset.values_list('id', 'tags') if any(t.casefold() == tag.casefold() for t in (tags or []))]
+            queryset = queryset.filter(pk__in=ids)
         if category in TripIdea.Category.values:
             queryset = queryset.filter(category=category)
         if kind in TripIdea.Kind.values:
@@ -197,8 +277,93 @@ class TripIdeaViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelVi
         copy = TripIdea.objects.create(
             owner=request.user, kind=idea.kind, title=idea.title, place=idea.place, country=idea.country,
             category=idea.category, custom_category=idea.custom_category, url=idea.url, note=idea.note, season=idea.season,
+            tags=list(idea.tags or []),
         )
         return Response(TripIdeaSerializer(copy, context={'request': request}).data, status=201)
+
+    @action(detail=True, methods=['post'])
+    def adopt(self, request, pk=None):
+        """Kontrollierte Übernahme (immer erst nach Bestätigung in der Oberfläche): als Programmpunkt, als geplante
+        Unterkunft (nie gebucht) oder als Entwurf. Steht die Idee dort schon – übernommen oder mit gleichem Namen –,
+        antwortet die API mit 409 und `existing`; erst `force` legt trotzdem an. Nichts wird extern gebucht."""
+        idea = self.get_object()  # nur die eigene Idee (get_object lehnt fremde beim Schreiben ab)
+        params = IdeaAdoptSerializer(data=request.data)
+        params.is_valid(raise_exception=True)
+        target, force = params.validated_data['target'], params.validated_data['force']
+        with transaction.atomic():
+            if target == 'draft':
+                created = self._adopt_as_draft(idea, force)
+            else:
+                trip = trips_editable_by(request.user).exclude(status=Trip.Status.CANCELLED).filter(
+                    pk=params.validated_data.get('trip') or 0).first()
+                if trip is None:
+                    raise ValidationError({'trip': 'Reise nicht gefunden oder ohne Recht zum Bearbeiten.'})
+                if not force and (existing := adopted_duplicate(idea, trip, target)) is not None:
+                    return Response({'detail': 'Steht schon in dieser Reise.', 'existing': existing}, status=409)
+                created = (self._adopt_as_event(idea, trip, params.validated_data) if target == 'event'
+                           else self._adopt_as_stay(idea, trip))
+            idea.trip_id = created['trip']
+            idea.save(update_fields=['trip', 'updated_at'])
+        idea = self.get_queryset().get(pk=idea.pk)
+        return Response({'idea': TripIdeaSerializer(idea, context=self.get_serializer_context()).data, 'created': created}, status=201)
+
+    def _adopt_as_event(self, idea, trip, params) -> dict:
+        from .serializers import TripEventSerializer
+
+        if params.get('date') is None:
+            raise ValidationError({'date': 'Bitte einen Tag wählen.'})
+        clock = params.get('time')
+        untimed = clock is None
+        position = 0
+        if untimed:
+            position = (TripEvent.objects.filter(trip=trip, untimed=True).aggregate(top=Max('position'))['top'] or 0) + 1
+        data = {
+            'trip': trip.pk, 'title': idea.title, 'kind': 'FOOD' if idea.category == TripIdea.Category.FOOD else 'ACTIVITY',
+            'location': idea.place[:240], 'note': adoption_note(idea), 'timezone': trip.timezone or settings.TIME_ZONE,
+            'starts_local': f"{params['date'].isoformat()}T{(clock.strftime('%H:%M') if clock else '12:00')}",
+            'untimed': untimed, 'position': position,
+        }
+        serializer = TripEventSerializer(data=data, context=self.get_serializer_context())
+        serializer.is_valid(raise_exception=True)
+        event = serializer.save(source_idea=idea)
+        return {'type': 'event', 'id': event.pk, 'trip': trip.pk, 'trip_title': trip.title}
+
+    def _adopt_as_stay(self, idea, trip) -> dict:
+        from .serializers import TripBookingSerializer
+
+        data = {
+            'trip': trip.pk, 'kind': 'STAY', 'title': idea.title, 'status': 'PLANNED', 'visibility': 'TRIP',
+            'address': ', '.join(v for v in (idea.place.strip(), idea.country.strip()) if v)[:240],
+            'start_date': trip.start_date.isoformat(), 'end_date': trip.end_date.isoformat(), 'note': adoption_note(idea),
+        }
+        serializer = TripBookingSerializer(data=data, context=self.get_serializer_context())
+        serializer.is_valid(raise_exception=True)
+        booking = serializer.save(created_by=self.request.user, source_idea=idea)
+        return {'type': 'stay', 'id': booking.pk, 'trip': trip.pk, 'trip_title': trip.title}
+
+    def _adopt_as_draft(self, idea, force: bool) -> dict:
+        from .draft_views import MAX_DRAFTS
+        from .serializers import TripDraftSerializer
+
+        if idea.trip is not None and not force:
+            kind = 'draft' if idea.trip.status == Trip.Status.DRAFT else 'trip'
+            raise AdoptConflict({'type': kind, 'id': idea.trip_id, 'trip': idea.trip_id, 'trip_title': idea.trip.title})
+        owner = self.request.user
+        if Trip.with_drafts.filter(owner=owner, status=Trip.Status.DRAFT).count() >= MAX_DRAFTS:
+            raise ValidationError({'detail': f'Höchstens {MAX_DRAFTS} Entwürfe.'})
+        notes = '\n'.join(v for v in (idea.note.strip(), f'Reisezeit: {idea.season}' if idea.season.strip() else '',
+                                       idea.url) if v)[:5000]
+        where = ', '.join(v for v in (idea.place.strip(), idea.country.strip()) if v)
+        serializer = TripDraftSerializer(data={'title': idea.title, 'destination': where[:160], 'notes': notes},
+                                         context=self.get_serializer_context())
+        serializer.is_valid(raise_exception=True)
+        draft = serializer.save(owner=owner, status=Trip.Status.DRAFT, start_date=None, end_date=None)
+        return {'type': 'draft', 'id': draft.pk, 'trip': draft.pk, 'trip_title': draft.title}
+
+    def handle_exception(self, exc):
+        if isinstance(exc, AdoptConflict):
+            return Response({'detail': 'Diese Idee ist schon eine Reise oder ein Entwurf.', 'existing': exc.existing}, status=409)
+        return super().handle_exception(exc)
 
     @action(detail=True, methods=['get'])
     def image(self, request, pk=None):
@@ -214,3 +379,45 @@ class TripIdeaViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelVi
         response['Content-Disposition'] = 'inline; filename="foto"'
         response['X-Content-Type-Options'] = 'nosniff'
         return response
+
+
+class AdoptConflict(Exception):
+    def __init__(self, existing: dict):
+        super().__init__('adopt conflict')
+        self.existing = existing
+
+
+class IdeaAdoptSerializer(serializers.Serializer):
+    target = serializers.ChoiceField(choices=['event', 'stay', 'draft'])
+    trip = serializers.IntegerField(required=False, min_value=1)
+    date = serializers.DateField(required=False)
+    time = serializers.TimeField(required=False, allow_null=True, input_formats=['%H:%M'])
+    force = serializers.BooleanField(default=False)
+
+
+def adoption_note(idea) -> str:
+    """Notiz und Link der Idee für den Programmpunkt/die Buchung (je höchstens 500 Zeichen) – der Link bleibt ganz."""
+    url = idea.url if len(idea.url) < 480 else ''
+    room = 500 - (len(url) + 1 if url else 0)
+    note = idea.note.strip()
+    if len(note) > room:
+        note = note[: room - 1].rstrip() + '…'
+    return '\n'.join(v for v in (note, url) if v)
+
+
+def adopted_duplicate(idea, trip, target: str) -> dict | None:
+    """Gibt es das in der Reise schon? Aus dieser Idee übernommen – oder ein Eintrag mit gleichem Namen."""
+    if target == 'event':
+        found = TripEvent.objects.filter(trip=trip).filter(Q(source_idea=idea) | Q(title__iexact=idea.title.strip())).order_by('starts_at').first()
+        if found:
+            return {'type': 'event', 'id': found.pk, 'trip': trip.pk, 'trip_title': trip.title, 'title': found.title,
+                    'from_idea': found.source_idea_id == idea.pk}
+        return None
+    found = (TripBooking.objects.filter(trip=trip, kind=TripBooking.Kind.STAY)
+             .exclude(status=TripBooking.Status.CANCELLED)
+             .filter(Q(source_idea=idea) | Q(title__iexact=idea.title.strip()))
+             .filter(Q(visibility=TripBooking.Visibility.TRIP) | Q(created_by=idea.owner)).first())
+    if found:
+        return {'type': 'stay', 'id': found.pk, 'trip': trip.pk, 'trip_title': trip.title, 'title': found.title,
+                'from_idea': found.source_idea_id == idea.pk}
+    return None

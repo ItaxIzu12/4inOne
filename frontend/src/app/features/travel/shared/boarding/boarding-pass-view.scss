@@ -15,28 +15,28 @@
 .bpv {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
   max-width: 460px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: max(12px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  padding: max(var(--space-3), env(safe-area-inset-top)) var(--space-4) max(var(--space-5), env(safe-area-inset-bottom));
 }
 .bpv__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .bpv__close,
 .bpv__ghost,
 .bpv__danger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
@@ -54,24 +54,24 @@
 }
 .bpv__confirm {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 :is(.bpv__close, .bpv__ghost, .bpv__danger):focus-visible {
-  outline: 3px solid var(--focus-ring, var(--brand-primary));
+  outline: var(--focus-ring); // Token ist schon „3px solid Farbe“ (A11y-Audit 18.12.2026)
   outline-offset: 2px;
 }
 
 .pass {
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   background: var(--pass);
   color: var(--travel-on);
 }
 .pass__head {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 18px 20px 0;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) 0;
   color: var(--pass-text);
   font-size: 0.875rem;
 }
@@ -79,9 +79,9 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
-  padding: 14px 20px 6px;
+  padding: var(--space-3) var(--space-5) var(--space-2);
   color: var(--travel-on); // globale Überschriftenfarbe gilt nicht auf der Reisefläche
   font-weight: inherit;
 }
@@ -115,9 +115,9 @@
 .pass__foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: var(--space-2) var(--space-5);
   margin: 0;
-  padding: 12px 20px 18px;
+  padding: var(--space-3) var(--space-5) var(--space-4);
   div {
     min-width: 0;
   }
@@ -140,8 +140,8 @@
 .pass__perf {
   position: relative;
   height: 0;
-  border-top: 2px dashed color-mix(in srgb, var(--travel-on) 45%, transparent);
-  margin: 0 18px;
+  border-top: var(--border-width-strong) dashed color-mix(in srgb, var(--travel-on) 45%, transparent);
+  margin: 0 var(--space-4);
   &::before,
   &::after {
     content: '';
@@ -162,9 +162,9 @@
 .pass__code {
   display: grid;
   place-items: center;
-  margin: 18px 20px 4px;
-  padding: 16px;
-  border-radius: 14px;
+  margin: var(--space-4) var(--space-5) var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
   // Bewusst reines Weiß/Schwarz in beiden Modi: Scanner am Gate brauchen maximalen Kontrast (kein Token).
   background: #fff;
   color: #000;
@@ -187,7 +187,7 @@
 .bpv__hint {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font-size: 0.875rem;
@@ -205,4 +205,14 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+// Original-Import (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): ersetzt-Hinweis, Original öffnen, Zuordnung
+.bpv__replaced {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid color-mix(in srgb, var(--warning) 35%, var(--border-subtle));
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning);
 }

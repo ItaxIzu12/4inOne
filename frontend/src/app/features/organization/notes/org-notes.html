@@ -1,70 +1,301 @@
-<!-- Schnell notieren: ein Gedanke, Enter, fertig — Titel und Anheften gibt es im Dialog -->
-<form class="quick" (submit)="submitQuick($event)">
-  <label class="sr-only" for="quick-note">Schnell notieren</label>
-  <app-icon name="edit" aria-hidden="true" />
-  <input
-    id="quick-note"
-    type="text"
-    placeholder="Schnell notieren …"
-    autocomplete="off"
-    [maxLength]="quickMax"
-    [value]="draft()"
-    (input)="draft.set($any($event.target).value)"
-  />
-  <button type="submit" class="quick__save" [disabled]="busy() || !draft().trim()">Speichern</button>
-</form>
+<div class="notes-layout" [class.is-editing]="editing()">
+  <!-- Ansichten, Ordner, Schlagwörter (gemeinsame Planner-Navigation) -->
+  <nav class="tnav" aria-label="Notiz-Ansichten">
+    <ul>
+      @for (v of views; track v.key) {
+        <li>
+          <button type="button" class="tnav__item" [attr.aria-current]="isView(v.key) ? 'page' : null" (click)="setView(v.key)">
+            <app-icon [name]="v.icon" aria-hidden="true" />
+            <span class="tnav__label">{{ v.label }}</span>
+            @if (viewCount(v.key); as count) {
+              <span class="tnav__count">{{ count }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
 
-@if (notes().length > 3) {
-  <label class="search">
-    <app-icon name="search" aria-hidden="true" />
-    <span class="sr-only">Notizen durchsuchen</span>
-    <input type="search" placeholder="Notizen durchsuchen …" [value]="search()" (input)="search.set($any($event.target).value)" />
-  </label>
-}
-
-@if (!notes().length) {
-  <section class="card empty">
-    <h3>Noch keine Notizen</h3>
-    <p class="muted">Halte Ideen und wichtige Informationen fest — oben in einer Zeile oder ausführlich im Dialog.</p>
-    <button type="button" class="link-btn" (click)="openNote.emit(undefined)"><app-icon name="plus" />Notiz erstellen</button>
-  </section>
-} @else if (!pinned().length && !others().length) {
-  <section class="card empty">
-    <h3>Keine Notiz gefunden</h3>
-    <p class="muted">Für „{{ search().trim() }}“ gibt es keinen Treffer.</p>
-  </section>
-} @else {
-  @for (group of groups(); track group.key) {
-    <section class="group" [attr.aria-labelledby]="'notes-' + group.key">
-      <h2 [id]="'notes-' + group.key">{{ group.label }} <span>{{ group.list.length }}</span></h2>
-      <ul class="board">
-        @for (n of group.list; track n.id) {
-          <li class="note" [class.is-pinned]="n.pinned">
-            <button type="button" class="note__main" (click)="openNote.emit(n)">
-              <b class="note__title">{{ title(n) }}</b>
-              @for (line of preview(n); track $index) {
-                <span class="note__line">{{ line }}</span>
+    <h3 class="tnav__h" id="nnav-folders">Ordner</h3>
+    <ul aria-labelledby="nnav-folders">
+      @for (f of folders(); track f.id) {
+        <li class="tnav__list">
+          @if (renaming() === f.id) {
+            <form class="tnav__new" (submit)="saveFolder($event, f.id)">
+              <input [id]="'folder-' + f.id" class="tnav__input" maxlength="80" aria-label="Neuer Ordnername" [value]="f.name" (keydown.escape)="renaming.set(null)" (blur)="saveFolder($event, f.id)" />
+            </form>
+          } @else {
+            <button type="button" class="tnav__item" [attr.aria-current]="isView(folderView(f.id)) ? 'page' : null" (click)="setView(folderView(f.id))">
+              <app-icon name="folder" aria-hidden="true" />
+              <span class="tnav__label">{{ f.name }}</span>
+              @if (counts().folders[f.id]) {
+                <span class="tnav__count">{{ counts().folders[f.id] }}</span>
               }
-              @if (n.attachments?.length) {
-                <!-- Anhänge (Test 31.10.2026): erstes Foto als Vorschau, dazu die Zahl -->
-                @let photo = firstImage(n);
-                @if (photo) {<app-file-thumb class="note__img" [load]="loadFile" [fileId]="photo.id" />}
-                <small class="note__files"><app-icon name="image" aria-hidden="true" />{{ n.attachments!.length === 1 ? '1 Anhang' : n.attachments!.length + ' Anhänge' }}</small>
-              }
-              <small class="note__when">{{ edited(n.updated_at) }}</small>
             </button>
-            <button
-              type="button"
-              class="pin"
-              [attr.aria-pressed]="n.pinned"
-              [attr.aria-label]="n.pinned ? title(n) + ' lösen' : title(n) + ' anheften'"
-              (click)="togglePin.emit(n)"
-            >
-              <app-icon name="star" />
+            <app-row-menu class="tnav__menu" [items]="folderMenu" [label]="'Ordner ' + f.name + ' bearbeiten'" (selected)="folderChoice(f, $event)" />
+          }
+        </li>
+      }
+      <li>
+        @if (newFolder() !== null) {
+          <form class="tnav__new" (submit)="saveFolder($event)">
+            <input id="folder-new" class="tnav__input" maxlength="80" placeholder="Name des Ordners" aria-label="Name des neuen Ordners" (keydown.escape)="newFolder.set(null)" />
+          </form>
+        } @else {
+          <button type="button" class="tnav__item tnav__add" (click)="newFolder.set(''); folderError.set(''); focusNew()">
+            <app-icon name="plus" aria-hidden="true" /><span class="tnav__label">Neuer Ordner</span>
+          </button>
+        }
+      </li>
+    </ul>
+    @if (folderError()) {
+      <p class="nnav__error" role="alert">{{ folderError() }}</p>
+    }
+
+    @if (usedTags().length) {
+      <h3 class="tnav__h" id="nnav-tags">Schlagwörter</h3>
+      <ul class="nnav__tags" aria-labelledby="nnav-tags">
+        @for (t of usedTags(); track t.id) {
+          <li>
+            <button type="button" class="tnav__item nnav__tag" [attr.aria-pressed]="tagFilter() === t.id" (click)="toggleTag(t.id)">
+              <app-icon name="tag" aria-hidden="true" /><span class="tnav__label">{{ t.name }}</span>
             </button>
           </li>
         }
       </ul>
+    }
+  </nav>
+
+  <!-- Liste -->
+  <section class="nlist" aria-labelledby="nlist-h">
+    <header class="nlist__head">
+      <h2 id="nlist-h">{{ viewLabel() }} <span class="nlist__count">{{ visible().length }}</span></h2>
+      @if (view() !== 'archive') {
+        <button type="button" class="nlist__new" (click)="newNote()"><app-icon name="plus" aria-hidden="true" />Neue Notiz</button>
+      }
+    </header>
+    <div class="nlist__tools">
+      <label class="nlist__search">
+        <app-icon name="search" aria-hidden="true" />
+        <span class="sr-only">Notizen durchsuchen</span>
+        <input type="search" placeholder="Suchen …" [value]="query()" (input)="query.set($any($event.target).value)" />
+      </label>
+      @if (view() !== 'recent') {
+        <label class="nlist__sort">
+          <span class="sr-only">Sortieren nach</span>
+          <app-icon name="sort" aria-hidden="true" />
+          <select [value]="sort()" (change)="setSort($any($event.target).value)">
+            @for (s of sorts; track s.key) {
+              <option [value]="s.key" [selected]="sort() === s.key">{{ s.label }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+    @if (view() !== 'archive') {
+      <form class="quick" (submit)="submitQuick($event)">
+        <label class="sr-only" for="quick-note">Schnell notieren</label>
+        <app-icon name="edit" aria-hidden="true" />
+        <input id="quick-note" type="text" placeholder="Schnell notieren …" autocomplete="off" [maxLength]="quickMax" [value]="quickDraft()" (input)="quickDraft.set($any($event.target).value)" />
+        @if (quickDraft().trim()) {
+          <button type="submit" class="quick__save" [disabled]="busy()">Speichern</button>
+        }
+      </form>
+    }
+
+    @if (view() === 'archive' && archived() === null) {
+      <p class="muted nlist__empty">Archiv wird geladen …</p>
+    } @else if (!visible().length) {
+      <div class="nlist__empty">
+        @if (query().trim() || tagFilter()) {
+          <p>Keine Notiz passt zu Suche und Filter.</p>
+        } @else if (view() === 'archive') {
+          <p>Das Archiv ist leer.</p>
+          <p class="muted">Archivierte Notizen bleiben erhalten und lassen sich jederzeit wiederherstellen.</p>
+        } @else if (view() === 'favorites') {
+          <p>Noch keine Favoriten.</p>
+          <p class="muted">Markiere wichtige Notizen mit dem Stern.</p>
+        } @else if (!notes().length) {
+          <p>Noch keine Notizen.</p>
+          <p class="muted">Halte Ideen, Listen und wichtige Informationen fest.</p>
+          <button type="button" class="link-btn" (click)="newNote()"><app-icon name="plus" aria-hidden="true" />Notiz erstellen</button>
+        } @else {
+          <p>Hier ist noch nichts.</p>
+        }
+      </div>
+    } @else {
+      <ul class="nrows">
+        @for (n of visible(); track n.id) {
+          <li class="nrow" [class.is-selected]="n.id === selectedId()">
+            <button type="button" class="nrow__main" [attr.aria-current]="n.id === selectedId() ? 'true' : null" (click)="select(n)">
+              <b class="note__title">{{ title(n) }}</b>
+              @if (preview(n); as line) {
+                <span class="nrow__line">{{ line }}</span>
+              }
+              <small class="nrow__meta">
+                @if (folderOf(n); as folder) {<span>{{ folder }}</span>}
+                @if (n.attachments?.length) {<span><app-icon name="image" aria-hidden="true" />{{ n.attachments!.length }}<span class="sr-only">{{ n.attachments!.length === 1 ? ' Anhang' : ' Anhänge' }}</span></span>}
+                <span>{{ edited(n.updated_at) }}</span>
+              </small>
+            </button>
+            @if (!n.archived_at) {
+              <button
+                type="button"
+                class="pin"
+                [class.is-on]="n.pinned"
+                [attr.aria-pressed]="n.pinned"
+                [attr.aria-label]="n.pinned ? title(n) + ' aus Favoriten entfernen' : title(n) + ' als Favorit markieren'"
+                (click)="toggleFavorite(n)"
+              >
+                <app-icon name="star" />
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- Schreibfläche -->
+  @if (editing()) {
+    <section class="npane" aria-label="Notiz bearbeiten">
+      <div class="npane__top">
+        <button type="button" class="npane__back" (click)="close()"><app-icon name="chevron-left" aria-hidden="true" />Notizen</button>
+        <p class="npane__state" [class.is-error]="saver().state() === 'error' || saver().state() === 'conflict'" [class.is-ok]="saver().state() === 'saved'" role="status" aria-live="polite">
+          @if (saver().state() === 'saving') {<span class="npane__dot" aria-hidden="true"></span>}
+          {{ stateText() }}
+        </p>
+        @if (!isArchived()) {
+          <button type="button" class="pin" [class.is-on]="favoriteOn()" [attr.aria-pressed]="favoriteOn()" [attr.aria-label]="favoriteOn() ? 'Aus Favoriten entfernen' : 'Als Favorit markieren'" (click)="toggleFavorite()">
+            <app-icon name="star" />
+          </button>
+        }
+        <app-row-menu [items]="noteMenu()" label="Weitere Aktionen für diese Notiz" (selected)="noteChoice($event)" />
+      </div>
+
+      @if (isArchived()) {
+        <div class="nbanner" role="note">
+          <app-icon name="archive" aria-hidden="true" />
+          <span>Archiviert – zum Bearbeiten erst wiederherstellen.</span>
+          <button type="button" class="nbanner__btn" (click)="restore(current()!)">Wiederherstellen</button>
+        </div>
+      }
+      @if (saver().state() === 'conflict') {
+        <div class="nbanner is-warn" role="alert">
+          <app-icon name="info" aria-hidden="true" />
+          <span>Diese Notiz wurde inzwischen woanders geändert (anderer Tab oder anderes Gerät). Was soll gelten?</span>
+          <div class="nbanner__actions">
+            <button type="button" class="nbanner__btn" [disabled]="!saver().conflict()" (click)="keepMine()">Meine Fassung behalten</button>
+            <button type="button" class="nbanner__btn" [disabled]="!saver().conflict()" (click)="takeTheirs()">Andere Fassung laden</button>
+            <button type="button" class="nbanner__btn" [disabled]="!saver().conflict()" (click)="saveCopy()">Meine als Kopie sichern</button>
+          </div>
+        </div>
+      } @else if (saver().state() === 'error' || saver().state() === 'offline' || saver().state() === 'retrying') {
+        <div class="nbanner" [class.is-warn]="saver().state() === 'error'" role="alert">
+          <app-icon name="info" aria-hidden="true" />
+          <span>{{ saver().state() === 'error' ? saver().error() || 'Die Notiz konnte nicht gespeichert werden.' : 'Dein Text bleibt hier, bis er gespeichert ist.' }}</span>
+          <button type="button" class="nbanner__btn" (click)="retry()">Erneut versuchen</button>
+        </div>
+      }
+      @if (tooLong()) {
+        <p class="nbanner is-warn" role="alert">Die Notiz ist zu lang ({{ draftBody().length }} von {{ maxLength }} Zeichen) – sie wird erst wieder gespeichert, wenn sie kürzer ist.</p>
+      }
+
+      <label class="sr-only" for="note-title-input">Titel</label>
+      <input
+        id="note-title-input"
+        class="npane__title"
+        maxlength="120"
+        placeholder="Titel"
+        autocomplete="off"
+        [readOnly]="isArchived()"
+        [value]="draftTitle()"
+        (input)="onTitle($any($event.target).value)"
+        (keydown)="titleKey($event)"
+      />
+
+      <div class="npane__meta">
+        <label class="nmeta">
+          <app-icon name="folder" aria-hidden="true" />
+          <span class="sr-only">Ordner</span>
+          <select [disabled]="isArchived()" (change)="setFolder($any($event.target).value)">
+            <option value="" [selected]="!currentFolder()">Kein Ordner</option>
+            @for (f of folders(); track f.id) {
+              <option [value]="f.id" [selected]="currentFolder() === f.id">{{ f.name }}</option>
+            }
+          </select>
+        </label>
+        <ul class="ntags" aria-label="Schlagwörter">
+          @for (t of noteTags(); track t.id) {
+            <li class="ntag">
+              #{{ t.name }}
+              @if (!isArchived()) {
+                <button type="button" class="ntag__x" [attr.aria-label]="'Schlagwort ' + t.name + ' entfernen'" (click)="removeTag(t.id)"><app-icon name="close" aria-hidden="true" /></button>
+              }
+            </li>
+          }
+          @if (!isArchived()) {
+            <li>
+              <form class="ntag__add" (submit)="addTag($event)">
+                <label class="sr-only" for="note-tag">Schlagwort hinzufügen</label>
+                <input id="note-tag" list="note-tag-list" maxlength="40" placeholder="+ Schlagwort" autocomplete="off" [value]="tagInput()" (input)="tagInput.set($any($event.target).value)" />
+                <datalist id="note-tag-list">
+                  @for (t of tags(); track t.id) {<option [value]="t.name"></option>}
+                </datalist>
+              </form>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <app-note-editor [content]="editorContent()" [readonly]="isArchived()" (changed)="onBody($event)" />
+
+      @if (selectedId(); as id) {
+        <div class="npane__extra">
+          @if (!isArchived()) {
+            <app-attachment-field [attachments]="current()?.attachments ?? []" [load]="loadFile" />
+          }
+          <app-connections objectType="NOTE" [objectId]="id" />
+        </div>
+      }
+    </section>
+  } @else {
+    <section class="npane npane--empty" aria-label="Keine Notiz geöffnet">
+      <app-icon name="file-text" aria-hidden="true" />
+      <p>Wähle links eine Notiz oder beginne eine neue.</p>
+      @if (view() !== 'archive') {
+        <button type="button" class="link-btn" (click)="newNote()"><app-icon name="plus" aria-hidden="true" />Neue Notiz</button>
+      }
     </section>
   }
-}
+</div>
+
+<app-confirm-dialog
+  [open]="deleting()"
+  title="Notiz löschen?"
+  text="Gelöschte Notizen und ihre Anhänge lassen sich nicht wiederherstellen. Archivieren hebt sie stattdessen auf."
+  confirmLabel="Endgültig löschen"
+  tone="danger"
+  icon="trash"
+  (confirmed)="doDelete()"
+  (closed)="deleting.set(false)"
+/>
+<app-confirm-dialog
+  [open]="deletingFolder() !== null"
+  [title]="'Ordner „' + (deletingFolder()?.name ?? '') + '“ löschen?'"
+  text="Die Notizen darin bleiben erhalten und stehen danach ohne Ordner da."
+  confirmLabel="Ordner löschen"
+  tone="danger"
+  icon="trash"
+  (confirmed)="doDeleteFolder()"
+  (closed)="deletingFolder.set(null)"
+/>
+<app-confirm-dialog
+  [open]="discarding() !== null"
+  title="Änderungen verwerfen?"
+  text="Die letzte Änderung an dieser Notiz ist noch nicht gespeichert. Wenn du wechselst, geht sie verloren."
+  confirmLabel="Verwerfen"
+  tone="danger"
+  icon="trash"
+  (confirmed)="confirmDiscard()"
+  (closed)="discarding.set(null)"
+/>

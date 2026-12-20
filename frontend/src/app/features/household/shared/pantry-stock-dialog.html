@@ -1,0 +1,120 @@
+<app-modal-form
+  [open]="open()"
+  [title]="title()"
+  [submitLabel]="submitLabel()"
+  [submitIcon]="icon()"
+  [saving]="saving()"
+  [error]="error()"
+  [tone]="mode() === 'take' && kind() === 'entsorgung' ? 'danger' : 'default'"
+  [discardGuard]="false"
+  (submitted)="submit()"
+  (closed)="closed.emit()"
+>
+  @if (product(); as p) {
+    @if (mode() === 'take' && canManage()) {
+      <div class="segmented take-kind" role="radiogroup" aria-label="Was passiert damit?">
+        <button type="button" role="radio" [attr.aria-checked]="kind() === 'verbrauch'" (click)="kind.set('verbrauch'); confirmUseBy.set(false)">Verbraucht</button>
+        <button type="button" role="radio" [attr.aria-checked]="kind() === 'entsorgung'" (click)="kind.set('entsorgung')">Entsorgt</button>
+      </div>
+    }
+
+    @if (mode() === 'correct' && batch(); as b) {
+      <p class="muted lead">Bisher eingetragen: <b>{{ b.amount_text }}</b>{{ b.location_name ? ' · ' + b.location_name : '' }}. Trag ein, was wirklich da ist.</p>
+    }
+    @if (mode() === 'move' && batch(); as b) {
+      <p class="muted lead">{{ b.amount_text }} liegen in <b>{{ b.location_name ?? 'ohne Lagerort' }}</b>.</p>
+    }
+
+    @if (mode() !== 'expiry') {
+      <div class="field-row amount-row">
+        <app-field [label]="mode() === 'correct' ? 'Tatsächliche Menge' : 'Menge'">
+          <input id="stock-amount" type="text" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value)" />
+        </app-field>
+        <app-field label="Einheit">
+          <app-select [options]="unitOptions()" [value]="unit()" (valueChange)="unit.set($event)" />
+        </app-field>
+        @if (mode() === 'take') {
+          <button type="button" class="btn-link take-all" (click)="takeAll()">Alles</button>
+        }
+      </div>
+    }
+
+    @if (mode() === 'take' && batches().length) {
+      <fieldset class="choices">
+        <legend>Aus welcher Charge?</legend>
+        <label class="choice" [class.is-selected]="choice() === 'auto'">
+          <input type="radio" name="batch-choice" value="auto" [checked]="choice() === 'auto'" (change)="setChoice('auto')" />
+          <span class="choice__text">
+            <b>Vorschlag: was zuerst abläuft</b>
+            @if (suggested(); as s) {
+              <small>{{ s.amount_text }}{{ s.location_name ? ' · ' + s.location_name : '' }} · {{ expiryText(s) }}</small>
+            } @else if (kind() === 'verbrauch') {
+              <small>Keine Charge, die du noch verbrauchen solltest.</small>
+            }
+          </span>
+        </label>
+        @for (b of batches(); track b.id) {
+          <label class="choice" [class.is-selected]="choice() === '' + b.id" [class.is-danger]="b.expiry_state === 'verbrauch_ueberschritten'" [class.is-warn]="b.expiry_state === 'mhd_ueberschritten'">
+            <input type="radio" name="batch-choice" [value]="b.id" [checked]="choice() === '' + b.id" (change)="setChoice('' + b.id)" />
+            <span class="choice__text">
+              <b>{{ b.amount_text }}{{ b.location_name ? ' · ' + b.location_name : '' }}</b>
+              <small>{{ expiryText(b) }}</small>
+            </span>
+          </label>
+        }
+      </fieldset>
+      @if (onlyExpiredLeft()) {
+        <p class="advice advice--danger" role="note"><app-icon name="info" aria-hidden="true" />Übrig sind nur Chargen mit überschrittenem Verbrauchsdatum. Wähle „Entsorgt“.</p>
+      }
+      @if (useByWarning()) {
+        <div class="advice advice--danger" role="alert">
+          <app-icon name="info" aria-hidden="true" />
+          <div>
+            <p>{{ expiryAdvice.verbrauch_ueberschritten }}</p>
+            <label class="checkbox confirm">
+              <input id="confirm-use-by" type="checkbox" [checked]="confirmUseBy()" (change)="confirmUseBy.set($any($event.target).checked)" />
+              Ich habe den Hinweis gelesen und trage es trotzdem als verbraucht ein.
+            </label>
+          </div>
+        </div>
+      } @else if (mode() === 'take' && kind() === 'verbrauch' && chosenBatch()?.expiry_state === 'mhd_ueberschritten') {
+        <p class="advice advice--warn" role="note"><app-icon name="info" aria-hidden="true" />{{ expiryAdvice.mhd_ueberschritten }}</p>
+      }
+    }
+
+    @if (mode() === 'add' || mode() === 'move') {
+      <app-field [label]="mode() === 'move' ? 'Neuer Lagerort' : 'Lagerort'" [optional]="mode() === 'add'">
+        <app-storage-location-select [value]="location()" (valueChange)="location.set($event)" />
+      </app-field>
+    }
+
+    @if (mode() === 'add' || mode() === 'expiry') {
+      <fieldset class="expiry">
+        <legend>Haltbarkeit</legend>
+        <div class="expiry__kinds" role="radiogroup" aria-label="Art der Haltbarkeit">
+          @for (k of expiryKinds; track k.value) {
+            <button type="button" role="radio" class="expiry-kind" [attr.aria-checked]="expiryKind() === k.value" (click)="expiryKind.set(k.value)">
+              {{ k.value === 'mhd' ? 'MHD' : k.value === 'verbrauch' ? 'Verbrauchsdatum' : 'Unbekannt' }}
+            </button>
+          }
+        </div>
+        @if (expiryKind() !== 'keine') {
+          <app-field [label]="expiryKind() === 'mhd' ? 'Mindestens haltbar bis' : 'Zu verbrauchen bis'">
+            <app-date-picker mode="date" inputId="stock-expiry" [value]="expiryDate()" (valueChange)="expiryDate.set($event)" />
+          </app-field>
+          <p class="field-hint">
+            {{ expiryKind() === 'mhd'
+              ? 'Nach dem MHD ist vieles noch gut – Lumiknot erinnert dich ans Prüfen.'
+              : 'Bei leicht verderblichen Lebensmitteln (z. B. Hackfleisch): nach diesem Datum nicht mehr essen.' }}
+          </p>
+        }
+      </fieldset>
+    }
+
+    @if (mode() !== 'move') {
+      <app-field label="Notiz" [optional]="true">
+        <input id="stock-note" type="text" maxlength="200" autocomplete="off" [placeholder]="mode() === 'take' && kind() === 'entsorgung' ? 'z. B. verdorben' : ''" [value]="note()" (input)="note.set($any($event.target).value)" />
+      </app-field>
+    }
+  }
+</app-modal-form>

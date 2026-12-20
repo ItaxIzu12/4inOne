@@ -2,8 +2,8 @@
 // Ansichts-Chips, Suche, Liste (Haken, Titel, darunter die Angaben). Keine Tabelle, keine Seitenleiste.
 .views {
   display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -11,11 +11,11 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: var(--control-height); // Filter-Chips überall 44 px (wie Reisen)
-  padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -33,8 +33,8 @@
   font-weight: 600;
 }
 .view-chip__count {
-  padding: 0 7px;
-  border-radius: 999px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--surface-sunken);
   font-size: var(--fs-caption);
   font-weight: 700;
@@ -44,45 +44,15 @@
   color: var(--error);
 }
 .field-error {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
 }
 
 .list {
-  padding: 6px 8px;
-  border: 1px solid var(--border);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
-.search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--surface-sunken);
-}
-.search > app-icon {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  color: var(--text-muted);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-body);
-}
-.search input:focus-visible {
-  outline: none;
-}
-.search:focus-within {
-  border-bottom-color: var(--text-link);
-}
-
 .tasks {
   margin: 0;
   padding: 0;
@@ -90,13 +60,14 @@
 }
 .task {
   display: flex;
+  flex-wrap: wrap; // Home Phase 04: „Verschieben“ und „Verlauf“ klappen unter der Zeile auf
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-height: 60px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
 }
 .task + .task {
-  border-top: 1px solid var(--surface-sunken);
+  border-top: var(--border-width) solid var(--surface-sunken);
 }
 .task__main:focus-visible,
 .view-chip:focus-visible {
@@ -107,10 +78,10 @@
   display: grid;
   flex: 1;
   align-content: center;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
   min-height: 52px;
-  padding: 6px 4px;
+  padding: var(--space-2) var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -135,7 +106,7 @@
   font-size: var(--fs-meta);
 }
 .task__meta span + span::before {
-  padding: 0 6px;
+  padding: 0 var(--space-2);
   content: '·';
 }
 .task__meta .late,
@@ -148,7 +119,7 @@
   text-decoration: line-through;
 }
 .empty {
-  padding: 28px 12px;
+  padding: var(--space-6) var(--space-3);
   text-align: center;
 }
 .empty p {
@@ -156,7 +127,7 @@
 }
 @media (max-width: 760px) {
   .list {
-    padding: 4px;
+    padding: var(--space-1);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -171,26 +142,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  border-bottom: 1px solid var(--surface-sunken);
+  gap: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--surface-sunken);
 }
+// Suche: globales app-search-field (Home Phase 03), hier nur die Breite in der Werkzeugzeile
 .list__tools .search {
   flex: 1 1 260px;
-  border-bottom: 0;
+  margin: var(--space-1) 0;
 }
 .group-by {
   display: inline-flex;
   gap: 2px;
-  margin: 4px 4px 4px auto;
-  padding: 3px;
+  margin: var(--space-1) var(--space-1) var(--space-1) auto;
+  padding: var(--space-1);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
 }
 .group-by button {
   min-height: 38px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: calc(var(--radius-md) - 3px);
+  border-radius: calc(var(--radius-md) - var(--radius-xs));
   background: none;
   color: var(--text-secondary);
   font: inherit;
@@ -203,21 +175,21 @@
   font-weight: 600;
 }
 .group-by button:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: var(--border-width-strong) solid var(--brand-primary, #101820);
   outline-offset: 1px;
 }
 .room-filter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  margin: 10px 8px 0;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) var(--space-2) 0;
   font-size: var(--fs-secondary);
 }
 .room-filter__clear {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -234,8 +206,8 @@
 .group-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 14px 8px 2px;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--space-2) 2px;
   color: var(--text);
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -259,7 +231,7 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  margin-right: 6px;
+  margin-right: var(--space-2);
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--text-link-hover);
@@ -284,9 +256,61 @@
 @media (max-width: 560px) {
   .group-by {
     width: 100%;
-    margin: 0 0 6px;
+    margin: 0 0 var(--space-2);
   }
   .group-by button {
     flex: 1;
+  }
+}
+
+// Home Phase 04: Filter (Raum, Kategorie, Sortierung), Zeilenaktionen, Verschieben, Verlauf, Archiv
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-2) 0;
+}
+.filters__item {
+  flex: 1 1 160px;
+  max-width: 220px;
+}
+.task__extra {
+  flex: 1 0 100%;
+  margin: 0 var(--space-2) var(--space-3) var(--space-8);
+  font-size: var(--fs-secondary);
+}
+.postpone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.postpone__label {
+  color: var(--text-secondary);
+}
+.history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history li,
+.history p {
+  margin: 0;
+  padding: var(--space-1) 0;
+  color: var(--text-secondary);
+}
+.history li.is-skipped {
+  color: var(--text-muted);
+}
+.task.is-archived .task__title {
+  color: var(--text-secondary);
+}
+@media (max-width: 480px) {
+  .filters__item {
+    max-width: none;
+  }
+  .task__extra {
+    margin-left: var(--space-2);
   }
 }

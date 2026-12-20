@@ -3,9 +3,9 @@
   display: grid;
   align-content: start;
   justify-items: center;
-  gap: 28px;
-  padding: 48px 20px;
-  background: linear-gradient(160deg, light-dark(#f6f9ff, #1d273a), light-dark(#eefaf3, #1e3829));
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-5);
+  background: var(--surface-app);
 }
 .inv-brand {
   font-size: 24px;
@@ -15,11 +15,11 @@
 }
 .inv-card {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   width: min(520px, 100%);
-  padding: 28px;
-  border: 1px solid light-dark(#e3e9f4, #343a47);
-  border-radius: 22px;
+  padding: var(--space-6);
+  border: var(--border-width) solid light-dark(#e3e9f4, #343a47);
+  border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
 .inv-card h1 {
@@ -33,16 +33,16 @@
 .inv-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .inv-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 48px;
-  padding: 0 24px;
-  border: 1px solid #164ed0;
-  border-radius: 14px;
+  padding: 0 var(--space-5);
+  border: var(--border-width) solid #164ed0;
+  border-radius: var(--radius-md);
   background: #164ed0;
   color: #fff;
   font: inherit;
@@ -61,6 +61,6 @@
 }
 .inv-button:focus-visible,
 .inv-brand:focus-visible {
-  outline: 2px solid #164ed0;
+  outline: var(--border-width-strong) solid #164ed0;
   outline-offset: 2px;
 }

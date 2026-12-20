@@ -63,8 +63,8 @@ h2 {
 .budget-year__select select {
   min-width: 108px;
   min-height: var(--control-height);
-  padding: 0 40px 0 var(--space-3);
-  border: 1px solid var(--border-strong);
+  padding: 0 var(--space-7) 0 var(--space-3);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-primary);
@@ -97,8 +97,8 @@ h2 {
   column-gap: var(--space-5);
   // Seitlich 4 px Luft, damit der Fokusrahmen im Scrollbereich nicht abgeschnitten wird
   margin: var(--space-5) -4px 0;
-  padding: var(--space-3) 4px 4px;
-  border-top: 1px solid var(--border-subtle);
+  padding: var(--space-3) var(--space-1) var(--space-1);
+  border-top: var(--border-width) solid var(--border-subtle);
   list-style: none;
   min-height: 0;
   overflow-y: auto;
@@ -107,7 +107,7 @@ h2 {
   -webkit-overflow-scrolling: touch;
 }
 .budget-year__months li {
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: var(--border-width) solid var(--border-subtle);
 }
 .budget-year__months li:nth-child(6),
 .budget-year__months li:nth-child(12) {
@@ -227,6 +227,6 @@ h2 {
     grid-auto-flow: row;
   }
   .budget-year__months li:nth-child(6) {
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: var(--border-width) solid var(--border-subtle);
   }
 }

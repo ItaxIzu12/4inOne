@@ -1,0 +1,21 @@
+<!-- Meine Reisen: Löschen aus der Liste – immer mit Rückfrage -->
+<app-modal-form
+  icon="trash"
+  [title]="'Reise löschen?'"
+  [open]="!!trip()"
+  [saving]="saving()"
+  [error]="error()"
+  [discardGuard]="false"
+  submitLabel="Endgültig löschen"
+  submitIcon="trash"
+  (submitted)="confirm()"
+  (closed)="closed.emit()"
+>
+  @if (trip(); as doomed) {
+    <p>„{{ doomed.title }}“ wird mit Packliste, Aufgaben, Ablauf, Buchungen, Bordkarten und Ausgaben gelöscht. Das lässt
+      sich nicht rückgängig machen. Deine Dokumente und Ideen bleiben erhalten, nur ohne diese Reise.</p>
+    @if (canArchive(doomed)) {
+      <p class="muted">Tipp: Statt zu löschen kannst du die Reise <button type="button" class="link" (click)="archive.emit(doomed)">archivieren</button> – sie bleibt dann erhalten.</p>
+    }
+  }
+</app-modal-form>

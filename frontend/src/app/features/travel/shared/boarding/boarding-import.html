@@ -1,0 +1,81 @@
+<app-modal-form
+  icon="ticket"
+  [formGroup]="form"
+  [title]="title()"
+  [open]="!!file()"
+  [saving]="saving()"
+  [error]="problem()"
+  [discardGuard]="false"
+  [submitLabel]="preview() && !blocked() ? 'Bestätigen und speichern' : 'Schließen'"
+  [cancelLabel]="preview() && !blocked() ? 'Abbrechen' : ''"
+  (submitted)="preview() && !blocked() ? save() : close()"
+  (closed)="close()"
+>
+  @if (loading()) {
+    <p class="bpi__loading" role="status"><app-icon name="ticket" aria-hidden="true" />Datei wird geprüft …</p>
+  }
+  @if (preview(); as p) {
+    <div class="bpi__file">
+      <app-icon name="file-text" aria-hidden="true" />
+      <span><b>{{ p.file.name }}</b><small>{{ p.file.content_type === 'application/pdf' ? 'PDF' : 'Wallet-Datei' }} · {{ fileSize(p.file.size) }}@if (p.format) { · Code: {{ p.format }}}</small></span>
+    </div>
+    @if (blocked()) {
+      <div class="bpi__warn" role="alert"><p>Diese Datei ist in dieser Reise schon gespeichert. Ein zweites Mal wird sie nicht abgelegt.</p></div>
+    }
+    @for (note of p.notes; track note) {
+      <p class="bpi__note">{{ note }}</p>
+    }
+    <p class="bpi__note">Lumiknot zeigt nur, was in der Datei steht. Ob die Bordkarte gilt, entscheidet die Airline – im Zweifel ihre App oder den Schalter fragen.</p>
+
+    @if (!blocked()) {
+      <div class="bpi__segments">
+        @for (group of segmentForms(); track $index; let i = $index) {
+          @let seg = segmentAt(i);
+          <fieldset class="bpi__seg" [formGroup]="group" [class.is-off]="!group.controls.add.value">
+            <legend>
+              {{ p.segments.length > 1 ? 'Flug ' + seg.leg + ' von ' + p.segments.length : 'Angaben' }}
+              @if (seg.fields.from_code.value && seg.fields.to_code.value) { · {{ seg.fields.from_code.value }} → {{ seg.fields.to_code.value }} }
+            </legend>
+
+            @if (seg.duplicate_of) {
+              <p class="bpi__flag" role="note">Diese Bordkarte ist schon gespeichert (gleicher Code).</p>
+              <label class="bpi__check"><input type="checkbox" formControlName="add" /><span>Trotzdem als neue Version speichern (die bisherige bleibt als „ersetzt“ sichtbar)</span></label>
+            } @else if (p.segments.length > 1) {
+              <label class="bpi__check"><input type="checkbox" formControlName="add" /><span>Diesen Flug übernehmen</span></label>
+            }
+            @if (!seg.duplicate_of && seg.replaceable.length === 1 && group.controls.add.value) {
+              <label class="bpi__check"><input type="checkbox" formControlName="replace" /><span>Ersetzt die bisherige Bordkarte für diesen Flug (neue Version)</span></label>
+            }
+
+            @if (group.controls.add.value) {
+              @if (seg.pnr_hint) {
+                <p class="bpi__pnr">Buchungscode <b>{{ seg.pnr_hint }}</b><small>&nbsp;(gekürzt, bleibt im Code)</small></p>
+              }
+              <div class="bpi__grid" formGroupName="fields">
+                @for (f of fieldsList; track f[0]) {
+                  @let info = seg.fields[f[0]];
+                  <div class="bpi__field" [class.is-uncertain]="info.uncertain" [class.is-missing]="info.source === 'missing'">
+                    <app-field [label]="f[1]" [hint]="sourceLabel(info.source, info.uncertain)">
+                      @if (f[0] === 'flight_date') {
+                        <app-date-picker mode="date" [formControlName]="f[0]" [clearable]="true" />
+                      } @else {
+                        <input [id]="'bpi-' + i + '-' + f[0]" [formControlName]="f[0]" autocomplete="off" spellcheck="false" />
+                      }
+                    </app-field>
+                  </div>
+                }
+              </div>
+              <app-field label="Flug in dieser Reise" [hint]="flightHint(seg)">
+                <app-select [options]="flightOptions()" formControlName="booking" [inputId]="'bpi-flight-' + i" />
+              </app-field>
+            }
+            @for (e of segmentErrors()[seg.leg] ?? []; track e) {
+              <p class="bpi__error" role="alert">{{ e }}</p>
+            }
+          </fieldset>
+        }
+      </div>
+      <p class="bpi__note">Gespeichert wird die Datei unverändert und verschlüsselt; nur du kannst sie öffnen. Nach der Reise wird sie mit der Bordkarte gelöscht.</p>
+    }
+  }
+</app-modal-form>

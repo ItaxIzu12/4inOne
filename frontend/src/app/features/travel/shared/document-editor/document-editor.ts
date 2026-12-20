@@ -6,11 +6,12 @@ import { Field } from '../../../../shared/ui/form/field';
 import { ModalForm } from '../../../../shared/ui/form/modal-form';
 import { AppDatePicker } from '../../../../shared/ui/form/date-picker';
 import { AppSelect, SelectOption } from '../../../../shared/ui/form/select';
-import { DocumentCategory, ReisenApi, TravelDocument, Trip } from '../../data/travel-api.service';
-import { DOCUMENT_META, DOCUMENT_ORDER, SENSITIVE, fileSize } from '../document-logic';
+import { DocumentCategory, TripBooking, ReisenApi, TravelDocument, Trip } from '../../data/travel-api.service';
+import { DOCUMENT_META, DOCUMENT_ORDER, REMIND_OPTIONS, SENSITIVE, fileSize } from '../document-logic';
+import { BOOKING_META, bookingTitle } from '../booking-logic';
 
 /** Neues Dokument (optional mit vorgewählter Reise) oder ein bestehendes. */
-export type DocumentEditorRequest = { document?: TravelDocument; tripId?: number | null };
+export type DocumentEditorRequest = { document?: TravelDocument; tripId?: number | null; bookingId?: number | null };
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp';
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -24,7 +25,7 @@ const MAX_SIZE = 10 * 1024 * 1024;
   selector: 'app-document-editor',
   imports: [ReactiveFormsModule, ModalForm, Field, AppIcon, AppDatePicker, AppSelect],
   templateUrl: './document-editor.html',
-  styleUrls: ['../../trip-dialogs.scss', './document-editor.scss'],
+  styleUrls: ['../../trip-dialogs.scss', '../trip-common.scss', './document-editor.scss'],
 })
 export class DocumentEditor {
   private readonly api = inject(ReisenApi);
@@ -34,6 +35,8 @@ export class DocumentEditor {
   readonly request = input<DocumentEditorRequest | null>(null);
   /** Reisen zur Auswahl (Seite „Dokumente & Checklisten“); in einer Reise leer = feste Reise aus der Anfrage. */
   readonly trips = input<Trip[]>([]);
+  /** Buchungen der Reise – Dokument optional einer Buchung zuordnen (Planung 05.12.2026). */
+  readonly bookings = input<TripBooking[]>([]);
   readonly saved = output<TravelDocument>();
   readonly removed = output<number>();
   readonly closed = output<void>();
@@ -44,6 +47,11 @@ export class DocumentEditor {
   readonly editing = computed(() => this.request()?.document ?? null);
   readonly sensitive = computed(() => SENSITIVE.includes(this.category()));
   readonly file = signal<File | null>(null);
+  /** Vorhandene Datei beim Speichern löschen (Angaben bleiben) */
+  readonly removeFile = signal(false);
+  readonly remindOptions: SelectOption[] = [{ value: '', label: 'Keine Erinnerung' }, ...REMIND_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))];
+  /** Erinnerung nur mit „gültig bis“ (das Backend prüft dasselbe) */
+  readonly validValue = signal('');
   readonly saving = signal(false);
   readonly error = signal('');
   readonly fileError = signal('');
@@ -61,9 +69,17 @@ export class DocumentEditor {
     custom_category: [''],
     trip: [''],
     valid_until: [''],
+    remind_days_before: [''],
     issuing_country: [''],
     visibility: ['PRIVATE'],
     note: [''],
+    booking: [''],
+  });
+  /** Buchungen der gewählten Reise zur Auswahl (leer = keine Auswahl anzeigen). */
+  readonly bookingOptions = computed<SelectOption[]>(() => {
+    const tripId = Number(this.tripValue() || this.editing()?.trip || this.request()?.tripId || 0);
+    const own = this.bookings().filter((b) => b.trip === tripId);
+    return own.length ? [{ value: '', label: 'Keiner Buchung zugeordnet' }, ...own.map((b) => ({ value: String(b.id), label: `${BOOKING_META[b.kind].label} · ${bookingTitle(b)}` }))] : [];
   });
 
   constructor() {
@@ -71,12 +87,17 @@ export class DocumentEditor {
       const req = this.request();
       if (req) untracked(() => this.reset(req));
     });
+    this.form.controls.valid_until.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe((v) => {
+      this.validValue.set(v ?? '');
+      if (!v) this.form.controls.remind_days_before.setValue('');
+    });
   }
 
   private reset(req: DocumentEditorRequest): void {
     const d = req.document;
     this.category.set(d?.category ?? 'BOOKING');
     this.file.set(null);
+    this.removeFile.set(false);
     this.error.set('');
     this.fileError.set('');
     this.submitted.set(false);
@@ -85,11 +106,14 @@ export class DocumentEditor {
       custom_category: d?.custom_category ?? '',
       trip: d?.trip ? String(d.trip) : req.tripId ? String(req.tripId) : '',
       valid_until: d?.valid_until ?? '',
+      remind_days_before: d?.remind_days_before ? String(d.remind_days_before) : '',
       issuing_country: d?.issuing_country ?? '',
       visibility: d?.visibility ?? 'PRIVATE',
       note: d?.note ?? '',
+      booking: d?.booking ? String(d.booking) : req.bookingId ? String(req.bookingId) : '',
     });
     this.tripValue.set(this.form.controls.trip.value);
+    this.validValue.set(this.form.controls.valid_until.value);
   }
 
   readonly title = computed(() => (this.editing() ? 'Dokument bearbeiten' : 'Dokument hinzufügen'));
@@ -106,6 +130,7 @@ export class DocumentEditor {
   tripChanged(value: string): void {
     this.form.controls.trip.setValue(value);
     this.tripValue.set(value);
+    this.form.controls.booking.setValue(''); // eine Buchung gehört immer zu genau einer Reise
     if (!value) this.form.controls.visibility.setValue('PRIVATE');
   }
   pick(event: Event): void {
@@ -123,6 +148,7 @@ export class DocumentEditor {
       return;
     }
     this.file.set(file);
+    this.removeFile.set(false);
   }
 
   save(): void {
@@ -130,16 +156,19 @@ export class DocumentEditor {
     const v = this.form.getRawValue();
     if (!v.title.trim() || this.saving()) return;
     const trip = this.trips().length ? (v.trip ? Number(v.trip) : null) : (this.editing()?.trip ?? this.request()?.tripId ?? null);
-    const data: Partial<TravelDocument> = {
+    const data: Partial<TravelDocument> & { remove_file?: boolean } = {
       category: this.category(),
       custom_category: v.custom_category.trim(),
       title: v.title.trim(),
       trip,
       valid_until: v.valid_until || null,
+      remind_days_before: v.valid_until && v.remind_days_before ? Number(v.remind_days_before) : null,
       issuing_country: this.sensitive() ? v.issuing_country.trim() : '',
       visibility: trip && !this.sensitive() ? (v.visibility as TravelDocument['visibility']) : 'PRIVATE',
       note: v.note.trim(),
+      booking: trip && v.booking && this.bookingOptions().some((o) => o.value === v.booking) ? Number(v.booking) : null,
     };
+    if (this.removeFile() && !this.file() && this.editing()?.has_file) data.remove_file = true;
     this.saving.set(true);
     this.error.set('');
     this.api
