@@ -113,3 +113,26 @@ def test_nginx_serves_static_in_both_variants():
     assert 'alias /usr/share/nginx/static/;' in docker
     assert 'COPY --from=static /app/staticfiles/ /usr/share/nginx/static/' in (DOCKER / 'web.Dockerfile').read_text(encoding='utf-8')
     assert 'collectstatic --noinput' in (ROOT / 'deploy' / 'scripts' / 'update.sh').read_text(encoding='utf-8')
+
+
+# ------------------------------------------------------------------ Zugriffslogs (Sicherheitsprüfung Reisen, F-13)
+def test_access_logs_never_contain_the_query_string():
+    """„?q=…“ enthält Suchtexte: nginx (beide Wege) und gunicorn protokollieren nur den Pfad, ohne Referer."""
+    for path in (ROOT / 'deploy' / 'nginx' / '4inone.conf', DOCKER / 'nginx' / '4inone.conf.template'):
+        text = path.read_text(encoding='utf-8')
+        log_format = text.split('log_format fourinone', 1)[1].split(';', 1)[0]
+        for leaking in ('$request ', '$request"', '$request_uri', '$args', '$query_string', '$http_referer'):
+            assert leaking not in log_format, f'{path.name}: {leaking}'
+        assert text.count('access_log /var/log/nginx/access.log fourinone;') == text.count('\nserver {'), path.name
+    dockerfile = (DOCKER / 'backend.Dockerfile').read_text(encoding='utf-8')
+    log_format = dockerfile.split('"--access-logformat"', 1)[1]
+    assert '%(U)s' in log_format
+    for leaking in ('%(r)s', '%(q)s', '%(f)s'):
+        assert leaking not in log_format
+
+
+def test_restore_guides_name_the_keys_and_clean_up():
+    for path in (ROOT / 'deploy' / 'ANLEITUNG.md', DOCKER / 'ANLEITUNG.md'):
+        restore = path.read_text(encoding='utf-8').lower().split('urückspielen', 1)[1]
+        for needed in ('secret_key', 'boarding_pass_keys', 'travel_document_keys', 'mktemp -d', 'rm -rf "$restore"'):
+            assert needed in restore, f'{path}: {needed}'

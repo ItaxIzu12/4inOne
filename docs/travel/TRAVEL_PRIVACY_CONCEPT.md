@@ -76,7 +76,7 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 | ruhende Daten: übrige Dokumente, Fotos, Datenbank | ⚠️ im Klartext auf dem Server; Plattenverschlüsselung ist Betriebssache und **nicht geprüft** |
 | Backups mit `age` verschlüsselt | ✅ Betrieb |
 | Schlüssel: `BOARDING_PASS_KEYS`, `TRAVEL_DOCUMENT_KEYS` (erster verschlüsselt, weitere entschlüsseln – Rotation ohne Datenverlust) | ✅ Code |
-| Ohne eigene Schlüssel wird aus `SECRET_KEY` abgeleitet; `deploy/docker/env.example` nennt die beiden Variablen nicht | ⚠️ Empfehlung: im Betrieb eigene Schlüssel setzen und getrennt vom Backup aufbewahren (Änderung an `deploy/` erst mit Freigabe) |
+| Ohne eigene Schlüssel wird aus `SECRET_KEY` abgeleitet | ⚠️ im Betrieb eigene Schlüssel setzen und getrennt vom Backup aufbewahren; Vorlage und Anleitungen nennen sie seit 27.12.2026 |
 | Secrets nur über Umgebung, nie im Repository | ✅ `docs/SECURITY.md` |
 
 ## 7. PWA und Offline-Speicher

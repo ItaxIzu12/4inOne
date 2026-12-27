@@ -47,9 +47,12 @@ Zwei Dateien, beide `chmod 600`, beide **nie** ins Repository:
 1. `/srv/4inone-data/docker.env` aus `deploy/docker/env.example`: Datenverzeichnis, Datenbank-Zugang, Adresse,
    Admin-Pfad, Ports.
 2. `/srv/4inone-data/backend.env` aus `.env.example`: die Django-Einstellungen wie beim Weg ohne Container
-   (`SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, Mailserver …).
+   (`SECRET_KEY`, `BOARDING_PASS_KEYS`, `TRAVEL_DOCUMENT_KEYS`, `DEBUG=False`, `ALLOWED_HOSTS`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, Mailserver …).
    **Nicht** eintragen: `DATABASE_URL`, `REDIS_URL`, `PRIVATE_MEDIA_ROOT`, `BEHIND_PROXY`, `RATE_LIMIT_CACHE`,
    `ADMIN_URL_PATH`. Diese setzt `compose.yml` selbst passend zum Aufbau.
+
+`SECRET_KEY`, `BOARDING_PASS_KEYS` und `TRAVEL_DOCUMENT_KEYS` auch in den Passwort-Manager legen: Sie sind **nicht** im
+Backup, und ohne sie bleiben Bordkarten, Buchungsnummern und Ausweise nach dem Zurückspielen unlesbar.
 
 KI bleibt aus (`AI_ENABLED` nicht setzen). Lumiknot läuft vollständig ohne den Personal AI Core
 (`docs/AI_INTEGRATION.md`).
@@ -106,13 +109,26 @@ Ausfall.
 
 **Zurückspielen** (einmal ausprobieren, bevor man es braucht):
 
+Du brauchst dafür **zwei Dinge aus dem Passwort-Manager**: den privaten `age`-Schlüssel und die Werte `SECRET_KEY`,
+`BOARDING_PASS_KEYS` und `TRAVEL_DOCUMENT_KEYS` von damals. Trage diese drei zuerst in `/srv/4inone-data/backend.env` ein. Mit anderen
+Werten startet Lumiknot zwar, aber Bordkarten, Buchungsnummern und Ausweise bleiben unlesbar.
+
+Der entpackte Ordner enthält alle Daten im **Klartext**: `mktemp -d` legt ihn nur für dich lesbar an, die letzte Zeile
+löscht ihn wieder. Alles in derselben Terminal-Sitzung ausführen. Den privaten `age`-Schlüssel danach ebenfalls vom Server
+löschen.
+
 ```bash
-age -d -i 4inone-backup.key 4inone_DATUM.tar.age | tar -xf - -C /tmp/restore
+RESTORE=$(mktemp -d)
+age -d -i 4inone-backup.key 4inone_DATUM.tar.age | tar -xf - -C "$RESTORE"
 c stop backend web
-c exec -T postgres sh -c 'pg_restore --clean --if-exists --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < /tmp/restore/db.dump
-tar -xf /tmp/restore/private_media.tar -C /srv/4inone-data/
+c exec -T postgres sh -c 'pg_restore --clean --if-exists --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$RESTORE/db.dump"
+tar -xf "$RESTORE/private_media.tar" -C /srv/4inone-data/
 c up -d
+rm -rf "$RESTORE"
 ```
+
+Danach prüfen: anmelden, eine Bordkarte und ein Ausweis-Dokument öffnen. Erst wenn beide erscheinen, stimmen auch die
+Schlüssel.
 
 ## 6. Updates
 

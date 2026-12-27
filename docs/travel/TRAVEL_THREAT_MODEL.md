@@ -46,7 +46,7 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 | T9 | Information Disclosure | ID-Existenz erraten (403 vs. 404) | Unsichtbar = 404 | ✅ |
 | T10 | Information Disclosure | Buchungsnummer in Antworten, Logs, Fehlern | verschlüsselt, `reference_hint`, Log-Test, generische 500er | ✅ |
 | T11 | Information Disclosure | Volume- oder Dump-Leck | Ausweis/Visum, Buchungsnummer, Bordkarte verschlüsselt; Backup mit `age` | ⚠️ übrige Dateien und DB im Klartext |
-| T12 | Information Disclosure | Schlüssel aus `SECRET_KEY` abgeleitet – ein Leck öffnet Sitzungen **und** Dokumente | eigene Schlüssel möglich, `check --deploy` warnt (`4inone.W004`) | ⚠️ nicht im Betriebsbeispiel gesetzt |
+| T12 | Information Disclosure | Schlüssel aus `SECRET_KEY` abgeleitet – ein Leck öffnet Sitzungen **und** Dokumente | eigene Schlüssel möglich, `check --deploy` warnt (`4inone.W004`) | ⚠️ in den Anleitungen genannt, Setzen ist Betriebssache |
 | T13 | Information Disclosure | Gerät verloren: Offline-Daten, Bordkarten-Code | Offline nur auf Wunsch, Ausweis nur nach Bestätigung, Ablauf, Löschen beim Abmelden | ⚠️ Schutz nur durch die Gerätesperre |
 | T14 | Information Disclosure | Suchtext an externen Ortsdienst ohne Zustimmung | Opt-in je Person (D41), Proxy ohne IP/Konto, abschaltbar | ✅ seit 04.12.2026 |
 | T15 | Information Disclosure | Standort im Foto (EXIF) | Neukodierung ohne Metadaten | ✅ |
@@ -68,7 +68,7 @@ Vollständige Liste mit Einstufung seit 27.12.2026: `TRAVEL_SECURITY_FINDINGS.md
 
 | Punkt | Bewertung | nächster Schritt |
 |---|---|---|
-| eigene Schlüssel im Betrieb (T12) | mittel | `TRAVEL_DOCUMENT_KEYS`, `BOARDING_PASS_KEYS` in `deploy/docker/env.example` aufnehmen (Freigabe für `deploy/`) |
+| eigene Schlüssel im Betrieb (T12) | mittel | `TRAVEL_DOCUMENT_KEYS`, `BOARDING_PASS_KEYS` auf dem Server setzen (Anleitungen seit 27.12.2026 ergänzt) |
 | Klartext-Dateien und Datenbank auf dem Server (T11) | mittel | Plattenverschlüsselung im Betrieb prüfen; Verschlüsselung aller Dokumente wäre eine Datenmigration (Freigabe) |
 | PDF-Prüfung heuristisch (T23) | niedrig bis mittel | echter PDF-Parser oder Virenscanner (neue Abhängigkeit/Infrastruktur, Freigabe) |
 | kein Virenscanner, keine Quarantäne (T25, T26) | mittel | ClamAV als eigener Dienst (Freigabe) |

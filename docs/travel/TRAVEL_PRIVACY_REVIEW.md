@@ -17,7 +17,7 @@ Stand 27.12.2026. Prüft, ob der Code die Zusagen aus `TRAVEL_PRIVACY_CONCEPT.md
 | Zugriff endet mit der Teilnahme | für die Reise eingehalten; geteilte Dokumente und Offline-Kopien blieben → **behoben** (F-01, F-06) |
 | Kontolöschung entfernt alles der Person | private Buchungen in Reisen anderer blieben → **behoben** (F-05) |
 | Abmelden leert das Gerät | eingehalten; bei Netzfehler wurde Erfolg vorgetäuscht → **behoben** (F-07) |
-| keine Inhalte in Logs | Anwendung eingehalten; Zugriffslogs enthalten Suchtexte → **offen** (F-13) |
+| keine Inhalte in Logs | Anwendung eingehalten; Zugriffslogs enthielten Suchtexte → **behoben** (F-13); Fehlerzeilen von nginx nennen sie noch (F-23) |
 
 ## 2. Weitergabe an andere
 
@@ -53,7 +53,7 @@ Stand 27.12.2026. Prüft, ob der Code die Zusagen aus `TRAVEL_PRIVACY_CONCEPT.md
 
 | Risiko | Schwere |
 |---|---|
-| Suchtexte in Zugriffslogs (F-13) | mittel |
+| Suchtexte in Fehlerzeilen von nginx (F-23) | niedrig |
 | Dokumente außer Ausweis/Visum und Datenbank unverschlüsselt auf dem Server (F-16) | mittel |
 | gemeinsamer Schlüssel ohne eigene Einstellung (F-11) | mittel |
 | ungesperrtes Gerät: Offline-Daten lesbar (F-18) | niedrig |

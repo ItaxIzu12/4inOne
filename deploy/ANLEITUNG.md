@@ -135,6 +135,8 @@ cp ../.env.example .env && chmod 600 .env
 ```ini
 DEBUG=False
 SECRET_KEY=                      # neu erzeugen, siehe Kommentar in der Datei — NIE den lokalen nehmen
+BOARDING_PASS_KEYS=              # eigener Zufallswert (gleicher Befehl) – Bordkarten und Buchungsnummern
+TRAVEL_DOCUMENT_KEYS=            # eigener Zufallswert – Ausweise und Visa
 ALLOWED_HOSTS=4inone.de
 ADMIN_URL_PATH=                  # zufällig, z. B. python3 -c "import secrets; print(secrets.token_urlsafe(12))"
 # Django-Admin bleibt in Produktion aus (ADMIN_ENABLED nicht setzen) – Betrieb über das Admin-Panel mit Zwei-Faktor.
@@ -163,6 +165,11 @@ DEFAULT_FROM_EMAIL=Lumiknot <hallo@4inone.de>
 VAPID_PRIVATE_KEY=
 VAPID_SUBJECT=mailto:hallo@4inone.de
 ```
+
+`SECRET_KEY`, `BOARDING_PASS_KEYS` und `TRAVEL_DOCUMENT_KEYS` gehören auch in den Passwort-Manager: Das Backup enthält sie
+**nicht**, und ohne sie sind Bordkarten, Buchungsnummern und Ausweise nach dem Zurückspielen unlesbar. Setzt du die beiden
+Reise-Schlüssel erst später, bleiben ältere Daten lesbar, solange der bisherige `SECRET_KEY` gilt (oder in
+`SECRET_KEY_FALLBACKS` steht).
 
 Der Anzeigename im Absender ist seit dem Rebranding „Lumiknot“; die Adresse bleibt bei der bestehenden Domain, bis es
 eine Lumiknot-Domain gibt (`docs/REBRANDING_MIGRATION.md`, Phase 4). Auf einem bereits laufenden Server diese Zeile in
@@ -313,15 +320,28 @@ sonst fehl.
 
 ### Backup zurückspielen (einmal ausprobieren, bevor du es brauchst!)
 
+Du brauchst dafür **zwei Dinge aus dem Passwort-Manager**: den privaten `age`-Schlüssel und die Werte `SECRET_KEY`,
+`BOARDING_PASS_KEYS` und `TRAVEL_DOCUMENT_KEYS` von damals. Trage diese drei zuerst in `backend/.env` ein. Mit anderen
+Werten startet Lumiknot zwar, aber Bordkarten, Buchungsnummern und Ausweise bleiben unlesbar.
+
+Der entpackte Ordner enthält alle Daten im **Klartext**: `mktemp -d` legt ihn nur für dich lesbar an, die letzte Zeile
+löscht ihn wieder. Alles in derselben Terminal-Sitzung ausführen. Den privaten `age`-Schlüssel danach ebenfalls vom Server
+löschen.
+
 Am besten auf einem Testserver:
 
 ```bash
-age -d -i 4inone-backup.key 4inone_DATUM.tar.age | tar -xf - -C /tmp/restore
+RESTORE=$(mktemp -d)
+age -d -i 4inone-backup.key 4inone_DATUM.tar.age | tar -xf - -C "$RESTORE"
 sudo systemctl stop 4inone
-pg_restore --clean --if-exists --no-owner -d "postgres://fourinone:PASSWORT@localhost:5432/fourinone" /tmp/restore/db.dump
-tar -xf /tmp/restore/private_media.tar -C /srv/4inone-data/
+pg_restore --clean --if-exists --no-owner -d "postgres://fourinone:PASSWORT@localhost:5432/fourinone" "$RESTORE/db.dump"
+tar -xf "$RESTORE/private_media.tar" -C /srv/4inone-data/
 sudo systemctl start 4inone
+rm -rf "$RESTORE"
 ```
+
+Danach prüfen: anmelden, eine Bordkarte und ein Ausweis-Dokument öffnen. Erst wenn beide erscheinen, stimmen auch die
+Schlüssel.
 
 ## 9. Updates einspielen
 
