@@ -1,5 +1,6 @@
 import { Locator, Page, expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { dateCell } from './helpers';
 
 // Haushalt › Inventar (Home Phase 07, Demo): Gegenstände mit Kaufdaten, Garantie/Gewährleistung, Wartungsplänen mit
 // Historie und Dokumenten. Rechte, Dateiprüfung und Aufräumen prüft das Backend: backend/haushalt/test_inventar_phase07.py.
@@ -18,15 +19,8 @@ function iso(days: number): string {
 
 /** Datum im eigenen Kalender wählen: öffnen, monatsweise blättern, Tag antippen. */
 async function pickDate(page: Page, scope: Locator, inputId: string, day: string): Promise<void> {
-  await scope.locator(`#${inputId}`).click();
-  await expect(page.locator('.dp__title')).toBeVisible();
-  const cell = page.locator(`.dp__cell[data-iso="${day}"]:not([disabled])`);
-  // Tage des Nachbarmonats am Rand sind gesperrt: blättern, bis der Tag wählbar ist
-  for (let i = 0; i < 30 && !(await cell.isVisible()); i++) {
-    const title = await page.locator('.dp__title').innerText();
-    await page.getByRole('button', { name: day < iso(0) ? 'Vorheriger Monat' : 'Nächster Monat' }).click();
-    await expect(page.locator('.dp__title')).not.toHaveText(title);
-  }
+  // Der Kalender öffnet im Monat des schon gewählten Datums: Richtung nach dem angezeigten Monat, nicht nach heute
+  await dateCell(page, scope.locator(`#${inputId}`), day);
   // Das Raster wird beim Bewegen der Maus neu gezeichnet: Klick im Seitenkontext auslösen, sobald der Tag da ist
   await page.waitForFunction((day) => {
     const el = document.querySelector<HTMLButtonElement>(`.dp__cell[data-iso="${day}"]:not([disabled])`);
