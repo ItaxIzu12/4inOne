@@ -26,11 +26,12 @@ const NEXT_TASKS = 4;
  * die Reisedetails. Konkrete Zahlen statt eines erfundenen Scores; jede Karte führt in ihren Reiter.
  */
 import { TripOfflineCard } from '../shared/offline/trip-offline-card';
+import { TripConsequencesCard } from './trip-consequences';
 import { TripHomePrep } from './trip-home-prep';
 import { TripSuggestionsCard } from './trip-suggestions-card';
 @Component({
   selector: 'app-trip-overview',
-  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripCoverImage, TripHomePrep, TripPass, TripOfflineCard, TripPrivateNote, TripSuggestionsCard],
+  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripConsequencesCard, TripCoverImage, TripHomePrep, TripPass, TripOfflineCard, TripPrivateNote, TripSuggestionsCard],
   templateUrl: './trip-overview.html',
   styleUrls: ['../shared/trip-common.scss', './trip-overview.scss'],
 })

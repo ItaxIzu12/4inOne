@@ -7,6 +7,7 @@ from connections.home_views import (
     AssetMaintenancePlannerView,
     MaintenancePlannerView,
     ShoppingTripFinanceView,
+    TripCancelView,
     TripHomeView,
     TripShoppingView,
     HomePreparationsView,
@@ -50,6 +51,8 @@ urlpatterns = [
     path('suggestions/dismiss/', SuggestionDismissView.as_view(), name='connection-suggestions-dismiss'),
     path('reisen/<id:trip_id>/erinnerungen/', TripRemindersView.as_view(), name='trip-reminders'),
     path('reisen/<id:trip_id>/sparziel/', TripSavingsView.as_view(), name='trip-savings'),
+    # Travel TC7: Folgen einer abgesagten Reise
+    path('reisen/<id:trip_id>/folgen/', TripCancelView.as_view(), name='trip-cancel'),
     path('reisen/<id:trip_id>/finanzen/', TripFinanceStatesView.as_view(), name='trip-finance-states'),
     path('reisen/ausgaben/<id:expense_id>/finanzen/', TripExpenseFinanceView.as_view(), name='trip-expense-finance'),
     # Home Phase 08: Lumiknot Home in der Connection Engine (docs/home/HOME_CONNECTION_ENGINE.md)

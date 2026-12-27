@@ -591,4 +591,22 @@ export class DemoHomeLinksApi {
       }),
     );
   }
+
+  /** TC7 „Von der Liste löschen“: nur offene Einträge aus dieser Reise; Gekauftes bleibt (wie backend trip_cancel.py). */
+  openTripShopping(tripId: Id): Observable<{ packing: string; item: Id; name: string }[]> {
+    return forkJoin({ state: this.tripShopping(tripId), list: this.household.getShopping(null) }).pipe(
+      map(({ state, list }) =>
+        state.items.filter((i) => i.status === 'on_list').flatMap((i) => {
+          const rec = this.shopping.get(String(i.packing_item));
+          const entry = list.items.find((x) => String(x.id) === String(rec?.item));
+          return entry ? [{ packing: String(i.packing_item), item: entry.id, name: entry.name }] : [];
+        }),
+      ),
+    );
+  }
+  removeTripShopping(tripId: Id): Observable<unknown> {
+    return this.openTripShopping(tripId).pipe(
+      switchMap((rows) => (rows.length ? forkJoin(rows.map((r) => this.household.deleteItem(r.item).pipe(map(() => this.shopping.delete(r.packing))))) : of([]))),
+    );
+  }
 }

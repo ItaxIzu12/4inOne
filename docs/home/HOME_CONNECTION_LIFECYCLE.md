@@ -69,6 +69,6 @@ man beim Lösen „Termin auch löschen“ wählt. Wartungsplan gelöscht → Ve
 | Vorlagen | Müll (1 Tag vorher), Verderbliches (2, ab 2 Reisetagen empfohlen), Wäsche (3), Pflanzen (4, ab 3 Reisetagen), Fenster (am Abreisetag) |
 | Anlegen | Erwachsene mit Haushalt, die die Reise bearbeiten dürfen; Fälligkeit zwischen heute und Reisebeginn; eine Aufgabe je Vorlage und Reise (`exists` beim zweiten Mal) |
 | Reise verschoben | offene, nicht von Hand geänderte Aufgaben ziehen um die Verschiebung mit (nie vor heute); mehrfaches Speichern ändert nichts doppelt |
-| Reise abgesagt | Aufgaben bleiben; Hinweis und „Alle offenen Aufgaben entfernen“ (archiviert, nicht gelöscht) |
+| Reise abgesagt | Aufgaben bleiben; in der Reise „Was hängt an dieser Reise?“ › „Archivieren“ (Travel TC7; archiviert, nicht gelöscht) |
 | Reise begonnen/kein Start | keine neuen Aufgaben (400) |
 | Löschen | Reise gelöscht → Aufgaben bleiben; Aufgabe gelöscht → Vorlage wieder frei |

@@ -2,8 +2,8 @@
 
 Stand 18.12.2026. Reihenfolge der Erweiterungen aus [`TRAVEL_FUTURE_INTEGRATIONS.md`](TRAVEL_FUTURE_INTEGRATIONS.md)
 nach Nutzen, Risiko und Abhängigkeit. **Jede Stufe braucht eine eigene Freigabe.** Laufende Pläne mit Vorrang:
-Erinnerungen R2–R6 ([`TRAVEL_REMINDER_SYSTEM.md`](TRAVEL_REMINDER_SYSTEM.md) § 5) und Connection-Erweiterungen TC4,
-TC5, TC7 ([`TRAVEL_CONNECTION_ENGINE.md`](TRAVEL_CONNECTION_ENGINE.md) § 4). Regeln:
+Erinnerungen R2–R6 ([`TRAVEL_REMINDER_SYSTEM.md`](TRAVEL_REMINDER_SYSTEM.md) § 5) und Connection-Erweiterungen
+TC1–TC7, alle gebaut bis 27.12.2026 ([`TRAVEL_CONNECTION_ENGINE.md`](TRAVEL_CONNECTION_ENGINE.md) § 4). Regeln:
 [`TRAVEL_EXTENSION_ARCHITECTURE.md`](TRAVEL_EXTENSION_ARCHITECTURE.md), KI: [`TRAVEL_AI_INTEGRATION.md`](TRAVEL_AI_INTEGRATION.md).
 
 ## 1. Leitlinie

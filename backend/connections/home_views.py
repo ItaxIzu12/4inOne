@@ -151,6 +151,21 @@ class TripShoppingView(_HomeView):
         return Response({**state, 'results': results}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
+class TripCancelView(_HomeView):
+    """/reisen/<id>/folgen/ — Travel TC7. GET: was an einer abgesagten Reise noch hängt (nur, was ich auslösen darf) ·
+    POST {key} führt genau eine Folge aus."""
+
+    def get(self, request, trip_id):
+        from connections import trip_cancel
+
+        return Response(trip_cancel.state(request.user, trip_id))
+
+    def post(self, request, trip_id):
+        from connections import trip_cancel
+
+        return Response(trip_cancel.resolve(request.user, trip_id, self.body(request).get('key')))
+
+
 class HomePreparationsView(_HomeView):
     """/home/vorbereitung/ — GET: Reisevorbereitungen des eigenen Haushalts für die Haushaltsübersicht (Home Phase 09)."""
 

@@ -1024,6 +1024,10 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 - **Reise › Packliste: Einkaufsliste (20.12.2026, TC5):** Zustand je Punkt nur mit `app-status-label` (neutral „Kaufen“,
   info „Auf der Einkaufsliste“, success „Gekauft“), Aktion in einer ruhigen Karte `.buy` statt eines Banners. Fokus am
   Handy: solange „Nach oben“ sichtbar ist, gilt `scroll-padding-bottom: 132px` (styles.css), damit nichts darunter liegt.
+- **Reise › Übersicht: „Was hängt an dieser Reise?“ (27.12.2026, TC7):** `overview/trip-consequences`, nur bei abgesagter
+  Reise direkt unter „Wieder aufnehmen“ und statt „Zuhause vorbereiten“. Zeilen wie „Vorschläge zur Reise“ (Symbol,
+  Titel, Beispiele, Grund in `.muted`), je Folge genau ein `.soft`-Knopf (44 px). Endgültiges oder Gemeinsames fragt in
+  derselben Zeile nach; der Fokus geht auf „Ja, …“, bei Abbruch zurück, nach dem Ausführen auf die Überschrift.
 - **Profil: Reise-Erinnerungen (Travel R4, 18.12.2026):** `features/profile/travel-reminder-settings` – Karte
   `.data-export.reminders` nach „Push-Mitteilungen“, echte `<table>` (Kopf „Erinnerung / Glocke / Push“, Zeilenkopf
   `th scope=row` mit Name und `small`-Hinweis), Haken = projektweite runde Checkbox in `.reminders__hit` (44 × 44 px),

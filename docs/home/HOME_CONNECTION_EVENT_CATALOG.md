@@ -44,7 +44,8 @@ eigenen Verlauf: die Bewegungshistorie des Vorrats (`StockOperation`, Herkunft `
 | Planner-Fehler beim Nachziehen | Ausnahme im Zieldienst | Status `FAILED`, Wartung bleibt gespeichert | `FAILED` |
 | Reisevorbereitung angelegt | Klick | `Task` je Vorlage + `TripHomeTask` + `AFFECTS` | `TRIP_HOME` · `CREATE` |
 | Reise verschoben | `Trip` gespeichert | unberührte offene Aufgaben um die Verschiebung nachziehen (nie vor heute) | `UPDATE` |
-| Reise abgesagt | `Trip` gespeichert | nichts ändert sich; Hinweis + „Alle offenen Aufgaben entfernen“ | – |
+| Reise abgesagt | `Trip` gespeichert | nichts ändert sich; die Reise zeigt „Was hängt an dieser Reise?“ (Travel TC7) | – |
+| Absage: Einkaufseinträge gelöscht (Travel TC7) | Klick mit Rückfrage | offene `ShoppingItem` der Reise gelöscht, Zuordnung weg; Gekauftes bleibt | `TRIP_SHOPPING` · `UNLINK` |
 | Aufgaben entfernt | Klick | offene Aufgaben archiviert, Verknüpfung weg | `UNLINK` |
 | Reise / Aufgabe gelöscht | Reisen / Haushalt | Verknüpfung weg, andere Seite bleibt | `SOURCE_GONE` / `TARGET_GONE` |
 | Packliste → Einkaufsliste (Travel TC5) | Klick „Auf Einkaufsliste“ | `ShoppingItem` je markiertem Punkt + `TripShoppingItem` | `TRIP_SHOPPING` · `CREATE` |

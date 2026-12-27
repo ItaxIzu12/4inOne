@@ -47,7 +47,7 @@ Pausieren und Trennen der `AutoLink` stoppt die Anzeige.
 | Vorschlag Sparziel → Sparziel | `Connection` (Paar-Constraint) | `suggestions.accept` | vorhanden |
 | Haushaltsaufgabe in der Reise → verschoben/übergeben | `Connection` `AFFECTS` | `suggestions.accept` | vorhanden |
 | Flug mit Check-in → Reiseaufgabe | `TripCheckinTask` (booking_id) | Vorschlag TC3 | geplant |
-| Packlisten-Punkt → Einkaufsposten | `TripShoppingItem` (packing_item_id) | Knopf TC5 | geplant |
+| Packlisten-Punkt → Einkaufsposten | `TripShoppingItem` (packing_item_id) | Knopf TC5 | ja (20.12.2026) |
 
 ## 4. Änderung, Absage, Löschen
 
@@ -55,7 +55,7 @@ Pausieren und Trennen der `AutoLink` stoppt die Anzeige.
 |---|---|---|---|
 | Reise geändert (Zeitraum verschoben) | sofort neu berechnet | **unberührte** offene Haushaltsaufgaben wandern um dieselbe Spanne, nie vor heute (`trip_home.trip_changed`); von Hand geänderte bleiben. Buchungen in Finanzen bleiben (Betrag und Datum gehören Finanzen). Plan TC3: unberührte Check-in-Aufgabe folgt `checkin_opens_at` | bleiben |
 | Buchung geändert (Check-in-Zeit, Preis) | sofort neu | TC3 wie oben; Preis ändert keine gebuchte Ausgabe, Reisen zeigt die Abweichung | bleiben |
-| Reise abgesagt (`CANCELLED`) | alle Kalendereinträge der Reise verschwinden (`trip_problem`: „Die Reise ist abgesagt.“), die Verknüpfung zeigt den Grund | nichts wird gelöscht. Die Reise zeigt „Vorbereitung entfernen“ (archiviert nur offene Aufgaben). Plan TC7: Folgenliste mit einem Knopf je Bereich | bleiben, bis die Person trennt |
+| Reise abgesagt (`CANCELLED`) | alle Kalendereinträge der Reise verschwinden (`trip_problem`: „Die Reise ist abgesagt.“), die Verknüpfung zeigt den Grund | nichts wird gelöscht. Die Reise zeigt „Vorbereitung entfernen“ (archiviert nur offene Aufgaben). Seit TC7 (27.12.2026) steht das in der Folgenliste „Was hängt an dieser Reise?“ (`trip_cancel.py`) mit einem Knopf je Folge; sie ersetzt bei abgesagten Reisen die Karte „Zuhause vorbereiten“ | bleiben, bis die Person trennt |
 | Buchung storniert | Termin verschwindet | Ausgabe und Buchung in Finanzen bleiben; eine Erstattung wird als eigene Ausgabe der Art Erstattung erfasst und nach TC1 als `REFUND` gebucht | bleiben |
 | Reise gelöscht | weg | Zieldatensätze bleiben; nur Zuordnungen werden per Signal gelöscht (`signals.py`) | per Signal gelöscht; `AutoLinkEvent SOURCE_GONE` |
 | Reiseausgabe gelöscht | – | Buchung in Finanzen bleibt, Zuordnung weg | Verbindung bleibt, solange die Reise existiert |

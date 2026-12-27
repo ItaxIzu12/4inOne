@@ -78,6 +78,6 @@ Empfohlene Reihenfolge (Begründung in `TRAVEL_CONNECTION_ENGINE.md` § 7):
 2. ~~TC2~~ gebaut 18.12.2026 (mit der Karte „Vorschläge zur Reise“);
 3. ~~TC3~~ gebaut 18.12.2026;
 4. ~~TC6~~ gebaut 18.12.2026;
-5. TC7;
-6. TC5;
-7. TC4.
+5. ~~TC7~~ gebaut 27.12.2026;
+6. ~~TC5~~ gebaut 20.12.2026;
+7. ~~TC4~~ gebaut 20.12.2026.

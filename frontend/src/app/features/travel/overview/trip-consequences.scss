@@ -1,0 +1,59 @@
+// Reise › Übersicht › Was hängt an dieser Reise? (Travel TC7): Zeilen wie „Vorschläge zur Reise“, je Folge ein Knopf.
+:host {
+  display: block;
+  margin: var(--space-4) 0;
+}
+:host:empty {
+  display: none;
+}
+.tcq {
+  display: grid;
+  gap: var(--space-2);
+}
+.tcq__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tcq__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.tcq__item + .tcq__item {
+  border-top: var(--border-width) solid var(--line);
+}
+.tcq__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--blue);
+}
+.tcq__body {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tcq__entries,
+.tcq__actions span {
+  font-size: var(--fs-secondary);
+}
+.tcq__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+}
+.tcq__actions button {
+  min-height: 44px;
+}
+.tcq__error {
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
