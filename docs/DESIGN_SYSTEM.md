@@ -2661,3 +2661,9 @@ waagerecht. Geändert:
   - `app-segmented` (`.seg__option::before`, `inset: -3px 0`, optisch weiter 38 px);
   - `.dc-card__link`.
 - Kein neues Token, keine neue Farbe, kein neues Symbol.
+
+### Einstellungen › Abmelden: Fehler sichtbar (27.12.2026)
+
+`.settings-logout` ist während des Abmeldens gesperrt („Wird abgemeldet …“). Scheitert es, bleibt die Seite stehen;
+unter dem Knopf steht mittig in `--error`, dass die Person noch angemeldet ist (`appErrorNotice` mit
+`persistentError`, wie im Profil). Kein neues Token, keine neue Komponente.

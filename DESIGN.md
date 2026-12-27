@@ -231,3 +231,5 @@ Bereichsübersicht: kompaktes Viererband vor Heute (mobil 2 × 2), Kontextkarte 
   Aktueller Code enthält 20-/24-px-Radien und eine Verlaufskopfkarte; der Widerspruch zu den flachen Markenregeln
   bleibt offen und ist keine neue Freigabe. Bereits enthalten: eindeutiger Sparbuch-Bereich, robuste Diagramm-
   Ausblendung, Startleitfaden-Kontraste. Details und Nachweis: `docs/audits/FINANCE_ALIGNMENT_2026-12-15.md`.
+- Einstellungen › Abmelden (27.12.2026): Scheitert das Abmelden, bleibt die Seite stehen und sagt es unter dem Knopf
+  (`--error`, `appErrorNotice` mit `persistentError`). Nie zur Anmeldeseite führen, solange die Sitzung noch gilt.

@@ -81,6 +81,7 @@ export class TripStore {
           this.trips.set(trips);
           this.loading.set(false);
           loaded?.(trips);
+          void this.offline.dropMissing(trips);
         },
         error: (e: { status?: number } | null) => {
           this.loading.set(false);

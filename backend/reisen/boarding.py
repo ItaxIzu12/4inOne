@@ -18,6 +18,7 @@ import io
 import json
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -54,6 +55,12 @@ def decrypt(token: str) -> str | None:
     return crypto.BOARDING.decrypt_text(token)
 
 
+def clean_text(value) -> str:
+    """Text aus einer fremden Datei ohne Steuerzeichen, NUL und halbe Unicode-Zeichen – die Datenbank nimmt sie nicht
+    an, und in der Anzeige haben sie nichts verloren (Sicherheitsprüfung 27.12.2026)."""
+    return ''.join(c if c.isprintable() else ' ' if c.isspace() else '' for c in str(value)).strip()
+
+
 # --------------------------------------------------------------------------- BCBP (IATA Resolution 792)
 
 
@@ -78,6 +85,12 @@ class PassData:
     gate: str = ''
     group: str = ''
     extra: dict = field(default_factory=dict)
+
+    def cleaned(self) -> PassData:
+        for name, value in vars(self).items():
+            if isinstance(value, str):
+                setattr(self, name, clean_text(value))
+        return self
 
 
 def _julian_to_date(day_of_year: int, today: date | None = None) -> date | None:
@@ -108,11 +121,11 @@ def _name(raw: str) -> str:
 
 def parse_bcbp(message: str, today: date | None = None) -> PassData | None:
     """Pflichtteil eines BCBP-Codes (beginnt mit „M“ und der Anzahl der Flüge); None, wenn es keiner ist."""
-    if not message or len(message) < 58 or message[0] != 'M' or not message[1].isdigit():
+    if not message or len(message) < 58 or message[0] != 'M' or not message[1].isdecimal():
         return None
     try:
         flight_digits = message[39:44].strip().lstrip('0') or '0'
-        day = int(message[44:47]) if message[44:47].strip().isdigit() else 0
+        day = int(message[44:47]) if message[44:47].strip().isdecimal() else 0
         seat = message[48:52].strip().lstrip('0')
         sequence = message[52:57].strip().lstrip('0')
     except (ValueError, IndexError):
@@ -131,7 +144,7 @@ def parse_bcbp(message: str, today: date | None = None) -> PassData | None:
     )
     if not (re.fullmatch(r'[A-Z]{3}', data.from_code) and re.fullmatch(r'[A-Z]{3}', data.to_code)):
         return None
-    return data
+    return data.cleaned()
 
 
 def parse_bcbp_legs(message: str, today: date | None = None) -> list[PassData]:
@@ -152,7 +165,7 @@ def parse_bcbp_legs(message: str, today: date | None = None) -> list[PassData]:
         chunk = message[pos:pos + 35]
         if len(chunk) < 35:
             break
-        day = int(chunk[21:24]) if chunk[21:24].strip().isdigit() else 0
+        day = int(chunk[21:24]) if chunk[21:24].strip().isdecimal() else 0
         leg = PassData(
             passenger_name=first.passenger_name,
             pnr=chunk[0:7].strip(),
@@ -167,7 +180,7 @@ def parse_bcbp_legs(message: str, today: date | None = None) -> list[PassData]:
         )
         if not (re.fullmatch(r'[A-Z]{3}', leg.from_code) and re.fullmatch(r'[A-Z]{3}', leg.to_code)):
             break
-        legs.append(leg)
+        legs.append(leg.cleaned())
         pos += 35
     return legs
 
@@ -192,38 +205,31 @@ def _field_value(fields: list, *needles: str) -> tuple[str, str]:
 
 def parse_pkpass(data: bytes, today: date | None = None) -> tuple[str, str, PassData]:
     """(Format, Code-Inhalt, Angaben) aus einer Wallet-Datei. Liest nur pass.json – Bilder und Signatur nicht."""
-    if len(data) > MAX_PKPASS_BYTES:
-        raise BoardingPassError('Die Datei ist zu groß (höchstens 5 MB).')
-    try:
-        archive = zipfile.ZipFile(io.BytesIO(data))
-        # Gleiche Archiv-Regeln wie bei allen Uploads (Zip-Bombe, Pfade, Verschlüsselung) – core/files.py
-        from core.files import archive_is_safe
-
-        if not archive_is_safe(archive):
-            raise BoardingPassError('Die Wallet-Datei ist beschädigt oder ungewöhnlich aufgebaut und wird nicht gelesen.')
-        info = archive.getinfo('pass.json')
-        if info.file_size > MAX_PASS_JSON_BYTES:
-            raise BoardingPassError('Die Wallet-Datei ist ungewöhnlich groß und wird nicht gelesen.')
-        payload = json.loads(archive.read(info).decode('utf-8-sig'))
-    except BoardingPassError:
-        raise
-    except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError):
-        raise BoardingPassError('Das ist keine lesbare Wallet-Datei (.pkpass).')
-    barcodes = payload.get('barcodes') or ([payload['barcode']] if isinstance(payload.get('barcode'), dict) else [])
+    payload = pkpass_payload(data)
+    barcodes = payload.get('barcodes')
+    if not isinstance(barcodes, list) or not barcodes:
+        barcodes = [payload.get('barcode')]
     barcode = next((b for b in barcodes if isinstance(b, dict) and b.get('message')), None)
     if not barcode:
         raise BoardingPassError('In der Wallet-Datei ist kein Code enthalten.')
-    fmt = PKPASS_FORMATS.get(barcode.get('format', ''), '')
+    fmt = PKPASS_FORMATS.get(str(barcode.get('format', '')), '')
     message = str(barcode['message'])[:MAX_MESSAGE]
     if not fmt:
         raise BoardingPassError('Dieses Code-Format wird noch nicht unterstützt.')
+    try:
+        message.encode('utf-8')
+    except UnicodeEncodeError:
+        raise BoardingPassError('Der Code in der Wallet-Datei ist beschädigt.') from None
 
     data_ = parse_bcbp(message, today) or PassData()
-    style = payload.get('boardingPass') or {}
-    all_fields = []
+    style = payload.get('boardingPass')
+    style = style if isinstance(style, dict) else {}
+    all_fields: list = []
     for group in ('headerFields', 'primaryFields', 'secondaryFields', 'auxiliaryFields', 'backFields'):
-        all_fields += style.get(group) or []
-    primary = [f for f in style.get('primaryFields') or [] if isinstance(f, dict)]
+        rows = style.get(group)
+        all_fields += rows if isinstance(rows, list) else []
+    primary = style.get('primaryFields')
+    primary = [f for f in primary if isinstance(f, dict)] if isinstance(primary, list) else []
     if len(primary) >= 2:
         data_.from_code = data_.from_code or str(primary[0].get('value', ''))[:3].upper()
         data_.to_code = data_.to_code or str(primary[1].get('value', ''))[:3].upper()
@@ -240,13 +246,16 @@ def parse_pkpass(data: bytes, today: date | None = None) -> tuple[str, str, Pass
         data_.flight_number = _field_value(all_fields, 'flight', 'flug')[0][:12]
     if not data_.passenger_name:
         data_.passenger_name = _field_value(all_fields, 'passenger', 'name', 'passagier')[0][:60]
-    return fmt, message, data_
+    return fmt, message, data_.cleaned()
 
 
 # --------------------------------------------------------------------------- Screenshot und PDF
 
 
 ZXING_FORMATS = {'QRCode': 'QR', 'Aztec': 'AZTEC', 'AztecCode': 'AZTEC', 'PDF417': 'PDF417', 'CompactPDF417': 'PDF417', 'Code128': 'CODE128'}
+
+
+PDF_DAMAGED = 'Das PDF ist beschädigt und lässt sich nicht lesen.'
 
 
 def _images_from_pdf(data: bytes):
@@ -262,6 +271,8 @@ def _images_from_pdf(data: bytes):
             width, height = page.get_size()
             scale = min(4.0, MAX_SCAN_SIDE / max(width, height, 1))  # ~ 288 dpi, höchstens 4000 px
             yield page.render(scale=scale).to_pil()
+    except pdfium.PdfiumError:
+        raise BoardingPassError(PDF_DAMAGED) from None
     finally:
         pdf.close()
 
@@ -338,6 +349,8 @@ def pdf_text(data: bytes) -> str:
                 parts.append(textpage.get_text_range()[:MAX_PDF_TEXT])
             finally:
                 textpage.close()
+    except pdfium.PdfiumError:
+        raise BoardingPassError(PDF_DAMAGED) from None
     finally:
         pdf.close()
     return '\n'.join(parts)[:MAX_PDF_TEXT]
@@ -359,8 +372,10 @@ def pkpass_payload(data: bytes) -> dict:
         payload = json.loads(archive.read(info).decode('utf-8-sig'))
     except BoardingPassError:
         raise
-    except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError):
-        raise BoardingPassError('Das ist keine lesbare Wallet-Datei (.pkpass).')
+    # RuntimeError deckt RecursionError ab (absichtlich tief verschachteltes JSON); zlib/NotImplementedError: beschädigter
+    # oder unbekannt gepackter Eintrag
+    except (zipfile.BadZipFile, zlib.error, KeyError, ValueError, EOFError, OSError, RuntimeError):
+        raise BoardingPassError('Das ist keine lesbare Wallet-Datei (.pkpass).') from None
     if not isinstance(payload, dict):
         raise BoardingPassError('Das ist keine lesbare Wallet-Datei (.pkpass).')
     return payload

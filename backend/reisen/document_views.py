@@ -11,7 +11,7 @@ checklist-templates/<id>/duplicate/  Kopie einer Vorlage (docs/travel/TRAVEL_CHE
 from __future__ import annotations
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import HttpResponse
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
@@ -109,7 +109,10 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
 
     def get_queryset(self):
         user = self.request.user
-        shared = Q(visibility=TravelDocument.Visibility.TRIP, trip__in=trips_visible_to(user))
+        # Geteilt nur, solange auch die Eigentümer:in noch dabei ist (Sicherheitsprüfung 27.12.2026)
+        shared = Q(visibility=TravelDocument.Visibility.TRIP, trip__in=trips_visible_to(user)) & (
+            Q(trip__owner=F('owner')) | Q(trip__participants__user=F('owner'))
+        )
         queryset = TravelDocument.objects.filter(Q(owner=user) | shared).select_related('trip').distinct()
         if self.action == 'list' and (category := choice_param(self.request.query_params, 'category', TravelDocument.Category.values)):
             queryset = queryset.filter(category=category)
@@ -118,6 +121,14 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
         if self.action == 'list':
             return queryset.filter(owner=user)
         return queryset
+
+    @staticmethod
+    def _replace_file(doc, content):
+        """Neue Datei ablegen; die alte erst nach dem Commit löschen – scheitert das Speichern, bleibt sie erhalten."""
+        storage, old = doc.file.storage, doc.file.name
+        doc.file.save('upload', content, save=False)
+        if old:
+            transaction.on_commit(lambda: storage.delete(old))
 
     def _attach(self, doc, upload):
         """Datei prüfen (core/files.py), Kontingent, bei Ausweis/Visum verschlüsseln."""
@@ -132,9 +143,7 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
 
         data = content.read()
         encrypted = doc.category in documents.ENCRYPTED_CATEGORIES
-        if doc.file:
-            doc.file.delete(save=False)
-        doc.file.save('upload', ContentFile(documents.encrypt(data) if encrypted else data), save=False)
+        self._replace_file(doc, ContentFile(documents.encrypt(data) if encrypted else data))
         doc.file_name, doc.content_type, doc.size, doc.encrypted = name, content_type, len(data), encrypted
 
     def perform_create(self, serializer):
@@ -152,6 +161,7 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
         if doc.owner_id != self.request.user.id:
             raise PermissionDenied('Nur wer das Dokument abgelegt hat, kann es ändern.')
 
+    @transaction.atomic
     def perform_update(self, serializer):
         self._own(serializer.instance)
         before = serializer.instance.category
@@ -176,8 +186,7 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
                 from django.core.files.base import ContentFile
 
                 encrypt = doc.category in documents.ENCRYPTED_CATEGORIES
-                doc.file.delete(save=False)
-                doc.file.save('upload', ContentFile(documents.encrypt(plain) if encrypt else plain), save=False)
+                self._replace_file(doc, ContentFile(documents.encrypt(plain) if encrypt else plain))
                 doc.encrypted = encrypt
                 doc.save()
 

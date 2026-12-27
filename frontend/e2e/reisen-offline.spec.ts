@@ -92,7 +92,25 @@ test('Reise und Ausweis offline nehmen, auf /offline ohne Server lesen, wieder e
   await page.getByRole('button', { name: 'Offline-Kopie entfernen' }).click();
   await expect(page.getByRole('button', { name: 'Offline verfügbar machen' })).toBeVisible();
   await page.goto('/reisen?trip=7&tab=dokumente');
-  await page.getByRole('button', { name: 'Reisepass Sophie offline auf diesem Gerät' }).click();
+  // Sofort klicken, bevor der Stand des Geräts gelesen ist: Die Kopie muss trotzdem verschwinden
+  await toggle.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const req = indexedDB.open('lumiknot-reisen-offline');
+            req.onsuccess = () => {
+              const count = req.result.transaction('docs').objectStore('docs').count();
+              count.onsuccess = () => {
+                req.result.close();
+                resolve(count.result);
+              };
+            };
+          }),
+      ),
+    )
+    .toBe(0);
   await page.unroute('**/api/v1/**');
   await page.route('**/api/v1/**', (r) => r.abort());
   await page.goto('/offline');

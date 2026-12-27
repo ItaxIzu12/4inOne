@@ -34,7 +34,7 @@ class SummaryQuerySerializer(serializers.Serializer):
         ids = []
         for part in parts:
             part = part.strip()
-            if not part.isdigit() or not 1 <= int(part) <= MAX_ID:
+            if not part.isdecimal() or len(part) > 19 or not 1 <= int(part) <= MAX_ID:
                 raise serializers.ValidationError('Ungültige ID.')
             ids.append(int(part))
         return ids

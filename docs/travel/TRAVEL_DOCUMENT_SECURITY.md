@@ -66,7 +66,7 @@ bräuchte eine Freigabe für die Infrastruktur.
 | Weg | Datei weg? | Stand |
 |---|---|---|
 | Dokument oder Idee löschen | ja, nach dem Commit | ✅ `reisen/file_cleanup.py` |
-| Datei ersetzen oder entfernen | alte Datei sofort | ✅ |
+| Datei ersetzen oder entfernen | alte Datei nach dem Commit | ✅ seit 27.12.2026 auch beim Ersetzen |
 | Konto löschen (CASCADE) | ja, nach dem Commit | ✅ seit 04.12.2026; vorher blieben Dateien liegen |
 | Löschen in der Datenbank scheitert | Datei bleibt (kein Datenverlust ohne Commit) | ✅ `test_failed_database_delete_keeps_the_file` |
 | Reise löschen | Dokumente bleiben bei der Eigentümerin (`trip` wird leer) | ✅ gewollt: Ausweis gehört der Person, nicht der Reise |

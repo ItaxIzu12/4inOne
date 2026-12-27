@@ -236,9 +236,10 @@ class TripIdeaViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelVi
         used = documents.used_bytes(self.request.user) - idea.image_size
         if used + content.size > documents.QUOTA:
             raise ValidationError({'image': 'Dein Speicher in Reisen ist voll (250 MB). Lösche ältere Dateien oder Fotos.'})
-        if idea.image:
-            idea.image.delete(save=False)
+        storage, old = idea.image.storage, idea.image.name
         idea.image.save('foto', content, save=False)
+        if old:  # altes Foto erst nach dem Commit löschen – scheitert das Speichern, bleibt es erhalten
+            transaction.on_commit(lambda: storage.delete(old))
         idea.image_type, idea.image_size = content_type, content.size
 
     def perform_create(self, serializer):
@@ -259,8 +260,9 @@ class TripIdeaViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelVi
                 self._attach(idea, upload)
                 idea.save()
             elif remove and idea.image:
-                idea.image.delete(save=False)
-                idea.image_type, idea.image_size = '', 0
+                storage, old = idea.image.storage, idea.image.name
+                transaction.on_commit(lambda: storage.delete(old))
+                idea.image, idea.image_type, idea.image_size = '', '', 0
                 idea.save()
 
     def perform_destroy(self, instance):

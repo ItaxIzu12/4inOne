@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 
 from django.db import transaction
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, pre_delete
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +43,20 @@ def _orphan_original(sender, instance, **kwargs):
         BoardingPassFile.objects.filter(pk=instance.original_id, passes__isnull=True).delete()
 
 
+def _private_bookings(sender, instance, **kwargs):
+    """Konto gelöscht → „Nur ich“-Buchungen in Reisen anderer gehen mit. `created_by` würde sonst nur leer, und die
+    Buchung (mit verschlüsselter Buchungsnummer) läge unsichtbar für alle weiter in der Datenbank."""
+    from .models import TripBooking
+
+    TripBooking.objects.filter(created_by=instance, visibility=TripBooking.Visibility.PRIVATE).delete()
+
+
 def register() -> None:
+    from django.contrib.auth import get_user_model
+
     from .models import BoardingPass, BoardingPassFile, TravelDocument, Trip, TripIdea
+
+    pre_delete.connect(_private_bookings, sender=get_user_model(), weak=False, dispatch_uid='reisen.user.private_bookings')
 
     post_delete.connect(_cleanup('file'), sender=TravelDocument, weak=False, dispatch_uid='reisen.document.file')
     post_delete.connect(_cleanup('image'), sender=TripIdea, weak=False, dispatch_uid='reisen.idea.image')

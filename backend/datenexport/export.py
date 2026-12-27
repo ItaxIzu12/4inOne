@@ -119,6 +119,23 @@ class _Export:
             self.names[user_id] = (other.first_name or other.email.split('@')[0]) if other else 'Gelöschtes Konto'
         return self.names[user_id]
 
+    def _trip_expenses(self, user, trips):
+        """Ausgaben gemeinsamer Reisen – mit denselben Grenzen wie die API (TripExpenseSerializer): Die Heimatwährung
+        einer anderen Person und die ID ihrer „Nur ich“-Buchung stehen nicht im Export (Sicherheitsprüfung 27.12.2026)."""
+        from core.models import home_currency_for
+
+        queryset = TripExpense._base_manager.filter(trip__in=trips)
+        home = home_currency_for(user)
+        hidden = set(queryset.filter(booking__isnull=False).exclude(booking__visibility='TRIP')
+                     .exclude(booking__created_by=user).values_list('pk', flat=True))
+        rows = self.rows(queryset)
+        for row in rows:
+            if row['home_currency'] not in (None, '', home):
+                row.update(home_currency='', amount_home=None, rate_to_home=None, rate_date=None)
+            if row['id'] in hidden:
+                row['booking_id'] = None
+        return rows
+
     def rows(self, queryset, *, exclude=(), files_dir=None):
         model = queryset.model
         self.exported_models.add(model._meta.label)
@@ -313,7 +330,7 @@ class _Export:
             'planung': self.rows(TripTask._base_manager.filter(trip__in=trips)),
             'packliste': self.rows(PackingItem._base_manager.filter(trip__in=trips)),
             'budget': self.rows(TripBudgetCategory._base_manager.filter(trip__in=trips)),
-            'ausgaben': self.rows(TripExpense._base_manager.filter(trip__in=trips)),
+            'ausgaben': self._trip_expenses(user, trips),
             'beglichen': self.rows(TripSettlement._base_manager.filter(trip__in=trips)),
             # Eigene Bordkarten: Angaben ja, der Code selbst nicht (Buchungscode, nur verschlüsselt gespeichert)
             'bordkarten': self.rows(BoardingPass._base_manager.filter(owner=user), exclude=('barcode_ciphertext', 'code_hash')),

@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { throwError } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { Einstellungen } from './settings';
 
 describe('Einstellungen', () => {
@@ -43,5 +45,18 @@ describe('Einstellungen', () => {
 
   it('offers Abmelden', () => {
     expect(render().textContent).toContain('Abmelden');
+  });
+
+  it('sagt es, wenn das Abmelden scheitert, und täuscht keine Abmeldung vor', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(AuthService), 'logout').mockReturnValue(throwError(() => ({ status: 0 })));
+    const fixture = TestBed.createComponent(Einstellungen);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.settings-logout')!;
+    button.click();
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(button.disabled).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.settings-logout__error')?.textContent).toContain('noch angemeldet');
   });
 });

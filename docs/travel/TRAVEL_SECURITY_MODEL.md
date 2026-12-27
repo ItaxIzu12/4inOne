@@ -72,5 +72,6 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 |---|---|
 | jede Detail-Route, Listen-Sweep mit Markern, Fail-closed | `core/test_permission_matrix.py` |
 | fremde Reisen und Bordkarten, manipulierte IDs, Dateien, Downloads, Löschen, Connections, Logs | `reisen/test_security.py` |
+| verformte Dateien und Parameter, Verlassen einer Reise, Kontolöschung, Export | `reisen/test_security_audit.py` |
 | Sichtbarkeit und Schlüsselringe | `reisen/test_access_crypto.py` |
 | Buchungen „Nur ich“, Nummer | `reisen/test_bookings.py` |

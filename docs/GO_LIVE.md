@@ -28,7 +28,12 @@ Die Einrichtung des Servers Schritt für Schritt (von null): [`deploy/ANLEITUNG.
    `DEBUG=False`, eigener `SECRET_KEY`, `ALLOWED_HOSTS`, `DATABASE_URL` (PostgreSQL), `EMAIL_HOST`/… (echter
    Mailserver), `RATE_LIMIT_CACHE=database` + einmal `manage.py createcachetable`,
    `PRIVATE_MEDIA_ROOT` auf ein gesichertes Volume, `ADMIN_URL_PATH` auf einen eigenen Wert, `BEHIND_PROXY=True`
-   nur hinter genau einem vertrauenswürdigen Proxy.
+   nur hinter genau einem vertrauenswürdigen Proxy. Dazu `BOARDING_PASS_KEYS` und `TRAVEL_DOCUMENT_KEYS` mit eigenen
+   Zufallswerten (sonst warnt `check --deploy` mit `4inone.W004`).
+3a. **Schlüssel getrennt aufbewahren:** `SECRET_KEY`, `BOARDING_PASS_KEYS` und `TRAVEL_DOCUMENT_KEYS` stehen **nicht** im
+   Backup. Ohne sie sind Ausweise, Bordkarten und Buchungsnummern nach dem Zurückspielen unlesbar (am 27.12.2026
+   erprobt). Zusammen mit dem privaten `age`-Schlüssel offline ablegen. Die Rückspielung einmal auf dem Server proben;
+   den entpackten Ordner vorher mit Rechten 700 anlegen und danach löschen (er enthält alle Daten im Klartext).
 4. **Zeitpläne (systemd-Timer, `deploy/ANLEITUNG.md` › 8):** `4inone-backup` (02:45), `4inone-cleanup` (03:15:
    `cleanup_expired` + `prune_connections` – Löschzusagen wie Bordkarten nach der Reise), `4inone-prune` (03:30:
    `prune_website`, `prune_auth_events`), `4inone-reminders` (07:00), `4inone-calendars` (stündlich), `4inone-push`

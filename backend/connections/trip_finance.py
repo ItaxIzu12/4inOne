@@ -205,6 +205,8 @@ def _parse_amount(raw) -> Decimal:
         raise TripFinanceError('Bitte gib einen gültigen Betrag an.') from None
     if not value.is_finite():
         raise TripFinanceError('Bitte gib einen gültigen Betrag an.')
+    if abs(value) >= Decimal('100000000'):  # mehr fasst Finanzen nicht (10 Stellen); quantize() scheitert sonst
+        raise TripFinanceError('Der Betrag ist zu groß.')
     if value != value.quantize(Decimal('0.01')):
         raise TripFinanceError('Bitte höchstens zwei Nachkommastellen.')
     return value

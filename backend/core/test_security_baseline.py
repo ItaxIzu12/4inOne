@@ -91,6 +91,8 @@ def test_production_deploy_check_has_no_security_warnings():
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert 'security.' not in output, output
+    # Ohne eigene Schlüssel für Bordkarten und Ausweise warnt die eigene Prüfung (TRAVEL_SECURITY_FINDINGS.md)
+    assert '4inone.W004' in output, output
 
 
 def _admin_reachable(enabled: bool) -> bool:

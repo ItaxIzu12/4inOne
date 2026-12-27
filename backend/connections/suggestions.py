@@ -598,7 +598,7 @@ def for_user(user, limit: int | None = None) -> list[dict]:
 
 def _parse_key(key: str) -> int:
     parts = key.split(':')
-    if len(parts) < 3 or parts[0] != 'trip' or not parts[1].isdigit():
+    if len(parts) < 3 or parts[0] != 'trip' or not parts[1].isdecimal() or len(parts[1]) > 18:
         raise services.NotFound('Dieser Vorschlag gilt nicht mehr.')
     return int(parts[1])
 

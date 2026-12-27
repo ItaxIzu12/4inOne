@@ -215,7 +215,7 @@ class BoardingPassImportView(_ImportBase):
             return Response({'detail': 'Reise nicht gefunden.'}, status=404)
         try:
             raw_segments = json.loads(request.data.get('segments') or '[]')
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RecursionError):
             return Response({'segments': 'Ungültige Angaben.'}, status=400)
         body = SegmentInput(data=raw_segments, many=True)
         if not isinstance(raw_segments, list) or not body.is_valid():

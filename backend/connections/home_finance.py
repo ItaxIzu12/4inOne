@@ -92,6 +92,8 @@ def parse_amount(raw) -> Decimal:
         raise HomeFinanceError('Bitte gib einen gültigen Betrag an.') from None
     if not value.is_finite():
         raise HomeFinanceError('Bitte gib einen gültigen Betrag an.')
+    if abs(value) >= Decimal('100000000'):  # mehr fasst Finanzen nicht (10 Stellen); quantize() scheitert sonst
+        raise HomeFinanceError('Der Betrag ist zu groß.')
     if value != value.quantize(Decimal('0.01')):
         raise HomeFinanceError('Bitte höchstens zwei Nachkommastellen.')
     return value

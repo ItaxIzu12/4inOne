@@ -303,7 +303,7 @@ def clean_fields(raw: dict | None) -> tuple[dict, dict]:
         if not isinstance(raw, dict) or name not in raw:
             continue
         value = raw.get(name)
-        value = '' if value is None else str(value).strip()
+        value = '' if value is None else boarding.clean_text(value)
         if name == 'flight_date':
             if not value:
                 values[name] = None

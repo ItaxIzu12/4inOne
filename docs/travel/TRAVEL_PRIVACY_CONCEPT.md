@@ -60,8 +60,9 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 |---|---|---|
 | Bordkarten | bis 2 Tage nach Reiseende bzw. Flugtag | automatisch (`cleanup_expired`, Timer 03:15) ✅ |
 | Reisen, Inhalte, Dokumente, Ideen | bis die Person sie löscht | sofort samt Datei ✅ |
-| Konto | – | alles der Person samt Dateien ✅ (Dateien seit 04.12.2026); gemeinsame Reisen bleiben für die anderen bestehen, ohne die Person |
-| Offline-Kopien | Reise bis 1 Tag nach Ende, Bordkarten bis 1 Tag nach dem Flug | automatisch beim Lesen, alles beim Abmelden ✅ |
+| Konto | – | alles der Person samt Dateien ✅ (Dateien seit 04.12.2026, „Nur ich“-Buchungen in Reisen anderer seit 27.12.2026); gemeinsame Reisen bleiben für die anderen bestehen, ohne die Person |
+| Reise verlassen | eigene Dokumente und Ideen bleiben bei der Person, privat und ohne Verweis auf die Reise | ✅ seit 27.12.2026 (`TRAVEL_PRIVACY_REVIEW.md` § 3) |
+| Offline-Kopien | Reise bis 1 Tag nach Ende, Bordkarten bis 1 Tag nach dem Flug | automatisch beim Lesen, alles beim Abmelden ✅; ohne Zugriff auf die Reise beim nächsten Laden mit Netz ✅ |
 | Backups | 14 Tage (`KEEP_DAYS`), `age`-verschlüsselt, an einen zweiten Ort | gelöschte Daten verschwinden spätestens nach 14 Tagen aus den Backups ✅ (Betrieb) |
 | verwaiste Dateien aus Kontolöschungen vor dem 04.12.2026 | – | ⚠️ kein Aufräumbefehl, Löschung nur nach Freigabe |
 | Datenexport | auf Anfrage, mit entschlüsselten Dokumenten | ✅ `datenexport` |

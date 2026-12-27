@@ -20,7 +20,7 @@ from core import files as file_rules
 from .expense_fx import backfill_pending
 from . import crypto, documents, lifecycle
 from .boarding_match import flight_no
-from .models import BudgetCategory, PackingItem, Trip, TripBooking, TripPrivateNote, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask
+from .models import BudgetCategory, PackingItem, TravelDocument, Trip, TripBooking, TripPrivateNote, TripBudgetCategory, TripEvent, TripExpense, TripIdea, TripParticipant, TripSettlement, TripTask
 from .permissions import WRITABLE_ROLES, TripAccessPermission, TripContentAccessPermission, TripParticipantManagePermission
 from core.idempotency import idempotent
 from .access import member_q, trip_id_param, trips_visible_to  # noqa: F401 – trips_visible_to bleibt hier importierbar
@@ -356,8 +356,8 @@ class TripViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelViewSe
         queryset = annotate_trip_counts(trips_visible_to(request.user)).filter(
             start_date__isnull=False, end_date__isnull=False, start_date__lte=end, end_date__gte=start,
         )
-        exclude_id = request.query_params.get('exclude')
-        if exclude_id and exclude_id.isdigit():
+        exclude_id = trip_id_param(request.query_params.get('exclude'))
+        if exclude_id:
             queryset = queryset.exclude(pk=exclude_id)
         return Response(TripSerializer(queryset, many=True, context={'request': request}).data)
 
@@ -590,8 +590,14 @@ class TripParticipantViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.
 
     def perform_destroy(self, instance):
         # Verlässt jemand die Reise, behalten seine Reiseaufgaben keinen Verweis auf ihn (sonst stünde dort eine
-        # Person, die die Reise gar nicht mehr sehen kann). Atomar mit dem Entfernen.
+        # Person, die die Reise gar nicht mehr sehen kann). Ihre eigenen Dokumente bleiben bei ihr, werden privat und
+        # lösen sich von der Reise – wie beim Löschen der Reise; sonst sähen die anderen sie weiter und sie selbst den
+        # aktuellen Reisetitel (Sicherheitsprüfung 27.12.2026). Ebenso ihre Ideen. Atomar mit dem Entfernen.
         with transaction.atomic():
+            if instance.trip.owner_id != instance.user_id:  # Ersteller:innen sehen die Reise auch ohne Teilnahme
+                TravelDocument.objects.filter(trip=instance.trip, owner=instance.user).update(
+                    trip=None, booking=None, visibility=TravelDocument.Visibility.PRIVATE)
+                TripIdea.objects.filter(trip=instance.trip, owner=instance.user).update(trip=None)
             TripTask.objects.filter(trip=instance.trip, assignee=instance.user).update(assignee=None)
             instance.delete()
 

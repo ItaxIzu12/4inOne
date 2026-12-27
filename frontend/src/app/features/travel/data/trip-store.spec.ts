@@ -20,7 +20,7 @@ describe('TripStore', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ReisenApi, useClass: DemoReisenApi },
-        { provide: TripOfflineSync, useValue: { refreshFrom: vi.fn(() => Promise.resolve()) } },
+        { provide: TripOfflineSync, useValue: { refreshFrom: vi.fn(() => Promise.resolve()), dropMissing: vi.fn(() => Promise.resolve()) } },
         TripStore,
       ],
     });
@@ -36,6 +36,13 @@ describe('TripStore', () => {
     expect(store.error()).toBe('');
     expect(store.trips().length).toBeGreaterThan(0);
     expect(loaded).toHaveBeenCalledWith(store.trips());
+    expect(TestBed.inject(TripOfflineSync).dropMissing).toHaveBeenCalledWith(store.trips());
+  });
+
+  it('ohne geladene Liste bleiben die Offline-Kopien auf dem Gerät', () => {
+    vi.spyOn(api, 'trips').mockReturnValue(throwError(() => ({ status: 0 })));
+    store.load();
+    expect(TestBed.inject(TripOfflineSync).dropMissing).not.toHaveBeenCalled();
   });
 
   it('ein Fehler beim Laden zeigt eine klare Meldung; leises Neuladen lässt die Liste bei Fehlern stehen', () => {

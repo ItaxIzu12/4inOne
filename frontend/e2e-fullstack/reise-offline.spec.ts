@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 
 /**
  * Offline-Kopie einer Reise gegen das echte Backend (Reisen V2 Stufe 7): Reise mit Buchung offline nehmen → ohne Netz
- * auf /offline lesbar, die Buchungsnummer liegt nicht auf dem Gerät → beim Abmelden ist die Datenbank auf dem Gerät weg.
+ * auf /offline lesbar, die Buchungsnummer liegt nicht auf dem Gerät → ist die Reise weg, verschwindet die Kopie → beim Abmelden ist
+ * die Datenbank auf dem Gerät weg.
  */
 const PASSWORT = 'Testlauf-2026!';
 const run = Date.now().toString(36);
@@ -60,7 +61,28 @@ test('Reise offline nehmen, ohne Netz lesen, beim Abmelden vom Gerät löschen',
   await expect(page.getByRole('region', { name: 'Lissabon' })).toContainText('Rua das Flores 12');
   await page.unroute('**/api/v1/**');
 
-  await page.goto(`/reisen?trip=${tripId}`);
+  // Reise gibt es nicht mehr (hier anderswo gelöscht; ebenso nach dem Entfernen aus der Reise): Beim nächsten Laden der
+  // Reisen verschwindet auch die Kopie vom Gerät (Sicherheitsprüfung 27.12.2026)
+  expect((await page.request.delete(`${API}/reisen/trips/${tripId}/`, { headers: auth })).status()).toBe(204);
+  await page.goto('/reisen');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const req = indexedDB.open('lumiknot-reisen-offline');
+            req.onsuccess = () => {
+              const count = req.result.transaction('trips').objectStore('trips').count();
+              count.onsuccess = () => {
+                req.result.close();
+                resolve(count.result);
+              };
+            };
+          }),
+      ),
+    )
+    .toBe(0);
+
   await page.getByRole('button', { name: 'Kontomenü' }).click();
   await page.getByRole('menuitem', { name: 'Abmelden' }).click();
   await expect

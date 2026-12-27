@@ -96,6 +96,8 @@ export class DocumentList {
 
   async toggleOffline(d: TravelDocument, confirmed = false): Promise<void> {
     this.message.set('');
+    // Erst wissen, was auf dem Gerät liegt: Ein sehr früher Klick auf „Offline“ entfernte die Kopie sonst nicht
+    await this.offline.load();
     if (this.offline.isDocOffline(d.id)) {
       this.confirming.set(null);
       await this.offline.removeDocument(d.id);

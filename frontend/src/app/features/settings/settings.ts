@@ -6,6 +6,7 @@ import { MfaApiService } from '../../core/mfa/mfa-api.service';
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
 import { GUIDE_AREAS, GuideScope, GuideService } from '../../core/onboarding/guide.service';
 import { SettingsLayout } from './settings-layout';
+import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { AppShell } from '../../layout/app-shell';
 import { IconChevron } from '../../shared/ui/icons/icon-chevron';
 import { IconInfo } from '../../shared/ui/icons/icon-info';
@@ -66,7 +67,7 @@ const GUIDE_ROWS: { scope: GuideScope; label: string; where: string; icon: IconN
 @Component({
   selector: 'app-einstellungen',
   standalone: true,
-  imports: [AppShell, AppIcon, SettingsLayout, RouterLink, IconChevron, IconInfo, IconLegal, IconLogout, IconProfile, IconSessions, IconTwoFactor],
+  imports: [AppShell, ErrorNoticeDirective, AppIcon, SettingsLayout, RouterLink, IconChevron, IconInfo, IconLegal, IconLogout, IconProfile, IconSessions, IconTwoFactor],
   templateUrl: './settings.html',
   styleUrl: './settings.css',
 })
@@ -130,10 +131,19 @@ export class Einstellungen {
     this.auth.sessions().subscribe({ next: (rows) => this.deviceCount.set(rows.length), error: () => this.deviceCount.set(null) });
   }
 
+  protected readonly logoutBusy = signal(false);
+  /** Scheitert das Abmelden (z. B. ohne Netz), ist die Person noch angemeldet – das muss hier stehen. */
+  protected readonly logoutError = signal('');
+
   protected logout(): void {
+    this.logoutBusy.set(true);
+    this.logoutError.set('');
     this.auth.logout().subscribe({
       next: () => this.router.navigateByUrl('/login'),
-      error: () => this.router.navigateByUrl('/login'),
+      error: () => {
+        this.logoutBusy.set(false);
+        this.logoutError.set('Abmelden fehlgeschlagen. Du bist auf diesem Gerät noch angemeldet. Bitte erneut versuchen.');
+      },
     });
   }
 }

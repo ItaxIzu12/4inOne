@@ -32,4 +32,11 @@ def production_storage_and_limits(app_configs, **kwargs):
             hint='ADMIN_ENABLED entfernen bzw. auf False setzen; für den Betrieb das Admin-Panel mit Zwei-Faktor nutzen.',
             id='4inone.W003',
         ))
+    if not settings.BOARDING_PASS_KEYS or not settings.TRAVEL_DOCUMENT_KEYS:
+        problems.append(Warning(
+            'Bordkarten bzw. Ausweis-Dokumente haben keinen eigenen Schlüssel (Ableitung aus SECRET_KEY).',
+            hint='BOARDING_PASS_KEYS und TRAVEL_DOCUMENT_KEYS setzen und getrennt vom Backup aufbewahren – ohne die '
+                 'Schlüssel sind Dateien und Buchungsnummern aus einem Backup nicht lesbar (docs/GO_LIVE.md).',
+            id='4inone.W004',
+        ))
     return problems

@@ -734,7 +734,7 @@ def hide_item(user, key: str, day: date) -> tuple[HiddenDerivedItem, bool]:
     wirklich sieht (sonst 404 – so lässt sich nichts über fremde Quellen erfragen oder Unsinn speichern). Idempotent:
     erneutes Ausblenden liefert dieselbe Zeile. Die Quelle und die Verbindung bleiben unverändert."""
     key = (key or '').strip()
-    if not key or len(key) > 80:
+    if not key or len(key) > 80 or not key.isprintable():
         raise AutoLinkError('Unbekannter Eintrag.', 404)
     existing = HiddenDerivedItem.objects.filter(owner=user, key=key).first()
     if existing:
