@@ -54,7 +54,7 @@ ohne Übersetzung versteht (keine `enum`s).
 | `tagline`, `claim`, `description` | Leitsatz (de), Claim (en), Beschreibung (SEO, Manifest) |
 | `areas` | Bereichs-Registry (Startseite + vier Fachbereiche) |
 | `neutrals` | Midnight, Graphite, Ivory, White |
-| `fonts` | `brand: 'Manrope'`, `ui: 'Inter'` (Dateien in `public/fonts`, Tokens in `styles.css`) |
+| `fonts` | `brand: 'Manrope'` (Wortmarke), `ui: 'Figtree'` (Dateien in `public/fonts`, Tokens in `styles.css`) |
 | `logo` | Pfade aller Logo-Varianten (Zeichen, einfarbig, Lockups, Wortmarke, Favicon, App-/Maskable-Icon) |
 | `seo` | Teilen-Bild, `themeColor` (Browserleiste, Ivory), `backgroundColor` (Startbildschirm, Ivory) |
 | `pwa` | `themeColor` der installierten App (Midnight) |

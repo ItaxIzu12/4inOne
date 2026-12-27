@@ -3,7 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { ReisenApi, Trip } from '../../data/travel-api.service';
 import { BarcodeFormat, BoardingPass, DETECTOR_FORMATS, passDate } from '../boarding-logic';
+import { isCurrent, isOriginalFile } from '../boarding-import-logic';
 import { saveOfflinePasses } from '../boarding-offline';
+import { BoardingImport } from './boarding-import';
 import { BoardingPassView } from './boarding-pass-view';
 
 interface DetectedBarcode {
@@ -16,22 +18,23 @@ interface BarcodeDetectorLike {
 type BarcodeDetectorCtor = (new (opts: { formats: string[] }) => BarcodeDetectorLike) & { getSupportedFormats?: () => Promise<string[]> };
 
 /** Text der Fehlermeldung aus einer API-Antwort (oder ein allgemeiner). */
-function errorText(error: unknown): string {
+export function boardingError(error: unknown, fallback = 'Die Bordkarte ließ sich nicht hinzufügen.'): string {
   const e = error as { status?: number; error?: { detail?: string } } | null;
   if (e?.error?.detail) return e.error.detail;
   if (e?.status === 0) return 'Keine Verbindung. Versuch es gleich noch einmal.';
-  return 'Die Bordkarte ließ sich nicht hinzufügen.';
+  return fallback;
 }
 
 /**
  * Reise › Übersicht › „Bordkarten“ (Schritt 1, docs/BORDKARTE_KONZEPT.md): die eigenen Bordkarten dieser Reise. Rein
- * kommt die echte Bordkarte der Airline – als Wallet-Datei (.pkpass), PDF oder Screenshot. Screenshots liest zuerst
- * der Browser selbst (BarcodeDetector, Bild bleibt auf dem Gerät); kann er das nicht, liest der Server den Code und
- * verwirft Bild bzw. PDF sofort. Nur die eigene Person sieht ihre Karten.
+ * kommt die echte Bordkarte der Airline. PDF und Wallet-Datei (.pkpass) gehen durch den Original-Import
+ * (docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md): prüfen, Vorschau, bestätigen – das Original wird unverändert und
+ * verschlüsselt gespeichert. Screenshots liest zuerst der Browser selbst (BarcodeDetector, Bild bleibt auf dem Gerät);
+ * kann er das nicht, liest der Server den Code und verwirft das Bild sofort. Nur die eigene Person sieht ihre Karten.
  */
 @Component({
   selector: 'app-boarding-passes',
-  imports: [AppIcon, BoardingPassView],
+  imports: [AppIcon, BoardingPassView, BoardingImport],
   templateUrl: './boarding-passes.html',
   styleUrls: ['../trip-common.scss', './boarding-passes.scss'],
 })
@@ -49,7 +52,16 @@ export class BoardingPasses {
   readonly changed = output<void>();
 
   readonly passes = signal<BoardingPass[]>([]);
+  /** Aktuelle Karten oben; durch eine neue Version ersetzte darunter (bleiben nachvollziehbar). */
+  readonly current = computed(() => this.passes().filter(isCurrent));
+  readonly replaced = computed(() => this.passes().filter((p) => !isCurrent(p)));
+  /** PDF oder Wallet-Datei, gerade in der Prüfung (Original-Import) */
+  readonly importFile = signal<File | null>(null);
   readonly loaded = signal(false);
+  /** Laden gescheitert: nie so tun, als gäbe es keine Bordkarten. */
+  readonly loadError = signal('');
+  /** Löschen/Zuordnen gescheitert – steht in der Vollbild-Ansicht, sie verdeckt diese Karte. */
+  readonly viewError = signal('');
   readonly busy = signal(false);
   readonly message = signal('');
   readonly openId = signal<number | null>(null);
@@ -60,6 +72,14 @@ export class BoardingPasses {
     effect(() => this.load(this.trip().id));
   }
 
+  retry(): void {
+    this.load(this.trip().id);
+  }
+  show(id: number | null): void {
+    this.viewError.set('');
+    this.openId.set(id);
+  }
+
   private load(tripId: number): void {
     this.api
       .boardingPasses(tripId)
@@ -67,10 +87,15 @@ export class BoardingPasses {
       .subscribe({
         next: (passes) => {
           this.passes.set(passes);
+          this.loadError.set('');
           this.loaded.set(true);
-          if (this.api.cachesOffline) saveOfflinePasses(tripId, this.trip().title, passes, new Date(), this.trip().end_date);
+          // Offline nur der Code aktueller Karten – Originale (PDF, Wallet) gibt es nur mit Netz
+          if (this.api.cachesOffline) saveOfflinePasses(tripId, this.trip().title, passes.filter(isCurrent), new Date(), this.trip().end_date);
         },
-        error: () => this.loaded.set(true),
+        error: (error) => {
+          this.passes.update((rows) => rows.filter((p) => p.trip === tripId)); // nie Karten der vorigen Reise stehen lassen
+          this.loadError.set(boardingError(error, 'Deine Bordkarten konnten nicht geladen werden.'));
+        },
       });
   }
 
@@ -79,6 +104,43 @@ export class BoardingPasses {
   }
   meta(p: BoardingPass): string {
     return [p.flight_number, passDate(p.flight_date), p.seat ? `Sitz ${p.seat}` : ''].filter(Boolean).join(' · ');
+  }
+  /** Stand in Worten (nicht nur als Farbe): Original, Zuordnung, Version. */
+  status(p: BoardingPass): string {
+    const parts = [];
+    if (p.superseded_by) parts.push('Ersetzt durch neuere Version');
+    else if (!p.message) parts.push('Nur Original, kein lesbarer Code');
+    else if (p.original) parts.push(p.original.content_type === 'application/pdf' ? 'Original-PDF' : 'Wallet-Datei');
+    if (!p.superseded_by) parts.push(p.booking ? 'Flug zugeordnet' : 'Keinem Flug zugeordnet');
+    if ((p.legs ?? 1) > 1) parts.push(`Flug ${p.leg} von ${p.legs}`);
+    if ((p.version ?? 1) > 1) parts.push(`Version ${p.version}`);
+    return parts.join(' · ');
+  }
+
+  imported(result: { passes: BoardingPass[]; suggestion: BoardingPass['suggestion'] | null }): void {
+    this.importFile.set(null);
+    const count = result.passes.length;
+    this.message.set(count === 1 ? 'Bordkarte mit Original gespeichert.' : `${count} Bordkarten mit Original gespeichert.`);
+    this.suggestion.set(this.canEdit() && result.suggestion ? result.suggestion : null);
+    this.load(this.trip().id);
+    this.changed.emit();
+    if (count === 1) this.openId.set(result.passes[0].id);
+  }
+
+  /** Flug bestätigen oder lösen (Vollbild-Ansicht). */
+  assign(event: { pass: BoardingPass; booking: number | null }): void {
+    this.viewError.set('');
+    this.api
+      .assignBoardingPass(event.pass.id, event.booking)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (saved) => {
+          this.passes.update((rows) => rows.map((r) => (r.id === saved.id ? { ...r, ...saved } : r)));
+          this.message.set(saved.booking ? 'Flug zugeordnet.' : 'Zuordnung gelöst.');
+          this.changed.emit();
+        },
+        error: (error) => this.viewError.set(boardingError(error, 'Die Zuordnung ließ sich nicht speichern.')),
+      });
   }
 
   takeSuggestion(): void {
@@ -94,21 +156,23 @@ export class BoardingPasses {
     if (!file) return;
     this.message.set('');
     const isImage = file.type.startsWith('image/');
-    const isKnown = isImage || /\.(pkpass|pdf)$/i.test(file.name) || ['application/pdf', 'application/vnd.apple.pkpass'].includes(file.type);
-    if (!isKnown) {
+    if (!isImage && !isOriginalFile(file)) {
       this.message.set('Bitte eine Wallet-Datei (.pkpass), eine PDF-Bordkarte oder einen Screenshot wählen.');
       return;
     }
-    if (isImage) {
-      // Zuerst hier auf dem Gerät lesen (Chrome, Android); klappt das nicht, liest der Server das Bild (Safari, Firefox)
-      this.busy.set(true);
-      const found = await this.readLocally(file);
-      if (found) {
-        this.save(this.api.addBoardingPassCode(this.trip().id, found.format, found.message));
-        return;
-      }
+    if (!isImage) {
+      // PDF oder Wallet-Datei: Original-Import – prüfen, Vorschau, bestätigen (docs/travel/TRAVEL_DOCUMENT_IMPORT_FLOW.md)
+      this.importFile.set(file);
+      return;
     }
-    // Wallet-Datei, PDF oder Bild ohne Ergebnis: der Server liest es (gespeichert wird nur der Code)
+    // Screenshot: zuerst hier auf dem Gerät lesen (Chrome, Android); klappt das nicht, liest der Server das Bild (Safari,
+    // Firefox). Gespeichert wird nur der Code, nicht das Bild.
+    this.busy.set(true);
+    const found = await this.readLocally(file);
+    if (found) {
+      this.save(this.api.addBoardingPassCode(this.trip().id, found.format, found.message));
+      return;
+    }
     this.save(this.api.uploadBoardingPass(this.trip().id, file));
   }
 
@@ -134,7 +198,11 @@ export class BoardingPasses {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (pass) => {
         this.busy.set(false);
-        this.message.set('Bordkarte hinzugefügt.');
+        this.message.set(
+          pass.ambiguous
+            ? 'Bordkarte hinzugefügt. Sie passt zu mehreren Flügen dieser Reise – trag am richtigen Flug die Flugnummer ein, dann ordnet Lumiknot sie zu.'
+            : 'Bordkarte hinzugefügt.',
+        );
         this.suggestion.set(this.canEdit() && pass.suggestion ? pass.suggestion : null);
         this.load(this.trip().id);
         this.changed.emit();
@@ -143,12 +211,13 @@ export class BoardingPasses {
       },
       error: (error) => {
         this.busy.set(false);
-        this.message.set(errorText(error));
+        this.message.set(boardingError(error));
       },
     });
   }
 
   remove(pass: BoardingPass): void {
+    this.viewError.set('');
     this.api
       .deleteBoardingPass(pass.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -159,7 +228,7 @@ export class BoardingPasses {
           this.load(this.trip().id);
           this.changed.emit();
         },
-        error: (error) => this.message.set(errorText(error) === 'Die Bordkarte ließ sich nicht hinzufügen.' ? 'Die Bordkarte ließ sich nicht löschen.' : errorText(error)),
+        error: (error) => this.viewError.set(boardingError(error, 'Die Bordkarte ließ sich nicht löschen.')),
       });
   }
 }

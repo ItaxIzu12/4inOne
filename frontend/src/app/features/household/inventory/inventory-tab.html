@@ -1,0 +1,115 @@
+<div class="views" role="group" aria-label="Inventar anzeigen">
+  @for (v of views(); track v.key) {
+    <button type="button" class="view-chip" [id]="'inv-view-' + v.key" [attr.aria-pressed]="view() === v.key" (click)="setView(v.key)">
+      {{ v.label }}
+      @if (v.count) {<span class="view-chip__count">{{ v.count }}</span>}
+    </button>
+  }
+</div>
+
+@if (loadError() === 'forbidden') {
+  <app-state-block kind="empty" title="Das Inventar ist für Erwachsene" text="Kaufpreise und Belege gehören zu den Finanzdaten des Haushalts. Frag eine erwachsene Person im Haushalt." />
+} @else if (loadError()) {
+  <app-state-block kind="error" title="Das Inventar konnte nicht geladen werden." (action)="load()" />
+} @else if (items(); as all) {
+  @if (hints().length) {
+    <section class="card hints" aria-labelledby="inv-hints-h">
+      <h2 id="inv-hints-h" class="hints__title"><app-icon name="bell" aria-hidden="true" />Im Blick behalten</h2>
+      <ul class="hints__list">
+        @for (h of hints(); track h.key) {
+          <li class="hint" [class.hint--danger]="h.tone === 'danger'" [class.hint--warn]="h.tone === 'warn'">
+            <button type="button" class="hint__btn" (click)="detailId.set(h.entryId)">
+              <span class="hint__label">{{ h.label }}</span>
+              <span class="hint__names">{{ h.when }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (actionError()) {
+    <p class="field-error" role="alert">{{ actionError() }}</p>
+  }
+
+  <section class="list inventory" aria-labelledby="inv-h">
+    <h2 id="inv-h" class="sr-only">{{ view() === 'archiv' ? 'Archivierte Gegenstände' : 'Gegenstände' }}</h2>
+    <div class="tools">
+      <app-search-field class="tools__search" label="Inventar durchsuchen" placeholder="Name, Hersteller, Modell …" [(value)]="search" />
+      <span id="inv-type-l" class="sr-only">Art</span>
+      <app-select class="tools__filter" ariaLabelledby="inv-type-l" [options]="typeOptions()" [value]="type()" (valueChange)="type.set($any($event))" />
+      <span id="inv-room-l" class="sr-only">Raum</span>
+      <app-select class="tools__filter" ariaLabelledby="inv-room-l" [options]="roomOptions()" [value]="room()" (valueChange)="room.set($event)" />
+      @if (filtered()) {
+        <button type="button" class="btn-link" (click)="clearFilters()">Filter zurücksetzen</button>
+      }
+    </div>
+
+    @if (shown().length === 0) {
+      @if (all.length === 0 && view() === 'alle') {
+        <app-state-block
+          kind="empty"
+          title="Noch nichts im Inventar"
+          text="Trag Möbel, Geräte und Elektronik ein – mit Rechnung, Garantie und Wartung. Dann weißt du, was wann fällig ist und wo der Beleg liegt."
+          actionLabel="Gegenstand hinzufügen"
+          (action)="openNew()"
+        />
+      } @else {
+        <p class="empty muted">
+          @switch (view()) {
+            @case ('archiv') { Keine archivierten Gegenstände. }
+            @case ('wartung') { {{ filtered() ? 'Nichts gefunden.' : 'Keine Wartung in den nächsten 14 Tagen fällig.' }} }
+            @case ('garantie') { {{ filtered() ? 'Nichts gefunden.' : 'Keine Garantie oder Frist endet in den nächsten 60 Tagen.' }} }
+            @default { Nichts gefunden. }
+          }
+        </p>
+      }
+    } @else {
+      <ul class="products">
+        @for (item of shown(); track item.id) {
+          <li class="product item">
+            <button type="button" class="product__main item__main" (click)="openDetail(item)">
+              <span class="item__icon" aria-hidden="true"><app-icon [name]="typeIcon[item.item_type]" /></span>
+              <span class="item__text">
+                <span class="product__name">{{ item.name }}</span>
+                <span class="product__meta">
+                  <span>{{ typeLabel[item.item_type] }}</span>
+                  @for (m of meta(item); track $index) {<span>{{ m }}</span>}
+                </span>
+                @if (maintenanceBadge(item) || coverageBadge(item) || statusBadge(item)) {
+                  <span class="product__badges">
+                    @if (maintenanceBadge(item); as b) {
+                      <span class="badge" [class.badge--danger]="b.tone === 'danger'" [class.badge--warn]="b.tone === 'warn'">{{ b.text }}</span>
+                    }
+                    @if (coverageBadge(item)) {<span class="badge badge--warn">{{ coverageBadge(item) }}</span>}
+                    @if (statusBadge(item)) {<span class="badge">{{ statusBadge(item) }}</span>}
+                  </span>
+                }
+              </span>
+              @if (item.inventory?.document_count) {
+                <span class="item__docs" [attr.aria-label]="item.inventory.document_count + ' Dokumente'">
+                  <app-icon name="file-text" aria-hidden="true" />{{ item.inventory.document_count }}
+                </span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+} @else {
+  <app-state-block kind="loading" shape="list" [rows]="5" title="Inventar wird geladen …" />
+}
+
+<app-inventory-detail
+  [open]="detailId() !== null && !formOpen() && !detailBusy()"
+  [itemId]="detailId()"
+  (closed)="closeDetail()"
+  (edit)="openEdit($event)"
+  (changed)="changed()"
+  (archived)="archived($event)"
+  (busy)="detailBusy.set($event)"
+  (saved)="saved.emit($event)"
+/>
+
+<app-inventory-item-form [open]="formOpen()" [item]="formItem()" (closed)="formOpen.set(false)" (saved)="formSaved($event)" (deleted)="formDeleted($event)" />

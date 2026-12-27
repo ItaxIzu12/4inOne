@@ -56,6 +56,11 @@
   <app-field [label]="fields().title" [error]="fieldError('title')" [optional]="fields().title.includes('optional')">
     <input id="booking-title" formControlName="title" maxlength="120" [attr.data-autofocus]="fields().from ? null : ''" />
   </app-field>
+  @if (kind() === 'STAY') {
+    <app-field label="Art der Unterkunft" [optional]="true">
+      <app-select [options]="stayTypeOptions" formControlName="stay_type" inputId="booking-stay-type" />
+    </app-field>
+  }
 
   <div class="field-row">
     <app-field [label]="fields().start" [error]="fieldError('start_date')">
@@ -68,6 +73,11 @@
   <app-field label="Zeitzone" hint="Ortszeit des Ortes – Lumiknot rechnet daraus den richtigen Zeitpunkt.">
     <app-select [options]="zoneOptions" formControlName="start_tz" inputId="booking-start-tz" />
   </app-field>
+  @if (startKind().kind === 'ambiguous') {
+    <app-field label="Welche Uhrzeit ist gemeint?" hint="An diesem Tag wird die Uhr zurückgestellt – diese Ortszeit gibt es zweimal." [error]="fieldError('start_fold')">
+      <app-select [options]="foldOptions(startKind())" formControlName="start_fold" inputId="booking-start-fold" />
+    </app-field>
+  }
 
   @if (fields().end) {
     <div class="field-row">
@@ -83,9 +93,17 @@
         <app-select [options]="zoneOptions" formControlName="end_tz" inputId="booking-end-tz" />
       </app-field>
     }
+    @if (endKind().kind === 'ambiguous') {
+      <app-field label="Welche Uhrzeit ist am Ende gemeint?" hint="An diesem Tag wird die Uhr zurückgestellt – diese Ortszeit gibt es zweimal." [error]="fieldError('end_fold')">
+        <app-select [options]="foldOptions(endKind())" formControlName="end_fold" inputId="booking-end-fold" />
+      </app-field>
+    }
   }
 
   @if (kind() === 'FLIGHT') {
+    <app-field label="Abschnitt" [optional]="true" hint="Anschlussflüge erkennt Lumiknot selbst: gleicher Flughafen, bis 24 Stunden Umstieg.">
+      <app-select [options]="legOptions" formControlName="flight_leg" inputId="booking-flight-leg" />
+    </app-field>
     <div class="field-row">
       <app-field label="Fluggesellschaft" [optional]="true">
         <input id="booking-airline" formControlName="airline" maxlength="60" />
@@ -110,7 +128,10 @@
         <input id="booking-seat" formControlName="seat" maxlength="6" placeholder="z. B. 34K" autocomplete="off" />
       </app-field>
     </div>
-    <p class="booking-checkin-intro">Check-in (Ortszeit des Abflugs, optional) – steht in der Buchungsbestätigung oder bei der Airline. Lumiknot errechnet keine Frist.</p>
+    <app-field label="Gepäck" [optional]="true" hint="Wie in der Buchung, z. B. „1 × 23 kg, Handgepäck 8 kg“.">
+      <input id="booking-baggage" formControlName="baggage" maxlength="80" />
+    </app-field>
+    <p class="booking-checkin-intro">Check-in (Ortszeit des Abflugs, optional) – die Frist hängt von Airline und Tarif ab und steht in der Buchungsbestätigung. Lumiknot errechnet keine Frist.</p>
     <div class="field-row">
       <app-field label="Check-in öffnet" [optional]="true" [error]="fieldError('checkin_opens')">
         <app-date-picker mode="date" formControlName="checkin_opens_date" [clearable]="true" />
@@ -127,6 +148,15 @@
         <app-time-picker formControlName="checkin_closes_time" [clearable]="true" />
       </app-field>
     </div>
+    @if (hasCheckinDeadline()) {
+      <app-field label="Woher stammt die Frist?">
+        <app-select [options]="checkinSourceOptions" formControlName="checkin_source" inputId="booking-checkin-source" />
+      </app-field>
+    }
+    <label class="booking-check">
+      <input type="checkbox" id="booking-checked-in" formControlName="checked_in" />
+      <span>Ich bin schon eingecheckt</span>
+    </label>
   }
 
   @if (kind() === 'STAY' || kind() === 'ACTIVITY' || kind() === 'OTHER') {
@@ -138,6 +168,17 @@
     <app-field label="Kostenlos stornierbar bis" [optional]="true" hint="Steht in der Buchungsbestätigung.">
       <app-date-picker mode="date" formControlName="free_cancellation_until" [clearable]="true" />
     </app-field>
+  }
+
+  @if (showsContact()) {
+    <div class="field-row">
+      <app-field label="Telefon" [optional]="true">
+        <input id="booking-phone" formControlName="contact_phone" maxlength="40" type="tel" autocomplete="off" />
+      </app-field>
+      <app-field label="E-Mail" [optional]="true" [error]="fieldError('contact_email')">
+        <input id="booking-email" formControlName="contact_email" maxlength="254" type="email" autocomplete="off" />
+      </app-field>
+    </div>
   }
 
   <div class="field-row">
@@ -172,6 +213,11 @@
       <app-select [options]="currencyOptions" formControlName="cost_currency" inputId="booking-currency" />
     </app-field>
   </div>
+  @if (cancelled()) {
+    <app-field label="Stornokosten" [optional]="true" hint="Was die Stornierung trotzdem kostet, in der Währung oben. Erscheint im Budget unter „Gebucht, noch nicht erfasst“." [error]="fieldError('cancellation_fee')">
+      <input id="booking-fee" formControlName="cancellation_fee" inputmode="decimal" placeholder="z. B. 50" />
+    </app-field>
+  }
   <app-field label="Notiz" [optional]="true" hint="z. B. Gleis, Sitzplatz, Treffpunkt">
     <input id="booking-note" formControlName="note" maxlength="500" />
   </app-field>

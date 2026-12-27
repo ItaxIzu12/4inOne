@@ -3,16 +3,16 @@
 .ov-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
-  margin: 18px 0 16px;
+  margin: var(--space-4) 0 var(--space-4);
 }
 .link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: var(--blue-text);
@@ -28,14 +28,14 @@
 }
 .link:focus-visible,
 .tile-card:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 // ---------- Linie bis zur Abreise ----------
 .track {
   position: relative;
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -54,7 +54,7 @@
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   align-items: center;
-  column-gap: 14px;
+  column-gap: var(--space-3);
   min-height: 52px;
 }
 .track__dot {
@@ -63,7 +63,7 @@
   justify-self: center;
   width: 12px;
   height: 12px;
-  border: 2px solid var(--travel-accent);
+  border: var(--border-width-strong) solid var(--travel-accent);
   border-radius: 50%;
   background: var(--surface-card);
 }
@@ -82,8 +82,8 @@
 }
 .track__depart {
   grid-template-columns: 28px auto minmax(0, 1fr) !important;
-  margin: 4px 0;
-  padding: 8px 12px 8px 0;
+  margin: var(--space-1) 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
   border-radius: var(--radius-md);
   background: var(--travel-soft);
 }
@@ -105,19 +105,19 @@
   justify-self: end;
 }
 .more {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 // ---------- Seitenkarten ----------
 .side {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .tile-card {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   width: 100%;
-  padding: 16px 18px;
+  padding: var(--space-4);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -148,8 +148,8 @@
 .tile-card__go {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 4px;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
   color: var(--blue-text);
   font-size: var(--fs-meta);
   font-weight: 600;
@@ -202,7 +202,7 @@
   width: 32px;
   height: 32px;
   margin-left: -8px;
-  border: 2px solid var(--surface-card);
+  border: var(--border-width-strong) solid var(--surface-card);
   border-radius: 50%;
   background: var(--travel-soft);
   color: var(--blue-text);
@@ -220,7 +220,7 @@
 .ov-links,
 .ov-offline {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 // in der Demo/ohne IndexedDB rendert die Offline-Karte nichts – dann auch kein Abstand
 .ov-offline:empty {
@@ -232,8 +232,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  margin-top: 16px;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
 }
 .lifecycle-bar p {
   flex: 1 1 260px;
@@ -241,7 +241,7 @@
 }
 .main {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
 }
 .today-list {
@@ -254,11 +254,11 @@
 .today-list li {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
   align-items: baseline;
   min-height: 44px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--border-subtle);
 }
 .today-list li:last-child {
   border-bottom: 0;
@@ -281,10 +281,10 @@
 .today-stay {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 12px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .today-stay app-icon {
   flex: none;
@@ -293,28 +293,118 @@
   color: var(--travel-accent);
 }
 .review .facts {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 .review__links {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: var(--space-1) var(--space-4);
+}
+.review__archive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+.review__archive p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 260px;
+  margin: 0;
+}
+.review__archive app-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+// ---------- Reise-Detail (05.12.2026): Titelbild, Noch zu klären ----------
+.ov-cover {
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.open-points__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.open-point {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.open-point:hover {
+  background: var(--surface-pressed);
+}
+.open-point:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.open-point__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.open-point.is-red .open-point__icon {
+  background: var(--error-soft);
+  color: var(--error);
+}
+.open-point__icon app-icon {
+  width: 20px;
+  height: 20px;
+}
+.open-point__text b {
+  display: block;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.open-point__text small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.open-point__go {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
 }
 // ---------- Reisedetails ----------
 .details .card-title {
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3);
 }
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px 24px;
+  gap: var(--space-4) var(--space-5);
   margin: 0;
 }
 .facts dt {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
@@ -335,7 +425,7 @@
   white-space: pre-line;
 }
 .hint {
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 @media (prefers-reduced-motion: reduce) {
   .tile-card {
@@ -352,9 +442,9 @@
     display: none;
   }
   .ov-grid {
-    margin-top: 14px;
+    margin-top: var(--space-3);
   }
   .tile-card {
-    padding: 14px;
+    padding: var(--space-3);
   }
 }

@@ -1,0 +1,48 @@
+@if (visible()) {
+  <section class="card tsg" aria-labelledby="tsg-h" [attr.aria-busy]="!!busy()">
+    <div class="card-head">
+      <h2 id="tsg-h" class="card-title"><app-icon name="bulb" aria-hidden="true" />Vorschläge zur Reise</h2>
+    </div>
+    @if (loadError()) {
+      <p class="muted">Die Vorschläge konnten nicht geladen werden. <button type="button" class="link" (click)="load()">Erneut versuchen</button></p>
+    } @else {
+      <p class="muted tsg__intro">Lumiknot erkennt, was zu dieser Reise noch fehlt. Du entscheidest – ohne Klick passiert nichts.</p>
+      <ul class="tsg__list">
+        @for (s of items(); track s.key) {
+          <li class="tsg__item">
+            <app-icon class="tsg__icon" [name]="icon(s)" aria-hidden="true" />
+            <div class="tsg__body">
+              <b>{{ s.title }}</b>
+              <p class="tsg__reason">{{ s.reason }}</p>
+              @if (choosing() === s.key) {
+                <div class="tsg__actions" role="group" [attr.aria-label]="'Wer übernimmt ' + s.title + '?'">
+                  <label class="tsg__member">
+                    <span>Wer übernimmt?</span>
+                    <select [value]="member()" (change)="member.set(+$any($event.target).value)">
+                      @for (m of s.detail.members ?? []; track m.id) {<option [value]="m.id">{{ m.name }}</option>}
+                    </select>
+                  </label>
+                  <button type="button" class="soft" [disabled]="!!busy()" (click)="handOver(s)">Übergeben</button>
+                  <button type="button" class="link" (click)="choosing.set(null)">Abbrechen</button>
+                </div>
+              } @else {
+                <div class="tsg__actions">
+                  @for (a of s.actions; track a.action; let first = $first) {
+                    <button type="button" [class]="first ? 'soft' : 'link'" [disabled]="!!busy()" (click)="act(s, a)">
+                      {{ busy() === s.key && first && !a.navigate ? 'Wird gespeichert …' : a.label }}
+                    </button>
+                  }
+                  <button type="button" class="link tsg__dismiss" [disabled]="!!busy()" [attr.aria-label]="s.title + ' ausblenden'" (click)="dismiss(s)">Ausblenden</button>
+                </div>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="tsg__item tsg__empty"><span class="muted">Gerade gibt es nichts vorzuschlagen.</span></li>
+        }
+      </ul>
+      @if (status()) {<p class="muted" role="status">{{ status() }}</p>}
+      @if (error()) {<p class="tsg__error" role="alert">{{ error() }}</p>}
+    }
+  </section>
+}

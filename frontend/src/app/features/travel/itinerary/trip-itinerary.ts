@@ -26,6 +26,8 @@ export class TripItinerary {
   readonly add = output<string>();
   readonly edit = output<TripEvent>();
   readonly editBooking = output<TripBooking>();
+  /** Eintrag ohne Uhrzeit nach oben (−1) oder unten (+1) – speichert die Seite (Planung 05.12.2026). */
+  readonly move = output<{ id: number; direction: -1 | 1 }>();
 
   readonly today = localDay(new Date());
   protected readonly kindMeta = EVENT_KIND_META;
@@ -40,6 +42,9 @@ export class TripItinerary {
   }
   label(entry: ItineraryEntry): string {
     return entry.moment ? `Buchung · ${this.bookingMeta[entry.moment.booking.kind].label}` : this.kindMeta[entry.kind].label;
+  }
+  moveEntry(entry: ItineraryEntry, direction: -1 | 1): void {
+    if (entry.event) this.move.emit({ id: entry.event.id, direction });
   }
   open(entry: ItineraryEntry): void {
     if (entry.event) this.edit.emit(entry.event);

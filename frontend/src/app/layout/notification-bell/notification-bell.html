@@ -85,6 +85,28 @@
       </ul>
     }
 
+    @if (reminders().length) {
+      <p class="bell-section">Erinnerungen</p>
+      <ul class="bell-list">
+        @for (note of reminders(); track note.id) {
+          @let rem = note.reminder;
+          <li class="bell-item bell-item--reminder" [class.bell-item--seen]="note.read">
+            <span class="bell-item__icon" data-scope="TRIP" aria-hidden="true"><app-icon [name]="reminderIcon(rem)" /></span>
+            <div class="bell-item__body">
+              <p class="bell-item__text"><strong>{{ rem.title }}</strong> {{ rem.text }}</p>
+              <p class="bell-item__meta">
+                Reise · <time [attr.datetime]="rem.due_at">{{ rem.due_label }}</time>
+                @if (rem.late) {
+                  · verspätet zugestellt
+                }
+              </p>
+              <a class="bell-next" [routerLink]="rem.link" [queryParams]="rem.query" (click)="close(false)">Zur Reise<app-icon name="arrow" /></a>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
     @if (accepted().length) {
       <p class="bell-section">Neu</p>
       <ul class="bell-list">
@@ -104,7 +126,7 @@
 
     @if (items().length || accepted().length) {
       <a class="bell-footer" routerLink="/familie" (click)="close(false)">Alle Einladungen in Personen &amp; Gruppen</a>
-    } @else {
+    } @else if (!reminders().length) {
       <p class="bell-empty">Keine neuen Benachrichtigungen.</p>
     }
   </section>

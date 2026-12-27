@@ -1,0 +1,114 @@
+@if (hidden()) {
+} @else if (loadError()) {
+  <section class="hl" [attr.aria-labelledby]="'hl-fin-' + uid">
+    <h3 class="hl__title" [id]="'hl-fin-' + uid"><app-icon name="finance" aria-hidden="true" />{{ title() }}</h3>
+    <p class="muted small">{{ loadError() }} <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+  </section>
+} @else if (state(); as s) {
+  @if (s.can_book) {
+    <section class="hl" [attr.aria-labelledby]="'hl-fin-' + uid" [attr.aria-busy]="busy()">
+      <h3 class="hl__title" [id]="'hl-fin-' + uid"><app-icon name="finance" aria-hidden="true" />{{ title() }}</h3>
+
+      @if (s.booking; as b) {
+        <p class="hl__status hl__status--ok">
+          <app-icon name="check" aria-hidden="true" />
+          <span>
+            <span><b>{{ euro(b.transaction.amount) }}</b> am {{ day(b.transaction.date) }}@if (b.transaction.category) { · {{ b.transaction.category }}}</span>
+            <small>{{ b.created_here ? 'Hier gebucht' : 'Mit vorhandener Buchung verknüpft' }}@if (b.linked_at) { · {{ moment(b.linked_at) }}}</small>
+          </span>
+        </p>
+        <div class="hl__actions">
+          <button type="button" class="btn-link" [disabled]="busy()" (click)="unlink()">
+            {{ busy() ? 'Wird gelöst …' : b.created_here ? 'Buchung zurücknehmen' : 'Verknüpfung lösen' }}
+          </button>
+        </div>
+        @if (b.created_here) {
+          <p class="muted small">Zurücknehmen legt die Buchung in Finanzen in den Papierkorb – dort lässt sie sich wiederherstellen.</p>
+        } @else {
+          <p class="muted small">Lösen ändert die Buchung in Finanzen nicht.</p>
+        }
+      } @else if (!editing()) {
+        <p class="muted small">
+          {{ kind() === 'purchase' ? 'Noch nicht in deinen Finanzen.' : 'Noch keine Ausgabe dazu in deinen Finanzen.' }}
+          Nur du siehst die Buchung.
+        </p>
+        @if (s.suggestions.length) {
+          <div class="hl__match">
+            <p class="hl__match-title" [id]="'hl-match-' + uid">Steht das schon in Finanzen?</p>
+            <ul class="hl__suggestions" [attr.aria-labelledby]="'hl-match-' + uid">
+              @for (tx of s.suggestions; track tx.id) {
+                <li>
+                  <span><b>{{ euro(tx.amount) }}</b> · {{ day(tx.date) }}<small>{{ tx.reason || tx.description || tx.category || 'Ohne Beschreibung' }}</small></span>
+                  <button type="button" class="btn-secondary" [disabled]="busy()" [attr.aria-label]="'Mit Buchung ' + euro(tx.amount) + ' vom ' + day(tx.date) + ' verknüpfen'" (click)="link(tx)">Das ist sie</button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+        <div class="hl__actions">
+          <button type="button" class="btn-secondary" [disabled]="busy()" (click)="start()"><app-icon name="plus" aria-hidden="true" />Als Ausgabe buchen</button>
+        </div>
+      } @else {
+        <form class="hl__form" (submit)="$event.preventDefault(); book()" novalidate>
+          <app-field label="Betrag in Euro" [error]="amountError()">
+            <input inputmode="decimal" maxlength="12" placeholder="0,00" [value]="amount()" (input)="amount.set($any($event.target).value)" />
+          </app-field>
+          <div class="hl__field">
+            <span class="hl__label" [id]="'hl-date-' + uid">Datum</span>
+            <app-date-picker mode="date" [ariaLabelledby]="'hl-date-' + uid" [value]="date()" (valueChange)="date.set($event)" />
+          </div>
+          <div class="hl__field">
+            <span class="hl__label" [id]="'hl-cat-' + uid">Kategorie</span>
+            <app-select [ariaLabelledby]="'hl-cat-' + uid" [options]="categoryOptions()" [value]="category()" (valueChange)="category.set($event)" />
+          </div>
+          @if (category() === '__name__') {
+            <app-field label="Name der neuen Kategorie">
+              <input maxlength="100" [value]="categoryName()" (input)="categoryName.set($any($event.target).value)" />
+            </app-field>
+          }
+          <app-field label="Beschreibung" [optional]="true">
+            <input maxlength="255" [value]="description()" (input)="description.set($any($event.target).value)" />
+          </app-field>
+          <p class="muted small">Konto: In deinen privaten Finanzen gibt es keine Konten – die Ausgabe steht in Euro bei dir.</p>
+
+          @if (duplicates().length) {
+            <div class="hl__match hl__match--warn" role="alert">
+              <p class="hl__match-title">Das könnte schon gebucht sein</p>
+              <ul class="hl__suggestions">
+                @for (tx of duplicates(); track tx.id) {
+                  <li>
+                    <span><b>{{ euro(tx.amount) }}</b> · {{ day(tx.date) }}<small>{{ tx.reason || tx.description }}</small></span>
+                    <button type="button" class="btn-secondary" [disabled]="busy()" (click)="link(tx)">Damit verknüpfen</button>
+                  </li>
+                }
+              </ul>
+              <button type="button" class="btn-link" [disabled]="busy()" (click)="book(true)">Nein, das war eine andere Zahlung – trotzdem buchen</button>
+            </div>
+          }
+
+          <div class="hl__actions">
+            <button type="submit" class="btn-primary" [disabled]="busy()">{{ busy() ? 'Wird gebucht …' : 'Buchen' }}</button>
+            <button type="button" class="btn-link" [disabled]="busy()" (click)="cancel()">Abbrechen</button>
+          </div>
+        </form>
+      }
+
+      @if (error()) {
+        <p class="field-error" role="alert">{{ error() }} @if (!editing()) {<button type="button" class="btn-link" (click)="load()">Neu laden</button>}</p>
+      }
+
+      @if (s.history.length) {
+        <button type="button" class="btn-link hl__history-toggle" [attr.aria-expanded]="showHistory()" (click)="showHistory.set(!showHistory())">
+          {{ showHistory() ? 'Verlauf ausblenden' : 'Verlauf (' + s.history.length + ')' }}
+        </button>
+        @if (showHistory()) {
+          <ul class="hl__history">
+            @for (h of s.history; track $index) {<li>{{ h.label }} · {{ moment(h.at) }}</li>}
+          </ul>
+        }
+      }
+    </section>
+  }
+} @else {
+  <p class="muted small" role="status">Finanzen werden geprüft …</p>
+}

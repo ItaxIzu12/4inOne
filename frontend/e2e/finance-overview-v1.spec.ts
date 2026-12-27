@@ -31,12 +31,15 @@ test('Finanzen startet dunkel und respektiert die gewählte Systemdarstellung', 
   const root = page.locator('html');
   const budgetCard = page.locator('.ov-hero .fin-hero__top');
   await expect(root).toHaveAttribute('data-theme', 'dark');
-  await expect(budgetCard).toHaveCSS('background-image', /^linear-gradient/);
+  // Dunkel ohne Verlauf und Schatten (Unslop 18.12.2026): nur eine Flächenstufe.
+  await expect(budgetCard).toHaveCSS('background-image', 'none');
+  await expect(budgetCard).toHaveCSS('box-shadow', 'none');
+  const darkBg = await budgetCard.evaluate((el) => getComputedStyle(el).backgroundColor);
 
   await page.evaluate(() => localStorage.setItem('4io-darstellung', 'system'));
   await page.reload();
   await expect(root).not.toHaveAttribute('data-theme', /.+/);
-  await expect(budgetCard).toHaveCSS('background-image', 'none');
+  await expect(budgetCard).not.toHaveCSS('background-color', darkBg);
 });
 
 test('zeigt Überschuss, Sparquote, Reserviertes, Rest vom Einkommen, Entwicklung und Anstehendes ohne Kontostand', async ({ page }) => {
@@ -148,7 +151,14 @@ test('bei 320 px kein Querscrollen und alle Finanzreiter sichtbar', async ({ pag
   expect(overflow).toBeLessThanOrEqual(0);
   const tabs = page.getByRole('tablist', { name: 'Finanzansichten' }).getByRole('tab');
   await expect(tabs).toHaveCount(5);
-  for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
+  // Seit Planner Phase 03 (app-area-tabs, docs/planner/03-design-system.md): unter 390 px ist die Reiterleiste wischbar –
+  // der gewählte Reiter steht im Bild, jeder andere lässt sich hineinschieben, die Seite selbst scrollt nicht quer.
+  await expect(page.getByRole('tablist', { name: 'Finanzansichten' }).locator('[aria-selected="true"]')).toBeInViewport({ ratio: 1 });
+  for (const tab of await tabs.all()) {
+    await tab.scrollIntoViewIfNeeded();
+    await expect(tab).toBeInViewport({ ratio: 0.98 }); // Reiterbreiten sind gebrochene Pixel – ganz am Ende bleibt < 1 px Rest
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test('Übersicht priorisiert Budget, Zahlungen und Buchungen an beiden Bildschirmgrößen', async ({ page }) => {
@@ -170,5 +180,6 @@ test('Übersicht priorisiert Budget, Zahlungen und Buchungen an beiden Bildschir
   await page.getByRole('group', { name: 'Zeitraum der Übersicht' }).getByRole('button', { name: 'Woche' }).click();
   await expect(page.getByRole('heading', { name: 'Zeitraum in Zahlen' })).toBeVisible();
   await expect(page.locator('app-finance-range-figures')).toContainText('Überschuss');
-  await expect(page.locator('app-finance-range-figures')).toContainText('je Monatsbudget');
+  // Reserviertes und Unverplantes hängen am Monatsbudget – Hinweis auf die Monatsansicht (seit 2814812f)
+  await expect(page.locator('app-finance-range-figures')).toContainText('stehen in der Monatsansicht');
 });

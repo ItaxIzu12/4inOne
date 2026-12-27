@@ -1,18 +1,16 @@
-import { StatusLabel } from '../../../../shared/ui/data/status-label';
-import { STATUS_LABEL_TONE } from '../travel-logic';
 import { Component, computed, input, output } from '@angular/core';
+import { StatusLabel } from '../../../../shared/ui/data/status-label';
 import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { TripBooking } from '../../data/travel-api.service';
-import { BOOKING_STATUS, bookingSpan, bookingWhen } from '../booking-logic';
-import { deviceZone, zonedClock } from '../trip-time';
-
-const CABIN: Record<string, string> = { ECONOMY: 'Economy', PREMIUM_ECONOMY: 'Premium Economy', BUSINESS: 'Business', FIRST: 'First' };
+import { BOOKING_STATUS } from '../booking-logic';
+import { CABIN, FLIGHT_LEG, arrival, checkinInfo, dayShift, departure, durationLabel, flightMinutes } from '../flight-logic';
+import { STATUS_LABEL_TONE } from '../travel-logic';
 
 /**
- * Flugkarte (Reisen V2 Stufe 3, Spezifikation § 4.4): Strecke groß („FRA ✈ HND“), Abflug und Ankunft in Ortszeit mit
- * Zone und „+1“, Terminal · Gate · Sitz · Klasse – was fehlt, steht als „folgt“ bzw. „fehlt“ da, nichts wird geraten.
- * Check-in nur, wenn die Person die Frist eingetragen hat; sonst der Hinweis, sie bei der Airline zu prüfen.
- * Keine Live-Daten, keine 3D-Flugzeuge.
+ * Flugkarte (Flight Management 05.12.2026, docs/travel/TRAVEL_FLIGHT_UX.md § 3): Abflug und Ankunft je mit Code, Ortszeit,
+ * Zonenkürzel und Tag; dazwischen Dauer und „+1 Tag“. Darunter nur die Angaben, die es gibt (Terminal, Gate, Sitz,
+ * Klasse, Gepäck) – nichts wird ergänzt oder geraten. Check-in-Leiste aus eingetragenen Fristen; „Eingecheckt“ setzt die
+ * Person selbst. Kein Live-Status, keine 3D-Flugzeuge.
  */
 @Component({
   selector: 'app-flight-card',
@@ -24,29 +22,48 @@ export class FlightCard {
   readonly flight = input.required<TripBooking>();
   /** Reisename darüber zeigen (Seite „Flüge & Bordkarten“) */
   readonly showTrip = input(false);
+  /** Abschnitt (Hinflug/Rückflug) zeigen – aus, wenn die Verbindung ihn schon nennt */
+  readonly showLeg = input(true);
   readonly hasPass = input(false);
   readonly canEdit = input(false);
+  /** Uhr für Tests */
+  readonly now = input<number | null>(null);
   readonly openPass = output<void>();
   readonly edit = output<void>();
+  /** „Als eingecheckt markieren“ (true) bzw. zurücknehmen (false) */
+  readonly checkIn = output<boolean>();
 
   protected readonly status = BOOKING_STATUS;
   protected readonly labelTone = STATUS_LABEL_TONE;
-  readonly day = computed(() => bookingWhen(this.flight().start_date, null, null, this.flight().start_tz));
-  readonly span = computed(() => bookingSpan(this.flight()));
-  readonly cabin = computed(() => CABIN[this.flight().cabin ?? ''] ?? '');
-  readonly label = computed(() => {
+  readonly from = computed(() => departure(this.flight()));
+  readonly to = computed(() => arrival(this.flight()));
+  readonly duration = computed(() => durationLabel(flightMinutes(this.flight())));
+  readonly shift = computed(() => dayShift(this.flight()));
+  readonly leg = computed(() => (this.flight().flight_leg ? FLIGHT_LEG[this.flight().flight_leg as 'OUTBOUND' | 'RETURN'] : ''));
+  readonly checkin = computed(() => checkinInfo(this.flight(), this.now() ?? Date.now()));
+  readonly departed = computed(() => (this.now() ?? Date.now()) >= Date.parse(this.flight().starts_at));
+  readonly cancelled = computed(() => this.flight().status === 'CANCELLED');
+  readonly carrier = computed(() => {
     const f = this.flight();
-    return [f.title.trim(), f.flight_number?.trim(), f.airline?.trim() || f.provider.trim()].filter((v) => !!v).join(' · ');
+    return [f.flight_number?.trim(), f.airline?.trim() || f.provider.trim()].filter((v) => !!v).join(' · ');
   });
-  /** „So., 10. Aug. · 13:25 MESZ“ oder null ohne Eintrag */
-  readonly checkin = computed(() => {
+  /** Vorhandene Angaben in fester Reihenfolge – fehlende entfallen. */
+  readonly facts = computed(() => {
     const f = this.flight();
-    if (!f.checkin_opens_at || !f.checkin_opens_local) return null;
-    const zone = f.start_tz || deviceZone();
-    const opens = `${bookingWhen(f.checkin_opens_local.slice(0, 10), null, null, zone)} · ${zonedClock(f.checkin_opens_at, zone)}`;
-    const now = Date.now();
-    const open = now >= Date.parse(f.checkin_opens_at) && (!f.checkin_closes_at || now < Date.parse(f.checkin_closes_at));
-    const closed = !!f.checkin_closes_at && now >= Date.parse(f.checkin_closes_at);
-    return { opens, open, closed };
+    return [
+      { label: 'Terminal', value: f.terminal?.trim() ?? '' },
+      { label: 'Gate', value: f.gate?.trim() ?? '' },
+      { label: 'Sitz', value: f.seat?.trim() ?? '' },
+      { label: 'Klasse', value: CABIN[f.cabin ?? ''] ?? '' },
+      { label: 'Gepäck', value: f.baggage?.trim() ?? '' },
+    ].filter((x) => !!x.value);
+  });
+  /** Ein Satz für Bildschirmleser (die grafische Strecke ist versteckt). */
+  readonly summary = computed(() => {
+    const a = this.from();
+    const b = this.to();
+    const arrive = b.time ? `Ankunft ${b.day}, ${b.time} Uhr Ortszeit ${b.zone}` : b.day ? `Ankunft ${b.day}, Uhrzeit nicht angegeben` : 'Ankunft nicht angegeben';
+    return [`Abflug ${a.code || 'unbekannt'} ${a.day}, ${a.time} Uhr Ortszeit ${a.zone}`, `${arrive} in ${b.code || 'unbekannt'}`,
+      this.duration() ? `Flugdauer ${this.duration()}` : ''].filter((v) => !!v).join('. ');
   });
 }

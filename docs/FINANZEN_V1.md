@@ -474,3 +474,12 @@ Die Monatsansicht zeigt Budgetrest, nächste Zahlungen und aktuelle Buchungen zu
 die vollständigen Listen. Bei Verträgen stammt „Nächste Zahlung“ aus dem frühesten noch offenen Vorkommen der
 zugehörigen Zahlungsregel. Bei Kategorie-Budgets und Budgets mit eigenem Zeitraum bleiben Sprünge im aktuellen Monat
 und Reiter. „Sparbuch öffnen“ wählt das Ziel vor, ohne eine Buchung auszulösen.
+
+## Frontend-Abgleich 15.12.2026
+
+Die aktuelle Darstellung und der Umsetzungsstand sind in `docs/FRONTEND_CURRENT_STATE.md` und
+`docs/IMPLEMENTATION_PROGRESS.md` nachgeführt. Die Refinement-Freigabe ist erfolgt; Evergreen und die
+Korrekturen für Startleitfaden, Sparbuch-Benennung und ausgeblendete Diagramme sind bereits im Code enthalten.
+Dieser Schritt ändert ausschließlich Dokumentation. Keine Änderung an Berechnungen, Backend, Datenmodellen,
+Berechtigungen, Connection Engine oder Migrationen. Aktuelle Testergebnisse und Grenzen:
+`docs/audits/FINANCE_ALIGNMENT_2026-12-15.md`.

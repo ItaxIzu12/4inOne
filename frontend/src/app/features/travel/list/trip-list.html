@@ -7,6 +7,53 @@
     <button type="button" class="primary" (click)="create.emit()"><app-icon name="plus" />Reise erstellen</button>
   </section>
 } @else {
+  <!-- Werkzeugleiste: Suche, Status, Sortierung, Ansicht (docs/travel/TRAVEL_MY_TRIPS.md § 3) -->
+  <div class="toolbar" role="search" aria-label="Reisen finden">
+    <app-search-field class="toolbar__search" label="Reisen durchsuchen" placeholder="Name, Ziel, Ort oder Beschreibung"
+      [value]="query()" (valueChange)="query.set($event)" />
+    <div class="toolbar__row">
+      <app-segmented class="toolbar__filter" label="Status" [options]="filterOptions()" [value]="filter()" (valueChange)="filter.set($event)" />
+      <div class="toolbar__end">
+        <span id="tl-sort-label" class="sr-only">Sortierung</span>
+        <app-select class="toolbar__sort" ariaLabelledby="tl-sort-label" [options]="sortOptions" [value]="sort()" (valueChange)="setSort($event)" />
+        <app-segmented class="toolbar__view" label="Ansicht" [options]="viewOptions" [value]="view()" (valueChange)="view.set($event)" />
+      </div>
+    </div>
+  </div>
+
+  @if (filter() === 'draft') {
+    <!-- Entwürfe stehen in ihrer eigenen Liste darunter (app-trip-drafts) -->
+  } @else if (!isDefault()) {
+    <section class="group" aria-labelledby="tl-results">
+      <h2 id="tl-results" class="group__title" aria-live="polite">
+        {{ results().length === 1 ? '1 Reise' : results().length + ' Reisen' }}
+      </h2>
+      @if (!results().length) {
+        <div class="card empty empty--filtered">
+          <app-icon name="search" />
+          <p><b>Keine Reise passt zu deiner Auswahl.</b></p>
+          <p class="muted">Ändere die Suche oder den Status – oder zeige wieder alle Reisen.</p>
+          <button type="button" class="secondary" (click)="resetFilters()">Filter zurücksetzen</button>
+        </div>
+      } @else if (view() === 'rows') {
+        <ul class="rows" aria-label="Gefundene Reisen">
+          @for (t of results(); track t.id) {
+            <li class="row-item"><ng-container *ngTemplateOutlet="row; context: { $implicit: t, status: true }" />
+              <ng-container *ngTemplateOutlet="menu; context: { $implicit: t }" /></li>
+          }
+        </ul>
+      } @else {
+        <ul class="later later--results" aria-label="Gefundene Reisen">
+          @for (t of results(); track t.id) {
+            <li class="card-item"><ng-container *ngTemplateOutlet="card; context: { $implicit: t, status: true }" />
+              <ng-container *ngTemplateOutlet="menu; context: { $implicit: t }" /></li>
+          }
+        </ul>
+      }
+    </section>
+  } @else if (!active().length) {
+    <p class="muted none">Keine aktuelle Reise. <button type="button" class="link" (click)="create.emit()">Reise erstellen</button></p>
+  } @else {
   <!-- Die Bordkarte: laufende Reise(n), sonst die nächste -->
   @if (ongoing().length) {
     <section class="group" aria-labelledby="tl-now">
@@ -31,29 +78,8 @@
     @if (later().length) {
     <ul class="later" aria-label="Weitere Reisen">
       @for (t of later(); track t.id) {
-        @let leafDate = leaf(t);
-        @let p = packing(t);
-        <li>
-          <button type="button" class="later-card" (click)="open.emit(t.id)">
-            <span class="later-card__head">
-              <span class="leaf" aria-hidden="true"><small>{{ leafDate.month }}</small><b>{{ leafDate.day }}</b></span>
-              <span class="later-card__title">
-                <b>{{ t.title }}</b>
-                <small>{{ place(t) }}</small>
-              </span>
-            </span>
-            <span class="later-card__when">{{ when(t) }} <small>{{ range(t) }}</small></span>
-            @if (p) {
-              <span class="later-card__prep">
-                <small class="later-card__bar-label">Packliste {{ p.packed }} von {{ p.total }}</small>
-                <span class="bar"><span [style.width.%]="p.pct"></span></span>
-                <small>{{ t.tasks_open ? (t.tasks_open === 1 ? '1 Aufgabe offen' : t.tasks_open + ' Aufgaben offen') : t.tasks_total ? 'Aufgaben erledigt' : 'Keine Aufgaben' }}</small>
-              </span>
-            } @else {
-              <small class="later-card__prep">{{ t.tasks_open ? (t.tasks_open === 1 ? '1 Aufgabe offen' : t.tasks_open + ' Aufgaben offen') : 'Noch keine Packliste' }}</small>
-            }
-          </button>
-        </li>
+        <li class="card-item"><ng-container *ngTemplateOutlet="card; context: { $implicit: t, status: false }" />
+          <ng-container *ngTemplateOutlet="menu; context: { $implicit: t }" /></li>
       }
     </ul>
     }
@@ -64,7 +90,8 @@
       <h2 id="tl-past" class="group__title">Vergangen <span class="group__count">{{ g.past.length }}</span></h2>
       <ul class="rows" id="tl-past-list">
         @for (t of pastShown(); track t.id) {
-          <li><ng-container *ngTemplateOutlet="row; context: { $implicit: t }" /></li>
+          <li class="row-item"><ng-container *ngTemplateOutlet="row; context: { $implicit: t, status: false }" />
+            <ng-container *ngTemplateOutlet="menu; context: { $implicit: t }" /></li>
         }
       </ul>
       @if (g.past.length > 3) {
@@ -87,26 +114,28 @@
       @if (cancelledOpen()) {
         <ul class="rows" id="tl-cancelled-list">
           @for (t of g.cancelled; track t.id) {
-            <li><ng-container *ngTemplateOutlet="row; context: { $implicit: t }" /></li>
+            <li class="row-item"><ng-container *ngTemplateOutlet="row; context: { $implicit: t, status: false }" />
+            <ng-container *ngTemplateOutlet="menu; context: { $implicit: t }" /></li>
           }
         </ul>
       }
     </section>
   }
+  }
 }
 
 <!-- Kompakte Zeile: für vergangene und abgesagte Reisen. Ein Knopf, öffnet die Reise. -->
-<ng-template #row let-t>
+<ng-template #row let-t let-status="status">
   @let leafDate = leaf(t);
   <button type="button" class="row" [class.row--muted]="t.status === 'CANCELLED'" (click)="open.emit(t.id)">
     <span class="leaf leaf--small" aria-hidden="true"><small>{{ leafDate.month }}</small><b>{{ leafDate.day }}</b></span>
     <span class="row__main">
       <b>{{ t.title }}</b>
-      <small>{{ t.destination }}</small>
+      <small>{{ places(t) }}</small>
     </span>
     <span class="row__dates">{{ range(t) }}</span>
     <span class="row__state">
-      @if (t.status === 'CANCELLED') {
+      @if (status || t.status === 'CANCELLED') {
         <app-status-label [text]="statusLabel(t)" [tone]="statusTone(t)" />
       } @else {
         <span class="when" [class.when--live]="isOngoing(t)" [class.when--past]="isPast(t)">{{ when(t) }}</span>
@@ -114,4 +143,47 @@
     </span>
     <app-icon class="chev" name="arrow" aria-hidden="true" />
   </button>
+</ng-template>
+
+<!-- Karte mit Kalenderblatt: weitere bevorstehende Reisen und Suchergebnisse. Ein Knopf öffnet die Reise; das Menü
+     daneben ist ein eigener Knopf (nie verschachtelt). Titelbild nur, wenn die Person eins hochgeladen hat. -->
+<ng-template #card let-t let-status="status">
+  @let leafDate = leaf(t);
+  @let p = packing(t);
+  <button type="button" class="later-card" [class.later-card--muted]="t.status === 'CANCELLED' || t.archived" (click)="open.emit(t.id)">
+    @if (t.has_cover) {
+      <app-trip-cover-image class="later-card__cover" [tripId]="t.id" [hasCover]="true" [version]="t.updated_at" />
+    }
+    <span class="later-card__head">
+      <span class="leaf" aria-hidden="true"><small>{{ leafDate.month }}</small><b>{{ leafDate.day }}</b></span>
+      <span class="later-card__title">
+        <b>{{ t.title }}</b>
+        <small>{{ places(t) }}</small>
+      </span>
+    </span>
+    @if (status) {
+      <span class="later-card__status"><app-status-label [text]="t.archived ? 'Archiviert' : statusLabel(t)" [tone]="t.archived ? 'neutral' : statusTone(t)" />
+        <small>{{ range(t) }}</small></span>
+    } @else {
+      <span class="later-card__when">{{ when(t) }} <small>{{ range(t) }}</small></span>
+    }
+    @if (!isPast(t) && t.status !== 'CANCELLED') {
+      @if (p) {
+        <span class="later-card__prep">
+          <small class="later-card__bar-label">Packliste {{ p.packed }} von {{ p.total }}</small>
+          <span class="bar"><span [style.width.%]="p.pct"></span></span>
+          <small>{{ t.tasks_open ? (t.tasks_open === 1 ? '1 Aufgabe offen' : t.tasks_open + ' Aufgaben offen') : t.tasks_total ? 'Aufgaben erledigt' : 'Keine Aufgaben' }}</small>
+        </span>
+      } @else {
+        <small class="later-card__prep">{{ t.tasks_open ? (t.tasks_open === 1 ? '1 Aufgabe offen' : t.tasks_open + ' Aufgaben offen') : 'Noch keine Packliste' }}</small>
+      }
+    }
+  </button>
+</ng-template>
+
+<ng-template #menu let-t>
+  @let items = actionsFor(t);
+  @if (items.length) {
+    <app-row-menu class="item-menu" [items]="items" [label]="'Aktionen für ' + t.title" (selected)="act(t, $event)" />
+  }
 </ng-template>

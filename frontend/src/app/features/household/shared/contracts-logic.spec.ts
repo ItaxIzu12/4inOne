@@ -10,6 +10,7 @@ import {
   leadLabel,
   noticeLabel,
   sortContracts,
+  termOutdated,
 } from './contracts-logic';
 import { deviceState, deviceStats, filterDevices, nextDeviceDeadline } from '../home/devices-logic';
 
@@ -146,5 +147,16 @@ describe('Vertragskosten privat', () => {
     const stats = contractStats(list);
     expect(stats.monthly).toBe(20);
     expect(stats.hiddenCosts).toBe(1);
+  });
+
+  it('erkennt eine veraltete Laufzeit wie backend services.term_outdated (nichts wird geraten)', () => {
+    const now = new Date(2026, 11, 11);
+    const renews = { kind: 'vertrag', status: 'ACTIVE', end_date: '2026-06-30', auto_renewal: true };
+    expect(termOutdated(renews, now)).toBe(true);
+    expect(termOutdated({ ...renews, end_date: '2026-12-11' }, now)).toBe(false); // letzter Tag läuft noch
+    expect(termOutdated({ ...renews, auto_renewal: false }, now)).toBe(false);
+    expect(termOutdated({ ...renews, status: 'CANCELLED' }, now)).toBe(false);
+    expect(termOutdated({ ...renews, end_date: null }, now)).toBe(false);
+    expect(termOutdated({ ...renews, kind: 'geraet' }, now)).toBe(false);
   });
 });

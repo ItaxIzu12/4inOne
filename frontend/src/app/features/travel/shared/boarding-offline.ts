@@ -76,6 +76,15 @@ export function saveOfflinePasses(
   write(data.trips, savedAt);
 }
 
+/** Nur die Karten dieser Reisen behalten – für Reisen, die ich nicht mehr sehen darf, verschwinden sie vom Gerät. */
+export function keepOfflinePasses(tripIds: ReadonlySet<number>): void {
+  const data = read();
+  const gone = Object.keys(data.trips).filter((id) => !tripIds.has(Number(id)));
+  if (!gone.length) return;
+  for (const id of gone) delete data.trips[id];
+  write(data.trips, data.savedAt);
+}
+
 /** Alle gespeicherten Bordkarten, nach Flugdatum. */
 export function offlinePasses(now = new Date()): { title: string; pass: BoardingPass }[] {
   const today = now.toISOString().slice(0, 10);

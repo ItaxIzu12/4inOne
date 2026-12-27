@@ -149,6 +149,8 @@ class Transaction(models.Model):
         RULE = 'RULE', 'Aus einer wiederkehrenden Zahlung'
         SHOPPING = 'SHOPPING', 'Aus dem Einkauf'
         TRIP = 'TRIP', 'Aus einer Reise'
+        # Home Phase 08: Anschaffung eines Inventargegenstands (docs/home/HOME_CONNECTION_ENGINE.md)
+        ASSET = 'ASSET', 'Aus dem Inventar'
 
     type = models.CharField(max_length=7, choices=Type.choices, default=Type.EXPENSE)
     category = models.ForeignKey(

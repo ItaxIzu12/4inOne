@@ -3,12 +3,6 @@
 :host {
   display: block;
 }
-[data-color='green'] { --cal: #2e8b57; }
-[data-color='blue'] { --cal: #2f6fb5; }
-[data-color='amber'] { --cal: #b8741a; }
-[data-color='rose'] { --cal: #c4456f; }
-[data-color='violet'] { --cal: #7451b8; }
-[data-color='slate'] { --cal: #5b6b7f; }
 .cal-dot {
   display: inline-block;
   flex: 0 0 10px;
@@ -22,17 +16,17 @@
 .cal-filter {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 14px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
 }
 .cal-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-pill);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
@@ -78,7 +72,7 @@
 .sc-icon:focus-visible,
 .sc-select:focus-visible,
 .sc-input:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 
@@ -87,15 +81,15 @@
 .sc {
   display: grid;
   flex: 1 1 auto;
-  gap: 16px;
+  gap: var(--space-4);
   width: 100%;
   min-height: 0;
-  padding: 24px;
+  padding: var(--space-5);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .sc h2 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-size: var(--fs-section, 22px);
 }
 .sc h3 {
@@ -104,9 +98,9 @@
 }
 .sc__promise {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   margin: 0;
-  padding: 12px 14px;
+  padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-hover);
   color: var(--text-secondary);
@@ -126,7 +120,7 @@
 .sc__note,
 .sc__error {
   margin: 0;
-  padding: 10px 14px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   font-size: var(--fs-secondary);
 }
@@ -140,16 +134,16 @@
 }
 .sc-card {
   display: grid;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
   border-left: 4px solid var(--cal);
   border-radius: var(--radius-lg);
 }
 .sc-card__head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .sc-card__role {
   margin-left: auto;
@@ -158,7 +152,7 @@
 }
 .sc-members {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -167,7 +161,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 44px;
 }
 .sc-avatar {
@@ -195,7 +189,7 @@
 .sc-ctrl {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin-left: auto;
 }
 .sc-members__role,
@@ -213,8 +207,8 @@
 .sc-select,
 .sc-input {
   min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--border-control);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--border-control);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-primary);
@@ -244,13 +238,13 @@
 }
 .sc-invite {
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-hover);
 }
 .sc-label {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--text-primary);
   font-size: var(--fs-secondary);
   font-weight: 600;
@@ -258,12 +252,12 @@
 .sc-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .sc-btn {
   justify-self: start;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--brand-primary);
@@ -281,14 +275,14 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .sc-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: var(--text-primary);
@@ -308,19 +302,19 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-2);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
 .sc-new {
   display: grid;
-  gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 @media (max-width: 560px) {
   .sc {
-    padding: 18px 16px;
+    padding: var(--space-4);
   }
   .cal-filter {
     flex-wrap: nowrap;
@@ -348,7 +342,7 @@
 
 // Zwischentitel vor den Gruppen-Kalendern
 .sc-section {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -358,8 +352,8 @@
 // Nur Demo: Annehmen simulieren — als Demo-Aktion erkennbar (gestrichelt)
 .sc-link--demo {
   min-height: 36px;
-  padding: 0 10px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 999px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) dashed var(--border-strong);
+  border-radius: var(--radius-pill);
   font-size: var(--fs-meta);
 }

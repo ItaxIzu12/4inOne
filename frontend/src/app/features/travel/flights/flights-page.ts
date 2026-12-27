@@ -6,7 +6,7 @@ import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { ReisenApi, Trip, TripBooking } from '../data/travel-api.service';
 import { BoardingPass } from '../shared/boarding-logic';
-import { BoardingPasses } from '../shared/boarding/boarding-passes';
+import { BoardingPasses, boardingError } from '../shared/boarding/boarding-passes';
 import { BoardingPassView } from '../shared/boarding/boarding-pass-view';
 import { FlightCard } from '../shared/flight-card/flight-card';
 import { TravelEditorialTheme } from '../shared/travel-editorial-theme';
@@ -14,6 +14,7 @@ import { TravelPageHeader } from '../shared/travel-page-header';
 import { BookingEditor, BookingEditorRequest } from '../shared/booking-editor/booking-editor';
 import { bookingSpan, bookingTitle } from '../shared/booking-logic';
 import { shortRange } from '../shared/travel-logic';
+import { FLIGHT_LEG, archiveStats, durationLabel, flightJourneys, journeyTitle } from '../shared/flight-logic';
 
 /**
  * Reisen › Flüge & Bordkarten (Reisen V2 Stufe 3, Spezifikation § 4.4; Figma 9:329): kommende Flüge aller Reisen als
@@ -35,6 +36,8 @@ export class FlightsPage {
   readonly trips = signal<Trip[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
+  /** Löschen/Zuordnen einer Bordkarte gescheitert – steht in der Vollbild-Ansicht. */
+  readonly passError = signal('');
   readonly tripId = signal<number | null>(null);
   readonly openPassId = signal<number | null>(null);
   readonly openPass = computed(() => this.passes().find((p) => p.id === this.openPassId()) ?? null);
@@ -56,7 +59,15 @@ export class FlightsPage {
     return [...groups].map(([year, items]) => ({ year, items }));
   });
 
+  /** Kommende Flüge als Verbindungen (Anschlüsse aus den Segmenten abgeleitet, TRAVEL_FLIGHT_SYSTEM.md § 3). */
+  readonly journeys = computed(() => flightJourneys(this.flights()));
+  readonly stats = computed(() => archiveStats(this.archive() ?? []));
+  readonly checkinError = signal('');
+
   protected readonly title = bookingTitle;
+  protected readonly journeyTitle = journeyTitle;
+  protected readonly duration = durationLabel;
+  protected readonly legs = FLIGHT_LEG;
   protected readonly span = bookingSpan;
 
   constructor() {
@@ -120,11 +131,36 @@ export class FlightsPage {
     this.refresh();
   }
 
+  /** „Als eingecheckt markieren“ / zurücknehmen – den Zeitpunkt setzt das Backend. */
+  setCheckedIn(f: TripBooking, done: boolean): void {
+    this.checkinError.set('');
+    this.api
+      .saveBooking({ checked_in: done }, f.id)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (saved) => this.flights.update((rows) => rows.map((r) => (r.id === saved.id ? { ...r, ...saved, boarding_passes: r.boarding_passes, trip_title: r.trip_title } : r))),
+        error: () => this.checkinError.set('Der Check-in-Status konnte nicht gespeichert werden.'),
+      });
+  }
+
+  /** Flug einer Bordkarte bestätigen oder lösen (Original-Import, docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md). */
+  assignPass(event: { pass: BoardingPass; booking: number | null }): void {
+    this.passError.set('');
+    this.api
+      .assignBoardingPass(event.pass.id, event.booking)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({ next: () => this.refresh(), error: (error) => this.passError.set(boardingError(error, 'Die Zuordnung ließ sich nicht speichern.')) });
+  }
+
   removePass(pass: BoardingPass): void {
+    this.passError.set('');
     this.api
       .deleteBoardingPass(pass.id)
       .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: () => (this.openPassId.set(null), this.refresh()), error: () => undefined });
+      .subscribe({
+        next: () => (this.openPassId.set(null), this.refresh()),
+        error: (error) => this.passError.set(boardingError(error, 'Die Bordkarte ließ sich nicht löschen.')),
+      });
   }
 
   loadArchive(open: boolean): void {

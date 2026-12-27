@@ -38,7 +38,8 @@ def trips_editable_by(user):
 def trip_id_param(raw) -> int | None:
     """`?trip=` als gültige ID oder None. Ungültige Werte („abc“, „-1“, zu groß) führten früher zu HTTP 500
     (Bestandsanalyse 30.11.2026, R3); jetzt verhalten sie sich wie eine unbekannte Reise."""
-    if raw is None or not str(raw).isdigit():
+    raw = '' if raw is None else str(raw)
+    if not raw.isdecimal() or len(raw) > 19:
         return None
     value = int(raw)
     return value if 1 <= value <= MAX_ID else None

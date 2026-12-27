@@ -43,7 +43,7 @@ def test_demo_relevance_uses_the_same_word_lists_as_the_backend():
 
 
 def test_demo_relevance_uses_the_same_time_windows():
-    for name in ('GOAL_LEAD_DAYS', 'TASK_LEAD_DAYS', 'EVENT_MARGIN_DAYS'):
+    for name in ('GOAL_LEAD_DAYS', 'TASK_LEAD_DAYS', 'EVENT_MARGIN_DAYS', 'PROJECT_GOAL_DAYS'):
         value = int(re.search(rf'export const {name} = (\d+);', RULES).group(1))
         assert value == getattr(relevance, name), name
     urgent = int(re.search(r'export const URGENT_EVERY_DAYS = (\d+);', RULES).group(1))

@@ -84,11 +84,11 @@ export class GlobalSearchService {
           }))),
           group('DEVICE', 'Gerät', 'haushalt', d.folder.filter((e) => e.kind === 'geraet' && hit(e.name)).map((e) => ({
             type: 'DEVICE', id: e.id, title: e.name, subtitle: e.provider || 'Gerät', domain: 'haushalt',
-            link: { path: '/haushalt', query: { tab: 'zuhause', bereich: 'geraete', entry: String(e.id) } },
+            link: { path: '/haushalt', query: { tab: 'inventar', entry: String(e.id) } },
           }))),
           group('CONTRACT', 'Vertrag', 'haushalt', d.folder.filter((e) => e.kind === 'vertrag' && hit(e.name)).map((e) => ({
             type: 'CONTRACT', id: e.id, title: e.name, subtitle: e.provider || e.category || 'Vertrag', domain: 'haushalt',
-            link: { path: '/haushalt', query: { tab: 'zuhause', bereich: 'vertraege', entry: String(e.id) } },
+            link: { path: '/haushalt', query: { bereich: 'vertraege', entry: String(e.id) } },
           }))),
           group('TRIP', 'Reise', 'reisen', d.trips.filter((t) => hit(t.title, t.destination)).map((t) => ({
             type: 'TRIP', id: t.id, title: t.title, subtitle: `${t.destination ? t.destination + ', ' : ''}${dm(t.start_date)} – ${dm(t.end_date)}`, domain: 'reisen',

@@ -43,7 +43,7 @@ test('Flug FRA → HND mit Ortszeiten, Buchungsnummer verschlüsselt, Unterkunft
   await page.goto(`/reisen?trip=${tripId}&tab=buchungen`);
   const list = page.locator('app-trip-bookings');
   await expect(list.locator('.bk__title')).toHaveText(['FRA → HND']);
-  await expect(list.locator('.bk__span')).toContainText(/13:25 .* 08:10 .*\+1/);
+  await expect(list.locator('.bk__span').first()).toContainText(/13:25 .* 08:10 .*\+1/);
   await expect(list.locator('.bk__code')).toHaveText('K7••••');
   await list.getByRole('button', { name: /Buchungsnummer anzeigen/ }).click();
   await expect(list.locator('.bk__code')).toHaveText('K7X2PQ');

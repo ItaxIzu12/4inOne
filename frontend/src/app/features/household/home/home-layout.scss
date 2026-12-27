@@ -7,14 +7,14 @@
   margin-bottom: var(--space-5);
 }
 .next__title {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   font-size: var(--fs-subsection);
 }
 .next__list {
   display: grid;
   // feste Spalten statt auto-fill: nie 3 + 1 (eine Karte allein in der zweiten Reihe)
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -23,11 +23,11 @@
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 76px;
-  padding: 12px 14px 12px 12px;
-  border: 1px solid var(--border);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-3);
+  border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
   color: inherit;
@@ -39,11 +39,11 @@
     transform 160ms ease;
 }
 .next__item:hover {
-  border-color: color-mix(in srgb, var(--household-accent, #955e28) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--household-accent, #a85212) 45%, var(--border));
   transform: translateY(-1px);
 }
 .next__item:focus-visible {
-  outline: 2px solid var(--brand-primary, #101820);
+  outline: var(--border-width-strong) solid var(--brand-primary, #101820);
   outline-offset: 2px;
 }
 // Datum als Kalenderblatt: Tag groß, Monat klein — bald fällig in der Haushaltsfarbe
@@ -63,7 +63,7 @@
   letter-spacing: -0.02em;
 }
 .next__date small {
-  margin-top: 3px;
+  margin-top: var(--space-1);
   color: var(--text-secondary);
   font-size: 13px;
 }
@@ -76,13 +76,13 @@
 }
 .next__text {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
 }
 .next__name {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
   font-weight: 600;
 }
@@ -97,7 +97,7 @@
   flex: none;
   width: 16px;
   height: 16px;
-  color: var(--household-accent, #955e28);
+  color: var(--household-accent, #a85212);
 }
 .next__text small {
   color: var(--text-secondary);
@@ -114,16 +114,16 @@
 .room-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 14px 0 2px;
-  padding: 0 4px;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 2px;
+  padding: 0 var(--space-1);
   font-size: var(--fs-meta);
   font-weight: 700;
 }
 .room-head app-icon {
   width: 16px;
   height: 16px;
-  color: var(--household-accent, #955e28);
+  color: var(--household-accent, #a85212);
 }
 .room-head span {
   color: var(--text-muted);
@@ -141,7 +141,7 @@
     grid-template-areas:
       'thumb name chev'
       'thumb state chev';
-    row-gap: 6px;
+    row-gap: var(--space-2);
   }
   .row__main > .thumb {
     grid-area: thumb;
@@ -155,14 +155,14 @@
     flex-wrap: wrap;
     grid-area: state;
     align-items: center;
-    gap: 4px 10px;
+    gap: var(--space-1) var(--space-2);
   }
   .row__main > .row__chevron {
     grid-area: chev;
   }
   .next__list {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--space-2);
   }
   .next__item {
     min-height: 68px;

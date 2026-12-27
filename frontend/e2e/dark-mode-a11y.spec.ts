@@ -16,7 +16,8 @@ const PAGES = [
   '/demo/haushalt',
   '/demo/haushalt?tab=aufgaben',
   '/demo/haushalt?tab=einkaufen',
-  '/demo/haushalt?tab=zuhause',
+  '/demo/haushalt?tab=inventar',
+  '/demo/haushalt?tab=vorraete',
   '/demo/organisation',
   '/demo/organisation?tab=calendar',
   '/demo/organisation?tab=tasks',
@@ -34,7 +35,7 @@ const PAGES = [
 const DIALOGS: { path: string; open: (page: Page) => Promise<void>; name: string }[] = [
   { name: 'Transaktion', path: '/demo/finanzen?tab=transactions', open: (p) => p.getByRole('button', { name: /^Transaktion( erfassen)?$/ }).first().click() },
   { name: 'Aufgabe', path: '/demo/haushalt?tab=aufgaben', open: (p) => p.getByRole('button', { name: 'Aufgabe hinzufügen' }).first().click() },
-  { name: 'Vertrag', path: '/demo/haushalt?tab=zuhause&bereich=vertraege', open: (p) => p.getByRole('button', { name: 'Vertrag hinzufügen' }).first().click() },
+  { name: 'Vertrag', path: '/demo/haushalt?bereich=vertraege', open: (p) => p.getByRole('button', { name: 'Vertrag hinzufügen' }).first().click() },
   { name: 'Kalender abonnieren', path: '/demo/organisation?tab=calendar', open: (p) => p.getByRole('button', { name: 'Kalender abonnieren' }).click() },
   { name: 'Reise bearbeiten', path: '/demo/reisen?trip=1', open: (p) => p.getByRole('button', { name: 'Bearbeiten' }).first().click() },
 ];
@@ -48,6 +49,24 @@ async function dark(page: Page) {
 async function axe(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  // Zielgröße: Knöpfe, die gerade unter einer festen Leiste liegen (Einkauf abschließen, Einkaufsmodus, Hauptknopf am
+  // Handy), zählt axe als überlappend – beim Scrollen bzw. Fokussieren rücken sie darüber (scroll-padding-bottom,
+  // styles.css). Wie in haushalt-audit-phase10.spec.ts nur diese Fälle herausrechnen; jede andere Überlappung bleibt.
+  for (const v of results.violations.filter((x) => x.id === 'target-size')) {
+    const kept = [];
+    for (const n of v.nodes) {
+      const underBar = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        const bar = document.querySelector('.checkout-bar, .mode-dock, .mobile-action');
+        if (!el || !bar) return false;
+        const r = el.getBoundingClientRect(), b = bar.getBoundingClientRect();
+        return r.bottom > b.top && r.top < b.bottom;
+      }, String(n.target[0]));
+      if (!underBar) kept.push(n);
+    }
+    v.nodes = kept;
+  }
+  results.violations = results.violations.filter((v) => v.nodes.length);
   const summary = results.violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 5).map((n) => `${n.target.join(' ')} – ${n.failureSummary?.split('\n')[1]?.trim()}`) }));
   expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
 }

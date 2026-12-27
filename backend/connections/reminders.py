@@ -64,7 +64,8 @@ def build_digest(user, weekly: bool, tz_name: str | None = None) -> tuple[str, s
             day_lines.append(f'  Aufgabe  {item["title"]} ({note})')
     for event in travel.get('events', []):
         when = datetime.fromisoformat(event['at']).astimezone(ZoneInfo(tz_name)).strftime('%H:%M')
-        day_lines.append(f'  {when}  {event["title"]} ({event["trip_title"]})')
+        title = f'Erinnerung: {event["title"]}' if event.get('reminder') else event['title']  # Travel R6
+        day_lines.append(f'  {when}  {title} ({event["trip_title"]})')
 
     for doc in travel.get('documents', []):
         verb = 'ist abgelaufen am' if doc['expired'] else 'läuft ab am'

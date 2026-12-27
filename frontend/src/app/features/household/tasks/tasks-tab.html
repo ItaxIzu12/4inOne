@@ -12,10 +12,7 @@
 @if (view() === 'wiederkehrend') {
   <app-routinen-tab [newRequest]="routineRequest()" (saved)="saved.emit($event)" />
 } @else if (loadError()) {
-  <div class="load-error">
-    <p [appErrorNotice]="'Die Aufgaben konnten nicht geladen werden.'">Die Aufgaben konnten nicht geladen werden.</p>
-    <button type="button" class="btn-primary" (click)="load()">Erneut versuchen</button>
-  </div>
+  <app-state-block kind="error" [title]="'Die Aufgaben konnten nicht geladen werden.'" (action)="load()" />
 } @else if (tasks()) {
   @if (actionError()) {
     <p class="field-error" [appErrorNotice]="actionError()">{{ actionError() }}</p>
@@ -23,17 +20,27 @@
   <section class="list" aria-labelledby="tasks-h">
     <h2 id="tasks-h" class="sr-only">Aufgaben</h2>
     <div class="list__tools">
-      <label class="search">
-        <app-icon name="search" aria-hidden="true" />
-        <span class="sr-only">Aufgaben durchsuchen</span>
-        <input type="search" placeholder="Aufgaben durchsuchen …" autocomplete="off" [value]="search()" (input)="search.set($any($event.target).value)" />
-      </label>
-      @if (view() !== 'erledigt') {
+      <app-search-field class="search" label="Aufgaben durchsuchen" placeholder="Aufgaben durchsuchen …" [(value)]="search" />
+      @if (view() !== 'erledigt' && sort() === 'faellig') {
         <div class="group-by" role="group" aria-label="Aufgaben gruppieren">
           @for (o of groupOptions(); track o[0]) {
             <button type="button" [attr.aria-pressed]="groupBy() === o[0]" (click)="groupBy.set(o[0])">{{ o[1] }}</button>
           }
         </div>
+      }
+    </div>
+    <!-- Home Phase 04: Raum, Kategorie und Sortierung -->
+    <div class="filters" role="group" aria-label="Aufgaben filtern und sortieren">
+      <span id="filter-room-l" class="sr-only">Raum</span>
+      <app-select class="filters__item" ariaLabelledby="filter-room-l" [options]="roomOptions()" [value]="room()" (valueChange)="room.set($event)" />
+      <span id="filter-cat-l" class="sr-only">Kategorie</span>
+      <app-select class="filters__item" ariaLabelledby="filter-cat-l" [options]="categoryOptions()" [value]="category()" (valueChange)="category.set($event)" />
+      @if (view() !== 'erledigt') {
+        <span id="filter-sort-l" class="sr-only">Sortierung</span>
+        <app-select class="filters__item" ariaLabelledby="filter-sort-l" [options]="sortOptions" [value]="sort()" (valueChange)="sort.set($any($event))" />
+      }
+      @if (category()) {
+        <button type="button" class="room-filter__clear" (click)="clearFilters()"><app-icon name="close" aria-hidden="true" />Filter zurücksetzen</button>
       }
     </div>
     @if (roomName()) {
@@ -83,15 +90,61 @@
             @if (task.assigned_to_name && groupBy() !== 'person') {
               <span class="who" [attr.title]="task.assigned_to_name" aria-hidden="true">{{ initials(task.assigned_to_name) }}</span>
             }
+            <app-row-menu [items]="menuItems(task)" [label]="'Aktionen für ' + task.title" (selected)="onMenu(task, $event)" />
+            @if (postponeFor() === task.id) {
+              <form class="task__extra postpone" (submit)="$event.preventDefault(); postpone(task, postponeDate())">
+                <label class="postpone__label" [for]="'postpone-' + task.id">Verschieben auf</label>
+                <app-date-picker mode="date" [inputId]="'postpone-' + task.id" [min]="todayIso()" [value]="postponeDate()" (valueChange)="postponeDate.set($event)" />
+                <button type="submit" class="btn-primary" [disabled]="!postponeDate() || busy() === task.id">Verschieben</button>
+                <button type="button" class="btn-link" (click)="postponeFor.set(null)">Abbrechen</button>
+              </form>
+            }
+            @if (historyFor() === task.id) {
+              <div class="task__extra history" role="region" [attr.aria-label]="'Verlauf von ' + task.title">
+                @if (historyRows(); as rows) {
+                  @if (rows.length) {
+                    <ul>
+                      @for (entry of rows; track entry.id) {
+                        <li [class.is-skipped]="entry.kind === 'uebersprungen'">{{ historyText(entry) }}</li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="muted">Noch kein Eintrag im Verlauf.</p>
+                  }
+                } @else {
+                  <p class="muted">Verlauf wird geladen …</p>
+                }
+              </div>
+            }
           </li>
         }
       </ul>
     } @empty {
       <ul class="tasks"><li class="empty"><p class="muted">{{ roomName() && !search().trim() ? 'In ' + roomName() + ' steht gerade nichts an.' : emptyText() }}</p></li></ul>
     }
+    @if (archivedVisible().length) {
+      <h3 class="group-head"><app-icon name="archive" aria-hidden="true" />Archiviert<span class="group-head__count">{{ archivedVisible().length }}</span></h3>
+      <ul class="tasks">
+        @for (task of archivedVisible(); track task.id) {
+          <li class="task is-archived">
+            <span class="box" aria-hidden="true"></span>
+            <button type="button" class="task__main" (click)="openEdit(task)">
+              <span class="task__title">{{ task.title }}</span>
+              <small class="task__meta"><span>Archiviert</span>@if (isRecurring(task)) {<span>{{ repeatLabel(task) }}</span>}</small>
+            </button>
+            <app-row-menu [items]="menuItems(task)" [label]="'Aktionen für ' + task.title" (selected)="onMenu(task, $event)" />
+            @if (historyFor() === task.id) {
+              <div class="task__extra history" role="region" [attr.aria-label]="'Verlauf von ' + task.title">
+                @for (entry of historyRows() ?? []; track entry.id) {<p>{{ historyText(entry) }}</p>} @empty {<p class="muted">Noch kein Eintrag im Verlauf.</p>}
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
   </section>
 } @else {
-  <p class="muted" aria-live="polite">Aufgaben werden geladen …</p>
+  <app-state-block kind="loading" shape="list" [rows]="6" title="Aufgaben werden geladen …" />
 }
 
 <app-task-form #taskForm [members]="members()" (changed)="onFormChanged($event)" />

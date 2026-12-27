@@ -43,7 +43,7 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
       const { privateCalls } = await visitor(page);
       await page.goto('/');
       const h1 = page.getByRole('heading', { level: 1 });
-      await expect(h1).toHaveText('Vier Bereiche für deinen Alltag – und was zusammengehört, ist verbunden.');
+      await expect(h1).toHaveText('Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.');
       // Darunter: die vier Bereiche und ein konkretes Beispiel für „verbunden“ (statt den Kernsatz zu wiederholen)
       const lead = page.locator('.hero__lead');
       await expect(lead).toContainText('Finanzen, Haushalt, Organisation und Reisen');
@@ -65,7 +65,7 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
       await page.goto('/');
       const play = page.locator('#verknuepfen');
       await play.scrollIntoViewIfNeeded();
-      // Vorher: die Vorschläge sind als Vorschau zu sehen, aber ohne Knöpfe — und kein „Das war ein Ausschnitt“
+      // Vorher: die Vorschläge sind als Vorschau zu sehen, aber ohne Knöpfe — und kein „Mehr ausprobieren“
       await expect(play.locator('.sug--preview')).toHaveCount(3);
       await expect(play.getByRole('button', { name: /^Verknüpfen:/ })).toHaveCount(0);
       await expect(play.locator('.play__next')).toContainText('Lieber gleich die ganze App sehen?');
@@ -73,18 +73,18 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
       await play.getByRole('button', { name: 'Reise anlegen' }).click();
       await expect(play.locator('.suggestions__label').first()).toBeFocused();
       await expect(play.locator('.sug__reason').first()).toContainText('„Berlin“');
-      await expect(play.locator('.sug--skipped')).toContainText('Die Zeit allein reicht nie');
+      await expect(play.locator('.sug--skipped')).toContainText('kein Bezug zur Reise');
       // Verknüpfen: Zähler, Lichtlinie, Name folgt dem Zustand
       await play.getByRole('button', { name: 'Verknüpfen: Reisekasse Berlin' }).click();
       await expect(play.locator('.source__count')).toHaveText('Verknüpft mit 1 Eintrag');
       await expect(play.locator('app-animated-beam svg')).toHaveCount(1);
       await expect(play.getByRole('button', { name: 'Verbindung lösen: Reisekasse Berlin' })).toBeVisible();
-      // Jetzt erst: „Das war ein Ausschnitt“ — und der Weg in die Demo
-      await expect(play.locator('.play__next')).toContainText('Das war ein Ausschnitt.');
+      // Jetzt erst: „Mehr ausprobieren“ — und der Weg in die Demo
+      await expect(play.locator('.play__next')).toContainText('Mehr ausprobieren');
       await play.getByRole('link', { name: 'In der Demo weitermachen' }).click();
       await expect(page).toHaveURL('/demo');
       await expect(page.locator('.demo-banner')).toBeVisible();
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(Guten Morgen|Guten Tag|Guten Abend),? Sophie!$/);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zä]+$/);
       expect(privateCalls).toEqual([]);
       expect(errors).toEqual([]);
     });
@@ -153,6 +153,9 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
     });
 
     test('hat keine toten Links und keine fehlenden Sprungziele', async ({ page }) => {
+      // Rundgang über alle verlinkten Seiten (13, je Laden + Überschrift + networkidle ≈ 1,2 s, parallel und in Safari
+      // deutlich mehr) – das Standardlimit von 30 s reicht dafür nicht
+      test.setTimeout(90_000);
       const { errors } = await visitor(page);
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -280,7 +283,7 @@ test('Sicherheit: Eingaben über die Adresse werden nie als Code ausgeführt, Re
 // schnelle Handys. Kein ausführbares Inline-Skript, sonst blockiert die strenge CSP (deploy/nginx) die Seite.
 test('öffentliche Seiten kommen fertig gerendert, ohne Inline-Skript und ohne persönliche Daten', async ({ request }) => {
   for (const [path, heading] of [
-    ['/', 'Vier Bereiche für deinen Alltag'],
+    ['/', 'Du organisierst etwas einmal'],
     ['/impressum', 'Impressum'],
     ['/datenschutz', 'Datenschutz'],
   ]) {

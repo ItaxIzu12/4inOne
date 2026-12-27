@@ -21,7 +21,7 @@ const ALL_ROUTES: Routes = [
       // Website-Seiten bleiben hell (eigenes Editorial-Design), auch im Dunkelmodus (core/theme/theme.service.ts)
       theme: 'light',
       description:
-        'Finanzen, Haushalt, Termine und Reisen an einem Ort. Was zusammengehört, verknüpfst du – und entscheidest selbst, was du teilst.',
+        BRAND.description,
     },
   },
   {
@@ -76,6 +76,11 @@ const ALL_ROUTES: Routes = [
         path: 'designsystem/finanzen',
         title: brandTitle('Bausteine Finanzen'),
         loadComponent: () => import('./features/design-catalog/finance-catalog').then((m) => m.FinanceCatalog),
+        data: { shell: 'bare', hideHeader: true },
+      }, {
+        path: 'designsystem/planner',
+        title: brandTitle('Bausteine Planner'),
+        loadComponent: () => import('./features/design-catalog/planner-catalog').then((m) => m.PlannerCatalog),
         data: { shell: 'bare', hideHeader: true },
       }]
     : []),

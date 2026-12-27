@@ -1,13 +1,13 @@
 // Organisation › Tagesblatt (31.10.2026): die Termine eines Tages, darunter „Termin an diesem Tag“.
 .ds {
   display: grid;
-  gap: 14px;
+  gap: var(--space-3);
 }
 .ds__head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-right: 44px; // Platz für das Schließen-Kreuz
+  gap: var(--space-3);
+  padding-right: var(--space-8); // Platz für das Schließen-Kreuz
 }
 .ds__icon {
   display: grid;
@@ -15,7 +15,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: var(--radius-md);
   background: var(--organization-soft);
   color: var(--organization-accent);
 }
@@ -38,19 +38,19 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border-subtle);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .ds__list > li {
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: var(--border-width) solid var(--border-subtle);
 }
 .ds__row {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr) 16px;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 60px;
-  padding: 10px 4px;
+  padding: var(--space-2) var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -64,7 +64,7 @@
 }
 .ds__row:focus-visible,
 .ds__add:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 .ds__time {
@@ -83,20 +83,20 @@
 .ds__text {
   display: grid;
   justify-items: start;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 .ds__text b {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   overflow-wrap: break-word;
 }
 .ds__text small,
 .ds__shared {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
@@ -114,11 +114,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 48px;
-  padding: 0 18px;
-  border: 1px dashed var(--organization-accent);
-  border-radius: var(--radius-md, 12px);
+  padding: 0 var(--space-4);
+  border: var(--border-width) dashed var(--organization-accent);
+  border-radius: var(--radius-md);
   background: var(--organization-soft);
   color: var(--organization-accent);
   font: inherit;

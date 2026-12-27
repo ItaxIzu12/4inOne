@@ -1,0 +1,46 @@
+<app-modal [open]="!!event()" labelledBy="source-sheet-h" closeLabel="Schließen" (closed)="closed.emit()">
+  @if (event(); as e) {
+    <div class="ss">
+      <div class="ss__head">
+        @if (area(); as a) {
+          <span [class]="'ss__icon is-area-' + a.key" aria-hidden="true"><app-icon [name]="a.icon" /></span>
+        }
+        <div>
+          <p class="ss__origin">{{ e.calendar_name }}</p>
+          <h2 id="source-sheet-h">{{ e.title }}</h2>
+        </div>
+      </div>
+
+      <dl class="ss__facts">
+        <div><dt>Wann</dt><dd>{{ when() }}</dd></div>
+        @if (localTime()) {
+          <div><dt>Am Ort</dt><dd>{{ localTime() }}</dd></div>
+        }
+        @if (e.location) {
+          <div><dt>Wo</dt><dd>{{ e.location }}</dd></div>
+        }
+        @if (area(); as a) {
+          <div><dt>Quelle</dt><dd>{{ a.name }}@if (e.derived?.context) { · {{ e.derived?.context }}}</dd></div>
+        }
+      </dl>
+
+      @if (area(); as a) {
+        <p class="ss__note">
+          Dieser Eintrag gehört zu {{ a.name }}. Ändern, absagen oder löschen geht dort – dein Kalender folgt beim nächsten
+          Laden. Ausblenden betrifft nur deinen Kalender; in {{ a.name }} bleibt alles, wie es ist.
+        </p>
+      }
+
+      <div class="ss__actions">
+        <button type="button" class="primary" (click)="openSource.emit(e)">
+          In {{ area()?.name ?? 'der Quelle' }} öffnen<app-icon name="arrow" aria-hidden="true" />
+        </button>
+        @if (canHide()) {
+          <button type="button" class="secondary" [disabled]="busy()" (click)="hide.emit(e)">
+            <app-icon name="eye-off" aria-hidden="true" />Im Kalender ausblenden
+          </button>
+        }
+      </div>
+    </div>
+  }
+</app-modal>

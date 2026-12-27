@@ -1,5 +1,5 @@
 import { ErrorNoticeService } from '../error-notice/error-notice';
-import { Component, HostListener, ElementRef, DestroyRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, HostListener, ElementRef, DestroyRef, Injector, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { IconClose } from '../icons/icon-close';
 import { ScrollLockHandle } from '../../utils/scroll-lock/scroll-lock';
 
@@ -42,6 +42,7 @@ export class Modal {
   private previouslyFocused: HTMLElement | null = null;
   private readonly scrollLock = new ScrollLockHandle();
   private wasOpen = false;
+  private readonly injector = inject(Injector);
 
   constructor() {
     effect(() => {
@@ -58,12 +59,32 @@ export class Modal {
         // Erst entsperren, dann den Fokus ohne Scrollen zurückgeben: Das auslösende Element war beim Öffnen sichtbar.
         // Sonst scrollte der Browser beim Fokussieren unter gesperrtem `html` (sanftes Scrollen) teils ganz nach oben.
         this.scrollLock.set(false);
-        if (this.wasOpen) this.previouslyFocused?.focus({ preventScroll: true });
+        if (this.wasOpen) this.restoreFocus();
       }
       this.wasOpen = this.open();
     });
 
     inject(DestroyRef).onDestroy(() => this.scrollLock.set(false));
+  }
+
+  /**
+   * Fokus zurück an das auslösende Element. Travel-A11y-Audit (18.12.2026): Der feste Hauptknopf am Handy
+   * (`app-mobile-action`) ist ausgeblendet, solange ein `.modal-panel` im DOM steht (styles.css) – der sofortige
+   * Versuch scheiterte dort, der Fokus fiel auf den Seitenanfang. Dann nach dem nächsten Rendern noch einmal, aber
+   * nur, wenn der Fokus nicht schon woanders ist.
+   */
+  private restoreFocus(): void {
+    const target = this.previouslyFocused;
+    if (!target?.isConnected) return;
+    target.focus({ preventScroll: true });
+    if (document.activeElement === target) return;
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (target.isConnected && (!active || active === document.body)) target.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   private focusableElements(): HTMLElement[] {

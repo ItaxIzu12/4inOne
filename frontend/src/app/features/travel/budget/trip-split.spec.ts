@@ -23,6 +23,13 @@ describe('Wer schuldet wem (wie backend reisen/split.py)', () => {
     expect([...splitEqually(1000, [3, 1, 2])]).toEqual([[1, 334], [2, 333], [3, 333]]);
   });
 
+  it('Erstattung: Sophie 400 € Hotel, 100 € zurück → Max schuldet Sophie 150 € (wie test_budget_finance.py)', () => {
+    const refund = { ...expense('100.00', 1), kind: 'REFUND' } as TripExpense;
+    const data = computeBalances({ ...berlin, participants: [...berlin.participants] }, [expense('400.00', 1), refund], []);
+    expect(data.people[0]).toEqual({ user: 1, name: 'Sophie', paid: '300.00', share: '150.00', balance: '150.00' });
+    expect(data.transfers).toEqual([{ from_user: 301, from_name: 'Max', to_user: 1, to_name: 'Sophie', amount: '150.00' }]);
+  });
+
   it('höchstens n − 1 Überweisungen', () => {
     const moves = transfersFor(new Map([[1, 5000], [2, -2000], [3, -2000], [4, -1000]]));
     expect(moves).toHaveLength(3);

@@ -1,0 +1,25 @@
+@if (category(); as cat) {
+  <app-modal-form
+    [icon]="budgetMeta[cat].icon"
+    [title]="budgetMeta[cat].label + ' planen'"
+    [open]="true"
+    [saving]="saving()"
+    [error]="error()"
+    [deleteLabel]="existing() ? 'Planung entfernen' : ''"
+    closeLabel="Kategorie schließen"
+    (submitted)="save()"
+    (closed)="close()"
+    (deleted)="remove()"
+  >
+    <app-field label="Geplanter Betrag" [hint]="hint()" [error]="amountError()">
+      <input
+        id="cat-plan-amount"
+        inputmode="decimal"
+        placeholder="z. B. 300"
+        data-autofocus
+        [value]="amount()"
+        (input)="amount.set($any($event.target).value); amountError.set('')"
+      />
+    </app-field>
+  </app-modal-form>
+}

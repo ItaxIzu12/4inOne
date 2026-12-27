@@ -37,7 +37,7 @@ for (const { path, name } of PAGES) {
 
     // Das Dashboard bleibt selbst mit reduced motion spürbar langsamer als
     // alle anderen Seiten (~30s statt ~15s) — vermutlich der sticky Header
-    // mit backdrop-filter über der großen Verlaufsfläche. Kein WCAG-Fehler,
+    // (früher mit backdrop-filter, seit 18.12.2026 deckend). Kein WCAG-Fehler,
     // aber ein Performance-Kandidat für ein separates Profiling; hier
     // bewusst nur mehr Zeit geben statt den Test daran scheitern zu lassen.
     if (name === 'Dashboard') {

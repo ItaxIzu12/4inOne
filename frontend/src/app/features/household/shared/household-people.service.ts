@@ -14,6 +14,8 @@ export class HouseholdPeople {
   readonly loaded = signal(false);
   /** Alle außer mir. */
   readonly others = computed(() => this.members().filter((m) => !m.is_self));
+  /** Ich bin ein Kind-Konto: Verträge und Geräte (Kosten) sieht man dann nicht – Zugänge dorthin bleiben verborgen. */
+  readonly isChild = computed(() => this.members().find((m) => m.is_self)?.role === 'CHILD_ACCOUNT');
 
   constructor() {
     const changes = inject(MembershipChanges).version;

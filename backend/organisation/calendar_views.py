@@ -19,6 +19,7 @@ from core.invitations import display_name
 from core.models import Invitation
 from organisation import calendars
 from organisation.models import CalendarColor, CalendarMember
+from organisation.throttling import WriteThrottleMixin
 
 MAX_ID = 2**63 - 1
 
@@ -63,7 +64,7 @@ def present(calendar, viewer) -> dict:
     return data
 
 
-class _CalendarView(APIView):
+class _CalendarView(WriteThrottleMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     def initial(self, request, *args, **kwargs):

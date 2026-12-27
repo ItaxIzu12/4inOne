@@ -30,7 +30,7 @@ const ICON: Record<StatusTone, IconName | null> = {
   `,
   styles: `
     :host {
-      display: inline-flex; align-items: center; gap: 6px; min-height: 24px; max-width: 100%; padding: 2px 10px;
+      display: inline-flex; align-items: center; gap: var(--space-2); min-height: 24px; max-width: 100%; padding: 2px var(--space-2);
       border-radius: var(--radius-pill); font-size: var(--fs-meta); font-weight: var(--fw-semibold); line-height: 1.2;
       flex: none; white-space: nowrap; /* UX-Audit 29.11.: „Bald erreicht“ brach in zwei Zeilen um */
       background: var(--status-neutral-bg, var(--surface-pressed)); color: var(--status-neutral-fg, var(--text-secondary));

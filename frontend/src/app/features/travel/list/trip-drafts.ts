@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
@@ -9,6 +9,7 @@ import { AppSelect } from '../../../shared/ui/form/select';
 import { ReisenApi, Trip, TripDraft } from '../data/travel-api.service';
 import { addDays, localDay } from '../shared/travel-logic';
 import { timezoneOptions } from '../shared/trip-time';
+import { matchesQuery } from './trip-list-logic';
 
 type ApiError = { status?: number; error?: Record<string, string[] | string> };
 
@@ -36,9 +37,15 @@ export class TripDrafts {
 
   /** Aus dem Entwurf ist eine Reise geworden – die Elternansicht öffnet sie */
   readonly planned = output<Trip>();
+  /** Suche aus der Werkzeugleiste von Meine Reisen (Name, Ziel, Beschreibung) */
+  readonly query = input('');
+  /** Anzahl der Entwürfe für den Filter „Entwürfe“ */
+  readonly count = output<number>();
 
   readonly drafts = signal<TripDraft[]>([]);
+  readonly shown = computed(() => this.drafts().filter((d) => matchesQuery({ ...d, places: [] }, this.query())));
   readonly loaded = signal(false);
+  readonly loadError = signal(false);
   readonly note = signal('');
   readonly today = localDay(new Date());
   readonly timezoneOptions = timezoneOptions();
@@ -59,6 +66,7 @@ export class TripDrafts {
   private readonly planStart = signal('');
 
   constructor() {
+    effect(() => this.count.emit(this.drafts().length));
     this.load();
     this.planForm.controls.start_date.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
       this.planStart.set(value);
@@ -71,9 +79,13 @@ export class TripDrafts {
     this.api.drafts().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (list) => {
         this.drafts.set(list);
+        this.loadError.set(false);
         this.loaded.set(true);
       },
-      error: () => this.loaded.set(true),
+      error: () => {
+        this.loadError.set(true);
+        this.loaded.set(true);
+      },
     });
   }
 

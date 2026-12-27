@@ -4,7 +4,7 @@ import { ago, editedLabel, groupItems, recentItems, splitQuantity } from './shop
 
 const item = (id: number, name: string, section: ShoppingItemDto['section'], checked = false, created = ''): ShoppingItemDto => ({
   id, shopping_list: 1, name, quantity: '', notes: '', section, is_checked: checked, checked_at: null, checked_by_name: null,
-  added_by_name: null, created_at: created, updated_at: created,
+  added_by_name: null, created_at: created, updated_at: created, amount: null, unit: '', client_id: null,
 });
 
 describe('Einkaufslisten: Anzeigeregeln', () => {

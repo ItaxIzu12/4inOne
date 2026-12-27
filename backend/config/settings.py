@@ -312,6 +312,9 @@ REST_FRAMEWORK = {
         'search': f"{env.int('RATE_LIMIT_SEARCH', default=120)}/min",
         # Kalender-Abo anlegen/aktualisieren ruft fremde Server ab (organisation/subscription_views.py), je Person.
         'calendar_subscription': f"{env.int('RATE_LIMIT_CALENDAR_SUBSCRIPTION', default=20)}/hour",
+        # Organisation/Planner (organisation/throttling.py, Audit R2): Schreiben je Person, ICS-Import eigener enger Satz.
+        'organisation_write': f"{env.int('RATE_LIMIT_ORGANISATION_WRITE', default=120)}/min",
+        'organisation_import': f"{env.int('RATE_LIMIT_ORGANISATION_IMPORT', default=20)}/hour",
         # Bordkarten importieren (reisen/boarding_views.py), je Person.
         'boarding_pass': f"{env.int('RATE_LIMIT_BOARDING_PASS', default=60)}/hour",
         # Beta-Rückmeldungen (core/feedback_views.py), je Person.
@@ -350,6 +353,10 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'UPDATE_LAST_LOGIN': True,
 }
+# Gnadenfrist für das gerade rotierte Refresh-Token (Planner Phase 11, R1): zweimal schnell neu laden darf nicht
+# abmelden. Gilt nur für das unmittelbar vorige Token derselben, noch bestehenden Sitzung und läuft ab der Rotation
+# (wird nicht verlängert). Abmelden, Gerät abmelden und Passwortwechsel beenden sie sofort. 0 = aus.
+REFRESH_REUSE_GRACE_SECONDS = env.int('REFRESH_REUSE_GRACE_SECONDS', default=30)
 
 # Basis-URL der Weboberfläche für Links in E-Mails (Einladungen, später Passwort-Reset).
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:4200').rstrip('/')

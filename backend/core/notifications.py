@@ -108,6 +108,31 @@ def _contact_invites(user) -> list[dict]:
     return result
 
 
+# Travel R1: wie lange eine zugestellte Erinnerung in der Glocke steht (danach räumt der Lauf sie weg).
+REMINDER_VISIBLE = timedelta(days=14)
+KEEP_REMINDERS = timedelta(days=60)
+REMINDER_LIMIT = 30
+
+
+def _reminders(user) -> list[dict]:
+    """Zugestellte Erinnerungen der letzten Tage. Den Text liefert der Bereich (core/registry.py › reminder_notices);
+    was er nicht zurückgibt (Quelle weg, storniert, nicht mehr sichtbar, verschoben), erscheint nicht."""
+    from core import registry
+
+    rows = list(Notification.objects.filter(user=user, kind=Notification.Kind.REMINDER,
+                                            created_at__gte=timezone.now() - REMINDER_VISIBLE)[:REMINDER_LIMIT])
+    if not rows:
+        return []
+    shown: dict[int, dict] = {}
+    for render in registry.hooks(registry.REMINDER_NOTICES):
+        shown.update(render(user, rows))
+    return [
+        {'id': row.pk, 'kind': row.kind, 'read': row.read_at is not None, 'created_at': row.created_at,
+         'reminder': shown[row.pk]}
+        for row in rows if row.pk in shown
+    ]
+
+
 def for_user(user) -> list[dict]:
     """Nur eigene Benachrichtigungen, und nur solange die Einladung für diese Person noch offen ist."""
     open_ids = set(invitations.received_open(user).values_list('pk', flat=True))
@@ -116,7 +141,7 @@ def for_user(user) -> list[dict]:
         .select_related('invitation__inviter')
         .order_by('-created_at', '-id')
     )
-    result = _contact_invites(user) + _accepted(user)
+    result = _contact_invites(user) + _accepted(user) + _reminders(user)
     for row in rows:
         payload = invitations.present(row.invitation, user)
         if payload is None:

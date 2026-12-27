@@ -1,11 +1,13 @@
 import { Injectable, Injector, inject } from '@angular/core';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 import { PrivateFinanceApi } from '../../../features/finance/data/private-finance-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../../../features/household/data/household-data-provider';
 import { OrganisationApi } from '../../../features/organization/data/organization-api.service';
 import { ReisenApi } from '../../../features/travel/data/travel-api.service';
 import { RelevanceFacts, URGENT_EVERY_DAYS, commonWord, dueDuring, fits } from './connection-relevance';
-import { ConnectedObject, ConnectionDto, ConnectionObjectType, ConnectionOption, LinkSuggestionDto, TripExpenseBookingState, TripExpenseFinance, TripSavingsGoal } from './connections-api.service';
+import { ConnectedObject, ConnectionDto, ConnectionObjectType, ConnectionOption, LinkSuggestionDto, TripExpenseBookingState, TripConsequence, TripConsequences, TripExpenseFinance, TripSavingsGoal } from './connections-api.service';
+import { HomeLinksApi, TripPrepState } from './home-links-api.service';
+import type { DemoHomeLinksApi } from './demo-home-links-api';
 import type { TripExpense } from '../../../features/travel/data/travel-api.service';
 
 /** Erlaubte Paare (Quelle, Ziel, Standardrelation, Bezeichnung) — Spiegel von backend/connections/registry.py
@@ -25,14 +27,30 @@ export const DEMO_PAIRS: [ConnectionObjectType, ConnectionObjectType, string, st
   ['TRIP', 'CONTRACT', 'RELATED_TO', 'Gehört zusammen'],
   ['TRIP', 'TRANSACTION', 'FUNDED_BY', 'Finanziert durch'],
   ['DEVICE', 'TRANSACTION', 'FUNDED_BY', 'Finanziert durch'],
+  // Home Phase 08: Wartung → Planner trägt einen Termin ein und verbindet ihn mit dem Gegenstand
+  ['DEVICE', 'CALENDAR_EVENT', 'SCHEDULED_AS', 'Eingeplant als'],
+  ['PROJECT', 'TRIP', 'RELATED_TO', 'Gehört zusammen'],
+  ['PROJECT', 'SAVINGS_GOAL', 'FUNDED_BY', 'Finanziert durch'],
+  // Planner Phase 08 (Ausbau): relevante Termine und Haushaltsaufgaben (Wartung) eines Vorhabens
+  ['PROJECT', 'CALENDAR_EVENT', 'RELATED_TO', 'Gehört zusammen'],
+  ['PROJECT', 'HOUSEHOLD_TASK', 'RELATED_TO', 'Gehört zusammen'],
+  // Planner Phase 07: Notiz ↔ Aufgabe, Termin, Projekt/Ziel, Reise, Gerät, Vertrag
+  ['NOTE', 'TASK', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'CALENDAR_EVENT', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'PROJECT', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'TRIP', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'DEVICE', 'RELATED_TO', 'Gehört zusammen'],
+  ['NOTE', 'CONTRACT', 'RELATED_TO', 'Gehört zusammen'],
 ];
 const LABEL: Partial<Record<ConnectionObjectType, string>> = {
   TASK: 'Aufgabe', CALENDAR_EVENT: 'Termin', SAVINGS_GOAL: 'Sparziel', HOUSEHOLD_TASK: 'Haushaltsaufgabe', TRIP: 'Reise',
   DEVICE: 'Gerät', CONTRACT: 'Vertrag', TRANSACTION: 'Transaktion', PAYMENT_RULE: 'Wiederkehrende Zahlung',
+  PROJECT: 'Projekt', NOTE: 'Notiz',
 };
 const DOMAIN: Partial<Record<ConnectionObjectType, ConnectedObject['domain']>> = {
   TASK: 'organisation', CALENDAR_EVENT: 'organisation', SAVINGS_GOAL: 'finanzen', HOUSEHOLD_TASK: 'haushalt', TRIP: 'reisen',
   DEVICE: 'haushalt', CONTRACT: 'haushalt', TRANSACTION: 'finanzen', PAYMENT_RULE: 'finanzen',
+  PROJECT: 'organisation', NOTE: 'organisation',
 };
 
 type Ref = { type: ConnectionObjectType; id: string };
@@ -49,6 +67,8 @@ interface DemoLink {
   b: Ref;
   relation: [string, string];
 }
+
+const PROJECT_STATUS: Record<string, string> = { ACTIVE: 'Aktiv', PAUSED: 'Pausiert', COMPLETED: 'Abgeschlossen', CANCELLED: 'Abgebrochen' };
 
 function iso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -81,6 +101,8 @@ export class DemoConnectionsApi {
     { id: 1, a: ref('TRIP', 1), b: ref('CALENDAR_EVENT', 8), relation: ['SCHEDULED_AS', 'Eingeplant als'] },
     { id: 2, a: ref('TRIP', 1), b: ref('HOUSEHOLD_TASK', 'demo-task-1'), relation: ['AFFECTS', 'Betrifft'] },
     { id: 3, a: ref('SAVINGS_GOAL', 3), b: ref('TASK', 8), relation: ['TASK_FOR', 'Aufgabe für'] },
+    // Planner Phase 09: das Projekt „Umzug“ wird vom Sparziel „Wohnung“ bezahlt
+    { id: 4, a: ref('PROJECT', 1), b: ref('SAVINGS_GOAL', 4), relation: ['FUNDED_BY', 'Finanziert durch'] },
   ];
   private dismissed = new Set<string>();
   private suggestionList: { key: string; a: Ref; b: Ref; reason: string }[] = [
@@ -128,6 +150,23 @@ export class DemoConnectionsApi {
         facts: { type: 'TASK', text: t.title, day: t.due_date },
         open: t.status !== 'DONE',
       });
+    }
+    // Planner Phase 09: Projekte und Ziele (ohne archivierte, wie registry.KINDS[PROJECT]) – sonst ließe sich im
+    // Projekt-Detail der Demo nichts verknüpfen
+    for (const p of this.sync(org.projects(), [])) {
+      const parts = [p.kind === 'GOAL' ? 'Ziel' : 'Projekt', PROJECT_STATUS[p.status] ?? p.status];
+      if (p.target_date) parts.push(`bis ${dm(p.target_date)}`);
+      entries.push({
+        obj: { type: 'PROJECT', id: p.id, title: p.title, subtitle: parts.join(' · '), domain: 'organisation' },
+        facts: { type: 'PROJECT', text: p.title, day: p.target_date },
+        open: p.status === 'ACTIVE' || p.status === 'PAUSED',
+      });
+    }
+    for (const n of this.sync(org.notes(), [])) {
+      // Planner Phase 07: nur ein kurzer Name (Titel oder erste Zeile), nie der Inhalt
+      const first = n.body.split('\n').map((l) => l.replace(/^[#\-*\s[\]x]+/, '').replace(/\*\*|\\/g, '').trim()).find(Boolean) ?? 'Notiz';
+      const title = n.title.trim() || (first.length > 60 ? `${first.slice(0, 60)}…` : first);
+      entries.push({ obj: { type: 'NOTE', id: n.id, title, subtitle: 'Notiz', domain: 'organisation' }, facts: { type: 'NOTE', text: title, day: null } });
     }
     for (const g of this.sync(this.injector.get(PrivateFinanceApi).goals(iso(today).slice(0, 7)), [])) {
       entries.push({
@@ -219,24 +258,106 @@ export class DemoConnectionsApi {
     const e = this.findExpense(expenseId);
     if (!e) return throwError(() => ({ status: 404 }));
     const euro = e.currency === 'EUR' ? e.amount : e.home_currency === 'EUR' ? e.amount_home : null;
-    return of({ ...this.state(e), expense: e.id, amount_eur: euro ?? null, amount_source: e.currency === 'EUR' ? 'EUR' : euro ? 'SNAPSHOT' : 'NONE',
+    const refundOf = e.kind === 'REFUND' && e.refund_of != null ? this.bookings.get(e.refund_of)?.transaction ?? null : null;
+    return of({ ...this.state(e), expense: e.id, kind: e.kind === 'REFUND' ? 'REFUND' : 'EXPENSE', refund_of: refundOf, amount_eur: euro ?? null, amount_source: e.currency === 'EUR' ? 'EUR' : euro ? 'SNAPSHOT' : 'NONE',
       date: e.date, description: e.title, suggestions: [] });
   }
   bookTripExpense(expenseId: number, body: { amount: string; date: string; description?: string } | { transaction: number }): Observable<TripExpenseBookingState> {
     const e = this.findExpense(expenseId);
     if (!e) return throwError(() => ({ status: 404 }));
-    if (e.paid_by !== 1) return throwError(() => ({ status: 403, error: { detail: 'Nur wer die Ausgabe bezahlt hat, kann sie in die eigenen Finanzen übernehmen.' } }));
+    const refund = e.kind === 'REFUND';
+    if (e.paid_by !== 1) {
+      const detail = refund ? 'Nur wer die Erstattung bekommen hat, kann sie in die eigenen Finanzen übernehmen.' : 'Nur wer die Ausgabe bezahlt hat, kann sie in die eigenen Finanzen übernehmen.';
+      return throwError(() => ({ status: 403, error: { detail } }));
+    }
     if (this.bookings.has(e.id)) return throwError(() => ({ status: 409, error: { detail: 'Diese Ausgabe steht schon in deinen Finanzen.' } }));
     if (!('amount' in body)) return throwError(() => ({ status: 404 }));
     const amount = Number(body.amount);
     if (!(amount > 0) || amount > 999999.99) return throwError(() => ({ status: 400, error: { detail: 'Bitte gib einen Betrag größer als 0 an.' } }));
-    const booking = { transaction: { id: this.nextTx++, amount: amount.toFixed(2), date: body.date, description: body.description || e.title, category: 'Reisen' }, created_here: true };
+    const original = refund && e.refund_of != null ? this.bookings.get(e.refund_of)?.transaction : undefined;
+    const type = refund ? ('REFUND' as const) : ('EXPENSE' as const);
+    const tx = { id: this.nextTx++, amount: amount.toFixed(2), date: body.date, description: body.description || e.title, category: original?.category ?? 'Reisen', type };
+    const booking = { transaction: tx, created_here: true };
     this.bookings.set(e.id, booking);
     return of({ can_book: true, booking });
   }
   unbookTripExpense(expenseId: number): Observable<void> {
     if (!this.bookings.delete(expenseId)) return throwError(() => ({ status: 404 }));
     return of(undefined);
+  }
+
+  // ---------- Travel TC7: Folgen einer abgesagten Reise – dieselben Regeln wie backend connections/trip_cancel.py ----------
+  /** In der Demo ist das die Demo-Instanz (demo.routes.ts); Einträge aus der Packliste kennt nur sie. */
+  private demoHome(): DemoHomeLinksApi {
+    return this.injector.get(HomeLinksApi) as unknown as DemoHomeLinksApi;
+  }
+  private linkedIds(tripId: number, type: ConnectionObjectType): Set<string> {
+    return new Set(this.links.flatMap((l) =>
+      same(l.a, 'TRIP', tripId) && l.b.type === type ? [l.b.id] : same(l.b, 'TRIP', tripId) && l.a.type === type ? [l.a.id] : []));
+  }
+  tripConsequences(tripId: number): Observable<TripConsequences> {
+    const trip = this.sync(this.injector.get(ReisenApi).trips(), []).find((t) => t.id === tripId);
+    if (!trip) return throwError(() => ({ status: 404 }));
+    if (trip.status !== 'CANCELLED') return of({ trip: tripId, cancelled: false, items: [] });
+    const editable = trip.my_role === 'OWNER' || trip.my_role === 'EDITOR';
+    return forkJoin({
+      prep: editable ? this.demoHome().tripPreparation(tripId) : of(null),
+      shopping: editable ? this.demoHome().openTripShopping(tripId) : of([]),
+    }).pipe(map(({ prep, shopping }) => ({ trip: tripId, cancelled: true, items: this.consequences(tripId, prep, shopping.map((s) => s.name)) })));
+  }
+  private consequences(tripId: number, prep: TripPrepState | null, shopping: string[]): TripConsequence[] {
+    const items: TripConsequence[] = [];
+    const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+    const home = (prep?.templates ?? []).filter((t) => t.task && !t.task.is_done && !t.task.archived).map((t) => t.task!.title);
+    if (home.length) {
+      items.push({ key: 'home', kind: 'HOME_TASKS', area: 'haushalt', title: count(home.length, 'Eine offene Vorbereitungsaufgabe', 'offene Vorbereitungsaufgaben'),
+        reason: 'Sie stehen im Haushalt bei allen. Archivierte Aufgaben lassen sich dort wiederherstellen.', entries: home.slice(0, 5),
+        action: { label: 'Archivieren', open_tab: null, confirm: count(home.length, 'Die Aufgabe für alle im Haushalt archivieren?', 'Aufgaben für alle im Haushalt archivieren?') } });
+    }
+    if (shopping.length) {
+      items.push({ key: 'shopping', kind: 'SHOPPING', area: 'haushalt', title: count(shopping.length, 'Ein offener Eintrag auf der Einkaufsliste', 'offene Einträge auf der Einkaufsliste'),
+        reason: 'Aus der Packliste dieser Reise. Schon Gekauftes bleibt unverändert.', entries: shopping.slice(0, 5),
+        action: { label: 'Von der Liste löschen', open_tab: null, confirm: count(shopping.length, 'Den Eintrag endgültig löschen?', 'Einträge endgültig löschen?') } });
+    }
+    const taskIds = this.linkedIds(tripId, 'TASK');
+    for (const t of this.sync(this.injector.get(OrganisationApi).tasks(), [])) {
+      if (!taskIds.has(String(t.id)) || t.archived_at || t.status === 'DONE') continue;
+      items.push({ key: `task:${t.id}`, kind: 'PLANNER_TASK', area: 'organisation', title: `Aufgabe „${t.title}“`, entries: [],
+        reason: 'Sie steht weiter offen in deinem Planner. Archiviert lässt sie sich dort wiederherstellen.', action: { label: 'Archivieren', confirm: '', open_tab: null } });
+    }
+    const euro = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+    const goalIds = this.linkedIds(tripId, 'SAVINGS_GOAL');
+    for (const g of this.sync(this.injector.get(PrivateFinanceApi).goals(iso(new Date()).slice(0, 7)), [])) {
+      if (!goalIds.has(String(g.id)) || g.status !== 'ACTIVE') continue;
+      items.push({ key: `goal:${g.id}`, kind: 'SAVINGS_GOAL', area: 'finanzen', title: `Sparziel „${g.title}“`, entries: [],
+        reason: `${euro(Number(g.current_amount))} von ${euro(Number(g.target_amount))} gespart. Pausiert bleibt alles erhalten, nur die Sparplanung rechnet nicht mehr damit.`,
+        action: { label: 'Pausieren', confirm: '', open_tab: null } });
+    }
+    const booked = this.demoExpenses(tripId).flatMap((e) => this.bookings.get(e.id)?.transaction ?? []);
+    const spent = booked.filter((t) => t.type !== 'REFUND');
+    const open = booked.reduce((sum, t) => sum + (t.type === 'REFUND' ? -1 : 1) * Number(t.amount), 0);
+    if (open > 0) {
+      items.push({ key: 'finance', kind: 'FINANCE', area: 'finanzen', title: count(spent.length, 'Eine Buchung in deinen Finanzen', 'Buchungen in deinen Finanzen'),
+        reason: `Noch nicht erstattet: ${euro(open)}. Die Buchungen bleiben. Bekommst du Geld zurück, trag es bei den Reisekosten als Erstattung ein.`,
+        entries: spent.map((t) => t.description).slice(0, 5), action: { label: 'Reisekosten öffnen', confirm: '', open_tab: 'budget' } });
+    }
+    return items;
+  }
+  resolveTripConsequence(tripId: number, key: string): Observable<TripConsequences> {
+    return this.tripConsequences(tripId).pipe(
+      switchMap((state) => {
+        const item = state.items.find((i) => i.key === key);
+        if (!item || item.action.open_tab) return throwError(() => ({ status: 409, error: { detail: 'Das ist schon erledigt oder gibt es nicht mehr.' } }));
+        const id = Number(key.split(':')[1]);
+        const name = item.title.slice(item.title.indexOf('„'));
+        const [run, detail]: [Observable<unknown>, string] =
+          key === 'home' ? [this.demoHome().removeTripPreparation(tripId, null), 'Die Vorbereitungsaufgaben sind archiviert.']
+          : key === 'shopping' ? [this.demoHome().removeTripShopping(tripId), 'Die offenen Einträge sind von der Einkaufsliste gelöscht.']
+          : item.kind === 'PLANNER_TASK' ? [this.injector.get(OrganisationApi).archiveTask(id), `${name} ist im Planner archiviert.`]
+          : [this.injector.get(PrivateFinanceApi).save('goals', { status: 'PAUSED' }, id), `Das Sparziel ${name} ist pausiert.`];
+        return run.pipe(switchMap(() => this.tripConsequences(tripId)), map((next) => ({ ...next, detail })));
+      }),
+    );
   }
 
   tripSavings(tripId: number): Observable<TripSavingsGoal[]> {

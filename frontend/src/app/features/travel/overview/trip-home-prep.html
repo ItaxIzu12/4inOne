@@ -1,0 +1,104 @@
+@if (!hidden()) {
+  @if (loadError()) {
+    <section class="card thp" aria-labelledby="thp-h">
+      <h2 id="thp-h" class="card-title"><app-icon name="home" aria-hidden="true" />Zuhause vorbereiten</h2>
+      <p class="muted">{{ loadError() }} <button type="button" class="link" (click)="load()">Erneut versuchen</button></p>
+    </section>
+  } @else if (state(); as s) {
+    @if (s.available || linked().length) {
+      <section class="card thp" aria-labelledby="thp-h" [attr.aria-busy]="busy()">
+        <div class="card-head">
+          <h2 id="thp-h" class="card-title"><app-icon name="home" aria-hidden="true" />Zuhause vorbereiten</h2>
+        </div>
+
+        @if (s.cancelled && s.open_tasks) {
+          <p class="thp__note" role="note">
+            Die Reise ist abgesagt. {{ s.open_tasks === 1 ? 'Eine Aufgabe ist' : s.open_tasks + ' Aufgaben sind' }} im Haushalt noch offen – sie bleiben, bis du sie hier entfernst.
+          </p>
+        }
+
+        @if (linked().length) {
+          <ul class="thp__list">
+            @for (t of linked(); track t.key) {
+              <li>
+                <app-icon [name]="t.task!.is_done ? 'check-circle' : 'list-checks'" aria-hidden="true" />
+                <span>
+                  <b>{{ t.task!.title }}</b>
+                  <small>
+                    @if (t.task!.archived) {Archiviert} @else if (t.task!.is_done) {Erledigt} @else {Fällig {{ day(t.task!.due_date) }}}
+                    @if (t.task!.moved_by_hand) { · von Hand geändert – zieht nicht mehr mit}
+                  </small>
+                </span>
+                @if (!t.task!.is_done && !t.task!.archived) {
+                  <button type="button" class="link" [disabled]="busy()" [attr.aria-label]="t.task!.title + ' entfernen'" (click)="remove(t.key)">Entfernen</button>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        @if (!editing()) {
+          @if (s.available && free().length) {
+            <p class="muted">{{ linked().length ? 'Weitere Vorlagen:' : 'Aufgaben für den Haushalt vor der Abreise – aus festen Vorlagen, du wählst aus.' }}</p>
+            <div class="thp__actions">
+              <button type="button" class="soft" (click)="start()"><app-icon name="plus" aria-hidden="true" />Aufgaben auswählen</button>
+            </div>
+          } @else if (!s.available && s.problem && !s.cancelled) {
+            <p class="muted">{{ s.problem }}</p>
+          }
+        } @else {
+          <form class="thp__form" (submit)="$event.preventDefault(); create()" novalidate>
+            <ul class="thp__choices">
+              @for (c of choices(); track c.key) {
+                @let t = template(c.key);
+                <li>
+                  <label class="thp__choice">
+                    <input type="checkbox" [checked]="c.on" (change)="patch(c.key, { on: $any($event.target).checked })" />
+                    <span><b>{{ t?.title }}</b><small>{{ t?.description }}</small></span>
+                  </label>
+                  @if (c.on) {
+                    <div class="thp__due">
+                      <span class="thp__label" [id]="'thp-due-' + c.key">Fällig am</span>
+                      <app-date-picker mode="date" [ariaLabelledby]="'thp-due-' + c.key" [min]="today" [max]="startDate()" [value]="c.due" (valueChange)="patch(c.key, { due: $event })" />
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+            <p class="muted">Die Aufgaben stehen im Haushalt bei allen. Verschiebt sich die Reise, ziehen offene Aufgaben mit – außer du hast das Datum dort geändert.</p>
+            <div class="thp__actions">
+              <button type="submit" class="primary" [disabled]="busy() || !chosen()">{{ busy() ? 'Wird angelegt …' : chosen() === 1 ? '1 Aufgabe anlegen' : chosen() + ' Aufgaben anlegen' }}</button>
+              <button type="button" class="link" [disabled]="busy()" (click)="editing.set(false)">Abbrechen</button>
+            </div>
+          </form>
+        }
+
+        @if (s.open_tasks && !editing()) {
+          @if (confirmRemove()) {
+            <div class="thp__actions" role="group" aria-label="Alle offenen Aufgaben entfernen">
+              <span class="muted">{{ s.open_tasks }} offene Aufgaben archivieren?</span>
+              <button type="button" class="soft" [disabled]="busy()" (click)="remove(null)">Ja, archivieren</button>
+              <button type="button" class="link" (click)="confirmRemove.set(false)">Abbrechen</button>
+            </div>
+          } @else {
+            <button type="button" class="link" (click)="confirmRemove.set(true)">Alle offenen Aufgaben entfernen</button>
+          }
+        }
+
+        @if (status()) {<p class="muted" role="status">{{ status() }}</p>}
+        @if (error()) {<p class="thp__error" role="alert">{{ error() }}</p>}
+
+        @if (s.history.length) {
+          <button type="button" class="link" [attr.aria-expanded]="showHistory()" (click)="showHistory.set(!showHistory())">
+            {{ showHistory() ? 'Verlauf ausblenden' : 'Verlauf (' + s.history.length + ')' }}
+          </button>
+          @if (showHistory()) {
+            <ul class="thp__history">
+              @for (h of s.history; track $index) {<li>{{ h.label }} · {{ moment(h.at) }}</li>}
+            </ul>
+          }
+        }
+      </section>
+    }
+  }
+}

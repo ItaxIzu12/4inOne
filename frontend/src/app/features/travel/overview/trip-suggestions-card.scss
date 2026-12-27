@@ -1,0 +1,74 @@
+// Reise › Übersicht › Vorschläge zur Reise (Travel TC2): Zeilen wie „Zuhause vorbereiten“, Grund unter dem Titel.
+:host {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+:host:empty {
+  display: none;
+}
+.tsg {
+  display: grid;
+  gap: var(--space-2);
+}
+.tsg .card-head {
+  margin-bottom: 0;
+}
+.tsg__intro {
+  margin: 0;
+}
+.tsg__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tsg__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+.tsg__item + .tsg__item {
+  border-top: var(--border-width) solid var(--line);
+}
+.tsg__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--blue);
+}
+.tsg__body {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.tsg__reason {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.tsg__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.tsg__actions button {
+  min-height: 44px;
+}
+.tsg__member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tsg__member select {
+  min-height: 44px;
+}
+.tsg__error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}

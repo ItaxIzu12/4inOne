@@ -13,8 +13,12 @@ und 3 sind Ideen und werden erst nach ausdrücklicher Freigabe gebaut.
   Kann er das nicht (iPhone/Safari, Firefox) oder findet er nichts, liest der Server den Code (zxing-cpp); das Bild
   wird nur im Speicher gelesen und nicht gespeichert. Aus einem Screenshot kommen nur die Angaben im Code (Strecke,
   Flug, Datum, Sitz, Name), kein Gate und keine Boardingzeit.
-- **PDF-Bordkarte:** der Server rastert die ersten drei Seiten (pypdfium2) und liest den Code wie beim Screenshot;
-  auch hier wird das PDF nicht gespeichert. Grenzen: 10 MB, keine passwortgeschützten PDFs.
+- **PDF-Bordkarte:** der Server rastert die ersten drei Seiten (pypdfium2) und liest den Code wie beim Screenshot.
+  Grenzen: 10 MB, keine passwortgeschützten PDFs.
+- **Original-Import (seit 05.12.2026, `docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md`):** PDF und Wallet-Datei gehen durch
+  eine Vorschau (Herkunft je Angabe, Korrektur, Flug bestätigen) und werden danach **unverändert und verschlüsselt**
+  gespeichert; „Original öffnen“ in der Vollbild-Ansicht (nur mit Netz). Mehrere Segmente, Dubletten, neue Versionen,
+  unlesbare Originale mit Zuordnung von Hand. Screenshots weiterhin nur als Code, das Bild wird nicht gespeichert.
 - **Anzeige:** Vollbild, echter Code schwarz auf Weiß, Bildschirm bleibt an (wo der Browser es kann).
 - **Offline:** die eigenen Karten liegen auf dem Gerät und stehen auch auf `/offline`; beim Abmelden gelöscht.
 - **Sicherheit:** nur die eigene Person (auch bei geteilten Reisen), Code verschlüsselt, Buchungscode gekürzt,

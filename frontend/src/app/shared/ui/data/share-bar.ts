@@ -54,7 +54,7 @@ interface ShareRow extends ShareSegment {
       display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 4.5ch; align-items: center; gap: var(--space-3);
       min-height: 32px; font-size: var(--fs-secondary);
     }
-    .share__dot { width: 10px; height: 10px; border-radius: 3px; }
+    .share__dot { width: 10px; height: 10px; border-radius: var(--radius-xs); }
     .share__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
     .share__amount { font-weight: var(--fw-semibold); color: var(--text-primary); }
     .share__pct { text-align: right; color: var(--text-secondary); }

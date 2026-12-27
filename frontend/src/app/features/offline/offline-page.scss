@@ -7,25 +7,25 @@
 }
 .off {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   max-width: 560px;
   margin: 0 auto;
-  padding: max(16px, env(safe-area-inset-top)) 16px 40px;
+  padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-4) var(--space-7);
 }
 .off__head {
-  padding: 8px 0;
+  padding: var(--space-2) 0;
 }
 .off__card {
   display: grid;
-  gap: 12px;
-  padding: 20px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   background: var(--surface-card, #fff);
 }
 .off__kicker {
   display: flex;
-  gap: 6px;
+  gap: var(--space-2);
   align-items: center;
   margin: 0;
   color: var(--warning, #a86500);
@@ -51,13 +51,13 @@ h1 {
 .off__lists {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .off__lists button {
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-pill);
   background: var(--surface-card, #fff);
   color: var(--text-primary);
   font: inherit;
@@ -76,10 +76,10 @@ h1 {
 }
 .off__items li {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   min-height: 52px;
-  border-top: 1px solid var(--border-subtle);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .off__items--done .off__text b {
   color: var(--text-secondary);
@@ -97,21 +97,21 @@ h1 {
   color: var(--text-secondary);
 }
 .off__sub {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 600;
 }
 .off__retry {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   justify-self: start;
   min-height: 46px;
-  margin-top: 8px;
-  padding: 0 18px;
-  border: 1px solid var(--border-strong, #9aa49f);
-  border-radius: 12px;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--border-strong, #9aa49f);
+  border-radius: var(--radius-md);
   background: var(--surface-card, #fff);
   color: var(--text-primary);
   font: inherit;
@@ -133,9 +133,9 @@ h1 {
   flex: 1;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 52px;
-  padding: 6px 0;
+  padding: var(--space-2) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -149,7 +149,7 @@ h1 {
     color: var(--text-link, currentColor);
   }
   &:focus-visible {
-    outline: 3px solid var(--focus-ring, var(--brand-primary, #101820));
+    outline: var(--focus-ring); // Token ist schon „3px solid Farbe“ (A11y-Audit 18.12.2026)
     outline-offset: 2px;
   }
 }

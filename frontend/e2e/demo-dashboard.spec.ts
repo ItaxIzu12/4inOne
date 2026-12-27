@@ -42,7 +42,7 @@ test('authenticated visitors still get isolated demo data', async ({ page }) => 
   await page.route('**/auth/csrf/', route => route.fulfill({ json: { csrfToken: 't' } }));
   await page.route('**/auth/refresh/', route => route.fulfill({ json: { access: 't', user: { name: 'Mira', email: 'mira@example.com' } } }));
   await page.goto('/demo');
-  await expect(page.locator('h1')).toContainText('Sophie');
+  await expect(page.locator('.profile-name')).toContainText('Sophie');
   await page.locator('.today-row').first().click();
   await expect(page).toHaveURL(/\/demo\/organisation/);
   expect(calls).toEqual([]);

@@ -20,6 +20,7 @@ from connections.models import ObjectType
 GOAL_LEAD_DAYS = 180   # Sparziel mit Zieldatum bis ein halbes Jahr vor der Reise
 TASK_LEAD_DAYS = 30    # Aufgabe bis 30 Tage vor der Reise fällig
 EVENT_MARGIN_DAYS = 1  # Anreise am Vortag, Rückfahrt am Tag danach
+PROJECT_GOAL_DAYS = 30  # Planner Phase 09: Projekt/Ziel und Sparziel mit Zieldaten höchstens einen Monat auseinander
 
 
 def _title(object_type: str, obj) -> str:
@@ -33,7 +34,7 @@ def _title(object_type: str, obj) -> str:
 def _day(object_type: str, obj) -> date | None:
     if object_type == ObjectType.CALENDAR_EVENT:
         return timezone.localtime(obj.starts_at).date() if obj.starts_at else None
-    if object_type == ObjectType.SAVINGS_GOAL:
+    if object_type in (ObjectType.SAVINGS_GOAL, ObjectType.PROJECT):
         return obj.target_date
     return getattr(obj, 'due_date', None)
 
@@ -52,6 +53,9 @@ def _trip_fit(trip, other_type: str, other) -> bool:
         return _flags(title, TRIP_GOAL_WORDS) or near(GOAL_LEAD_DAYS)
     if other_type == ObjectType.TASK:
         return _flags(title, TRAVEL_WORDS) or near(TASK_LEAD_DAYS, 1)
+    if other_type == ObjectType.PROJECT:
+        # Planner Phase 09: Reisebezug wie bei Sparzielen („Urlaub vorbereiten“) oder Zieldatum kurz vor der Reise
+        return _flags(title, TRIP_GOAL_WORDS) or near(TASK_LEAD_DAYS, 1)
     if other_type == ObjectType.CALENDAR_EVENT:
         return near(EVENT_MARGIN_DAYS, EVENT_MARGIN_DAYS)
     if other_type == ObjectType.CONTRACT:
@@ -83,5 +87,9 @@ def fits(object_type: str, obj, other_type: str, other, other_devices: tuple[str
     if pair in ({ObjectType.TASK, ObjectType.CALENDAR_EVENT}, {ObjectType.HOUSEHOLD_TASK, ObjectType.CALENDAR_EVENT}):
         day_a, day_b = _day(object_type, obj), _day(other_type, other)
         return _shares_word(a, b) or (day_a is not None and day_a == day_b)
+    if pair == {ObjectType.PROJECT, ObjectType.SAVINGS_GOAL}:
+        # Planner Phase 09: gleiches Stichwort oder Zieldaten nah beieinander (Wohnung ↔ Umzug im selben Monat)
+        day_a, day_b = _day(object_type, obj), _day(other_type, other)
+        return _shares_word(a, b) or (day_a is not None and day_b is not None and abs((day_a - day_b).days) <= PROJECT_GOAL_DAYS)
     # Gerät ↔ Sparziel, Sparziel ↔ Aufgabe: dasselbe Stichwort („Waschmaschine“, „Badmintonschuhe“)
     return _shares_word(a, b)

@@ -1,9 +1,16 @@
 import { BoardingPass } from '../shared/boarding-logic';
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { FEDERAL_STATES, workdayHolidays } from '../../../core/region/holidays';
+import { HomeRegion } from '../../../core/region/home-region';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { ConnectionsSection } from '../../../shared/features/connections/connections-section';
-import { Trip, TripBooking, TripEvent, TripStatus, TripTask } from '../data/travel-api.service';
-import { TRANSPORT_LABELS, cancellationInfo, dueLabel, filterTasks, formatMoney, initials, localDay, nights, peopleLabel, percent, transportIcon, itinerary, tripDays, tripPhase, urgentTasks } from '../shared/travel-logic';
+import { TravelDocument, Trip, TripBooking, TripEvent, TripStatus, TripTask } from '../data/travel-api.service';
+import { tripOpenPoints } from '../shared/overview-logic';
+import { canArchive } from '../shared/trip-lifecycle';
+import { TripCoverImage } from '../shared/trip-cover-image';
+import { TripPrivateNote } from './trip-private-note';
+import { TRANSPORT_LABELS, cancellationInfo, dueLabel, filterTasks, formatMoney, initials, localDay, nights, peopleLabel, workdays, percent, transportIcon, itinerary, tripDays, tripPhase, urgentTasks } from '../shared/travel-logic';
 import { lifecycleAction, tripLifecycle } from '../shared/trip-lifecycle';
 import { TripPass } from '../shared/trip-pass';
 import { BoardingPasses } from '../shared/boarding/boarding-passes';
@@ -22,9 +29,12 @@ const NEXT_TASKS = 4;
  * die Reisedetails. Konkrete Zahlen statt eines erfundenen Scores; jede Karte führt in ihren Reiter.
  */
 import { TripOfflineCard } from '../shared/offline/trip-offline-card';
+import { TripConsequencesCard } from './trip-consequences';
+import { TripHomePrep } from './trip-home-prep';
+import { TripSuggestionsCard } from './trip-suggestions-card';
 @Component({
   selector: 'app-trip-overview',
-  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripPass, TripOfflineCard],
+  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripConsequencesCard, TripCoverImage, TripHomePrep, TripPass, TripOfflineCard, TripPrivateNote, RouterLink, TripSuggestionsCard],
   templateUrl: './trip-overview.html',
   styleUrls: ['../shared/trip-common.scss', './trip-overview.scss'],
 })
@@ -57,6 +67,18 @@ export class TripOverview {
   /** Beenden, Abschluss zurücknehmen oder wieder aufnehmen – nur wer die Reise verwaltet. */
   readonly action = computed(() => (this.canEdit() && this.trip().my_role === 'OWNER' ? lifecycleAction(this.trip(), this.today) : null));
   readonly changeStatus = output<TripStatus>();
+  /** Ein Vorschlag hat etwas gespeichert (Travel TC2): die Seite lädt die Reise-Daten neu. */
+  readonly suggestionApplied = output<void>();
+  private readonly homePrep = viewChild(TripHomePrep);
+
+  /** TC6: ein angenommener Vorschlag kann Vorbereitungsaufgaben angelegt haben – die Karte lädt dann neu. */
+  protected suggestionDone(): void {
+    this.homePrep()?.reload();
+    this.suggestionApplied.emit();
+  }
+  protected chooseHomePrep(): void {
+    this.homePrep()?.choose();
+  }
   readonly events = input<TripEvent[]>([]);
   /** Unterwegs: was heute ansteht (Programm und Buchungen, in Ortszeit). */
   readonly todayEntries = computed(() =>
@@ -79,6 +101,21 @@ export class TripOverview {
     const days = tripDays(this.trip());
     const n = nights(this.trip());
     return `${days === 1 ? '1 Tag' : days + ' Tage'}${n ? ' · ' + (n === 1 ? '1 Nacht' : n + ' Nächte') : ''}`;
+  });
+  private readonly region = inject(HomeRegion);
+  /** Travel E3: Bundesland aus dem Profil; seine Feiertage auf Werktagen des Zeitraums, beim Namen genannt. */
+  readonly federalState = this.region.state;
+  readonly tripHolidays = computed(() => workdayHolidays(this.trip().start_date, this.trip().end_date, this.federalState()));
+  readonly workdaysNote = computed(() => {
+    const state = this.federalState();
+    if (!state) return '(Mo–Fr, Feiertage nicht abgezogen)';
+    const names = this.tripHolidays().map((h) => h.name);
+    return names.length ? `(ohne ${names.join(', ')} · ${FEDERAL_STATES[state]})` : `(Mo–Fr, kein Feiertag ${state === 'SL' ? 'im' : 'in'} ${FEDERAL_STATES[state]})`;
+  });
+  /** Travel TC4: „3 Werktage“ im Zeitraum; bleibt keiner übrig, steht da warum. */
+  readonly workdaysText = computed(() => {
+    const n = workdays(this.trip(), this.federalState());
+    return n === 0 ? (this.tripHolidays().length ? 'Keine – nur freie Tage' : 'Keine – nur Wochenende') : n === 1 ? '1 Werktag' : `${n} Werktage`;
   });
   readonly people = computed(() => this.trip().participants);
   readonly peopleText = computed(() => peopleLabel(this.people().length || 1));
@@ -106,7 +143,7 @@ export class TripOverview {
   );
   readonly hasDetails = computed(() => {
     const t = this.trip();
-    return !!(t.departure || t.accommodation || t.transport_type || t.transport_note || t.notes || t.free_cancellation_until);
+    return !!(t.departure || t.accommodation || t.transport_type || t.transport_note || t.notes || t.free_cancellation_until || t.places?.length);
   });
   /** Buchungen der Reise (Reisen V2 Stufe 3): Stornofrist einer Unterkunftsbuchung, wenn die Reise selbst keine hat. */
   readonly bookings = input<TripBooking[]>([]);
@@ -117,6 +154,21 @@ export class TripOverview {
       .filter((b) => b.kind === 'STAY' && b.status !== 'CANCELLED' && b.free_cancellation_until && b.free_cancellation_until >= this.today)
       .sort((a, b) => a.free_cancellation_until!.localeCompare(b.free_cancellation_until!))[0];
     return next ? cancellationInfo({ free_cancellation_until: next.free_cancellation_until, status: trip.status }, this.today) : null;
+  });
+
+  /** Reise-Detail (docs/travel/TRAVEL_TRIP_DETAIL.md): Dokumente der Person für „Noch zu klären“. */
+  readonly documents = input<TravelDocument[]>([]);
+  /** Rückblick: ins Archiv legen (`true`) oder zurückholen (`false`). */
+  readonly archive = output<boolean>();
+  /** Geplante Reise in höchstens 14 Tagen: offene Buchungen, Fristen, ablaufende Dokumente, Check-in. */
+  readonly openPoints = computed(() => tripOpenPoints(this.trip(), this.bookings(), this.documents(), this.today));
+  readonly isOwner = computed(() => this.canEdit() && this.trip().my_role === 'OWNER');
+  readonly canArchiveHere = computed(() => this.isOwner() && canArchive(this.trip(), this.today));
+  /** „Ausgleich prüfen“ nur, wenn es etwas auszugleichen gibt: mehrere Mitreisende und Ausgaben. */
+  readonly showSettle = computed(() => this.trip().participants.length > 1 && this.budgetSpent() > 0);
+  readonly archivedSince = computed(() => {
+    const at = this.trip().archived_at;
+    return at ? new Date(at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   });
 
   money(value: number): string {

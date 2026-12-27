@@ -18,6 +18,7 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 | personenbezogene Flugdaten | Name auf der Bordkarte, Flugnummer, Sitz | hoch | nur in der eigenen Bordkarte; Flugbuchungen folgen der Buchungs-Sichtbarkeit |
 | Originaldokumente | Ausweis-, Visum-Scan | **sehr hoch** | verschlüsselt, nie teilbar, offline nur nach ausdrücklicher Bestätigung |
 | übrige Dokumente, Fotos | Versicherung, Hotelbestätigung, Ideenfoto | mittel bis hoch | privater Speicher, Fotos ohne EXIF/GPS |
+| Bundesland (Profil) | freiwillig, für Feiertage bei den Urlaubstagen (E3) | niedrig | Nur für die Person selbst, nie für Mitreisende sichtbar; wird nirgendwohin gesendet; im Datenexport enthalten |
 | Ausgaben | Beträge, wer bezahlt hat | mittel | Rechte je Reise; Heimatwährung anderer nie sichtbar |
 | Mitreisende | Anzeigename, Rolle | niedrig | keine E-Mail-Adressen an andere |
 
@@ -59,8 +60,9 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 |---|---|---|
 | Bordkarten | bis 2 Tage nach Reiseende bzw. Flugtag | automatisch (`cleanup_expired`, Timer 03:15) ✅ |
 | Reisen, Inhalte, Dokumente, Ideen | bis die Person sie löscht | sofort samt Datei ✅ |
-| Konto | – | alles der Person samt Dateien ✅ (Dateien seit 04.12.2026); gemeinsame Reisen bleiben für die anderen bestehen, ohne die Person |
-| Offline-Kopien | Reise bis 1 Tag nach Ende, Bordkarten bis 1 Tag nach dem Flug | automatisch beim Lesen, alles beim Abmelden ✅ |
+| Konto | – | alles der Person samt Dateien ✅ (Dateien seit 04.12.2026, „Nur ich“-Buchungen in Reisen anderer seit 27.12.2026); gemeinsame Reisen bleiben für die anderen bestehen, ohne die Person |
+| Reise verlassen | eigene Dokumente und Ideen bleiben bei der Person, privat und ohne Verweis auf die Reise | ✅ seit 27.12.2026 (`TRAVEL_PRIVACY_REVIEW.md` § 3) |
+| Offline-Kopien | Reise bis 1 Tag nach Ende, Bordkarten bis 1 Tag nach dem Flug | automatisch beim Lesen, alles beim Abmelden ✅; ohne Zugriff auf die Reise beim nächsten Laden mit Netz ✅ |
 | Backups | 14 Tage (`KEEP_DAYS`), `age`-verschlüsselt, an einen zweiten Ort | gelöschte Daten verschwinden spätestens nach 14 Tagen aus den Backups ✅ (Betrieb) |
 | verwaiste Dateien aus Kontolöschungen vor dem 04.12.2026 | – | ⚠️ kein Aufräumbefehl, Löschung nur nach Freigabe |
 | Datenexport | auf Anfrage, mit entschlüsselten Dokumenten | ✅ `datenexport` |
@@ -74,7 +76,7 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 | ruhende Daten: übrige Dokumente, Fotos, Datenbank | ⚠️ im Klartext auf dem Server; Plattenverschlüsselung ist Betriebssache und **nicht geprüft** |
 | Backups mit `age` verschlüsselt | ✅ Betrieb |
 | Schlüssel: `BOARDING_PASS_KEYS`, `TRAVEL_DOCUMENT_KEYS` (erster verschlüsselt, weitere entschlüsseln – Rotation ohne Datenverlust) | ✅ Code |
-| Ohne eigene Schlüssel wird aus `SECRET_KEY` abgeleitet; `deploy/docker/env.example` nennt die beiden Variablen nicht | ⚠️ Empfehlung: im Betrieb eigene Schlüssel setzen und getrennt vom Backup aufbewahren (Änderung an `deploy/` erst mit Freigabe) |
+| Ohne eigene Schlüssel wird aus `SECRET_KEY` abgeleitet | ⚠️ im Betrieb eigene Schlüssel setzen und getrennt vom Backup aufbewahren; Vorlage und Anleitungen nennen sie seit 27.12.2026 |
 | Secrets nur über Umgebung, nie im Repository | ✅ `docs/SECURITY.md` |
 
 ## 7. PWA und Offline-Speicher

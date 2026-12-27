@@ -21,6 +21,7 @@ import {
   initials,
   longRange,
   nights,
+  workdays,
   packingGroups,
   planningTips,
   shortRange,
@@ -45,6 +46,22 @@ function task(id: number, extra: Partial<TripTask> = {}): TripTask {
 }
 
 describe('reisen-logic', () => {
+  it('TC4: zählt Werktage Mo–Fr im Zeitraum, beide Enden eingeschlossen; Feiertage nur mit Bundesland', () => {
+    const w = (start_date: string, end_date: string) => workdays({ start_date, end_date });
+    expect(w('2027-05-07', '2027-05-09')).toBe(1); // Fr–So
+    expect(w('2027-05-08', '2027-05-09')).toBe(0); // nur Wochenende
+    expect(w('2027-05-10', '2027-05-10')).toBe(1);
+    expect(w('2027-05-10', '2027-05-23')).toBe(10);
+    expect(w('2026-12-31', '2027-01-02')).toBe(2); // ohne Bundesland zählt Neujahr mit
+    expect(workdays({ start_date: '2026-12-31', end_date: '2027-01-02' }, 'NW')).toBe(1);
+    expect(workdays({ start_date: '2027-05-24', end_date: '2027-05-30' }, 'NW')).toBe(4); // Fronleichnam
+    expect(workdays({ start_date: '2027-05-24', end_date: '2027-05-30' }, 'BE')).toBe(5);
+    expect(workdays({ start_date: '2027-01-01', end_date: '2027-01-03' }, 'BE')).toBe(0);
+    expect(w('2027-02-26', '2027-03-03')).toBe(4);
+    expect(w('2027-03-26', '2027-03-29')).toBe(2); // Zeitumstellung Ende März
+    expect(w('2027-05-09', '2027-05-08')).toBe(0);
+  });
+
   it('counts days and nights of a trip and the countdown', () => {
     const t = trip({});
     expect(tripDays(t)).toBe(3);

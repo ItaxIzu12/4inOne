@@ -4,10 +4,19 @@ import { firstValueFrom } from 'rxjs';
 import { DemoPrivateFinanceApi } from '../finance/data/demo-private-finance-api';
 import { PrivateFinanceApi } from '../finance/data/private-finance-api.service';
 import { DemoHaushaltDataProvider } from './data/demo-household-data-provider';
+import { plusDays } from './shared/recurrence-logic';
 import { AufgabenTab } from './tasks/tasks-tab';
 import { EinkaufTab } from './shopping/shopping-tab';
+import { ShoppingCheckout } from './shopping/shopping-checkout';
 import { Haushalt } from './household';
 import { HAUSHALT_DATA_PROVIDER } from './data/household-data-provider';
+import { HomeMasterDataApi } from './data/masterdata-api.service';
+import { DemoHomeMasterDataApi } from './data/demo-masterdata';
+import { DemoInventoryApi } from './data/demo-inventory';
+import { DemoPantryApi } from './data/demo-pantry';
+import { InventoryApi } from './data/inventory-api.service';
+import { PantryApi } from './data/pantry-api.service';
+import { DemoHomeDashboardApi, HomeDashboardApi } from './data/dashboard-api.service';
 import { daysUntil, todayIso } from './shared/household-logic';
 
 describe('Haushalt (Demo)', () => {
@@ -20,6 +29,10 @@ describe('Haushalt (Demo)', () => {
         provideRouter([]),
         { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
         { provide: HAUSHALT_DATA_PROVIDER, useClass: DemoHaushaltDataProvider },
+        { provide: HomeMasterDataApi, useClass: DemoHomeMasterDataApi },
+        { provide: PantryApi, useClass: DemoPantryApi },
+        { provide: InventoryApi, useClass: DemoInventoryApi },
+        { provide: HomeDashboardApi, useClass: DemoHomeDashboardApi },
       ],
     }).compileComponents();
   });
@@ -34,26 +47,29 @@ describe('Haushalt (Demo)', () => {
     fixture.detectChanges();
   }
 
-  it('has exactly the four V1 tabs and starts on “Heute”', () => {
+  it('has exactly the five Home subpages and starts on “Übersicht”', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    const tabs = Array.from(compiled.querySelectorAll('[role="tab"][id^="hh-tab-"]')).map(text);
-    expect(tabs).toEqual(['Heute', 'Aufgaben', 'Einkaufen', 'Zuhause']);
-    expect(compiled.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-heute');
-    // „Heute“ hat bewusst keinen Hauptknopf
+    // volle Beschriftung (am Handy steht die Kurzform daneben)
+    const tabs = Array.from(compiled.querySelectorAll('[role="tab"][id^="hh-tab-"]')).map((t) => text(t.querySelector('.area-tabs__full') ?? t));
+    expect(tabs).toEqual(['Übersicht', 'Aufgaben & Routinen', 'Einkaufslisten', 'Vorräte', 'Inventar']);
+    expect(compiled.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
+    // die Übersicht hat bewusst keinen Hauptknopf
     expect(compiled.querySelector('.page-head__action')).toBeNull();
     // Heute fällig: erst überfällig, dann heute fällig
     const chips = Array.from(compiled.querySelectorAll('app-uebersicht-tab .task .tag:not(.tag--prio)')).map(text);
     expect(chips).toEqual(['seit gestern überfällig', 'Heute', 'Heute']);
-    expect(text(compiled.querySelector('#due-heading'))).toBe('Heute fällig 3');
-    // Demnächst: Fristen der nächsten 30 Tage, früheste zuerst
-    const soon = Array.from(compiled.querySelectorAll('app-uebersicht-tab .soon__text b')).map(text);
-    expect(soon.slice(0, 3)).toEqual(['Geschirrspüler', 'Strom', 'Heizung']);
-    // Einkauf: Anzahl, einige Artikel, „Einkauf öffnen“
-    expect(compiled.querySelectorAll('app-uebersicht-tab .shop__preview li:not(.shop__more)').length).toBe(4);
-    expect(text(compiled.querySelector('app-uebersicht-tab .shop__open'))).toBe('Einkauf öffnen');
+    expect(text(compiled.querySelector('#due-heading'))).toBe('Heute 3');
+    // Home Phase 09: Inventar & Wartung – anstehende Wartungen zuerst, dann endende Garantien
+    const inventory = Array.from(compiled.querySelectorAll('[aria-labelledby="inv-heading"] .dash-row__text b')).map(text);
+    expect(inventory).toEqual(['Sieb und Filter reinigen', 'Heizungswartung', 'Kaffeemaschine']);
+    // Einkaufslisten: zuletzt verwendete Liste mit Vorschau und „Einkaufsmodus starten“
+    expect(text(compiled.querySelector('app-uebersicht-tab .dash-preview'))).toContain('Brötchen');
+    expect(text(compiled.querySelector('app-uebersicht-tab .dash__action'))).toContain('Einkaufsmodus starten');
+    // Schnellaktionen
+    expect(Array.from(compiled.querySelectorAll('app-uebersicht-tab nav.quick button')).map(text)).toEqual(['Aufgabe', 'Einkaufsartikel', 'Vorrat erfassen', 'Gegenstand']);
   });
 
   it('old links land on the new tabs', async () => {
@@ -68,8 +84,32 @@ describe('Haushalt (Demo)', () => {
     await router.navigate([], { queryParams: { tab: 'ordner' } });
     fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-zuhause');
+    expect(fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
     expect(text(fixture.nativeElement.querySelector('.page-head__action'))).toBe('Vertrag hinzufügen');
+    fixture.destroy();
+
+    // V1-Reiter Zuhause (Home Phase 03): Geräte → Inventar, Verträge → Übersicht › Verträge
+    await router.navigate([], { queryParams: { tab: 'zuhause', bereich: 'geraete' } });
+    fixture = TestBed.createComponent(Haushalt);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-inventar');
+    fixture.destroy();
+    await router.navigate([], { queryParams: { tab: 'zuhause', bereich: 'vertraege' } });
+    fixture = TestBed.createComponent(Haushalt);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
+    expect(fixture.nativeElement.querySelector('app-ordner-tab')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.section-switch')).toBeNull();
+  });
+
+  it('Vorräte (Home Phase 06) lists the stock with hints and offers „Vorrat hinzufügen“', () => {
+    const fixture = TestBed.createComponent(Haushalt);
+    fixture.detectChanges();
+    openTab(fixture, 'vorraete');
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(text(compiled.querySelector('app-vorraete-tab'))).toContain('Im Blick behalten');
+    expect(text(compiled.querySelector('app-vorraete-tab'))).toContain('Hackfleisch');
+    expect(text(compiled.querySelector('.page-head__action'))).toContain('Vorrat hinzufügen');
   });
 
   it('completing a recurring task on “Heute” moves it on but keeps it open', () => {
@@ -108,7 +148,7 @@ describe('Haushalt (Demo)', () => {
       Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-aufgaben-tab .view-chip')).find((c) => text(c).startsWith(label))!;
 
     expect(Array.from(compiled.querySelectorAll('app-aufgaben-tab .view-chip')).map(text)).toEqual([
-      'Alle', 'Heute 2', 'Überfällig 1', 'Routinen 8', 'Erledigt',
+      'Heute 2', 'Anstehend', 'Überfällig 1', 'Routinen 8', 'Erledigt',
     ]);
     chip('Heute').click();
     fixture.detectChanges();
@@ -158,7 +198,8 @@ describe('Haushalt (Demo)', () => {
     trigger.click();
     fixture.detectChanges();
     expect(Array.from(compiled.querySelectorAll('app-modal-form [role="option"]')).map(text)).toEqual([
-      'Einmalig', 'Täglich', 'Wöchentlich', 'Monatlich', 'Jährlich', 'Alle X Tage', 'Alle X Wochen',
+      'Einmalig', 'Täglich', 'Wöchentlich', 'An bestimmten Wochentagen', 'Monatlich', 'Jährlich',
+      'Alle X Tage', 'Alle X Wochen', 'Alle X Monate', 'Nach dem Erledigen …',
     ]);
   });
 
@@ -184,7 +225,7 @@ describe('Haushalt (Demo)', () => {
     (compiled.querySelector('button[aria-label="Winterreifen-Termin vereinbaren wieder öffnen"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(compiled.querySelector('button[aria-label="Winterreifen-Termin vereinbaren wieder öffnen"]')).toBeNull();
-    tab['selectView']('alle');
+    tab['selectView']('anstehend');
     fixture.detectChanges();
     expect(compiled.querySelector('button[aria-label="Winterreifen-Termin vereinbaren als erledigt markieren"]')).not.toBeNull();
   });
@@ -193,8 +234,10 @@ describe('Haushalt (Demo)', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
     let compiled = fixture.nativeElement as HTMLElement;
-    // „Heute“ zeigt nur Fälliges: „Müll rausbringen“ (morgen) hat dort kein Kästchen.
-    expect(compiled.querySelector('app-uebersicht-tab button[aria-label*="Müll rausbringen"]')).toBeNull();
+    // „Heute“ zeigt nur Fälliges: „Müll rausbringen“ (morgen) hat dort kein Kästchen – aber unter
+    // „Anstehende Routinen“ lässt es sich schon jetzt erledigen (Home Phase 09).
+    expect(compiled.querySelector('[aria-labelledby="due-heading"] button[aria-label*="Müll rausbringen"]')).toBeNull();
+    expect(compiled.querySelector('[aria-labelledby="routines-heading"] button[aria-label="Müll rausbringen schon jetzt erledigen"]')).not.toBeNull();
 
     openTab(fixture, 'aufgaben');
     compiled = fixture.nativeElement as HTMLElement;
@@ -254,22 +297,42 @@ describe('Haushalt (Demo)', () => {
     (compiled.querySelector('button[aria-label="Milch, 2 l abhaken"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(text(compiled.querySelector('.checkout-bar__count > span'))).toBe('4 im Wagen');
-    // Der Weg zu den Finanzen steht direkt in der Leiste
-    expect(text(compiled.querySelector('.checkout-bar__hint'))).toBe('wird zur Ausgabe in Finanzen');
+    // Abhaken bucht nichts – erst der ausdrückliche Abschluss
+    expect(text(compiled.querySelector('.checkout-bar__hint'))).toBe('noch nichts gebucht');
+    expect(Number((await firstValueFrom(finanzen.summary())).expenses)).toBe(before);
 
     const tab = fixture.debugElement.query((el) => el.componentInstance instanceof EinkaufTab)
       .componentInstance as EinkaufTab;
     tab['openComplete']();
     fixture.detectChanges();
-    expect(tab['completeAmount']()).toBe(14);
-    tab['nudge'](0.5);
-    tab['complete'](true);
+    const checkout = fixture.debugElement.query((el) => el.componentInstance instanceof ShoppingCheckout)
+      .componentInstance as ShoppingCheckout;
+    expect(checkout['amount']()).toBe(14);
+    // Bananen gab es nicht: bleibt auf der Liste, der Vorschlag passt sich an (3 Artikel)
+    const bananen = checkout['lines']().findIndex((l) => l.item.name === 'Bananen');
+    checkout['toggleLine'](bananen);
+    expect(checkout['amount']()).toBe(10.5);
+    // Milch: andere Menge gekauft
+    checkout['setQuantity'](checkout['lines']().findIndex((l) => l.item.name === 'Milch'), '3 l');
+    checkout['nudge'](0.5);
+    checkout['submit'](true);
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const after = await firstValueFrom(finanzen.summary());
-    expect(Number(after.expenses) - before).toBeCloseTo(14.5);
-    expect(compiled.querySelector('button[aria-label="Bananen, 1 kg abhaken"]')).toBeNull();
-    expect(text(compiled.querySelector('app-save-feedback'))).toContain('14,50');
+    expect(Number(after.expenses) - before).toBeCloseTo(11);
+    expect(compiled.querySelector('button[aria-label="Milch, 2 l abhaken"]')).toBeNull();
+    expect(compiled.querySelector('button[aria-label="Bananen, 1 kg abhaken"]')).not.toBeNull();
+    expect(text(compiled.querySelector('app-save-feedback'))).toContain('11,00');
+
+    // Historie: Momentaufnahme mit bestätigter und geplanter Menge
+    const provider = TestBed.inject(HAUSHALT_DATA_PROVIDER);
+    const [latest] = await firstValueFrom(provider.getPurchases(null));
+    expect(latest.item_count).toBe(3);
+    const milch = latest.items.find((i) => i.name === 'Milch')!;
+    expect(milch.quantity).toBe('3 l');
+    expect(milch.planned_quantity).toBe('2 l');
+    expect(latest.items.some((i) => i.name === 'Bananen')).toBe(false);
   });
 
   it('the tasks tab is a calm list with search, like Organisation', () => {
@@ -315,23 +378,25 @@ describe('Haushalt (Demo)', () => {
     expect(text(row.querySelector('.task__meta'))).not.toContain('Überfällig');
   });
 
-  it('“Zuhause” shows devices first, contracts on the switch', () => {
+  it('Inventar shows the items (Home Phase 07); contracts open from the overview', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
-    openTab(fixture, 'zuhause');
+    openTab(fixture, 'inventar');
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(text(compiled.querySelector('.page-head__action'))).toBe('Gerät hinzufügen');
-    expect(Array.from(compiled.querySelectorAll('app-ordner-tab .stat__value')).map(text)).toEqual(['7', '1', '2', '0']);
-    // Außer Betrieb gesetzte Geräte stehen am Ende
-    const devices = Array.from(compiled.querySelectorAll('app-ordner-tab .row__name b')).map(text);
-    expect(devices.at(-1)).toBe('Alter Trockner');
-    expect(devices).not.toContain('Strom');
+    expect(text(compiled.querySelector('.page-head__action'))).toBe('Gegenstand hinzufügen');
+    // Was Aufmerksamkeit braucht zuerst (Wartung bald fällig, Garantie endet), dann nach Name; archiviert fehlt
+    const items = Array.from(compiled.querySelectorAll('app-inventar-tab .item .product__name')).map(text);
+    expect(items.slice(0, 2)).toEqual(['Geschirrspüler', 'Kaffeemaschine']);
+    expect(items).toContain('Waschmaschine');
+    expect(items).not.toContain('Alter Trockner');
+    expect(items).not.toContain('Strom');
+    expect(compiled.querySelector('app-ordner-tab')).toBeNull();
 
-    const switchTo = (label: string) =>
-      (Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-ordner-tab .section-switch button')).find((b) => text(b) === label)!).click();
-    switchTo('Verträge');
+    openTab(fixture, 'uebersicht');
+    (compiled.querySelector<HTMLButtonElement>('[aria-labelledby="contracts-heading"] .shop__open')!).click();
     fixture.detectChanges();
+    expect(compiled.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('hh-tab-uebersicht');
     expect(text(compiled.querySelector('.page-head__action'))).toBe('Vertrag hinzufügen');
     expect(Array.from(compiled.querySelectorAll('app-ordner-tab .stat__value')).map(text)).toEqual(['6', '227,47 €', '1', '1']);
     // Nächste Kündigungsfrist zuerst und gewählt — mit Vertragsnummer nur im Detail
@@ -347,18 +412,21 @@ describe('Haushalt (Demo)', () => {
     expect(Array.from(compiled.querySelectorAll('app-ordner-tab .row__name b')).map(text)).toEqual(['Streaming']);
   });
 
-  it('a device can be retired and loses its deadlines', () => {
+  it('an item can be archived and comes back from the archive', () => {
     const fixture = TestBed.createComponent(Haushalt);
     fixture.detectChanges();
-    openTab(fixture, 'zuhause');
+    openTab(fixture, 'inventar');
     const compiled = fixture.nativeElement as HTMLElement;
-    const heizung = Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-ordner-tab .row__main')).find((r) => text(r).includes('Heizung'))!;
+    const heizung = Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-inventar-tab .item__main')).find((r) => text(r).includes('Heizung'))!;
     heizung.click();
     fixture.detectChanges();
-    (Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-ordner-tab .detail__actions button')).find((b) => text(b) === 'Außer Betrieb setzen')!).click();
+    (Array.from(compiled.querySelectorAll<HTMLButtonElement>('app-inventory-detail .detail__manage button')).find((b) => text(b) === 'Archivieren')!).click();
     fixture.detectChanges();
-    expect(text(compiled.querySelector('app-ordner-tab .detail .pill'))).toBe('Außer Betrieb');
-    expect(text(compiled.querySelector('app-save-feedback'))).toContain('außer Betrieb gesetzt');
+    expect(text(compiled.querySelector('app-save-feedback'))).toContain('„Heizung“ archiviert');
+    expect(Array.from(compiled.querySelectorAll('app-inventar-tab .item .product__name')).map(text)).not.toContain('Heizung');
+    (compiled.querySelector<HTMLButtonElement>('#inv-view-archiv')!).click();
+    fixture.detectChanges();
+    expect(Array.from(compiled.querySelectorAll('app-inventar-tab .item .product__name')).map(text)).toEqual(['Alter Trockner', 'Heizung']);
   });
 });
 
@@ -376,6 +444,63 @@ describe('DemoHaushaltDataProvider', () => {
     for (const item of open) await firstValueFrom(haushalt.updateItem(item.id, { is_checked: true }));
     return firstValueFrom(haushalt.completeShopping(amount));
   }
+
+  // Home Phase 04: der Demo-Haushalt verhält sich wie das Backend (haushalt/services.py)
+  it('completing a routine keeps the calendar rhythm and undo restores it exactly', async () => {
+    const { haushalt } = setup();
+    const before = (await firstValueFrom(haushalt.getTasks())).find((t) => t.title === 'Bad putzen')!;
+    const done = await firstValueFrom(haushalt.completeTask(before.id, before.due_date));
+    expect(done.due_date).toBe(plusDays(before.due_date!, 7));
+    expect(done.last_entry?.kind).toBe('erledigt');
+    // Doppelklick: derselbe Termin zählt nicht noch einmal
+    expect((await firstValueFrom(haushalt.completeTask(before.id, before.due_date))).due_date).toBe(done.due_date);
+    const undone = await firstValueFrom(haushalt.undoTask(before.id, done.last_entry!.id));
+    expect([undone.due_date, undone.last_done_at, undone.last_entry]).toEqual([before.due_date, before.last_done_at, null]);
+    await expect(firstValueFrom(haushalt.undoTask(before.id, done.last_entry!.id))).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('skip, postpone, archive and the history work like the API', async () => {
+    const { haushalt } = setup();
+    const trash = (await firstValueFrom(haushalt.getTasks())).find((t) => t.title === 'Müll rausbringen')!;
+    const skipped = await firstValueFrom(haushalt.skipTask(trash.id, trash.due_date));
+    expect(skipped.due_date).toBe(plusDays(trash.due_date!, 7));
+    const later = plusDays(skipped.due_date!, 2);
+    const moved = await firstValueFrom(haushalt.postponeTask(trash.id, later));
+    expect([moved.due_date, moved.series_date, moved.is_postponed]).toEqual([later, skipped.due_date, true]);
+    const completed = await firstValueFrom(haushalt.completeTask(trash.id, later));
+    expect(completed.due_date).toBe(plusDays(skipped.due_date!, 7)); // Rhythmus bleibt trotz Verschieben
+    expect((await firstValueFrom(haushalt.getTaskHistory(trash.id))).map((e) => e.kind)).toEqual(['erledigt', 'uebersprungen']);
+    await firstValueFrom(haushalt.setTaskArchived(trash.id, true));
+    expect((await firstValueFrom(haushalt.getTasks())).some((t) => t.id === trash.id)).toBe(false);
+    expect((await firstValueFrom(haushalt.getTasks('archived'))).map((t) => t.id)).toEqual([trash.id]);
+  });
+
+  it('a completion-based routine counts from the day it was done', async () => {
+    const { haushalt } = setup();
+    const created = await firstValueFrom(
+      haushalt.createTask({
+        title: 'Filter wechseln', description: '', assigned_to: null, due_date: plusDays(todayIso(), -3), due_time: null, effort: 1,
+        room: '', duration_minutes: null, priority: 'mittel', rotate: false, rotation_member_ids: [],
+        recurrence_mode: 'erledigung', recurrence_days: 10, rrule: '', category_id: 'demo-cat-orga',
+      }),
+    );
+    expect([created.recurrence_mode, created.category_name]).toEqual(['erledigung', 'Haushaltsorganisation']);
+    const done = await firstValueFrom(haushalt.completeTask(created.id, created.due_date));
+    expect(done.due_date).toBe(plusDays(todayIso(), 10));
+  });
+
+  it('a weekday rule starts on the first matching day', async () => {
+    const { haushalt } = setup();
+    const created = await firstValueFrom(
+      haushalt.createTask({
+        title: 'Altglas', description: '', assigned_to: null, due_date: '2030-01-01', due_time: null, effort: 1, room: '',
+        duration_minutes: null, priority: 'mittel', rotate: false, rotation_member_ids: [],
+        recurrence_mode: 'kalender', rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SA',
+      }),
+    );
+    expect(created.due_date).toBe('2030-01-05'); // erster Samstag ab dem Datum
+    expect(created.next_dates?.slice(0, 2)).toEqual(['2030-01-05', '2030-01-19']);
+  });
 
   it('the price estimate uses the shopping amounts, never the private booking', async () => {
     const { haushalt, finanzen } = setup();

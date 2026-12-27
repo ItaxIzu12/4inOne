@@ -1,0 +1,31 @@
+<app-modal-form
+  icon="coins"
+  [title]="title()"
+  [open]="open()"
+  [saving]="saving()"
+  [error]="error()"
+  closeLabel="Reisebudget schließen"
+  (submitted)="save()"
+  (closed)="close()"
+>
+  <div class="field-row">
+    <app-field label="Gesamtbudget" [error]="totalError()">
+      <input id="plan-total" inputmode="decimal" placeholder="z. B. 2.000" data-autofocus [value]="total()" (input)="total.set($any($event.target).value); totalError.set('')" />
+    </app-field>
+    <app-field label="Währung" [hint]="suggestion() ? 'Vorgeschlagen für ' + suggestion() : ''">
+      <app-select [options]="currencyOptions" [value]="currency()" (valueChange)="currency.set($any($event)); suggestion.set('')" />
+    </app-field>
+  </div>
+  <app-fx-hint [amount]="totalValue()" [from]="currency()" [to]="homeCurrency()" />
+  <p class="setup-hint">Optional je Kategorie planen (in {{ currency() }}) – leer heißt „nicht geplant“.</p>
+  <ul class="budget-plan">
+    @for (c of budgetCategoryOrder; track c) {
+      <li>
+        <app-icon [name]="budgetMeta[c].icon" aria-hidden="true" />
+        <label [for]="'plan-' + c">{{ budgetMeta[c].label }}</label>
+        <input [id]="'plan-' + c" inputmode="decimal" placeholder="0" [value]="draft()[c] ?? ''" (input)="setAmount(c, $any($event.target).value)" />
+      </li>
+    }
+  </ul>
+  <p class="budget-plan__sum">Geplant je Kategorie: <b>{{ formatMoney(sum(), currency(), true) }}</b></p>
+</app-modal-form>

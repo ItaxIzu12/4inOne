@@ -2,6 +2,12 @@ import { AttachmentItem } from '../../../shared/features/attachments/attachment-
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  ApplyTemplateResult,
+  CompletePurchaseInput,
+  NewItemInput,
+  ShoppingTemplateDto,
+  ShoppingTemplateItemDto,
+  ShoppingTripDto,
   CompleteShoppingResult,
   FolderEntryDto,
   FolderEntryInput,
@@ -19,7 +25,8 @@ import {
   TaskDto,
   TaskInput,
   TaskWeekStatsDto,
-  TaskStatus,
+  TaskHistoryEntryDto,
+  TaskListStatus,
 } from './household-api.service';
 import { HaushaltDataProvider } from './household-data-provider';
 
@@ -56,10 +63,50 @@ export class RealHaushaltDataProvider implements HaushaltDataProvider {
     return this.api.completeShopping(amount, listId);
   }
 
+  createItem(input: NewItemInput): Observable<ShoppingItemDto> {
+    return this.api.createItem(input);
+  }
+
+  duplicateShoppingList(id: Id): Observable<ShoppingListDto> {
+    return this.api.duplicateShoppingList(id);
+  }
+
+  completePurchase(input: CompletePurchaseInput): Observable<CompleteShoppingResult> {
+    return this.api.completePurchase(input);
+  }
+
+  getTemplates(): Observable<ShoppingTemplateDto[]> {
+    return this.api.getTemplates();
+  }
+
+  createTemplate(name: string, items: ShoppingTemplateItemDto[]): Observable<ShoppingTemplateDto> {
+    return this.api.createTemplate(name, items);
+  }
+
+  updateTemplate(id: Id, patch: { name?: string; items?: ShoppingTemplateItemDto[] }): Observable<ShoppingTemplateDto> {
+    return this.api.updateTemplate(id, patch);
+  }
+
+  deleteTemplate(id: Id): Observable<void> {
+    return this.api.deleteTemplate(id);
+  }
+
+  templateFromList(listId: Id, name: string): Observable<ShoppingTemplateDto> {
+    return this.api.templateFromList(listId, name);
+  }
+
+  applyTemplate(id: Id, listId: Id): Observable<ApplyTemplateResult> {
+    return this.api.applyTemplate(id, listId);
+  }
+
+  getPurchases(listId: Id | null = null): Observable<ShoppingTripDto[]> {
+    return this.api.getPurchases(listId);
+  }
+
   getOverview(): Observable<HaushaltOverviewDto> {
     return this.api.getOverview();
   }
-  getTasks(status: TaskStatus = 'open'): Observable<TaskDto[]> {
+  getTasks(status: TaskListStatus = 'open'): Observable<TaskDto[]> {
     return this.api.getTasks(status);
   }
   getTaskLoad(): Observable<MemberLoadDto[]> {
@@ -88,6 +135,21 @@ export class RealHaushaltDataProvider implements HaushaltDataProvider {
   }
   reopenTask(id: Id): Observable<TaskDto> {
     return this.api.reopenTask(id);
+  }
+  skipTask(id: Id, dueDate?: string | null): Observable<TaskDto> {
+    return this.api.skipTask(id, dueDate);
+  }
+  postponeTask(id: Id, dueDate: string): Observable<TaskDto> {
+    return this.api.postponeTask(id, dueDate);
+  }
+  undoTask(id: Id, entryId?: Id | null): Observable<TaskDto> {
+    return this.api.undoTask(id, entryId);
+  }
+  getTaskHistory(id: Id): Observable<TaskHistoryEntryDto[]> {
+    return this.api.getTaskHistory(id);
+  }
+  setTaskArchived(id: Id, archived: boolean): Observable<TaskDto> {
+    return this.api.setTaskArchived(id, archived);
   }
 
   getFolder(): Observable<FolderEntryDto[]> {

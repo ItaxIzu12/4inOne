@@ -15,7 +15,7 @@ import { Idea, Ring } from './dashboard-pulse';
   template: `
     @if (rings().length) {
       <section class="card progress" aria-labelledby="progress-h">
-        <h2 id="progress-h">Dein Fortschritt</h2>
+        <h2 id="progress-h">Fortschritt</h2>
         <ul class="rings">
           @for (r of rings(); track r.area) {
             <li [class]="'area-' + r.area">
@@ -34,7 +34,7 @@ import { Idea, Ring } from './dashboard-pulse';
     }
     @if (idea(); as i) {
       <section class="card idea" aria-labelledby="idea-h">
-        <h2 id="idea-h"><app-icon name="bulb" aria-hidden="true" />Idee für heute</h2>
+        <h2 id="idea-h"><app-icon name="bulb" aria-hidden="true" />Passt in deine freie Zeit</h2>
         <p>{{ i.text }}</p>
         <a class="idea__go" [routerLink]="organisationPath()" [queryParams]="{ kind: 'task', id: i.task.id }">Aufgabe öffnen<app-icon name="arrow" aria-hidden="true" /></a>
       </section>

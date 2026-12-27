@@ -1,0 +1,39 @@
+// Haushalt › Inventar (Home Phase 07). Liste, Ansichten, Hinweise und Werkzeugleiste kommen aus supplies-tab.scss (gleiches
+// Muster wie Vorräte); hier nur, was ein Gegenstand zusätzlich zeigt: Symbol der Art und Zahl der Dokumente.
+.item__main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.item__icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--household-soft);
+  color: var(--household-accent);
+}
+.item__icon app-icon {
+  width: 20px;
+  height: 20px;
+}
+.item__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.item__docs {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+}
+.item__docs app-icon {
+  width: 16px;
+  height: 16px;
+}

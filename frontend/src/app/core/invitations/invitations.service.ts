@@ -34,12 +34,29 @@ export interface AcceptedInfo {
   scope?: { type: InvitationScope; id: number; display_name: string };
 }
 
+/** Fällige Erinnerung aus einem Bereich (Travel R1, core/notifications.py › _reminders). Den Text baut der Bereich beim
+ * Abruf aus der aktuellen Quelle; passt sie nicht mehr (storniert, verschoben, nicht mehr sichtbar), fehlt der Eintrag. */
+export interface ReminderInfo {
+  topic: 'CHECKIN' | 'DEPARTURE' | 'TRIP_START';
+  title: string;
+  text: string;
+  due_at: string;
+  /** z. B. „fällig 17.07., 17:05 Ortszeit VRN“ */
+  due_label: string;
+  icon: string;
+  link: string;
+  query: Record<string, string | number> | null;
+  /** nach einem Ausfall nachgeholt („verspätet zugestellt“) */
+  late?: boolean;
+}
+
 /** Eine Benachrichtigung: Einladung zu Haushalt/Reise, Kontaktanfrage (nur bei bestätigter E-Mail-Adresse)
  * oder die Meldung, dass jemand deine Einladung angenommen hat. */
 export type InvitationNotification =
   | { id: number; kind: 'INVITATION_CREATED'; read: boolean; created_at: string; invitation: Invitation }
   | { id: number; kind: 'CONTACT_INVITE'; read: boolean; created_at: string; contact_invite: ContactInviteInfo }
-  | { id: number; kind: 'CONTACT_ACCEPTED' | 'INVITATION_ACCEPTED'; read: boolean; created_at: string; accepted: AcceptedInfo };
+  | { id: number; kind: 'CONTACT_ACCEPTED' | 'INVITATION_ACCEPTED'; read: boolean; created_at: string; accepted: AcceptedInfo }
+  | { id: number; kind: 'REMINDER'; read: boolean; created_at: string; reminder: ReminderInfo };
 
 /** Text und nächster Schritt einer Annahme-Meldung (Glocke und Startseite): Erfolg ruhig zeigen, direkt zum Teilen führen. */
 export function acceptedMessage(note: AcceptedNotification): { text: string; link: string; query: Record<string, number> | null; action: string } {
@@ -51,6 +68,7 @@ export function acceptedMessage(note: AcceptedNotification): { text: string; lin
 
 export type PendingNotification = Extract<InvitationNotification, { kind: 'INVITATION_CREATED' | 'CONTACT_INVITE' }>;
 export type AcceptedNotification = Extract<InvitationNotification, { kind: 'CONTACT_ACCEPTED' | 'INVITATION_ACCEPTED' }>;
+export type ReminderNotification = Extract<InvitationNotification, { kind: 'REMINDER' }>;
 
 /**
  * Eine Quelle für offene Einladungen: Glocke, Startseite und Personen & Gruppen lesen dieselben Signale — dieselbe
@@ -97,6 +115,9 @@ export class InvitationsService {
   readonly accepted = computed(() =>
     this.notifications().filter((n): n is AcceptedNotification => n.kind === 'CONTACT_ACCEPTED' || n.kind === 'INVITATION_ACCEPTED'),
   );
+
+  /** Fällige Erinnerungen (Travel R1) — nur in der Glocke. */
+  readonly reminders = computed(() => this.notifications().filter((n): n is ReminderNotification => n.kind === 'REMINDER'));
 
   /** Erhöht sich nach jeder angenommenen Einladung und wenn der Zugriff auf einen geteilten Bereich wegfällt
    * (core/access) — Bereiche laden ihre Daten dann neu, ohne Seiten-Reload. */

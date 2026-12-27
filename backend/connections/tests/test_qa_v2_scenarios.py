@@ -145,7 +145,8 @@ def test_qa2_04_cancellation_deadline_with_one_month_notice_and_14_days_lead(abc
         ('2027-12-31', 'Vertragsende: Telekom Internet', cid),  # Laufzeit (Finance V1): Vertrag ohne Verlängerung
     ]
     assert len({i['key'] for i in items}) == 3
-    assert '39' not in str(items)  # Erinnerung verrät keinen Betrag
+    # Erinnerung verrät keinen Betrag (nach dem Betrag selbst suchen: Ids können „39“ enthalten)
+    assert not any(amount in str(items) for amount in ('39.99', '39,99', '39 €'))
     # Vorlauf wählbar: 0 = nur am Fristtag; andere Werte als 0/7/14/30 werden abgelehnt.
     assert A.patch(f'{ORDNER}{cid}/', {'reminder_lead_days': 0}, format='json').status_code == 200
     assert [i['date'] for i in _calendar(A, '2027-11-01', '2027-12-31')] == ['2027-11-30', '2027-12-31']  # + Vertragsende

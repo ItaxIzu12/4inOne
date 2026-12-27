@@ -129,3 +129,9 @@ export function lifecycleAction(trip: Dated & { allowed_statuses?: TripStatus[] 
   }
   return null;
 }
+
+/** Ins Archiv dürfen nur abgeschlossene oder abgesagte Reisen (wie reisen/views.py › archive). */
+export function canArchive(trip: Dated & { archived?: boolean }, today: string, now = new Date()): boolean {
+  const phase = tripLifecycle(trip, today, now);
+  return !trip.archived && (phase === 'completed' || phase === 'cancelled');
+}

@@ -5,7 +5,7 @@
   display: block; // keine eigenen --tf-*-Werte hier: sie würden die von der Seite geerbten überschreiben
 }
 .tf {
-  border-top: 1px solid var(--tf-line, #dfdcd5);
+  border-top: var(--border-width) solid var(--tf-line, #dfdcd5);
   background: var(--tf-ground, #f7f6f2);
   color: var(--tf-ink, #101820);
 }
@@ -14,13 +14,13 @@
   width: 100%;
   max-width: 1240px;
   margin-inline: auto;
-  padding-inline: max(clamp(20px, 4vw, 48px), env(safe-area-inset-left)) max(clamp(20px, 4vw, 48px), env(safe-area-inset-right));
+  padding-inline: max(clamp(var(--space-5), 4vw, var(--space-8)), env(safe-area-inset-left)) max(clamp(var(--space-5), 4vw, var(--space-8)), env(safe-area-inset-right));
 }
 .tf__inner {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
-  gap: 48px;
-  padding-block: clamp(48px, 6vw, 72px) 40px;
+  gap: var(--space-8);
+  padding-block: clamp(var(--space-8), 6vw, 72px) var(--space-7);
 }
 p {
   margin: 0;
@@ -35,12 +35,12 @@ p {
   font-size: 22px;
 }
 .tf__claim {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-weight: 600;
 }
 .tf__note {
   max-width: 34ch;
-  margin-top: 8px;
+  margin-top: var(--space-2);
   color: var(--tf-muted, #4f5965);
   font-size: 15px;
   line-height: 1.55;
@@ -48,12 +48,12 @@ p {
 .tf__cols {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px;
+  gap: var(--space-6);
 }
 .tf--compact .tf__inner {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  padding-block: 40px 28px;
+  padding-block: var(--space-7) var(--space-6);
 }
 .tf--compact .tf__cols {
   grid-template-columns: auto;
@@ -62,11 +62,11 @@ p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 20px;
+  gap: 0 var(--space-5);
 }
 .tf--compact .tf__col a {
   margin-inline: -6px;
-  padding-inline: 6px;
+  padding-inline: var(--space-2);
 }
 .tf--compact .tf__head {
   // kompakt: Links in einer Reihe, die Überschrift nur für Screenreader
@@ -82,7 +82,7 @@ p {
   align-content: start;
 }
 .tf__head {
-  margin-bottom: 6px;
+  margin-bottom: var(--space-2);
   color: var(--tf-muted, #4f5965);
   font-size: 13px;
   font-weight: 600;
@@ -90,12 +90,12 @@ p {
 .tf__col a {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   width: fit-content;
   min-height: 44px;
   margin-inline: -10px;
-  padding: 0 10px;
-  border-radius: 10px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
   color: var(--tf-ink, #101820);
   font-size: 15px;
   font-weight: 500;
@@ -121,16 +121,16 @@ p {
   --tone: var(--tf-finance, #0e7957);
 }
 .tone-household {
-  --tone: var(--tf-household, #955e28);
+  --tone: var(--tf-household, #a85212);
 }
 .tone-organisation {
-  --tone: var(--tf-organisation, #6a59cc);
+  --tone: var(--tf-organisation, #5843c6);
 }
 .tone-travel {
   --tone: var(--tf-travel, #126f9c);
 }
 .tf__bar {
-  border-top: 1px solid var(--tf-line, #dfdcd5);
+  border-top: var(--border-width) solid var(--tf-line, #dfdcd5);
   color: var(--tf-muted, #4f5965);
   font-size: 14px;
 }
@@ -138,11 +138,11 @@ p {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px 24px;
-  padding-block: 20px calc(24px + env(safe-area-inset-bottom));
+  gap: var(--space-2) var(--space-5);
+  padding-block: var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
 }
 :focus-visible {
-  outline: 2px solid var(--tf-ink, #101820);
+  outline: var(--border-width-strong) solid var(--tf-ink, #101820);
   outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -154,13 +154,13 @@ p {
   .tf__inner,
   .tf--compact .tf__inner {
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
+    gap: var(--space-6);
   }
 }
 @media (max-width: 640px) {
   .tf__cols {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 16px;
+    gap: var(--space-5) var(--space-4);
   }
   .tf--compact .tf__cols {
     grid-template-columns: minmax(0, 1fr);

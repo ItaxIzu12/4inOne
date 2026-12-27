@@ -1,0 +1,32 @@
+@let p = pass();
+<section class="bpv__more" aria-label="Original und Zuordnung">
+  @if (p.original; as o) {
+    <div class="bpv__original">
+      <app-icon name="file-text" aria-hidden="true" />
+      <span><b>Original der Airline</b><small>{{ o.content_type === 'application/pdf' ? 'PDF' : 'Wallet-Datei' }} · {{ fileSize(o.size) }} · unverändert gespeichert</small></span>
+      <button type="button" class="bpv__ghost" (click)="openOriginal()" [disabled]="originalBusy()">
+        <app-icon [name]="o.content_type === 'application/pdf' ? 'external' : 'download'" aria-hidden="true" />{{ originalBusy() ? 'Wird geladen …' : o.content_type === 'application/pdf' ? 'Original öffnen' : 'In Wallet öffnen' }}
+      </button>
+    </div>
+    <p class="bpv__small" role="status" aria-live="polite">{{ originalError() }}</p>
+  }
+  @if (corrected()) {
+    <p class="bpv__small">Von dir korrigiert: {{ corrected() }}. Der Code selbst bleibt, wie die Airline ihn ausgestellt hat.</p>
+  }
+  @if (canAssign()) {
+    <details class="bpv__assign" (toggle)="loadFlights($any($event.target).open)">
+      <summary>{{ p.booking ? 'Flug zugeordnet' + (flight() ? ': ' + flightLabel(flight()!) : '') : 'Keinem Flug zugeordnet' }} · ändern</summary>
+      @if (flights(); as list) {
+        <label class="bpv__small" for="bpv-flight">Flug in dieser Reise</label>
+        <select id="bpv-flight" class="bpv__select" [value]="p.booking ? '' + p.booking : ''" (change)="choose($any($event.target).value)">
+          <option value="">Keinem Flug zuordnen</option>
+          @for (f of list; track f.id) {
+            <option [value]="'' + f.id" [selected]="f.id === p.booking">{{ flightLabel(f) }}</option>
+          }
+        </select>
+      } @else {
+        <p class="bpv__small">Flüge werden geladen …</p>
+      }
+    </details>
+  }
+</section>

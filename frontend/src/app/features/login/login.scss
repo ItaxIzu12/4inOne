@@ -29,13 +29,11 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 32px;
+  gap: var(--space-6);
   height: 100dvh;
-  padding: 36px clamp(32px, 4vw, 56px) 36px;
-  // feines Punktraster als Struktur statt Foto (Neubau 20.11.2026) — reine CSS-Fläche, kein Bild
+  padding: var(--space-7) clamp(var(--space-6), 4vw, 56px) var(--space-7);
+  // ruhige Tinten-Fläche (Punktraster am 18.12.2026 entfernt, Unslop)
   background-color: var(--brand-primary);
-  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 18px 18px;
   color: #fff;
 }
 .aside ::selection {
@@ -44,22 +42,22 @@
 }
 .aside__brand {
   align-self: flex-start;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: #fff;
   text-decoration: none;
 }
 .aside__brand:focus-visible {
-  outline: 2px solid var(--surface-card);
+  outline: var(--border-width-strong) solid var(--surface-card);
   outline-offset: 6px;
 }
 .aside__body {
   display: grid;
-  gap: 28px;
+  gap: var(--space-6);
   max-width: 480px;
 }
 .aside__intro {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .aside__lead {
   margin: 0;
@@ -81,7 +79,7 @@
 .aside__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -89,11 +87,11 @@
 .aside__chips li {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-pill);
   color: #fff;
   font-size: 14px;
   font-weight: 500;
@@ -102,7 +100,7 @@
   flex: 0 0 10px;
   width: 10px;
   height: 10px;
-  border-radius: 5px 5px 2px 5px;
+  border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) var(--radius-xs);
 }
 .dot--finance {
   background: var(--logo-finance);
@@ -120,7 +118,7 @@
 // Beispielansicht „Heute“: weiße Karte wie in der App, leicht angehoben
 .preview {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
   margin: 0;
 }
 .preview__caption {
@@ -129,8 +127,8 @@
   font-weight: 500;
 }
 .preview__card {
-  padding: 6px 0;
-  border-radius: 16px;
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-lg);
   background: var(--surface-card);
   color: var(--text-primary);
   box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.45);
@@ -140,7 +138,7 @@
   align-items: baseline;
   justify-content: space-between;
   margin: 0;
-  padding: 12px 18px 8px;
+  padding: var(--space-3) var(--space-4) var(--space-2);
 }
 .preview__head b {
   font-family: var(--font-display);
@@ -161,9 +159,9 @@
 .preview__row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 18px;
-  border-top: 1px solid var(--border-subtle);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .preview__text {
   display: grid;
@@ -199,7 +197,7 @@
 .aside__privacy {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   margin: 0;
   color: rgba(255, 255, 255, 0.78);
   font-size: 14px;
@@ -223,25 +221,23 @@
   grid-template-rows: auto 1fr auto;
   min-width: 0;
   min-height: 100dvh;
-  padding: 24px clamp(20px, 4vw, 56px);
+  padding: var(--space-5) clamp(var(--space-5), 4vw, 56px);
   background-color: var(--surface-app);
-  background-image: radial-gradient(var(--border-default) 1px, transparent 1px);
-  background-size: 20px 20px;
 }
 .panel__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   min-height: 44px;
 }
 .panel__back {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding-right: 6px;
-  border-radius: 10px;
+  padding-right: var(--space-2);
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: 15px;
   font-weight: 500;
@@ -254,14 +250,14 @@
   display: none;
   color: inherit;
   text-decoration: none;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 .panel__brand app-brand {
   font-size: 22px;
 }
 // Wechsel Anmelden ↔ Konto erstellen: direkt unter dem Hauptknopf (Änderung 19.11.2026)
 .switch {
-  margin: 20px 0 0;
+  margin: var(--space-5) 0 0;
   color: var(--text-secondary);
   font-size: 15px;
   text-align: center;
@@ -275,7 +271,7 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .switch a:hover,
 .text-link:hover {
@@ -285,10 +281,10 @@
   justify-self: center;
   align-self: center;
   width: min(100%, 480px);
-  margin: 32px 0 40px;
-  padding: 40px clamp(24px, 3vw, 44px) 36px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  margin: var(--space-6) 0 var(--space-7);
+  padding: var(--space-7) clamp(var(--space-5), 3vw, var(--space-8)) var(--space-7);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   background: var(--surface-card);
   box-shadow:
     0 1px 2px rgba(23, 37, 35, 0.04),
@@ -315,7 +311,7 @@ h1 {
   outline: none;
 }
 .lead {
-  margin: 10px 0 28px;
+  margin: var(--space-2) 0 var(--space-6);
   color: var(--text-secondary);
   font-size: 16px;
   line-height: 1.5;
@@ -326,7 +322,7 @@ h1 {
   overflow-wrap: anywhere;
 }
 .note {
-  margin: 0 0 20px;
+  margin: 0 0 var(--space-5);
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -335,11 +331,11 @@ h1 {
 .alert {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 22px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
-  border-radius: 12px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3);
+  border: var(--border-width) solid color-mix(in srgb, var(--danger) 30%, transparent);
+  border-radius: var(--radius-md);
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 15px;
@@ -347,7 +343,7 @@ h1 {
   outline: none;
 }
 .alert:focus-visible {
-  outline: 2px solid var(--danger);
+  outline: var(--border-width-strong) solid var(--danger);
   outline-offset: 2px;
 }
 .alert app-icon {
@@ -360,17 +356,17 @@ h1 {
 // ---------------------------------------------------------------- Google / Apple
 .social {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .social__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 52px;
-  padding: 0 18px;
-  border: 1px solid var(--border-control);
-  border-radius: 12px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
@@ -399,8 +395,8 @@ h1 {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 14px;
-  margin: 22px 0;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
   color: var(--text-secondary);
   font-size: 14px;
 }
@@ -414,11 +410,11 @@ h1 {
 // ---------------------------------------------------------------- Formular
 .form {
   display: grid;
-  gap: 18px;
+  gap: var(--space-4);
 }
 .field {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 label,
 .field label {
@@ -428,9 +424,9 @@ label,
 input:not([type='checkbox']) {
   width: 100%;
   height: 52px;
-  padding: 0 16px;
-  border: 1px solid var(--border-control);
-  border-radius: 12px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
@@ -442,7 +438,7 @@ input:not([type='checkbox']):hover {
 }
 input:not([type='checkbox']):focus-visible {
   border-color: var(--text-link);
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 1px;
 }
 input[aria-invalid='true'] {
@@ -469,7 +465,7 @@ input[aria-invalid='true'] {
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -493,9 +489,9 @@ input[aria-invalid='true'] {
 .check {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 44px;
-  padding-top: 10px;
+  padding-top: var(--space-2);
   font-size: 15px;
   font-weight: 400;
   line-height: 1.45;
@@ -514,9 +510,9 @@ input[aria-invalid='true'] {
   align-items: center;
   justify-content: center;
   min-height: 52px;
-  padding: 0 22px;
+  padding: 0 var(--space-5);
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font: inherit;
   font-size: 16px;
   font-weight: 600;
@@ -524,7 +520,7 @@ input[aria-invalid='true'] {
   cursor: pointer;
 }
 .btn--primary {
-  margin-top: 6px;
+  margin-top: var(--space-2);
   background: var(--brand-primary);
   color: #fff;
   transition: background-color 140ms ease-out;
@@ -542,7 +538,7 @@ input[aria-invalid='true'] {
 .btn--quiet {
   width: 100%;
   min-height: 44px;
-  margin-top: 6px;
+  margin-top: var(--space-2);
   background: transparent;
   color: var(--text-secondary);
   font-weight: 500;
@@ -566,7 +562,7 @@ input[aria-invalid='true'] {
   min-height: 32px;
 }
 .fine {
-  margin: 22px 0 0;
+  margin: var(--space-5) 0 0;
   color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.5;
@@ -585,7 +581,7 @@ input[aria-invalid='true'] {
 .fine a:focus-visible,
 .check a:focus-visible,
 .panel__foot a:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: var(--border-width-strong) solid var(--brand-primary);
   outline-offset: 2px;
 }
 
@@ -593,7 +589,7 @@ input[aria-invalid='true'] {
 .finishing {
   display: grid;
   justify-items: center;
-  gap: 18px;
+  gap: var(--space-4);
   color: var(--text-secondary);
   font-size: 16px;
   text-align: center;
@@ -604,8 +600,8 @@ input[aria-invalid='true'] {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px 22px;
-  padding-top: 8px;
+  gap: var(--space-2) var(--space-5);
+  padding-top: var(--space-2);
   font-size: 13px;
 }
 .panel__foot a {
@@ -614,7 +610,7 @@ input[aria-invalid='true'] {
   min-height: 44px;
   color: var(--text-secondary);
   text-decoration: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .panel__foot a:hover {
   color: var(--text-primary);
@@ -642,17 +638,17 @@ input[aria-invalid='true'] {
   .aside {
     position: relative;
     height: auto;
-    gap: 20px;
-    padding: 20px 20px 24px;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-5) var(--space-5);
   }
   .aside__brand app-brand {
     font-size: 22px;
   }
   .aside__body {
-    gap: 16px;
+    gap: var(--space-4);
   }
   .aside__intro {
-    gap: 8px;
+    gap: var(--space-2);
   }
   .aside__lead {
     font-size: clamp(28px, 7vw, 36px);
@@ -666,20 +662,18 @@ input[aria-invalid='true'] {
   .aside__privacy {
     font-size: 13px;
   }
-  // Handy/Tablet: die ganze Seite liegt auf Deep Forest mit Raster; das Formular kommt als weißes Sheet mit runden
+  // Handy/Tablet: die ganze Seite liegt auf der Tinten-Fläche; das Formular kommt als weißes Sheet mit runden
   // oberen Ecken (wie in einer App) — kein reines Weiß mehr, nichts liegt übereinander
   .auth {
     background-color: var(--brand-primary);
-    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-    background-size: 18px 18px;
   }
   .aside {
     background: transparent;
   }
   .panel {
     min-height: 0;
-    padding: 10px 20px 8px;
-    border-radius: 24px 24px 0 0;
+    padding: var(--space-2) var(--space-5) var(--space-2);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: var(--surface-card);
     box-shadow: 0 -12px 32px -20px rgba(0, 0, 0, 0.5);
     animation: card-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -689,7 +683,7 @@ input[aria-invalid='true'] {
     justify-self: center;
     width: 36px;
     height: 4px;
-    border-radius: 2px;
+    border-radius: var(--radius-xs);
     background: var(--border-default);
   }
   .panel__top {
@@ -698,7 +692,7 @@ input[aria-invalid='true'] {
   .panel__body {
     width: min(100%, 520px);
     margin: 0;
-    padding: 24px 0 28px;
+    padding: var(--space-5) 0 var(--space-6);
     border: 0;
     border-radius: 0;
     background: none;
@@ -708,7 +702,7 @@ input[aria-invalid='true'] {
 }
 @media (max-width: 480px) {
   .panel__body {
-    padding: 20px 0 28px;
+    padding: var(--space-5) 0 var(--space-6);
   }
   h1 {
     font-size: 30px;

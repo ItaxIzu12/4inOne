@@ -77,3 +77,109 @@ def _connect_trip_expense_booking_cleanup():
 
 
 _connect_trip_expense_booking_cleanup()
+
+
+# Home Phase 08 (docs/home/HOME_CONNECTION_LIFECYCLE.md): Wartung → Planner und Reise → Haushaltsvorbereitung ziehen
+# synchron nach; gelöschte Quellen oder Ziele lösen nur die Zuordnung. Anschaffungsbuchungen hängen an Gegenstand und
+# Buchung. Nie wird dabei ein Termin, eine Aufgabe oder eine Buchung gelöscht.
+def _connect_home_phase08():
+    from django.db.models.signals import post_save
+
+    from connections.models import AssetPurchaseBooking
+    from finanzen.models import Transaction
+    from haushalt.models import FolderEntry, MaintenancePlan, Task
+    from organisation.models import PersonalEvent
+    from reisen.models import Trip
+
+    def plan_saved(sender, instance, created, raw=False, **kwargs):
+        if raw or created:
+            return
+        from connections import maintenance_planner
+
+        maintenance_planner.plan_changed(instance)
+
+    def plan_gone(sender, instance, **kwargs):
+        from connections import maintenance_planner
+
+        maintenance_planner.plan_deleted(instance.pk)
+
+    def entry_saved(sender, instance, created, raw=False, **kwargs):
+        if raw or created or instance.kind != FolderEntry.Kind.DEVICE:
+            return
+        from connections import maintenance_planner
+
+        maintenance_planner.entry_changed(instance)
+
+    def entry_gone(sender, instance, **kwargs):
+        if instance.kind == FolderEntry.Kind.DEVICE:
+            AssetPurchaseBooking.objects.filter(entry_id=instance.pk).delete()
+
+    def event_gone(sender, instance, **kwargs):
+        from connections import maintenance_planner
+
+        maintenance_planner.event_deleted(instance.pk)
+
+    def transaction_gone(sender, instance, **kwargs):
+        AssetPurchaseBooking.objects.filter(transaction_id=instance.pk).delete()
+
+    def trip_saved(sender, instance, created, raw=False, **kwargs):
+        if raw or created:
+            return
+        from connections import trip_home
+
+        trip_home.trip_changed(instance)
+
+    def trip_gone(sender, instance, **kwargs):
+        from connections import trip_home
+
+        trip_home.trip_deleted(instance.pk)
+
+    def task_gone(sender, instance, **kwargs):
+        from connections import trip_home
+
+        trip_home.task_deleted(instance.pk)
+
+    post_save.connect(plan_saved, sender=MaintenancePlan, weak=False, dispatch_uid='home08-plan-saved')
+    post_delete.connect(plan_gone, sender=MaintenancePlan, weak=False, dispatch_uid='home08-plan-gone')
+    post_save.connect(entry_saved, sender=FolderEntry, weak=False, dispatch_uid='home08-entry-saved')
+    post_delete.connect(entry_gone, sender=FolderEntry, weak=False, dispatch_uid='home08-entry-gone')
+    post_delete.connect(event_gone, sender=PersonalEvent, weak=False, dispatch_uid='home08-event-gone')
+    post_delete.connect(transaction_gone, sender=Transaction, weak=False, dispatch_uid='home08-transaction-gone')
+    post_save.connect(trip_saved, sender=Trip, weak=False, dispatch_uid='home08-trip-saved')
+    post_delete.connect(trip_gone, sender=Trip, weak=False, dispatch_uid='home08-trip-gone')
+    post_delete.connect(task_gone, sender=Task, weak=False, dispatch_uid='home08-task-gone')
+
+
+_connect_home_phase08()
+
+
+def _connect_trip_shopping():
+    """Travel TC5: Packliste → Einkaufsliste. Häkchen im Haushalt = gekauft (connections/trip_shopping.py)."""
+    from django.db.models.signals import post_save
+
+    from haushalt.models import ShoppingItem
+    from reisen.models import PackingItem
+
+    def shopping_saved(sender, instance, created, raw=False, **kwargs):
+        if raw or created:
+            return
+        from connections import trip_shopping
+
+        trip_shopping.shopping_item_saved(instance)
+
+    def shopping_gone(sender, instance, **kwargs):
+        from connections import trip_shopping
+
+        trip_shopping.shopping_item_deleted(instance)
+
+    def packing_gone(sender, instance, **kwargs):
+        from connections import trip_shopping
+
+        trip_shopping.packing_item_deleted(instance.pk)
+
+    post_save.connect(shopping_saved, sender=ShoppingItem, weak=False, dispatch_uid='tc5-shopping-saved')
+    post_delete.connect(shopping_gone, sender=ShoppingItem, weak=False, dispatch_uid='tc5-shopping-gone')
+    post_delete.connect(packing_gone, sender=PackingItem, weak=False, dispatch_uid='tc5-packing-gone')
+
+
+_connect_trip_shopping()

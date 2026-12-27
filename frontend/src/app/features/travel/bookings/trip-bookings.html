@@ -25,6 +25,10 @@
   @if (revealError()) {
     <p class="field-error" role="alert">{{ revealError() }}</p>
   }
+  @if (copyError()) {
+    <p class="field-error" role="alert">{{ copyError() }}</p>
+  }
+  <p class="sr-only" role="status">{{ copyStatus() }}</p>
 
   @for (group of groups(); track group.kind) {
     <h3 class="bk-group"><app-icon [name]="group.icon" aria-hidden="true" />{{ group.items.length === 1 ? group.label : group.plural }}</h3>
@@ -34,22 +38,50 @@
           <div class="bk__main">
             <div class="bk__head">
               <b class="bk__title">{{ title(b) }}</b>
+              @if (b.stay_type) {
+                <span class="bk__type">{{ stayTypes[b.stay_type] }}</span>
+              }
               <app-status-label [text]="status[b.status].label" [tone]="labelTone[status[b.status].tone]" />
               @if (b.visibility === 'PRIVATE') {
                 <span class="bk__private"><app-icon name="lock" aria-hidden="true" />Nur ich</span>
               }
+              @if (b.from_idea) {
+                <span class="bk__private bk__origin"><app-icon name="star" aria-hidden="true" />Aus Entdecken</span>
+              }
             </div>
             <p class="bk__when">
-              @if (b.end_date && b.kind !== 'FLIGHT' && b.kind !== 'TRAIN' && b.kind !== 'TRANSFER') {
+              @if (b.end_date && !isRide(b)) {
                 {{ when(b) }} – {{ when(b, true) }}
               } @else {
                 @if (span(b) && b.end_time) {
-                  {{ day(b) }} <span class="bk__span">· {{ span(b) }}</span>
+                  {{ day(b) }} <span class="bk__span">· {{ span(b) }}</span>@if (duration(b); as d) {<span class="bk__span"> · {{ d }}</span>}
                 } @else {
                   {{ when(b) }}
                 }
               }
             </p>
+            @if (b.kind === 'STAY' && nights(b); as n) {
+              <p class="bk__nights"><app-icon name="moon" aria-hidden="true" />{{ n }}</p>
+            }
+            @if (b.contact_phone || b.contact_email) {
+              <p class="bk__contact">
+                @if (b.contact_phone) {
+                  <a [href]="telHref(b.contact_phone)" [attr.aria-label]="'Anrufen: ' + b.contact_phone">{{ b.contact_phone }}</a>
+                }
+                @if (b.contact_email) {
+                  <a [href]="'mailto:' + b.contact_email">{{ b.contact_email }}</a>
+                }
+              </p>
+            }
+            @if (b.address.trim()) {
+              <p class="bk__address">
+                <span class="bk__address-text">{{ b.address }}</span>
+                <!-- Name beginnt mit dem sichtbaren Text (WCAG 2.5.3), das Ziel steht versteckt dahinter -->
+                <button type="button" class="link" (click)="copyAddress(b)">
+                  <app-icon [name]="copied() === b.id ? 'check' : 'clipboard'" aria-hidden="true" />{{ copied() === b.id ? 'Kopiert' : 'Adresse kopieren' }}<span class="sr-only"> ({{ title(b) }})</span>
+                </button>
+              </p>
+            }
             @if (details(b); as d) {
               <p class="bk__meta">{{ d }}</p>
             }
@@ -63,6 +95,14 @@
                 }
               </p>
             }
+            <div class="bk__docs">
+              @for (d of docsFor(b); track d.id) {
+                <button type="button" class="bk__doc" (click)="openDocument.emit(d)"><app-icon name="file-text" aria-hidden="true" />{{ d.title }}</button>
+              }
+              <button type="button" class="link" (click)="addDocument.emit(b)" [attr.aria-label]="'Dokument zu ' + title(b) + ' hinzufügen'">
+                <app-icon name="plus" aria-hidden="true" />Dokument
+              </button>
+            </div>
             @if (gaps(b).length && b.status !== 'CANCELLED') {
               <p class="bk__gaps"><app-icon name="info" aria-hidden="true" />{{ gaps(b).join(' · ') }}</p>
             }

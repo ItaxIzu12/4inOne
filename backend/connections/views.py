@@ -321,7 +321,34 @@ class AutoCalendarView(_AutoView):
             raise auto_links.AutoLinkError('Ungültiger Zeitraum.', 400)
         if end < start or (end - start).days > 400:
             raise auto_links.AutoLinkError('Ungültiger Zeitraum.', 400)
-        return Response(auto_links.calendar_items(request.user, start, end))
+        include_hidden = request.query_params.get('hidden') in ('1', 'true')
+        response = Response(auto_links.calendar_items(request.user, start, end, include_hidden=include_hidden))
+        response['Cache-Control'] = 'no-store'
+        return response
+
+
+class AutoHiddenView(_AutoView):
+    """Planner Phase 09: abgeleitete Einträge im eigenen Kalender aus- und wieder einblenden – die Quelle bleibt.
+
+    POST {key, date} → 201 (neu) / 200 (schon ausgeblendet); DELETE ?key=… → 204 (auch wenn nichts ausgeblendet war)."""
+
+    def post(self, request):
+        from datetime import date
+
+        from connections import auto_links
+
+        try:
+            day = date.fromisoformat(str(request.data.get('date')))
+        except ValueError:
+            raise auto_links.AutoLinkError('Ungültiges Datum.', 400)
+        row, created = auto_links.hide_item(request.user, str(request.data.get('key') or ''), day)
+        return Response({'key': row.key, 'hidden': True}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    def delete(self, request):
+        from connections import auto_links
+
+        auto_links.unhide_item(request.user, str(request.query_params.get('key') or ''))
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AutoHouseholdAbsencesView(_AutoView):

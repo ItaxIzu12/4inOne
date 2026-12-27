@@ -1,7 +1,7 @@
 .limits {
   container-type: inline-size;
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -17,13 +17,13 @@
 .goal-mini__main {
   display: grid;
   flex: 1;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 .goal-mini__top {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 @media (max-width: 760px) {
   .kpi__icon {
@@ -33,7 +33,7 @@
   }
   .goal-mini__top {
     flex-wrap: wrap;
-    gap: 0 8px;
+    gap: 0 var(--space-2);
   }
   .goal-mini__top small {
     white-space: nowrap;
@@ -47,7 +47,7 @@ app-finance-period {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: var(--space-3) var(--space-4);
 }
 // ---------- Übersicht ----------
 .fin-hero__curve {
@@ -65,10 +65,10 @@ app-finance-period {
 // ---------- Monatsrückblick (1.–7. des Monats) ----------
 .review {
   display: grid;
-  gap: 6px;
-  margin-bottom: 24px;
-  padding: 24px 28px;
-  border: 1px solid var(--border-subtle);
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
@@ -76,7 +76,7 @@ app-finance-period {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .review h2 {
   margin: 0;
@@ -90,12 +90,12 @@ app-finance-period {
   margin-right: -14px;
 }
 .review__lead {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--text-secondary);
   font-size: 15px;
 }
 .review__label {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
@@ -103,7 +103,7 @@ app-finance-period {
 .review__top,
 .review__facts {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -111,7 +111,7 @@ app-finance-period {
 .review__row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   font-size: 15px;
 }
 .review__row b {
@@ -121,9 +121,9 @@ app-finance-period {
 .review__bar {
   display: block;
   height: 6px;
-  margin-top: 4px;
+  margin-top: var(--space-1);
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-pressed, #eeece7);
 }
 .review__bar span {
@@ -132,14 +132,14 @@ app-finance-period {
   border-radius: inherit;
 }
 .review__facts {
-  margin-top: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .review__facts li {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   font-size: 15px;
 }
 .calc summary {
@@ -271,7 +271,7 @@ app-finance-period {
 @container (max-width: 380px) {
   .goal-mini__top {
     flex-wrap: wrap;
-    gap: 0 8px;
+    gap: 0 var(--space-2);
   }
   .goal-mini__top small {
     white-space: nowrap;
@@ -283,7 +283,7 @@ app-finance-period {
   // ab 393 px (iPhone 15/16) eine Zeile; schmaler rutschen die Knöpfe rechtsbündig in eine zweite Zeile
   app-finance-period.ov-period--month {
     justify-content: flex-end;
-    gap: 4px;
+    gap: var(--space-1);
   }
   .ov-privacy {
     flex: none;

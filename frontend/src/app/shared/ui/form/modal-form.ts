@@ -61,6 +61,8 @@ export class ModalForm implements DiscardPrompt {
   readonly discardGuard = input(true);
   /** Kleines Symbol in der Bereichsfarbe neben dem Titel. */
   readonly icon = input<IconName | null>(null);
+  /** `danger`: Hauptknopf rot (Löschen bestätigen, app-confirm-dialog). */
+  readonly tone = input<'default' | 'danger'>('default');
 
   readonly submitted = output<void>();
   readonly closed = output<void>();

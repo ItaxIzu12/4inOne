@@ -1,0 +1,276 @@
+// Kalender, zweiter Teil (Agenda, Tablet und Handy) – direkt nach org-calendar.scss geladen, damit die Reihenfolge
+// der Regeln gleich bleibt; geteilt am 20.12.2026 wegen des Stilbudgets (12 KB je Datei).
+// ---------- Agenda ----------
+.agenda {
+  min-width: 0;
+  padding: var(--space-4);
+}
+.agenda h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-body);
+}
+.agenda__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agenda__list > li + li {
+  border-top: var(--border-width) solid var(--line);
+}
+.agenda__row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agenda__row:hover {
+  background: var(--surface-hover);
+}
+.agenda__time {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.agenda__time b {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+// „Ganztägig“ ist keine Uhrzeit — normal gesetzt, nicht fett
+.agenda__time .allday {
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+}
+.agenda__time small {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+.agenda__text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.agenda__text b {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.agenda__text small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+}
+.agenda__text small span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.agenda__text small app-icon {
+  width: 14px;
+  height: 14px;
+}
+.agenda__none,
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-1);
+  text-align: left;
+}
+.empty h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-body);
+}
+.empty p,
+.agenda__none p {
+  margin: 0;
+}
+.body--day .agenda {
+  max-width: 720px;
+}
+
+// Woche und Monat: Tage als Gruppen; am Rechner scrollt die Agenda neben dem Kalender in sich.
+.agenda__day {
+  background: var(--surface-card); // für die mitlaufende Tageszeile beim Scrollen
+}
+.agenda__day + .agenda__day {
+  margin-top: var(--space-2);
+}
+.agenda__day.is-selected {
+  margin-inline: -8px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+}
+.agenda__date {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: var(--space-2) 0 var(--space-1);
+  background: inherit;
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+}
+.agenda__date.is-today {
+  color: var(--text-link-hover);
+}
+.more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  margin: var(--space-1) 0;
+  padding: 0 var(--space-2);
+  border: var(--border-width) dashed light-dark(#dcd8ea, #3a3744);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-link-hover);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.more-btn app-icon {
+  width: 16px;
+  height: 16px;
+}
+@media (min-width: 1101px) {
+  .agenda--scroll {
+    max-height: 640px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+// ---------- Tablet und Handy ----------
+@media (max-width: 1100px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .month {
+    border-right: 0;
+    border-bottom: var(--border-width) solid var(--line);
+  }
+}
+@media (max-width: 760px) {
+  .toolbar {
+    padding: var(--space-3);
+  }
+  .views {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+  }
+  .views button {
+    padding: 0 var(--space-2);
+  }
+  .tools {
+    order: 5;
+    width: 100%;
+    margin-left: 0;
+  }
+  .jump {
+    flex: 1;
+  }
+  .nav {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+  .today-btn {
+    order: 4;
+    margin: 0 auto;
+  }
+  .nav h2 {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--fs-body);
+  }
+  // Monat: keine Titel in winzigen Zellen, nur ein Punkt für Tage mit Terminen.
+  .cell {
+    justify-items: center;
+    min-height: 52px;
+    padding: var(--space-1) 0;
+  }
+  .cell + .cell:not(:nth-child(7n + 1)) {
+    border-left: 0;
+  }
+  .cell__events {
+    display: none;
+  }
+  .cell__dots {
+    display: flex;
+  }
+  // Handy: mehrtägig als durchgehende Linie über die Tage (Zellen haben hier keinen Rand und keinen Seitenabstand)
+  .cell__bar {
+    display: block;
+    justify-self: stretch;
+    height: 4px;
+    background: var(--cat, var(--c-sonstiges));
+  }
+  .cell__bar--start {
+    margin-left: 50%;
+    border-radius: var(--radius-xs) 0 0 var(--radius-xs);
+  }
+  .cell__bar--end {
+    margin-right: 50%;
+    border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  }
+  // Tag und Woche: Tagesstreifen statt Zeitraster.
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    padding: var(--space-2);
+    border-bottom: var(--border-width) solid var(--line);
+  }
+  .strip__day {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-height: 64px;
+    padding: var(--space-1) 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .agenda {
+    padding: var(--space-3);
+  }
+  .agenda__row {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .legend {
+    padding: var(--space-2) var(--space-3);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cell,
+  .views button,
+  .icon-btn,
+  .agenda__row {
+    transition: background-color 150ms ease-out;
+  }
+}

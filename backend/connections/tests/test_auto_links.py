@@ -20,6 +20,7 @@ from finanzen.models import SavingsGoal, Transaction
 from haushalt.models import FolderEntry, Task as HouseholdTask
 from organisation.models import PersonalEvent, PersonalTask
 from reisen.models import Trip, TripParticipant
+from reisen.workdays import workdays, workdays_label
 
 pytestmark = pytest.mark.django_db
 
@@ -468,11 +469,12 @@ def test_trip_span_says_what_kind_of_trip_it_is_and_where_it_goes(w):
                                transport_type='TRAIN', start_date=today + timedelta(days=10), end_date=today + timedelta(days=12))
     _link(anna, 'TRIP_CALENDAR', trip.pk)
     span = next(i for i in _calendar(anna, today, today + timedelta(days=30)) if i['kind'] == 'TRIP_CALENDAR')
-    assert (span['title'], span['context'], span['location']) == ('Berlin Wochenende', 'Städtereise · Zug', 'Berlin, Deutschland')
-    # ohne Reiseart und Verkehrsmittel: kein erfundener Zusatz
+    off = workdays_label(workdays(trip.start_date, trip.end_date))  # TC4: drei Tage am Stück enthalten immer einen Werktag
+    assert (span['title'], span['context'], span['location']) == ('Berlin Wochenende', f'Städtereise · Zug · {off}', 'Berlin, Deutschland')
+    # ohne Reiseart und Verkehrsmittel: kein erfundener Zusatz, nur die Werktage
     Trip.objects.filter(pk=trip.pk).update(travel_type='', transport_type='')
     span = next(i for i in _calendar(anna, today, today + timedelta(days=30)) if i['kind'] == 'TRIP_CALENDAR')
-    assert span['context'] == ''
+    assert span['context'] == off
 
 
 def test_free_cancellation_deadline_appears_as_reminder_until_it_has_passed(w):

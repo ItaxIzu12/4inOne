@@ -1,0 +1,60 @@
+<app-modal-form
+  icon="calendar"
+  [formGroup]="form"
+  [title]="editId() ? 'Programm bearbeiten' : 'Programm hinzufügen'"
+  [open]="!!request()"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="editId() ? 'Programm löschen' : ''"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  <app-field label="Titel">
+    <input id="event-title" formControlName="title" maxlength="120" required placeholder="z. B. ICE nach Berlin, Check-in, Führung" data-autofocus />
+  </app-field>
+  <div class="transport-field">
+    <span class="baggage-field__label" id="event-kind-label">Art</span>
+    <div class="category-chips" role="group" aria-labelledby="event-kind-label">
+      @for (k of kinds; track k.value) {
+        <button type="button" class="category-chip" style="--c: var(--travel-accent)" [attr.aria-pressed]="kind() === k.value" (click)="setKind(k.value)">
+          <app-icon [name]="kindIcon(k.value)" aria-hidden="true" />{{ k.label }}
+        </button>
+      }
+    </div>
+  </div>
+  <app-field label="Tag" [hint]="zoneHint()">
+    <app-date-picker mode="date" formControlName="date" />
+  </app-field>
+  <label class="check-row"><input type="checkbox" formControlName="untimed" /><span>Ohne feste Uhrzeit<small>Steht oben im Tag, Reihenfolge frei wählbar</small></span></label>
+  @if (!untimed()) {
+    <div class="field-row">
+      <app-field label="Beginn">
+        <app-time-picker formControlName="start" />
+      </app-field>
+      <app-field label="Ende" [optional]="true" [hint]="durationHint() || 'Über Mitternacht? Dann am nächsten Tag.'">
+        <app-time-picker formControlName="end" [clearable]="true" />
+      </app-field>
+    </div>
+  }
+  <app-field label="Ort" [optional]="true" hint="z. B. Düsseldorf Hbf, Museumsinsel">
+    <input id="event-location" formControlName="location" maxlength="240" />
+  </app-field>
+  <app-field label="Adresse" [optional]="true">
+    <input id="event-address" formControlName="address" maxlength="240" autocomplete="off" />
+  </app-field>
+  <app-field label="Reservierung" [optional]="true">
+    <app-select formControlName="reservation" [options]="reservationOptions" />
+  </app-field>
+  <div class="field-row field-row--amount">
+    <app-field label="Kosten" [optional]="true" [error]="costError()">
+      <input id="event-cost" formControlName="cost" inputmode="decimal" placeholder="z. B. 12,50" />
+    </app-field>
+    <app-field label="Währung">
+      <app-select formControlName="currency" [options]="currencyOptions" />
+    </app-field>
+  </div>
+  <app-field label="Notiz" [optional]="true" hint="z. B. Gleis, Sitzplatz, Treffpunkt">
+    <textarea id="event-note" formControlName="note" maxlength="500" rows="2"></textarea>
+  </app-field>
+</app-modal-form>

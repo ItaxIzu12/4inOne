@@ -1,0 +1,58 @@
+<section class="card reminders" aria-labelledby="pl-reminders">
+  <div class="card-head">
+    <h2 id="pl-reminders" class="card-title"><app-icon name="bell" aria-hidden="true" />Meine Erinnerungen</h2>
+  </div>
+  <p class="reminders__scope"><app-icon name="lock" aria-hidden="true" />Nur für dich. Erscheint zum Zeitpunkt in der Glocke.</p>
+  @if (!loaded()) {
+    <p class="muted" role="status">{{ loadError() || 'Wird geladen …' }}</p>
+  } @else {
+    @if (upcoming().length || past().length) {
+      <ul class="reminders__list">
+        @for (r of upcoming(); track r.id) {
+          <li class="reminders__item">
+            <span class="reminders__text"><b>{{ r.title }}</b><small>{{ when(r) }}</small></span>
+            <button type="button" class="icon-btn" [attr.aria-label]="r.title + ' bearbeiten'" (click)="open(r)"><app-icon name="edit" /></button>
+          </li>
+        }
+        @for (r of past(); track r.id) {
+          <li class="reminders__item is-past">
+            <span class="reminders__text"><b>{{ r.title }}</b><small>{{ when(r) }} · vorbei</small></span>
+            <button type="button" class="icon-btn" [attr.aria-label]="r.title + ' bearbeiten'" (click)="open(r)"><app-icon name="edit" /></button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">Zum Beispiel „Tickets aufs Handy laden“ am Vorabend.</p>
+    }
+    <button type="button" class="secondary reminders__add" (click)="open()"><app-icon name="plus" aria-hidden="true" />Erinnerung hinzufügen</button>
+  }
+  <p class="sr-only" role="status">{{ status() }}</p>
+</section>
+
+<app-modal-form
+  icon="bell"
+  [formGroup]="form"
+  [title]="editing() ? 'Erinnerung bearbeiten' : 'Erinnerung hinzufügen'"
+  [open]="editing() !== null"
+  [saving]="saving()"
+  [error]="error()"
+  [deleteLabel]="editing() ? 'Erinnerung löschen' : ''"
+  (submitted)="save()"
+  (closed)="close()"
+  (deleted)="remove()"
+>
+  <app-field label="Woran?">
+    <input id="trip-reminder-title" formControlName="title" maxlength="120" required placeholder="z. B. Tickets aufs Handy laden" />
+  </app-field>
+  <div class="field-row">
+    <app-field label="Datum">
+      <app-date-picker mode="date" formControlName="date" />
+    </app-field>
+    <app-field label="Uhrzeit" [hint]="zoneHint()">
+      <app-time-picker formControlName="time" />
+    </app-field>
+  </div>
+  <app-field label="Notiz" [optional]="true" hint="Steht nur hier, nicht in der Glocke oder im Push.">
+    <input id="trip-reminder-note" formControlName="note" maxlength="240" />
+  </app-field>
+</app-modal-form>

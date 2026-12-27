@@ -69,9 +69,13 @@ Do not build a command platform before basic global search is useful and stable.
   APIs); gelöschte Buchungen nie. Antwort: Gruppen mit `type`, `label`, `domain` und Treffern (`title`, `subtitle`,
   `link: {path, query}`) – keine Beträge fremder Verträge, keine Vertrags- oder Seriennummern.
 - **Frontend:** `shared/features/global-search` (`app-global-search`) in der Kopfzeile (`layout/app-shell`,
-  `searchEnabled = true`). Combobox-Muster: Tippen (250 ms entprellt) zeigt die Gruppen; ↑/↓, Enter, Esc; ⌘K/Strg+K
-  springt hinein. Ein Treffer öffnet den Eintrag über Deep-Links der Bereiche (`?kind=task|event|note&id=`,
+  `searchEnabled = true`). Seit 19.12.2026 zu nur eine Lupe links neben dem Datum (44 px, „Suchen“); Klick oder
+  ⌘K/Strg+K öffnet das Feld an ihrer Stelle (am Rechner wächst es nach links, Datum, Glocke und Profil bleiben; am
+  Handy eigene Zeile unter der Kopfzeile).
+  Combobox-Muster: Tippen (250 ms entprellt) zeigt die Gruppen; ↑/↓, Enter; Esc schließt erst die Liste, dann das Feld
+  (Fokus zurück zur Lupe); „Suche schließen“ leert und schließt, ein Klick daneben schließt und behält die Eingabe. Ein Treffer öffnet den Eintrag über Deep-Links der Bereiche (`?kind=task|event|note&id=`,
   `?goal=`, `?buchung=`, `?task=`, `?entry=`, `?trip=`). In der Demo durchsucht die Komponente die Demo-Schnittstellen
   im Browser (kein Server, keine fremden Daten).
-- **Tests:** `backend/connections/tests/test_search.py` (Bereiche, Links, Rechte, Kind-Konto, gelöschte Buchungen,
+- **Tests:** `shared/features/global-search/global-search.spec.ts` (Lupe, Öffnen, ⌘K, Esc, Klick daneben),
+  `backend/connections/tests/test_search.py` (Bereiche, Links, Rechte, Kind-Konto, gelöschte Buchungen,
   Anmeldung).

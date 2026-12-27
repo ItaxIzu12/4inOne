@@ -6,8 +6,10 @@ import { firstValueFrom } from 'rxjs';
 import { DEMO_PROVIDERS } from '../../../demo.routes';
 import { HAUSHALT_DATA_PROVIDER } from '../../../features/household/data/household-data-provider';
 import { OrganisationApi } from '../../../features/organization/data/organization-api.service';
+import { ReisenApi } from '../../../features/travel/data/travel-api.service';
 import { ConnectionsApi } from './connections-api.service';
 import { DEMO_PAIRS, DemoConnectionsApi } from './demo-connections-api';
+import { HomeLinksApi } from './home-links-api.service';
 
 /** Die Demo-Verknüpfungen mit den echten Demo-Bereichen dahinter – so, wie sie unter /demo laufen. */
 function setup(): DemoConnectionsApi {
@@ -16,14 +18,16 @@ function setup(): DemoConnectionsApi {
 }
 
 describe('DemoConnectionsApi (Verknüpfungen in der Demo, Bestand aus den Demo-Bereichen)', () => {
-  it('alle vierzehn Arten-Paare wie das Backend – auch Gerät ↔ (Haushalts-)Aufgabe, Reise ↔ Vertrag und Transaktionen', async () => {
+  it('alle fünfundzwanzig Arten-Paare wie das Backend (Phase 07: + Notiz mit sechs Arten, Home Phase 08: + Gerät ↔ Termin, Planner Phase 08: + Projekt ↔ Termin/Haushaltsaufgabe) – auch Projekt ↔ Reise/Sparziel, Gerät ↔ (Haushalts-)Aufgabe, Reise ↔ Vertrag und Transaktionen', async () => {
     const api = setup();
-    expect(DEMO_PAIRS).toHaveLength(14);
-    expect((await firstValueFrom(api.options('TRIP'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'CONTRACT', 'HOUSEHOLD_TASK', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
-    expect((await firstValueFrom(api.options('DEVICE'))).map((o) => o.type).sort()).toEqual(['HOUSEHOLD_TASK', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
+    expect(DEMO_PAIRS).toHaveLength(25);
+    expect((await firstValueFrom(api.options('PROJECT'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'HOUSEHOLD_TASK', 'NOTE', 'SAVINGS_GOAL', 'TRIP']);
+    expect((await firstValueFrom(api.options('TRIP'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'CONTRACT', 'HOUSEHOLD_TASK', 'NOTE', 'PROJECT', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
+    expect((await firstValueFrom(api.options('DEVICE'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'HOUSEHOLD_TASK', 'NOTE', 'SAVINGS_GOAL', 'TASK', 'TRANSACTION']);
     expect((await firstValueFrom(api.options('TRANSACTION'))).map((o) => o.type).sort()).toEqual(['DEVICE', 'TRIP']);
-    expect((await firstValueFrom(api.options('CONTRACT'))).map((o) => o.type).sort()).toEqual(['TASK', 'TRIP']);
-    expect((await firstValueFrom(api.options('SAVINGS_GOAL'))).map((o) => o.type).sort()).toEqual(['DEVICE', 'TASK', 'TRIP']);
+    expect((await firstValueFrom(api.options('CONTRACT'))).map((o) => o.type).sort()).toEqual(['NOTE', 'TASK', 'TRIP']);
+    expect((await firstValueFrom(api.options('NOTE'))).map((o) => o.type).sort()).toEqual(['CALENDAR_EVENT', 'CONTRACT', 'DEVICE', 'PROJECT', 'TASK', 'TRIP']);
+    expect((await firstValueFrom(api.options('SAVINGS_GOAL'))).map((o) => o.type).sort()).toEqual(['DEVICE', 'PROJECT', 'TASK', 'TRIP']);
   });
 
   it('Finance V1: eigene Demo-Transaktionen lassen sich mit einer Reise verknüpfen und wieder lösen', async () => {
@@ -105,5 +109,47 @@ describe('DemoConnectionsApi (Verknüpfungen in der Demo, Bestand aus den Demo-B
       await firstValueFrom(api.dismissSuggestion(chores[0].key));
       expect((await firstValueFrom(api.suggestions('TRIP', 1))).some((x) => x.key === chores[0].key)).toBe(false);
     }
+  });
+
+  it('Planner Phase 09: Projekte stehen im Katalog – „Umzug“ ist mit dem Sparziel „Wohnung“ verknüpft, Archiviertes fehlt', async () => {
+    const api = setup();
+    const summary = await firstValueFrom(api.summary('PROJECT', [1, 2, 5]));
+    expect(summary['1'].map((o) => [o.type, o.title])).toEqual([['SAVINGS_GOAL', 'Wohnung']]);
+    expect(summary['5']).toBeUndefined();
+    const goals = await firstValueFrom(api.candidates('PROJECT', 2, 'SAVINGS_GOAL'));
+    expect(goals.length).toBeGreaterThan(0);
+    const trips = await firstValueFrom(api.candidates('PROJECT', 1, 'TRIP'));
+    expect(trips.map((t) => t.type)).toEqual(trips.map(() => 'TRIP'));
+    await expect(firstValueFrom(api.candidates('PROJECT', 5, 'TRIP'))).rejects.toMatchObject({ status: 404 });
+    const link = await firstValueFrom(api.create('PROJECT', 2, 'TRIP', Number(trips[0].id)));
+    expect(link.relation_type).toBe('RELATED_TO');
+    expect((await firstValueFrom(api.summary('TRIP', [trips[0].id])))[String(trips[0].id)].map((o) => o.title)).toContain('Halbmarathon laufen');
+  });
+
+  it('Travel TC7: Folgen einer abgesagten Reise – ohne Klick bleibt alles, jeder Knopf erledigt genau seine Folge', async () => {
+    const api = setup();
+    const home = TestBed.inject(HomeLinksApi);
+    const org = TestBed.inject(OrganisationApi);
+    const travel = TestBed.inject(ReisenApi);
+    const get = () => firstValueFrom(api.tripConsequences(1));
+    await firstValueFrom(home.createTripPreparation(1, [{ key: 'muell' }]));
+    await firstValueFrom(home.addTripShopping(1));
+    await firstValueFrom(api.create('TRIP', 1, 'TASK', 9));
+    await firstValueFrom(api.create('TRIP', 1, 'SAVINGS_GOAL', 1));
+    const mine = (await firstValueFrom(travel.expenses(1))).find((e) => e.paid_by === 1 && e.kind !== 'REFUND')!;
+    await firstValueFrom(api.bookTripExpense(mine.id, { amount: '50', date: '2026-12-27' }));
+    expect(await get()).toMatchObject({ cancelled: false, items: [] });
+
+    await firstValueFrom(travel.saveTrip({ status: 'CANCELLED' }, 1));
+    expect((await get()).items.map((i) => i.key)).toEqual(['home', 'shopping', 'task:9', 'goal:1', 'finance']);
+
+    const left = [['shopping', 'task:9', 'goal:1', 'finance'], ['task:9', 'goal:1', 'finance'], ['goal:1', 'finance'], ['finance']];
+    for (const [n, key] of ['home', 'shopping', 'task:9', 'goal:1'].entries()) {
+      const next = await firstValueFrom(api.resolveTripConsequence(1, key));
+      expect(next.detail).toBeTruthy();
+      expect(next.items.map((i) => i.key)).toEqual(left[n]);
+    }
+    expect((await firstValueFrom(org.archivedTasks())).some((t) => t.id === 9)).toBe(true);
+    for (const key of ['shopping', 'finance']) await expect(firstValueFrom(api.resolveTripConsequence(1, key))).rejects.toMatchObject({ status: 409 });
   });
 });

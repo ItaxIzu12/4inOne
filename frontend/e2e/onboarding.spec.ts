@@ -81,7 +81,7 @@ for (const width of [390, 1440]) {
     await expect.poll(() => seen.entry?.url).toContain('/finanzen/private/transactions/');
     expect(seen.entry!.body).toEqual(expect.objectContaining({ amount: '12.40', category: 4, note: 'Bäcker', type: 'EXPENSE' }));
 
-    await expect(page.getByRole('heading', { name: /Alles bereit/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dein Konto ist eingerichtet' })).toBeVisible();
     await expect(page.getByText('Bäcker')).toBeVisible();
     await axe(page);
     await page.screenshot({ path: `test-results/onboarding-4-${width}.png`, fullPage: true });

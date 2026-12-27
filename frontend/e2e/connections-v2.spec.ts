@@ -19,7 +19,7 @@ async function go(page: import('@playwright/test').Page, url: string) {
 }
 
 async function editContract(page: import('@playwright/test').Page, name: string) {
-  await go(page, '/demo/haushalt?tab=zuhause&bereich=vertraege');
+  await go(page, '/demo/haushalt?bereich=vertraege');
   if (!(await page.locator('.detail.is-open', { hasText: name }).count())) await page.getByText(name, { exact: true }).first().click();
   await page.locator('.detail').getByRole('button', { name: /^Bearbeiten/ }).first().click();
   return page.getByRole('dialog');
@@ -94,7 +94,7 @@ test('contract → cancellation reminder in the calendar; unlink removes only th
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await go(page, '/demo/organisation?tab=calendar');
   expect(await monthHas(page, 'Kündigen bis: Strom')).toBe(false);
-  await go(page, '/demo/haushalt?tab=zuhause&bereich=vertraege');
+  await go(page, '/demo/haushalt?bereich=vertraege');
   await expect(page.getByText('Strom', { exact: true }).first()).toBeVisible(); // der Vertrag bleibt
 });
 
@@ -136,5 +136,7 @@ test('derived calendar entries are read-only and open their source', async ({ pa
   }
   await expect(row.first()).toContainText('Aus Haushalt › Gerät');
   await row.first().click();
+  // Planner Phase 09: erst die Herkunft, dann in die Quelle
+  await page.getByRole('dialog').getByRole('button', { name: 'In Haushalt öffnen' }).click();
   await expect(page).toHaveURL(/\/demo\/haushalt\?.*entry=demo-folder-2/);
 });

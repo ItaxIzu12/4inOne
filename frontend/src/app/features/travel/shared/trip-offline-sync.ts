@@ -3,7 +3,7 @@ import { firstValueFrom, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { BoardingPass } from './boarding-logic';
 import { ReisenApi, TravelDocument, Trip, TripBooking, TripEvent } from '../data/travel-api.service';
-import { saveOfflinePasses } from './boarding-offline';
+import { keepOfflinePasses, saveOfflinePasses } from './boarding-offline';
 import { OFFLINE_DOCS_LIMIT, canKeepOffline, fitsOffline, localToday, offlineBookings } from './trip-offline-logic';
 import { offlineDocuments, offlineTrips, removeOfflineDocument, removeOfflineTrip, saveOfflineDocument, saveOfflineTrip } from './trip-offline';
 
@@ -24,12 +24,21 @@ export class TripOfflineSync {
   readonly docs = signal<ReadonlyMap<number, number>>(new Map());
   readonly docsUsed = computed(() => [...this.docs().values()].reduce((sum, n) => sum + n, 0));
   readonly docsLimit = OFFLINE_DOCS_LIMIT;
-  private loaded = false;
+  private loading: Promise<void> | null = null;
 
   /** Einmal pro Sitzung den Stand aus dem Gerät lesen (räumt Abgelaufenes dabei auf). */
-  async load(force = false): Promise<void> {
-    if (!this.available || (this.loaded && !force)) return;
-    this.loaded = true;
+  load(force = false): Promise<void> {
+    if (!this.available) return Promise.resolve();
+    // Ein laufendes Lesen teilen: Wer wartet, kennt danach wirklich den Stand des Geräts
+    if (!this.loading || force) {
+      this.loading = this.read().catch(() => {
+        this.loading = null; // Gerätespeicher gesperrt – beim nächsten Mal erneut lesen
+      });
+    }
+    return this.loading;
+  }
+
+  private async read(): Promise<void> {
     const [trips, docs] = await Promise.all([offlineTrips(), offlineDocuments()]);
     this.trips.set(new Map(trips.map((t) => [t.id, t.savedAt])));
     this.docs.set(new Map(docs.map((d) => [d.id, d.size])));
@@ -82,6 +91,23 @@ export class TripOfflineSync {
       next.delete(id);
       return next;
     });
+  }
+
+  /** Nach dem Laden aller sichtbaren Reisen: Kopien von Reisen, die es nicht mehr gibt oder die ich nicht mehr sehen
+   * darf (verlassen, entfernt, gelöscht), vom Gerät nehmen – samt Bordkarten und Dokumenten anderer aus diesen Reisen. */
+  async dropMissing(visible: readonly { id: number }[]): Promise<void> {
+    if (!this.available) return;
+    const ids = new Set(visible.map((t) => t.id));
+    try {
+      await this.load();
+      keepOfflinePasses(ids);
+      for (const copy of await offlineTrips()) if (!ids.has(copy.id)) await this.removeTrip(copy.id);
+      for (const doc of await offlineDocuments()) {
+        if (!doc.meta.mine && !(doc.meta.trip !== null && ids.has(doc.meta.trip))) await this.removeDocument(doc.id);
+      }
+    } catch {
+      /* Gerätespeicher gesperrt – beim nächsten Laden erneut */
+    }
   }
 
   isDocOffline(id: number): boolean {

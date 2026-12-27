@@ -91,6 +91,23 @@ def clean_image(upload, content_type: str) -> bytes | None:
     return out.getvalue()
 
 
+def shrink_to_webp(data: bytes, max_side: int) -> bytes | None:
+    """Ein schon geprüftes Foto (aus `prepare_upload`, ohne Metadaten) auf höchstens `max_side` Pixel an der langen
+    Seite verkleinern und als WebP speichern. Für Bilder, die oft und groß angezeigt, aber nie als Original gebraucht
+    werden (Reise-Titelbilder, O16 vom 18.12.2026). None = nicht lesbar."""
+    try:
+        with Image.open(io.BytesIO(data)) as source:
+            source.load()
+            image = source if source.mode in ('RGB', 'RGBA', 'L', 'LA') else source.convert('RGBA')
+            image.thumbnail((max_side, max_side))
+            out = io.BytesIO()
+            # Ohne exif=/icc_profile= schreibt Pillow keine Metadaten mit; method 4 = guter Kompromiss Größe/Zeit.
+            image.save(out, 'WEBP', quality=82, method=4)
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return None
+    return out.getvalue()
+
+
 # Archive (Word/Excel sind ZIP): nie entpackt gespeichert, aber beim Prüfen geöffnet. Grenzen gegen Zip-Bomben und
 # manipulierte Archive (docs/travel/TRAVEL_DOCUMENT_SECURITY.md § 3).
 MAX_ARCHIVE_ENTRIES = 2000

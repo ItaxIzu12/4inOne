@@ -17,6 +17,11 @@ from rest_framework.pagination import LimitOffsetPagination
 MAX_LIMIT = 200
 
 
+def whole_number(raw: str) -> bool:
+    """Nur Ziffern und kurz genug für `int()` und die Datenbank („²“ besteht `isdigit()`, aber nicht `int()`)."""
+    return raw.isdecimal() and len(raw) <= 18
+
+
 class OptionalPagination(LimitOffsetPagination):
     """`?limit=` (1–200) und `?offset=` (ab 0); ohne `limit` keine Pagination."""
 
@@ -26,7 +31,7 @@ class OptionalPagination(LimitOffsetPagination):
         raw = request.query_params.get(self.limit_query_param)
         if raw is None:
             return None
-        if not raw.isdigit() or not 1 <= int(raw) <= MAX_LIMIT:
+        if not whole_number(raw) or not 1 <= int(raw) <= MAX_LIMIT:
             raise ValidationError({'limit': f'Bitte eine ganze Zahl von 1 bis {MAX_LIMIT}.'})
         return int(raw)
 
@@ -34,7 +39,7 @@ class OptionalPagination(LimitOffsetPagination):
         raw = request.query_params.get(self.offset_query_param)
         if raw is None:
             return 0
-        if not raw.isdigit():
+        if not whole_number(raw):
             raise ValidationError({'offset': 'Bitte eine ganze Zahl ab 0.'})
         return int(raw)
 
@@ -100,7 +105,7 @@ def year_param(params, name: str = 'year') -> int | None:
     raw = params.get(name)
     if raw is None:
         return None
-    if not raw.isdigit() or not 1900 <= int(raw) <= 2200:
+    if not whole_number(raw) or not 1900 <= int(raw) <= 2200:
         raise ValidationError({name: 'Bitte ein Jahr wie 2027.'})
     return int(raw)
 

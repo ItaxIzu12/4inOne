@@ -1,54 +1,51 @@
 # Lumiknot Finanzen: Frontend, aktueller Stand
 
-Stand 29.11.2026. Bestandsaufnahme vor der Phase „Premium Frontend Refinement“. Hier wird nichts bewertet; die
-Bewertung steht in `docs/FRONTEND_DESIGN_AUDIT.md`, der Plan in `docs/FRONTEND_REFINEMENT_PLAN.md`.
+Stand 15.12.2026. Abgleich mit Commit `c60f7016` auf `reisen/verbindungen-analyse`.
+Die frühere Bestandsaufnahme vom 29.11.2026 ist unten ausdrücklich als historisch erhalten.
+Aktuelle Prüfergebnisse: `docs/audits/FINANCE_ALIGNMENT_2026-12-15.md`.
 
-## 1. Grundlage: tatsächliche Umsetzungs- und Testberichte
+## 1. Tatsächlich implementiert
 
-Die Vorlage spricht von „13 Entwicklungsphasen“. Ein Dokument mit dieser Zählung gibt es im Projekt nicht. Die
-tatsächlich dokumentierten Schritte stehen in `docs/FINANZEN_V1.md` § 12:
+| Ansicht | Aktueller Aufbau |
+|---|---|
+| Übersicht | Budgetrest als Hauptzahl; Einnahmen, Ausgaben und Gespartes; anstehende Zahlungen und letzte Buchungen vor weiteren Monatszahlen und Diagrammen. Monatswahl, Beträge ausblenden und anderer Zeitraum in einer Steuergruppe. |
+| Transaktionen | Artfilter, Monatswahl, Suche, Kategorie und Sortierung; Tagesgruppen, CSV-Import/-Export und wiederkehrende Zahlungen. Liste vor ergänzenden Kennzahlen. |
+| Verträge & Abos | Suche und Statusfilter, Vertragsliste aus der gemeinsamen Haushaltsquelle, explizite Zahlungsplanung; normalisierte Kosten und Fristen. |
+| Budgets | Gemeinsame Kopfkarte für Budgetrest und Monatsbudget, Aufschlüsselung, Kategorie-Budgets, eigene Zeiträume und Jahresansicht. |
+| Sparziele | Monatsbeiträge und geplante Rate, Zielkarten mit direktem Sprung ins zugehörige Sparbuch; Beiträge, Entnahmen und Korrekturen. |
 
-| Schritt | Inhalt | Bericht |
-|---|---|---|
-| Bestandsaufnahme, Zielarchitektur | Ist-Soll, D21–D28 | `docs/audits/FINANZEN_V1_IST_SOLL_2026-11-28.md`, `docs/DECISIONS.md` |
-| 1 | Rechenstelle `finanzen/calculation.py` | `docs/FINANZEN_V1.md` § 12 |
-| 2, 2a–2d | Transaktionen, Verträge & Abos, Budgets, Sparziele, Übersicht | ebd. |
-| 2e | Connection Engine | `docs/CONNECTION_ENGINE.md` § „Finance V1“ |
-| UX-Audit | 70 Ansichten, 11 Korrekturen | `docs/audits/FINANZEN_V1_UX_AUDIT_2026-11-29.md` |
-| Abschlussprüfung und Review | Migration, N+1, Spezifikationsfelder | `docs/audits/FINANZEN_V1_ABSCHLUSS_2026-11-29.md` |
+Der gemeinsame Finanz-Editor beginnt mit dem fokussierten Betrag. Die fünf Reiter verwenden `app-area-tabs`.
+Am Handy bleibt die jeweilige Hauptaktion über der unteren Navigation erreichbar; der Startleitfaden ersetzt sie,
+wenn er selbst die Hauptaktion trägt. Die Tablet-Shell verwendet zwischen 761 und 1100 px eine 80-px-Symbolleiste.
+Logo und Wortmarke kommen weiterhin aus `app-brand`; Schriften und Symbolfamilie bleiben global.
 
-Letzter Teststand (aus dem Review, nicht neu ausgeführt): Backend 1470, Frontend-Unit 606, E2E Finanzen und
-Connections 140, Full-Stack 15, alle bestanden.
+## 2. Implementierungsquellen und Darstellung
 
-## 2. Aufbau
+- Einstieg: `frontend/src/app/features/finance/private-finance.html`, zugehörige TypeScript-/SCSS-Dateien.
+- Bereichsinterne Ansichten: `overview/`, `transactions/`, `contracts/`, `budgets/`, `goals/`; Formulare in `editor/`.
+- Lokale Darstellung: `frontend/src/app/features/finance/shared/finance-evergreen-theme.css`, eingebunden durch
+  `FinanceEvergreenTheme`. Die Selektoren begrenzen sie auf Finance-Inhalt und Finance-Dialoge; keine neue globale Farbwelt.
+- Dunkelmodus: Evergreen-Flächen, Aktionen mit `--lk-finance-ink-dark` (`#5CC79C`) und dunkler Schrift;
+  Textakzent als aufgehellte Mischung. Der ursprüngliche Vorschlag `#7FFE8B` ist nicht die aktuelle Aktionsfarbe.
+- Hellmodus: bestehende globale Flächen mit Finance-Tönung. Verbindliche Token-Quellen: `docs/DESIGN_TOKENS.md`;
+  Beschreibung der aktuellen Umsetzung: `docs/DESIGN_SYSTEM.md` › Finance Evergreen.
+- Kartenradius im aktuellen Code 20 px, Kopfkarte 24 px; dunkel enthält die Kopfkarte einen Verlauf und Schatten.
+  Das ist ein offener Widerspruch zu den flachen Gestaltungsregeln, keine in diesem Abgleich erteilte Markenfreigabe.
+- Standardmodus ist dunkel (`frontend/src/app/core/theme/theme.service.ts`); Hell-Tests setzen die Darstellung explizit.
 
-- **Seite:** `features/finance/private-finance.{ts,html,scss}`. Kopf (Symbol, Titel, Untertitel, Hauptaktion),
-  Reiterleiste mit fünf Reitern (`role="tablist"`), dann der Reiterinhalt. Am Handy gibt es die Hauptaktion als festen
-  Knopf über der unteren Navigation (`shared/ui/mobile-action`).
-- **Reiter:** `overview/` (Übersicht, Zeitraumwahl, Karten), `transactions/` (Liste, Filter, wiederkehrende
-  Zahlungen, Import), `contracts/`, `budgets/` (Monatsbudget, Kategorien, Budgets mit Zeitraum, Jahr), `goals/`
-  (Karten, Sparbuch). Formulare im gemeinsamen Editor `editor/finance-editor.*` (Dialog bzw. Blatt am Handy).
-- **Gemeinsame Bausteine:** `shared/ui/data/*` (`app-card`, `app-segmented`, `app-status-label`,
-  `app-progress-meter`, `app-share-bar`, `app-state-block`), `shared/ui/form/*`, `shared/ui/modal`,
-  `shared/features/connections/*`. Finanzspezifische Formen in `features/finance/shared/*.scss`
-  (`finance-blocks`, `finance-charts`, `_fin-look`).
-- **Shell:** Seitenleiste ab 761 px, darunter untere Navigation mit fünf Bereichen (`layout/app-shell*.scss`,
-  Umbruch bei 760 px).
+## 3. Bereits enthaltene Angleichungen
 
-## 3. Farben und Tokens (heute)
+`52fc41b7` korrigiert die Schriftfarbe des Startleitfadens über bereichsspezifische On-Tokens und setzt im
+Hellmodus-Test die Darstellung ausdrücklich. `ea00f4de` aktualisiert die Finance-E2E-Erwartungen,
+entfernt die doppelte Bereichsbenennung „Sparbuch“ und schützt ausgeblendete Diagrammteile vor spezifischeren CSS-Regeln.
+Der iPhone-Test fixiert die Monatsmitte: Vom 1. bis 7. kann der gewollte Monatsrückblick vor der Hauptkarte stehen.
+Ein solcher Datumsunterschied ist allein kein Layoutfehler.
 
-| Rolle | Hell | Dunkel | Quelle |
-|---|---|---|---|
-| Finanz-Akzent (Text, Symbole, Balken) | `#0E7957` | `#5CC79C` | `tokens.css` `--lk-finance-ink(-dark)` |
-| Finanz-Tönung | `#E3F4EE` | `#17302A` | `--lk-finance-tint(-dark)` |
-| Finanz-Fläche (Knopf) | `#0E7957` | `#1F7A5C` | `--finance-fill` |
-| Logo-Element Finanzen | `#13A274` | `#13A274` | `--lk-finance-brand` |
-| Seitengrund / Karten | Elfenbein / Weiß | Schiefer `≈#151B22` / `≈#1B222B` | globale Semantik |
+Im lokalen Browser wurden am 15.12.2026 alle fünf Demo-Reiter geöffnet; Übersicht und Sparziele auch visuell
+angesehen. Dies ist kein Nachweis echter Backend-Buchungen oder einer vollständigen Geräte-/Screenreader-Prüfung.
+Neue Testläufe werden getrennt von historischen Zahlen im Abgleichsbericht dokumentiert.
 
-Radien 8 · 12 · 16 (Pille nur für Chips), Schriften Inter und Manrope, Symbole `app-icon` (24er-Raster, Linie 1,8).
-Bereiche dürfen nur den Akzent individualisieren (`docs/SECTION_IDENTITY.md`).
-
-## 4. Ansichten je Gerät (Demo, gemessen)
+## Historische Messung vom 29.11.2026 (vor Refinement)
 
 Screenshots: `docs/audits/finanzen-frontend-2026-11-29/` (`ist-*`). Alle 70 Prüfansichten erzeugt
 `FINANCE_AUDIT=1 npx playwright test e2e/finance-visual-audit.spec.ts`. Geräteansichten:
@@ -62,7 +59,7 @@ Screenshots: `docs/audits/finanzen-frontend-2026-11-29/` (`ist-*`). Alle 70 Prü
 | **Desktop (1440 × 900)** | Zwei Spalten (seit UX-Audit), ruhig, gute Dichte. |
 | **Hell / Dunkel** | Dunkel ist ein neutrales Schiefer mit Smaragd-Akzent; Finanzen unterscheidet sich im Dunkeln nur durch Akzentfarbe. |
 
-## 5. Qualitätsstand
+### Historischer Qualitätsstand (nicht erneut bestätigt)
 
 - axe: 0 Verstöße in 70 Ansichten und 6 Dialogen (außer der dokumentierten Ausnahme Jahressäulen bei 320 px).
 - Kein seitliches Scrollen von 320 bis 1920 px.

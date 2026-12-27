@@ -53,9 +53,10 @@
 </section>
 
 <!-- Sparbuch (D25): Beiträge, Entnahmen, Korrekturen, benötigte vs. geplante Rate, Archiv -->
-<section class="goal-ledger" #ledgerSection tabindex="-1" aria-label="Sparbuch">
+<!-- Nur Sprungziel für „Sparbuch öffnen“; Bereich mit Namen ist die Karte im Sparbuch selbst (sonst zweimal „Sparbuch“) -->
+<div class="goal-ledger" #ledgerSection tabindex="-1">
   <app-finance-goal-ledger #ledger [goals]="goals()" (changed)="ctx.load()" (editGoal)="open('goals', $event)" />
-</section>
+</div>
 
 <div class="grid grid--half">
   <section class="card" aria-labelledby="contrib-h">

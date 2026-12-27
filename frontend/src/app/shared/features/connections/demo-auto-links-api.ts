@@ -6,7 +6,8 @@ import { FolderEntryDto } from '../../../features/household/data/household-api.s
 import { PrivateFinanceApi } from '../../../features/finance/data/private-finance-api.service';
 import { ConnectionsApi } from './connections-api.service';
 import { ReisenApi } from '../../../features/travel/data/travel-api.service';
-import { TRANSPORT_LABELS } from '../../../features/travel/shared/travel-logic';
+import { HomeRegion } from '../../../core/region/home-region';
+import { TRANSPORT_LABELS, workdays } from '../../../features/travel/shared/travel-logic';
 
 /** Reiseart wie im Backend (reisen.models.Trip.TravelType) – für „Städtereise · Zug“ am Reisebalken. */
 const TRAVEL_TYPE_LABEL: Record<string, string> = {
@@ -218,7 +219,23 @@ export class DemoAutoLinksApi {
     this.links = this.links.filter((l) => l.id !== linkId);
     return of(undefined);
   }
-  calendar(start: string, end: string): Observable<DerivedCalendarItem[]> {
+  /** Planner Phase 09: im Demo-Kalender ausgeblendete Schlüssel (wie HiddenDerivedItem; nur Anzeige). */
+  private hiddenKeys = new Set<string>();
+  hide(key: string, date: string): Observable<{ key: string; hidden: true }> {
+    const known = this.items(date, date).some((i) => i.key === key);
+    if (!known && !this.hiddenKeys.has(key)) return throwError(() => ({ status: 404, error: { detail: 'Diesen Eintrag gibt es an diesem Tag nicht (mehr).' } }));
+    this.hiddenKeys.add(key);
+    return of({ key, hidden: true as const });
+  }
+  unhide(key: string): Observable<void> {
+    this.hiddenKeys.delete(key);
+    return of(undefined);
+  }
+  calendar(start: string, end: string, includeHidden = false): Observable<DerivedCalendarItem[]> {
+    const rows = this.items(start, end).map((i) => ({ ...i, hidden: this.hiddenKeys.has(i.key) }));
+    return of(includeHidden ? rows : rows.filter((i) => !i.hidden));
+  }
+  private items(start: string, end: string): DerivedCalendarItem[] {
     const items: DerivedCalendarItem[] = [];
     const active = (kind: AutoKind) => this.links.filter((l) => l.kind === kind && l.status === 'ACTIVE').map((l) => l.source);
     const inRange = (day: string | null) => !!day && day >= start && day <= end;
@@ -234,14 +251,22 @@ export class DemoAutoLinksApi {
         const status = e.effective_status ?? e.status;
         const ends = e.end_date && (!e.auto_renewal || status === 'CANCELLED' || status === 'ENDED') ? e.end_date : null;
         if (inRange(ends)) items.push(this.item(`contract-end:${id}`, 'CONTRACT_REMINDER', `Vertragsende: ${e.name}`, ends!, null, 'CONTRACT', e.id, 'haushalt'));
+        // Verlängerung (Planner Phase 09, wie backend renewal_day): laufend, automatische Verlängerung, Ende kommt noch
+        const renews = e.auto_renewal && e.end_date && e.end_date >= isoDay(new Date()) && status !== 'CANCELLED' && status !== 'ENDED' ? e.end_date : null;
+        if (inRange(renews)) items.push(this.item(`contract-renew:${id}`, 'CONTRACT_REMINDER', `Verlängert sich: ${e.name}`, renews!, null, 'CONTRACT', e.id, 'haushalt'));
       }
       if (e.kind === 'geraet' && active('DEVICE_MAINTENANCE').includes(id) && e.status !== 'RETIRED' && inRange(e.maintenance_due_date ?? null)) {
         items.push(this.item(`device:${id}`, 'DEVICE_MAINTENANCE', `Wartung: ${e.name}`, e.maintenance_due_date!, null, 'DEVICE', e.id, 'haushalt'));
       }
+      // Garantieende (Planner Phase 09, wie backend warranty_day)
+      if (e.kind === 'geraet' && active('DEVICE_MAINTENANCE').includes(id) && e.status !== 'RETIRED' && inRange(e.warranty_end_date ?? null)) {
+        items.push(this.item(`warranty:${id}`, 'DEVICE_MAINTENANCE', `Garantie endet: ${e.name}`, e.warranty_end_date!, null, 'DEVICE', e.id, 'haushalt'));
+      }
     }
     for (const t of this.trips()) {
       if (active('TRIP_CALENDAR').includes(String(t.id)) && t.status !== 'CANCELLED' && t.start_date <= end && t.end_date >= start) {
-        const kindOfTrip = [t.travel_type ? TRAVEL_TYPE_LABEL[t.travel_type] : '', t.transport_type ? TRANSPORT_LABELS[t.transport_type] : ''].filter(Boolean).join(' · ');
+        const off = workdays(t, this.injector.get(HomeRegion).state()); // wie das Backend (TC4, E3)
+        const kindOfTrip = [t.travel_type ? TRAVEL_TYPE_LABEL[t.travel_type] : '', t.transport_type ? TRANSPORT_LABELS[t.transport_type] : '', off ? (off === 1 ? '1 Werktag' : `${off} Werktage`) : ''].filter(Boolean).join(' · ');
         items.push({ ...this.item(`trip:${t.id}`, 'TRIP_CALENDAR', t.title, t.start_date, t.end_date, 'TRIP', t.id, 'reisen'), location: t.destination, context: kindOfTrip });
       }
       // Erinnerung an die kostenlose Stornierung (wie das Backend: nur, solange der Tag noch kommt)
@@ -275,7 +300,7 @@ export class DemoAutoLinksApi {
         items.push(this.item(`payment:${o.rule}:${o.date}`, 'PAYMENT_CALENDAR', `${o.status === 'booked' ? 'Bezahlt' : 'Zahlung'}: ${o.title}`, o.date, null, 'PAYMENT_RULE', o.rule, 'finanzen'));
       }
     }
-    return of(items.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title)));
+    return items.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   }
   private item(key: string, kind: AutoKind, title: string, date: string, endDate: string | null, sourceType: AutoSourceType, id: number | string, domain: DerivedCalendarItem['domain']): DerivedCalendarItem {
     return { key, kind, title, date, end_date: endDate, all_day: true, source_type: sourceType, source_id: id as number, domain };

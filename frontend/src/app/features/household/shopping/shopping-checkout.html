@@ -1,0 +1,93 @@
+<app-modal [dismissOnBackdrop]="false" [open]="open()" labelledBy="checkout-heading" closeLabel="Abschließen abbrechen" (closed)="close()">
+  <div class="form checkout">
+    <h2 id="checkout-heading">Einkauf abschließen</h2>
+    <p class="muted checkout__lead">Was hast du wirklich bekommen? Tippe an, was fehlte. Es bleibt auf der Liste.</p>
+
+    <ul class="lines" aria-label="Artikel im Wagen">
+      @for (line of lines(); track line.item.id; let i = $index) {
+        <li class="line" [class.is-skipped]="!line.bought">
+          <app-done-toggle class="line__check" [done]="line.bought" [label]="lineLabel(line)" (toggle)="toggleLine(i)" />
+          <span class="line__name">
+            {{ line.item.name }}
+            @if (!line.bought) {<small>bleibt auf der Liste</small>}
+          </span>
+          @if (line.bought) {
+            <input
+              class="line__qty"
+              type="text"
+              maxlength="40"
+              placeholder="Menge"
+              [attr.aria-label]="'Gekaufte Menge ' + line.item.name"
+              [value]="line.quantity"
+              (input)="setQuantity(i, $any($event.target).value)"
+            />
+          }
+        </li>
+      }
+    </ul>
+    <p class="checkout__summary" aria-live="polite">
+      <b>{{ bought().length }}</b> gekauft@if (kept()) { · <b>{{ kept() }}</b> {{ kept() === 1 ? 'bleibt' : 'bleiben' }} auf der Liste}
+    </p>
+
+    <div class="field-row checkout__meta">
+      <app-field label="Eingekauft am">
+        <app-date-picker mode="date" inputId="checkout-date" [min]="earliest" [max]="today" [value]="date()" (valueChange)="date.set($event)" />
+      </app-field>
+      <app-field label="Geschäft" [optional]="true">
+        <input id="checkout-store" type="text" autocomplete="off" [attr.maxlength]="maxStore" placeholder="z. B. Supermarkt am Platz" [value]="store()" (input)="store.set($any($event.target).value)" />
+      </app-field>
+    </div>
+    @if (storeChips().length) {
+      <ul class="store-chips" aria-label="Zuletzt genutzte Geschäfte">
+        @for (s of storeChips(); track s) {
+          <li><button type="button" class="store-chip" (click)="store.set(s)">{{ s }}</button></li>
+        }
+      </ul>
+    }
+
+    @if (canBook()) {
+      <div class="amount-box">
+        <p class="amount-question" id="amount-question">War es ungefähr</p>
+        <p class="amount-value" aria-live="polite">{{ formatEuro(amount()) }}?</p>
+        <div class="amount-slider">
+          <button type="button" class="icon-btn nudge" aria-label="50 Cent weniger" (click)="nudge(-0.5)">−</button>
+          <input
+            type="range"
+            min="0"
+            step="0.5"
+            aria-labelledby="amount-question"
+            [attr.aria-valuetext]="formatEuro(amount())"
+            [max]="sliderMax()"
+            [value]="amount()"
+            (input)="setAmountFromSlider($any($event.target).value)"
+          />
+          <button type="button" class="icon-btn nudge" aria-label="50 Cent mehr" (click)="nudge(0.5)">＋</button>
+        </div>
+        <div class="field exact-field">
+          <label for="exact-amount">Genauer Betrag laut Kassenbon</label>
+          <input id="exact-amount" type="text" inputmode="decimal" [value]="exactValue()" (input)="markAmountTyped()" (change)="setAmountFromInput($any($event.target).value)" />
+        </div>
+      </div>
+    }
+
+    @if (error()) {
+      <p class="field-error" [appErrorNotice]="error()">{{ error() }}</p>
+    }
+
+    @if (canBook()) {
+      <button type="button" class="btn-primary book-btn" [disabled]="submitting() || !bought().length" (click)="submit(true)">
+        @if (submitting()) {<span class="save-spinner" aria-hidden="true"></span>}
+        {{ formatEuro(amount()) }} als Ausgabe buchen
+      </button>
+      <p class="field-hint centered">
+        <app-icon name="finance" aria-hidden="true" />Landet in deinen privaten Finanzen unter „Transaktionen“, mit dem Einkaufsdatum.
+      </p>
+      <button type="button" class="btn-link" [disabled]="submitting() || !bought().length" (click)="submit(false)">Ohne Betrag abschließen</button>
+    } @else {
+      <button type="button" class="btn-primary book-btn" [disabled]="submitting() || !bought().length" (click)="submit(false)">
+        @if (submitting()) {<span class="save-spinner" aria-hidden="true"></span>}
+        Einkauf abschließen
+      </button>
+    }
+  </div>
+</app-modal>

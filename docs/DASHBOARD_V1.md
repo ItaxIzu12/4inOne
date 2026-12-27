@@ -5,7 +5,7 @@ Das Dashboard beantwortet genau eine Frage: **Was ist heute für mich wichtig?**
 
 ## Aufbau
 
-1. Begrüßung nach Tageszeit (Guten Morgen / Guten Tag / Guten Abend) + „Das steht heute an.“, rechts **+ Hinzufügen**.
+1. Tagestitel („Freitag, 18. Dezember“, seit 18.12.2026 statt der Begrüßung nach Tageszeit) + Tagesstand, rechts **+ Hinzufügen**. Das Datum steht auf der Startseite nur dort, nicht zusätzlich in der Kopfzeile.
 2. Vier Bereiche als ein ruhiges Band (Desktop 4 Spalten, ab 1100 px 2×2, am Handy 2×2 mit Symbol oben) — je
    höchstens zwei Angaben, jedes Feld ein Link in den Bereich:
    - Finanzen: „702,29 € übrig“ · „vom Monatsbudget“ (sonst „x € über dem Budget“ / „Starte mit deinem Monatsbudget“)

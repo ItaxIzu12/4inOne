@@ -12,6 +12,10 @@ async function signedIn(page: import('@playwright/test').Page) {
     r.fulfill({ json: { date: '2026-10-10', timezone: 'Europe/Berlin', organisation: { items: [], event_count: 0, open_task_count: 0, overdue_count: 0 }, haushalt: null, reisen: { current: null, upcoming: null, events: [] }, finanzen: null, suggestions: [] } }),
   );
   await page.route('**/api/v1/reisen/trips/**', (r) => r.fulfill({ json: [] }));
+  // Profil lädt seit Travel R4 die Reise-Erinnerungen (eigene Karte); ohne Antwort stünde dort ein zweiter Alarm
+  await page.route('**/api/v1/reisen/reminder-settings/', (r) =>
+    r.fulfill({ json: { kinds: [{ key: 'checkin', label: 'Online-Check-in ist offen', hint: 'Sobald der Check-in öffnet.' }], settings: { checkin: { inapp: true, push: true } } } }),
+  );
   await page.route('**/api/v1/finanzen/private/**', (r) =>
     r.fulfill({ json: r.request().url().includes('/summary/') ? { month: '2026-09', currency: 'EUR', budget: null, total: null, saved: '0.00', saved_planned: '0.00', available: null, plan_alert: null, income: '0.00', expenses: '0.00', savings_target: '0.00', savings_current: '0.00', has_data: false, categories: [], recent: [] } : [] }),
   );
@@ -22,7 +26,7 @@ test('the profile button opens an account menu with name, email and the account 
   await signedIn(page);
   await page.goto('/');
   // erst wenn das Dashboard steht: unter / kommt zuerst die vorgerenderte Landingpage, die App lädt einmal neu
-  await expect(page.getByRole('heading', { level: 1, name: /Mira/ })).toBeVisible();
+  await expect(page.locator('main.dashboard h1')).toBeVisible(); // Titel ist der Tag, keine Begrüßung (Unslop 18.12.)
   const trigger = page.getByRole('button', { name: 'Kontomenü' });
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.click();
@@ -327,4 +331,23 @@ test('the preview (guest) account menu offers only "Anmelden", not "Konto erstel
   await expect(menu).toContainText('Beispieldaten, kein Konto');
   await expect(menu.getByRole('menuitem', { name: 'Anmelden' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Konto erstellen' })).toHaveCount(0);
+});
+
+test('Darstellung im Kontomenü: auch in der Demo, sofort wirksam, bleibt nach dem Neuladen (19.12.2026)', async ({ page }) => {
+  await page.goto('/demo/finanzen');
+  await page.getByRole('button', { name: 'Kontomenü' }).click();
+  const menu = page.getByRole('menu', { name: 'Konto' });
+  const theme = menu.getByRole('group', { name: 'Darstellung' });
+  await theme.getByRole('menuitemradio', { name: 'Dunkel' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(theme.getByRole('menuitemradio', { name: 'Dunkel' })).toHaveAttribute('aria-checked', 'true');
+  expect((await new AxeBuilder({ page }).include('.account-menu').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Finanzen' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.getByRole('button', { name: 'Kontomenü' }).click();
+  await menu.getByRole('menuitemradio', { name: 'Hell' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });

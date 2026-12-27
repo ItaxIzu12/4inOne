@@ -15,7 +15,7 @@ describe('Landing', () => {
     const { el } = render();
     const ids = Array.from(el.querySelectorAll('main > section')).map((s) => s.id);
     expect(ids).toEqual(['', 'produkt', 'verknuepfen', 'bereiche', 'privat', 'fragen', '']);
-    expect(el.querySelector('h1')?.textContent).toBe('Vier Bereiche für deinen Alltag – und was zusammengehört, ist verbunden.');
+    expect(el.querySelector('h1')?.textContent).toBe('Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.');
     expect(el.querySelector('.hero__lead')?.textContent).toContain('Reisekasse weiß, zu welcher Reise sie');
   });
 
@@ -57,7 +57,7 @@ describe('Landing', () => {
     const play = el.querySelector('#verknuepfen')!;
     const current = () => play.querySelector('.stepper [aria-current="step"]')?.textContent?.trim();
     expect(Array.from(play.querySelectorAll('.pick')).map((b) => b.textContent?.trim())).toEqual(['Eine Reise', 'Ein Gerät', 'Ein Vertrag']);
-    // 1 · Anlegen: vorher nur eine Vorschau der Titel, ohne Knöpfe und ohne „Das war ein Ausschnitt“
+    // 1 · Anlegen: vorher nur eine Vorschau der Titel, ohne Knöpfe und ohne „Mehr ausprobieren“
     expect(current()).toContain('Anlegen');
     expect(play.querySelectorAll('.preview .sug--preview')).toHaveLength(3);
     expect(play.querySelectorAll('.sug__link, .sug__reason')).toHaveLength(0);
@@ -71,7 +71,7 @@ describe('Landing', () => {
     expect(current()).toContain('Vorschläge');
     expect(play.querySelectorAll('.suggestions ul .sug')).toHaveLength(3);
     expect(play.querySelector('.sug__reason')?.textContent).toContain('„Berlin“');
-    expect(play.querySelector('.sug--skipped')?.textContent).toContain('Die Zeit allein reicht nie');
+    expect(play.querySelector('.sug--skipped')?.textContent).toContain('kein Bezug zur Reise');
     // 3 · Entscheiden: je Vorschlag einzeln, Zustand als Wort
     const [hotel, zug, kasse] = component.scenario().suggestions;
     component.decide(kasse, 'linked');
@@ -85,7 +85,7 @@ describe('Landing', () => {
     // Screenreader: genau eine Statuszeile sagt die Entscheidung kurz an
     expect(play.querySelectorAll('[aria-live], [role="status"]')).toHaveLength(1);
     expect(play.querySelector('[role="status"]')?.textContent).toBe('„Reisekasse Berlin“ verknüpft. Verknüpft mit 1 Eintrag.');
-    expect(play.querySelector('.play__next')?.textContent).toContain('Das war ein Ausschnitt');
+    expect(play.querySelector('.play__next')?.textContent).toContain('Mehr ausprobieren');
     component.decide(zug, 'later');
     component.decide(hotel, 'dismissed');
     fixture.detectChanges();
@@ -170,10 +170,10 @@ describe('Landing', () => {
     expect(text).not.toMatch(/Testimonial|Bewertung|Tausende|\d+\s?(k|K)?\+? Nutzer|kostenlos|gratis|€\s?\/\s?Monat|KI\b|Beta|100\s?% sicher/);
   });
 
-  it('says each core message once: "was zusammengehört" only in the headline, no second "Probier aus" heading, one promise per area', () => {
+  it('says each core message once: "verbindet, was dazugehört" only in the headline, no second "Probier aus" heading, one promise per area', () => {
     const { component, el } = render();
     const text = el.querySelector('main')!.textContent!;
-    expect(text.match(/zusammengehört/g)).toHaveLength(1);
+    expect(text.match(/verbindet, was dazugehört/g)).toHaveLength(1);
     expect(Array.from(el.querySelectorAll('h2')).filter((h) => h.textContent!.startsWith('Probier aus'))).toHaveLength(1);
     expect(text.match(/ändert keine Rechte/g)).toHaveLength(1);
     expect(el.querySelector('.panel__promise')).toBeNull();

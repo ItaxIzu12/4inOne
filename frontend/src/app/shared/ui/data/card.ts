@@ -31,7 +31,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   styles: `
     :host {
       display: block; min-width: 0; background: var(--card-bg); border: var(--border-width) solid var(--card-border);
-      border-radius: var(--card-radius); padding: 22px 20px; box-shadow: var(--card-shadow); color: var(--text-primary);
+      border-radius: var(--card-radius); padding: var(--space-5); box-shadow: var(--card-shadow); color: var(--text-primary);
     }
     @media (max-width: 760px) { :host { padding: var(--space-4); } }
     .card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }

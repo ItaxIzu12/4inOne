@@ -14,6 +14,8 @@ export type ConnectionObjectType =
   | 'CONTRACT'
   | 'TRANSACTION'
   | 'PAYMENT_RULE'
+  | 'PROJECT'
+  | 'NOTE'
   | 'BUDGET';
 
 export type ConnectionDomain = 'finanzen' | 'haushalt' | 'organisation' | 'reisen';
@@ -80,6 +82,8 @@ export interface FinanceBookingTx {
   date: string;
   description: string;
   category: string;
+  /** Art in Finanzen (Travel TC1): eine Reise-Erstattung wird eine Erstattung, nie eine Ausgabe */
+  type?: 'EXPENSE' | 'REFUND';
 }
 export interface TripExpenseBookingState {
   can_book: boolean;
@@ -89,12 +93,36 @@ export interface TripExpenseBookingState {
 export type EuroSource = 'EUR' | 'SNAPSHOT' | 'CURRENT' | 'NONE';
 export interface TripExpenseFinance extends TripExpenseBookingState {
   expense: number;
+  /** Buchungsart in Finanzen (Travel TC1) */
+  kind: 'EXPENSE' | 'REFUND';
+  /** Bei einer Erstattung: meine Buchung der erstatteten Reiseausgabe, auf die sie sich bezieht (sonst null) */
+  refund_of: FinanceBookingTx | null;
   amount_eur: string | null;
   amount_source: EuroSource;
   date: string;
   description: string;
-  /** Vorhandene eigene Ausgaben, die dieselbe Zahlung sein könnten (gleicher Betrag ±3 %, ±3 Tage) */
+  /** Vorhandene eigene Buchungen derselben Art, die dieselbe Zahlung sein könnten (gleicher Betrag ±3 %, ±3 Tage) */
   suggestions: FinanceBookingTx[];
+}
+
+/** Travel TC7: eine Folge einer abgesagten Reise (backend connections/trip_cancel.py) – nur, was ich selbst auslösen darf. */
+export interface TripConsequence {
+  key: string;
+  kind: 'HOME_TASKS' | 'SHOPPING' | 'PLANNER_TASK' | 'SAVINGS_GOAL' | 'FINANCE';
+  area: ConnectionDomain;
+  title: string;
+  reason: string;
+  /** Höchstens fünf Beispiele (Aufgaben, Artikel, Buchungen) */
+  entries: string[];
+  /** `confirm`: Rückfrage vor dem Ausführen · `open_tab`: der Knopf öffnet nur diesen Reiter der Reise */
+  action: { label: string; confirm: string; open_tab: 'budget' | null };
+}
+export interface TripConsequences {
+  trip: number;
+  cancelled: boolean;
+  items: TripConsequence[];
+  /** Nur nach dem Ausführen: was passiert ist */
+  detail?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -105,6 +133,15 @@ export class ConnectionsApi {
   /** Reisen V2 Stufe 6: nur die EIGENEN, mit der Reise verknüpften Sparziele (backend connections/trip_overview.savings). */
   tripSavings(tripId: number): Observable<TripSavingsGoal[]> {
     return this.http.get<TripSavingsGoal[]>(`${this.base}/reisen/${tripId}/sparziel/`);
+  }
+
+  /** Travel TC7: was an einer abgesagten Reise noch hängt; bei jedem Aufruf neu berechnet. */
+  tripConsequences(tripId: number): Observable<TripConsequences> {
+    return this.http.get<TripConsequences>(`${this.base}/reisen/${tripId}/folgen/`);
+  }
+  /** Genau eine Folge ausführen; 409, wenn es sie nicht mehr gibt. */
+  resolveTripConsequence(tripId: number, key: string): Observable<TripConsequences> {
+    return this.http.post<TripConsequences>(`${this.base}/reisen/${tripId}/folgen/`, { key });
   }
 
   /** E11: je Ausgabe der Reise, ob ich sie übernehmen darf und ob sie schon in meinen Finanzen steht. */

@@ -21,7 +21,7 @@ export interface CategoryPayload {
 export const FALLBACK_CATEGORY = 'Sonstiges';
 /** Wie backend private_api.MAX_CATEGORY_NAME. */
 export const MAX_CATEGORY_NAME = 40;
-export type TransactionSource = 'MANUAL' | 'IMPORT' | 'RULE' | 'SHOPPING' | 'TRIP';
+export type TransactionSource = 'MANUAL' | 'IMPORT' | 'RULE' | 'SHOPPING' | 'TRIP' | 'ASSET';
 export interface FinanceTransaction {
   id: number;
   amount: string;

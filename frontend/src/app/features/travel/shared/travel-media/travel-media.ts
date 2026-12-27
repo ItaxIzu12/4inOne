@@ -30,7 +30,7 @@ import { AppIcon, IconName } from '../../../../shared/ui/icons/app-icon';
     img { display: block; width: 100%; height: 100%; object-fit: cover; }
     .media__placeholder {
       display: grid; align-content: end; gap: var(--space-2); height: 100%; box-sizing: border-box;
-      padding: var(--space-4) 18px; color: var(--travel-text-inverse, var(--travel-on));
+      padding: var(--space-4); color: var(--travel-text-inverse, var(--travel-on));
     }
     .media__placeholder app-icon { width: 22px; height: 22px; opacity: 0.85; }
     .media__placeholder b {

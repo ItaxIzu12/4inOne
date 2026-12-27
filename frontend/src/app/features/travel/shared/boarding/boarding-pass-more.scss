@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+// Wie die Knöpfe der Vollbild-Ansicht (boarding-pass-view.scss)
+.bpv__ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+  &:focus-visible {
+    outline: var(--focus-ring); // Token ist schon „3px solid Farbe“ (A11y-Audit 18.12.2026)
+    outline-offset: 2px;
+  }
+}
+.bpv__more {
+  display: grid;
+  gap: var(--space-2);
+}
+.bpv__original {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  > app-icon {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--text-link, var(--travel-accent));
+  }
+  > span {
+    display: grid;
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  small {
+    color: var(--text-secondary);
+    font-size: var(--fs-meta);
+  }
+}
+.bpv__small {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  &:empty {
+    display: none;
+  }
+}
+.bpv__assign summary {
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  color: var(--text-link, var(--travel-accent));
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  cursor: pointer;
+}
+.bpv__select {
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border-strong, var(--border-subtle));
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+}
+.bpv__ghost:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -68,10 +68,10 @@ export class ErrorNoticeDirective {
   `,
   styles: `
     :host { position: fixed; z-index: 10000; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); width: min(440px, calc(100vw - 32px)); pointer-events: none; }
-    aside { display:flex; align-items:center; gap:12px; padding:12px 12px 12px 18px; background:#fff7f7; color:#922b38; border:1px solid #efc5cc; border-radius:16px; box-shadow:0 12px 36px #17213826; pointer-events:auto; }
+    aside { display:flex; align-items:center; gap:var(--space-3); padding:12px 12px 12px 18px; background:#fff7f7; color:#922b38; border:var(--border-width) solid #efc5cc; border-radius:var(--radius-lg); box-shadow:0 12px 36px #17213826; pointer-events:auto; }
     span { flex:1; min-width:0; font-size:14px; line-height:1.5; overflow-wrap:anywhere; max-height:35dvh; overflow:auto; }
-    button { flex-shrink:0; width:44px; height:44px; border:0; border-radius:10px; color:inherit; background:transparent; font-size:24px; cursor:pointer; }
-    button:focus-visible { outline:2px solid currentColor; }
+    button { flex-shrink:0; width:44px; height:44px; border:0; border-radius:var(--radius-sm); color:inherit; background:transparent; font-size:24px; cursor:pointer; }
+    button:focus-visible { outline:var(--border-width-strong) solid currentColor; }
   `,
 })
 export class ErrorNotice {

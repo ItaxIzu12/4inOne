@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   flex: 0 0 110px;
-  gap: 6px;
+  gap: var(--space-2);
   font-size: var(--fs-secondary);
 }
 .goal__rate {
@@ -22,9 +22,9 @@
 .contrib {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 60px;
-  padding: 8px 4px;
+  padding: var(--space-2) var(--space-1);
 }
 .contrib > strong {
   font-variant-numeric: tabular-nums;
@@ -54,7 +54,7 @@
 .goal-cards .goal__date {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--text-secondary);
   font-size: 13px;
 }

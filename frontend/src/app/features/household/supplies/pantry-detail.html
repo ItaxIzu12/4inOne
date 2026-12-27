@@ -1,0 +1,108 @@
+<app-modal [open]="open()" labelledBy="pantry-detail-h" [closeLabel]="'Details schließen'" (closed)="closed.emit()">
+  @if (product(); as p) {
+    <div class="form detail">
+      <header class="detail__head">
+        <h2 id="pantry-detail-h">{{ p.name }}</h2>
+        <p class="detail__total"><b>{{ p.total_text }}</b>@if (p.min_stock) { · Mindestbestand {{ p.min_stock.replace('.', ',') }} {{ p.unit_symbol }}}</p>
+        <p class="muted small">
+          {{ p.category_name ?? 'Ohne Kategorie' }}@if (p.preferred_location_name) { · meist {{ p.preferred_location_name }}}
+        </p>
+        @if (p.description) {<p class="detail__desc">{{ p.description }}</p>}
+      </header>
+
+      @if (!p.is_archived) {
+        <div class="detail__actions">
+          <button type="button" class="btn-primary" (click)="request(p, 'add')"><app-icon name="plus" aria-hidden="true" />Hinzufügen</button>
+          @if (p.batch_count) {
+            <button type="button" class="btn-secondary" (click)="request(p, 'take')"><app-icon name="check" aria-hidden="true" />Verbrauchen</button>
+          }
+          @if (p.stock_state !== 'ok') {
+            <button type="button" class="btn-secondary" (click)="shop.emit(p)"><app-icon name="cart" aria-hidden="true" />Auf die Einkaufsliste</button>
+          }
+        </div>
+      }
+
+      @if (hasUseByPassed()) {
+        <p class="advice advice--danger" role="note"><app-icon name="info" aria-hidden="true" />{{ advice.verbrauch_ueberschritten }}</p>
+      } @else if (hasMhdPassed()) {
+        <p class="advice advice--warn" role="note"><app-icon name="info" aria-hidden="true" />{{ advice.mhd_ueberschritten }}</p>
+      }
+
+      <section aria-labelledby="pantry-batches-h">
+        <h3 id="pantry-batches-h" class="detail__sub">Chargen <span class="detail__count">{{ p.batch_count }}</span></h3>
+        @if (p.batches?.length) {
+          <ul class="batches">
+            @for (b of p.batches; track b.id) {
+              <li class="batch" [class.is-danger]="b.expiry_state === 'verbrauch_ueberschritten'" [class.is-warn]="b.expiry_state === 'mhd_ueberschritten' || b.expiry_state === 'bald'">
+                <div class="batch__main">
+                  <span class="batch__amount">{{ b.amount_text }}</span>
+                  <span class="batch__meta">
+                    {{ b.location_name ?? 'Ohne Lagerort' }} · <span class="batch__expiry">{{ expiryText(b) }}</span>
+                    @if (isNext(p, b)) {<span class="batch__next"> · als Nächstes</span>}
+                  </span>
+                  @if (b.note) {<span class="batch__note">{{ b.note }}</span>}
+                </div>
+                @if (!p.is_archived) {
+                  <app-row-menu [items]="batchMenu()" [label]="'Aktionen für ' + b.amount_text + ' ' + p.name" (selected)="onBatch(p, b, $event)" />
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Gerade nichts da.</p>
+        }
+      </section>
+
+      <section aria-labelledby="pantry-history-h">
+        <h3 id="pantry-history-h" class="detail__sub">Verlauf</h3>
+        @if (historyError()) {
+          <app-state-block kind="error" title="Der Verlauf konnte nicht geladen werden." (action)="loadHistory(p.id)" />
+        } @else if (history(); as all) {
+          @if (all.length === 0) {
+            <p class="muted">Noch keine Bewegungen.</p>
+          } @else {
+            <ol class="ops">
+              @for (op of shownHistory(); track op.id) {
+                <li class="op" [class.is-reversed]="op.reversed">
+                  <div class="op__main">
+                    <span class="op__title">{{ op.kind_label }} <b>{{ op.net_text }}</b></span>
+                    <span class="op__meta">
+                      {{ op.occurred_at | date: 'EEE, d. MMM, HH:mm' : undefined : 'de' }} · {{ op.created_by_name }}
+                      @if (op.manual_choice) { · Charge selbst gewählt}
+                      @if (op.reversed) { · zurückgenommen}
+                    </span>
+                    @if (op.kind === 'umlagerung' && op.movements.length === 2) {
+                      <span class="op__meta">{{ op.movements[0].location_name || 'ohne Lagerort' }} → {{ op.movements[1].location_name || 'ohne Lagerort' }}</span>
+                    }
+                    @if (op.note) {<span class="op__note">{{ op.note }}</span>}
+                  </div>
+                  @if (op.can_reverse) {
+                    <button type="button" class="btn-link op__undo" (click)="reversed.emit(op.id)" [attr.aria-label]="'Zurücknehmen: ' + op.kind_label + ' ' + op.net_text">Zurücknehmen</button>
+                  }
+                </li>
+              }
+            </ol>
+            @if (all.length > 8 && !showAll()) {
+              <button type="button" class="btn-link" (click)="showAll.set(true)">Alle {{ all.length }} Bewegungen zeigen</button>
+            }
+          }
+        } @else {
+          <app-state-block kind="loading" [rows]="3" title="Verlauf wird geladen …" />
+        }
+      </section>
+
+      @if (canManage()) {
+        <div class="detail__manage">
+          <button type="button" class="btn-link" (click)="edit.emit(p)"><app-icon name="edit" aria-hidden="true" />Produkt bearbeiten</button>
+          <button type="button" class="btn-link" (click)="archive.emit({ product: p, archived: !p.is_archived })">
+            <app-icon name="archive" aria-hidden="true" />{{ p.is_archived ? 'Aus dem Archiv holen' : 'Archivieren' }}
+          </button>
+        </div>
+      }
+      <p class="detail__note">{{ disclaimer }}</p>
+    </div>
+  } @else {
+    <h2 id="pantry-detail-h" class="sr-only">Produkt</h2>
+    <app-state-block kind="loading" [rows]="4" title="Produkt wird geladen …" />
+  }
+</app-modal>

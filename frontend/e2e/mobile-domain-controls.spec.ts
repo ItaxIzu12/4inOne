@@ -83,10 +83,10 @@ for (const width of [320, 360, 390]) {
     const action = page.locator('app-mobile-action button');
     await expect(action).toHaveText('Reise erstellen');
     await expect(page.locator('.domain-heading > button')).toBeHidden();
-    await expect(page.locator('.tabs[role="tablist"]')).toHaveCount(0);
+    await expect(page.locator('.area-tabs__list[role="tablist"]')).toHaveCount(0);
 
     await page.goto('/demo/reisen?trip=1&tab=budget');
-    const tabs = page.locator('.tabs[role="tablist"] [role="tab"]');
+    const tabs = page.locator('.area-tabs__list[role="tablist"] [role="tab"]');
     await expect(tabs).toHaveCount(6); // seit Reisen V2 Stufe 4: Übersicht, Ablauf, Buchungen, Vorbereitung, Budget, Dokumente
     const tops = await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
     expect(new Set(tops).size).toBe(1);

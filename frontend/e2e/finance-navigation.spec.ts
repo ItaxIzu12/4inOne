@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 
 test('five main tabs; Ausgaben and Einnahmen live under Transaktionen', async ({ page }) => {
   await page.goto('/demo/finanzen');
-  await expect(page.locator('.tabs[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Transaktionen', 'Verträge & Abos', 'Budgets', 'Sparziele'], { useInnerText: true });
+  await expect(page.locator('.area-tabs__list[role="tablist"] [role="tab"]')).toHaveText(['Übersicht', 'Transaktionen', 'Verträge & Abos', 'Budgets', 'Sparziele'], { useInnerText: true });
 
   await page.getByRole('tab', { name: 'Transaktionen', exact: true }).click();
   const kinds = page.locator('.tx-switch button');
@@ -38,16 +38,16 @@ test('five main tabs; Ausgaben and Einnahmen live under Transaktionen', async ({
 
 test('old links to the former tabs still land in the right place', async ({ page }) => {
   await page.goto('/demo/finanzen?tab=income');
-  await expect(page.locator('.tabs [aria-selected="true"]')).toHaveText('Transaktionen');
+  await expect(page.locator('.area-tabs__list [aria-selected="true"]')).toHaveText('Transaktionen');
   await expect(page.locator('.tx-switch [aria-pressed="true"]')).toHaveText('Einnahmen');
 
   await page.goto('/demo/finanzen?tab=transactions&art=expenses');
   await expect(page.locator('.tx-switch [aria-pressed="true"]')).toHaveText('Ausgaben');
 
-  // „Alle anzeigen“ in der Übersicht führt zu Transaktionen › Ausgaben
+  // „Alle anzeigen“ unter „Letzte Transaktionen“ (Einnahmen und Ausgaben) führt zu Transaktionen › Alle
   await page.goto('/demo/finanzen');
   await page.locator('#tx-h').locator('..').getByRole('button', { name: /Alle anzeigen/ }).click();
-  await expect(page.locator('.tx-switch [aria-pressed="true"]')).toHaveText('Ausgaben');
+  await expect(page.locator('.tx-switch [aria-pressed="true"]')).toHaveText('Alle');
 });
 
 test('Reiterkopf folgt der Ansicht und Vertragsdialog zeigt Aktionssymbole', async ({ page }) => {
@@ -121,8 +121,10 @@ for (const width of [390, 1440]) {
     for (const link of [ledgerLinks.nth(1), ledgerLinks.first()]) {
       const title = (await link.getAttribute('aria-label'))!.slice('Sparbuch öffnen: '.length);
       await link.click();
+      // Fokus springt ans Sparbuch; genau ein Bereich heißt „Sparbuch“
+      await expect(page.locator('.goal-ledger')).toBeFocused();
       const ledger = page.getByRole('region', { name: 'Sparbuch', exact: true });
-      await expect(ledger).toBeFocused();
+      await expect(ledger).toHaveCount(1);
       await expect(ledger.locator('.gl__pick')).toContainText(title);
     }
   });

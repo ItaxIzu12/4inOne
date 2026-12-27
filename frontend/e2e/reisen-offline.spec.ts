@@ -92,7 +92,25 @@ test('Reise und Ausweis offline nehmen, auf /offline ohne Server lesen, wieder e
   await page.getByRole('button', { name: 'Offline-Kopie entfernen' }).click();
   await expect(page.getByRole('button', { name: 'Offline verfügbar machen' })).toBeVisible();
   await page.goto('/reisen?trip=7&tab=dokumente');
-  await page.getByRole('button', { name: 'Reisepass Sophie offline auf diesem Gerät' }).click();
+  // Sofort klicken, bevor der Stand des Geräts gelesen ist: Die Kopie muss trotzdem verschwinden
+  await toggle.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const req = indexedDB.open('lumiknot-reisen-offline');
+            req.onsuccess = () => {
+              const count = req.result.transaction('docs').objectStore('docs').count();
+              count.onsuccess = () => {
+                req.result.close();
+                resolve(count.result);
+              };
+            };
+          }),
+      ),
+    )
+    .toBe(0);
   await page.unroute('**/api/v1/**');
   await page.route('**/api/v1/**', (r) => r.abort());
   await page.goto('/offline');
@@ -125,3 +143,17 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('ohne Netz: Reisen zeigt „Keine Verbindung“ und führt zu den Offline-Kopien (Responsive-Audit 18.12.2026)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAccount(page);
+  await page.route('**/api/v1/reisen/trips/**', (r) => r.abort('internetdisconnected'));
+  await page.goto('/reisen/meine-reisen');
+  await expect(page.getByRole('alert')).toContainText('Keine Verbindung. Deine Reisen lassen sich gerade nicht laden.');
+  await expect(page.getByText('Reisen, Dokumente und Bordkarten, die du offline genommen hast')).toBeVisible();
+  const link = page.getByRole('link', { name: 'Offline-Kopien öffnen' });
+  await expect(link).toHaveAttribute('href', '/offline');
+  expect(Math.round((await link.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+  await noViolations(page);
+});

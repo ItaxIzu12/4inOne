@@ -46,15 +46,15 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 | T9 | Information Disclosure | ID-Existenz erraten (403 vs. 404) | Unsichtbar = 404 | ✅ |
 | T10 | Information Disclosure | Buchungsnummer in Antworten, Logs, Fehlern | verschlüsselt, `reference_hint`, Log-Test, generische 500er | ✅ |
 | T11 | Information Disclosure | Volume- oder Dump-Leck | Ausweis/Visum, Buchungsnummer, Bordkarte verschlüsselt; Backup mit `age` | ⚠️ übrige Dateien und DB im Klartext |
-| T12 | Information Disclosure | Schlüssel aus `SECRET_KEY` abgeleitet – ein Leck öffnet Sitzungen **und** Dokumente | eigene Schlüssel möglich | ⚠️ nicht im Betriebsbeispiel gesetzt |
+| T12 | Information Disclosure | Schlüssel aus `SECRET_KEY` abgeleitet – ein Leck öffnet Sitzungen **und** Dokumente | eigene Schlüssel möglich, `check --deploy` warnt (`4inone.W004`) | ⚠️ in den Anleitungen genannt, Setzen ist Betriebssache |
 | T13 | Information Disclosure | Gerät verloren: Offline-Daten, Bordkarten-Code | Offline nur auf Wunsch, Ausweis nur nach Bestätigung, Ablauf, Löschen beim Abmelden | ⚠️ Schutz nur durch die Gerätesperre |
 | T14 | Information Disclosure | Suchtext an externen Ortsdienst ohne Zustimmung | Opt-in je Person (D41), Proxy ohne IP/Konto, abschaltbar | ✅ seit 04.12.2026 |
 | T15 | Information Disclosure | Standort im Foto (EXIF) | Neukodierung ohne Metadaten | ✅ |
 | T16 | Information Disclosure | Antworten im Browser-/Proxy-Cache | `Cache-Control: no-store` | ✅ |
-| T17 | Information Disclosure | ehemalige Teilnehmende behalten Zugriff | Zugriff aus der Teilnahme, sofort weg | ✅ |
+| T17 | Information Disclosure | ehemalige Teilnehmende behalten Zugriff | Zugriff aus der Teilnahme, sofort weg; ihre geteilten Dokumente werden privat, Offline-Kopien verschwinden beim nächsten Laden | ✅ erweitert 27.12.2026 |
 | T18 | Information Disclosure | Dateien bleiben nach Löschung liegen | Löschen nach Commit, auch bei Kontolöschung | ✅ seit 04.12.2026; ⚠️ Altbestand |
 | T19 | Denial of Service | Zip-Bombe, Dekompressionsbombe, riesiges PDF | Größen-, Eintrags-, Verhältnis-, Pixel-, Seitenlimits | ✅ |
-| T20 | Denial of Service | 25-stellige ID → 500 (bigint-Überlauf) | ID-Konverter 1–18 Ziffern | ✅ seit 04.12.2026 |
+| T20 | Denial of Service | 25-stellige ID → 500 (bigint-Überlauf) | ID-Konverter 1–18 Ziffern; NUL-Zeichen, übergroße Zahlen und verformte Bordkarten-Dateien ergeben 400 | ✅ seit 04.12. bzw. 27.12.2026 |
 | T21 | Denial of Service | Massen-Uploads, Speicher füllen | Kontingent 250 MB, Schreib- und Upload-Limits | ✅ |
 | T22 | Denial of Service | Massen-Downloads | kein eigenes Limit, nur eigene Dateien | ⚠️ |
 | T23 | Elevation of Privilege | PDF mit Skript/Launch/eingebetteter Datei | Ablehnung aktiver PDF-Inhalte | ⚠️ heuristisch (§ 4) |
@@ -64,9 +64,11 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 
 ## 4. Restrisiken und offene Punkte
 
+Vollständige Liste mit Einstufung seit 27.12.2026: `TRAVEL_SECURITY_FINDINGS.md` § 2.
+
 | Punkt | Bewertung | nächster Schritt |
 |---|---|---|
-| eigene Schlüssel im Betrieb (T12) | mittel | `TRAVEL_DOCUMENT_KEYS`, `BOARDING_PASS_KEYS` in `deploy/docker/env.example` aufnehmen (Freigabe für `deploy/`) |
+| eigene Schlüssel im Betrieb (T12) | mittel | `TRAVEL_DOCUMENT_KEYS`, `BOARDING_PASS_KEYS` auf dem Server setzen (Anleitungen seit 27.12.2026 ergänzt) |
 | Klartext-Dateien und Datenbank auf dem Server (T11) | mittel | Plattenverschlüsselung im Betrieb prüfen; Verschlüsselung aller Dokumente wäre eine Datenmigration (Freigabe) |
 | PDF-Prüfung heuristisch (T23) | niedrig bis mittel | echter PDF-Parser oder Virenscanner (neue Abhängigkeit/Infrastruktur, Freigabe) |
 | kein Virenscanner, keine Quarantäne (T25, T26) | mittel | ClamAV als eigener Dienst (Freigabe) |

@@ -3,8 +3,17 @@ import logging
 from django.conf import settings
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
+from rest_framework.views import set_rollback
 
 logger = logging.getLogger(__name__)
+
+
+def _unstorable_text(exc) -> bool:
+    """Text, den PostgreSQL nie annimmt: NUL-Zeichen oder halbe Unicode-Zeichen (`?q=%00`, `"\\ud800"`). Felder mit
+    Serializer prüft DRF selbst; das hier fängt frei gelesene Werte (Suche, einzelne Aktionen) ab."""
+    if isinstance(exc, UnicodeEncodeError):
+        return exc.reason == 'surrogates not allowed'
+    return isinstance(exc, ValueError) and 'cannot contain NUL' in str(exc)
 
 
 def custom_exception_handler(exc, context):
@@ -26,6 +35,11 @@ def custom_exception_handler(exc, context):
 
     if response is not None:
         return response
+
+    if _unstorable_text(exc):
+        # Fehler in der Anfrage, nicht im Server (Sicherheitsprüfung 27.12.2026); `set_rollback` wie in DRF
+        set_rollback()
+        return Response({'detail': 'Der Text enthält ungültige Zeichen.'}, status=400)
 
     # Unbehandelte Exception (z. B. ein Bug) — volle Details nur ins Log
     # (§3.7: zentrales Logging ohne PII im Klartext), niemals in die Antwort.

@@ -62,7 +62,7 @@ V1–V4 und V7 sind durch den bestehenden Freeze gedeckt (Bugfix, A11y, Sicherhe
 | Flüge, Zug, Mietwagen, Transfers | 🟡 nur `transport_type` + Notiz [G] | `TripBooking` + `FlightDetail` | BE, MIG, FE | L |
 | Reisebudget | ✅ | Sparziel-Anzeige | CON | S |
 | Dokumente in der Reise | ⬜ | Reiter Dokumente (§ 7) | – | mit § 7 |
-| Persönliche Notizen | 🟡 nur geteilte `Trip.notes` [G] | `TripPersonalNote` | BE, MIG, FE | S |
+| Persönliche Notizen | ✅ `TripPrivateNote` „Meine Notiz“ (05.12.2026, `TRAVEL_TRIP_DETAIL.md`) | `TripPersonalNote` | BE, MIG, FE | S |
 | Listen: Entwürfe, Suche, Jahr-Filter | 🟡 Bevorstehend/Vergangen/Abgesagt [G] | Entwürfe, Suche, Jahr | FE, BE | S |
 
 ## 4. Buchungen

@@ -96,9 +96,12 @@
         <p class="settings-theme__hint">„System“ folgt der Einstellung deines Geräts. Die Wahl gilt nur auf diesem Gerät.</p>
       </section>
 
-      <button type="button" class="settings-logout" (click)="logout()">
-        <icon-logout />Abmelden
+      <button type="button" class="settings-logout" [disabled]="logoutBusy()" (click)="logout()">
+        <icon-logout />{{ logoutBusy() ? 'Wird abgemeldet …' : 'Abmelden' }}
       </button>
+      @if (logoutError()) {
+        <p class="settings-logout__error" [appErrorNotice]="logoutError()" [persistentError]="true">{{ logoutError() }}</p>
+      }
     </app-settings-layout>
   </main>
 </app-shell>

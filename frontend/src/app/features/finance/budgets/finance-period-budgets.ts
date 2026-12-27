@@ -176,7 +176,7 @@ type TripFields = Pick<Draft, 'title' | 'start' | 'end'>;
       border: var(--border-width) solid var(--border-default); border-radius: var(--radius-pill); background: var(--surface-card); color: var(--text-primary);
       font: inherit; font-size: var(--fs-secondary); cursor: pointer; }
     .pb__chip[aria-pressed='true'] { border-color: var(--text-primary); background: var(--surface-pressed); font-weight: var(--fw-semibold); }
-    .pb__dot { width: 10px; height: 10px; border-radius: 3px; }
+    .pb__dot { width: 10px; height: 10px; border-radius: var(--radius-xs); }
     .pb__foot { display: flex; flex-wrap: wrap; gap: var(--space-2); }
     .pb__spacer { flex: 1; }
     @media (max-width: 760px) {

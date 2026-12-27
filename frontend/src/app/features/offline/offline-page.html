@@ -63,5 +63,5 @@
   </section>
 </main>
 @if (openPass(); as p) {
-  <app-boarding-pass-view [pass]="p" [canDelete]="false" (closed)="openPass.set(null)" />
+  <app-boarding-pass-view [pass]="p" [canDelete]="false" [online]="false" (closed)="openPass.set(null)" />
 }

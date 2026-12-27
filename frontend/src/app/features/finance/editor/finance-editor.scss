@@ -7,7 +7,7 @@
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -18,7 +18,7 @@
 .legend li {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 // Neue Kategorie direkt im Buchungsformular.
@@ -26,10 +26,10 @@
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: var(--control-height);
   margin-top: -6px;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: var(--text-link-hover);
@@ -41,7 +41,7 @@
 
 .quick-cat__row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .quick-cat__error {
@@ -51,7 +51,7 @@
 }
 
 .text-button {
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border: 0;
   background: none;
   color: light-dark(#216648, #9bdfc1);
@@ -59,8 +59,8 @@
 
 // ---------- Allgemeine Bausteine ----------
 .overrun-note {
-  margin: 0 0 16px;
-  padding: 10px 14px;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--fin-red-soft);
   color: var(--error);
@@ -69,7 +69,7 @@
 }
 
 .overrun-note {
-  margin: 10px 0 0;
+  margin: var(--space-2) 0 0;
 }
 
 .block {
@@ -81,8 +81,8 @@
 .kind-toggle {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)); // Ausgabe · Einnahme · Erstattung in einer Zeile (Stufe 2)
-  gap: 4px;
-  padding: 4px;
+  gap: var(--space-1);
+  padding: var(--space-1);
   border-radius: var(--radius-md);
   background: var(--surface-sunken); // Token statt fester Hex-Werte (folgt hell, dunkel und Finance Evergreen)
 }
@@ -130,7 +130,7 @@
 
 .cat-field {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .cat-field__label {
@@ -142,7 +142,7 @@
 .cat-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .kind-toggle button:focus-visible,
@@ -173,7 +173,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--fs-secondary);
@@ -190,7 +190,7 @@
 }
 .suggest-note__apply {
   min-height: var(--control-height);
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: var(--text-link-hover);

@@ -11,7 +11,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid light-dark(#e1e7f0, #363c44);
+  border: var(--border-width) solid light-dark(#e1e7f0, #363c44);
   border-radius: 50%;
   background: var(--surface-card);
   color: light-dark(#1f2a44, #a4b3d5);
@@ -35,8 +35,8 @@
   place-items: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 5px;
-  border: 2px solid var(--surface-card);
+  padding: 0 var(--space-1);
+  border: var(--border-width-strong) solid var(--surface-card);
   border-radius: var(--radius-pill);
   background: var(--brand-primary);
   color: #fff;
@@ -60,7 +60,7 @@
   max-height: min(70vh, 560px);
   overflow-y: auto;
   padding: var(--space-4);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-elevated);
   box-shadow: 0 16px 40px rgba(27, 42, 68, 0.16);
@@ -113,7 +113,7 @@
   padding: var(--space-3) 0;
 }
 .bell-item + .bell-item {
-  border-top: 1px solid var(--border-subtle);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 .bell-item__icon {
   display: grid;
@@ -188,7 +188,7 @@
 .bell-decline {
   min-height: 44px;
   padding: 0 var(--space-4);
-  border: 1px solid var(--brand-primary);
+  border: var(--border-width) solid var(--brand-primary);
   border-radius: var(--radius-md);
   background: var(--brand-primary);
   color: #fff;

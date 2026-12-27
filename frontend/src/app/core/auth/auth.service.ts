@@ -1,3 +1,4 @@
+import type { FederalState } from '../region/holidays';
 import { HttpClient } from '@angular/common/http';
 import { DOCUMENT, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
@@ -20,10 +21,14 @@ export interface AuthUser {
   reminder_email?: 'off' | 'daily' | 'weekly';
   /** D41: weltweite Ortssuche (OpenStreetMap) – null = noch nicht gefragt, false = abgelehnt, true = zugestimmt. */
   external_places?: boolean | null;
+  /** Planner Phase 05: erster Wochentag im Kalender (ISO: 1 = Montag, 6 = Samstag, 7 = Sonntag). */
+  week_start?: 1 | 6 | 7;
+  /** Travel E3: Bundesland für gesetzliche Feiertage; '' = nicht angegeben. */
+  federal_state?: FederalState | '';
 }
 
 /** Änderbare Profilangaben (PATCH /auth/me/). */
-export type ProfileChanges = Partial<Pick<AuthUser, 'name' | 'home_currency' | 'reminder_email'>> & { external_places?: boolean };
+export type ProfileChanges = Partial<Pick<AuthUser, 'name' | 'home_currency' | 'reminder_email' | 'week_start' | 'federal_state'>> & { external_places?: boolean };
 
 export type SocialProvider = 'google' | 'apple';
 export type SocialProviders = Record<SocialProvider, boolean>;

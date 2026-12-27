@@ -31,7 +31,11 @@ from django.db.models import FileField, Q
 from django.utils import timezone
 from django_otp import devices_for_user
 
-from connections.models import AutoLink, AutoLinkEvent, Connection, SuggestionDismissal, TripExpenseBooking
+from connections.models import (
+    AssetPurchaseBooking, AutoLink, AutoLinkEvent, Connection, HiddenDerivedItem, HomeLinkEvent, MaintenanceEventLink,
+    SuggestionDismissal,
+    TripCheckinTask, TripExpenseBooking, TripHomeTask, TripShoppingItem,
+)
 from core.households import own_household
 from core.models import (
     BetaFeedback, Contact, ContactInvite, SocialAccount, Household, HouseholdMembership, Invitation, Notification, OnboardingProfile,
@@ -43,15 +47,21 @@ from finanzen.models import (
 )
 from monitoring.models import AuthEvent
 from haushalt.models import (
-    FolderAttachment, FolderEntry, ItemMemory, ShoppingItem, ShoppingList, ShoppingTrip, Task, TaskCompletion,
+    FolderAttachment, FolderEntry, HomeCategory, HomeUnit, HouseholdRoom, HouseholdSettings, ItemMemory, ShoppingItem,
+    ShoppingList, ShoppingTemplate, ShoppingTemplateItem, ShoppingTrip, ShoppingTripItem, StorageLocation, Task,
+    PantryBatch, PantryProduct, StockMovement, StockOperation,
+    AssetCoverage, MaintenancePlan, MaintenanceRecord,
+    TaskCompletion,
 )
 from organisation.models import (
-    CalendarEvent, CalendarMember, CalendarShare, EventShare, PersonalEvent, PersonalFile, PersonalNote, PersonalTask,
+    CalendarEvent, CalendarMember, DailyFocus, CalendarShare, EventException, EventShare, Milestone, NoteFolder, PersonalEvent, PersonalFile,
+    PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList, TaskTimeBlock,
     SharedCalendar, CalendarSubscription, SubscribedEvent,
 )
+from organisation.models import TaskCompletion as PersonalTaskCompletion  # gleichnamig wie Haushalt
 from reisen.models import (
-    BoardingPass, ChecklistTemplate, TravelDocument, TripIdea,
-    PackingItem, Trip, TripBooking, TripBudgetCategory, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
+    BoardingPass, BoardingPassFile, ChecklistTemplate, TravelDocument, TripIdea,
+    PackingItem, Trip, TripBooking, TripBudgetCategory, TripPrivateNote, TripReminder, TripEvent, TripExpense, TripParticipant, TripSettlement, TripTask,
 )
 
 User = get_user_model()
@@ -108,6 +118,23 @@ class _Export:
             # dieselbe Regel wie in der App (_display_name): Vorname oder Teil vor dem @, nie die ganze Adresse
             self.names[user_id] = (other.first_name or other.email.split('@')[0]) if other else 'Gelöschtes Konto'
         return self.names[user_id]
+
+    def _trip_expenses(self, user, trips):
+        """Ausgaben gemeinsamer Reisen – mit denselben Grenzen wie die API (TripExpenseSerializer): Die Heimatwährung
+        einer anderen Person und die ID ihrer „Nur ich“-Buchung stehen nicht im Export (Sicherheitsprüfung 27.12.2026)."""
+        from core.models import home_currency_for
+
+        queryset = TripExpense._base_manager.filter(trip__in=trips)
+        home = home_currency_for(user)
+        hidden = set(queryset.filter(booking__isnull=False).exclude(booking__visibility='TRIP')
+                     .exclude(booking__created_by=user).values_list('pk', flat=True))
+        rows = self.rows(queryset)
+        for row in rows:
+            if row['home_currency'] not in (None, '', home):
+                row.update(home_currency='', amount_home=None, rate_to_home=None, rate_date=None)
+            if row['id'] in hidden:
+                row['booking_id'] = None
+        return rows
 
     def rows(self, queryset, *, exclude=(), files_dir=None):
         model = queryset.model
@@ -226,10 +253,33 @@ class _Export:
             'einkaufsartikel': self.rows(ShoppingItem._base_manager.filter(shopping_list__household__in=households)),
             'artikel_vorschlaege': self.rows(ItemMemory._base_manager.filter(household__in=households)),
             'einkaeufe': self.rows(ShoppingTrip._base_manager.filter(household__in=households)),
+            # Home Phase 05: gekaufte Artikel je Einkauf (Momentaufnahme) und Einkaufsvorlagen
+            'einkauf_artikel': self.rows(ShoppingTripItem._base_manager.filter(trip__household__in=households)),
+            'einkaufsvorlagen': self.rows(ShoppingTemplate._base_manager.filter(household__in=households)),
+            'einkaufsvorlagen_artikel': self.rows(ShoppingTemplateItem._base_manager.filter(template__household__in=households)),
             'aufgaben': self.rows(Task._base_manager.filter(household__in=households)),
             'erledigungen': self.rows(TaskCompletion._base_manager.filter(household__in=households)),
             'ordner': self.rows(FolderEntry._base_manager.filter(household__in=households)),
             'ordner_anhaenge': self.rows(FolderAttachment._base_manager.filter(entry__household__in=households), files_dir='dateien/haushalt'),
+            # Haushalt V2 – Stammdaten
+            'einstellungen': self.rows(HouseholdSettings._base_manager.filter(household__in=households)),
+            'raeume': self.rows(HouseholdRoom._base_manager.filter(household__in=households)),
+            'lagerorte': self.rows(StorageLocation._base_manager.filter(household__in=households)),
+            'kategorien': self.rows(HomeCategory._base_manager.filter(household__in=households)),
+            'einheiten': self.rows(HomeUnit._base_manager.filter(household__in=households)),
+            # Home Phase 06 – Vorräte
+            'vorrat_produkte': self.rows(PantryProduct._base_manager.filter(household__in=households)),
+            'vorrat_chargen': self.rows(PantryBatch._base_manager.filter(product__household__in=households)),
+            'vorrat_vorgaenge': self.rows(StockOperation._base_manager.filter(household__in=households)),
+            'vorrat_bewegungen': self.rows(StockMovement._base_manager.filter(operation__household__in=households)),
+            # Home Phase 07 – Inventar: Fristen, Wartungspläne, Wartungshistorie (Kosten anderer bleiben privat)
+            'inventar_fristen': self.rows(AssetCoverage._base_manager.filter(entry__household__in=households)),
+            'inventar_wartungen': self.rows(MaintenancePlan._base_manager.filter(entry__household__in=households)),
+            'inventar_wartungsnachweise': [
+                *self.rows(MaintenanceRecord._base_manager.filter(household__in=households, created_by=user)),
+                *self.rows(MaintenanceRecord._base_manager.filter(household__in=households).exclude(created_by=user),
+                           exclude=('cost', 'currency')),
+            ],
         })
 
         organisation = self.section('Organisation', {
@@ -247,12 +297,30 @@ class _Export:
             'aufgaben': self.rows(PersonalTask._base_manager.filter(owner=user)),
             'notizen': self.rows(PersonalNote._base_manager.filter(owner=user)),
             'dateien': self.rows(PersonalFile._base_manager.filter(owner=user), files_dir='dateien/organisation'),
+            # Planner Phase 02 (08.12.2026)
+            'termin_ausnahmen': self.rows(EventException._base_manager.filter(event__owner=user)),
+            'aufgabenlisten': self.rows(TaskList._base_manager.filter(owner=user)),
+            'schlagwoerter': self.rows(Tag._base_manager.filter(owner=user)),
+            'aufgaben_schlagwoerter': self.rows(PersonalTask.tags.through._base_manager.filter(personaltask__owner=user)),
+            'notiz_ordner': self.rows(NoteFolder._base_manager.filter(owner=user)),
+            'notizen_schlagwoerter': self.rows(PersonalNote.tags.through._base_manager.filter(personalnote__owner=user)),
+            'projekte_und_ziele': self.rows(PersonalProject._base_manager.filter(owner=user)),
+            'meilensteine': self.rows(Milestone._base_manager.filter(project__owner=user)),
+            'erinnerungen': self.rows(Reminder._base_manager.filter(owner=user)),
+            'tagesfokus': self.rows(DailyFocus._base_manager.filter(owner=user)),  # Planner Phase 04
+            # Planner Phase 06 (10.12.2026)
+            'aufgaben_erledigungen': self.rows(PersonalTaskCompletion._base_manager.filter(owner=user)),
+            'aufgaben_zeitbloecke': self.rows(TaskTimeBlock._base_manager.filter(owner=user)),
             'haushaltskalender': self.rows(CalendarEvent._base_manager.filter(household__in=households)),
         })
 
         reisen = self.section('Reisen', {
-            'reisen': self.rows(Trip._base_manager.filter(id__in=trips)),
+            'reisen': self.rows(Trip._base_manager.filter(id__in=trips), files_dir='reisen-titelbilder'),
             'teilnehmende': self.rows(TripParticipant._base_manager.filter(trip__in=trips)),
+            # Nur die eigenen privaten Notizen – die der anderen sind auch im Export nie sichtbar
+            'meine_notizen': self.rows(TripPrivateNote._base_manager.filter(user=user)),
+            # Travel R5: eigene Reiseerinnerungen – nur die eigenen
+            'meine_erinnerungen': self.rows(TripReminder._base_manager.filter(owner=user)),
             'ablauf': self.rows(TripEvent._base_manager.filter(trip__in=trips)),
             # Buchungen: für Mitreisende sichtbare und die eigenen „Nur ich“-Buchungen; die Buchungsnummer nur als Kürzel
             'buchungen': self.rows(
@@ -262,10 +330,12 @@ class _Export:
             'planung': self.rows(TripTask._base_manager.filter(trip__in=trips)),
             'packliste': self.rows(PackingItem._base_manager.filter(trip__in=trips)),
             'budget': self.rows(TripBudgetCategory._base_manager.filter(trip__in=trips)),
-            'ausgaben': self.rows(TripExpense._base_manager.filter(trip__in=trips)),
+            'ausgaben': self._trip_expenses(user, trips),
             'beglichen': self.rows(TripSettlement._base_manager.filter(trip__in=trips)),
             # Eigene Bordkarten: Angaben ja, der Code selbst nicht (Buchungscode, nur verschlüsselt gespeichert)
-            'bordkarten': self.rows(BoardingPass._base_manager.filter(owner=user), exclude=('barcode_ciphertext',)),
+            'bordkarten': self.rows(BoardingPass._base_manager.filter(owner=user), exclude=('barcode_ciphertext', 'code_hash')),
+            # Originale der Bordkarten: nur Angaben zur Datei – die Datei enthält denselben Buchungscode wie der Code
+            'bordkarten_originale': self.rows(BoardingPassFile._base_manager.filter(owner=user), exclude=('file', 'file_hash')),
             # Eigene Reisedokumente mit Datei (Ausweis/Visum entschlüsselt – es sind die eigenen Daten) und Vorlagen
             'dokumente': self._documents(user),
             'vorlagen': self.rows(ChecklistTemplate._base_manager.filter(owner=user)),
@@ -279,6 +349,16 @@ class _Export:
             'automatische_verbindungen_verlauf': self.rows(AutoLinkEvent._base_manager.filter(owner=user)),
             'reiseausgaben_in_finanzen': self.rows(TripExpenseBooking._base_manager.filter(owner=user)),
             'ausgeblendete_vorschlaege': self.rows(SuggestionDismissal._base_manager.filter(user=user)),
+            # Planner Phase 09: im eigenen Kalender ausgeblendete Einträge aus Bereichen (nur Schlüssel und Quellreferenz)
+            'ausgeblendete_kalendereintraege': self.rows(HiddenDerivedItem._base_manager.filter(owner=user)),
+            # Home Phase 08: Anschaffungen in Finanzen, Wartungstermine im Planner, Reisevorbereitung, Verlauf
+            'anschaffungen_in_finanzen': self.rows(AssetPurchaseBooking._base_manager.filter(owner=user)),
+            'wartungen_im_kalender': self.rows(MaintenanceEventLink._base_manager.filter(owner=user)),
+            'reisevorbereitung_zuhause': self.rows(TripHomeTask._base_manager.filter(created_by=user)),
+            'packliste_einkauf': self.rows(TripShoppingItem._base_manager.filter(created_by=user)),
+            'home_verbindungen_verlauf': self.rows(HomeLinkEvent._base_manager.filter(owner=user)),
+            # Travel TC3: Check-in eines Flugs als Reiseaufgabe (nur Kennungen)
+            'checkin_aufgaben': self.rows(TripCheckinTask._base_manager.filter(created_by=user)),
         })
 
         return {
@@ -303,8 +383,8 @@ konto.json          Profil, Einstellungen, Kontakte, Einladungen, Benachrichtigu
                     (inkl. Sicherheitsprotokoll mit gekürzter IP-Adresse)
 finanzen.json       private Finanzen: Kategorien, Transaktionen (auch gelöschte, Feld deleted_at), Budgets, Sparziele,
                     wiederkehrende Zahlungen, Belege (Dateien unter dateien/finanzen/)
-haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Ordner (Verträge, Geräte)
-organisation.json   Termine, Kalender, Aufgaben, Notizen, Dateien
+haushalt.json       Haushalte, in denen du Mitglied bist: Aufgaben, Einkauf, Vorräte, Ordner (Verträge, Inventar mit Fristen und Wartungen), Räume, Lagerorte, Kategorien, Einheiten
+organisation.json   Termine, Kalender, Aufgaben, Notizen, Dateien, Listen, Schlagwörter, Projekte, Erinnerungen
 reisen.json         Reisen, die du angelegt hast oder an denen du teilnimmst
 verknuepfungen.json Verbindungen zwischen Einträgen und ausgeblendete Vorschläge
 dateien/            alle hochgeladenen Dateien (Fotos ohne Standort- und Kameradaten, so wie gespeichert)

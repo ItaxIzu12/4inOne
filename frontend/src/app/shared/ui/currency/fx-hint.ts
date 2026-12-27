@@ -41,8 +41,8 @@ import { formatAmount, formatRate } from './currencies';
     .fx {
       display: grid;
       gap: 2px;
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-md);
       background: #f4f7fb;
     }
     .fx__line {

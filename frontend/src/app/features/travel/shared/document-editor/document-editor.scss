@@ -1,7 +1,7 @@
 // Reisedokument anlegen/bearbeiten (Reisen V2 Stufe 4). Chips aus ../../trip-dialogs.scss.
 .field-row {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .field-row > * {
   flex: 1;
@@ -9,7 +9,7 @@
 }
 .baggage-field__label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   color: var(--text-primary);
   font-size: var(--fs-label);
   font-weight: 700;
@@ -19,20 +19,26 @@
   font-weight: 400;
 }
 .doc-file {
-  margin: 4px 0 16px;
+  margin: var(--space-1) 0 var(--space-4);
 }
 .doc-file__hint,
 .doc-file__name {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 8px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
 }
 .doc-file__name {
   align-items: center;
   color: var(--text-primary);
+}
+.doc-file__name {
+  flex-wrap: wrap;
+}
+.doc-file__name--removed {
+  color: var(--text-secondary);
 }
 .doc-file__hint app-icon,
 .doc-file__name app-icon {
@@ -45,9 +51,9 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 var(--space-4);
   border: 1.5px dashed var(--border-default);
   border-radius: var(--radius-md);
   color: var(--text-link);
@@ -78,7 +84,7 @@
   text-decoration: underline;
 }
 .field-error {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--error);
   font-size: var(--fs-meta);
   font-weight: 700;

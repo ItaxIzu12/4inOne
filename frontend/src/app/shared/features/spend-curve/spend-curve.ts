@@ -89,9 +89,9 @@ const H = 300;
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
-      gap: 2px 12px;
+      gap: 2px var(--space-3);
       min-height: 24px;
-      margin: 0 0 12px;
+      margin: 0 0 var(--space-3);
       color: var(--text-secondary);
       font-size: 14px;
     }
@@ -108,7 +108,7 @@ const H = 300;
       height: var(--curve-height);
       touch-action: pan-y;
       outline-offset: 6px;
-      border-radius: 4px;
+      border-radius: var(--radius-xs);
     }
     .plot:not(.is-compact) {
       cursor: crosshair;
@@ -174,8 +174,8 @@ const H = 300;
     .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px 20px;
-      margin: 12px 0 0;
+      gap: var(--space-2) var(--space-5);
+      margin: var(--space-3) 0 0;
       padding: 0;
       color: var(--text-secondary);
       font-size: 13px;
@@ -184,7 +184,7 @@ const H = 300;
     .legend li {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .legend__line {
       width: 18px;
@@ -197,7 +197,7 @@ const H = 300;
     .axis {
       display: flex;
       justify-content: space-between;
-      margin: 8px 0 0;
+      margin: var(--space-2) 0 0;
       color: var(--text-secondary);
       font-size: 13px;
     }

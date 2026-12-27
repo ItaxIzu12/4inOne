@@ -16,8 +16,8 @@ import { AppIcon } from '../icons/app-icon';
     :host {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      margin: 0 0 12px;
+      gap: var(--space-2);
+      margin: 0 0 var(--space-3);
       color: var(--text-muted);
       font-size: 14px;
       line-height: 1.4;

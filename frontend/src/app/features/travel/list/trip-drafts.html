@@ -8,9 +8,14 @@
     @if (note()) {
       <p class="td__note" role="status"><app-icon name="check" aria-hidden="true" />{{ note() }}</p>
     }
-    @if (drafts().length) {
+    @if (loadError()) {
+      <p class="muted" role="alert">Deine Entwürfe konnten nicht geladen werden. <button type="button" class="link" (click)="load()">Erneut versuchen</button></p>
+    } @else if (drafts().length && !shown().length) {
+      <p class="muted">Kein Entwurf passt zur Suche.</p>
+    }
+    @if (shown().length) {
       <ul class="td__list">
-        @for (d of drafts(); track d.id) {
+        @for (d of shown(); track d.id) {
           <li class="card td__card">
             <span class="td__icon" aria-hidden="true"><app-icon name="bulb" /></span>
             <div class="td__main">
@@ -29,7 +34,7 @@
           </li>
         }
       </ul>
-    } @else {
+    } @else if (!loadError()) {
       <p class="muted td__empty">Noch kein Termin, aber schon eine Idee? Halte Ziel und Notizen als Entwurf fest – mit Datum wird eine Reise daraus.</p>
     }
   </section>

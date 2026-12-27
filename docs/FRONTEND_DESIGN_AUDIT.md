@@ -1,8 +1,18 @@
 # Lumiknot Finanzen: Design-Audit und Bewertung der Referenz
 
-Stand 29.11.2026. Kritische Bewertung des umgesetzten Frontends (`docs/FRONTEND_CURRENT_STATE.md`) und der vom Nutzer
+Historischer Audit vom 29.11.2026. Kritische Bewertung des umgesetzten Frontends (`docs/FRONTEND_CURRENT_STATE.md`) und der vom Nutzer
 gelieferten Referenz (drei Screenshots einer Finanz-App „Spendly“, Konzeptarbeit der „UIX Design Academy“).
 Rollen: Marketing, UX-Design, Entwicklung.
+
+## Einordnung am 15.12.2026
+
+Die folgenden Messungen und Befunde beschreiben den Stand **vor** dem Refinement, nicht die heutige Oberfläche.
+Kompaktere Steuergruppe, Tablet-Symbolleiste, Betrag zuerst und Evergreen-Flächen sind inzwischen implementiert.
+A1–A5 und B1–B2 dürfen daher nicht unverändert als aktuelle Fehlerliste verwendet werden.
+Der aktuelle Code weicht außerdem vom damaligen flachen Richtungsblatt ab (Verlauf, Schatten, 20-/24-px-Radien).
+Dieser Abgleich dokumentiert den Widerspruch zu den Markenregeln, ohne eine neue Designentscheidung zu treffen.
+Aktueller Stand: `docs/FRONTEND_CURRENT_STATE.md`; neue Prüfungen: `docs/audits/FINANCE_ALIGNMENT_2026-12-15.md`.
+Die damaligen Bildproben und Kontrastwerte wurden hier nicht erneut gemessen.
 
 ## 1. Passt die Referenz zu Lumiknot Finanzen?
 

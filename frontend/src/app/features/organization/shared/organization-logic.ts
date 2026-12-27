@@ -1,6 +1,7 @@
+import { noteText } from './note-format';
 import { IconName } from '../../../shared/ui/icons/app-icon';
 import { calendarWeek } from '../../../shared/utils/dates/calendar-week';
-import { EventCategory, PersonalEvent, PersonalNote, PersonalTask, Repeat } from '../data/organization-api.service';
+import { EventCategory, PersonalEvent, PersonalNote, PersonalTask } from '../data/organization-api.service';
 
 /**
  * Anzeigeregeln der Organisation (Kalender, Aufgaben, Notizen) — reine
@@ -92,16 +93,18 @@ export function monthGrid(month: Date, events: PersonalEvent[], today: Date = ne
   });
 }
 
-const STEP: Record<Repeat, { days?: number; months?: number }> = {
-  daily: { days: 1 },
-  weekly: { days: 7 },
-  monthly: { months: 1 },
-  yearly: { months: 12 },
-};
 
 /** Termine im Zeitraum, wiederkehrende einmal pro Vorkommen — dieselben Regeln wie backend
  * organisation/services.py events_between (für die Demo; die echte API liefert das fertig). */
-export function expandEvents(events: PersonalEvent[], start: string, end: string): PersonalEvent[] {
+/** Demo und Vorschau: Serien im Zeitraum einmal pro Vorkommen (wie das Backend, nur ohne Zeitzonen-Feinheiten). Einfache
+ *  Rhythmen und – seit Planner Phase 05 – eigene Regeln (FREQ, INTERVAL, BYDAY bei WEEKLY, COUNT, UNTIL). Ausnahmen
+ *  (`exceptions`, Schlüssel = ursprünglicher Beginn als ISO) sagen ein Vorkommen ab oder ändern es. */
+export function expandEvents(
+  events: PersonalEvent[],
+  start: string,
+  end: string,
+  exceptions: ReadonlyMap<string, { id: number; cancelled?: boolean; title?: string | null; starts_at?: string | null; ends_at?: string | null; location?: string | null }> = new Map(),
+): PersonalEvent[] {
   const lower = new Date(`${start}T00:00`);
   const upper = new Date(`${end}T00:00`);
   upper.setDate(upper.getDate() + 1);
@@ -114,24 +117,78 @@ export function expandEvents(events: PersonalEvent[], start: string, end: string
       if (touches(first, e.ends_at ? new Date(e.ends_at) : null)) rows.push(e);
       continue;
     }
-    const step = STEP[e.recurrence];
-    for (let i = 0; i < 800; i++) {
-      const at = new Date(first);
-      if (step.days) at.setDate(first.getDate() + step.days * i);
-      else {
-        const day = first.getDate();
-        at.setDate(1);
-        at.setMonth(first.getMonth() + (step.months ?? 1) * i);
-        at.setDate(Math.min(day, new Date(at.getFullYear(), at.getMonth() + 1, 0).getDate()));
-      }
-      if (at >= upper) break;
-      const until = length !== null ? new Date(at.getTime() + length) : null;
-      if (touches(at, until)) {
-        rows.push({ ...e, starts_at: at.toISOString(), ends_at: until ? until.toISOString() : null, series_starts_at: e.starts_at });
+    for (const at of seriesStarts(e, first, upper)) {
+      const key = at.toISOString();
+      const ex = exceptions.get(`${e.id}|${key}`);
+      if (ex?.cancelled) continue;
+      const begin = ex?.starts_at ? new Date(ex.starts_at) : at;
+      const until = ex?.ends_at ? new Date(ex.ends_at) : length !== null ? new Date(begin.getTime() + length) : null;
+      if (touches(begin, until)) {
+        rows.push({
+          ...e, starts_at: begin.toISOString(), ends_at: until ? until.toISOString() : null, series_starts_at: e.starts_at,
+          original_start: key, exception_id: ex?.id ?? null,
+          ...(ex?.title ? { title: ex.title } : {}), ...(ex?.location != null ? { location: ex.location } : {}),
+        });
       }
     }
   }
   return rows.sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id);
+}
+
+const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+/** Beginne einer Serie bis `upper` (höchstens 800 Schritte, nie unbegrenzt). */
+function seriesStarts(e: PersonalEvent, first: Date, upper: Date): Date[] {
+  let freq: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY' = 'DAILY';
+  let interval = 1;
+  let days: string[] = [];
+  let count = Infinity;
+  let until: Date | null = null;
+  if (e.recurrence === 'custom') {
+    const map = new Map((e.rrule ?? '').split(';').filter(Boolean).map((p) => p.split('=') as [string, string]));
+    freq = (map.get('FREQ') as typeof freq) ?? 'DAILY';
+    interval = Number(map.get('INTERVAL') ?? 1);
+    days = map.get('BYDAY')?.split(',') ?? [];
+    count = map.has('COUNT') ? Number(map.get('COUNT')) : Infinity;
+    const u = map.get('UNTIL');
+    until = u ? new Date(`${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}T23:59:59Z`) : null;
+  } else if (e.recurrence) {
+    freq = ({ daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY', yearly: 'YEARLY' } as const)[e.recurrence];
+  }
+  const out: Date[] = [];
+  const push = (at: Date) => {
+    if (at < first || out.length >= count || (until && at > until)) return false;
+    out.push(at);
+    return true;
+  };
+  for (let i = 0; i < 800; i++) {
+    const at = new Date(first);
+    if (freq === 'DAILY') at.setDate(first.getDate() + interval * i);
+    else if (freq === 'WEEKLY') {
+      at.setDate(first.getDate() + 7 * interval * i);
+      if (days.length) {
+        // Woche ab Montag; alle gewählten Tage dieser Woche
+        const monday = new Date(at);
+        monday.setDate(at.getDate() - ((at.getDay() + 6) % 7));
+        if (monday >= upper) break;
+        for (let k = 0; k < 7; k++) {
+          const d = new Date(monday);
+          d.setDate(monday.getDate() + k);
+          if (days.includes(BYDAY[d.getDay()]) && d < upper) push(d);
+        }
+        if (out.length >= count || (until && at > until)) break;
+        continue;
+      }
+    } else {
+      const day = first.getDate();
+      at.setDate(1);
+      at.setMonth(first.getMonth() + (freq === 'YEARLY' ? 12 : 1) * interval * i);
+      at.setDate(Math.min(day, new Date(at.getFullYear(), at.getMonth() + 1, 0).getDate()));
+    }
+    if (at >= upper || out.length >= count || (until && at > until)) break;
+    push(at);
+  }
+  return out;
 }
 
 /** Erster und letzter Tag des sichtbaren Monatsrasters (sechs Wochen ab Montag). */
@@ -291,14 +348,14 @@ export function taskDue(task: PersonalTask, now: Date = new Date()): { text: str
 // Notizen
 // ---------------------------------------------------------------------------
 
-/** Die ersten Zeilen einer Notiz als Vorschau. */
-export function noteLines(note: PersonalNote, max = 3): string[] {
-  return (note.body ?? '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, max);
+/** Die ersten Zeilen einer Notiz als Vorschau – als Klartext, ohne Markdown-Zeichen (Planner Phase 07). */
+export function noteLines(note: Pick<PersonalNote, 'body' | 'body_format'>, max = 3): string[] {
+  return noteText(note.body ?? '', note.body_format).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, max);
 }
 
 /** Titel einer Notiz — ohne Titel die erste Zeile des Inhalts. */
-export function noteTitle(note: Pick<PersonalNote, 'title' | 'body'>): string {
-  return note.title.trim() || noteLines(note as PersonalNote, 1)[0] || 'Ohne Titel';
+export function noteTitle(note: Pick<PersonalNote, 'title' | 'body' | 'body_format'>): string {
+  return note.title.trim() || noteLines(note, 1)[0]?.replace(/^(\[[ x]\]|•|\d+\.) /, '') || 'Ohne Titel';
 }
 
 /** „Heute“, „Gestern“, „02.10.2026“ — zuletzt bearbeitet. */

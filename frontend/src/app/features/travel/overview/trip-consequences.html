@@ -1,0 +1,41 @@
+@if (!hidden() && (loadError() || items()?.length || status() || error())) {
+  <section class="card tcq" aria-labelledby="tcq-h" [attr.aria-busy]="!!busy()">
+    <h2 id="tcq-h" class="card-title" tabindex="-1"><app-icon name="link" aria-hidden="true" />Was hängt an dieser Reise?</h2>
+    @if (loadError()) {
+      <p class="muted">{{ loadError() }} <button type="button" class="link" (click)="load()">Erneut versuchen</button></p>
+    } @else {
+      @if (items()?.length) {
+        <p class="muted">Die Reise ist abgesagt. In den anderen Bereichen bleibt alles, wie es ist, bis du es hier änderst.</p>
+        <ul class="tcq__list">
+          @for (i of items(); track i.key) {
+            <li class="tcq__item">
+              <app-icon class="tcq__icon" [name]="icons[i.kind]" aria-hidden="true" />
+              <div class="tcq__body">
+                <b>{{ i.title }}</b>
+                @if (i.entries.length) {<p class="tcq__entries">{{ i.entries.join(', ') }}</p>}
+                <p class="muted">{{ i.reason }}</p>
+                @if (confirming() === i.key) {
+                  <div class="tcq__actions" role="group" [attr.aria-label]="i.title">
+                    <span [id]="'tcq-ask-' + i.kind">{{ i.action.confirm }}</span>
+                    <button type="button" class="soft" data-confirm [attr.aria-describedby]="'tcq-ask-' + i.kind" [disabled]="!!busy()" (click)="act(i)">Ja, {{ i.kind === 'SHOPPING' ? 'löschen' : 'archivieren' }}</button>
+                    <button type="button" class="link" [disabled]="!!busy()" (click)="cancel(i)">Abbrechen</button>
+                  </div>
+                } @else {
+                  <div class="tcq__actions">
+                    <button type="button" class="soft" [attr.data-key]="i.key" [disabled]="!!busy()" [attr.aria-label]="i.action.label + ': ' + i.title" (click)="act(i)">
+                      {{ busy() === i.key ? 'Wird gespeichert …' : i.action.label }}
+                    </button>
+                  </div>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Hier ist nichts mehr offen.</p>
+      }
+    }
+    @if (status()) {<p class="muted" role="status">{{ status() }}</p>}
+    @if (error()) {<p class="tcq__error" role="alert">{{ error() }}</p>}
+  </section>
+}

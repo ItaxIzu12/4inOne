@@ -1,0 +1,107 @@
+@if (loadError()) {
+  <section class="hl" [attr.aria-labelledby]="'pp-h-' + tripId()">
+    <h3 class="hl__title" [id]="'pp-h-' + tripId()"><app-icon name="package" aria-hidden="true" />In Vorräte</h3>
+    <p class="muted small">{{ loadError() }} <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+  </section>
+} @else if (state(); as s) {
+  <section class="hl" [attr.aria-labelledby]="'pp-h-' + tripId()" [attr.aria-busy]="busy()">
+    <h3 class="hl__title" [id]="'pp-h-' + tripId()"><app-icon name="package" aria-hidden="true" />In Vorräte</h3>
+
+    @if (taken().length) {
+      <ul class="pp__taken">
+        @for (i of taken(); track i.item) {
+          <li>
+            <app-icon name="check" aria-hidden="true" />
+            <span><span><b>{{ i.name }}</b> → {{ i.taken!.product.name }}</span><small>{{ i.taken!.text }}@if (i.taken!.by) { · {{ i.taken!.by }}}</small></span>
+            <button type="button" class="btn-link" [disabled]="undoing() === i.item" [attr.aria-label]="'Übernahme von ' + i.name + ' zurücknehmen'" (click)="undo(i)">
+              {{ undoing() === i.item ? 'Wird zurückgenommen …' : 'Zurücknehmen' }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (summary()) {
+      <p class="pp__summary" role="status">{{ summary() }}</p>
+    }
+
+    @if (!editing()) {
+      @if (s.open) {
+        <p class="muted small">{{ s.open }} {{ s.open === 1 ? 'Artikel ist' : 'Artikel sind' }} noch nicht im Vorrat. Nichts wird automatisch übernommen.</p>
+        <div class="hl__actions">
+          <button type="button" class="btn-secondary" (click)="start()"><app-icon name="plus" aria-hidden="true" />In Vorräte übernehmen</button>
+        </div>
+      } @else {
+        <p class="muted small">Alles aus diesem Einkauf steht im Vorrat.</p>
+      }
+    } @else {
+      <form class="pp__form" (submit)="$event.preventDefault(); submit()" novalidate>
+        <ul class="pp__lines">
+          @for (d of drafts(); track d.item; let idx = $index) {
+            <li class="pp__line" [class.is-done]="d.result?.status === 'added' || d.result?.status === 'already'" [class.is-failed]="d.result?.status === 'failed'">
+              <label class="pp__check">
+                <input type="checkbox" [checked]="d.include" [disabled]="d.result?.status === 'added'" (change)="patch(idx, { include: $any($event.target).checked })" />
+                <span><b>{{ d.name }}</b>@if (d.quantity) {<small> · gekauft: {{ d.quantity }}</small>}</span>
+              </label>
+              @if (d.result?.status === 'added') {
+                <p class="pp__result pp__result--ok"><app-icon name="check" aria-hidden="true" />Übernommen</p>
+              } @else if (d.result?.status === 'already') {
+                <p class="pp__result pp__result--ok"><app-icon name="check" aria-hidden="true" />War schon im Vorrat</p>
+              } @else if (d.include) {
+                <div class="pp__grid">
+                  <div class="hl__field pp__product">
+                    <span class="hl__label" [id]="'pp-prod-' + d.item">Produkt</span>
+                    <app-select [ariaLabelledby]="'pp-prod-' + d.item" [options]="productOptions()" [value]="d.product" placeholder="Produkt wählen …" (valueChange)="patch(idx, { product: $event })" />
+                    @if (isNew(d)) {
+                      <input class="pp__input" [attr.aria-label]="'Name des neuen Produkts für ' + d.name" maxlength="80" [value]="d.newName" (input)="patch(idx, { newName: $any($event.target).value })" />
+                    }
+                  </div>
+                  <div class="hl__field pp__amount">
+                    <label class="hl__label" [for]="'pp-amount-' + d.item">Menge</label>
+                    <input class="pp__input" [id]="'pp-amount-' + d.item" inputmode="decimal" maxlength="10" [value]="d.amount" (input)="patch(idx, { amount: $any($event.target).value })" />
+                  </div>
+                  <div class="hl__field pp__unit">
+                    <span class="hl__label" [id]="'pp-unit-' + d.item">Einheit</span>
+                    <app-select [ariaLabelledby]="'pp-unit-' + d.item" [options]="unitOptions()" [value]="d.unit" (valueChange)="patch(idx, { unit: $event })" />
+                  </div>
+                  <div class="hl__field pp__location">
+                    <span class="hl__label" [id]="'pp-loc-' + d.item">Lagerort</span>
+                    <app-select [ariaLabelledby]="'pp-loc-' + d.item" [options]="locationOptions()" [value]="d.location" (valueChange)="patch(idx, { location: $event })" />
+                  </div>
+                  <div class="hl__field pp__expiry">
+                    <span class="hl__label" [id]="'pp-exp-' + d.item">Haltbar</span>
+                    <app-select [ariaLabelledby]="'pp-exp-' + d.item" [options]="expiryKinds" [value]="d.expiryKind" (valueChange)="patch(idx, { expiryKind: $any($event) })" />
+                    @if (d.expiryKind !== 'keine') {
+                      <app-date-picker mode="date" [clearable]="true" [ariaLabelledby]="'pp-exp-' + d.item" [value]="d.expiryDate" (valueChange)="patch(idx, { expiryDate: $event })" />
+                    }
+                  </div>
+                </div>
+                @if (tried() && lineError(d)) {
+                  <p class="field-error">{{ lineError(d) }}</p>
+                }
+                @if (d.result?.status === 'failed') {
+                  <p class="field-error" role="alert">Nicht übernommen: {{ d.result?.error || 'Unbekannter Fehler.' }}</p>
+                }
+              }
+            </li>
+          }
+        </ul>
+        @if (!canManage()) {
+          <p class="muted small">Neue Produkte legen Erwachsene an. Du kannst in vorhandene Produkte übernehmen.</p>
+        }
+        <div class="hl__actions">
+          <button type="submit" class="btn-primary" [disabled]="busy() || !chosen()">
+            {{ busy() ? 'Wird übernommen …' : chosen() === 1 ? '1 Artikel übernehmen' : chosen() + ' Artikel übernehmen' }}
+          </button>
+          <button type="button" class="btn-link" [disabled]="busy()" (click)="cancel()">{{ summary() ? 'Fertig' : 'Abbrechen' }}</button>
+        </div>
+      </form>
+    }
+
+    @if (error()) {
+      <p class="field-error" role="alert">{{ error() }}</p>
+    }
+  </section>
+} @else {
+  <p class="muted small" role="status">Vorräte werden geprüft …</p>
+}

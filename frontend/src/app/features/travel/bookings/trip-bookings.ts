@@ -3,7 +3,8 @@ import { STATUS_LABEL_TONE } from '../shared/travel-logic';
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
-import { BookingKind, ReisenApi, Trip, TripBooking } from '../data/travel-api.service';
+import { BookingKind, ReisenApi, TravelDocument, Trip, TripBooking } from '../data/travel-api.service';
+import { STAY_TYPE_LABELS, stayNightsText, travelDuration } from '../shared/planning-logic';
 import { BOOKING_META, BOOKING_ORDER, BOOKING_STATUS, bookingGaps, bookingSpan, bookingTitle, bookingWhen } from '../shared/booking-logic';
 import { formatMoney } from '../shared/travel-logic';
 
@@ -31,6 +32,24 @@ export class TripBookings {
   readonly add = output<BookingKind>();
   readonly edit = output<TripBooking>();
   readonly convert = output<void>();
+  /** Dokumente der Reise (eigene und freigegebene) – je Buchung die zugeordneten (Planung 05.12.2026). */
+  readonly documents = input<TravelDocument[]>([]);
+  readonly addDocument = output<TripBooking>();
+  readonly openDocument = output<TravelDocument>();
+  protected readonly stayTypes = STAY_TYPE_LABELS;
+  protected readonly nights = stayNightsText;
+  protected readonly duration = travelDuration;
+  docsFor(b: TripBooking): TravelDocument[] {
+    return this.documents().filter((d) => d.booking === b.id);
+  }
+  /** Telefonnummer für `tel:` – nur Ziffern und führendes Plus. */
+  telHref(phone: string): string {
+    return `tel:${phone.replace(/[^\d+]/g, '')}`;
+  }
+  /** Fahrten (mit Ab- und Ankunftszeit) zeigen Spanne und Dauer statt „von – bis“. */
+  isRide(b: TripBooking): boolean {
+    return ['FLIGHT', 'TRAIN', 'BUS', 'FERRY', 'TRANSFER'].includes(b.kind);
+  }
 
   protected readonly meta = BOOKING_META;
   protected readonly status = BOOKING_STATUS;
@@ -47,6 +66,12 @@ export class TripBookings {
   /** Ganze Buchungsnummern, die gerade aufgedeckt sind (nur im Speicher dieser Ansicht). */
   readonly revealed = signal<Record<number, string>>({});
   readonly revealError = signal('');
+  /** Buchung, deren Adresse gerade kopiert wurde (Knopf zeigt kurz „Kopiert“). */
+  readonly copied = signal<number | null>(null);
+  /** Ansage für Screenreader und Fehlerhinweis beim Kopieren (A11y-/Usability-Audit U1, 19.12.2026). */
+  readonly copyStatus = signal('');
+  readonly copyError = signal('');
+  private copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   when(b: TripBooking, end = false): string {
     return end
@@ -57,9 +82,26 @@ export class TripBookings {
   day(b: TripBooking): string {
     return bookingWhen(b.start_date, null, null, b.start_tz);
   }
-  /** „Anbieter · Adresse · 310,00 €“ – nur, was eingetragen ist. */
+  /** „Anbieter · 310,00 €“ – nur, was eingetragen ist. Die Adresse steht in eigener Zeile mit „Adresse kopieren“. */
   details(b: TripBooking): string {
-    return [b.provider, b.address, this.cost(b)].filter((v) => v?.trim()).join(' · ');
+    return [b.provider, this.cost(b)].filter((v) => v?.trim()).join(' · ');
+  }
+  /** Adresse in die Zwischenablage, z. B. für Taxi oder Karten-App (Usability-Audit U1, 19.12.2026). */
+  async copyAddress(b: TripBooking): Promise<void> {
+    this.copyError.set('');
+    try {
+      await navigator.clipboard.writeText(b.address.trim());
+      this.copied.set(b.id);
+      this.copyStatus.set('Adresse von ' + this.title(b) + ' kopiert.');
+      clearTimeout(this.copyTimer);
+      this.copyTimer = setTimeout(() => {
+        this.copied.set(null);
+        this.copyStatus.set('');
+      }, 2500);
+    } catch {
+      this.copied.set(null);
+      this.copyError.set('Kopieren hat nicht geklappt – die Adresse steht auf der Karte zum Abschreiben.');
+    }
   }
   cost(b: TripBooking): string {
     return b.cost_amount && b.cost_currency ? formatMoney(b.cost_amount, b.cost_currency) : '';

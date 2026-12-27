@@ -1,0 +1,125 @@
+// Planner Phase 09: Herkunft eines verknüpften Eintrags – gleicher Aufbau wie das Tagesblatt (org-day-sheet.scss).
+.ss {
+  display: grid;
+  gap: var(--space-4);
+}
+.ss__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-right: var(--space-8); // Platz für das Schließen-Kreuz
+}
+.ss__icon {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+}
+.ss__icon app-icon {
+  width: 20px;
+  height: 20px;
+}
+.ss__icon.is-area-finanzen {
+  background: var(--finance-soft);
+  color: var(--finance-accent);
+}
+.ss__icon.is-area-haushalt {
+  background: var(--household-soft);
+  color: var(--household-accent);
+}
+.ss__icon.is-area-reisen {
+  background: var(--travel-soft);
+  color: var(--travel-accent);
+}
+.ss__origin {
+  margin: 0 0 2px;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.ss__head h2 {
+  margin: 0;
+  font-size: var(--fs-title, 1.25rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.ss__facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.ss__facts div {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: var(--space-2);
+}
+.ss__facts dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.ss__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ss__note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-secondary);
+  line-height: 1.5;
+}
+.ss__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+// Knöpfe wie die Seitenaktionen der Organisation (organization.scss › .primary/.secondary), hier gekapselt
+.ss__actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--fs-button);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease-out, border-color var(--motion-fast) ease-out;
+}
+.ss__actions .primary {
+  border: var(--border-width) solid var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.ss__actions .primary:hover {
+  background: var(--accent-hover);
+}
+.ss__actions .secondary {
+  border: var(--border-width) solid light-dark(#e4d9f4, #3b3149);
+  background: var(--accent-soft);
+  color: light-dark(#5a3388, #ba9fdb);
+}
+.ss__actions .secondary:hover {
+  border-color: #cdb8ec;
+}
+.ss__actions .secondary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.ss__actions button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.ss__actions app-icon {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 480px) {
+  .ss__actions button {
+    flex: 1 1 100%;
+  }
+}

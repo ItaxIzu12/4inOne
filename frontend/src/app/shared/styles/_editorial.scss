@@ -14,10 +14,10 @@
   --forest: #101820; // dunkle Bänder (Verknüpfen, Abschluss)
   --evergreen: #0e7957; // Akzent: Links, Fortschritt, aktive Zustände
   --line: #dfdcd5;
-  // Schriften global (styles.css): Manrope für Überschriften, Inter für Text
-  --display: var(--font-display, 'Manrope', sans-serif);
-  --sans: var(--font-body, 'Inter', sans-serif);
-  --radius: 20px;
+  // Schriften global (styles.css): Figtree für Überschriften und Text
+  --display: var(--font-display, 'Figtree', sans-serif);
+  --sans: var(--font-body, 'Figtree', sans-serif);
+  --radius: 16px;
   --shadow: 0 1px 2px rgb(16 24 32 / 0.05), 0 12px 32px -8px rgb(16 24 32 / 0.14);
   --shadow-lift: 0 2px 4px rgb(16 24 32 / 0.06), 0 24px 48px -12px rgb(16 24 32 / 0.22);
   --gutter: clamp(20px, 4vw, 48px);
@@ -27,12 +27,12 @@
   --finance: #0e7957;
   --finance-deep: #0e7957;
   --finance-tint: #e3f4ee;
-  --household: #955e28;
-  --household-deep: #955e28;
-  --household-tint: #fef3e8;
-  --organisation: #6a59cc;
-  --organisation-deep: #6a59cc;
-  --organisation-tint: #efecfc;
+  --household: #a85212;
+  --household-deep: #a85212;
+  --household-tint: #fff0e3;
+  --organisation: #5843c6;
+  --organisation-deep: #5843c6;
+  --organisation-tint: #f0edff;
   --travel: #126f9c;
   --travel-deep: #126f9c;
   --travel-tint: #e8f5fc;
@@ -69,15 +69,15 @@
     --c-on: #fff;
   }
   .tone-household {
-    --c: var(--household, #955e28);
-    --c-deep: var(--household-deep, #955e28);
-    --c-tint: var(--household-tint, #fef3e8);
+    --c: var(--household, #a85212);
+    --c-deep: var(--household-deep, #a85212);
+    --c-tint: var(--household-tint, #fff0e3);
     --c-on: #fff;
   }
   .tone-organisation {
-    --c: var(--organisation, #6a59cc);
-    --c-deep: var(--organisation-deep, #6a59cc);
-    --c-tint: var(--organisation-tint, #efecfc);
+    --c: var(--organisation, #5843c6);
+    --c-deep: var(--organisation-deep, #5843c6);
+    --c-tint: var(--organisation-tint, #f0edff);
     --c-on: #fff; // 5,0:1 auf Ocker
   }
   .tone-travel {

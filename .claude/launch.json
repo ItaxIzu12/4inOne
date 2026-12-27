@@ -41,6 +41,20 @@
         "frontend/dist/frontend/browser"
       ],
       "port": 4299
+    },
+    {
+      "name": "frontend-4201",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "ng",
+        "serve",
+        "--port",
+        "4201"
+      ],
+      "cwd": "frontend",
+      "port": 4201
     }
   ]
 }
