@@ -21,6 +21,8 @@ Schutzschicht · *niedrig* – Härtung, Fehlverhalten ohne Abfluss.
 | F-08 | niedrig | Beim Ersetzen einer Datei wurde die alte vor dem Speichern gelöscht | Datenverlust, wenn das Speichern scheitert | alte Datei erst nach dem Commit löschen (Dokumente, Ideenfotos) |
 | F-09 | niedrig | Ein sehr früher Klick auf „Offline“ entfernte die Kopie eines Dokuments nicht | Kopie bleibt entgegen der Absicht auf dem Gerät | wartet auf den Stand des Geräts (`document-list.ts`) |
 | F-10 | niedrig | Fehlende eigene Schlüssel fielen im Betrieb nicht auf | F-11 bleibt unbemerkt | `check --deploy` warnt mit `4inone.W004` |
+| F-12 | mittel | `npm audit`: `vite` 8.3.5 (kritisch, Codeausführung über einen im Netz erreichbaren Entwicklungsserver), `domutils` 4.0.2 (hoch), `semver` 7.8.5 (mittel), dazu `@angular/build` und `@angular/cli` als Abhängige | nur Bauwerkzeuge, nicht in der ausgelieferten App; Risiko für den Entwicklungsrechner | `@angular/build`, `@angular/cli` und `@angular/ssr` 22.3.2, `domutils` 4.1.2; damit `vite` 8.3.8 und `semver` 7.8.6. `npm audit` meldet 0. Das Angular-Framework selbst bleibt auf 22.2.5 |
+| F-13 | mittel | Zugriffslogs von nginx und gunicorn enthielten vollständige Adressen, also auch Suchtexte (`?q=…`) und den Referer | Reiseziele oder Namen im Log des Servers | nur noch der Pfad, ohne Referer (`deploy/nginx/4inone.conf`, `deploy/docker/nginx/4inone.conf.template`, `deploy/docker/backend.Dockerfile`); mit echtem nginx und gunicorn geprüft, Test in `core/test_deploy_schedule.py` |
 
 F-06, F-07 und F-09 sind durch Frontend-Tests abgedeckt (`boarding-offline.spec.ts`, `trip-store.spec.ts`,
 `settings.spec.ts`, `e2e/reisen-offline.spec.ts`, `e2e-fullstack/reise-offline.spec.ts`), F-10 durch
@@ -30,10 +32,8 @@ F-06, F-07 und F-09 sind durch Frontend-Tests abgedeckt (`boarding-offline.spec.
 
 | # | Schwere | Befund | Einschätzung | nächster Schritt |
 |---|---|---|---|---|
-| F-11 | mittel | Ohne `BOARDING_PASS_KEYS` und `TRAVEL_DOCUMENT_KEYS` hängen Ausweise und Bordkarten am `SECRET_KEY` (T12, O7) | ein Leck öffnet Sitzungen und Dokumente | **Auflage 1**; `deploy/docker/env.example` ergänzen (Freigabe `deploy/`) |
-| F-12 | mittel | `npm audit`: `vite` 8.3.5 (kritisch, Codeausführung über einen im Netz erreichbaren Entwicklungsserver), `domutils` 4.0.2 (hoch), `semver` 7.8.5 (mittel), dazu `@angular/build` und `@angular/cli` als Abhängige | hier **nicht release-relevant**: nur Bauwerkzeuge, der Entwicklungsserver läuft ohne `--host` und nie in Produktion, ausgeliefert werden statische Dateien. Risiko für den Entwicklungsrechner: nie mit `--host` starten | kontrolliertes Update als eigener Schritt; `npm audit fix` ändert auch andere Pakete und wurde nur als Probelauf ausgeführt |
-| F-13 | mittel | Zugriffslogs von nginx und gunicorn enthalten vollständige Adressen, also auch Suchtexte (`?q=…`) | Reiseziele oder Namen landen im Log des Servers | Logformat ohne Abfrageteil (Freigabe `deploy/`), bis dahin kurze Aufbewahrung (**Auflage 4**) |
-| F-14 | mittel | Die Anleitung zum Zurückspielen sagt nicht, dass `SECRET_KEY` und Schlüssel im Backup fehlen und ohne sie Ausweise und Bordkarten verloren sind; `/tmp/restore` wird weder angelegt noch danach gelöscht | Datenverlust im Ernstfall, Klartext-Reste auf dem Server | Hinweis steht jetzt in `docs/GO_LIVE.md`; `deploy/ANLEITUNG.md` und `deploy/docker/ANLEITUNG.md` anpassen (Freigabe `deploy/`), Probe auf dem Server (**Auflage 2**) |
+| F-11 | mittel | Ohne `BOARDING_PASS_KEYS` und `TRAVEL_DOCUMENT_KEYS` hängen Ausweise und Bordkarten am `SECRET_KEY` (T12, O7) | ein Leck öffnet Sitzungen und Dokumente | **Auflage 1**; Vorlagen und Anleitungen nennen die Schlüssel seit 27.12.2026, setzen muss sie der Betrieb |
+| F-14 | mittel | Das Zurückspielen eines echten Backups ist auf dem Server nie erprobt. Die Anleitungen nennen seit 27.12.2026 die nötigen Schlüssel und löschen die entpackten Daten wieder (vorher fehlte beides) | Datenverlust im Ernstfall, wenn Schlüssel oder `age`-Datei fehlen | Probe auf dem Server (**Auflage 2**) |
 | F-15 | mittel | Kein Virenscanner; PDF-Prüfung erkennt aktive Inhalte nur am Aufbau (T23, T25, T26, O9) | Dateien werden nur im Browser angezeigt, nie auf dem Server ausgeführt | eigener Dienst, Freigabe |
 | F-16 | mittel | Übrige Dokumente, Fotos und Datenbank liegen unverschlüsselt auf dem Server (T11); Zwei-Faktor-Geheimnisse ebenso (Foundation Audit M2) | Schutz nur durch Dateirechte und Datenträger | Plattenverschlüsselung bestätigen (**Auflage 3**); Verschlüsselung im Code wäre eine Datenmigration, Freigabe |
 | F-17 | niedrig | Pillow 13.0.0, CVE-2026-137940, noch keine Korrektur | betrifft `ImageMath`, hier nicht verwendet; Ausnahme in der CI ist freigegeben | aktualisieren, sobald eine Version erscheint |
@@ -42,6 +42,7 @@ F-06, F-07 und F-09 sind durch Frontend-Tests abgedeckt (`boarding-offline.spec.
 | F-20 | niedrig | Signatur von Wallet-Dateien wird nicht geprüft | eine gefälschte Datei schadet nur der eigenen Anzeige | – |
 | F-21 | niedrig | Downloads ohne eigenes Limit, kein Änderungsprotokoll je Feld (T7, T22) | nur eigene und geteilte Dateien | bei Bedarf |
 | F-22 | niedrig | Verwaiste Dateien aus Kontolöschungen vor dem 04.12.2026 (T18, O8) | nur lokal bzw. auf dem Server im privaten Speicher | Aufräumen mit Probelauf, Freigabe |
+| F-23 | niedrig | Fehlerzeilen von nginx (z. B. Backend nicht erreichbar) nennen weiter die volle Adresse | selten, nur bei Störungen; nginx kann das nicht abschalten | kurze Aufbewahrung; Hinweise unterhalb von „error“ werden nicht mehr geschrieben |
 
 ## 3. Vermutet und widerlegt
 

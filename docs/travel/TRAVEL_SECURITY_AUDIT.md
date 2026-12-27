@@ -14,8 +14,8 @@ Einzelne Befunde: `TRAVEL_SECURITY_FINDINGS.md` · Datenschutz: `TRAVEL_PRIVACY_
 |---|---|---|---|
 | kritisch | 0 | – | 0 |
 | hoch | 0 | – | 0 |
-| mittel | 11 | 5 | 6 |
-| niedrig | 11 | 5 | 6 |
+| mittel | 11 | 7 | 4 |
+| niedrig | 12 | 5 | 7 |
 
 **Produktionsfreigabe:** Aus Sicht dieser Prüfung liegt kein ungelöstes kritisches oder hohes Problem vor, das eine
 Freigabe blockiert. Die Freigabe hängt aber an den **Auflagen in § 6**; sie sind Betriebsaufgaben und im Code nicht
@@ -51,13 +51,13 @@ fremde Bordkarten nicht. Ehemalige Teilnehmende bekommen 404, auch für das eige
 | Path Traversal | Speichername zufällig, Originalname nie im Pfad | – |
 | öffentliche Dokumenten-URLs | keine: privater Speicher ohne URL, Auslieferung nur über geprüfte Endpunkte | – |
 | unberechtigte Downloads | Dokumente, Originale, Titelbilder, Ideenfotos: gleiche Abfrage wie die Liste | – |
-| Logs | Anwendung: nur IDs und Fehlerarten; Zugriffslogs enthalten Suchtexte aus der Adresse | F-13 |
+| Logs | Anwendung: nur IDs und Fehlerarten; Zugriffslogs enthielten Suchtexte (**behoben**), Fehlerzeilen von nginx nennen sie noch | F-13, F-23 |
 | Secrets, Konfiguration | 281 Commits durchsucht: nur Platzhalter; Schlüssel-Ableitung aus `SECRET_KEY` jetzt mit Warnung | F-10, F-11 |
 | PWA-Caching | Service Worker hält nur die App selbst, `/api/` ausgenommen, Antworten `no-store` | – |
 | Löschen, Aufbewahren | Kontolöschung ließ private Buchungen zurück (**behoben**) | F-05 |
-| Backup, Wiederherstellung | verschlüsselt mit `age`, 14 Tage; Anleitung unvollständig, Rückspielung lokal erprobt | F-14 |
+| Backup, Wiederherstellung | verschlüsselt mit `age`, 14 Tage; Anleitung ergänzt, Rückspielung nur lokal erprobt | F-14 |
 | Connection Engine | beide Enden sichtbar **und** schreibbar; Vorschläge beim Annehmen neu berechnet; keine Lücke gefunden | – |
-| Abhängigkeiten | Python: 1 bekannte, hier nicht erreichbar; npm: 5 in Bauwerkzeugen | F-12, F-17 |
+| Abhängigkeiten | Python: 1 bekannte, hier nicht erreichbar; npm: 5 in Bauwerkzeugen (**behoben**) | F-12, F-17 |
 | Docker, Produktion | nur `web` erreichbar, Backend ohne Root, nur lesbar, ohne Rechte; `nginx -t` und Compose gültig | – |
 
 ### Externe Integrationen
@@ -88,7 +88,7 @@ fremde Bordkarten nicht. Ehemalige Teilnehmende bekommen 404, auch für das eige
 | `nginx -t` (beide Wege), `docker compose config` | bestanden |
 | Rückspielung mit Wegwerf-Datenbanken (`pg_dump`/`pg_restore`, Dateien) | Daten lesbar mit gleichem Schlüssel, **unlesbar** mit anderem |
 | `pip-audit` | 1 (Pillow, F-17) |
-| `npm audit` | 5: 2 kritisch, 1 hoch, 2 mittel nach Einstufung der Datenbank, alle in Bauwerkzeugen (F-12) |
+| `npm audit` | 5: 2 kritisch, 1 hoch, 2 mittel nach Einstufung der Datenbank, alle in Bauwerkzeugen; nach dem Update 0 (F-12) |
 | Secrets in der Git-Historie (eigenes Suchskript) | nur Platzhalter |
 
 ## 5. Nicht durchführbar oder nicht geprüft
@@ -109,6 +109,6 @@ fremde Bordkarten nicht. Ehemalige Teilnehmende bekommen 404, auch für das eige
    `manage.py check --deploy` darf `4inone.W004` nicht mehr melden.
 2. Ein echtes Backup auf dem Server zurückspielen, einschließlich `age` und der Schlüssel (F-14).
 3. Zweiten Ort für Backups (`BACKUP_REMOTE`) und verschlüsselte Datenträger bestätigen (F-14, F-16).
-4. Zugriffslogs ohne Suchtexte oder mit kurzer Aufbewahrung (F-13).
+4. Neue nginx-Konfiguration und neues Backend-Image einspielen (F-13), Logs nur kurz aufbewahren (F-23).
 5. Impressum, Datenschutzerklärung und Nutzungsbedingungen: derzeit Platzhalter (`docs/GO_LIVE.md` Punkt 1).
-6. Vor dem Start `pip-audit` und `npm audit` erneut ausführen; die Bauwerkzeuge aktualisieren (F-12).
+6. Vor dem Start `pip-audit` und `npm audit` erneut ausführen.
