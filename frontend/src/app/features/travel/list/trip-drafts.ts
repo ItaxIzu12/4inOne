@@ -45,6 +45,7 @@ export class TripDrafts {
   readonly drafts = signal<TripDraft[]>([]);
   readonly shown = computed(() => this.drafts().filter((d) => matchesQuery({ ...d, places: [] }, this.query())));
   readonly loaded = signal(false);
+  readonly loadError = signal(false);
   readonly note = signal('');
   readonly today = localDay(new Date());
   readonly timezoneOptions = timezoneOptions();
@@ -78,9 +79,13 @@ export class TripDrafts {
     this.api.drafts().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (list) => {
         this.drafts.set(list);
+        this.loadError.set(false);
         this.loaded.set(true);
       },
-      error: () => this.loaded.set(true),
+      error: () => {
+        this.loadError.set(true);
+        this.loaded.set(true);
+      },
     });
   }
 

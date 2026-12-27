@@ -2,11 +2,14 @@
   <div class="card-head">
     <h2 id="bp-title" class="card-title"><app-icon name="ticket" aria-hidden="true" />Bordkarten</h2>
   </div>
+  @if (loadError()) {
+    <p class="bp__empty" role="alert">{{ loadError() }} <button type="button" class="link" (click)="retry()">Erneut versuchen</button></p>
+  }
   @if (current().length) {
     <ul class="bp__list">
       @for (p of current(); track p.id) {
         <li>
-          <button type="button" class="bp__item" (click)="openId.set(p.id)">
+          <button type="button" class="bp__item" (click)="show(p.id)">
             <app-icon name="ticket" aria-hidden="true" />
             <span class="bp__text"><b>{{ route(p) }}</b>@if (meta(p)) {<small class="num">{{ meta(p) }}</small>}<small class="bp__status" [class.is-open]="!p.booking">{{ status(p) }}</small></span>
             <span class="bp__go">Zeigen<app-icon name="arrow" aria-hidden="true" /></span>
@@ -14,7 +17,7 @@
         </li>
       }
     </ul>
-  } @else if (loaded()) {
+  } @else if (loaded() && !loadError()) {
     <p class="bp__empty">Nach dem Online-Check-in die Bordkarte der Airline hinzufügen – als PDF, Wallet-Datei (.pkpass) oder Screenshot. Der Code ist dann auch ohne Netz da.</p>
   }
   @if (replaced().length) {
@@ -23,7 +26,7 @@
       <ul class="bp__list">
         @for (p of replaced(); track p.id) {
           <li>
-            <button type="button" class="bp__item bp__item--old" (click)="openId.set(p.id)">
+            <button type="button" class="bp__item bp__item--old" (click)="show(p.id)">
               <app-icon name="archive" aria-hidden="true" />
               <span class="bp__text"><b>{{ route(p) }}</b>@if (meta(p)) {<small class="num">{{ meta(p) }}</small>}<small class="bp__status">{{ status(p) }}</small></span>
               <span class="bp__go">Zeigen<app-icon name="arrow" aria-hidden="true" /></span>
@@ -51,6 +54,6 @@
 </section>
 
 @if (open(); as p) {
-  <app-boarding-pass-view [pass]="p" [tripTitle]="trip().title" (closed)="openId.set(null)" (remove)="remove($event)" (assign)="assign($event)" />
+  <app-boarding-pass-view [pass]="p" [tripTitle]="trip().title" [error]="viewError()" (closed)="show(null)" (remove)="remove($event)" (assign)="assign($event)" />
 }
 <app-boarding-import [trip]="trip()" [file]="importFile()" (closed)="importFile.set(null)" (imported)="imported($event)" />

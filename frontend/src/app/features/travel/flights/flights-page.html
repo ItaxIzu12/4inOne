@@ -39,7 +39,7 @@
                 [showLeg]="!j.leg"
                 [hasPass]="!!passFor(f)"
                 [canEdit]="canEdit(f)"
-                (openPass)="openPassId.set(passFor(f)!.id)"
+                (openPass)="passError.set(''); openPassId.set(passFor(f)!.id)"
                 (edit)="edit(f)"
                 (checkIn)="setCheckedIn(f, $event)"
               />
@@ -109,7 +109,7 @@
 >
 
 @if (openPass(); as pass) {
-  <app-boarding-pass-view [pass]="pass" [tripTitle]="pass.trip_title || ''" (closed)="openPassId.set(null)" (remove)="removePass($event)" (assign)="assignPass($event)" />
+  <app-boarding-pass-view [pass]="pass" [tripTitle]="pass.trip_title || ''" [error]="passError()" (closed)="openPassId.set(null)" (remove)="removePass($event)" (assign)="assignPass($event)" />
 }
 @if (selectedTrip(); as trip) {
   <app-booking-editor [trip]="trip" [request]="bookingRequest()" (saved)="saved()" (removed)="saved()" (closed)="bookingRequest.set(null)" />

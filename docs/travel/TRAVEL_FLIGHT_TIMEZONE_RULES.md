@@ -40,6 +40,10 @@ doppelter Frist gilt das erste Vorkommen (die Frist ist eine Erinnerung, kein Ab
   den Ortsdaten (`dayShift`).
 - Die **Dauer** ist immer `ends_at − starts_at` und damit unabhängig von Zonen und Sommerzeit: FRA 13:25 MESZ → HND
   08:50 JST (+1) = 12 Std. 25 Min.; JFK 22:00 EDT → FRA 11:00 MEZ in der Nacht der Zeitumstellung = 8 Std.
+- **Ankunft am Kalendertag davor** (27.12.2026): Nur bei Flügen und nur mit beiden Uhrzeiten erlaubt; es zählt der
+  Zeitpunkt (AKL 10.07. 08:00 → HNL 09.07. 18:45 = 8 Std. 45 Min.). Ohne Uhrzeiten: „Ankunft vor dem Abflugtag geht nur
+  über die Datumsgrenze – bitte beide Uhrzeiten angeben.“ Für alle anderen Buchungsarten bleibt das Ende am oder nach
+  dem Beginn. Datenbankregel `trip_booking_end_after_start` (Migration `0034`) prüft dasselbe.
 - Ohne Ankunftszeit keine Dauer („Ankunft offen“).
 - Liegt die Ankunft als Zeitpunkt vor dem Abflug, wird gespeichert nichts: „Die Ankunft liegt vor dem Abflug – bitte
   Datum, Uhrzeit und Zeitzone prüfen.“ Westwärts kann die Ankunft nach Ortsuhr früher sein (FRA 10:30 → JFK 13:05) –
@@ -49,4 +53,5 @@ doppelter Frist gilt das erste Vorkommen (die Frist ist eine Erinnerung, kein Ab
 
 Backend `test_flight_system.py` (`test_classify_*`, `test_long_haul_*`, `test_westbound_*`, `test_overnight_*`,
 `test_nonexistent_*`, `test_double_local_time_*`); Unit `flight-logic.spec.ts` („Ortszeit an Tagen der
-Zeitumstellung“); E2E `reisen-fluege.spec.ts` (Formular).
+Zeitumstellung“); E2E `reisen-fluege.spec.ts` (Formular),
+`reisen-fehler.spec.ts` (Datumsgrenze); Backend `test_qa_travel.py` (Datumsgrenze, Jahreswechsel, halbe Stunden).

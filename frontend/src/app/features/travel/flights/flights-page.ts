@@ -6,7 +6,7 @@ import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { ReisenApi, Trip, TripBooking } from '../data/travel-api.service';
 import { BoardingPass } from '../shared/boarding-logic';
-import { BoardingPasses } from '../shared/boarding/boarding-passes';
+import { BoardingPasses, boardingError } from '../shared/boarding/boarding-passes';
 import { BoardingPassView } from '../shared/boarding/boarding-pass-view';
 import { FlightCard } from '../shared/flight-card/flight-card';
 import { TravelEditorialTheme } from '../shared/travel-editorial-theme';
@@ -36,6 +36,8 @@ export class FlightsPage {
   readonly trips = signal<Trip[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
+  /** Löschen/Zuordnen einer Bordkarte gescheitert – steht in der Vollbild-Ansicht. */
+  readonly passError = signal('');
   readonly tripId = signal<number | null>(null);
   readonly openPassId = signal<number | null>(null);
   readonly openPass = computed(() => this.passes().find((p) => p.id === this.openPassId()) ?? null);
@@ -143,17 +145,22 @@ export class FlightsPage {
 
   /** Flug einer Bordkarte bestätigen oder lösen (Original-Import, docs/travel/TRAVEL_BOARDING_PASS_IMPORT.md). */
   assignPass(event: { pass: BoardingPass; booking: number | null }): void {
+    this.passError.set('');
     this.api
       .assignBoardingPass(event.pass.id, event.booking)
       .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: () => this.refresh(), error: () => undefined });
+      .subscribe({ next: () => this.refresh(), error: (error) => this.passError.set(boardingError(error, 'Die Zuordnung ließ sich nicht speichern.')) });
   }
 
   removePass(pass: BoardingPass): void {
+    this.passError.set('');
     this.api
       .deleteBoardingPass(pass.id)
       .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: () => (this.openPassId.set(null), this.refresh()), error: () => undefined });
+      .subscribe({
+        next: () => (this.openPassId.set(null), this.refresh()),
+        error: (error) => this.passError.set(boardingError(error, 'Die Bordkarte ließ sich nicht löschen.')),
+      });
   }
 
   loadArchive(open: boolean): void {

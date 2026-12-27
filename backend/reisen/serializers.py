@@ -539,7 +539,12 @@ class TripBookingSerializer(TripScopedSerializer):
                 errors[field] = BOOKING_FIELD_LABELS[field]
         start_date, end_date = current('start_date'), current('end_date')
         if start_date and end_date and end_date < start_date:
-            errors['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.'
+            # Über die Datumsgrenze kommt ein Flug am Kalendertag davor an (Tokio 00:05 → Los Angeles am Vortag). Ob das
+            # stimmt, zeigen erst die Zeitpunkte unten – dafür braucht es beide Uhrzeiten.
+            if kind != TripBooking.Kind.FLIGHT:
+                errors['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.'
+            elif not (current('start_time') and current('end_time')):
+                errors['end_date'] = 'Ankunft vor dem Abflugtag geht nur über die Datumsgrenze – bitte beide Uhrzeiten angeben.'
         if current('cost_amount') is not None and not current('cost_currency'):
             errors['cost_currency'] = 'Bitte gib die Währung an.'
         fee = current('cancellation_fee')

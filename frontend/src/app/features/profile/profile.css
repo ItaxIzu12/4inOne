@@ -215,8 +215,8 @@
 }
 .delete-account__confirm {
   border: 1px solid var(--error);
-  background: var(--error);
-  color: #fff;
+  background: var(--button-danger-bg);
+  color: var(--button-danger-fg);
 }
 .delete-account__confirm:disabled,
 .delete-account__cancel:disabled {

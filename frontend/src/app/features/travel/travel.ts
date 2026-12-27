@@ -346,7 +346,7 @@ export class Reisen {
           const where = [idea.place, idea.country].filter((v) => v.trim()).join(', ') || idea.title;
           this.tripRequest.set({ ideaId: idea.id, prefill: { destination: where, title: idea.title, notes: [idea.note, idea.url].filter((v) => v.trim()).join('\n') } });
         },
-        error: () => undefined,
+        error: () => this.listError.set('Die Idee konnte nicht geladen werden. Öffne sie in Entdecken und versuche es erneut.'),
       });
   }
   openTripEditor(trip?: Trip): void {

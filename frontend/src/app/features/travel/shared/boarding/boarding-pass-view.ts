@@ -23,6 +23,8 @@ export class BoardingPassView implements AfterViewInit {
   readonly pass = input.required<BoardingPass>();
   readonly tripTitle = input('');
   readonly canDelete = input(true);
+  /** Löschen oder Zuordnen ist gescheitert: hier zeigen, die Seite darunter ist verdeckt. */
+  readonly error = input('');
   /** Original öffnen und Flug zuordnen – nur mit Netz (auf /offline aus). */
   readonly online = input(true);
   readonly closed = output<void>();

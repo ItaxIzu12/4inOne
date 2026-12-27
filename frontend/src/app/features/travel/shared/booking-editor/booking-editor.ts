@@ -279,7 +279,11 @@ export class BookingEditor {
     if (f.needsTime && !v.start_time) out['start_time'] = 'Bitte gib die Uhrzeit an.';
     if (f.needsEnd && !v.end_date) out['end_date'] = 'Bitte wähle ein Datum.';
     if (f.endNeedsTime && !v.end_time) out['end_time'] = 'Bitte gib die Uhrzeit an.';
-    if (v.end_date && v.start_date && v.end_date < v.start_date) out['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.';
+    // Flüge über die Datumsgrenze kommen am Kalendertag davor an; mit beiden Uhrzeiten entscheidet unten der Zeitpunkt
+    if (v.end_date && v.start_date && v.end_date < v.start_date) {
+      if (kind !== 'FLIGHT') out['end_date'] = 'Das Ende darf nicht vor dem Beginn liegen.';
+      else if (!v.start_time || !v.end_time) out['end_date'] = 'Ankunft vor dem Abflugtag geht nur über die Datumsgrenze – bitte beide Uhrzeiten angeben.';
+    }
     if (v.cost_amount.trim() && parseMoneyInput(v.cost_amount) === null) out['cost_amount'] = 'Bitte gib einen gültigen Betrag ein.';
     if (v.status === 'CANCELLED' && v.cancellation_fee.trim() && !(Number(parseMoneyInput(v.cancellation_fee)) > 0))
       out['cancellation_fee'] = 'Bitte gib einen Betrag größer als 0 ein – oder lass das Feld leer.';

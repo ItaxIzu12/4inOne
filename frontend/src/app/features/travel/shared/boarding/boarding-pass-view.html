@@ -14,6 +14,9 @@
     }
   </div>
 
+  @if (error()) {
+    <p class="bpv__error" role="alert">{{ error() }}</p>
+  }
   @if (p.superseded_by) {
     <p class="bpv__replaced" role="note">Ersetzt durch eine neuere Version. Zeig am Gate die aktuelle Bordkarte.</p>
   }

@@ -2667,3 +2667,12 @@ waagerecht. Geändert:
 `.settings-logout` ist während des Abmeldens gesperrt („Wird abgemeldet …“). Scheitert es, bleibt die Seite stehen;
 unter dem Knopf steht mittig in `--error`, dass die Person noch angemeldet ist (`appErrorNotice` mit
 `persistentError`, wie im Profil). Kein neues Token, keine neue Komponente.
+
+## Reisen: Ladefehler und gescheiterte Klicks (27.12.2026)
+
+- Ein Ladefehler sieht nie aus wie „nichts vorhanden“: „Entwürfe ohne Termin“ und die Karte „Bordkarten“ zeigen
+  „… konnten nicht geladen werden.“ (`role="alert"`) mit dem Textknopf „Erneut versuchen“ (`.link`) statt des Leertexts.
+- `app-boarding-pass-view` bekommt `error`: Text `.bpv__error` (`--error`, 600, Meta-Größe) unter der Knopfzeile, weil
+  die Vollbild-Ansicht die Seite darunter verdeckt. Die Ansicht bleibt nach einem gescheiterten Löschen offen.
+- Rote Löschen-Knöpfe (`.bpv__danger`, `.delete-account__confirm`) nutzen jetzt `--button-danger-bg/-fg` statt
+  `--error` mit Weiß; im dunklen Modus war der Kontrast nur 2,15 : 1, jetzt 6,54 : 1. Keine neuen Tokens.

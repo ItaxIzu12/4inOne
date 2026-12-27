@@ -389,7 +389,9 @@ class TripBooking(TripScopedModel):
         indexes = [models.Index(fields=['trip', 'starts_at'])]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(end_date__isnull=True) | models.Q(end_date__gte=models.F('start_date')),
+                # Flüge über die Datumsgrenze kommen am Vortag an; dann zählt der Zeitpunkt (27.12.2026)
+                condition=models.Q(end_date__isnull=True) | models.Q(end_date__gte=models.F('start_date'))
+                | models.Q(kind='FLIGHT', ends_at__gte=models.F('starts_at')),
                 name='trip_booking_end_after_start',
             ),
             models.CheckConstraint(

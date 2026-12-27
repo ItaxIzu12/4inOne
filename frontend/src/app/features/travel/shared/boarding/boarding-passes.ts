@@ -18,11 +18,11 @@ interface BarcodeDetectorLike {
 type BarcodeDetectorCtor = (new (opts: { formats: string[] }) => BarcodeDetectorLike) & { getSupportedFormats?: () => Promise<string[]> };
 
 /** Text der Fehlermeldung aus einer API-Antwort (oder ein allgemeiner). */
-function errorText(error: unknown): string {
+export function boardingError(error: unknown, fallback = 'Die Bordkarte ließ sich nicht hinzufügen.'): string {
   const e = error as { status?: number; error?: { detail?: string } } | null;
   if (e?.error?.detail) return e.error.detail;
   if (e?.status === 0) return 'Keine Verbindung. Versuch es gleich noch einmal.';
-  return 'Die Bordkarte ließ sich nicht hinzufügen.';
+  return fallback;
 }
 
 /**
@@ -58,6 +58,10 @@ export class BoardingPasses {
   /** PDF oder Wallet-Datei, gerade in der Prüfung (Original-Import) */
   readonly importFile = signal<File | null>(null);
   readonly loaded = signal(false);
+  /** Laden gescheitert: nie so tun, als gäbe es keine Bordkarten. */
+  readonly loadError = signal('');
+  /** Löschen/Zuordnen gescheitert – steht in der Vollbild-Ansicht, sie verdeckt diese Karte. */
+  readonly viewError = signal('');
   readonly busy = signal(false);
   readonly message = signal('');
   readonly openId = signal<number | null>(null);
@@ -68,6 +72,14 @@ export class BoardingPasses {
     effect(() => this.load(this.trip().id));
   }
 
+  retry(): void {
+    this.load(this.trip().id);
+  }
+  show(id: number | null): void {
+    this.viewError.set('');
+    this.openId.set(id);
+  }
+
   private load(tripId: number): void {
     this.api
       .boardingPasses(tripId)
@@ -75,11 +87,15 @@ export class BoardingPasses {
       .subscribe({
         next: (passes) => {
           this.passes.set(passes);
+          this.loadError.set('');
           this.loaded.set(true);
           // Offline nur der Code aktueller Karten – Originale (PDF, Wallet) gibt es nur mit Netz
           if (this.api.cachesOffline) saveOfflinePasses(tripId, this.trip().title, passes.filter(isCurrent), new Date(), this.trip().end_date);
         },
-        error: () => this.loaded.set(true),
+        error: (error) => {
+          this.passes.update((rows) => rows.filter((p) => p.trip === tripId)); // nie Karten der vorigen Reise stehen lassen
+          this.loadError.set(boardingError(error, 'Deine Bordkarten konnten nicht geladen werden.'));
+        },
       });
   }
 
@@ -113,6 +129,7 @@ export class BoardingPasses {
 
   /** Flug bestätigen oder lösen (Vollbild-Ansicht). */
   assign(event: { pass: BoardingPass; booking: number | null }): void {
+    this.viewError.set('');
     this.api
       .assignBoardingPass(event.pass.id, event.booking)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -122,7 +139,7 @@ export class BoardingPasses {
           this.message.set(saved.booking ? 'Flug zugeordnet.' : 'Zuordnung gelöst.');
           this.changed.emit();
         },
-        error: (error) => this.message.set(errorText(error) === 'Die Bordkarte ließ sich nicht hinzufügen.' ? 'Die Zuordnung ließ sich nicht speichern.' : errorText(error)),
+        error: (error) => this.viewError.set(boardingError(error, 'Die Zuordnung ließ sich nicht speichern.')),
       });
   }
 
@@ -194,12 +211,13 @@ export class BoardingPasses {
       },
       error: (error) => {
         this.busy.set(false);
-        this.message.set(errorText(error));
+        this.message.set(boardingError(error));
       },
     });
   }
 
   remove(pass: BoardingPass): void {
+    this.viewError.set('');
     this.api
       .deleteBoardingPass(pass.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -210,7 +228,7 @@ export class BoardingPasses {
           this.load(this.trip().id);
           this.changed.emit();
         },
-        error: (error) => this.message.set(errorText(error) === 'Die Bordkarte ließ sich nicht hinzufügen.' ? 'Die Bordkarte ließ sich nicht löschen.' : errorText(error)),
+        error: (error) => this.viewError.set(boardingError(error, 'Die Bordkarte ließ sich nicht löschen.')),
       });
   }
 }
