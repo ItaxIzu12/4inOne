@@ -1,6 +1,7 @@
 import { AutoLinksApi } from './shared/features/connections/auto-links-api.service';
 import { TRAVEL_ROUTE_OPTIONS } from './features/travel/shared/travel-route-options';
 import { DemoAutoLinksApi } from './shared/features/connections/demo-auto-links-api';
+import { DemoHomeRegion, HomeRegion } from './core/region/home-region';
 import { DemoHomeLinksApi } from './shared/features/connections/demo-home-links-api';
 import { HomeLinksApi } from './shared/features/connections/home-links-api.service';
 import { DemoHomeDashboardApi, HomeDashboardApi } from './features/household/data/dashboard-api.service';
@@ -50,6 +51,7 @@ export const DEMO_PROVIDERS: Provider[] = [
   // eigene Instanz unter /demo, damit sie die Demo-API sieht (cachesOffline = false → nichts aufs Gerät)
   TripOfflineSync,
   { provide: FxService, useClass: DemoFxService },
+  { provide: HomeRegion, useClass: DemoHomeRegion },
   { provide: HomeCurrency, useClass: DemoHomeCurrency },
   { provide: ContactsApiService, useClass: DemoContactsApiService },
   { provide: HouseholdApiService, useClass: DemoHouseholdApiService },

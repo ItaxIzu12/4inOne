@@ -6,7 +6,8 @@ import { FolderEntryDto } from '../../../features/household/data/household-api.s
 import { PrivateFinanceApi } from '../../../features/finance/data/private-finance-api.service';
 import { ConnectionsApi } from './connections-api.service';
 import { ReisenApi } from '../../../features/travel/data/travel-api.service';
-import { TRANSPORT_LABELS } from '../../../features/travel/shared/travel-logic';
+import { HomeRegion } from '../../../core/region/home-region';
+import { TRANSPORT_LABELS, workdays } from '../../../features/travel/shared/travel-logic';
 
 /** Reiseart wie im Backend (reisen.models.Trip.TravelType) – für „Städtereise · Zug“ am Reisebalken. */
 const TRAVEL_TYPE_LABEL: Record<string, string> = {
@@ -264,7 +265,8 @@ export class DemoAutoLinksApi {
     }
     for (const t of this.trips()) {
       if (active('TRIP_CALENDAR').includes(String(t.id)) && t.status !== 'CANCELLED' && t.start_date <= end && t.end_date >= start) {
-        const kindOfTrip = [t.travel_type ? TRAVEL_TYPE_LABEL[t.travel_type] : '', t.transport_type ? TRANSPORT_LABELS[t.transport_type] : ''].filter(Boolean).join(' · ');
+        const off = workdays(t, this.injector.get(HomeRegion).state()); // wie das Backend (TC4, E3)
+        const kindOfTrip = [t.travel_type ? TRAVEL_TYPE_LABEL[t.travel_type] : '', t.transport_type ? TRANSPORT_LABELS[t.transport_type] : '', off ? (off === 1 ? '1 Werktag' : `${off} Werktage`) : ''].filter(Boolean).join(' · ');
         items.push({ ...this.item(`trip:${t.id}`, 'TRIP_CALENDAR', t.title, t.start_date, t.end_date, 'TRIP', t.id, 'reisen'), location: t.destination, context: kindOfTrip });
       }
       // Erinnerung an die kostenlose Stornierung (wie das Backend: nur, solange der Tag noch kommt)

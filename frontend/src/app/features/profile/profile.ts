@@ -11,6 +11,7 @@ import { Modal } from '../../shared/ui/modal/modal';
 import { AppSelect, SelectOption } from '../../shared/ui/form/select';
 import { CURRENCY_OPTIONS } from '../../shared/ui/currency/currencies';
 import { ACCOUNT_DEFAULT_HOME_CURRENCY } from '../../core/fx/home-currency';
+import { FEDERAL_STATES, FederalState } from '../../core/region/holidays';
 import { PushSettings } from './push-settings';
 import { TravelReminderSettings } from './travel-reminder-settings';
 
@@ -50,13 +51,17 @@ export class Profil {
   ];
   protected readonly weekStart = signal(String(this.auth.currentUser()?.week_start ?? 1));
   private readonly weekStartChanged = computed(() => this.weekStart() !== String(this.auth.currentUser()?.week_start ?? 1));
+  /** Travel E3: Bundesland für gesetzliche Feiertage – freiwillig, leer = Feiertage zählen nirgends mit. */
+  protected readonly stateOptions: SelectOption[] = [{ value: '', label: 'Nicht angegeben' }, ...Object.entries(FEDERAL_STATES).map(([value, label]) => ({ value, label }))];
+  protected readonly federalState = signal<string>(this.auth.currentUser()?.federal_state ?? '');
+  private readonly federalStateChanged = computed(() => this.federalState() !== (this.auth.currentUser()?.federal_state ?? ''));
   /** D41: weltweite Ortssuche (OpenStreetMap) – nur mit Zustimmung; „noch nicht gefragt“ zählt als aus. */
   protected readonly externalPlaces = signal(this.auth.currentUser()?.external_places === true);
   private readonly externalPlacesChanged = computed(() => this.externalPlaces() !== (this.auth.currentUser()?.external_places === true));
   protected readonly emailVerified = computed(() => this.auth.currentUser()?.email_verified !== false);
   private readonly nameChanged = computed(() => this.name().trim() !== (this.auth.currentUser()?.name ?? ''));
   private readonly currencyChanged = computed(() => this.homeCurrency() !== (this.auth.currentUser()?.home_currency ?? ACCOUNT_DEFAULT_HOME_CURRENCY));
-  protected readonly changed = computed(() => this.nameChanged() || this.currencyChanged() || this.reminderChanged() || this.externalPlacesChanged() || this.weekStartChanged());
+  protected readonly changed = computed(() => this.nameChanged() || this.currencyChanged() || this.reminderChanged() || this.externalPlacesChanged() || this.weekStartChanged() || this.federalStateChanged());
 
   protected save(): void {
     if (this.saving()) return;
@@ -74,6 +79,7 @@ export class Profil {
     if (this.reminderChanged()) changes.reminder_email = this.reminder();
     if (this.externalPlacesChanged()) changes.external_places = this.externalPlaces();
     if (this.weekStartChanged()) changes.week_start = Number(this.weekStart()) as 1 | 6 | 7;
+    if (this.federalStateChanged()) changes.federal_state = this.federalState() as FederalState | '';
     this.auth.updateProfile(changes).subscribe({
       next: (user) => {
         this.saving.set(false);
@@ -82,6 +88,7 @@ export class Profil {
         this.reminder.set(user.reminder_email ?? 'off');
         this.externalPlaces.set(user.external_places === true);
         this.weekStart.set(String(user.week_start ?? 1));
+        this.federalState.set(user.federal_state ?? '');
         this.saved.set(true);
       },
       error: (e: unknown) => {

@@ -58,6 +58,13 @@
         <app-select ariaLabelledby="profile-week-start" [options]="weekStartOptions" [value]="weekStart()" (valueChange)="weekStart.set($event); saved.set(false)" />
       </div>
 
+      <!-- Travel E3: Bundesland für Feiertage, freiwillig -->
+      <div class="profile-field">
+        <span class="profile-label" id="profile-federal-state">Bundesland</span>
+        <app-select ariaLabelledby="profile-federal-state" [options]="stateOptions" [value]="federalState()" (valueChange)="federalState.set($event); saved.set(false)" />
+        <p class="profile-hint">Für die Urlaubstage einer Reise: Gesetzliche Feiertage deines Bundeslands zählen dann nicht als Werktag. Feiertage, die nur in einzelnen Gemeinden gelten, sind nicht berücksichtigt.</p>
+      </div>
+
       <!-- D41: weltweite Ortssuche nur mit Zustimmung -->
       <div class="profile-field">
         <label class="check-row">

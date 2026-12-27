@@ -1,3 +1,4 @@
+import { FederalState, workdayHolidays } from '../../../core/region/holidays';
 import type { StatusTone } from '../../../shared/ui/data/status-label';
 import { IconName } from '../../../shared/ui/icons/app-icon';
 import { BudgetCategory, PackingCategory, PackingItem, Trip, TripBalances, TripBooking, TripBudgetCategory, TripEvent, TripEventKind, TripExpense, TripSettlement, TripTask, TripStatus } from '../data/travel-api.service';
@@ -54,9 +55,9 @@ export function tripDays(trip: Pick<Trip, 'start_date' | 'end_date'>): number {
 }
 /**
  * Travel TC4: Werktage Mo–Fr zwischen erstem und letztem Reisetag (beide eingeschlossen) – Anhaltspunkt für Urlaubstage.
- * Feiertage zählen nicht (Entscheidung E3). Gegenstück im Backend: `reisen/workdays.py` (Kalendereintrag der Reise).
+ * Mit Bundesland (Profil, Entscheidung E3) fallen dessen gesetzliche Feiertage weg, ohne bleiben sie unberücksichtigt. Gegenstück im Backend: `reisen/workdays.py` (Kalendereintrag der Reise).
  */
-export function workdays(trip: Pick<Trip, 'start_date' | 'end_date'>): number {
+export function workdays(trip: Pick<Trip, 'start_date' | 'end_date'>, state: FederalState | '' = ''): number {
   if (!trip.start_date || !trip.end_date) return 0;
   const days = tripDays(trip);
   if (days < 1) return 0;
@@ -66,7 +67,7 @@ export function workdays(trip: Pick<Trip, 'start_date' | 'end_date'>): number {
     const weekday = (first + i) % 7;
     if (weekday !== 0 && weekday !== 6) count++;
   }
-  return count;
+  return count - workdayHolidays(trip.start_date, trip.end_date, state).length;
 }
 export function nights(trip: Pick<Trip, 'start_date' | 'end_date'>): number {
   return Math.max(0, tripDays(trip) - 1);

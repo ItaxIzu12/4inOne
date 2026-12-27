@@ -48,6 +48,22 @@ describe('Profil', () => {
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('warte eine Minute');
   });
 
+  it('Travel E3: das Bundesland ist freiwillig und wird allein gespeichert', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (TestBed.inject(AuthService) as any)._currentUser.set({ name: 'Sophie', email: 'sophie@example.com', federal_state: '' });
+    const fixture = render();
+    const el = fixture.nativeElement as HTMLElement;
+    const select = el.querySelector('[aria-labelledby~="profile-federal-state"]') as HTMLElement;
+    expect(select.textContent).toContain('Nicht angegeben');
+    select.click();
+    fixture.detectChanges();
+    ([...el.querySelectorAll('[role=option]')].find((o) => o.textContent!.trim() === 'Bayern') as HTMLElement).click();
+    fixture.detectChanges();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const req = TestBed.inject(HttpTestingController).expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/auth/me/'));
+    expect(req.request.body).toEqual({ federal_state: 'BY' });
+  });
+
   it('D41: weltweite Ortssuche – „noch nicht gefragt“ zählt als aus, der Haken speichert die Zustimmung', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (TestBed.inject(AuthService) as any)._currentUser.set({ name: 'Sophie', email: 'sophie@example.com', external_places: null });

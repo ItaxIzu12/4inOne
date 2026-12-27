@@ -18,6 +18,7 @@ Kennzeichnung: ✅ umgesetzt und getestet · ⚠️ teilweise · ❌ nicht umges
 | personenbezogene Flugdaten | Name auf der Bordkarte, Flugnummer, Sitz | hoch | nur in der eigenen Bordkarte; Flugbuchungen folgen der Buchungs-Sichtbarkeit |
 | Originaldokumente | Ausweis-, Visum-Scan | **sehr hoch** | verschlüsselt, nie teilbar, offline nur nach ausdrücklicher Bestätigung |
 | übrige Dokumente, Fotos | Versicherung, Hotelbestätigung, Ideenfoto | mittel bis hoch | privater Speicher, Fotos ohne EXIF/GPS |
+| Bundesland (Profil) | freiwillig, für Feiertage bei den Urlaubstagen (E3) | niedrig | Nur für die Person selbst, nie für Mitreisende sichtbar; wird nirgendwohin gesendet; im Datenexport enthalten |
 | Ausgaben | Beträge, wer bezahlt hat | mittel | Rechte je Reise; Heimatwährung anderer nie sichtbar |
 | Mitreisende | Anzeigename, Rolle | niedrig | keine E-Mail-Adressen an andere |
 

@@ -12,13 +12,25 @@ from reisen.workdays import workdays, workdays_label
     (date(2027, 5, 8), date(2027, 5, 9), 0),     # Sa–So: nur Wochenende
     (date(2027, 5, 10), date(2027, 5, 10), 1),   # ein Montag
     (date(2027, 5, 10), date(2027, 5, 23), 10),  # zwei volle Wochen
-    (date(2026, 12, 31), date(2027, 1, 2), 2),   # Do–Sa über den Jahreswechsel; Neujahr zählt (keine Feiertage, E3)
+    (date(2026, 12, 31), date(2027, 1, 2), 2),   # Do–Sa über den Jahreswechsel; ohne Bundesland zählt Neujahr mit
     (date(2027, 2, 26), date(2027, 3, 3), 4),    # über das Monatsende Februar
     (date(2027, 5, 9), date(2027, 5, 8), 0),     # vertauscht
     (None, date(2027, 5, 8), 0),
 ])
 def test_workdays_count_monday_to_friday_inclusive(start, end, expected):
     assert workdays(start, end) == expected
+
+
+@pytest.mark.parametrize('start, end, state, expected', [
+    (date(2026, 12, 31), date(2027, 1, 2), 'NW', 1),   # Neujahr fällt weg
+    (date(2027, 5, 3), date(2027, 5, 9), 'NW', 4),     # Christi Himmelfahrt
+    (date(2027, 5, 24), date(2027, 5, 30), 'NW', 4),   # Fronleichnam
+    (date(2027, 5, 24), date(2027, 5, 30), 'BE', 5),   # … nicht in Berlin
+    (date(2027, 1, 1), date(2027, 1, 3), 'BE', 0),     # nur Feiertag und Wochenende
+    (date(2027, 5, 1), date(2027, 5, 2), 'BE', 0),     # Feiertag am Samstag zieht nichts ab
+])
+def test_public_holidays_of_the_chosen_state_do_not_count(start, end, state, expected):
+    assert workdays(start, end, state) == expected
 
 
 def test_label():
@@ -45,3 +57,7 @@ def test_calendar_entry_of_the_trip_names_the_workdays():
     rows = {i['key']: i['context'] for i in auto_links.calendar_items(anna, date(2030, 6, 1), date(2030, 6, 30))}
     assert rows[f'trip:{weekend.pk}'] == ''  # nur Wochenende: keine Zahl
     assert rows[f'trip:{week.pk}'] == 'Städtereise · 5 Werktage'
+    # Mit Bundesland: Pfingstmontag (10.06.2030) zählt nicht; andere Personen bleiben unberührt
+    client.patch('/api/v1/auth/me/', {'federal_state': 'BE'}, format='json')
+    rows = {i['key']: i['context'] for i in auto_links.calendar_items(anna, date(2030, 6, 1), date(2030, 6, 30))}
+    assert rows[f'trip:{week.pk}'] == 'Städtereise · 4 Werktage'

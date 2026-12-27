@@ -1024,6 +1024,9 @@ Frage (Einnahmen über Ausgaben?) und sagt sie als Satz. „Beträge ausblenden�
 - **Reise › Packliste: Einkaufsliste (20.12.2026, TC5):** Zustand je Punkt nur mit `app-status-label` (neutral „Kaufen“,
   info „Auf der Einkaufsliste“, success „Gekauft“), Aktion in einer ruhigen Karte `.buy` statt eines Banners. Fokus am
   Handy: solange „Nach oben“ sichtbar ist, gilt `scroll-padding-bottom: 132px` (styles.css), damit nichts darunter liegt.
+- **Reise › Übersicht: Urlaubstage mit Feiertagen (27.12.2026, E3):** die gedämpfte Erklärung nennt abgezogene Feiertage
+  beim Namen („ohne Christi Himmelfahrt · Nordrhein-Westfalen“). Ohne Bundesland „Feiertage nicht abgezogen“ und Textlink
+  `.link` „Bundesland wählen“ ins Profil; dort ein `app-select` mit `.profile-hint` wie die übrigen Felder.
 - **Reise › Übersicht: „Was hängt an dieser Reise?“ (27.12.2026, TC7):** `overview/trip-consequences`, nur bei abgesagter
   Reise direkt unter „Wieder aufnehmen“ und statt „Zuhause vorbereiten“. Zeilen wie „Vorschläge zur Reise“ (Symbol,
   Titel, Beispiele, Grund in `.muted`), je Folge genau ein `.soft`-Knopf (44 px). Endgültiges oder Gemeinsames fragt in

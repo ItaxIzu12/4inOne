@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import models
 
 from .currencies import CURRENCY_CHOICES, DEFAULT_HOME_CURRENCY
+from .holidays import FEDERAL_STATES
 
 
 class Household(models.Model):
@@ -356,6 +357,8 @@ class UserPreference(models.Model):
     # D41 (04.12.2026): weltweite Ortssuche (Photon/OpenStreetMap) nur mit ausdrücklicher Zustimmung.
     # None = noch nicht gefragt (das Ort-Feld fragt einmal), False = abgelehnt, True = zugestimmt.
     external_places = models.BooleanField(null=True, blank=True, default=None)
+    # Travel E3 (27.12.2026): Bundesland für gesetzliche Feiertage (core/holidays.py); leer = Feiertage zählen nicht mit.
+    federal_state = models.CharField(max_length=2, choices=FEDERAL_STATES, blank=True, default='')
 
 
 def reminder_email_for(user) -> str:
@@ -372,6 +375,11 @@ def external_places_for(user) -> bool | None:
     """Zustimmung zur weltweiten Ortssuche (None = noch nicht gefragt). Ohne True geht kein Suchtext nach außen."""
     preference = UserPreference.objects.filter(user=user).only('external_places').first()
     return preference.external_places if preference else None
+
+
+def federal_state_for(user) -> str:
+    preference = UserPreference.objects.filter(user=user).only('federal_state').first()
+    return preference.federal_state if preference else ''
 
 
 def home_currency_for(user) -> str:

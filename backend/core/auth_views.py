@@ -30,7 +30,8 @@ from core.mfa_views import MfaVerifyRateThrottle, user_has_mfa_enabled, verify_m
 from core.models import Household, HouseholdMembership, PasswordResetToken, UserSession
 from core.throttling import LocalCacheThrottle
 from .currencies import CURRENCY_CHOICES
-from .models import UserPreference, external_places_for, home_currency_for, reminder_email_for, week_start_for
+from .holidays import FEDERAL_STATES
+from .models import UserPreference, external_places_for, federal_state_for, home_currency_for, reminder_email_for, week_start_for
 
 REFRESH_COOKIE_NAME = 'refresh_token'
 PASSWORD_RESET_TOKEN_LIFETIME = timezone.timedelta(minutes=30)
@@ -104,6 +105,8 @@ def _user_payload(user) -> dict:
         'external_places': external_places_for(user),
         # Planner Phase 05: erster Wochentag im Kalender (1 = Montag, 6 = Samstag, 7 = Sonntag).
         'week_start': week_start_for(user),
+        # Travel E3: Bundesland für Feiertage ('' = nicht angegeben).
+        'federal_state': federal_state_for(user),
         # Ob Kontakt-Einladungen schon in der App erscheinen dürfen (core/email_verification.py).
         'email_verified': is_verified(user),
         # Admin-Panel (monitoring/): nur der Schalter fürs Menü — die Rechte prüft jeder Admin-Endpunkt selbst.
@@ -671,6 +674,7 @@ class ProfileSerializer(serializers.Serializer):
     reminder_email = serializers.ChoiceField(choices=UserPreference.ReminderEmail.choices, required=False)
     external_places = serializers.BooleanField(required=False)
     week_start = serializers.ChoiceField(choices=UserPreference.WeekStart.choices, required=False)
+    federal_state = serializers.ChoiceField(choices=FEDERAL_STATES, required=False, allow_blank=True)
 
     def validate(self, attrs):
         if not attrs:
@@ -702,6 +706,8 @@ class ProfileView(APIView):
             UserPreference.objects.update_or_create(user=request.user, defaults={'external_places': data['external_places']})
         if 'week_start' in data:
             UserPreference.objects.update_or_create(user=request.user, defaults={'week_start': data['week_start']})
+        if 'federal_state' in data:
+            UserPreference.objects.update_or_create(user=request.user, defaults={'federal_state': data['federal_state']})
         return Response(_user_payload(request.user))
 
     def get_throttles(self):

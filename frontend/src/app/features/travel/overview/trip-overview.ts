@@ -1,5 +1,8 @@
 import { BoardingPass } from '../shared/boarding-logic';
-import { Component, computed, input, output, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { FEDERAL_STATES, workdayHolidays } from '../../../core/region/holidays';
+import { HomeRegion } from '../../../core/region/home-region';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { ConnectionsSection } from '../../../shared/features/connections/connections-section';
 import { TravelDocument, Trip, TripBooking, TripEvent, TripStatus, TripTask } from '../data/travel-api.service';
@@ -31,7 +34,7 @@ import { TripHomePrep } from './trip-home-prep';
 import { TripSuggestionsCard } from './trip-suggestions-card';
 @Component({
   selector: 'app-trip-overview',
-  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripConsequencesCard, TripCoverImage, TripHomePrep, TripPass, TripOfflineCard, TripPrivateNote, TripSuggestionsCard],
+  imports: [AppIcon, BoardingPasses, ConnectionsSection, TripConsequencesCard, TripCoverImage, TripHomePrep, TripPass, TripOfflineCard, TripPrivateNote, RouterLink, TripSuggestionsCard],
   templateUrl: './trip-overview.html',
   styleUrls: ['../shared/trip-common.scss', './trip-overview.scss'],
 })
@@ -99,10 +102,20 @@ export class TripOverview {
     const n = nights(this.trip());
     return `${days === 1 ? '1 Tag' : days + ' Tage'}${n ? ' · ' + (n === 1 ? '1 Nacht' : n + ' Nächte') : ''}`;
   });
-  /** Travel TC4: „3 Werktage“ – Mo–Fr im Zeitraum, ohne Feiertage; nur Wochenende sagt das. */
+  private readonly region = inject(HomeRegion);
+  /** Travel E3: Bundesland aus dem Profil; seine Feiertage auf Werktagen des Zeitraums, beim Namen genannt. */
+  readonly federalState = this.region.state;
+  readonly tripHolidays = computed(() => workdayHolidays(this.trip().start_date, this.trip().end_date, this.federalState()));
+  readonly workdaysNote = computed(() => {
+    const state = this.federalState();
+    if (!state) return '(Mo–Fr, Feiertage nicht abgezogen)';
+    const names = this.tripHolidays().map((h) => h.name);
+    return names.length ? `(ohne ${names.join(', ')} · ${FEDERAL_STATES[state]})` : `(Mo–Fr, kein Feiertag ${state === 'SL' ? 'im' : 'in'} ${FEDERAL_STATES[state]})`;
+  });
+  /** Travel TC4: „3 Werktage“ im Zeitraum; bleibt keiner übrig, steht da warum. */
   readonly workdaysText = computed(() => {
-    const n = workdays(this.trip());
-    return n === 0 ? 'Keine – nur Wochenende' : n === 1 ? '1 Werktag' : `${n} Werktage`;
+    const n = workdays(this.trip(), this.federalState());
+    return n === 0 ? (this.tripHolidays().length ? 'Keine – nur freie Tage' : 'Keine – nur Wochenende') : n === 1 ? '1 Werktag' : `${n} Werktage`;
   });
   readonly people = computed(() => this.trip().participants);
   readonly peopleText = computed(() => peopleLabel(this.people().length || 1));

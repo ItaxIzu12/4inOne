@@ -227,8 +227,8 @@
   <h2 id="ov-details" class="card-title"><app-icon name="map-pin" aria-hidden="true" />Reisedetails</h2>
   <dl class="facts">
     <div><dt><app-icon name="map-pin" aria-hidden="true" />Ziel</dt><dd>{{ t.destination || '—' }}</dd></div>
-    <!-- Travel TC4: Werktage im Zeitraum als Anhaltspunkt für Urlaubstage; Feiertage zählen nicht (E3) -->
-    <div><dt><app-icon name="calendar" aria-hidden="true" />Urlaubstage</dt><dd>{{ workdaysText() }} <span class="muted">(Mo–Fr, ohne Feiertage)</span></dd></div>
+    <!-- Travel TC4: Werktage im Zeitraum als Anhaltspunkt für Urlaubstage; mit Bundesland (E3) ohne dessen Feiertage -->
+    <div><dt><app-icon name="calendar" aria-hidden="true" />Urlaubstage</dt><dd>{{ workdaysText() }} <span class="muted">{{ workdaysNote() }}</span>@if (!federalState()) {&ngsp;<a class="link" routerLink="/einstellungen/profil">Bundesland wählen</a>}</dd></div>
     @if (t.places?.length) {
       <div><dt><app-icon name="map-pin" aria-hidden="true" />Weitere Orte</dt><dd>{{ t.places!.join(' · ') }}</dd></div>
     }

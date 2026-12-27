@@ -31,6 +31,7 @@ from django.utils import timezone
 from connections.models import AutoAction, AutoKind, AutoLink, AutoLinkEvent, AutoStatus, HiddenDerivedItem, ObjectType
 from connections.registry import KINDS
 from core.invitations import display_name
+from core.models import federal_state_for
 from reisen.booking_moments import place_day
 
 SOURCE_TYPE = {
@@ -635,12 +636,13 @@ def _calendar_items(user, start: date, end: date) -> list[DerivedItem]:
         if warranty and start <= warranty <= end:
             items.append(DerivedItem(f'warranty:{entry.pk}', AutoKind.DEVICE_MAINTENANCE, f'Garantie endet: {entry.name}', warranty, None, ObjectType.DEVICE, entry.pk, 'haushalt'))
     trips = _visible_sources(user, AutoKind.TRIP_CALENDAR, set(_active(user, AutoKind.TRIP_CALENDAR)))
+    federal_state = federal_state_for(user) if trips else ''
     for trip in trips.values():
         if not trip_problem(trip) and trip.start_date <= end and trip.end_date >= start:
-            # Travel TC4: Werktage Mo–Fr im Zeitraum als Anhaltspunkt für Urlaubstage (Feiertage zählen nicht, E3)
+            # Travel TC4/E3: Werktage im Zeitraum als Anhaltspunkt für Urlaubstage, ohne die Feiertage des eigenen Bundeslands
             from reisen.workdays import workdays, workdays_label
 
-            off = workdays(trip.start_date, trip.end_date)
+            off = workdays(trip.start_date, trip.end_date, federal_state)
             kind_of_trip = ' · '.join(x for x in (trip.get_travel_type_display() if trip.travel_type else '',
                                                   trip.get_transport_type_display() if trip.transport_type else '',
                                                   workdays_label(off) if off else '') if x)
