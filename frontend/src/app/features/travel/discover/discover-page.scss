@@ -6,7 +6,7 @@
 .discover {
   max-width: var(--content-max-width);
   margin: auto;
-  padding: var(--space-6) var(--content-padding-x) var(--space-8);
+  padding: var(--space-4) var(--content-padding-x) var(--space-8); // Kopf auf derselben Höhe wie Übersicht und Meine Reisen
 }
 .subtitle {
   margin: var(--space-1) 0 var(--space-4);
@@ -251,6 +251,7 @@
 }
 .dc-card__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -376,6 +377,11 @@ textarea {
   box-sizing: border-box;
   font: inherit;
 }
+@media (min-width: 481px) {
+  .dc-adopt {
+    white-space: nowrap; // lieber in die nächste Zeile als drei Zeilen im Knopf
+  }
+}
 @media (max-width: 480px) {
   .dc-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -387,9 +393,6 @@ textarea {
   .dc-card__body {
     padding: var(--space-2) var(--space-3);
   }
-  .dc-card__actions {
-    flex-wrap: wrap;
-  }
   .dc-adopt {
     width: 100%;
   }
@@ -400,7 +403,7 @@ textarea {
 }
 @media (max-width: 760px) {
   .discover {
-    padding-top: var(--space-5);
+    padding-top: calc(var(--space-3) + var(--space-2));
   }
   .toolbar__row {
     display: grid;

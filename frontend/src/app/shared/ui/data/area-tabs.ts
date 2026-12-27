@@ -61,7 +61,8 @@ export interface AreaTab<K extends string = string> {
       .area-tabs__full { display: none; }
       .area-tabs__short { display: inline; }
     }
-    @media (max-width: 420px) { button { padding: 0 2px; } }
+    /* Eng, damit fünf Reiter ohne Wischen passen; Bereiche mit mehr Reitern (Reise: sechs) setzen --area-tabs-pad. */
+    @media (max-width: 420px) { button { padding: 0 var(--area-tabs-pad, 2px); } }
     @media (max-width: 360px) { button { font-size: 12px; } }
   `,
 })

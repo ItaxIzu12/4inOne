@@ -303,15 +303,18 @@
 @include domain.layout;
 // Kopf ohne Karte wie in den anderen Bereichen.
 .domain-sticky {
-  border-color: transparent;
+  border: 0;
   background: transparent;
   padding: 0;
   margin-bottom: var(--space-4);
 }
 @media (max-width: 760px) {
   .domain-sticky {
-    padding: var(--space-2) var(--space-2) 0;
+    padding: var(--space-2) 0 0; // gleiche linke Kante wie Entdecken, Flüge, Dokumente (27.12.2026)
     margin-bottom: var(--space-3);
+  }
+  .domain-tabs {
+    --area-tabs-pad: var(--space-1); // sechs Reiter wischen ohnehin – dann mit Abstand statt aneinander
   }
   .subtitle {
     display: none;

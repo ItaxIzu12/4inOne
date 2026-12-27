@@ -2676,3 +2676,19 @@ unter dem Knopf steht mittig in `--error`, dass die Person noch angemeldet ist (
   die Vollbild-Ansicht die Seite darunter verdeckt. Die Ansicht bleibt nach einem gescheiterten Löschen offen.
 - Rote Löschen-Knöpfe (`.bpv__danger`, `.delete-account__confirm`) nutzen jetzt `--button-danger-bg/-fg` statt
   `--error` mit Weiß; im dunklen Modus war der Kontrast nur 2,15 : 1, jetzt 6,54 : 1. Keine neuen Tokens.
+
+## Reisen: Korrekturen aus der Abschlussprüfung (27.12.2026)
+
+- **Akzent:** `--accent`, `--accent-hover`, `--accent-soft`, `--text-link` und `--text-link-hover` stehen in
+  `travel/shared/trip-common.scss`. Damit sind Hauptknopf (`app-mobile-action`) und Textlinks auf allen fünf Unterseiten
+  in der Reisefarbe. Vorher galten sie nur in `travel.scss`; Entdecken, Flüge und Dokumente zeigten den globalen
+  dunklen Akzent.
+- **Seitenkopf:** Übersicht, Meine Reisen, Entdecken, Flüge und Dokumente beginnen an derselben Stelle (oben
+  `--space-4`, am Handy `--space-3` + `--space-2`, links ohne zusätzlichen Einzug).
+- **`app-area-tabs`:** neue optionale Variable `--area-tabs-pad` für den seitlichen Innenabstand bis 420 px (Standard
+  2 px, unverändert für die anderen Bereiche). Eine Reise mit sechs Reitern setzt `--space-1`.
+- **Bordkarte (`trip-pass`):** Trennpunkte werden links um genau die Punktbreite abgeschnitten, nicht mehr in das Datum
+  hinein.
+- **Flugkarte:** Das Schild „Hinflug“/„Rückflug“ entfällt, wenn der Titel schon so heißt.
+- **Ideenkarten:** ab 481 px bleibt die Knopfbeschriftung einzeilig, der Knopf rückt in die nächste Zeile.
+- Keine neuen Farben, Tokens oder Symbole. Absicherung: `e2e/reisen-darstellung.spec.ts`.

@@ -2,6 +2,13 @@
 // Blau ist die Bereichsfarbe (var(--accent)-Familie, geprüfte dunklere Stufen für Text).
 :host {
   display: block;
+  // Bereichsakzent auf jeder Reisen-Seite gleich (27.12.2026): vorher nur in travel.scss, dadurch waren Hauptknopf und
+  // Links auf Entdecken, Flüge und Dokumente schwarz statt blau.
+  --accent: var(--travel-fill);
+  --accent-hover: var(--travel-fill-hover);
+  --accent-soft: var(--travel-soft);
+  --text-link: var(--travel-accent);
+  --text-link-hover: color-mix(in srgb, var(--travel-accent) 85%, var(--text-primary));
   --line: var(--border-subtle);
   --blue: var(--travel-accent);
   // Balken und Ringe in Accent (nur Grafik, nie Text – 3,14:1 auf Weiß), Travel Editorial 30.11.2026

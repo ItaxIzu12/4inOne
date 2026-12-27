@@ -602,7 +602,8 @@ class TripParticipantViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.
             instance.delete()
 
     def get_queryset(self):
-        queryset = TripParticipant.objects.filter(member_q(self.request.user, 'trip__')).distinct()
+        # Person gleich mitladen (Anzeigename) – sonst je Zeile eine eigene Abfrage
+        queryset = TripParticipant.objects.select_related('user').filter(member_q(self.request.user, 'trip__')).distinct()
         if 'trip' in self.request.query_params:
             queryset = queryset.filter(trip_id=trip_id_param(self.request.query_params['trip']) or 0)
         return queryset

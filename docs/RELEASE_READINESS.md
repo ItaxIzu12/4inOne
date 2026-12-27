@@ -3,6 +3,9 @@
 **Stand:** 15.11.2026 · nach der Umstellung auf PostgreSQL, dem DSGVO-Datenexport und dem Testkatalog. Ersetzt den
 Stand vom 06.11.2026. Alle Testfälle mit Priorität und Abdeckung: [`TESTKATALOG.md`](TESTKATALOG.md) (220 Fälle).
 
+**Reisen, 27.12.2026:** eigene Abschlussprüfung mit Release-Entscheidung in `docs/travel/TRAVEL_FINAL_PRODUCT_AUDIT.md` und
+`docs/travel/TRAVEL_V1_RELEASE_CHECKLIST.md`. Rechtstexte und Wiederherstellung auf dem Server bleiben auch dort offen.
+
 ## Checkliste
 
 | Kriterium | Status | Beleg / offen |

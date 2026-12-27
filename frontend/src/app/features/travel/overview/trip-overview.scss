@@ -193,15 +193,16 @@
 }
 .avatars {
   display: flex;
-  flex: 0 0 56px;
+  flex: 0 0 auto;
   justify-content: center;
+  min-width: 56px;
 }
 .avatar {
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
-  margin-left: -8px;
+  margin-left: -4px;
   border: var(--border-width-strong) solid var(--surface-card);
   border-radius: 50%;
   background: var(--travel-soft);

@@ -59,6 +59,10 @@ Finish and test:
 
 ## Phase 5 — Reisen
 
+Status 27.12.2026: V1 built and reviewed, “Ready with documented limitations”
+(`docs/travel/TRAVEL_FINAL_PRODUCT_AUDIT.md`). Going live is blocked by B1–B5 in
+`docs/travel/TRAVEL_V1_RELEASE_CHECKLIST.md`.
+
 Finish and test:
 
 - trips;

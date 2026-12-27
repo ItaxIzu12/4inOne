@@ -7,7 +7,8 @@ import { expect, Page, test } from '@playwright/test';
  */
 const PASSWORT = 'Testlauf-2026!';
 const API = 'http://localhost:8010/api/v1';
-const day = (offset: number) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
+// Kalendertag des Backends (Europe/Berlin): in UTC wäre „heute“ zwischen 0 und 1 bzw. 2 Uhr noch gestern
+const day = (offset: number) => new Date(Date.now() + offset * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 
 type Api = (path: string, method?: string, data?: unknown) => Promise<{ status: number; body: any }>;
 async function register(page: Page, name: string): Promise<Api> {
@@ -74,7 +75,10 @@ test('6 + 7 · Packliste und eigene Erinnerung bleiben nach dem Neuladen', async
     await page.keyboard.press('Enter');
     await expect(page.locator('app-trip-packing .item', { hasText: item })).toBeVisible();
   }
+  // Das Häkchen erscheint sofort, gespeichert ist es erst mit der Antwort – vorher nicht weiterblättern
+  const packed = page.waitForResponse((r) => /\/packing-items\/\d+\/$/.test(r.url()) && r.request().method() === 'PATCH');
   await page.locator('app-trip-packing .item', { hasText: 'Reisepass' }).getByRole('checkbox').check();
+  expect((await packed).ok()).toBe(true);
   await expect(page.locator('app-trip-packing')).toContainText('1 von 3 gepackt');
 
   await open(page, `/reisen?trip=${trip.id}&tab=planung`);

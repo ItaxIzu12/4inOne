@@ -769,7 +769,12 @@ class TripExpenseSerializer(TripScopedSerializer):
 
     def _home(self) -> str:
         request = self.context.get('request')
-        return home_currency_for(request.user) if request else DEFAULT_HOME_CURRENCY
+        if not request:
+            return DEFAULT_HOME_CURRENCY
+        # Einmal je Anfrage lesen – in der Liste sonst eine Abfrage je Ausgabe
+        if '_viewer_home' not in self.context:
+            self.context['_viewer_home'] = home_currency_for(request.user)
+        return self.context['_viewer_home']
 
     def to_representation(self, instance):
         """Der Heimatwährungs-Wert ist persönlich: gespeichert ist er in der Währung dessen, der die Ausgabe erfasst
