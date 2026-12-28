@@ -6,7 +6,7 @@
 .flights-page {
   max-width: var(--content-max-width);
   margin: auto;
-  padding: var(--space-6) var(--content-padding-x) var(--space-8);
+  padding: var(--space-4) var(--content-padding-x) var(--space-8); // Kopf auf derselben Höhe wie Übersicht und Meine Reisen
 }
 .subtitle {
   margin: var(--space-1) 0 var(--space-4);
@@ -86,7 +86,7 @@
 }
 @media (max-width: 760px) {
   .flights-page {
-    padding-top: var(--space-5);
+    padding-top: calc(var(--space-3) + var(--space-2));
   }
 }
 

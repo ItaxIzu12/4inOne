@@ -1,7 +1,9 @@
 # Lumiknot Reisen — Development Status
 
-Stand: 04.12.2026 · Phase: **Reisen V2 Stufen 0–7 abgeschlossen (in `main`), Erweiterungen E5/E8/E9/E11 in `main` (PR #2,
-gemergt 04.12.2026), Qualitätsstandards und Domänenarchitektur festgelegt.** Die nächste Phase beginnt erst nach Freigabe.
+Stand: 27.12.2026 · Phase: **Lumiknot Travel V1 abgeschlossen und geprüft: „Ready with documented limitations“**
+(`docs/travel/TRAVEL_FINAL_PRODUCT_AUDIT.md`). Der Funktionsstand ist in `main` (PR #21, 27.12.2026). Die
+Produktivschaltung bleibt gesperrt, bis B1–B5 aus `docs/travel/TRAVEL_V1_RELEASE_CHECKLIST.md` erledigt sind. V2 ist
+nicht begonnen und braucht eine eigene Freigabe.
 
 Verbindlich für alle weiteren Phasen (seit 04.12.2026):
 `docs/travel/TRAVEL_ARCHITECTURE_PRINCIPLES.md`, `docs/travel/TRAVEL_QUALITY_STANDARDS.md`,
@@ -162,12 +164,13 @@ eine Datenmigration und braucht deine Freigabe (`AGENTS.md` § 2.7).
 | 27.12.2026 | **Nacharbeit in `deploy/`** (freigegeben) | Zugriffslogs von nginx (beide Wege) und gunicorn nur noch mit Pfad, ohne Suchtext und Referer (F-13); Anleitungen zum Zurückspielen nennen die nötigen Schlüssel und löschen die entpackten Daten (F-14); Vorlage und Anleitungen nennen die eigenen Reise-Schlüssel (F-11). Auf dem Server einspielen: nginx-Konfiguration bzw. Images neu bauen. Keine Migration. |
 | 27.12.2026 | **npm-Bauwerkzeuge aktualisiert** (F-12) | `@angular/build`, `@angular/cli`, `@angular/ssr` 22.2.6 → 22.3.2, `domutils` 4.1.2; `npm audit` meldet 0 statt 5. Framework unverändert 22.2.5. Keine Migration. |
 | 27.12.2026 | **Funktions- und Regressionstests** (Auftrag „Lumiknot Travel – Functional & Regression Testing“) | Neu: `docs/travel/TRAVEL_TEST_STRATEGY.md`, `TRAVEL_TEST_REPORT.md`, `TRAVEL_REGRESSION_REPORT.md`; `test_qa_travel.py`, `reisen-fehler.spec.ts`, `reise-szenarien.spec.ts`. Behoben: Flug über die Datumsgrenze mit Ankunft am Vortag, Ladefehler bei Entwürfen und Bordkarten, verschluckte Fehler beim Löschen/Zuordnen von Bordkarten, Kontrast roter Löschen-Knöpfe im dunklen Modus. Migration `reisen/0034` (nur Prüfregel). |
+| 27.12.2026 | **Abschlussprüfung V1** (Auftrag „Final Product Audit & V1 Release Review“) | Neu: `docs/travel/TRAVEL_FINAL_PRODUCT_AUDIT.md`, `TRAVEL_V1_RELEASE_CHECKLIST.md`, `TRAVEL_V1_RELEASE_NOTES.md`, `TRAVEL_KNOWN_LIMITATIONS.md`. Behoben: abgeschnittenes Datum der Bordkarte, schwarze statt blaue Knöpfe und Links auf Entdecken/Flüge/Dokumente, springender Seitenkopf, doppeltes „Hinflug“, überdeckte Kürzel, Umbrüche; wachsende Abfragen bei Ausgaben und Mitreisenden. Neue Tests `reisen-darstellung.spec.ts`, `test_query_counts.py`. Keine Migration. |
 
-## 9. Offene Punkte (Stand 07.12.2026, Gesamtprüfung)
+## 9. Offene Punkte (Stand 27.12.2026)
 
 | # | Punkt | Art |
 |---|---|---|
-| O1 | PR #2 bis #7 gemergt (04.12.2026); auf dem Server noch `migrate` (inkl. `reisen/0022` und `core/0025`), optional VAPID-Schlüssel und Timer `4inone-push` | Nutzer |
+| O1 | Auf dem Server ausliefern und `migrate` bis `reisen/0034` (Blocker B5), optional VAPID-Schlüssel und Timer `4inone-push` | Betrieb |
 | O2 | Push auf echten Geräten prüfen (Produktionsbuild, HTTPS; iPhone nur als Home-Bildschirm-App) | Test nach Deploy |
 | O3 | ~~TS6: `travel.ts` aufteilen~~ erledigt 08.12.2026: Teil 1 (sechs Formular-Dialoge, 07.12.), Teil 2 (Reise-Dialog, Duplizieren, Löschen), Teil 3 (Reise-Zustand in `data/trip-store.ts`); § 8 | erledigt |
 | O4 | ~~TS10~~ erledigt 04.12.2026: Sichtbarkeit zentral in `reisen/access.py`; `reisen/public.py` bewusst erst, wenn ein zweiter Bereich Reisen braucht (Entscheidung A7) | erledigt |
@@ -177,10 +180,12 @@ eine Datenmigration und braucht deine Freigabe (`AGENTS.md` § 2.7).
 | O17 | Auflagen vor der Produktionsfreigabe und offene Befunde F-11 und F-14 bis F-23 (`docs/travel/TRAVEL_SECURITY_AUDIT.md` § 6, `TRAVEL_SECURITY_FINDINGS.md` § 2) | Betrieb, teils Freigabe |
 | O8 | verwaiste Dateien aus Kontolöschungen vor dem 04.12.2026 und alte Testordner in `backend/private_media` aufräumen (Probelauf, dann Löschen) | Datenlöschung, Freigabe |
 | O9 | Virenscanner/Quarantäne, echter PDF-Parser, Verschlüsselung aller Dokumente, Plattenverschlüsselung prüfen (`TRAVEL_THREAT_MODEL.md` § 4) | Infrastruktur/Migration, Freigabe |
-| O10 | Offene PRs nacheinander mergen: #9 (Meine Reisen) → #10 → #12 → #11 → #13 → #14 → #15 → #16 → #17 → #18. #10 enthält #9 (Merge), steht aber auf `main`: zuerst #9 mergen. Danach auf dem Server `migrate` (`reisen/0023`–`0031`, alle additiv) | Nutzer |
+| O10 | ~~Offene PRs nacheinander mergen~~ erledigt 27.12.2026: PR #21 enthält alles und ist gemergt, #11–#20 geschlossen | erledigt |
 | O12 | ~~E11-Endpunkt bucht eine Erstattung als Ausgabe~~ behoben 18.12.2026 mit TC1 (Erstattung wird `REFUND`, § 8) | erledigt |
 | O13 | ✅ Erledigt 27.12.2026: Connection-Erweiterungen TC1–TC7 und Feiertage (E3) | – |
 | O14 | Reise-Erinnerungen R1–R6 (Plan in `docs/travel/TRAVEL_REMINDER_SYSTEM.md` § 5, Regeln in `TRAVEL_NOTIFICATION_RULES.md`); R1–R4 18.12.2026, R5 19.12.2026, R6 20.12.2026 | erledigt |
 | O15 | Zukünftige Integrationen F1–F6 (`docs/travel/TRAVEL_FUTURE_ROADMAP.md`; Entscheidungen FI-E1–FI-E6 in `TRAVEL_FUTURE_INTEGRATIONS.md` § 3, EX-4 in `TRAVEL_EXTENSION_ARCHITECTURE.md` § 5) | Freigabe |
 | O16 | ~~Mobil offen~~ weitgehend erledigt 18.12.2026 (Klickflächen, Wischleisten, Titelbilder; Prefetch bleibt bewusst). Offen: Prüfung auf echtem iPhone/Android oder im iOS-Simulator (Xcode fehlt) mit Bildschirmtastatur; Wischleisten außerhalb der geteilten Bausteine (Haushalt, Organisation, Personen, Landing) | Gerät/Xcode |
-| O11 | CI-Job „browser“ scheitert auch auf `main` (Finanzen-, Beta-Feedback-, `demo-pages`-Tests), unabhängig von Reisen – eigene Aufgabe | Schuld, außerhalb Reisen |
+| O11 | ~~CI-Job „browser“ rot~~ erledigt: auf `main` (`b666fc46`) grün. Rot war dort noch `fullstack` (Wettlauf im Test), korrigiert mit der Abschlussprüfung | erledigt, sobald die CI des nächsten Stands grün ist |
+| O18 | Release-Blocker B1–B5: Rechtstexte, eigene Schlüssel, Probe-Wiederherstellung, zweiter Backup-Ort, Auslieferung (`docs/travel/TRAVEL_V1_RELEASE_CHECKLIST.md` § 2) | Betrieb, rechtliche Prüfung |
+| O19 | Verbesserungen aus der Abschlussprüfung, Priorität 2 und 3 (`docs/travel/TRAVEL_FINAL_PRODUCT_AUDIT.md` § 8) | Freigabe je Punkt |

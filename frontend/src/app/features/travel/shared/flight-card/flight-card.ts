@@ -39,7 +39,12 @@ export class FlightCard {
   readonly to = computed(() => arrival(this.flight()));
   readonly duration = computed(() => durationLabel(flightMinutes(this.flight())));
   readonly shift = computed(() => dayShift(this.flight()));
-  readonly leg = computed(() => (this.flight().flight_leg ? FLIGHT_LEG[this.flight().flight_leg as 'OUTBOUND' | 'RETURN'] : ''));
+  /** Richtung als Schild – entfällt, wenn der Titel schon genau so heißt („Hinflug“ stand sonst doppelt). */
+  readonly leg = computed(() => {
+    const leg = this.flight().flight_leg;
+    const label = leg ? FLIGHT_LEG[leg as 'OUTBOUND' | 'RETURN'] : '';
+    return label === this.flight().title.trim() ? '' : label;
+  });
   readonly checkin = computed(() => checkinInfo(this.flight(), this.now() ?? Date.now()));
   readonly departed = computed(() => (this.now() ?? Date.now()) >= Date.parse(this.flight().starts_at));
   readonly cancelled = computed(() => this.flight().status === 'CANCELLED');

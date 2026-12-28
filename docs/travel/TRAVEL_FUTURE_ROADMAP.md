@@ -1,15 +1,20 @@
 # Lumiknot Travel – Zukunfts-Roadmap
 
-Stand 18.12.2026. Reihenfolge der Erweiterungen aus [`TRAVEL_FUTURE_INTEGRATIONS.md`](TRAVEL_FUTURE_INTEGRATIONS.md)
-nach Nutzen, Risiko und Abhängigkeit. **Jede Stufe braucht eine eigene Freigabe.** Laufende Pläne mit Vorrang:
-Erinnerungen R2–R6 ([`TRAVEL_REMINDER_SYSTEM.md`](TRAVEL_REMINDER_SYSTEM.md) § 5) und Connection-Erweiterungen
-TC1–TC7, alle gebaut bis 27.12.2026 ([`TRAVEL_CONNECTION_ENGINE.md`](TRAVEL_CONNECTION_ENGINE.md) § 4). Regeln:
+Stand 27.12.2026. Reihenfolge der Erweiterungen aus [`TRAVEL_FUTURE_INTEGRATIONS.md`](TRAVEL_FUTURE_INTEGRATIONS.md)
+nach Nutzen, Risiko und Abhängigkeit. **Jede Stufe braucht eine eigene Freigabe.** Erinnerungen R1–R6 und
+Connection-Erweiterungen TC1–TC7 sind gebaut. V1 ist geprüft
+([`TRAVEL_FINAL_PRODUCT_AUDIT.md`](TRAVEL_FINAL_PRODUCT_AUDIT.md)); keine Stufe ab F1 ist begonnen. Regeln:
 [`TRAVEL_EXTENSION_ARCHITECTURE.md`](TRAVEL_EXTENSION_ARCHITECTURE.md), KI: [`TRAVEL_AI_INTEGRATION.md`](TRAVEL_AI_INTEGRATION.md).
 
 ## 1. Leitlinie
 
 Erst Funktionen ohne Außenanbindung, dann Anbindungen ohne Personendaten, dann Anbindungen mit Einwilligung, zuletzt
 KI über den Personal AI Core. So bleibt Travel in jeder Stufe ohne die nächste vollständig nutzbar.
+
+**Vor F1:** zuerst die Release-Blocker B1–B5 und der Gerätetest
+([`TRAVEL_V1_RELEASE_CHECKLIST.md`](TRAVEL_V1_RELEASE_CHECKLIST.md)), danach die Vereinfachungen aus der
+Abschlussprüfung § 8: Filter in „Entdecken“ zusammenfassen, Reiseübersicht kürzen, Screenreader-Durchgang. Kleine
+Feldlücken (Passagiere, Zugnummer, Wagen/Platz) passen als additive Migration zu F1, „In Karten öffnen“ bleibt F2.
 
 ## 2. Stufen
 

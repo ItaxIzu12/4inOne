@@ -43,9 +43,9 @@ let uid = 0;
     </div>
   `,
   styles: `
-    .tm { margin-top: var(--space-2); }
-    .link { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; border: 0; background: none; color: var(--text-link);
-      font: inherit; font-weight: 600; cursor: pointer; }
+    .tm { margin: 0; }
+    .link { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-link-hover);
+      font: inherit; font-size: var(--fs-secondary); font-weight: 600; cursor: pointer; }
     .link app-icon, .tm__item app-icon { width: 16px; height: 16px; }
     .tm__panel { display: grid; gap: var(--space-2); margin-top: var(--space-1); padding: var(--space-3); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-md);
       background: var(--surface-card); }

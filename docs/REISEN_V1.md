@@ -1,6 +1,8 @@
 # Reisen V1 — Stand (eingefroren)
 
 Stand: 09.10.2026. Grundlage: „4inOne – REISEN V1 – FINALER MASTER PROMPT“.
+**Aktueller Stand und Release-Entscheidung (27.12.2026):** `docs/travel/TRAVEL_FINAL_PRODUCT_AUDIT.md`,
+`docs/travel/TRAVEL_KNOWN_LIMITATIONS.md`; dieses Dokument beschreibt den Stand vom Oktober mit Nachträgen.
 Bestandsanalyse vom 30.11.2026: `docs/reisen/REISEN_CURRENT_STATE_AUDIT.md`, `docs/reisen/REISEN_FEATURE_INVENTORY.md`,
 `docs/reisen/REISEN_DEVELOPMENT_STATUS.md` (Erstfassung: `docs/audits/REISEN_V1_BESTANDSANALYSE_2026-11-30.md`).
 **Nächste Stufe (30.11.2026, verbindlich, noch nicht gebaut):** `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md`,
