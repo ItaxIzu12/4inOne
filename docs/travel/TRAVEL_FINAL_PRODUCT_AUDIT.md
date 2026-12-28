@@ -276,6 +276,8 @@ Ausgeführt am 27. und 28.12.2026 auf dem Stand dieser Prüfung.
 Der erste Full-Stack-Lauf hatte einen Fehler (38 von 39): Der Test rechnete „heute“ in UTC und scheiterte zwischen 0 und
 1 Uhr. In der CI von `main` (`b666fc46`) war der Job `fullstack` rot, weil ein Test nicht auf das Speichern eines
 Häkchens wartete; `backend`, `browser`, `frontend` und `deploy` waren grün. Beide Tests sind korrigiert, danach 39 von 39.
+In der CI von PR 22 scheiterte derselbe Datumstest kurz nach Mitternacht noch einmal, weil der Testbrowser dort in UTC
+lief; seitdem ist die Zeitzone der Full-Stack-Tests fest auf Europe/Berlin gesetzt. Das Produkt war nicht betroffen.
 Das Häkchen-Verhalten steht in den [Einschränkungen](TRAVEL_KNOWN_LIMITATIONS.md) § 3.
 
 **Nicht geprüft:** echte iPhones und Android-Geräte, Push, Kamera-Scan, Screenreader, Lasttest, Server und

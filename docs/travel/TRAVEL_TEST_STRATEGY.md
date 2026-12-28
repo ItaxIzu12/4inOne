@@ -19,6 +19,8 @@ beweisen kann; Full Stack nur für Abläufe, die Frontend und Backend zusammen b
 
 - Nur erfundene Daten (Sophie, Max, Lena, Jonas; Bordkarten „MUSTER/…“, Beispiel-Airlines). Keine echten Buchungen,
   Bordkarten, Ausweise.
+- Full Stack läuft fest in `Europe/Berlin` (Browser und Testprozess, `playwright.fullstack.config.ts`) wie das Backend;
+  sonst weichen auf einem UTC-Rechner die Kalendertage kurz nach Mitternacht voneinander ab.
 - Nie gegen die Entwicklungsdatenbank: pytest legt eigene Testdatenbanken an, Full Stack eine eigene SQLite-Datei.
 - Jeder behobene Fehler bekommt einen bleibenden Test, der ohne die Korrektur scheitert.
 - Ein Ladefehler sieht nie aus wie „nichts vorhanden“; ein gescheiterter Klick nie wie Erfolg.

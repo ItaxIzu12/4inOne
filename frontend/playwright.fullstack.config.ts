@@ -29,6 +29,10 @@ const backendEnv = [
   'RATE_LIMIT_LOGIN=100',
 ].join(' ');
 const python = process.env['PYTHON'] ?? '.venv/bin/python';
+// Browser, Testprozess und Backend (settings.TIME_ZONE) müssen denselben Kalendertag haben: Auf einem UTC-Rechner (CI)
+// wäre für den Browser zwischen 0 und 1 bzw. 2 Uhr noch gestern, „heute“ beginnende Reisen wären noch nicht gestartet.
+const TIMEZONE = 'Europe/Berlin';
+process.env['TZ'] = TIMEZONE;
 
 export default defineConfig({
   testDir: './e2e-fullstack',
@@ -48,5 +52,5 @@ export default defineConfig({
       timeout: 180_000,
     },
   ],
-  use: { baseURL: 'http://localhost:4211', ...devices['Desktop Chrome'] },
+  use: { baseURL: 'http://localhost:4211', ...devices['Desktop Chrome'], timezoneId: TIMEZONE },
 });
