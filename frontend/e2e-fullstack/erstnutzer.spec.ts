@@ -222,8 +222,12 @@ test('6 · Reisen: Reise, Packliste, Aufgabe, Budget', async () => {
 
   await p.getByRole('radiogroup', { name: 'Vorbereitung' }).getByRole('radio', { name: 'Aufgaben' }).click();
   await expect(p.getByRole('checkbox', { name: /Unterkunft prüfen/ })).toBeVisible();
-  await p.getByRole('checkbox', { name: /Unterkunft prüfen/ }).check();
-  await p.waitForTimeout(500);
+  // click() statt check(): Erledigtes verschwindet sofort aus „Offen“, check() würde das Häkchen danach vergeblich suchen
+  const taskSaved = p.waitForResponse((r) => /\/reisen\/tasks\/\d+\/$/.test(r.url()) && r.request().method() === 'PATCH');
+  await p.getByRole('checkbox', { name: /Unterkunft prüfen/ }).click();
+  const saved = await taskSaved;
+  expect([saved.ok(), (await saved.json()).status]).toEqual([true, 'DONE']);
+  await expect(p.getByRole('checkbox', { name: /Unterkunft prüfen/ })).toHaveCount(0);
 
   await nav.getByRole('tab', { name: 'Budget', exact: true }).click();
   await p.waitForTimeout(700);
