@@ -33,9 +33,22 @@ LIFETIME = timedelta(hours=24)
 _KEY = re.compile(r'^[A-Za-z0-9_.:-]{8,100}$')
 
 
+def _files(request) -> dict:
+    """Dateien zählen mit ihrem Inhalt: ein anderes Foto mit demselben Namen ist eine andere Eingabe."""
+    digests = {}
+    for name, upload in request.FILES.items():
+        digest = hashlib.sha256()
+        for chunk in upload.chunks():
+            digest.update(chunk)
+        upload.seek(0)
+        digests[name] = [upload.name, digest.hexdigest()]
+    return digests
+
+
 def _fingerprint(request) -> str:
     try:
-        payload = json.dumps(request.data, sort_keys=True, cls=DjangoJSONEncoder, default=str)
+        data = {**request.data, **_files(request)} if request.FILES else request.data
+        payload = json.dumps(data, sort_keys=True, cls=DjangoJSONEncoder, default=str)
     except (TypeError, ValueError):
         payload = repr(request.data)
     return hashlib.sha256(f'{request.method} {request.path} {payload}'.encode()).hexdigest()

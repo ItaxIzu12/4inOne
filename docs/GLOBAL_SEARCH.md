@@ -76,6 +76,10 @@ Do not build a command platform before basic global search is useful and stable.
   (Fokus zurück zur Lupe); „Suche schließen“ leert und schließt, ein Klick daneben schließt und behält die Eingabe. Ein Treffer öffnet den Eintrag über Deep-Links der Bereiche (`?kind=task|event|note&id=`,
   `?goal=`, `?buchung=`, `?task=`, `?entry=`, `?trip=`). In der Demo durchsucht die Komponente die Demo-Schnittstellen
   im Browser (kein Server, keine fremden Daten).
+- **Links öffnen den Eintrag (29.12.2026):** `frontend/e2e/server-links.json` listet jeden Link, den der Server für Suche,
+  Push und Glocke erzeugt. `backend/connections/tests/test_server_links.py` vergleicht die Liste mit den erzeugten Links,
+  `frontend/e2e/server-links.spec.ts` öffnet jeden davon, auch wenn die Seite schon offen ist. Ein neuer Link gehört in die
+  Liste. Haushalt versteht `task=` und `aufgabe=`, das Inventar `gegenstand=` und `entry=`.
 - **Tests:** `shared/features/global-search/global-search.spec.ts` (Lupe, Öffnen, ⌘K, Esc, Klick daneben),
   `backend/connections/tests/test_search.py` (Bereiche, Links, Rechte, Kind-Konto, gelöschte Buchungen,
   Anmeldung).

@@ -67,9 +67,9 @@ export class InventarTab {
     effect(() => {
       if (this.newRequest() > 0) untracked(() => this.openNew());
     });
-    // Aus Push-Erinnerung oder Übersicht: ?gegenstand=<id> öffnet das Detail
+    // Aus Push-Erinnerung oder Übersicht (?gegenstand=<id>) oder aus der Suche (?entry=<id>): öffnet das Detail
     const sub = this.route?.queryParamMap.subscribe((params) => {
-      const id = params.get('gegenstand');
+      const id = params.get('gegenstand') ?? params.get('entry');
       if (id) this.detailId.set(id);
     });
     inject(DestroyRef).onDestroy(() => sub?.unsubscribe());

@@ -3,9 +3,10 @@ import { StateBlock } from '../../../shared/ui/data/state-block';
 import { SearchField } from '../../../shared/ui/data/search-field';
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
 import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
-import { Component, computed, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin, skip } from 'rxjs';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Id, MemberLoadDto, TaskDto, TaskHistoryEntryDto } from '../data/household-api.service';
@@ -341,9 +342,15 @@ export class AufgabenTab {
     return { due: showDue ? due.text : '', late: due.tone === 'late', parts };
   }
 
+  private readonly injector = inject(Injector);
+
   constructor() {
     this.load();
     this.masterData.load(); // Räume und Kategorien für die Filter (lädt nur einmal)
+    // Suchtreffer, während die Aufgaben schon offen sind
+    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed()).subscribe((q) => {
+      if (q.has('task') || q.has('aufgabe')) this.load();
+    });
     effect(() => {
       if (this.newRequest() > 0) {
         untracked(() => (this.view() === 'wiederkehrend' ? this.routineRequest.update((n) => n + 1) : this.openNew()));
@@ -365,35 +372,31 @@ export class AufgabenTab {
         this.archivedTasks.set(archived);
         this.members.set(members);
         this.loadError.set(false);
-        this.openTaskFromQuery(tasks);
+        // Die Demo antwortet sofort, noch bevor das Formular gezeichnet ist
+        afterNextRender(() => this.openTaskFromQuery(tasks), { injector: this.injector });
       },
       error: () => this.loadError.set(true),
     });
   }
 
-  /** Deep-Link (?task=<id>) aus „Verknüpft“: öffnet die Aufgabe, auch wenn sie schon erledigt ist. */
+  /** Deep-Link aus „Verknüpft“ und Suche (?task=<id>) oder Push (?aufgabe=<id>): öffnet die
+   * Aufgabe, auch wenn sie schon erledigt oder archiviert ist. */
   private openTaskFromQuery(open: TaskDto[]): void {
-    const id = Number(this.route.snapshot.queryParamMap.get('task'));
+    const params = this.route.snapshot.queryParamMap;
+    const id = params.get('task') ?? params.get('aufgabe');
     if (!id) return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { task: null },
+      queryParams: { task: null, aufgabe: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-    const found = open.find((t) => t.id === id);
+    const found = open.find((t) => String(t.id) === id);
     if (found) return this.openEdit(found);
-    this.provider.getTasks('done').subscribe({
-      next: (rows) => {
-        this.doneTasks.set(rows);
-        const done = rows.find((t) => t.id === id);
-        if (done) {
-          this.view.set('erledigt');
-          this.openEdit(done);
-        }
-      },
-      error: () => undefined,
-    });
+    const past = [...(this.doneTasks() ?? []), ...this.archivedTasks()].find((t) => String(t.id) === id);
+    if (!past) return;
+    this.view.set('erledigt');
+    this.openEdit(past);
   }
 
   private loadDone(): void {

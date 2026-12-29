@@ -1,4 +1,4 @@
-import { IDEMPOTENCY_HEADER } from '../../../shared/utils/idempotency';
+import { once } from '../../../shared/utils/idempotency';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { API_BASE_URL } from '../../../core/api.config';
@@ -390,7 +390,6 @@ export interface DayRange {
 }
 export const organisationTimezone = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin';
-const once = (key?: string) => (key ? { headers: { [IDEMPOTENCY_HEADER]: key } } : {});
 
 @Injectable({ providedIn: 'root' })
 export class OrganisationApi {
@@ -472,8 +471,8 @@ export class OrganisationApi {
   milestones(projectId: number) {
     return this.http.get<Milestone[]>(`${this.base}/milestones/`, { params: { project: projectId } });
   }
-  saveMilestone(data: MilestoneInput, id?: number) {
-    return id ? this.http.patch<Milestone>(`${this.base}/milestones/${id}/`, data) : this.http.post<Milestone>(`${this.base}/milestones/`, data);
+  saveMilestone(data: MilestoneInput, id?: number, idempotencyKey?: string) {
+    return id ? this.http.patch<Milestone>(`${this.base}/milestones/${id}/`, data) : this.http.post<Milestone>(`${this.base}/milestones/`, data, once(idempotencyKey));
   }
   deleteMilestone(id: number) {
     return this.http.delete<void>(`${this.base}/milestones/${id}/`);
@@ -545,10 +544,10 @@ export class OrganisationApi {
   taskBlocks(taskId: number) {
     return this.http.get<TaskTimeBlock[]>(`${this.base}/task-blocks/`, { params: { task: taskId } });
   }
-  saveTimeBlock(data: { task_id?: number; starts_at: string; ends_at: string; version?: number }, id?: number) {
+  saveTimeBlock(data: { task_id?: number; starts_at: string; ends_at: string; version?: number }, id?: number, idempotencyKey?: string) {
     return id
       ? this.http.patch<TaskTimeBlock>(`${this.base}/task-blocks/${id}/`, data)
-      : this.http.post<TaskTimeBlock>(`${this.base}/task-blocks/`, data, { params: { timezone: organisationTimezone() } });
+      : this.http.post<TaskTimeBlock>(`${this.base}/task-blocks/`, data, { ...once(idempotencyKey), params: { timezone: organisationTimezone() } });
   }
   /** Nur den Block löschen – die Aufgabe bleibt. */
   deleteTimeBlock(id: number) {

@@ -33,6 +33,7 @@ from haushalt.serializers import (
 )
 from haushalt.throttling import HaushaltWriteRateThrottle
 from core.households import active_household
+from core.idempotency import idempotent
 
 
 def _require_membership(request):
@@ -141,6 +142,10 @@ class ShoppingListViewSet(_WriteThrottleMixin, ModelViewSet):
         if self.action == 'list':
             return queryset.filter(archived=True)
         return queryset
+
+    @idempotent('haushalt.shopping_list.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         household = _require_membership(self.request).household
@@ -412,6 +417,10 @@ class TaskViewSet(_WriteThrottleMixin, ModelViewSet):
         if state == 'all':
             return queryset.order_by(F('due_date').asc(nulls_last=True), 'id')
         return queryset.filter(is_done=False, archived_at__isnull=True).order_by(F('due_date').asc(nulls_last=True), 'id')
+
+    @idempotent('haushalt.task.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         household = _require_membership(self.request).household
@@ -766,6 +775,10 @@ class FolderEntryViewSet(_WriteThrottleMixin, ModelViewSet):
         if self.action != 'list':
             return {}
         return {'archived_at__isnull': self.request.query_params.get('archiviert') != '1'}
+
+    @idempotent('haushalt.folder_entry.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         household = _require_membership(self.request).household

@@ -15,6 +15,8 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: /als erledigt markieren/ }).first().click();
     const toast = page.locator('.toast.is-visible');
     await expect(toast).toBeVisible();
+    // Unter dem Zeiger bleibt sie stehen: Maße und axe-Prüfung dürfen auf einem vollen Rechner länger als 5 s dauern
+    await toast.hover();
     await expect(page.getByRole('status').filter({ hasText: 'erledigt' })).toBeVisible();
     const box = (await toast.boundingBox())!;
     if (width < 500) {
@@ -32,6 +34,6 @@ for (const width of [390, 1440]) {
     // Ohne Zutun nach einigen Sekunden weg
     await page.getByRole('button', { name: /als erledigt markieren/ }).first().click();
     await expect(toast).toBeVisible();
-    await expect(toast).toHaveCount(0, { timeout: 9000 });
+    await expect(toast).toHaveCount(0, { timeout: 15_000 });
   });
 }

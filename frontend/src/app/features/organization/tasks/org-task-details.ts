@@ -6,6 +6,7 @@ import { OrganisationApi, PersonalTask, TaskCompletion, TaskTimeBlock } from '..
 import { browserTimezone, isoToZoned, zonedToIso } from '../shared/calendar-logic';
 import { isRecurring, localDay } from '../shared/organization-logic';
 import { formatMinutes } from '../shared/task-logic';
+import { SubmissionKey } from '../../../shared/utils/idempotency';
 
 /**
  * Details einer Aufgabe im Formular (Planner Phase 06): Unteraufgaben, eingeplante Arbeitszeit (Zeitblöcke) und
@@ -117,6 +118,8 @@ import { formatMinutes } from '../shared/task-logic';
 export class OrgTaskDetails {
   private readonly api = inject(OrganisationApi);
   private readonly destroy = inject(DestroyRef);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
 
   readonly task = input.required<PersonalTask>();
   /** Alle Aufgaben der Seite – daraus die Unteraufgaben. */
@@ -245,11 +248,13 @@ export class OrgTaskDetails {
     const starts_at = zonedToIso(this.blockDay(), this.blockStart(), this.zone);
     const ends_at = new Date(new Date(starts_at).getTime() + this.blockMinutes() * 60000).toISOString();
     this.busy.set(true);
+    const data = { task_id: this.task().id, starts_at, ends_at };
     this.api
-      .saveTimeBlock({ task_id: this.task().id, starts_at, ends_at })
+      .saveTimeBlock(data, undefined, this.submission.for(data))
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (block) => {
+          this.submission.reset();
           this.busy.set(false);
           this.blocks.update((rows) => [...rows, block].sort((a, b) => a.starts_at.localeCompare(b.starts_at)));
           this.changed.emit();

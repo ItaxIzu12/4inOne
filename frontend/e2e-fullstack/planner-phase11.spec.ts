@@ -29,6 +29,8 @@ async function reiter(page: Page, name: string) {
 }
 
 test('Notiz mit Autosave und Termin bleiben nach dem Neuladen und sind privat', async ({ browser }) => {
+  // Zwei Registrierungen und sechs Seitenaufrufe gegen den Entwicklungsserver: auf einem vollen Rechner reicht 1 Minute nicht
+  test.setTimeout(150_000);
   const lena = await registrieren(browser, 'Lena');
 
   // Notiz: Titel und Text tippen, Autosave schreibt an den Server

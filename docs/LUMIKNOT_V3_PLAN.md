@@ -101,6 +101,7 @@ abgeschlossen: Der Lauf auf `main` ist seit den aufgeteilten Browsertests grün 
 
 Nachgebessert am 29.12.2026 (Audit § 8, Schritt 2): Heute und Plan lesen Reise- und Abo-Termine aus `connections/schedule.py`,
 und ein Ausfall der Organisation legt Heute nicht mehr lahm. Aufgaben lassen sich in Heute abhaken, wie in Plan (Schritt 3).
+Schritt 4 (Daten absichern) ist gebaut: Schutz vor doppeltem Senden, Plan in der Rechte-Matrix, Links aus Suche und Push.
 
 Stufe 3: `GET /api/v1/plan/?start&end&timezone` (`backend/connections/plan.py`, höchstens 62 Tage, nur lesend) liefert Termine
 und Reisen im Zeitraum und alle offenen Aufgaben. Die Seite (`frontend/src/app/features/plan`) zeigt Woche und Alle Aufgaben.

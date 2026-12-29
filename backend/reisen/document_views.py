@@ -21,6 +21,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core import files as file_rules
+from core.idempotency import idempotent
 
 from . import documents
 from .models import ChecklistTemplate, PackingItem, TravelDocument, TripBooking, TripTask
@@ -145,6 +146,10 @@ class TravelDocumentViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.M
         encrypted = doc.category in documents.ENCRYPTED_CATEGORIES
         self._replace_file(doc, ContentFile(documents.encrypt(data) if encrypted else data))
         doc.file_name, doc.content_type, doc.size, doc.encrypted = name, content_type, len(data), encrypted
+
+    @idempotent('reisen.document.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         if TravelDocument.objects.filter(owner=self.request.user).count() >= documents.MAX_PER_PERSON:

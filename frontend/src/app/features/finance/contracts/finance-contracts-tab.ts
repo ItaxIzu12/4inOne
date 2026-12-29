@@ -86,6 +86,7 @@ export class FinanceContractsTab {
   readonly draft = signal<Draft>(this.blank());
   readonly errors = signal<Record<string, string>>({});
   private reminderLinkId: number | null = null;
+  private readonly contractKey = new SubmissionKey();
   private readonly createKey = new SubmissionKey();
   private readonly bookKey = new SubmissionKey();
 
@@ -249,9 +250,12 @@ export class FinanceContractsTab {
     } as unknown as FolderEntryInput;
     const editing = this.editing();
     this.busy.set(true);
-    (editing ? this.household.updateFolderEntry(editing.id, input) : this.household.createFolderEntry(input))
+    (editing ? this.household.updateFolderEntry(editing.id, input) : this.household.createFolderEntry(input, this.contractKey.for(input)))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: (saved) => this.afterSave(saved, editing ? `„${saved.name}“ ist gespeichert.` : `„${saved.name}“ ist angelegt — auch in Haushalt › Zuhause.`),
+        next: (saved) => {
+          this.contractKey.reset();
+          this.afterSave(saved, editing ? `„${saved.name}“ ist gespeichert.` : `„${saved.name}“ ist angelegt — auch in Haushalt › Zuhause.`);
+        },
         error: (e) => {
           this.busy.set(false);
           const body = (e?.error ?? {}) as Record<string, string[] | string>;

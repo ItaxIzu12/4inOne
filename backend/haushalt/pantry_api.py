@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet, mixins
 
 from core.households import active_household
+from core.idempotency import idempotent
 from core.permissions import HouseholdScopedPermission
 from haushalt import pantry, services, stammdaten, units
 from haushalt.models import HomeCategory, HomeUnit, PantryBatch, PantryProduct, StockOperation, StorageLocation
@@ -386,6 +387,7 @@ class PantryProductViewSet(_Base, ModelViewSet):
                 except stammdaten.NotAssignable as error:
                     raise ValidationError({field: [str(error)]}) from None
 
+    @idempotent('haushalt.pantry_product.create')
     def create(self, request, *args, **kwargs):
         _adults_only(request)
         household = self.household

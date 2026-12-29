@@ -143,7 +143,7 @@ describe('Verträge & Abos', () => {
 
     expect(household.createFolderEntry).toHaveBeenCalledWith(expect.objectContaining({
       kind: 'vertrag', name: 'Zeitschrift', cost: '9.90',
-    }));
+    }), expect.any(String)); // Schlüssel gegen doppeltes Anlegen
     expect(tab.dialogOpen()).toBe(false);
     expect(context.load).toHaveBeenCalledOnce();
   });

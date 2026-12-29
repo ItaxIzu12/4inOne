@@ -1,4 +1,4 @@
-import { IDEMPOTENCY_HEADER } from '../../../shared/utils/idempotency';
+import { IDEMPOTENCY_HEADER, once } from '../../../shared/utils/idempotency';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { map } from 'rxjs';
@@ -634,7 +634,7 @@ export class ReisenApi {
   idea(id: number) {
     return this.http.get<TripIdea>(`${this.base}/ideas/${id}/`);
   }
-  saveIdea(data: Partial<TripIdea>, image: File | null, id?: number) {
+  saveIdea(data: Partial<TripIdea>, image: File | null, id?: number, idempotencyKey?: string) {
     let body: FormData | Partial<TripIdea> = data;
     if (image) {
       const form = new FormData();
@@ -642,7 +642,7 @@ export class ReisenApi {
       form.append('image', image);
       body = form;
     }
-    return id ? this.http.patch<TripIdea>(`${this.base}/ideas/${id}/`, body) : this.http.post<TripIdea>(`${this.base}/ideas/`, body);
+    return id ? this.http.patch<TripIdea>(`${this.base}/ideas/${id}/`, body) : this.http.post<TripIdea>(`${this.base}/ideas/`, body, once(idempotencyKey));
   }
   removeIdea(id: number) {
     return this.http.delete<void>(`${this.base}/ideas/${id}/`);
@@ -665,7 +665,7 @@ export class ReisenApi {
     return this.http.get<TravelDocument[]>(`${this.base}/documents/`, tripId ? { params: { trip: tripId } } : {});
   }
   /** `remove_file`: vorhandene Datei löschen, Angaben behalten (nur ohne neue Datei). */
-  saveDocument(data: Partial<TravelDocument> & { remove_file?: boolean }, file: File | null, id?: number) {
+  saveDocument(data: Partial<TravelDocument> & { remove_file?: boolean }, file: File | null, id?: number, idempotencyKey?: string) {
     let body: FormData | typeof data = data;
     if (file) {
       const form = new FormData();
@@ -675,7 +675,7 @@ export class ReisenApi {
       form.append('file', file);
       body = form;
     }
-    return id ? this.http.patch<TravelDocument>(`${this.base}/documents/${id}/`, body) : this.http.post<TravelDocument>(`${this.base}/documents/`, body);
+    return id ? this.http.patch<TravelDocument>(`${this.base}/documents/${id}/`, body) : this.http.post<TravelDocument>(`${this.base}/documents/`, body, once(idempotencyKey));
   }
   removeDocument(id: number) {
     return this.http.delete<void>(`${this.base}/documents/${id}/`);

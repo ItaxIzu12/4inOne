@@ -130,3 +130,78 @@ def test_captured_events_tasks_and_notes_are_saved_once_and_only_for_their_owner
     # Zurückgenommen bleibt zurückgenommen
     assert api(anna).delete(f"{url}{first.data['id']}/").status_code == 204
     assert api(anna, 'capture-1234').post(url, body, format='json').status_code == 404
+
+
+# --------------------------------------------------------------------------- V3-Audit R4: übrige Formulare
+
+
+@pytest.fixture
+def places(anna):
+    from core.models import Household, HouseholdMembership
+    from organisation.models import PersonalProject, PersonalTask
+
+    home = Household.objects.create(name='Zuhause')
+    HouseholdMembership.objects.create(user=anna, household=home, role=HouseholdMembership.Role.ADMIN)
+    return {'project': PersonalProject.objects.create(owner=anna, title='Umzug').pk,
+            'task': PersonalTask.objects.create(owner=anna, title='Kisten packen').pk}
+
+
+FORMS = [
+    ('haushalt.Task', 'haushalt/aufgaben/', {'title': 'Müll rausbringen'}),
+    ('haushalt.FolderEntry', 'haushalt/ordner/', {'kind': 'geraet', 'name': 'Waschmaschine'}),
+    ('haushalt.FolderEntry', 'haushalt/ordner/', {'kind': 'vertrag', 'name': 'Strom'}),
+    ('haushalt.PantryProduct', 'haushalt/vorraete/produkte/', {'name': 'Reis', 'unit': 'stueck'}),
+    ('haushalt.ShoppingList', 'haushalt/einkauf/listen/', {'name': 'Baumarkt'}),
+    ('reisen.TravelDocument', 'reisen/documents/', {'title': 'Reisepass', 'category': 'ID'}),
+    ('reisen.TripIdea', 'reisen/ideas/', {'title': 'Porto', 'kind': 'DESTINATION'}),
+    ('organisation.Milestone', 'organisation/milestones/', {'title': 'Wohnung gekündigt', 'project_id': 'project'}),
+    ('organisation.TaskTimeBlock', 'organisation/task-blocks/',
+     {'task_id': 'task', 'starts_at': '2026-10-15T08:00:00Z', 'ends_at': '2026-10-15T09:00:00Z'}),
+]
+
+
+@pytest.mark.parametrize('model, path, body', FORMS, ids=[f'{path}{body.get("kind", "")}' for _, path, body in FORMS])
+def test_every_form_sent_twice_saves_one_object(anna, places, model, path, body):
+    from django.apps import apps
+
+    objects, url = apps.get_model(model).objects, f'/api/v1/{path}'
+    body = {name: places.get(value, value) for name, value in body.items()}
+    client = api(anna, 'form-retry-1234')
+    first = client.post(url, body, format='json')
+    assert first.status_code == 201, first.data
+    count = objects.count()
+    again = client.post(url, body, format='json')
+    assert again.status_code == 201 and again['Idempotent-Replay'] == 'true'
+    assert again.data['id'] == first.data['id'] and objects.count() == count
+    # Inzwischen gelöscht: die alte Antwort kommt nicht zurück, und es entsteht nichts Neues
+    objects.filter(pk=first.data['id']).delete()
+    assert client.post(url, body, format='json').status_code == 404
+    assert objects.count() == count - 1
+
+
+@pytest.mark.parametrize('path, field, body', [
+    ('reisen/documents/', 'file', {'title': 'Hotel', 'category': 'OTHER'}),
+    ('reisen/ideas/', 'image', {'title': 'Porto', 'kind': 'DESTINATION'}),
+])
+def test_an_upload_counts_with_its_content(anna, path, field, body, settings, tmp_path):
+    """Dieselbe Datei noch einmal gesendet bleibt ein Eintrag; eine andere mit demselben Namen ist eine andere Eingabe."""
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    settings.PRIVATE_MEDIA_ROOT = tmp_path / 'private'
+
+    def photo(color):
+        buffer = io.BytesIO()
+        Image.new('RGB', (20, 20), color).save(buffer, 'PNG')
+        return {**body, field: SimpleUploadedFile('foto.png', buffer.getvalue(), 'image/png')}
+
+    client, url = api(anna, 'form-photo-1234'), f'/api/v1/{path}'
+    first = client.post(url, photo('white'), format='multipart')
+    assert first.status_code == 201, first.data
+    content = client.get(f'{url}{first.data["id"]}/{field}/')
+    assert content.status_code == 200  # die Prüfsumme hat die Datei nicht leer gelesen
+    again = client.post(url, photo('white'), format='multipart')
+    assert again.status_code == 201 and again.data['id'] == first.data['id']
+    assert client.post(url, photo('black'), format='multipart').status_code == 422

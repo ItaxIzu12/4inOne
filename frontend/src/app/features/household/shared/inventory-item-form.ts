@@ -17,6 +17,7 @@ import { InventoryItem, InventoryItemInput, ItemCondition, ItemType } from '../d
 import { todayIso } from './household-logic';
 import { CONDITION_LABEL, ITEM_TYPE_LABEL, inventoryErrorText, parsePrice } from './inventory-rules';
 import { CategorySelect, RoomSelect } from './masterdata-pickers';
+import { SubmissionKey } from '../../../shared/utils/idempotency';
 
 const TYPE_OPTIONS: SelectOption[] = (Object.keys(ITEM_TYPE_LABEL) as ItemType[]).map((key) => ({ value: key, label: ITEM_TYPE_LABEL[key] }));
 const CONDITION_OPTIONS: SelectOption[] = [
@@ -126,6 +127,8 @@ const STATUS_OPTIONS: SelectOption[] = [
 })
 export class InventoryItemForm {
   private readonly api = inject(InventoryApi);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
   private readonly homeCurrency = inject(HomeCurrency);
   private readonly people = inject(HouseholdPeople, { optional: true });
   private readonly autoLinks = viewChild(AutoLinks);
@@ -234,10 +237,11 @@ export class InventoryItemForm {
     };
     const item = this.item();
     this.saving.set(true);
-    (item ? this.api.updateItem(item.id, input) : this.api.createItem(input))
+    (item ? this.api.updateItem(item.id, input) : this.api.createItem(input, this.submission.for(input)))
       .pipe(switchMap((saved) => (this.autoLinks() ? this.autoLinks()!.commit(saved.id) : of(undefined)).pipe(map(() => saved))))
       .subscribe({
       next: (saved) => {
+        this.submission.reset();
         this.saving.set(false);
         this.saved.emit(saved);
       },

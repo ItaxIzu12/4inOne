@@ -17,6 +17,7 @@ import {
   MaintenancePlanInput,
   MaintenanceRecordDto,
 } from './inventory.models';
+import { once } from '../../../shared/utils/idempotency';
 
 /**
  * Inventar — Gegenstände und Dokumente unter /api/v1/haushalt/ordner/, Fristen und Wartung unter …/inventar/ (Home Phase
@@ -34,8 +35,8 @@ export class InventoryApi {
   item(id: Id): Observable<InventoryItem> {
     return this.http.get<InventoryItem>(`${this.base}/ordner/${id}/`);
   }
-  createItem(input: InventoryItemInput): Observable<InventoryItem> {
-    return this.http.post<InventoryItem>(`${this.base}/ordner/`, input);
+  createItem(input: InventoryItemInput, idempotencyKey?: string): Observable<InventoryItem> {
+    return this.http.post<InventoryItem>(`${this.base}/ordner/`, input, once(idempotencyKey));
   }
   updateItem(id: Id, input: Partial<InventoryItemInput>): Observable<InventoryItem> {
     return this.http.patch<InventoryItem>(`${this.base}/ordner/${id}/`, input);

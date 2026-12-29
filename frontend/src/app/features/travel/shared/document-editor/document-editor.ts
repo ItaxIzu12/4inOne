@@ -9,6 +9,7 @@ import { AppSelect, SelectOption } from '../../../../shared/ui/form/select';
 import { DocumentCategory, TripBooking, ReisenApi, TravelDocument, Trip } from '../../data/travel-api.service';
 import { DOCUMENT_META, DOCUMENT_ORDER, REMIND_OPTIONS, SENSITIVE, fileSize } from '../document-logic';
 import { BOOKING_META, bookingTitle } from '../booking-logic';
+import { SubmissionKey, fileMark } from '../../../../shared/utils/idempotency';
 
 /** Neues Dokument (optional mit vorgewählter Reise) oder ein bestehendes. */
 export type DocumentEditorRequest = { document?: TravelDocument; tripId?: number | null; bookingId?: number | null };
@@ -29,6 +30,8 @@ const MAX_SIZE = 10 * 1024 * 1024;
 })
 export class DocumentEditor {
   private readonly api = inject(ReisenApi);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
   private readonly destroy = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
 
@@ -172,10 +175,11 @@ export class DocumentEditor {
     this.saving.set(true);
     this.error.set('');
     this.api
-      .saveDocument(data, this.file(), this.editing()?.id)
+      .saveDocument(data, this.file(), this.editing()?.id, this.submission.for([data, fileMark(this.file())]))
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (doc) => {
+          this.submission.reset();
           this.saving.set(false);
           this.saved.emit(doc);
         },

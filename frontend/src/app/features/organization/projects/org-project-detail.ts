@@ -21,6 +21,7 @@ import {
 import { PlannerProgress } from '../shared/ui/planner-progress';
 import { PlannerTaskRow } from '../shared/ui/planner-task-row';
 import type { TasksChanged } from '../shared/task-logic';
+import { SubmissionKey } from '../../../shared/utils/idempotency';
 
 /** Meldung an die Projektliste: geändert, gelöscht oder (Archiv) aus der Liste genommen. */
 export interface ProjectChange {
@@ -62,6 +63,8 @@ const STATUS_TONE: Record<ProjectStatus, 'neutral' | 'success' | 'warning' | 'in
 export class OrgProjectDetail {
   private readonly api = inject(OrganisationApi);
   private readonly destroy = inject(DestroyRef);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
 
   readonly project = input.required<PlannerProject>();
   readonly tasks = input<PersonalTask[]>([]);
@@ -411,8 +414,10 @@ export class OrgProjectDetail {
     if (!title || this.readonly()) return;
     this.saving.set(true);
     this.milestoneError.set('');
-    this.api.saveMilestone({ project_id: this.project().id, title }).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    const data = { project_id: this.project().id, title };
+    this.api.saveMilestone(data, undefined, this.submission.for(data)).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (created) => {
+        this.submission.reset();
         this.saving.set(false);
         this.newMilestone.set('');
         this.milestones.update((list) => [...list, created]);
