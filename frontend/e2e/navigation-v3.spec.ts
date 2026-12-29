@@ -47,7 +47,7 @@ test('every function in the directory opens its page', async ({ page }) => {
   const rows = page.locator('.groups a.row');
   await expect(rows.first()).toBeVisible();
   const count = await rows.count();
-  expect(count).toBe(22);
+  expect(count).toBe(23);
   for (let i = 0; i < count; i++) {
     const label = (await rows.nth(i).innerText()).trim();
     await rows.nth(i).click();
@@ -233,11 +233,63 @@ test('the ninth favourite is refused with a reason', async ({ page }) => {
   const free = page.locator('.groups button[aria-pressed="false"]');
   for (let count = 6; count <= 8; count++) {
     await free.first().click();
-    await expect(page.locator('.favorites li')).toHaveCount(count);
+    await expect(page.locator('.order li')).toHaveCount(count);
   }
   await free.first().click();
   await expect(page.getByRole('status').filter({ hasText: 'Höchstens 8 Favoriten' })).toBeVisible();
-  await expect(page.locator('.favorites li')).toHaveCount(8);
+  await expect(page.locator('.order li')).toHaveCount(8);
+});
+
+test('„Alles“: favourites are sorted with buttons, focus stays, the order shows up on „Heute“', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/demo/alles?favoriten=1');
+  const order = page.locator('.order li');
+  await expect(order).toHaveText(['Einkauf', 'Kalender', 'Transaktionen', 'Reiseübersicht', 'Sparziele']);
+  await expect(page.getByRole('button', { name: 'Einkauf nach vorn' })).toHaveAttribute('aria-disabled', 'true');
+  const back = page.getByRole('button', { name: 'Einkauf nach hinten' });
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Einkauf steht jetzt auf Platz 2 von 5.' })).toBeVisible();
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(order).toHaveText(['Kalender', 'Transaktionen', 'Einkauf', 'Reiseübersicht', 'Sparziele']);
+  for (const button of await page.locator('.order button').all()) {
+    const box = (await button.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+  await axe(page);
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await mobile(page).getByRole('link', { name: 'Heute' }).click();
+  await expect(page.getByRole('navigation', { name: 'Favoriten' }).getByRole('link')).toHaveText(['Kalender', 'Ausgaben', 'Einkauf', 'Reisen', 'Sparziele']);
+});
+
+test('„Alles“: the search filters by name and related words, also while choosing favourites', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/demo/alles');
+  const search = page.getByRole('searchbox', { name: 'Funktion suchen' });
+  await search.fill('termin');
+  await expect(page.locator('.groups a.row')).toHaveText(['Kalender']);
+  await expect(page.getByRole('navigation', { name: 'Favoriten' })).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: '1 Funktion gefunden' })).toHaveCount(1);
+  await search.fill('xyz');
+  await expect(page.getByText('Keine Funktion mit „xyz“.')).toBeVisible();
+  await axe(page);
+  await search.press('Escape');
+  await expect(page.locator('.groups a.row')).toHaveCount(23);
+  await page.getByRole('button', { name: 'Favoriten ändern' }).click();
+  await search.fill('vorr');
+  await page.getByRole('button', { name: 'Vorräte', pressed: false }).click();
+  await expect(page.locator('.order li')).toHaveCount(6);
+});
+
+test('household contracts open from the search, also when „Haushalt“ is already open', async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await page.goto('/demo/haushalt?tab=einkaufen');
+  await page.getByRole('button', { name: 'Demo durchsuchen' }).click();
+  await page.locator('.gs__input').fill('Haushaltsv');
+  await page.getByRole('option', { name: /Haushaltsverträge/ }).click();
+  await expect(page).toHaveURL(/bereich=vertraege/);
+  await expect(page.getByRole('button', { name: 'Vertrag hinzufügen' }).first()).toBeVisible();
 });
 
 test('search finds functions, too', async ({ page }) => {

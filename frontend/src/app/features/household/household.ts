@@ -93,7 +93,7 @@ export class Haushalt {
       // Ein Link auf einen Eintrag räumt seine Adresse selbst auf; eine zweite Navigation würde sie ihm überschreiben
       const opensEntry = ENTRY_PARAMS.some((name) => q.has(name));
       if (next && next !== this.activeTab() && TAB_KEYS.includes(next)) this.selectTab(next, !opensEntry);
-      if (!next && q.get('bereich') === 'vertraege' && q.has('entry')) {
+      if (!next && q.get('bereich') === 'vertraege' && (q.has('entry') || !this.contractsOpen())) {
         this.selectTab('uebersicht', false);
         this.contractsOpen.set(true);
       }

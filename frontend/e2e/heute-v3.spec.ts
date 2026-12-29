@@ -321,6 +321,34 @@ test('ticking the next task: it stays under the finger, a failed tick changes no
   // Die Seite räumt ihre Adresse gleich danach auf (?tab=tasks): deshalb auf den Wechsel selbst warten, nicht nachfragen
   await Promise.all([page.waitForURL(/organisation\?kind=task&id=2/, { waitUntil: 'commit' }), lead.locator('.task-row__open').click()]);
 });
+test('preferred start view: opening the app leads there, „Heute“ stays reachable, also after a reload', async ({ page }) => {
+  await account(page);
+  const user = { name: 'Mira', email: 'mira@example.com', start_view: 'all' };
+  await page.route('**/api/v1/auth/refresh/', (r) => r.fulfill({ json: { access: 't', user } }));
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/alles$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Alles' })).toBeVisible();
+  await page.getByRole('link', { name: 'Heute', exact: true }).filter({ visible: true }).click();
+  await expect(page.locator('section.today')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('section.today')).toBeVisible();
+  await expect(page).toHaveURL(/:\d+\/$/);
+});
+test('settings: the start view is chosen like the appearance, 320 px wide, too', async ({ page }) => {
+  await account(page);
+  await page.route('**/api/v1/auth/me/', (r) => r.fulfill({ json: { name: 'Mira', email: 'mira@example.com', ...r.request().postDataJSON() } }));
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/einstellungen');
+  const plan = page.locator('#startansicht').getByRole('radio', { name: 'Plan' });
+  await expect(page.locator('#startansicht').getByRole('radio', { name: 'Heute' })).toBeChecked();
+  const saved = page.waitForRequest((r) => r.method() === 'PATCH');
+  await plan.click();
+  expect((await saved).postDataJSON()).toEqual({ start_view: 'plan' });
+  await expect(plan).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const result = await new AxeBuilder({ page }).include('#startansicht').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(result.violations).toEqual([]);
+});
 test('demo: tick and undo work without an account', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('lumiknot-navigation', 'v3'));
   await page.goto('/demo');

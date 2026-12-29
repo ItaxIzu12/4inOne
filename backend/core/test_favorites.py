@@ -47,3 +47,16 @@ def test_malformed_favorites_are_rejected(value):
 @pytest.mark.django_db
 def test_favorites_need_a_login():
     assert APIClient().patch(URL, {'favorites': []}, format='json').status_code == 401
+
+
+@pytest.mark.django_db
+def test_start_view_is_personal_checked_and_leaves_favorites_alone():
+    mira, tom = client_for('mira'), client_for('tom')
+    assert mira.get(URL).json()['start_view'] == 'today'
+    save(mira, ['einkauf'])
+    body = mira.patch(URL, {'start_view': 'plan'}, format='json').json()
+    assert (body['start_view'], body['favorites']) == ('plan', ['einkauf'])
+    for bad in ('finanzen', '', None, '/admin'):
+        assert mira.patch(URL, {'start_view': bad}, format='json').status_code == 400
+    assert mira.get(URL).json()['start_view'] == 'plan'
+    assert tom.get(URL).json()['start_view'] == 'today'

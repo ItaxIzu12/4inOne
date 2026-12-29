@@ -1,4 +1,4 @@
-// „Alles“ (D42, V3 Stufe 1): Verzeichnis in der bestehenden Gestaltung. Nur die Favoriten sind Flächen, der Rest ist Liste.
+// „Alles“ (D42, V3): Verzeichnis in der bestehenden Gestaltung. Nur die Favoriten sind Kacheln, der Rest ist kompakte Liste.
 .directory {
   max-width: 1280px;
   margin-inline: auto;
@@ -26,27 +26,36 @@ a:focus-visible, button:focus-visible { outline: var(--focus-ring); outline-offs
 .edit[aria-pressed='true'] { border-color: var(--brand-primary); }
 .edit app-icon { width: 18px; height: 18px; }
 
-.favorites { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
-.favorites a {
-  display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-5); height: 100%; min-height: 112px;
-  padding: var(--space-4); border-radius: var(--radius-lg); background: var(--tone-soft, var(--surface-sunken));
-  font-size: var(--fs-subsection); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto;
+.find { flex: 0 1 360px; margin-left: auto; }
+.mine { margin-bottom: var(--space-5); }
+
+// Favoriten sortieren: eine Zeile je Favorit mit zwei Knöpfen; geht mit Tastatur, Maus und Finger gleich
+.order { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; }
+.order li {
+  display: flex; align-items: center; min-height: 48px; padding-left: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-card);
 }
-.favorites a:hover { box-shadow: inset 0 0 0 2px var(--tone, var(--border-strong)); }
-.favorites app-icon { width: 24px; height: 24px; color: var(--tone, var(--text-secondary)); }
+.order li > app-icon { flex: none; width: 20px; height: 20px; margin-right: var(--space-3); color: var(--tone, var(--text-secondary)); }
+.order span { flex: 1; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.order button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.order button:hover { background: var(--surface-hover); }
+.order button[aria-disabled='true'] { color: var(--text-disabled); background: none; cursor: default; }
+.order button app-icon { width: 18px; height: 18px; }
+// Nebeneinander heißt „nach vorn“ links, am Handy untereinander oben
+@media (min-width: 761px) { .order button app-icon { transform: rotate(-90deg); } }
 
 .hint, .message { margin: var(--space-3) 0 0; color: var(--text-secondary); font-size: var(--fs-secondary); }
 .message { color: var(--text-primary); font-weight: 600; }
 .message:empty { margin: 0; }
 
-.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-6); margin-top: var(--space-6); }
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-5); margin-top: var(--space-5); }
 .row {
   display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 48px; padding: var(--space-2);
   border: 0; border-radius: var(--radius-sm); background: none; font-size: var(--fs-body); text-align: start; cursor: pointer;
 }
 .row:hover { background: var(--surface-hover); }
 .row app-icon { flex: none; width: 20px; height: 20px; color: var(--tone, var(--text-secondary)); }
-.row span { flex: 1; }
+.row span { flex: 1; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 .row .mark { color: var(--text-secondary); }
 .row .mark.is-on { color: var(--tone, var(--text-primary)); }
 .row[aria-pressed='true'] { font-weight: 600; }
@@ -55,7 +64,10 @@ a:focus-visible, button:focus-visible { outline: var(--focus-ring); outline-offs
 
 @media (max-width: 760px) {
   .directory { padding: var(--space-4); }
-  .favorites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .favorites a { min-height: 96px; }
-  .groups { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin-top: var(--space-5); }
+  header { margin-bottom: var(--space-4); }
+  .find { flex: 1 0 100%; order: 1; }
+  .groups { grid-template-columns: minmax(0, 1fr); }
+  // Zwei Spalten, sobald die Namen hineinpassen: das ganze Verzeichnis bleibt überschaubar
+  .groups ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); column-gap: var(--space-2); }
+  .groups .row { height: 100%; font-size: var(--fs-secondary); line-height: 1.3; }
 }

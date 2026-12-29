@@ -347,6 +347,13 @@ a.settings-row:focus-visible,
   color: var(--text-primary);
   box-shadow: var(--shadow-subtle);
 }
+/* 320 px: drei Wörter mit Symbol passen nur mit weniger Rand */
+@media (max-width: 359px) {
+  .settings-theme__option {
+    gap: 6px;
+    padding: 0 10px;
+  }
+}
 .settings-theme__hint {
   margin: 8px 0 0;
   color: var(--text-secondary);

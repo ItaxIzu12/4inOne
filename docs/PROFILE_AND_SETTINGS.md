@@ -93,3 +93,9 @@ eine ZIP-Datei `4inone-daten-JJJJ-MM-TT.zip` (`GET /api/v1/auth/export/`, App `b
 Reihenfolge, höchstens acht. Leer (`null`) = nie geändert, dann gilt der Standard der App; `[]` = bewusst keine. Lesen und
 Schreiben über `/api/v1/auth/me/`, nur für das eigene Konto. Der Server prüft die Form, die App ignoriert unbekannte
 Schlüssel. Im Datenexport enthalten, mit dem Konto gelöscht. In der Demo gelten Änderungen bis zum Neuladen.
+
+## Startansicht (29.12.2026, V3)
+
+`UserPreference.start_view` (Migration `core/0034`, nur hinzufügend): `today` (Standard), `plan` oder `all`, über
+`/api/v1/auth/me/` und nur für das eigene Konto. Wahl unter Einstellungen › Startansicht, nur mit der neuen Navigation. Regeln in
+`docs/LUMIKNOT_V3_PLAN.md`. Im Datenexport enthalten.

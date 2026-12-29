@@ -333,6 +333,11 @@ class UserPreference(models.Model):
         DAILY = 'daily', 'Täglich'
         WEEKLY = 'weekly', 'Wöchentlich (montags)'
 
+    class StartView(models.TextChoices):
+        TODAY = 'today', 'Heute'
+        PLAN = 'plan', 'Plan'
+        ALL = 'all', 'Alles'
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='preference')
     home_currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default=DEFAULT_HOME_CURRENCY)
     # O1 (22.11.2026): Erinnerung per E-Mail – freiwillig, Standard aus (connections/reminders.py, Befehl send_reminder_emails).
@@ -362,6 +367,8 @@ class UserPreference(models.Model):
     # V3 Stufe 1 (28.12.2026, D42): Favoriten der Navigation, Schlüssel aus dem Verzeichnis „Alles“ in Reihenfolge.
     # None = nie geändert (die App zeigt ihren Standard), [] = bewusst keine.
     favorites = models.JSONField(null=True, blank=True, default=None)
+    # V3 (29.12.2026): was sich beim Öffnen der App zuerst zeigt; reine Darstellung, nur mit der neuen Navigation.
+    start_view = models.CharField(max_length=5, choices=StartView.choices, default=StartView.TODAY)
 
 
 def reminder_email_for(user) -> str:
@@ -389,6 +396,11 @@ def favorites_for(user) -> list[str] | None:
     """Favoriten der Navigation; None = nie geändert, die App zeigt ihren Standard."""
     preference = UserPreference.objects.filter(user=user).only('favorites').first()
     return preference.favorites if preference else None
+
+
+def start_view_for(user) -> str:
+    preference = UserPreference.objects.filter(user=user).only('start_view').first()
+    return preference.start_view if preference else UserPreference.StartView.TODAY
 
 
 def home_currency_for(user) -> str:

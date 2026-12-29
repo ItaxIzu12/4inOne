@@ -183,7 +183,7 @@ Aufbau seit 29.12.2026 (Konzept B, `docs/V3_DESIGN_KONZEPTE.md`):
 
 1. **Kopf**: Gruß mit Vornamen, Datum, „5 Punkte heute, 2 überfällig“, „Favoriten anpassen“ (öffnet die Auswahl in „Alles“).
 2. **Favoriten**: dieselben bis zu acht Ziele wie in „Alles“. Ohne eigene Auswahl Einkauf, Kalender, Ausgaben, Reisen,
-   Sparziele. „Einkauf“ und „Ausgaben“ sind Kurznamen der Kacheln für Einkaufslisten und Transaktionen.
+   Sparziele. „Ausgaben“ und „Reisen“ sind Kurznamen der Kacheln für Transaktionen und Reiseübersicht.
 3. **Dein Tag**: der Tagesplan (Als Nächstes, Überfällig, Heute noch, Ohne Uhrzeit, Vorbei). „Als Nächstes“ wird aus dem ganzen
    Tag gewählt: der nächste Termin, sonst die erste Aufgabe ohne Uhrzeit, sonst die älteste überfällige. Eingeklappt folgt
    eine überfällige Aufgabe, dann die Termine, dann der Rest; so verdrängt Überfälliges nie den Termin von heute.

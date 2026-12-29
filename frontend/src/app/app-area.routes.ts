@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { withUnsavedGuard } from './shared/ui/form/unsaved-changes';
 import { Routes } from '@angular/router';
 import { NavigationV3 } from './shared/features/navigation/navigation-v3';
+import { startViewGuard } from './shared/features/navigation/start-view.guard';
 import { TRAVEL_ROUTE_OPTIONS } from './features/travel/shared/travel-route-options';
 import { brandTitle } from './core/brand/brand.config';
 import { onboardingGuard } from './core/onboarding/onboarding.guard';
@@ -23,7 +24,7 @@ export const APP_AREA_ROUTES: Routes = withUnsavedGuard([
         path: '',
         pathMatch: 'full',
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
-        canActivate: [onboardingGuard],
+        canActivate: [onboardingGuard, startViewGuard],
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
       },
       {

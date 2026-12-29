@@ -1,16 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DEMO_MODE } from '../../core/demo-context';
-import { appPath } from '../../shared/features/navigation/directory';
-import { FavoritesService } from '../../shared/features/navigation/favorites.service';
-import { AppIcon } from '../../shared/ui/icons/app-icon';
+import { DEMO_MODE } from '../../../core/demo-context';
+import { AppIcon } from '../../ui/icons/app-icon';
+import { appPath } from './directory';
+import { FavoritesService } from './favorites.service';
 
-/** Kurze Namen nur auf den Kacheln; „Alles“ und die Seiten selbst behalten ihre Namen. */
-const TILE_LABEL: Readonly<Record<string, string>> = { 'household-einkaufen': 'Einkauf', 'finance-transactions': 'Ausgaben' };
+/** Kurzer Name nur auf den Kacheln; Liste und Seite behalten ihren. */
+const TILE_LABEL: Readonly<Record<string, string>> = { 'finance-transactions': 'Ausgaben', 'travel-uebersicht': 'Reisen' };
 
-/** „Heute“ (V3, Konzept B) › Favoriten aus „Alles“: direkter Weg zu dem, was man oft braucht. Ohne Favoriten nichts. */
+/** Favoriten als Kacheln auf „Heute“ und „Alles“ (V3): direkter Weg zu dem, was man oft braucht. Ohne Favoriten nichts. */
 @Component({
-  selector: 'app-today-favorites',
+  selector: 'app-favorite-tiles',
   imports: [AppIcon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -56,7 +56,7 @@ const TILE_LABEL: Readonly<Record<string, string>> = { 'household-einkaufen': 'E
     @media (max-width: 359px) { a { font-size: var(--fs-caption); } }
   `,
 })
-export class TodayFavorites {
+export class FavoriteTiles {
   private readonly demo = inject(DEMO_MODE);
   private readonly store = inject(FavoritesService);
   protected readonly entries = computed(() => this.store.entries(this.demo).map((entry) => ({ ...entry, label: TILE_LABEL[entry.key] ?? entry.label, path: appPath(entry.path, this.demo) })));

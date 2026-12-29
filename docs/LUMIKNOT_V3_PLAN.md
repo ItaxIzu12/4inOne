@@ -97,6 +97,17 @@ Stufe 5, erster Teil (29.12.2026): waagerechte Hauptnavigation statt Seitenleist
 In der neuen Navigation fragt jetzt jeder Dialog und das Profil nach, bevor Eingaben verloren gehen, auch bei der
 Zurück-Taste. Offen: Werte ohne Token je Bereich ersetzen.
 
+„Alles“ und Personalisierung (29.12.2026):
+
+- **Gruppen** Planung, Zuhause, Finanzen, Reisen, Gemeinsam. Keine Funktion ist entfallen; neu als eigene Einträge sind
+  „Haushaltsverträge“ und „Geteilte Bereiche“ (die Seite „Wer sieht was“, nur mit Konto). „Inventar“ heißt hier „Geräte & Inventar“.
+- **Suche** nach Namen und verwandten Wörtern („Termin“ findet Kalender), auch in der Suche der Leiste. Quelle bleibt
+  `shared/features/navigation/directory.ts`.
+- **Favoriten sortieren** mit Knöpfen; gespeichert wird die Reihenfolge in `UserPreference.favorites`.
+- **Startansicht** in `UserPreference.start_view` (`today`, `plan`, `all`; Migration `core/0034`). Sie gilt beim Öffnen der App und
+  nach der Anmeldung. Der Punkt „Heute“, Neuladen, Zurück und Links führen immer zu ihrer eigenen Seite (`start-view.guard.ts`).
+- Beides ist Darstellung. Rechte prüft weiter der Server: Ein Kind-Konto sieht bei „Haushaltsverträge“ den bisherigen Hinweis.
+
 Stufe 2 (Einzelheiten in `docs/DASHBOARD_V1.md`): Fehlt Budget oder Reise, rückt die nächste Haushaltsfrist als Hinweis nach.
 `/today/` liefert auf Wunsch den morgigen Tag und meldet ausgefallene Bereiche, statt ganz zu scheitern. Richard hat
 Stufe 2 direkt beauftragt; ein Ergebnis des Tests mit fünf Personen (§ 6) liegt hier nicht vor. Stufe 0 ist
