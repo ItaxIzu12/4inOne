@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Browser-Tests (Backend simuliert, siehe e2e/helpers.ts).
  * - chromium: alle Tests.
  * - mobile-safari: WebKit mit iPhone-Maßen und Touch – die Seiten, die Freunde über den geteilten Link zuerst sehen
- *   (Startseite, Rechtsseiten, Demo mit allen vier Bereichen, Handy-Bedienung). WebKit ist die Engine von Safari;
+ *   (Startseite, Rechtsseiten, Demo mit allen vier Bereichen, Handy-Bedienung), dazu die neue Navigation (V3). WebKit ist die Engine von Safari;
  *   ein echtes iPhone ersetzt das nicht, fängt aber Safari-Eigenheiten früh ab.
  * Nur einen Browser: `npx playwright test --project=chromium`.
  */
@@ -37,6 +37,10 @@ export default defineConfig({
         'mobile-domain-controls.spec.ts',
         'accessibility.spec.ts',
         'boarding-pass.spec.ts',
+        'navigation-v3.spec.ts',
+        'heute-v3.spec.ts',
+        'plan-v3.spec.ts',
+        'schnellerfassung-v3.spec.ts',
       ],
     },
   ],

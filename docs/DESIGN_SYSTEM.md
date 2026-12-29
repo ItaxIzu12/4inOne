@@ -2770,6 +2770,10 @@ keine Weichzeichnung kann oder weniger Transparenz bzw. mehr Kontrast eingestell
 **Nichts verdeckt:** Seitenende, `scroll-padding`, `.mobile-action` und „Nach oben“ rechnen mit `--bottom-nav-clearance`;
 Dialoge liegen über der Leiste.
 
+**Fokus nach Dialogen** (alle Bereiche, alte und neue Navigation): Er kehrt zum auslösenden Knopf zurück, auch in Safari, das
+Knöpfe beim Anklicken nicht fokussiert (`shared/utils/focus-origin`). Neue Dialoge nutzen `app-modal` oder `FocusOrigin`, nicht
+`document.activeElement`.
+
 **Ungespeicherte Eingaben:** Die Rückfrage aus `app-modal-form` gilt in V3 in allen Bereichen, auch bei Zurück-Taste und
 Links (`withUnsavedGuard` um die Routen, `CONFIRM_DISCARD` in `app.config.ts`). Das Profil fragt mit `app-confirm-dialog`.
 

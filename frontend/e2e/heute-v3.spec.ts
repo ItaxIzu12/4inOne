@@ -214,6 +214,7 @@ test('organisation missing: the page says so instead of calling the day free', a
   await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(1);
 });
 test('trip abroad and a subscribed calendar: local time is named, each row opens its place', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); // am Handy zeigt der Tag nur drei Zeilen
   const event = { id: 5, trip_id: 9, trip_title: 'Tokio', title: 'Tempel', at: at(13), time: '20:00', local: true, location: 'Asakusa' };
   await account(page, { today: { json: { ...today,
     reisen: { current: null, upcoming: null, events: [event] },
@@ -232,6 +233,7 @@ test('trip abroad and a subscribed calendar: local time is named, each row opens
 });
 
 test('tasks of all three areas can be ticked and undone; read-only stays locked', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); // am Handy zeigt der Tag nur drei Zeilen
   const orgTask = { kind: 'task', id: 21, title: 'Steuer abgeben', at: '2026-10-14T00:00:00+02:00', overdue: false, all_day: true };
   const chore = { ...today.haushalt.tasks[0], can_complete: true, recurrence_days: 7, recurrence_months: null };
   const tripTask = (id: number, title: string, can_complete: boolean) => ({ id, trip_id: 9, trip_title: 'Wien', title, due_date: '2026-10-14', due_time: null, overdue: false, can_complete });
@@ -316,8 +318,8 @@ test('ticking the next task: it stays under the finger, a failed tick changes no
   await expect(lead).toContainText('Zweite');
   await expect(page.locator('.task-row.is-done')).toContainText('Erste');
   // Die Zeile selbst führt weiter zum Eintrag
-  await lead.locator('.task-row__open').click();
-  await expect(page).toHaveURL(/organisation\?kind=task&id=2/);
+  // Die Seite räumt ihre Adresse gleich danach auf (?tab=tasks): deshalb auf den Wechsel selbst warten, nicht nachfragen
+  await Promise.all([page.waitForURL(/organisation\?kind=task&id=2/, { waitUntil: 'commit' }), lead.locator('.task-row__open').click()]);
 });
 test('demo: tick and undo work without an account', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('lumiknot-navigation', 'v3'));

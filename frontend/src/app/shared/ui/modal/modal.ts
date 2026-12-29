@@ -1,6 +1,7 @@
 import { ErrorNoticeService } from '../error-notice/error-notice';
 import { Component, HostListener, ElementRef, DestroyRef, Injector, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { IconClose } from '../icons/icon-close';
+import { FocusOrigin } from '../../utils/focus-origin/focus-origin';
 import { ScrollLockHandle } from '../../utils/scroll-lock/scroll-lock';
 
 const FOCUSABLE_SELECTOR =
@@ -43,11 +44,12 @@ export class Modal {
   private readonly scrollLock = new ScrollLockHandle();
   private wasOpen = false;
   private readonly injector = inject(Injector);
+  private readonly focusOrigin = inject(FocusOrigin);
 
   constructor() {
     effect(() => {
       if (this.open()) {
-        this.previouslyFocused = document.activeElement as HTMLElement | null;
+        this.previouslyFocused = this.focusOrigin.element();
         // afterNextRender wäre hier eleganter, aber die Komponente muss
         // erst @if(open()) neu rendern (Zero-Frame-Verzögerung nötig) —
         // ein Mikrotask reicht dafür zuverlässig aus.

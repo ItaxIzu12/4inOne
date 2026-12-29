@@ -1,3 +1,4 @@
+import { FocusOrigin } from '../../../../shared/utils/focus-origin/focus-origin';
 import { AfterViewInit, Component, DestroyRef, ElementRef, HostListener, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { AppIcon } from '../../../../shared/ui/icons/app-icon';
 import { BWIP_FORMATS, BoardingPass, passDate } from '../boarding-logic';
@@ -41,7 +42,7 @@ export class BoardingPassView implements AfterViewInit {
   readonly confirmDelete = signal(false);
   protected readonly passDate = passDate;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly returnFocus = document.activeElement as HTMLElement | null;
+  private readonly returnFocus = inject(FocusOrigin).element();
   private lock: WakeLockLike | null = null;
 
   constructor() {
