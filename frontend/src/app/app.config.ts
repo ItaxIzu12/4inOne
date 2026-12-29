@@ -19,6 +19,7 @@ import { DEMO_ONLY } from './core/demo-only';
 import { ChunkLoadRecovery } from './core/navigation/chunk-load-recovery';
 import { MonitoringErrorHandler } from './core/monitoring/monitoring';
 import { ThemeService } from './core/theme/theme.service';
+import { FocusOrigin } from './shared/utils/focus-origin/focus-origin';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -53,6 +54,10 @@ export const appConfig: ApplicationConfig = {
     // Darstellung Hell/Dunkel/System sofort beim Start anwenden (core/theme/theme.service.ts)
     provideAppInitializer(() => {
       inject(ThemeService);
+    }),
+    // Ab dem ersten Klick wissen, wohin der Fokus nach einem Dialog zurückgehört (Safari)
+    provideAppInitializer(() => {
+      if (isPlatformBrowser(inject(PLATFORM_ID))) inject(FocusOrigin);
     }),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor, accessLostInterceptor])),
     // Offline-Einkaufsliste (22.11.2026): Der Service Worker hält nur die App-Dateien bereit, damit Lumiknot auch ohne

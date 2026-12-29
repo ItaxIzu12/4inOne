@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FocusOrigin } from '../../utils/focus-origin/focus-origin';
 import { Modal } from './modal';
 
 @Component({
@@ -75,6 +76,22 @@ describe('Modal', () => {
     closeButton.click();
     fixture.detectChanges();
 
+    expect(document.activeElement?.id).toBe('trigger');
+  });
+
+  it('moves focus back to the clicked trigger when the browser did not focus it (Safari)', async () => {
+    TestBed.inject(FocusOrigin);
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    (compiled.querySelector('#trigger') as HTMLButtonElement).click();
+    expect(document.activeElement).toBe(document.body);
+    fixture.detectChanges();
+    await Promise.resolve();
+    expect(document.activeElement?.id).toBe('first-field');
+
+    (compiled.querySelector('.modal-close') as HTMLButtonElement).click();
+    fixture.detectChanges();
     expect(document.activeElement?.id).toBe('trigger');
   });
 

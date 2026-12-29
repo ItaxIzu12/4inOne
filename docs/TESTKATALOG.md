@@ -299,10 +299,10 @@ Bestandsaufnahme des Codes (80 Backend-Testdateien, 78 Unit-Spezifikationen, 44 
 |---|---|---|---|---|
 | UI-01 | 360 / 390 / 430 / 768 / 1024 / 1440 / 1920 px ohne Querscrollen | P0 | E | ✅ (Reisen u. a.) |
 | UI-02 | Echtes iPhone (Safari) und Android (Chrome): Login, Erfassen, Dialoge, Tastatur verdeckt nichts | P0 | M | ❌ nur Emulation |
-| UI-03 | Firefox, Safari macOS, Edge | P1 | M/E | 🟡 WebKit teilweise |
+| UI-03 | Firefox, Safari macOS, Edge | P1 | M/E | 🟡 WebKit teilweise, neue Navigation (V3) ganz |
 | UI-04 | Langsames Netz (3G-Profil), Offline → verständliche Meldung, nichts geht verloren | P1 | E/M | 🟡 `error-notice.spec.ts` |
 | UI-05 | Lange Texte/Wörter (60 Zeichen ohne Leerzeichen) in Karten, Listen, Dialogen | P1 | E | 🟡 |
-| UI-06 | Scroll-Sperre bei Dialogen, Fokus zurück, Seite springt nicht | P1 | E | ✅ `scroll-lock.spec.ts` |
+| UI-06 | Scroll-Sperre bei Dialogen, Fokus zurück, Seite springt nicht | P1 | E | ✅ `scroll-lock.spec.ts`, Safari: `focus-origin.spec.ts`, `navigation-v3.spec.ts` |
 | UI-07 | Speichern-Rückmeldung überall gleich | P2 | E | ✅ `save-feedback.spec.ts` |
 
 ## 17. Robustheit und Fehlerfälle

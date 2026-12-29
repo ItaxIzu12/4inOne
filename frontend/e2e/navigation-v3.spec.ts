@@ -128,13 +128,14 @@ test('changing favourites in „Alles“ takes effect at once, also on „Heute�
   await expect(page.getByRole('navigation', { name: 'Favoriten' }).getByRole('link')).toHaveText(['Einkauf', 'Kalender', 'Reisen', 'Sparziele', 'Notizen']);
 });
 
-test('keyboard: skip link, the three targets, then „Neu“ with focus back where it was', async ({ page }) => {
+test('keyboard: skip link, the three targets, then „Neu“ with focus back where it was', async ({ page, browserName }) => {
   await page.setViewportSize(LAPTOP);
   await page.goto('/demo');
   await expect(main(page)).toBeVisible();
   const names: string[] = [];
   for (let i = 0; i < 9; i++) {
-    await page.keyboard.press('Tab');
+    // Safari springt mit Tab nur zu Feldern und Knöpfen, mit Option+Tab auch zu Links
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     names.push(await page.evaluate(() => (document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent!).replace(/\s+/g, ' ').trim()));
   }
   expect(names[0]).toBe('Zum Hauptinhalt springen');
