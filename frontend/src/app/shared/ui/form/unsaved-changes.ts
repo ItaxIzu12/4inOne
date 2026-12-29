@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { CanDeactivateFn } from '@angular/router';
+import { CanDeactivateFn, Routes } from '@angular/router';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 
 /**
@@ -8,7 +8,8 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
  * Eine Route schaltet ihn mit `{ provide: CONFIRM_DISCARD, useValue: true }` ein. Dann fragt `app-modal-form` vor dem
  * Schließen nach („Änderungen verwerfen?“), sobald im Dialog etwas eingegeben wurde, `unsavedChangesGuard` fragt vor
  * dem Verlassen der Route (Link, Zurück-Taste), und das Neuladen/Schließen des Tabs zeigt die Rückfrage des Browsers.
- * Ohne den Schalter verhält sich jeder Dialog wie bisher.
+ * Ohne den Schalter verhält sich jeder Dialog wie bisher. Mit der neuen Navigation (V3) gilt er in der ganzen App
+ * (app.config.ts, 29.12.2026): Die Leiste ist auf jeder Seite einen Tipp entfernt.
  */
 export const CONFIRM_DISCARD = new InjectionToken<boolean>('CONFIRM_DISCARD', { factory: () => false });
 
@@ -55,3 +56,12 @@ export class UnsavedChanges {
 
 /** Vor dem Verlassen einer Route mit offenem, geändertem Dialog nachfragen (Link, Zurück-Taste, Untermenü). */
 export const unsavedChangesGuard: CanDeactivateFn<unknown> = () => inject(UnsavedChanges).confirmLeave();
+
+/** Hängt den Wächter an jede Seite, auch in Untergruppen. Ohne registrierten Dialog lässt er immer durch. */
+export function withUnsavedGuard(routes: Routes): Routes {
+  return routes.map((route) => ({
+    ...route,
+    ...(route.children ? { children: withUnsavedGuard(route.children) } : {}),
+    ...(route.loadComponent && !route.canDeactivate ? { canDeactivate: [unsavedChangesGuard] } : {}),
+  }));
+}

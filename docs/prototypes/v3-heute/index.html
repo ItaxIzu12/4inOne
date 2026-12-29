@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumiknot Heute: drei Konzepte</title>
+<meta name="claude:search" content="Vergleichsseite mit drei bedienbaren Entwürfen für die Startseite Heute der App Lumiknot: Liste, Karten und Zentrale, je für Desktop und Handy, hell und dunkel. Mit Begründung, Vergleich, Empfehlung und einer Bestandsaufnahme des Designsystems. Design-Freigabe, Mockups.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f2,#0e141a);--card:light-dark(#fff,#161e26);--ink:light-dark(#101820,#e9edf1);--ink2:light-dark(#4f5965,#a9b4bf);--line:light-dark(#dfdcd5,#333e49);--sunk:light-dark(#e8e6e0,#222c36);--on:light-dark(#fff,#101820)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Figtree,Helvetica,Arial,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding:40px 24px}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.02em;font-weight:600;margin:0 0 12px;text-wrap:balance}
+h2{font-size:26px;line-height:1.2;letter-spacing:-.01em;font-weight:600;margin:0 0 6px}h3{font-size:16px;font-weight:600;margin:0 0 4px}
+p{margin:0;max-width:68ch;color:var(--ink2)}p strong,li strong{color:var(--ink);font-weight:600}
+.lead{display:flex;flex-wrap:wrap;gap:24px;align-items:end;justify-content:space-between}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.seg{display:flex;background:var(--sunk);border-radius:12px;padding:4px}.seg button{min-height:44px;padding:0 18px;border-radius:8px;font-weight:600;font-size:14px}.seg [aria-pressed=true]{background:var(--card)}
+.big{min-height:44px;padding:0 16px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--ink2);font-size:14px;font-weight:600}.big:hover{background:var(--sunk)}
+.k{border-top:1px solid var(--line)}
+.stage{display:grid;grid-template-columns:minmax(0,1440fr) minmax(0,440fr);gap:24px;margin:20px 0 24px;align-items:end}
+.fr{position:relative;overflow:hidden;border-radius:12px;box-shadow:0 0 0 1px var(--line),0 18px 40px -24px rgb(16 24 32/.4)}
+.fr iframe{border:0;position:absolute;inset:0 auto auto 0;transform-origin:0 0;display:block}
+.fr.d{aspect-ratio:1440/930}.fr.m{aspect-ratio:390/830;border-radius:24px}
+.why{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;vertical-align:top;padding:12px 16px 12px 0;border-bottom:1px solid var(--line)}thead th{font-weight:600}tbody th{font-weight:500;color:var(--ink2)}
+.scroll{overflow-x:auto}.scroll table{min-width:680px}
+ul{margin:8px 0 0;padding-inline-start:20px;max-width:72ch;color:var(--ink2)}li{margin:6px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px 48px}
+dialog{border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--bg)}dialog iframe{border:0;width:100%;height:calc(100% - 56px);display:block}
+.bar{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:var(--ink);border-bottom:1px solid var(--line)}
+@media(max-width:760px){.w{padding:28px 16px}.stage{grid-template-columns:1fr}.fr.m{width:min(330px,100%);margin:auto}.why,.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="w"><div class="lead"><div><h1>Drei Konzepte für „Heute“</h1><p>Empfehlung: <strong>Konzept B, Karten</strong>. Es verbindet den Tag am deutlichsten mit Geld, Haushalt und Reisen und bleibt am nächsten am heutigen Lumiknot. Alle Entwürfe sind bedienbar und nutzen Beispieldaten. Am App-Code ist nichts geändert.</p></div>
+<div class="seg" role="group" aria-label="Darstellung der Entwürfe"><button data-t="light" aria-pressed="true">Hell</button><button data-t="dark" aria-pressed="false">Dunkel</button></div></div></header>
+<main id="ks"></main>
+<section class="k"><div class="w"><h2>Vergleich</h2><div class="scroll"><table><thead><tr><td></td><th>A Liste</th><th>B Karten</th><th>C Zentrale</th></tr></thead><tbody>
+<tr><th>Beantwortet zuerst</th><td>Was muss ich tun?</td><td>Wie steht es um meinen Tag und mein Zuhause, Geld und Reisen?</td><td>Wo finde ich die Funktion?</td></tr>
+<tr><th>Auf dem Handy ohne Scrollen</th><td>alle Aufgaben bis morgen</td><td>Favoriten und der heutige Tag</td><td>acht Favoriten und das Dringende</td></tr>
+<tr><th>Budget und Reise auf dem Handy</th><td>unter der Liste</td><td>unter dem Tag</td><td>direkt unter dem Dringenden</td></tr>
+<tr><th>Größte Schwäche</th><td>wirkt eher wie eine Aufgaben-App</td><td>längste Tageskarte, Budget erst nach dem Scrollen</td><td>überschneidet sich mit „Alles“</td></tr>
+<tr><th>Abstand zum heutigen Design</th><td>mittel</td><td>gering</td><td>mittel</td></tr></tbody></table></div></div></section>
+<section class="k"><div class="w two"><div><h2>Was für alle drei gilt</h2><ul>
+<li><strong>Desktop:</strong> Heute, Plan und Alles stehen waagerecht im Kopf, die Seitenleiste entfällt.</li>
+<li><strong>Handy:</strong> Glas gibt es nur an der unteren Leiste. Wer im System weniger Transparenz einstellt, sieht eine geschlossene Fläche.</li>
+<li><strong>Neuer Eintrag:</strong> auf dem Handy ein Blatt von unten, am Desktop ein Dialog, mit sechs Arten. Dahinter bleiben die vorhandenen Formulare und die Eingabe in einem Satz.</li>
+<li><strong>Beträge:</strong> ein Tipp auf das Auge blendet sie aus. Die Einstellung gibt es in Finanzen schon.</li>
+<li><strong>Farbe:</strong> Grün, Orange, Violett und Blau zeigen nur den Bereich an. Knöpfe bleiben dunkel.</li>
+<li><strong>Nur Relevantes:</strong> Eine Reise erscheint höchstens 14 Tage vorher, leere Bereiche gar nicht.</li></ul></div>
+<div><h2>Designsystem heute</h2><p>Die Grundlage ist gut: ein Token-System, eine Schrift, eine Symbolfamilie, hell und dunkel. Es wird nur nicht überall benutzt. Gezählt im App-Code ohne Landingpage und Anmeldung:</p><ul>
+<li><strong>Schriftgrößen:</strong> 359 von 1.390 Angaben stehen direkt im Code statt als Token.</li>
+<li><strong>Umbruchpunkte:</strong> 31 verschiedene Werte, vorgesehen sind vier.</li>
+<li><strong>Schatten:</strong> 74 Schreibweisen, vorgesehen sind drei Stufen.</li>
+<li><strong>Farben:</strong> 509 feste Farbwerte in Komponenten-Stilen.</li></ul><p style="margin-top:12px">Nach der Freigabe räume ich das schrittweise auf, zuerst in Hülle und „Heute“.</p></div></div></section>
+<section class="k"><div class="w"><h2>Was du mit freigibst</h2><ul>
+<li><strong>Glas an der Handyleiste.</strong> Die Markenregeln verbieten Glas bisher überall. Es käme als einzige Ausnahme ins Entscheidungsprotokoll.</li>
+<li><strong>Waagerechte Navigation am Desktop.</strong> Sie ersetzt die Seitenleiste samt Favoriten. Unterseiten der Bereiche brauchen dann eine Reiterzeile unter dem Kopf.</li></ul>
+<p style="margin-top:12px">Unverändert bleiben Logo, Name, Schrift, Bereichsfarben, Landingpage, Anmeldung, Registrierung und Onboarding.</p></div></section>
+<dialog id="full" aria-label="Entwurf in voller Größe"><div class="bar"><strong id="ft"></strong><button class="big" id="fx">Schließen</button></div><iframe title="Entwurf in voller Größe"></iframe></dialog>
+<script>
+{
+const K=[['a','A Liste','Eine ruhige Liste ohne Karten. Haarlinien ordnen, Text führt.',['Warum so','Aufgaben und Termine sind das, was sich täglich ändert. Sie bekommen die volle Breite, alles andere tritt zurück. Vorbilder sind die Struktur von Linear und die Aufgaben von Superlist.'],['Das wird leichter','Überfälliges und Heutiges ist in einem Blick erfasst. Am Desktop steht das Feld für neue Einträge direkt über der Liste.'],['Das kostet es','Budget, Reise und Einkauf wirken wie Beiwerk. Der verbundene Alltag, der Lumiknot ausmacht, ist kaum zu sehen.']],
+['b','B Karten','Der Tag links, daneben je eine Karte pro Bereich in passender Form.',['Warum so','Ein Budget, eine Reise und eine Einkaufsliste sind verschiedene Dinge und sehen deshalb verschieden aus. Die Reise ist eine Bordkarte und die einzige kräftige Fläche. Vorbilder sind Apple Wallet, Flighty und Revolut.'],['Das wird leichter','Du erkennst den Bereich an der Form, bevor du liest. Der nächste Termin ist hervorgehoben, die Favoriten liegen darüber.'],['Das kostet es','Mehr Fläche als eine Liste. Die Seite braucht feste Regeln, wann welche Karte erscheint, sonst wird sie voll.']],
+['c','C Zentrale','Suche und acht Favoriten zuerst, danach Zeilen mit direkter Aktion.',['Warum so','Lumiknot hat viele Funktionen. Dieses Konzept macht den Zugriff zur Hauptsache, nach dem Prinzip von Alipay.'],['Das wird leichter','Fast jede Zeile hat genau eine passende Aktion: abhaken, Ausgabe eintragen, Packliste öffnen. Das spart Wege.'],['Das kostet es','Auf dem Handy nehmen Funktionen den ersten halben Bildschirm ein. Das verdoppelt einen Teil von „Alles“, und dein Tag rutscht nach unten.']]];
+let t='light';
+document.getElementById('ks').innerHTML=K.map(([k,n,s,...w])=>`<section class="k"><div class="w"><div class="lead"><div><h2>${n}</h2><p>${s}</p></div><button class="big" data-full="${k}" data-n="${n}">In voller Größe öffnen</button></div><div class="stage"><div class="fr d"><iframe data-k="${k}" data-w="1440" title="${n}, Desktop"></iframe></div><div class="fr m"><iframe data-k="${k}" data-w="390" title="${n}, Handy"></iframe></div></div><div class="why">${w.map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('')}</div></div></section>`).join('');
+const fs=[...document.querySelectorAll('iframe[data-k]')];
+const load=()=>fs.forEach(f=>{const u=`app.html#${f.dataset.k}-${t}`;if(f.getAttribute('src'))f.src=u;else f.setAttribute('src',u)});
+const fit=()=>fs.forEach(f=>{const p=f.parentElement,w=+f.dataset.w,s=p.clientWidth/w;f.style.width=w+'px';f.style.height=p.clientHeight/s+'px';f.style.transform=`scale(${s})`});
+fit();load();const ro=new ResizeObserver(fit);fs.forEach(f=>ro.observe(f.parentElement));
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{t=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-pressed',x===b));load()});
+const D=document.getElementById('full');
+document.querySelectorAll('[data-full]').forEach(b=>b.onclick=()=>{document.getElementById('ft').textContent=b.dataset.n;D.querySelector('iframe').src=`app.html#${b.dataset.full}-${t}`;D.showModal()});
+document.getElementById('fx').onclick=()=>D.close();
+}
+</script>
+</body>
+</html>

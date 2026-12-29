@@ -1,6 +1,6 @@
 # Lumiknot V3: Umsetzungsvorschlag
 
-Stand 28.12.2026. **E1 bis E3 am 28.12.2026 freigegeben** (D42). E4, das Aussehen, ist offen. Stand der Stufen: § 5.
+Stand 28.12.2026. **E1 bis E3 am 28.12.2026 freigegeben** (D42). E4: „Zifferblatt“ abgelehnt, Konzept B freigegeben am 29.12.2026. Stand der Stufen: § 5.
 Entwurf dazu: `docs/prototypes/v3-zifferblatt.html` (Beispieldaten, eigenständige Datei).
 
 ## 1. Empfehlung
@@ -85,13 +85,17 @@ einem Schalter. Ausschalten stellt den heutigen Stand wieder her.
 | 2 Heute | Startseite auf Termine, Aufgaben und zwei Hinweise verkleinern | nein | Fällt ein Bereich aus, bleibt der Rest nutzbar |
 | 3 Plan | Endpunkt, Woche, alle Aufgaben, Abhaken in der Quelle | nein | Rechte-Tests für fremde Haushalte, Mitreisende und Kind-Konten grün |
 | 4 Schnellerfassung | Ein Feld mit fester Erkennung, Rückgängig | nein | Beispielsätze als Tests; nichts wird ohne sichtbares Ergebnis gespeichert |
-| 5 Aussehen | Zifferblatt, Farben, zweite Schrift | nein | Markenfreigabe, Kontrast und axe hell und dunkel |
+| 5 Aussehen | Konzept B: neue Hülle und „Heute“ mit Karten; Farben und Schrift bleiben | nein | Markenfreigabe, Kontrast und axe hell und dunkel |
 
 **Stand 29.12.2026:** Stufe 0 bis 4 gebaut, Schalter aus. Ausprobieren in der Entwicklung: einmal
 `http://localhost:4200/demo?navigation=v3` öffnen (gilt für das Gerät, zurück mit `?navigation=v2`). Abweichungen vom Plan:
 die Gruppe „Merken“ heißt „Planen und merken“, dazu kommt „Personen“;
 seltene Funktionen auszublenden entfällt vorerst, weil in „Alles“ jede Funktion erreichbar sein soll. „+“ öffnet Formulare
 jetzt auch, wenn die Zielseite schon offen ist (vorher nur von der Startseite aus nötig).
+
+Stufe 5, erster Teil (29.12.2026): waagerechte Hauptnavigation statt Seitenleiste, schwebende Handyleiste, „Heute“ mit Karten.
+In der neuen Navigation fragt jetzt jeder Dialog und das Profil nach, bevor Eingaben verloren gehen, auch bei der
+Zurück-Taste. Offen: Werte ohne Token je Bereich ersetzen.
 
 Stufe 2 (Einzelheiten in `docs/DASHBOARD_V1.md`): Fehlt Budget oder Reise, rückt die nächste Haushaltsfrist als Hinweis nach.
 `/today/` liefert auf Wunsch den morgigen Tag und meldet ausgefallene Bereiche, statt ganz zu scheitern. Richard hat
@@ -157,4 +161,4 @@ Logo in einfarbigem Weiß auf der App-Startseite. Name, Wortmarke und Bildmarke 
 | E1 | D42 und die neue Navigation freigeben? | ja |
 | E2 | Plan für wählbare Bereiche zurückstellen? | ja, Favoriten reichen |
 | E3 | Haushaltsaufgaben immer in Plan zeigen? | ja, aber nur eigene und nicht zugeteilte, wie heute in Heute |
-| E4 | Aussehen „Zifferblatt“ übernehmen? | erst nach dem Test mit fünf Personen entscheiden |
+| E4 | Aussehen „Zifferblatt“ übernehmen? | abgelehnt; stattdessen Konzept B „Karten“, freigegeben am 29.12.2026 |

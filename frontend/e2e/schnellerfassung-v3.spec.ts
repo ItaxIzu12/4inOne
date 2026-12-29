@@ -150,16 +150,28 @@ test('without a connection the sentence stays, and the retry uses the same key',
   expect(second.key).toBe(first.key);
 });
 
-test('cancelling saves nothing and starts empty next time', async ({ page }) => {
+test('cancelling asks once, saves nothing and starts empty next time', async ({ page }) => {
   const calls = await account(page);
   await write(page, 'Bäcker 4,50');
   await page.keyboard.press('Escape');
+  // Getipptes geht nicht mehr mit einem Tastendruck verloren (V3, 29.12.2026)
+  await expect(dialog(page).getByText('Änderungen verwerfen?')).toBeVisible();
+  await dialog(page).getByRole('button', { name: 'Verwerfen' }).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(plus(page)).toBeFocused();
   await plus(page).click();
   await expect(sentence(page)).toHaveValue('');
   await expect(dialog(page).getByRole('link')).toHaveCount(6);
   expect(writes(calls)).toEqual([]);
+});
+
+test('typed and cleared again: the forms open without a question', async ({ page }) => {
+  await account(page);
+  await write(page, 'Bäcker');
+  await sentence(page).fill('');
+  await dialog(page).getByRole('link', { name: 'Notiz' }).click();
+  await expect(page).toHaveURL(/\/organisation/);
+  await expect(page.getByText('Änderungen verwerfen?')).toHaveCount(0);
 });
 
 test('a failed undo says so and can be repeated', async ({ page }) => {

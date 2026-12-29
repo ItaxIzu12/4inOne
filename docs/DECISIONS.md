@@ -330,4 +330,5 @@ Heute und Plan speichern nichts Eigenes.
 - Haushaltsaufgaben erscheinen in Plan immer, aber nur eigene und nicht zugeteilte (Stufe 3).
 - Die Schnelleingabe (Stufe 4) nutzt feste Regeln, keine KI (D20).
 - Der Freeze von `docs/DASHBOARD_V1.md` ist für Stufe 2 aufgehoben.
-- **Nicht** entschieden: das Aussehen „Zifferblatt“ (Stufe 5, eigene Markenfreigabe). Farben und Schriften bleiben.
+- Aussehen (29.12.2026): „Zifferblatt“ ist abgelehnt, Konzept B „Karten“ freigegeben. Hauptnavigation am Desktop waagerecht
+  statt Seitenleiste, am Handy als schwebende Leiste. Farben und Schriften bleiben.

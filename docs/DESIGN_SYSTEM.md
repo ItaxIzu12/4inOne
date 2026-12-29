@@ -2695,14 +2695,14 @@ unter dem Knopf steht mittig in `--error`, dass die Person noch angemeldet ist (
 
 ## Neue Navigation: Heute · Plan · Alles · + (28.12.2026, D42, V3 Stufe 1)
 
-Hinter `environment.navigationV3` (Standard aus). Farben, Schriften, Radien und Leistenmaße bleiben die bisherigen; das
-Aussehen „Zifferblatt“ ist nicht Teil davon.
+Hinter `environment.navigationV3` (Standard aus). Die Leisten sind seit 29.12.2026 durch „Hülle und Heute, Konzept B“
+(unten) ersetzt; die Regeln zum aktiven Punkt und zu „Alles“ gelten weiter.
 
 - **Leisten** (`layout/app-shell`): drei Ziele als Links, „+“ als Knopf. Handy: vier gleich breite Felder. Rechner: darunter
   die Zwischenzeile „Favoriten“ (schmale Leiste: Trennlinie) und bis zu acht Links in Bereichsfarbe. Gefüllt ist nur der
   aktive Punkt; „+“ hat einen Umriss (2 px, `currentColor`), sonst sähe es aktiv aus.
 - **Aktiver Punkt:** genau einer. `aria-current="page"` auf dem Ziel selbst, `"true"` bei „Alles“ auf einer Bereichsseite.
-  In der Seitenleiste hat ein passender Favorit Vorrang. Der Kalender gehört zu „Alles“ (bis Stufe 3 zu Plan).
+  Der Kalender gehört zu „Alles“ (bis Stufe 3 zu Plan).
 - **„Alles“** (`features/directory`): Favoriten als Flächen in `--<bereich>-soft` (4 Spalten, Handy 2), darunter Listen mit
   48-px-Zeilen, gruppiert nach Tätigkeit. „Favoriten ändern“ macht aus jeder Zeile einen Umschalter (`aria-pressed`, Plus
   oder Haken), damit nie zwei Ziele nebeneinander liegen.
@@ -2712,6 +2712,7 @@ Aussehen „Zifferblatt“ ist nicht Teil davon.
 
 ## Heute: Tag, Im Blick, Morgen (28.12.2026, D42, V3 Stufe 2)
 
+Aufbau überholt durch „Hülle und Heute, Konzept B“ (unten); Zeilen und Abhaken gelten weiter.
 Hinter `environment.navigationV3`. Eine Zeilen-Form für alles (`.today-row`, 60 px, Bereichsfeld 36 px); „Im Blick“ und
 „Morgen“ nutzen Karte und Zeile des Tagesplans ohne Schiene, Hinweise ohne Zeitspalte (`dashboard-v3.scss`). Rechner: links
 der Tag, rechts die beiden kurzen Karten; bis 1100 px untereinander. Keine neuen Farben, Schriften oder Bewegungen.
@@ -2752,3 +2753,35 @@ Hinter `environment.navigationV3` (`features/capture`), auf Basis von `app-modal
 - **Arten** `.kinds`: sechs 44-px-Umschalter (`aria-pressed`), gewählt mit Bereichstönung und Rand in Bereichsfarbe.
 - **Warnung** (Budget, kein Haushalt): Text und Rand in `--error`, `role="alert"`; der Knopf heißt dann „Trotzdem eintragen“.
 - **Danach** `app-save-feedback` mit „Rückgängig“; schlägt es fehl, bietet dieselbe Meldung „Noch einmal“ an.
+
+## Hülle und Heute, Konzept B (29.12.2026, D42, V3 Stufe 5)
+
+Hinter `environment.navigationV3`. Ohne Schalter bleiben Seitenleiste, Tableiste und Startseite unverändert.
+
+**Kopf ab 761 px** (`layout/app-shell`, `app-shell-v3.scss`): 64 px, volle Breite, Inhalt an der Seitenbreite ausgerichtet.
+Reihenfolge Logo · Heute · Plan · Alles · Suche · Benachrichtigungen · Profil · „+ Neu“. Die drei Ziele liegen auf einer Spur,
+das aktive ist gefüllt; ab 1200 px mittig, bis 1023 px ohne Symbole. Die offene Suche bekommt eine eigene Zeile und verdeckt
+nichts. Es gibt keine Seitenleiste; die Unterseiten der Bereiche bleiben als Reiter auf der Seite.
+
+**Handy bis 760 px:** schwebende Leiste, 60 px, Reihenfolge Heute · Plan · + · Alles, Felder mindestens 44 px, Abstand zum
+sicheren Bereich. Durchscheinend über `--glass-surface` und `--glass-filter`. Deckend (`--glass-fallback`), wenn der Browser
+keine Weichzeichnung kann oder weniger Transparenz bzw. mehr Kontrast eingestellt ist. Das ist die einzige Glasfläche.
+
+**Nichts verdeckt:** Seitenende, `scroll-padding`, `.mobile-action` und „Nach oben“ rechnen mit `--bottom-nav-clearance`;
+Dialoge liegen über der Leiste.
+
+**Ungespeicherte Eingaben:** Die Rückfrage aus `app-modal-form` gilt in V3 in allen Bereichen, auch bei Zurück-Taste und
+Links (`withUnsavedGuard` um die Routen, `CONFIRM_DISCARD` in `app.config.ts`). Das Profil fragt mit `app-confirm-dialog`.
+
+**Bausteine von „Heute“** (`features/dashboard`):
+
+| Baustein | Zweck | Erscheint |
+|---|---|---|
+| `app-today-favorites` | Favoriten als Kacheln, Handy vier je Reihe | mit mindestens einem Favoriten |
+| `.day-main` | „Dein Tag“ und „Morgen“ in einer Karte | immer |
+| `app-today-money` | Rest, verbleibender Anteil, Tagessatz, Auge | mit Budget |
+| `app-trip-pass` | Bordkarte aus Reisen, unverändert | ab 14 Tagen vor der Reise |
+| `.hints` | offene Einkäufe, nächste Frist | mit mindestens einem Hinweis |
+
+Rechner 7 zu 5 Spalten, bis 899 px untereinander. Bereichsfarbe tragen nur Symbolfelder, „Als Nächstes“, der Budgetbalken und
+die Bordkarte. Sind Beträge ausgeblendet, zeigt keine Karte eine Summe, einen Balken oder einen Tagessatz.

@@ -5,8 +5,8 @@ import { PersonalEvent, PersonalTask, SubscribedEventDto } from '../organization
 import { TodayDeadline, TomorrowItem } from './today-api.service';
 
 /**
- * „Heute“ der neuen Navigation (D42, docs/LUMIKNOT_V3_PLAN.md Stufe 2): unter dem Tag stehen höchstens zwei Hinweise und
- * der morgige Tag. Reine Funktionen ohne eigene Daten.
+ * „Heute“ der neuen Navigation (D42, docs/LUMIKNOT_V3_PLAN.md Stufe 2): neben dem Tag stehen offener Einkauf
+ * und nächste Frist, darunter der morgige Tag. Reine Funktionen ohne eigene Daten.
  */
 export interface DayLink {
   key: string;
@@ -20,27 +20,8 @@ export interface DayLink {
   query: Record<string, string | number>;
 }
 
-const MAX_HINTS = 2;
 /** So früh taucht eine Reise oder Frist als Hinweis auf. */
 export const HINT_DAYS = 14;
-
-export interface HintBudget {
-  set: boolean;
-  hasData: boolean;
-  over: boolean;
-  amount: string;
-  monthName: string;
-  left: number;
-  perDay: string | null;
-}
-export interface HintTrip {
-  id: number;
-  title: string;
-  /** Tage bis zum Beginn; negativ = läuft schon. */
-  days: number;
-  when: string;
-  tasks: string;
-}
 
 const inDays = (days: number) => `in ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
 
@@ -49,25 +30,13 @@ export function deadlineQuery(art: string | undefined): Record<string, string> {
   return art === 'kuendigung' || art === 'laufzeit' ? { bereich: 'vertraege' } : { tab: 'inventar' };
 }
 
-/** Restliches Budget, dann die nächste Reise, dann die nächste Frist – höchstens zwei. Was fehlt, macht Platz. */
-export function dayHints(budget: HintBudget | null, trip: HintTrip | null, deadlines: Pick<TodayDeadline, 'art' | 'title' | 'days'>[], base = ''): DayLink[] {
+/** Offener Einkauf, dann die nächste Frist. Was fehlt, macht Platz. */
+export function dayHints(shoppingOpen: number, deadlines: Pick<TodayDeadline, 'art' | 'title' | 'days'>[], base = ''): DayLink[] {
   const hints: DayLink[] = [];
-  if (budget?.set) {
-    const pace = budget.perDay && budget.left > 1 ? ` · etwa ${budget.perDay} pro Tag` : '';
+  if (shoppingOpen > 0) {
     hints.push({
-      key: 'budget', tone: 'finance', icon: 'finance', time: '', path: `${base}/finanzen`, query: { tab: 'budgets' },
-      title: `${budget.amount} ${budget.over ? 'über dem Budget' : 'übrig'}`, meta: `Budget im ${budget.monthName}${pace}`,
-    });
-  } else if (budget?.hasData) {
-    hints.push({
-      key: 'budget', tone: 'finance', icon: 'finance', time: '', path: `${base}/finanzen`, query: {},
-      title: `${budget.amount} ausgegeben`, meta: `im ${budget.monthName}, ohne Monatsbudget`,
-    });
-  }
-  if (trip && trip.days <= HINT_DAYS) {
-    hints.push({
-      key: 'trip', tone: 'travel', icon: 'travel', time: '', path: `${base}/reisen`, query: { trip: trip.id },
-      title: trip.title, meta: [trip.when, trip.tasks].filter(Boolean).join(' · '),
+      key: 'shopping', tone: 'household', icon: 'cart', time: '', path: `${base}/haushalt`, query: { tab: 'einkaufen' },
+      title: 'Einkaufsliste', meta: `Haushalt · ${shoppingOpen} offen`,
     });
   }
   // Heute und morgen endende Fristen stehen schon im Tag bzw. unter „Morgen“
@@ -78,7 +47,7 @@ export function dayHints(budget: HintBudget | null, trip: HintTrip | null, deadl
       title: deadline.title, meta: `Haushalt · ${inDays(deadline.days)}`,
     });
   }
-  return hints.slice(0, MAX_HINTS);
+  return hints;
 }
 
 const AREA = {

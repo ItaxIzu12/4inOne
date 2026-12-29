@@ -55,7 +55,8 @@ stehen dort beim Designsystem.
 Lumiknot soll aussehen wie ein bewusst gestaltetes Produkt, nicht wie eine Vorlage. **Vermeiden:**
 
 - austauschbare SaaS-Ästhetik (Hero mit Verlauf, drei Feature-Karten, Logo-Wand, „Get started“);
-- Glassmorphism, Verläufe, Neon, Glow, schwebende Deko-Objekte;
+- Glassmorphism, Verläufe, Neon, Glow, schwebende Deko-Objekte (freigegebene Ausnahme vom 29.12.2026: nur die untere
+  Handyleiste hinter `navigationV3`, `docs/BRAND_IDENTITY.md` § 12);
 - übertriebene Rundungen (App: Radien 8 · 12 · 16, Pille nur für kleine Chips);
 - willkürliche Bento-Raster; Karten in Karten; jedes Element als Karte;
 - Badges ohne echten Status; Zähler, die niemand braucht;

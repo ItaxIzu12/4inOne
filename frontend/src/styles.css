@@ -139,6 +139,7 @@ cite {
   --household-line: var(--lk-household-border);
   --organization-graphic: var(--lk-organization-accent);
   --organization-deep: var(--lk-organization-deep);
+  --travel-surface-inverse: var(--lk-travel-deep); /* Bordkarte auch außerhalb von Reisen („Heute“) */
   --organization-on-deep: var(--lk-white);
   --organization-on-deep-2: var(--lk-organization-tint);
   /* Kalenderfarben (09.12.2026): Punkt/Leiste eines Termins; als data-color="green|…" über .cal-color (unten). */
@@ -227,6 +228,17 @@ cite {
   --control-height: 44px;
   --content-max-width: 1280px;
   --content-padding-x: 32px;
+  /* Schwebende Leiste am Handy (V3): Höhe, Abstand zum Rand (über der Home-Anzeige) und die Oberkante samt Luft. Alles,
+     was unten fest steht, richtet sich nach --bottom-nav-clearance; ohne V3 gelten die bisherigen Abstände. */
+  --bottom-nav-height: 60px;
+  --bottom-nav-gap: max(var(--space-3), env(safe-area-inset-bottom, 0px));
+  --bottom-nav-clearance: calc(var(--bottom-nav-height) + var(--bottom-nav-gap) + var(--space-2));
+  /* Glas nur für diese Leiste (freigegeben 29.12.2026, docs/BRAND_IDENTITY.md § 12). 86 % Deckung hält den Text auch über
+     dunklen Karten über 4,5:1; --glass-fallback ist die deckende Fassung. */
+  --glass-surface: color-mix(in srgb, var(--surface-elevated) 86%, transparent);
+  --glass-fallback: var(--surface-elevated);
+  --glass-active: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  --glass-filter: blur(16px) saturate(1.2);
   /* ---------- Bewegung: kurz und erklärend; bei reduzierter Bewegung aus (Regel unten) ---------- */
   --motion-fast: var(--lk-duration-150);
   --motion-base: var(--lk-duration-200);
@@ -486,6 +498,23 @@ html:has(app-einkauf-tab .mode-dock) {
   }
   html:has(.mobile-action) {
     scroll-padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  }
+  /* V3: Kopfzeile 60 px statt 156, Leiste schwebt */
+  html:has(.mobile-nav--float) {
+    scroll-padding-top: 84px;
+    scroll-padding-bottom: calc(var(--bottom-nav-clearance) + var(--space-3));
+  }
+  html:has(.mobile-nav--float):has(.mobile-action) {
+    scroll-padding-bottom: calc(var(--bottom-nav-clearance) + 70px);
+  }
+  body:has(.mobile-nav--float) app-back-to-top .back-to-top {
+    bottom: calc(var(--bottom-nav-clearance) + var(--space-1));
+  }
+  body:has(.mobile-nav--float) .mobile-action {
+    bottom: var(--bottom-nav-clearance);
+  }
+  body:has(.mobile-nav--float):has(.mobile-action) app-back-to-top .back-to-top {
+    bottom: calc(var(--bottom-nav-clearance) + 62px);
   }
   /* Sichtbarer Knopf „Nach oben“ (bis 118 px über dem Rand, layout/back-to-top): fokussierte Elemente rechts unten
      sollen nicht darunter liegen (WCAG 2.4.11, gefunden mit Travel TC5 am 20.12.2026). */

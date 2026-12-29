@@ -272,6 +272,8 @@ and the documents for the topic: tokens `docs/DESIGN_TOKENS.md`, components and 
 - **Anti-generic:** no template SaaS look, glassmorphism, gradients, neon/glow, oversized radii, arbitrary bento
   grids, badges without real status, generic illustrations or stock/AI images, decorative animation, interchangeable
   marketing copy. Prioritise functional clarity, hierarchy, deliberate whitespace, typography and real user needs.
+  One named exception (approved 29.12.2026): the floating mobile bottom bar behind `navigationV3` is translucent; it is
+  opaque without `backdrop-filter` support, with reduced transparency or increased contrast. Nothing else uses glass.
 - **Boundaries:** brand and design work never changes backend architecture, data models, authentication, permissions,
   REST interfaces, Connection Engine, the Personal AI standard, business logic, persistent data (including browser
   storage keys and cookies) or infrastructure as a side effect – such a change is its own approved step.

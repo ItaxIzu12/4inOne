@@ -7,6 +7,7 @@
   [submitLabel]="sent() ? 'Schließen' : saving() ? 'Wird gesendet …' : 'Senden'"
   [submitIcon]="sent() ? 'close' : 'send'"
   [cancelLabel]="sent() ? '' : 'Abbrechen'"
+  [discardGuard]="!sent()"
   (submitted)="submit()"
   (closed)="closed.emit()"
 >

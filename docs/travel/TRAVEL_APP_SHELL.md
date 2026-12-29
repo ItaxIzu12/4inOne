@@ -59,7 +59,7 @@ Reisen › Meine Reisen › Berlin Wochenende          ← Pfad (nav „Pfad“,
 
 - Alle Formulare sind `app-modal-form` (global). Am Handy (≤ 640 px) erscheinen sie als **Blatt von unten**
   (Radius oben, Fußknöpfe über dem sicheren Bereich, Fokusfalle, Escape schließt). Keine eigenen Reise-Dialoge.
-- **Rückfrage vor dem Verwerfen** (nur in Reisen, `CONFIRM_DISCARD` über die Route): Sobald im Dialog etwas
+- **Rückfrage vor dem Verwerfen** (in Reisen immer, in den übrigen Bereichen mit `navigationV3`; `CONFIRM_DISCARD`): Sobald im Dialog etwas
   eingegeben wurde, fragen Abbrechen, Kreuz, Escape, die Zurück-Taste und Links nach – im Dialog selbst, statt der
   Fußknöpfe: „Änderungen verwerfen? Deine Eingaben in diesem Dialog gehen verloren.“ mit **Weiter bearbeiten**
   (Hauptknopf, bekommt den Fokus) und **Verwerfen**. Escape während der Frage = weiter bearbeiten. Neuladen oder

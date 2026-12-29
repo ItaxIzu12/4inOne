@@ -1,30 +1,12 @@
 <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
-<div class="shell" [class.is-rail]="isRail()" [class.is-wide]="!isRail()" [attr.data-area]="brandContext()">
+<div class="shell" [class.is-v3]="navigationV3()" [class.is-rail]="!navigationV3() && isRail()" [class.is-wide]="!navigationV3() && !isRail()" [attr.data-area]="brandContext()">
+  @if (!navigationV3()) {
   <aside class="sidebar">
     <a class="sidebar-brand" [routerLink]="links()[0].path" [attr.aria-label]="homeLabel"
       ><app-brand class="brand-full" [context]="brandContext()" /><app-brand class="brand-symbol" layout="symbol" [context]="brandContext()"
     /></a>
     <p class="claim">Dein Alltag. Alles verbunden.</p>
     <nav aria-label="Hauptnavigation" (keydown)="onNavKey($event)" [class.flyouts-off]="flyoutDismissed()">
-      @if (navigationV3()) {
-        @for (link of primary(); track link.target) {
-          @let current = favoriteActive() ? null : link.current;
-          <a [routerLink]="link.path" [class.active]="current" [attr.aria-current]="current" [attr.title]="link.label"
-            ><app-icon [name]="link.icon" /><span class="nav-label">{{ link.label }}</span></a
-          >
-        }
-        <button type="button" class="nav-add" title="Hinzufügen" aria-haspopup="dialog" (click)="quickAdd.open.set(true)">
-          <app-icon name="plus" /><span class="nav-label">Hinzufügen</span>
-        </button>
-        @if (favorites().length) {
-          <h2 class="nav-head">Favoriten</h2>
-          @for (entry of favorites(); track entry.key) {
-            <a [routerLink]="entry.path" [queryParams]="entry.query" [attr.data-domain]="entry.domain" [class.active]="entry.active" [attr.aria-current]="entry.active ? 'page' : null" [attr.title]="entry.label"
-              ><app-icon [name]="entry.icon" /><span class="nav-label">{{ entry.label }}</span></a
-            >
-          }
-        }
-      } @else {
       @for (link of links(); track link.label; let first = $first) {
         @let menu = areaMenus()[link.icon];
         <div class="nav-item" [class.has-menu]="!!menu" (pointerenter)="placeFlyout($event)" (focusin)="placeFlyout($event)" (pointerleave)="leaveFlyout($event)" (click)="closeFlyoutAfterClick($event)">
@@ -64,12 +46,12 @@
       <a [routerLink]="isDemoRoute() ? '/demo/familie' : '/familie'" routerLinkActive="active" ariaCurrentWhenActive="page" title="Personen &amp; Gruppen"
         ><app-icon name="people" /><span class="nav-label">Personen &amp; Gruppen</span></a
       >
-      }
     </nav>
     <button type="button" class="rail-toggle" (click)="toggleRail()" [attr.title]="isRail() ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'">
       <app-icon name="chevron-left" aria-hidden="true" /><span class="nav-label">{{ isRail() ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen' }}</span>
     </button>
   </aside>
+  }
   <div class="workspace">
     <header #topbar class="topbar topbar--dashboard" [class.topbar--demo]="isDemoRoute()">
       <div class="brand-group">
@@ -88,17 +70,25 @@
           }
           <!-- am Handy: kurzes Datum unter dem Logo (am Rechner steht es ausführlich rechts) -->
           <!-- Startseite: der Tag ist dort der Seitentitel, deshalb hier nicht noch einmal -->
-          @if (!dashboardHeader()) {
+          @if (!dashboardHeader() && !navigationV3()) {
             <time class="mobile-date" [attr.datetime]="todayIso">{{ todayShort }}</time>
           }
         </div>
       </div>
+      @if (navigationV3()) {
+        <!-- Globale Navigation (V3, 29.12.2026): nur die drei Ziele. Unterseiten eines Bereichs bleiben als Reiter auf der Seite. -->
+        <nav class="main-nav" aria-label="Hauptnavigation">
+          @for (link of primary(); track link.target) {
+            <a [routerLink]="link.path" [class.active]="link.current" [attr.aria-current]="link.current"><app-icon [name]="link.icon" aria-hidden="true" />{{ link.label }}</a>
+          }
+        </nav>
+      }
       <!-- Globale Kopfzeile: die Suche über alle Bereiche (O4) als Lupe links neben dem Datum; offen wächst das Feld in den
            freien Platz nach links (am Handy eigene Zeile unter der Kopfzeile), Datum, Glocke und Profil bleiben stehen. -->
       @if (searchEnabled) {
         <app-global-search [demo]="isDemoRoute()" />
       }
-      @if (!dashboardHeader()) {
+      @if (!dashboardHeader() && !navigationV3()) {
         <time class="dashboard-date" [attr.datetime]="todayIso">
           <span class="dashboard-date__icon" aria-hidden="true"><app-icon name="calendar" /></span>
           <span class="dashboard-date__text"><small>{{ todayWeekday }}</small><b>{{ todayDate }}</b></span>
@@ -171,6 +161,11 @@
                   <p class="account-error"  [appErrorNotice]="logoutError()">{{ logoutError() }}</p>
                 }
               } @else {
+                @if (navigationV3()) {
+                  <div class="account-group" role="none">
+                    <a role="menuitem" routerLink="/demo/familie" (click)="closeMenu()"><app-icon name="people" />Personen &amp; Gruppen</a>
+                  </div>
+                }
                 <!-- Vorschau (Demo-Konto „Sophie“, siehe name()-Fallback oben): kein zweiter Registrieren-Weg im Menü,
                      die Startseite bietet „Konto erstellen“ schon prominent an. -->
                 @if (!demoOnly) {
@@ -183,6 +178,9 @@
           }
         </div>
       </div>
+      @if (navigationV3()) {
+        <button type="button" class="new-button" aria-haspopup="dialog" (click)="quickAdd.open.set(true)"><app-icon name="plus" aria-hidden="true" /><span>Neu<span class="sr-only"> hinzufügen</span></span></button>
+      }
     </header>
     @if (betaInfo()?.enabled) {
       <app-beta-feedback-dialog
@@ -198,12 +196,15 @@
 </div>
 <!-- Global in der App: die Bereichsköpfe scrollen mit, „Nach oben“ bringt sie zurück. -->
 <app-back-to-top />
-<nav class="mobile-nav" aria-label="Mobile Navigation">
+<nav class="mobile-nav" [class.mobile-nav--float]="navigationV3()" aria-label="Mobile Navigation">
   @if (navigationV3()) {
+    <!-- Heute · Plan · + · Alles: „+“ steht im Lesefluss dort, wo man es sieht -->
     @for (link of primary(); track link.target) {
-      <a [routerLink]="link.path" [class.active]="link.current" [attr.aria-current]="link.current"><app-icon [name]="link.icon" />{{ link.label }}</a>
+      @if (link.target === 'all') {
+        <button type="button" class="nav-add" aria-haspopup="dialog" (click)="quickAdd.open.set(true)"><app-icon name="plus" aria-hidden="true" /><span class="sr-only">Neu hinzufügen</span></button>
+      }
+      <a [routerLink]="link.path" [class.active]="link.current" [attr.aria-current]="link.current"><app-icon [name]="link.icon" aria-hidden="true" />{{ link.label }}</a>
     }
-    <button type="button" class="nav-add" aria-haspopup="dialog" (click)="quickAdd.open.set(true)"><app-icon name="plus" /><span>Neu<span class="sr-only"> hinzufügen</span></span></button>
   } @else {
   @for (link of links(); track link.label; let first = $first) {
     <a

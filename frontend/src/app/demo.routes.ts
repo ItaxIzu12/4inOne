@@ -9,6 +9,7 @@ import { PlacesService } from './core/places/places.service';
 import { DemoPlacesService } from './core/places/demo-places.service';
 import { Provider, inject } from '@angular/core';
 import { NavigationV3 } from './shared/features/navigation/navigation-v3';
+import { withUnsavedGuard } from './shared/ui/form/unsaved-changes';
 import { Routes } from '@angular/router';
 import { brandTitle } from './core/brand/brand.config';
 import { DEMO_MODE } from './core/demo-context';
@@ -76,7 +77,7 @@ export const DEMO_PROVIDERS: Provider[] = [
  * werden und nicht im Startpaket jedes Besuchers der Landingpage landen. Die Demo-Provider gelten nur hier, unabhängig
  * von der Anmeldung.
  */
-export const DEMO_ROUTES: Routes = [
+export const DEMO_ROUTES: Routes = withUnsavedGuard([
   {
     path: '',
     providers: DEMO_PROVIDERS,
@@ -179,4 +180,4 @@ export const DEMO_ROUTES: Routes = [
       },
     ],
   },
-];
+]);

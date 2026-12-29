@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DEMO_MODE } from '../../core/demo-context';
 import { AppShell } from '../../layout/app-shell';
 import { DIRECTORY, DirectoryEntry, appPath } from '../../shared/features/navigation/directory';
@@ -21,7 +21,8 @@ export class DirectoryPage {
   private readonly store = inject(FavoritesService);
   protected readonly groups = DIRECTORY;
   protected readonly max = FAVORITES_MAX;
-  protected readonly editing = signal(false);
+  /** „Favoriten anpassen“ auf „Heute“ öffnet die Seite gleich in der Auswahl (?favoriten=1). */
+  protected readonly editing = signal(inject(ActivatedRoute).snapshot.queryParamMap.has('favoriten'));
   protected readonly full = signal(false);
   protected readonly favorites = computed(() => this.store.entries(this.demo));
   private readonly keys = computed(() => new Set(this.favorites().map((entry) => entry.key)));

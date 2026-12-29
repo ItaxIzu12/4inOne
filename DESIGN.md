@@ -5,7 +5,7 @@ Kanonisch und ausführlich: [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) · 
 
 ## Charakter
 Erwachsen, ruhig, hochwertig, klar, effizient — freundlich, nicht verspielt. Ein Designsystem, vier Fachbereiche.
-Systematisch im Grundgerüst, flexibel im Inhalt. Keine Gradients, Glas, Glow, Deko-Charts, Badge-Fluten, Karten in Karten.
+Systematisch im Grundgerüst, flexibel im Inhalt. Keine Gradients, Glas (einzige Ausnahme: untere Handyleiste der neuen Navigation), Glow, Deko-Charts, Badge-Fluten, Karten in Karten.
 
 ## Tokens („Soft Editorial“, seit 22.10.2026; Lumiknot-Farben und -Schrift seit 28.11.2026 — App und Website)
 - Ebenen: Primitive `--lk-*` (`shared/styles/tokens.css`) → Semantik (`styles.css`, dunkel `theme-dark.css`) → Komponenten (`--button-*`, `--field-*`, `--card-*` …) → Bereich (`--area-*` an `[data-area]`); Details `docs/DESIGN_TOKENS.md`. Komponenten nie mit Primitiven oder Hex-Werten.
@@ -32,6 +32,8 @@ Systematisch im Grundgerüst, flexibel im Inhalt. Keine Gradients, Glas, Glow, D
 - Keine Punktraster als Hintergrund (18.12.2026); Anmeldung und Startübersicht auf ruhiger Fläche. Ältere Angaben „feines Punktraster“ unten sind überholt.
 - Radien nur 8 · 12 · 16 (18.12.2026); Kopfkarten 16 mit 8-px-Ecke; ältere Angaben 18–28 unten sind überholt. Ausnahme: Handyrahmen der Landing, Bordkarte.
 - Keine Verläufe, kein Glas, kein Weichzeichner auf Flächen (18.12.2026); Tiefe im Dunkelmodus über Flächenstufen und Haarlinien.
+- Neue Hülle, nur mit `navigationV3` (Konzept B, freigegeben 29.12.2026): keine Seitenleiste; Kopf 64 px (bis 1023 px ohne Symbole in den Zielen) in der Reihenfolge Logo · Heute · Plan · Alles · Suche · Glocke · Profil · „+ Neu“. Handy bis 760 px: schwebende Leiste 60 px, Heute · Plan · + · Alles, als einzige Fläche durchscheinend (`--glass-*`), deckend bei „weniger Transparenz“, mehr Kontrast oder ohne Unterstützung. Seitenende, Aktionsknöpfe und „Nach oben“ halten über `--bottom-nav-clearance` Abstand.
+- „Heute“ mit `navigationV3`: Gruß mit Vornamen, Datum und Tageszeile, Favoriten als Kacheln, links eine Karte „Dein Tag“ mit „Morgen“, rechts Budget, nächste Reise (ab 14 Tagen vorher) und „Im Blick“. Eine Karte erscheint nur, wenn sie etwas zu sagen hat.
 - Labels in Satzschreibung ohne Sperrung, keine Kursive (18.12.2026); Ausnahme Bordkarte (Ticket-Optik).
 - Texte ohne KI-Floskeln (18.12.2026, `docs/audits/UNSLOP_AUDIT_2026-12-18.md`): Startseiten-Titel ist der Tag („Freitag, 18. Dezember“) statt „Guten Abend, Sophie!“, das Kopfzeilen-Datum entfällt dort; keine Ausrufezeichen, kein „auf einen Blick“, Rubriken „Fortschritt“, „Passt in deine freie Zeit“, „Vorschlag“; Landing-Überschrift „Du organisierst etwas einmal. Lumiknot verbindet, was dazugehört.“, Beispielnamen Max und Lena.
 - Seitentitel am Handy überall auf derselben Höhe (auch der Tagestitel „Freitag, 18. Dezember“ auf der Startseite: Abstand zur Kopfzeile wie in den Bereichen).
