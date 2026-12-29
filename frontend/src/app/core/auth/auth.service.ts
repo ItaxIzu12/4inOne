@@ -27,10 +27,14 @@ export interface AuthUser {
   federal_state?: FederalState | '';
   /** D42: Favoriten der Navigation (Schlüssel aus dem Verzeichnis „Alles“); null = nie geändert. */
   favorites?: string[] | null;
+  /** V3: was sich beim Öffnen der App zuerst zeigt. */
+  start_view?: StartView;
 }
 
+export type StartView = 'today' | 'plan' | 'all';
+
 /** Änderbare Profilangaben (PATCH /auth/me/). */
-export type ProfileChanges = Partial<Pick<AuthUser, 'name' | 'home_currency' | 'reminder_email' | 'week_start' | 'federal_state' | 'favorites'>> & { external_places?: boolean };
+export type ProfileChanges = Partial<Pick<AuthUser, 'name' | 'home_currency' | 'reminder_email' | 'week_start' | 'federal_state' | 'favorites' | 'start_view'>> & { external_places?: boolean };
 
 export type SocialProvider = 'google' | 'apple';
 export type SocialProviders = Record<SocialProvider, boolean>;

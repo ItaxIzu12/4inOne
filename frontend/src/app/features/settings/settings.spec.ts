@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
-import { throwError } from 'rxjs';
-import { AuthService } from '../../core/auth/auth.service';
+import { Subject, throwError } from 'rxjs';
+import { AuthService, AuthUser } from '../../core/auth/auth.service';
+import { NavigationV3 } from '../../shared/features/navigation/navigation-v3';
 import { Einstellungen } from './settings';
 
 describe('Einstellungen', () => {
@@ -41,6 +42,29 @@ describe('Einstellungen', () => {
       '/barrierefreiheit',
     ]);
     expect(el.querySelectorAll('.settings-row--soon, .settings-row__badge').length).toBe(0); // nichts mehr „bald“
+  });
+
+  it('offers the start view with the new navigation, keeps the choice and takes it back when saving fails', () => {
+    TestBed.inject(NavigationV3).enabled.set(true);
+    const replies: Subject<AuthUser>[] = [];
+    const save = vi.spyOn(TestBed.inject(AuthService), 'updateProfile').mockImplementation(() => {
+      replies.push(new Subject<AuthUser>());
+      return replies.at(-1)!;
+    });
+    const fixture = TestBed.createComponent(Einstellungen);
+    fixture.detectChanges();
+    const el = (fixture.nativeElement as HTMLElement).querySelector('#startansicht')!;
+    const chosen = () => { fixture.detectChanges(); return el.querySelector('[aria-checked="true"]')?.textContent?.trim(); };
+    const click = (label: string) => Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label)!.click();
+    expect(chosen()).toBe('Heute');
+    click('Heute');
+    expect(save).not.toHaveBeenCalled();
+    click('Plan');
+    expect(save).toHaveBeenCalledWith({ start_view: 'plan' });
+    expect(chosen()).toBe('Plan');
+    replies[0].error({ status: 500 });
+    expect(chosen()).toBe('Heute');
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('nicht gespeichert');
   });
 
   it('offers Abmelden', () => {

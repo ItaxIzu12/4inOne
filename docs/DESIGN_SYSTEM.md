@@ -2703,9 +2703,12 @@ Hinter `environment.navigationV3` (Standard aus). Die Leisten sind seit 29.12.20
   aktive Punkt; „+“ hat einen Umriss (2 px, `currentColor`), sonst sähe es aktiv aus.
 - **Aktiver Punkt:** genau einer. `aria-current="page"` auf dem Ziel selbst, `"true"` bei „Alles“ auf einer Bereichsseite.
   Der Kalender gehört zu „Alles“ (bis Stufe 3 zu Plan).
-- **„Alles“** (`features/directory`): Favoriten als Flächen in `--<bereich>-soft` (4 Spalten, Handy 2), darunter Listen mit
-  48-px-Zeilen, gruppiert nach Tätigkeit. „Favoriten ändern“ macht aus jeder Zeile einen Umschalter (`aria-pressed`, Plus
-  oder Haken), damit nie zwei Ziele nebeneinander liegen.
+- **„Alles“** (`features/directory`, seit 29.12.2026): Suchfeld (`app-search-field`), Favoriten als dieselben Kacheln wie auf
+  „Heute“ (`app-favorite-tiles`), darunter Listen mit 48-px-Zeilen in den Gruppen Planung, Zuhause, Finanzen, Reisen und
+  Gemeinsam. Rechner: fünf Spalten nebeneinander, Handy: zwei Spalten je Gruppe, unter etwa 370 px eine. Keine Karten um die Listen.
+  „Favoriten ändern“ macht aus jeder Zeile einen Umschalter (`aria-pressed`, Plus oder Haken) und aus den Favoriten eine
+  Liste mit zwei 44-px-Knöpfen „nach vorn“ und „nach hinten“ statt Ziehen. Der Fokus bleibt am Knopf, der neue Platz wird angesagt.
+- **Startansicht** (Einstellungen, nur mit `navigationV3`): Segment-Umschalter wie „Darstellung“ mit Heute, Plan und Alles.
 - **Hinter „+“** liegt seit Stufe 4 die Schnellerfassung (eigener Abschnitt unten). Der Knopf „Hinzufügen“ auf der Startseite
   entfällt.
 - Untermenüs der Seitenleiste gibt es hier nicht; die Reiter auf den Seiten bleiben.
@@ -2781,7 +2784,7 @@ Links (`withUnsavedGuard` um die Routen, `CONFIRM_DISCARD` in `app.config.ts`). 
 
 | Baustein | Zweck | Erscheint |
 |---|---|---|
-| `app-today-favorites` | Favoriten als Kacheln, Handy vier je Reihe, genau fünf in einer Reihe; Namen bis 359 px in `--fs-caption`, damit sie einzeilig bleiben | mit mindestens einem Favoriten |
+| `app-favorite-tiles` (`shared/features/navigation`) | Favoriten als Kacheln, Handy vier je Reihe, genau fünf in einer Reihe; Namen bis 359 px in `--fs-caption`, damit sie einzeilig bleiben | mit mindestens einem Favoriten |
 | `.day-main` | „Dein Tag“ und „Morgen“ in einer Karte | immer |
 | `app-today-money` | Rest, verbleibender Anteil, Tagessatz, Auge | mit Budget |
 | `app-trip-pass` | Bordkarte aus Reisen, unverändert | ab 14 Tagen vor der Reise |

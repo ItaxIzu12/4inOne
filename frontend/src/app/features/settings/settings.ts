@@ -1,10 +1,11 @@
 import { THEME_OPTIONS, ThemeService } from '../../core/theme/theme.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, StartView } from '../../core/auth/auth.service';
 import { MfaApiService } from '../../core/mfa/mfa-api.service';
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
 import { GUIDE_AREAS, GuideScope, GuideService } from '../../core/onboarding/guide.service';
+import { NavigationV3 } from '../../shared/features/navigation/navigation-v3';
 import { SettingsLayout } from './settings-layout';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { AppShell } from '../../layout/app-shell';
@@ -81,6 +82,31 @@ export class Einstellungen {
   protected readonly guide = inject(GuideService);
   protected readonly theme = inject(ThemeService);
   protected readonly themeOptions = THEME_OPTIONS;
+
+  // ---------- Startansicht (V3): sofort gewählt; scheitert das Speichern, gilt wieder der Stand des Kontos ----------
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
+  protected readonly startOptions: readonly { value: StartView; label: string; icon: IconName }[] = [
+    { value: 'today', label: 'Heute', icon: 'home' },
+    { value: 'plan', label: 'Plan', icon: 'calendar' },
+    { value: 'all', label: 'Alles', icon: 'grid' },
+  ];
+  private readonly startWanted = signal<StartView | null>(null);
+  protected readonly startView = computed<StartView>(() => this.startWanted() ?? this.auth.currentUser()?.start_view ?? 'today');
+  protected readonly startError = signal('');
+
+  protected setStartView(view: StartView): void {
+    if (view === this.startView() || this.startWanted()) return;
+    this.startWanted.set(view);
+    this.startError.set('');
+    this.auth.updateProfile({ start_view: view }).subscribe({
+      next: () => this.startWanted.set(null),
+      error: () => {
+        this.startWanted.set(null);
+        this.startError.set('Die Startansicht konnte nicht gespeichert werden. Bitte versuche es noch einmal.');
+      },
+    });
+  }
+
   protected readonly guideRows = computed(() => {
     const status = this.guide.status();
     if (!status) return null;

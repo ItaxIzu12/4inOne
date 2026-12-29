@@ -9,6 +9,7 @@ import { catchError, firstValueFrom, of } from 'rxjs';
 import { routes } from './app.routes';
 import { CONFIRM_DISCARD } from './shared/ui/form/unsaved-changes';
 import { NavigationV3 } from './shared/features/navigation/navigation-v3';
+import { keepOpenedOverReload } from './shared/features/navigation/start-view.guard';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { accessLostInterceptor } from './core/access/access-lost.interceptor';
 import { AuthService } from './core/auth/auth.service';
@@ -108,6 +109,7 @@ function reloadForApp(doc: Document): Promise<never> | undefined {
   try {
     if (sessionStorage.getItem(key)) return undefined;
     sessionStorage.setItem(key, '1');
+    keepOpenedOverReload(doc);
   } catch {
     return undefined;
   }

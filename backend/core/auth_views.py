@@ -31,7 +31,7 @@ from core.models import Household, HouseholdMembership, PasswordResetToken, User
 from core.throttling import LocalCacheThrottle
 from .currencies import CURRENCY_CHOICES
 from .holidays import FEDERAL_STATES
-from .models import UserPreference, external_places_for, favorites_for, federal_state_for, home_currency_for, reminder_email_for, week_start_for
+from .models import UserPreference, external_places_for, favorites_for, federal_state_for, home_currency_for, reminder_email_for, start_view_for, week_start_for
 
 REFRESH_COOKIE_NAME = 'refresh_token'
 PASSWORD_RESET_TOKEN_LIFETIME = timezone.timedelta(minutes=30)
@@ -109,6 +109,7 @@ def _user_payload(user) -> dict:
         'federal_state': federal_state_for(user),
         # D42: Favoriten der Navigation (None = Standard der App).
         'favorites': favorites_for(user),
+        'start_view': start_view_for(user),
         # Ob Kontakt-Einladungen schon in der App erscheinen dürfen (core/email_verification.py).
         'email_verified': is_verified(user),
         # Admin-Panel (monitoring/): nur der Schalter fürs Menü — die Rechte prüft jeder Admin-Endpunkt selbst.
@@ -686,6 +687,8 @@ class ProfileSerializer(serializers.Serializer):
         child=serializers.RegexField(r'^[a-z0-9-]{1,40}\Z', trim_whitespace=False), required=False, allow_null=True, max_length=FAVORITES_MAX
     )
 
+    start_view = serializers.ChoiceField(choices=UserPreference.StartView.choices, required=False)
+
     def validate_favorites(self, value):
         return list(dict.fromkeys(value)) if value is not None else None
 
@@ -723,6 +726,8 @@ class ProfileView(APIView):
             UserPreference.objects.update_or_create(user=request.user, defaults={'federal_state': data['federal_state']})
         if 'favorites' in data:
             UserPreference.objects.update_or_create(user=request.user, defaults={'favorites': data['favorites']})
+        if 'start_view' in data:
+            UserPreference.objects.update_or_create(user=request.user, defaults={'start_view': data['start_view']})
         return Response(_user_payload(request.user))
 
     def get_throttles(self):

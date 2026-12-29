@@ -60,7 +60,7 @@ export class GlobalSearchService {
 
   /** Funktionen aus dem Verzeichnis „Alles“ (D42) – kennt nur die App, nicht der Server. */
   private pages(q: string): SearchGroup | null {
-    const items = findEntries(q)
+    const items = findEntries(q, this.demo)
       .slice(0, PER_KIND)
       .map((entry): SearchItem => {
         const area = entry.area ? BRAND.areas[entry.area] : null;

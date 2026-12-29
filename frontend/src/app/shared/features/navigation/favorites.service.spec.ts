@@ -73,6 +73,20 @@ describe('FavoritesService', () => {
     expect(calls.length).toBe(0);
   });
 
+  it('moves a favourite one place, stores the order and stops at both ends', () => {
+    const [a, b, c, ...rest] = DEFAULT_FAVORITES;
+    expect(service.move(a, -1, false)).toBeNull();
+    expect(service.move(rest.at(-1)!, 1, false)).toBeNull();
+    expect(service.move('organization-notes', 1, false)).toBeNull();
+    expect(calls.length).toBe(0);
+    expect(service.move(a, 1, false)).toBe(2);
+    expect(service.move(a, 1, false)).toBe(3);
+    expect(keys()).toEqual([b, c, a, ...rest]);
+    expect(calls[0].changes).toEqual({ favorites: [b, a, c, ...rest] });
+    answer(0);
+    expect(calls[1].changes).toEqual({ favorites: [b, c, a, ...rest] });
+  });
+
   it('keeps demo changes in memory and away from the account', () => {
     service.toggle('organization-notes', true);
     expect(keys(true)).toContain('organization-notes');

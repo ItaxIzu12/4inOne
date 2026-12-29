@@ -30,13 +30,28 @@ export class FavoritesService {
     const keys = this.entries(demo).map((entry) => entry.key);
     const next = keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key];
     if (next.length > FAVORITES_MAX) return false;
+    this.apply(next, demo);
+    return true;
+  }
+
+  /** Einen Platz nach vorn (-1) oder hinten (1). Liefert den neuen Platz ab 1, am Rand oder ohne Favorit `null`. */
+  move(key: string, step: -1 | 1, demo: boolean): number | null {
+    const keys = this.entries(demo).map((entry) => entry.key);
+    const from = keys.indexOf(key);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= keys.length) return null;
+    [keys[from], keys[to]] = [keys[to], keys[from]];
+    this.apply(keys, demo);
+    return to + 1;
+  }
+
+  private apply(next: readonly string[], demo: boolean): void {
     this.error.set('');
     if (demo) this.demoKeys.set(next);
     else {
       this.wanted.set(next);
       this.save();
     }
-    return true;
   }
 
   /** Immer nur eine Anfrage: schnelle Klicks könnten sich sonst auf dem Weg überholen und den älteren Stand speichern. */

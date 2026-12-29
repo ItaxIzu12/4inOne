@@ -39,7 +39,7 @@ import { DashAnswers } from './dash-answers';
 import { DashProgress } from './dash-progress';
 import { financeAnswer, householdAnswer, ideaForToday, organisationAnswer, progressRings, spentOn, travelAnswer } from './dashboard-pulse';
 import { MASKED_AMOUNT, amountsHidden } from '../finance/data/amount-privacy';
-import { TodayFavorites } from './today-favorites';
+import { FavoriteTiles } from '../../shared/features/navigation/favorite-tiles';
 import { TodayBudget, TodayMoney } from './today-money';
 import { HINT_DAYS, dayHints, demoNextTask, demoTomorrow, tomorrowLinks, tomorrowOf } from './today-notes';
 import { ReisenApi, Trip } from '../travel/data/travel-api.service';
@@ -188,7 +188,7 @@ function ddmm(isoDate: string): string {
     TripPass,
     DoneToggle,
     SaveFeedback,
-    TodayFavorites,
+    FavoriteTiles,
     TodayMoney,
   ],
   providers: [PlanCompletion, TaskTicks],
