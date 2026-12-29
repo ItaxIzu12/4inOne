@@ -1,0 +1,41 @@
+// Monat in „Plan“: Raster wie im Kalender der Organisation, Farbe nur am Symbol, an Punkten und an der Reiselinie.
+[data-area='finance'] { --tone: var(--finance-accent); }
+[data-area='household'] { --tone: var(--household-accent); }
+[data-area='organization'] { --tone: var(--organization-accent); }
+[data-area='travel'] { --tone: var(--travel-accent); }
+
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: hidden; border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-card); }
+.weekday { padding: var(--space-2); color: var(--text-secondary); font-size: var(--fs-meta); font-weight: 600; text-align: center; }
+.cell {
+  display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; min-height: 112px; padding: var(--space-2); border: 0; border-top: var(--border-width) solid var(--border-subtle);
+  background: none; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
+}
+.cell:not(:nth-child(7n + 1)) { border-inline-start: var(--border-width) solid var(--border-subtle); }
+.cell:hover { background: var(--surface-hover); }
+.cell[aria-pressed='true'] { background: var(--surface-pressed); }
+.cell:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.is-outside .number, .is-outside .entry { color: var(--text-secondary); }
+
+.number { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: var(--fs-secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.number.is-today { background: var(--text-primary); color: var(--surface-card); }
+.entries { display: grid; gap: 2px; }
+.entry, .trip { display: flex; align-items: center; gap: var(--space-1); overflow: hidden; font-size: var(--fs-meta); line-height: 20px; white-space: nowrap; }
+.entry span, .trip span { overflow: hidden; text-overflow: ellipsis; }
+.entry app-icon, .trip app-icon { flex: none; width: 14px; height: 14px; }
+.entry app-icon { color: var(--tone); }
+.entry.is-done { color: var(--text-secondary); text-decoration: line-through; }
+.trip { height: 20px; margin-inline: calc(-1 * var(--space-2)); padding-inline: var(--space-2); background: var(--travel-soft); color: var(--travel-accent); }
+.more { color: var(--text-secondary); font-size: var(--fs-meta); }
+.dots { display: none; }
+
+@media (max-width: 760px) {
+  .weekday { padding-inline: 0; }
+  .cell { align-items: center; min-height: 56px; padding: var(--space-1) 0; }
+  .cell:not(:nth-child(7n + 1)) { border-inline-start: 0; }
+  .entries { display: none; }
+  .trip { align-self: stretch; height: 4px; margin: 0; padding: 0; background: var(--travel-accent); font-size: 0; }
+  .trip app-icon { display: none; }
+  .dots { display: flex; gap: var(--space-1); min-height: 6px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--tone); }
+}
+@media (prefers-reduced-motion: no-preference) { .cell { transition: background-color var(--motion-fast) var(--ease-standard); } }

@@ -1,3 +1,4 @@
+import { onCaptured } from '../../../shared/features/navigation/quick-add';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
 import { StateBlock } from '../../../shared/ui/data/state-block';
 import { SearchField } from '../../../shared/ui/data/search-field';
@@ -346,6 +347,7 @@ export class AufgabenTab {
 
   constructor() {
     this.load();
+    onCaptured(['household'], () => this.load());
     this.masterData.load(); // Räume und Kategorien für die Filter (lädt nur einmal)
     // Suchtreffer, während die Aufgaben schon offen sind
     this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed()).subscribe((q) => {

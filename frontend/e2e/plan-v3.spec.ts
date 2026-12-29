@@ -39,7 +39,7 @@ const day = (page: Page, name: string | RegExp) => page.getByRole('region', { na
 test('the week shows events, tasks and trips on their days', async ({ page }) => {
   const calls = await account(page);
   await page.goto('/plan');
-  await expect(page.locator('.week h2')).toContainText('12. Okt. – 18. Okt.');
+  await expect(page.locator('.period h2')).toContainText('12. Okt. – 18. Okt.');
   await expect(page.locator('.day')).toHaveCount(5); // Montag und Dienstag sind vorbei und leer
   await expect(day(page, /^Heute/).locator('strong')).toHaveText(['Zahnarzt', 'Müll rausbringen']);
   await expect(day(page, /^Freitag/)).toContainText('Wien im Herbst');
@@ -49,11 +49,11 @@ test('the week shows events, tasks and trips on their days', async ({ page }) =>
 
   await page.getByRole('button', { name: 'Nächste Woche' }).click();
   await expect(page).toHaveURL(/woche=2026-10-19/);
-  await expect(page.locator('.week h2')).toContainText('19. Okt. – 25. Okt.');
+  await expect(page.locator('.period h2')).toContainText('19. Okt. – 25. Okt.');
   await expect(page.locator('.day')).toHaveCount(7);
   await expect(day(page, 'Überfällig')).toHaveCount(0);
   await page.goBack();
-  await expect(page.locator('.week h2')).toContainText('12. Okt.');
+  await expect(page.locator('.period h2')).toContainText('12. Okt.');
 });
 
 test('ticking off goes to the area that owns the task, and back again', async ({ page }) => {
@@ -91,12 +91,160 @@ test('a refused tick stays open and says so', async ({ page }) => {
 test('all tasks are grouped by urgency and lead to their source', async ({ page }) => {
   await account(page);
   await page.goto('/plan');
-  await page.getByRole('tab', { name: 'Alle Aufgaben' }).click();
+  await page.getByRole('tab', { name: 'Aufgaben' }).click();
   await expect(page).toHaveURL(/ansicht=aufgaben/);
   await expect(page.locator('.day h2')).toHaveText(['Überfällig', 'Heute', 'Diese Woche', 'Ohne Datum']);
   await expect(page.getByRole('link', { name: /Müll rausbringen/ })).toHaveAttribute('href', '/haushalt?tab=aufgaben&task=7');
   await expect(page.getByRole('link', { name: /Tickets kaufen/ })).toHaveAttribute('href', '/reisen?trip=9&tab=planung');
   await expect(page.getByRole('link', { name: /Steuer/ })).toHaveAttribute('href', '/organisation?kind=task&id=5');
+});
+
+// ---------- Gemeinsame Planung: Tag, Monat, Filter, Erledigt, Aufgabe mit Zuordnung ----------
+const mixed = () => ({
+  ...plan(),
+  trips: [{ ...plan().trips[0], shared: true, shared_label: 'Mitreisende' }],
+  items: [item({ title: 'Zahnarzt', time: '14:00', shared: false }), item({ id: 2, title: 'Grillen', time: '18:00', shared: true, shared_label: 'Familie' }), item({ id: 'goal:1', domain: 'finanzen', kind: 'deadline', source_type: 'SAVINGS_GOAL', source_id: 1, title: 'Sparziel: Fahrrad', date: '2026-10-21' })],
+  tasks: [task({ id: 5, title: 'Steuer', due_date: '2026-10-01' }), task({ id: 7, domain: 'haushalt', title: 'Bad putzen', due_date: '2026-10-14', shared: true, shared_label: 'Zuhause' }), task({ id: 6, title: 'Keller' })],
+});
+const choose = async (page: Page, label: string, option: string) => {
+  await page.getByRole('group', { name: 'Filter' }).getByRole('combobox', { name: label }).click();
+  await page.getByRole('option', { name: option }).click();
+};
+const planCalls = (calls: string[]) => calls.filter((c) => c.includes('/plan/')).length;
+
+test('day and month: same entries, one step back per period, place kept between views', async ({ page }) => {
+  const calls = await account(page, Array.from({ length: 9 }, () => ({ json: mixed() })));
+  await page.goto('/plan');
+  await page.getByRole('tab', { name: 'Tag' }).click();
+  await expect(page.locator('.period h2')).toHaveText('Heute, 14. Okt.');
+  await expect(day(page, /^Heute/).locator('strong')).toHaveText(['Zahnarzt', 'Grillen', 'Bad putzen']);
+  await expect(day(page, 'Überfällig').locator('strong')).toHaveText(['Steuer']);
+  await page.getByRole('group', { name: 'Tage der Woche' }).getByRole('button', { name: 'Freitag, 16. Oktober, 1 Eintrag' }).click();
+  await expect(page).toHaveURL(/tag=2026-10-16/);
+  await expect(page.getByRole('region', { name: 'Reisen' })).toContainText('Mitreisende');
+  expect(planCalls(calls)).toBe(1); // die Woche war schon da
+
+  await page.getByRole('tab', { name: 'Monat' }).click();
+  await expect(page.locator('.period h2')).toHaveText('Oktober 2026');
+  const month = page.getByRole('group', { name: 'Tage im Monat' });
+  await expect(month.getByRole('button')).toHaveCount(42);
+  await expect(month.getByRole('button', { pressed: true })).toHaveAccessibleName('Freitag, 16. Oktober, 1 Eintrag');
+  expect(calls.at(-1)).toContain('start=2026-09-28&end=2026-11-08');
+  await month.getByRole('button', { name: /^Heute/ }).click();
+  await expect(day(page, /^Heute/).locator('strong')).toHaveText(['Zahnarzt', 'Grillen', 'Bad putzen']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(day(page, /^Mittwoch, 21/).locator('strong')).toHaveText(['Sparziel: Fahrrad']);
+
+  await page.getByRole('button', { name: 'Nächster Monat' }).click();
+  await expect(page.locator('.period h2')).toHaveText('November 2026');
+  await page.goBack();
+  await expect(page.locator('.period h2')).toHaveText('Oktober 2026');
+  await page.getByRole('tab', { name: 'Woche' }).click();
+  await expect(page).toHaveURL(/woche=2026-10-19/);
+});
+
+test('filters by area and sharing live in the address and can be undone', async ({ page }) => {
+  await account(page, Array.from({ length: 5 }, () => ({ json: mixed() })));
+  await page.goto('/plan?ansicht=tag');
+  const today = day(page, /^Heute/).locator('strong');
+  await expect(page.getByRole('link', { name: /Grillen/ })).toContainText('Geteilt: Familie');
+  await expect(page.getByRole('link', { name: /Zahnarzt/ })).not.toContainText('Geteilt');
+  await choose(page, 'Persönlich oder geteilt', 'Nur persönliche');
+  await expect(today).toHaveText(['Zahnarzt']);
+  await choose(page, 'Persönlich oder geteilt', 'Nur geteilte');
+  await expect(today).toHaveText(['Grillen', 'Bad putzen']);
+  await choose(page, 'Bereich', 'Haushalt');
+  await expect(today).toHaveText(['Bad putzen']);
+  await expect(page).toHaveURL(/teilen=geteilt/);
+  await page.reload();
+  await expect(today).toHaveText(['Bad putzen']);
+  await page.getByRole('tab', { name: 'Aufgaben' }).click();
+  await expect(page.locator('.row strong')).toHaveText(['Bad putzen']);
+  await page.getByRole('button', { name: 'Alles zeigen' }).click();
+  await expect(page.locator('.row strong')).toHaveText(['Steuer', 'Bad putzen', 'Keller']);
+});
+
+test('status: open, overdue and what I finished', async ({ page }) => {
+  const calls = await account(page, [{ json: mixed() }, { json: { ...mixed(), done: [{ ...task({ id: 8, domain: 'reisen', trip_id: 9, title: 'Hotel buchen', can_complete: false }), done_on: null }] } }]);
+  await page.goto('/plan?ansicht=aufgaben');
+  const status = page.getByRole('radiogroup', { name: 'Status' });
+  await status.getByRole('radio', { name: 'Überfällig' }).click();
+  await expect(page.locator('.row strong')).toHaveText(['Steuer']);
+  expect(planCalls(calls)).toBe(1);
+  await status.getByRole('radio', { name: 'Erledigt' }).click();
+  await expect(page.locator('.row strong')).toHaveText(['Hotel buchen']);
+  await expect(page.locator('.row').getByRole('button')).toHaveCount(0);
+  expect(calls.at(-1)).toContain('done=1');
+});
+
+const trip = (id: number, title: string, my_role: string) => ({ id, title, my_role, participants: [{ id: 1 }, { id: 2 }] });
+const openTask = async (page: Page, text: string) => {
+  await page.getByRole('button', { name: 'Aufgabe', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Was kommt dazu?' });
+  await dialog.getByLabel('In einem Satz').fill(text);
+  return dialog;
+};
+
+test('a new task goes where I say: only me, the household, or a trip I may edit', async ({ page }) => {
+  const calls = await account(page);
+  await page.route('**/api/v1/haushalt/einkauf/', (r) => r.fulfill({ json: { list: { id: 4, name: 'Liste' }, lists: [], items: [], done_items: [], counts: {} } }));
+  await page.route('**/api/v1/haushalt/aufgaben/', (r) => { calls.push(`POST haushalt ${r.request().postData()}`); return r.fulfill({ status: 201, json: { id: 70 } }); });
+  await page.route(/\/api\/v1\/organisation\/tasks\/\?/, (r) => { calls.push(`POST organisation ${r.request().postData()}`); return r.fulfill({ status: 201, json: { id: 71 } }); });
+  await page.route('**/api/v1/reisen/tasks/', (r) => { calls.push(`POST reisen ${r.request().postData()}`); return r.fulfill({ status: 201, json: { id: 72 } }); });
+  await page.route('**/api/v1/reisen/trips/?*', (r) => r.fulfill({ json: [trip(9, 'Wien', 'OWNER'), trip(10, 'Rom', 'EDITOR'), trip(11, 'Nur Gast', 'VIEWER')] }));
+  await page.goto('/plan');
+  const posts = () => calls.filter((c) => /^POST (haushalt|organisation|reisen) /.test(c));
+  const add = (d: ReturnType<Page['getByRole']>) => d.getByRole('button', { name: 'Eintragen', exact: true }).click();
+
+  let dialog = await openTask(page, 'Steuer morgen');
+  await expect(dialog.getByRole('radio', { name: 'Nur für mich' })).toBeChecked();
+  await expect(dialog.getByText('Nur du siehst sie.')).toBeVisible();
+  await add(dialog);
+  await expect(page.getByText('Aufgabe eingetragen: Steuer.')).toBeVisible();
+
+  dialog = await openTask(page, 'Bad morgen');
+  await dialog.getByRole('radio', { name: 'Haushalt' }).click();
+  await expect(dialog.getByText('Alle in deinem Haushalt sehen sie.')).toBeVisible();
+  const before = planCalls(calls);
+  await add(dialog);
+  await expect(page.getByText('Aufgabe im Haushalt eingetragen: Bad.')).toBeVisible();
+  await expect.poll(() => planCalls(calls)).toBe(before + 1);
+
+  dialog = await openTask(page, 'Koffer morgen');
+  await dialog.getByRole('radio', { name: 'Reise' }).click();
+  await expect(dialog.getByRole('combobox', { name: 'Reise' })).toBeVisible();
+  await add(dialog);
+  await expect(page.getByText('Für welche Reise?').first()).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Reise' }).click();
+  await expect(page.getByRole('option')).toHaveText(['Wien', 'Rom']);
+  await page.getByRole('option', { name: 'Rom' }).click();
+  await expect(dialog.getByText('Alle Mitreisenden sehen sie.')).toBeVisible();
+  await add(dialog);
+  await expect(page.getByText('Aufgabe für „Rom“ eingetragen: Koffer.')).toBeVisible();
+
+  expect(posts()).toEqual([
+    expect.stringContaining('organisation {"title":"Steuer","due_date":"2026-10-15"'),
+    expect.stringMatching(/haushalt .*"title":"Bad".*"assigned_to":null/),
+    expect.stringMatching(/reisen .*"title":"Koffer".*"trip":10/),
+  ]);
+});
+
+test('without a household or a trip the dialog says so and keeps the sentence', async ({ page }) => {
+  await account(page);
+  await page.route('**/api/v1/haushalt/einkauf/', (r) => r.fulfill({ status: 400, json: ['Kein Haushalt'] }));
+  await page.goto('/plan');
+  const dialog = await openTask(page, 'Bad putzen');
+  for (let i = 0; i < 2; i++) {
+    await dialog.getByRole('radio', { name: 'Haushalt' }).click();
+    await expect(dialog.getByText('Du hast noch keinen Haushalt.')).toBeVisible();
+    await dialog.getByRole('radio', { name: 'Reise' }).click();
+    await expect(dialog.getByText('Du hast gerade keine anstehende Reise')).toBeVisible();
+    await dialog.getByRole('radio', { name: 'Nur für mich' }).click();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+  }
+  await expect(dialog.getByLabel('In einem Satz')).toHaveValue('Bad putzen');
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
 });
 
 test('errors: nothing loaded, one area missing, nothing to do', async ({ page }) => {
@@ -108,7 +256,7 @@ test('errors: nothing loaded, one area missing, nothing to do', async ({ page })
   await expect(page.getByText('Zahnarzt')).toBeVisible();
   await page.getByRole('button', { name: 'Erneut versuchen' }).click();
   await expect(page.getByText('Nichts geplant')).toHaveCount(5);
-  await page.getByRole('tab', { name: 'Alle Aufgaben' }).click();
+  await page.getByRole('tab', { name: 'Aufgaben' }).click();
   await expect(page.getByText('Keine offenen Aufgaben')).toBeVisible();
 });
 
@@ -130,17 +278,17 @@ test('without the switch the page does not exist', async ({ page }) => {
 });
 
 for (const scheme of ['light', 'dark'] as const)
-  for (const width of [390, 1280])
+  for (const width of [320, 390, 768, 1280, 1920])
     test(`accessible and without sideways scrolling, ${scheme} at ${width}px`, async ({ page }) => {
       await account(page);
       await page.addInitScript((s) => localStorage.setItem('4io-darstellung', s), scheme);
       await page.setViewportSize({ width, height: 900 });
-      for (const url of ['/plan', '/plan?ansicht=aufgaben']) {
+      for (const url of ['/plan', '/plan?ansicht=tag', '/plan?ansicht=monat', '/plan?ansicht=aufgaben']) {
         await page.goto(url);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-        await expect(page.getByText('Steuer')).toBeVisible();
+        await expect(url.includes('monat') ? day(page, /^Heute/) : page.getByText('Steuer')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-        if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/plan-${url.includes('=') ? 'tasks' : 'week'}-${scheme}-${width}.png`, fullPage: true });
+        if (process.env['SHOTS']) await page.screenshot({ path: `${process.env['SHOTS']}/plan-${url.split('=')[1] ?? 'woche'}-${scheme}-${width}.png`, fullPage: true });
       }
     });

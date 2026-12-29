@@ -326,7 +326,9 @@ def test_today_and_plan_offer_the_same_tasks_for_ticking(world):
     plan = {t['title']: t for t in client.get('/api/v1/plan/', {'start': today, 'end': today, 'timezone': 'Europe/Berlin'}).data['tasks']}
     data = _get(anna)
     for task in [*data['haushalt']['tasks'], *data['reisen']['tasks']]:
-        assert {k: task[k] for k in plan[task['title']]} == plan[task['title']]
+        # Mit wem etwas geteilt ist, zeigt nur Plan
+        same = {k: v for k, v in plan[task['title']].items() if not k.startswith('shared')}
+        assert {k: task[k] for k in same} == same
     assert set(plan) == {'Müll', 'Ticket'}
 
 

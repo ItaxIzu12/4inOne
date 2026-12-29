@@ -55,7 +55,8 @@ def subscribed_events(user, start: date, end: date, tz) -> list[dict]:
 def trip_events(user, trips, start: date, end: date, tz) -> list[dict]:
     """Programmpunkte, Buchungen und eigene Erinnerungen der Reisen `trips`, die den Zeitraum berühren.
 
-    `key` ist je Zeile eindeutig (eine Buchung hat mehrere Momente), `id` die Nummer des Eintrags in der Reise."""
+    `key` ist je Zeile eindeutig (eine Buchung hat mehrere Momente), `id` die Nummer des Eintrags in der Reise,
+    `private` heißt: Mitreisende sehen den Eintrag nicht."""
     trips = {t.pk: t for t in trips}
     if not trips:
         return []
@@ -66,9 +67,9 @@ def trip_events(user, trips, start: date, end: date, tz) -> list[dict]:
     # Als eigener Termin verknüpfte Programmpunkte stehen schon unter Organisation
     linked = auto_links._linked_event_keys(user, list(trips))
 
-    def row(kind, key, pk, trip_id, title, at, days, local, location=''):
+    def row(kind, key, pk, trip_id, title, at, days, local, location='', private=False):
         return {'kind': kind, 'key': key, 'id': pk, 'trip_id': trip_id, 'title': title, 'context': trips[trip_id].title,
-                'location': location, 'at': at, **days, 'local': local}
+                'location': location, 'at': at, **days, 'local': local, 'private': private}
 
     def place(name):
         zone = organisation_services.zone_or_default(name) if name else tz
@@ -96,8 +97,9 @@ def trip_events(user, trips, start: date, end: date, tz) -> list[dict]:
             else:
                 at, local = datetime.combine(m.day, time(12), tzinfo=tz), False
                 days = {'date': m.day.isoformat(), 'end_date': None, 'time': None}
-            rows.append(row('booking', m.key, booking.pk, booking.trip_id, m.title, at, days, local, m.location))
+            rows.append(row('booking', m.key, booking.pk, booking.trip_id, m.title, at, days, local, m.location,
+                            private=booking.visibility == booking.Visibility.PRIVATE))
     # Erinnerungen in meiner Zeit – Titel ja, die Notiz nie (wie in der Glocke)
     for r in own_reminders_between(user, Trip.objects.filter(pk__in=trips), lower, upper):
-        rows.append(row('reminder', r.pk, r.pk, r.trip_id, r.title, r.remind_at, span(r.remind_at, None, False, tz), False))
+        rows.append(row('reminder', r.pk, r.pk, r.trip_id, r.title, r.remind_at, span(r.remind_at, None, False, tz), False, private=True))
     return [r for r in rows if in_period(r, start, end)]

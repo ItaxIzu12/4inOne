@@ -30,6 +30,10 @@ def own_event(owner, event_id: int | None) -> PersonalEvent | None:
     return PersonalEvent.objects.filter(owner=owner, pk=event_id).first()
 
 
+def own_events(owner, event_ids) -> dict[int, PersonalEvent]:
+    return {event.pk: event for event in PersonalEvent.objects.filter(owner=owner, pk__in=event_ids)}
+
+
 def event_day(event: PersonalEvent) -> date | None:
     """Der (erste) Tag des Termins – ganztägig aus start_date, sonst aus dem Beginn in seiner Zone."""
     if event.all_day and event.start_date:

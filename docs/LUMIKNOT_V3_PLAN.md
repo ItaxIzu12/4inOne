@@ -119,7 +119,7 @@ und ein Ausfall der Organisation legt Heute nicht mehr lahm. Aufgaben lassen sic
 Schritt 4 (Daten absichern) ist gebaut: Schutz vor doppeltem Senden, Plan in der Rechte-Matrix, Links aus Suche und Push.
 
 Stufe 3: `GET /api/v1/plan/?start&end&timezone` (`backend/connections/plan.py`, höchstens 62 Tage, nur lesend) liefert Termine
-und Reisen im Zeitraum und alle offenen Aufgaben. Die Seite (`frontend/src/app/features/plan`) zeigt Woche und Alle Aufgaben.
+und Reisen im Zeitraum und alle offenen Aufgaben. Die Seite (`frontend/src/app/features/plan`) zeigte zuerst Woche und Alle Aufgaben.
 
 - **Termine:** eigene und geteilte, Abos, Programmpunkte, Buchungen und eigene Reise-Erinnerungen, dazu Fristen und
   Zahlungen, die jemand in den eigenen Kalender geholt hat. Uhrzeiten einer Reise stehen in der Ortszeit.
@@ -128,6 +128,19 @@ und Reisen im Zeitraum und alle offenen Aufgaben. Die Seite (`frontend/src/app/f
   Bereich ablehnen würde (Mitreisende, die nur ansehen dürfen). Routinen lassen sich wie im Haushalt nicht vorarbeiten.
 - **Nicht in Plan:** eingeplante Zeitblöcke und Projektfristen; sie stehen weiter im Kalender („Zum Kalender“). Der Kalender
   gehört in der Navigation jetzt zu „Alles“. Ohne Verbindung gibt es Plan nicht; offline bleiben die gespeicherten Reisen.
+
+Gemeinsame Planung (29.12.2026, Auftrag „Unified Planning Experience“): Plan zeigt zusätzlich Tag und Monat. Plan speichert
+weiterhin nichts selbst, die Bereiche bleiben zuständig.
+
+- **Persönlich oder geteilt:** Jeder Eintrag trägt `shared` und `shared_label`. Eine Haushaltsaufgabe gilt als geteilt, sobald der
+  Haushalt mehr als ein Mitglied hat, eine Reise mit Mitreisenden ebenso. Fristen aus Finanzen und private Buchungen sind
+  immer persönlich; Beträge liefert Plan nie.
+- **Serien:** Ein einzeln geänderter Termin zeigt seinen eigenen Titel und Ort, auch in Heute.
+- **Nicht doppelt:** Eine Wartung mit eigenem Termin im Kalender erscheint nur als dieser Termin.
+- **Erledigt** (`done=1`): die letzten 30 Tage, im Haushalt nur selbst Erledigtes. Nur zum Nachsehen; Reiseaufgaben kennen kein
+  Erledigungsdatum. Der Status filtert Aufgaben, keine Termine.
+- **Neue Aufgabe:** „Wohin gehört sie?“ mit Nur für mich, Haushalt oder Reise. Gespeichert wird über die Schnittstelle des
+  Bereichs, mit dessen Rechten; angeboten werden nur Reisen, die man ändern darf.
 
 Stufe 4 (`frontend/src/app/features/capture`): „+“ öffnet ein Feld. Die Regeln stehen in `capture-logic.ts`, die Wortlisten in
 `capture-words.ts`, die Beispielsätze in `capture-logic.spec.ts`. Kein Modell; der Satz verlässt das Gerät erst beim Eintragen.
@@ -141,7 +154,7 @@ Stufe 4 (`frontend/src/app/features/capture`): „+“ öffnet ein Feld. Die Reg
 - **Rückgängig** löscht genau das neu Entstandene. Stand ein Artikel schon auf der Liste, kehrt nur die alte Menge zurück. Die
   Meldung gilt für die geöffnete Seite; danach löscht man wie bisher im Bereich.
 - **Doppelt senden:** Termine, Aufgaben und Notizen nehmen jetzt auch einen `Idempotency-Key` an.
-- **Grenzen:** eigener Kalender, eigene Aufgaben, Standard-Einkaufsliste. Ort, Wiederholung, Personen und Reisen gehen über die
+- **Grenzen:** eigener Kalender, Standard-Einkaufsliste. Ort, Wiederholung, Zuständige und neue Reisen gehen über die
   sechs Formulare, die bei leerem Feld darunter stehen. Ohne Verbindung bleibt der Satz stehen, bis man abbricht.
 
 Demo, Offline-Ansicht, Hilfe und Anleitung ziehen in jeder Stufe mit.

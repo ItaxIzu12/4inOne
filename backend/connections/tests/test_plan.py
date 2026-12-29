@@ -13,9 +13,11 @@ from rest_framework.test import APIClient
 
 from connections import plan as plan_module
 from core.models import Household, HouseholdMembership
-from haushalt.models import FolderEntry, Task as HouseholdTask
+from finanzen.models import SavingsGoal
+from haushalt.models import FolderEntry, MaintenancePlan, Task as HouseholdTask
 from organisation.models import (
-    CalendarMember, CalendarSubscription, PersonalEvent, PersonalTask, SharedCalendar, SubscribedEvent,
+    CalendarMember, CalendarShare, CalendarSubscription, EventException, EventShare, PersonalEvent, PersonalTask, SharedCalendar,
+    SubscribedEvent,
 )
 from reisen.models import Trip, TripBooking, TripEvent, TripParticipant, TripReminder, TripTask
 
@@ -84,9 +86,10 @@ def test_week_and_tasks_from_every_area(world):
 
     assert _titles(data['items']) == ['Zahnarzt', 'Kolosseum']
     assert data['items'][0] == {'domain': 'organisation', 'kind': 'event', 'id': data['items'][0]['id'], 'title': 'Zahnarzt', 'context': 'Praxis',
-                                'date': today.isoformat(), 'end_date': None, 'time': '14:00'}
+                                'date': today.isoformat(), 'end_date': None, 'time': '14:00', 'shared': False, 'shared_label': ''}
     assert _titles(data['tasks']) == ['Steuer', 'Müll', 'Koffer', 'Bad', 'Irgendwann']
-    assert data['trips'] == [{'id': trip.pk, 'title': 'Rom', 'destination': 'Rom', 'start_date': trip.start_date.isoformat(), 'end_date': trip.end_date.isoformat()}]
+    assert data['trips'] == [{'id': trip.pk, 'title': 'Rom', 'destination': 'Rom', 'start_date': trip.start_date.isoformat(), 'end_date': trip.end_date.isoformat(),
+                              'shared': False, 'shared_label': ''}]
     assert (data['failed'], data['truncated'], data['today']) == ([], False, today.isoformat())
 
 
@@ -278,3 +281,139 @@ def test_bad_requests_are_rejected(world, params):
 
 def test_login_is_required():
     assert APIClient().get(URL).status_code == 401
+
+
+# --------------------------------------------------------------------------- Persönlich und geteilt
+
+
+def _marks(rows):
+    return {r['title']: (r['shared'], r['shared_label']) for r in rows}
+
+
+def test_personal_and_shared_entries_are_told_apart(world):
+    anna, ben, clara, home, today = world['anna'], world['ben'], world['clara'], world['home'], _today()
+    family = SharedCalendar.objects.create(name='Familie', owner=anna)
+    for user, role in ((anna, 'OWNER'), (ben, 'VIEWER')):
+        CalendarMember.objects.create(calendar=family, user=user, role=role)
+    PersonalEvent.objects.create(owner=anna, calendar=family, title='Grillen', starts_at=_at(today, 18))
+    PersonalEvent.objects.create(owner=anna, title='Allein', starts_at=_at(today, 9))
+    CalendarShare.objects.create(owner=anna, grantee=ben, role='VIEWER')
+    lunch = PersonalEvent.objects.create(owner=anna, title='Mittag', starts_at=_at(today, 12))
+    EventShare.objects.create(event=lunch, user=ben)
+    PersonalTask.objects.create(owner=anna, title='Steuer')
+    HouseholdTask.objects.create(household=home, title='Bad')
+    trip = Trip.objects.create(owner=anna, title='Rom', start_date=today, end_date=today)
+    solo = Trip.objects.create(owner=anna, title='Solo', start_date=today, end_date=today)
+    TripParticipant.objects.create(trip=trip, user=clara, role='VIEWER')
+    TripParticipant.objects.create(trip=solo, user=anna, role='OWNER')
+    TripTask.objects.create(trip=trip, title='Koffer')
+    TripBooking.objects.create(trip=trip, kind='STAY', title='Hotel', visibility='PRIVATE', created_by=anna, start_date=today, starts_at=_at(today, 15))
+    TripReminder.objects.create(trip=trip, owner=anna, title='Wecker', remind_at=_at(today, 7), local_date=today, local_time=time(7))
+
+    data = _get(anna)
+    items, tasks = _marks(data['items']), _marks(data['tasks'])
+    assert items['Grillen'] == (True, 'Familie')
+    assert items['Mittag'] == (True, 'Von dir geteilt')
+    assert items['Allein'] == items['Wecker'] == (False, '')
+    assert [r['shared'] for r in data['items'] if r['kind'] == 'booking'] and not any(r['shared'] for r in data['items'] if r['kind'] == 'booking')
+    assert tasks == {'Steuer': (False, ''), 'Bad': (True, 'Zuhause'), 'Koffer': (True, 'Mitreisende')}
+    assert _marks(data['trips']) == {'Rom': (True, 'Mitreisende'), 'Solo': (False, '')}
+    # Ben sieht, von wem der Termin kommt – nicht, wer ihn sonst noch sieht
+    assert _marks(_get(ben)['items']) == {'Grillen': (True, 'Familie'), 'Mittag': (True, 'Von anna')}
+    assert _marks(_get(clara)['trips']) == {'Rom': (True, 'Mitreisende')}
+
+
+def test_a_changed_occurrence_has_the_same_name_in_today(world):
+    anna, today = world['anna'], _today()
+    series = PersonalEvent.objects.create(owner=anna, title='Yoga', starts_at=_at(today, 18), timezone='Europe/Berlin', recurrence='daily')
+    EventException.objects.create(event=series, original_start=_at(today, 18), title='Yoga im Park')
+    data = _client(anna).get('/api/v1/today/', {'timezone': 'Europe/Berlin'}).data
+    assert _titles(data['organisation']['items']) == ['Yoga im Park']
+
+
+def test_a_household_of_one_is_personal(world):
+    HouseholdTask.objects.create(household=world['other'], title='Bad')
+    assert _marks(_get(world['clara'])['tasks']) == {'Bad': (False, '')}
+
+
+# --------------------------------------------------------------------------- Wiederholungen, Dubletten, Zeitzonen, Finanzen
+
+
+def test_a_series_shows_each_occurrence_with_its_changes(world):
+    anna, today = world['anna'], _today()
+    series = PersonalEvent.objects.create(owner=anna, title='Yoga', starts_at=_at(today, 18), timezone='Europe/Berlin', recurrence='daily')
+    second, third = (_at(today + timedelta(days=n), 18) for n in (1, 2))
+    EventException.objects.create(event=series, original_start=second, cancelled=True)
+    EventException.objects.create(event=series, original_start=third, title='Yoga im Park', location='Park')
+    rows = [(r['date'], r['title'], r['context']) for r in _get(anna, days=3)['items']]
+    day = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
+    assert rows == [(day(0), 'Yoga', ''), (day(2), 'Yoga im Park', 'Park'), (day(3), 'Yoga', '')]
+
+
+def test_a_planned_maintenance_appears_once(world):
+    anna, home, due = world['anna'], world['home'], _today() + timedelta(days=2)
+    device = FolderEntry.objects.create(household=home, kind='geraet', name='Heizung', maintenance_due_date=due)
+    plan = MaintenancePlan.objects.create(entry=device, title='Filter', mode='einmalig', next_due=due)
+    client = _client(anna)
+    assert client.post('/api/v1/connections/auto/', {'kind': 'DEVICE_MAINTENANCE', 'source_id': device.pk}, format='json').status_code in (200, 201)
+    assert [i['kind'] for i in _get(anna)['items']] == ['deadline']
+
+    from connections import maintenance_planner
+
+    maintenance_planner.create(anna, plan.pk)
+    assert [i['kind'] for i in _get(anna)['items']] == ['event']
+    # Eine zweite Wartung am selben Tag steht noch nirgends: Die Frist bleibt
+    MaintenancePlan.objects.create(entry=device, title='Druck', mode='einmalig', next_due=due)
+    assert sorted(i['kind'] for i in _get(anna)['items']) == ['deadline', 'event']
+
+
+def test_days_follow_the_viewers_timezone(world):
+    anna, today = world['anna'], _today()
+    PersonalEvent.objects.create(owner=anna, title='Spät', starts_at=_at(today, 23, 30))
+    PersonalEvent.objects.create(owner=anna, title='Feiertag', all_day=True, starts_at=_at(today, 0), start_date=today, timezone='Europe/Berlin')
+    tomorrow = (today + timedelta(days=1)).isoformat()
+    rows = {r['title']: r for r in _get(anna, timezone='Asia/Tokyo')['items']}
+    assert (rows['Spät']['date'], rows['Spät']['time']) in {(tomorrow, '06:30'), (tomorrow, '07:30')}
+    assert (rows['Feiertag']['date'], rows['Feiertag']['time']) == (today.isoformat(), None)
+
+
+def test_finance_shows_only_to_its_owner_and_without_amounts(world):
+    anna, ben, day = world['anna'], world['ben'], _today() + timedelta(days=1)
+    goal = SavingsGoal.objects.create(owner=anna, title='Fahrrad', target_amount='1234.00', target_date=day)
+    assert _client(anna).post('/api/v1/connections/auto/', {'kind': 'SAVINGS_REMINDER', 'source_id': goal.pk}, format='json').status_code in (200, 201)
+    data = _get(anna)
+    assert _marks(data['items']) == {'Sparziel: Fahrrad': (False, '')}
+    assert '1234' not in str(data) and '1.234' not in str(data)
+    assert _get(ben)['items'] == []
+
+
+# --------------------------------------------------------------------------- Zuletzt erledigt
+
+
+def test_done_lists_my_own_recent_work_only_when_asked(world):
+    anna, ben, home, today = world['anna'], world['ben'], world['home'], _today()
+    once = PersonalTask.objects.create(owner=anna, title='Brief', due_date=today)
+    old = PersonalTask.objects.create(owner=anna, title='Uralt')
+    routine = HouseholdTask.objects.create(household=home, title='Müll', due_date=today, recurrence_days=7)
+    bens = HouseholdTask.objects.create(household=home, title='Bens Bad', due_date=today)
+    trip = Trip.objects.create(owner=anna, title='Rom', start_date=today, end_date=today)
+    ticket = TripTask.objects.create(trip=trip, title='Ticket')
+    client = _client(anna)
+    tick = lambda task, action: client.post('/api/v1/organisation/tasks/bulk/', {'action': action, 'ids': [task.pk]}, format='json')  # noqa: E731
+    for task in (once, old):
+        assert tick(task, 'complete').status_code == 200
+    old.completions.update(completed_at=timezone.now() - timedelta(days=60))
+    assert client.post(f'/api/v1/haushalt/aufgaben/{routine.pk}/erledigt/', {}, format='json').status_code == 200
+    assert _client(ben).post(f'/api/v1/haushalt/aufgaben/{bens.pk}/erledigt/', {}, format='json').status_code == 200
+    assert client.patch(f'/api/v1/reisen/tasks/{ticket.pk}/', {'status': 'DONE'}, format='json').status_code == 200
+
+    assert 'done' not in _get(anna)
+    done = {r['title']: (r['done_on'], r['can_complete']) for r in _get(anna, done='1')['done']}
+    assert done == {'Brief': (today.isoformat(), False), 'Müll': (today.isoformat(), False), 'Ticket': (None, False)}
+    assert _titles(_get(ben, done='1')['done']) == ['Bens Bad']
+
+    # Wieder geöffnet: nicht mehr erledigt; erneut erledigt: einmal, nicht zweimal
+    assert client.patch(f'/api/v1/organisation/tasks/{once.pk}/', {'status': 'REOPENED'}, format='json').status_code == 200
+    assert 'Brief' not in _titles(_get(anna, done='1')['done'])
+    assert tick(once, 'complete').status_code == 200
+    assert _titles(_get(anna, done='1')['done']).count('Brief') == 1

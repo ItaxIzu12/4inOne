@@ -123,6 +123,23 @@ def planned_on(user, day) -> set[str]:
     return {f'p{plan_id}' for plan_id, event in events.items() if event is not None and planner.event_day(event) == day}
 
 
+def planned_entries(user, start, end) -> set[tuple[int, str]]:
+    """(Gegenstand, Tag) im Zeitraum, an dem jede fällige Wartung schon als eigener Termin steht – für „Plan“, wo die Frist
+    des Gegenstands sonst ein zweites Mal erschiene. Fehlt der Termin für eine davon, bleibt die Frist."""
+    links = list(MaintenanceEventLink.objects.filter(owner=user, synced_due__gte=start, synced_due__lte=end, event_id__isnull=False))
+    if not links:
+        return set()
+    events = planner.own_events(user, [link.event_id for link in links])
+    in_calendar = {link.plan_id for link in links if link.event_id in events and planner.event_day(events[link.event_id]) == link.synced_due}
+    due: dict[tuple[int, str], bool] = {}
+    for pk, entry_id, day in MaintenancePlan.objects.filter(
+        entry_id__in={link.entry_id for link in links}, archived_at__isnull=True, next_due__gte=start, next_due__lte=end
+    ).values_list('pk', 'entry_id', 'next_due'):
+        key = (entry_id, day.isoformat())
+        due[key] = due.get(key, True) and pk in in_calendar
+    return {key for key, complete in due.items() if complete}
+
+
 def _connect(user, entry_id: int, event_id: int) -> None:
     services.ensure_automated_connection(user, ObjectType.DEVICE, entry_id, ObjectType.CALENDAR_EVENT, event_id, RelationType.SCHEDULED_AS)
 

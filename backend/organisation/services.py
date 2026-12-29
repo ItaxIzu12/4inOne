@@ -47,6 +47,15 @@ class Occurrence:
     original_start: datetime | None = None
     exception: EventException | None = None
 
+    # Ein einzeln geändertes Vorkommen heißt so, wie es geändert wurde
+    @property
+    def title(self) -> str:
+        return self.exception.title if self.exception and self.exception.title is not None else self.event.title
+
+    @property
+    def location(self) -> str:
+        return self.exception.location if self.exception and self.exception.location is not None else self.event.location
+
 
 def event_zone(event: PersonalEvent) -> ZoneInfo:
     return zone_or_default(event.timezone)

@@ -28,6 +28,12 @@ export function quickAddItems(demo: boolean): QuickAddItem[] {
 @Injectable({ providedIn: 'root' })
 export class QuickAdd {
   readonly open = signal(false);
+  /** Vorgewählte Art, solange der Dialog offen ist: „Aufgabe hinzufügen“ fragt nicht erst, was es wird. */
+  readonly preset = signal<'task' | null>(null);
+  start(kind: 'task'): void {
+    this.preset.set(kind);
+    this.open.set(true);
+  }
   /** Zuletzt über „+“ erfasst oder zurückgenommen; offene Seiten laden daraufhin neu (onCaptured). */
   readonly captured = signal<{ area: QuickAddItem['tone'] } | null>(null);
 }

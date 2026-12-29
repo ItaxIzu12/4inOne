@@ -40,4 +40,19 @@ test('Haushaltsaufgabe in Plan abhaken und zurücknehmen', async ({ page }) => {
   await again;
   await page.reload();
   await expect(page.getByText('Keine offenen Aufgaben')).toBeVisible();
+
+  // Neue Aufgabe direkt in Plan, Ziel Haushalt: Sie entsteht dort und nur einmal
+  await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).click();
+  const capture = page.getByRole('dialog', { name: 'Was kommt dazu?' });
+  await capture.getByLabel('In einem Satz').fill('Fenster putzen morgen');
+  await capture.getByRole('radio', { name: 'Haushalt' }).click();
+  await expect(capture.getByText('Alle in deinem Haushalt sehen sie.')).toBeVisible();
+  const shared = page.waitForResponse((r) => r.url().endsWith('/api/v1/haushalt/aufgaben/') && r.request().method() === 'POST');
+  await capture.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  expect((await shared).status()).toBe(201);
+  await expect(page.locator('.row').filter({ hasText: 'Fenster putzen' })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /Fenster putzen/ })).toContainText('Haushalt');
+
+  await page.getByRole('radio', { name: 'Erledigt' }).click();
+  await expect(page.locator('.row strong')).toHaveText(['Bad putzen']);
 });

@@ -175,12 +175,14 @@ class TodayOverviewView(ConnectionsView):
 
 
 class PlanView(ConnectionsView):
-    """GET /api/v1/plan/?start=…&end=…&timezone=… — „Plan“ (D42): Termine und Reisen im Zeitraum, alle offenen Aufgaben.
+    """GET /api/v1/plan/?start=…&end=…&timezone=…[&done=1] — „Plan“ (D42): Termine und Reisen im Zeitraum, alle offenen
+    Aufgaben, auf Wunsch die zuletzt selbst erledigten.
     Nur lesend: abgehakt und geändert wird über die Schnittstelle des jeweiligen Bereichs."""
 
     def get(self, request):
         params = request.query_params
-        return Response(plan_overview(request.user, params.get('start'), params.get('end'), params.get('timezone', 'Europe/Berlin')))
+        return Response(plan_overview(request.user, params.get('start'), params.get('end'), params.get('timezone', 'Europe/Berlin'),
+                                      done=params.get('done') == '1'))
 
 
 class SearchView(ConnectionsView):

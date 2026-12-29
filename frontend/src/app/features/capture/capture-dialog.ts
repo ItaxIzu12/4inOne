@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { connectionErrorMessage } from '../../shared/features/connections/connections-section';
 import { QuickAdd, QuickAddItem, quickAddItems } from '../../shared/features/navigation/quick-add';
+import { SegmentOption, Segmented } from '../../shared/ui/data/segmented';
 import { AppDatePicker } from '../../shared/ui/form/date-picker';
 import { Field } from '../../shared/ui/form/field';
 import { ModalForm } from '../../shared/ui/form/modal-form';
@@ -16,8 +17,9 @@ import { suggestCategory } from '../finance/shared/category-suggestion';
 import { expenseOverrun } from '../finance/shared/finance-tabs';
 import { ShoppingOverviewDto } from '../household/data/household-api.service';
 import { dayWord } from '../organization/shared/organization-logic';
+import type { Trip } from '../travel/data/travel-api.service';
 import { CaptureDraft, CaptureKind, interpret } from './capture-logic';
-import { CaptureSave, Saved } from './capture-save';
+import { CaptureSave, Saved, TaskPlace } from './capture-save';
 
 interface KindChoice {
   kind: CaptureKind;
@@ -25,6 +27,11 @@ interface KindChoice {
   icon: IconName;
   tone: QuickAddItem['tone'];
 }
+const LOAD_ERROR = {
+  finance: 'Deine Kategorien konnten nicht geladen werden.',
+  household: 'Dein Haushalt konnte nicht geladen werden.',
+  travel: 'Deine Reisen konnten nicht geladen werden.',
+};
 const KINDS: readonly KindChoice[] = [
   { kind: 'expense', label: 'Ausgabe', icon: 'finance', tone: 'finance' },
   { kind: 'income', label: 'Einnahme', icon: 'finance', tone: 'finance' },
@@ -33,6 +40,7 @@ const KINDS: readonly KindChoice[] = [
   { kind: 'shopping', label: 'Einkauf', icon: 'basket', tone: 'household' },
   { kind: 'note', label: 'Notiz', icon: 'file-text', tone: 'organisation' },
 ];
+const PLACES: readonly SegmentOption<TaskPlace['kind']>[] = [{ value: 'me', label: 'Nur für mich' }, { value: 'household', label: 'Haushalt' }, { value: 'trip', label: 'Reise' }];
 /** Titel in Organisation (backend organisation/models.py) */
 const MAX_TITLE = 120;
 
@@ -42,7 +50,7 @@ const MAX_TITLE = 120;
  */
 @Component({
   selector: 'app-capture-dialog',
-  imports: [AppDatePicker, AppIcon, AppSelect, Field, ModalForm, RouterLink, SaveFeedback],
+  imports: [AppDatePicker, AppIcon, AppSelect, Field, ModalForm, RouterLink, SaveFeedback, Segmented],
   providers: [CaptureSave],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './capture-dialog.html',
@@ -64,7 +72,9 @@ export class CaptureDialog {
   private readonly chosen = signal<CaptureKind | undefined>(undefined);
   private readonly pickedDate = signal('');
   protected readonly typedAmount = signal('');
-  private readonly read = computed(() => interpret(this.text(), this.now(), this.chosen()));
+  private readonly read = computed(() => interpret(this.text(), this.now(), this.chosen() ?? this.quickAdd.preset() ?? undefined));
+  /** Es gibt etwas zu zeigen: ein Satz, oder die Art steht schon fest („Aufgabe hinzufügen“) */
+  protected readonly active = computed(() => !!this.text().trim() || !!this.quickAdd.preset());
   /** Der Satz fragt nur nach, was darin fehlt. */
   protected readonly needsAmount = computed(() => this.isMoney() && !this.read().amount);
   protected readonly needsDate = computed(() => this.read().kind === 'event' && !this.read().date);
@@ -72,7 +82,31 @@ export class CaptureDialog {
     const read = this.read();
     return { ...read, amount: read.amount ?? parseEuro(this.typedAmount()), date: read.date ?? (this.needsDate() ? this.pickedDate() || null : null) };
   });
-  protected readonly choice = computed(() => KINDS.find((k) => k.kind === this.draft().kind)!);
+  protected readonly choice = computed(() => {
+    const choice = KINDS.find((k) => k.kind === this.draft().kind)!;
+    const place = choice.kind === 'task' ? this.placeKind() : 'me';
+    return place === 'me' ? choice : { ...choice, tone: place === 'trip' ? ('travel' as const) : ('household' as const) };
+  });
+
+  // Aufgabe: persönlich, im Haushalt oder für eine Reise
+  protected readonly places = PLACES;
+  protected readonly placeKind = signal<TaskPlace['kind']>('me');
+  private readonly trips = signal<Trip[] | null>(null);
+  protected readonly tripOptions = computed(() => (this.trips() ?? []).map((t) => ({ value: String(t.id), label: t.title })));
+  private readonly pickedTrip = signal('');
+  /** Nur bei einer einzigen Reise vorgewählt, sonst fragt der Dialog */
+  protected readonly trip = computed(() => this.trips()?.find((t) => String(t.id) === (this.pickedTrip() || (this.trips()!.length === 1 ? String(this.trips()![0].id) : ''))) ?? null);
+  protected readonly tripValue = computed(() => (this.trip() ? String(this.trip()!.id) : ''));
+  private readonly place = computed<TaskPlace>(() => {
+    const kind = this.placeKind();
+    return kind === 'trip' ? { kind, trip: this.trip() } : { kind };
+  });
+  /** Wer die Aufgabe sehen wird – vor dem Speichern. */
+  protected readonly audience = computed(() => {
+    if (this.placeKind() === 'me') return 'Nur du siehst sie.';
+    if (this.placeKind() === 'household') return 'Alle in deinem Haushalt sehen sie. Zuständig ist zuerst niemand.';
+    return this.trip() && this.trip()!.participants.length > 1 ? 'Alle Mitreisenden sehen sie. Zuständig ist zuerst niemand.' : '';
+  });
   protected readonly isMoney = computed(() => this.read().kind === 'expense' || this.read().kind === 'income');
 
   // Kategorie: aus früheren Buchungen mit demselben Text, sonst „Sonstiges“; immer sichtbar und änderbar
@@ -91,7 +125,7 @@ export class CaptureDialog {
   protected readonly shopping = signal<ShoppingOverviewDto | null>(null);
   /** Warum die gewählte Art gerade nicht geht (kein Haushalt, keine Verbindung) */
   protected readonly blocked = signal('');
-  private loading: 'finance' | 'household' | null = null;
+  private loading: 'finance' | 'household' | 'travel' | null = null;
 
   protected readonly title = computed(() => {
     const draft = this.draft();
@@ -110,7 +144,7 @@ export class CaptureDialog {
       case 'event':
         return day ? `${day} · ${time || 'ganztägig'}` : 'Tag fehlt noch';
       case 'task':
-        return [day || 'ohne Datum', time].filter(Boolean).join(' · ');
+        return [day || 'ohne Datum', time, this.placeKind() === 'household' ? 'Haushalt' : this.placeKind() === 'trip' ? this.trip()?.title : ''].filter(Boolean).join(' · ');
       case 'shopping':
         return this.shopping() ? `auf „${this.shopping()!.list.name}“` : '';
       case 'note':
@@ -137,18 +171,22 @@ export class CaptureDialog {
         this.now.set(clock());
         this.money.set(null);
         this.shopping.set(null);
+        this.trips.set(null);
         this.loading = null;
-        this.loadFor(this.text().trim() ? this.choice().tone : null);
+        this.loadFor(this.active() ? this.choice().tone : null);
       });
     });
     effect(() => {
-      const area = this.text().trim() ? this.choice().tone : null;
+      const area = this.active() ? this.choice().tone : null;
       untracked(() => this.quickAdd.open() && this.loadFor(area));
     });
     // Jede Änderung am Inhalt macht Fehler und Warnung hinfällig
     effect(() => {
       this.draft();
       this.category();
+      this.place();
+      this.trips(); // „laden noch“ stimmt nicht mehr, sobald sie da sind
+      this.shopping();
       untracked(() => {
         this.error.set('');
         this.overrun.set(null);
@@ -170,9 +208,16 @@ export class CaptureDialog {
   protected pickCategory(id: string): void {
     this.pickedCategory.set(id);
   }
+  protected pickTrip(id: string): void {
+    this.pickedTrip.set(id);
+  }
   protected close(): void {
     if (this.saving()) return;
+    this.leave();
+  }
+  private leave(): void {
     this.reset();
+    this.quickAdd.preset.set(null);
     this.quickAdd.open.set(false);
   }
   private reset(): void {
@@ -181,12 +226,15 @@ export class CaptureDialog {
     this.pickedDate.set('');
     this.typedAmount.set('');
     this.pickedCategory.set('');
+    this.placeKind.set('me');
+    this.pickedTrip.set('');
     this.blocked.set('');
   }
 
-  /** Kategorien bzw. Einkaufsliste erst holen, wenn der Satz sie braucht. */
+  /** Kategorien, Einkaufsliste oder Reisen erst holen, wenn der Satz sie braucht. */
   private loadFor(area: QuickAddItem['tone'] | null): void {
-    if (area !== 'finance' && area !== 'household') {
+    if (area === null || area === 'organisation') {
+      if (this.blocked()) this.loading = null; // beim nächsten Mal neu prüfen
       this.blocked.set('');
       return;
     }
@@ -198,15 +246,23 @@ export class CaptureDialog {
         ? forkJoin([this.finance.categories(), this.finance.transactions().pipe(catchError(() => of([] as FinanceTransaction[])))]).pipe(
             map(([categories, history]) => () => this.money.set({ categories, history })),
           )
+        : area === 'travel'
+          ? this.saver.trips().pipe(map((trips) => () => {
+              this.trips.set(trips);
+              if (!trips.length) this.blocked.set('Du hast gerade keine anstehende Reise, in der du etwas eintragen kannst.');
+            }))
+        // Ohne Haushalt antwortet auch die Einkaufsliste mit 400: So steht es da, bevor jemand speichert
         : this.saver.shopping().pipe(map((overview) => () => this.shopping.set(overview)));
     request.pipe(takeUntilDestroyed(this.destroyed)).subscribe({
-      next: (apply) => apply(),
+      next: (apply) => this.loading === area && apply(),
       error: (e) => {
         if (this.loading !== area) return;
         this.blocked.set(
           area === 'household' && e?.status === 400
-            ? 'Für Einkäufe brauchst du einen Haushalt. Lege ihn unter „Alles“ › Haushalt an oder trag das hier als Aufgabe ein.'
-            : connectionErrorMessage(e, area === 'finance' ? 'Deine Kategorien konnten nicht geladen werden.' : 'Deine Einkaufsliste konnte nicht geladen werden.'),
+            ? this.draft().kind === 'task'
+              ? 'Du hast noch keinen Haushalt. Lege ihn unter „Alles“ › Haushalt an oder trag die Aufgabe nur für dich ein.'
+              : 'Für Einkäufe brauchst du einen Haushalt. Lege ihn unter „Alles“ › Haushalt an oder trag das hier als Aufgabe ein.'
+            : connectionErrorMessage(e, LOAD_ERROR[area]),
         );
       },
     });
@@ -219,13 +275,13 @@ export class CaptureDialog {
   }
 
   protected submit(): void {
-    if (this.saving() || !this.text().trim()) return;
+    if (this.saving() || !this.active()) return;
     const draft = this.draft();
     const problem = this.problem(draft);
     this.error.set(problem);
     if (problem) return;
     this.saving.set(true);
-    const context = { category: Number(this.category()), shopping: this.shopping() };
+    const context = { category: Number(this.category()), shopping: this.shopping(), place: this.place() };
     const check =
       draft.kind === 'expense' && !this.overrun()
         ? this.finance.summary(draft.date!.slice(0, 7)).pipe(
@@ -238,8 +294,7 @@ export class CaptureDialog {
       next: (result) => {
         this.saving.set(false);
         if ('over' in result) return this.overrun.set(result);
-        this.reset();
-        this.quickAdd.open.set(false);
+        this.leave();
         this.done(result);
       },
       error: (e) => {
@@ -259,6 +314,8 @@ export class CaptureDialog {
     if (draft.kind === 'shopping') return !this.shopping() ? 'Einen Moment, deine Einkaufsliste lädt noch.' : draft.items.length ? '' : 'Was soll auf die Liste?';
     if (!draft.title) return 'Schreib noch dazu, worum es geht.';
     if (draft.title.length > MAX_TITLE) return `Bitte kürze den Text auf ${MAX_TITLE} Zeichen.`;
+    if (draft.kind === 'task' && this.placeKind() === 'household' && !this.shopping()) return 'Einen Moment, dein Haushalt lädt noch.';
+    if (draft.kind === 'task' && this.placeKind() === 'trip' && !this.trip()) return this.trips() ? 'Für welche Reise?' : 'Einen Moment, deine Reisen laden noch.';
     return this.needsDate() && !draft.date ? 'An welchem Tag?' : '';
   }
 

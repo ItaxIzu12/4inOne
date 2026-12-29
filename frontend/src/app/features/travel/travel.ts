@@ -1,3 +1,4 @@
+import { onCaptured } from '../../shared/features/navigation/quick-add';
 import { StatusLabel } from '../../shared/ui/data/status-label';
 import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
@@ -256,6 +257,7 @@ export class Reisen {
   readonly catRequest = signal<BudgetCategory | null>(null);
 
   constructor() {
+    onCaptured(['travel'], () => this.store.reloadDetail());
     // Browsertitel einer geöffneten Reise: „Berlin Wochenende · Reisen | Lumiknot“ (Verlauf, Lesezeichen, Tabs).
     effect(() => {
       this.navigated();

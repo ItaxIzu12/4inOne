@@ -3,96 +3,151 @@
   <main id="main-content" class="plan" tabindex="-1">
     <header class="plan__top">
       <h1>Plan</h1>
+      <button type="button" class="quiet add" (click)="quickAdd.start('task')"><app-icon name="plus" aria-hidden="true" />Aufgabe</button>
       <a class="quiet" [routerLink]="base + '/organisation'" [queryParams]="{ tab: 'calendar' }"><app-icon name="calendar" aria-hidden="true" />Zum Kalender</a>
     </header>
     <app-area-tabs [tabs]="tabs" [selected]="view()" label="Ansicht" idPrefix="plan-tab-" panelId="plan-panel" (select)="select($event)" />
 
     <div id="plan-panel" role="tabpanel" [attr.aria-labelledby]="'plan-tab-' + view()">
-      @if (view() === 'woche') {
-        <div class="week">
-          <button type="button" class="step" aria-label="Vorherige Woche" (click)="step(-1)"><app-icon name="chevron-left" aria-hidden="true" /></button>
-          <h2 aria-live="polite">{{ weekLabel() }}<small>KW {{ weekNumber() }}</small></h2>
-          <button type="button" class="step" aria-label="Nächste Woche" (click)="step(1)"><app-icon name="arrow" aria-hidden="true" /></button>
-          @if (!isThisWeek()) {
-            <button type="button" class="quiet" (click)="toToday()">Diese Woche</button>
+      <div class="bar">
+        @if (view() === 'aufgaben') {
+          <app-segmented class="status" label="Status" [fullWidth]="true" [options]="statusOptions" [value]="status()" (valueChange)="setFilter('status', $event)" />
+        } @else {
+          <div class="period">
+            <button type="button" class="step" [attr.aria-label]="steps()[0]" (click)="step(-1)"><app-icon name="chevron-left" aria-hidden="true" /></button>
+            <h2 aria-live="polite">{{ heading() }}@if (view() === 'woche') {<small>KW {{ weekNumber() }}</small>}</h2>
+            <button type="button" class="step" [attr.aria-label]="steps()[1]" (click)="step(1)"><app-icon name="arrow" aria-hidden="true" /></button>
+            @if (!isNow()) {
+              <button type="button" class="quiet" (click)="toToday()">{{ steps()[2] }}</button>
+            }
+          </div>
+        }
+        <div class="filters" role="group" aria-label="Filter">
+          <span id="plan-area" class="sr-only">Bereich</span>
+          <app-select ariaLabelledby="plan-area" [options]="areaOptions" [value]="filter().area" (valueChange)="setFilter('bereich', $event)" />
+          <span id="plan-sharing" class="sr-only">Persönlich oder geteilt</span>
+          <app-select ariaLabelledby="plan-sharing" [options]="sharingOptions" [value]="filter().sharing" (valueChange)="setFilter('teilen', $event)" />
+          @if (filtered()) {
+            <button type="button" class="quiet" (click)="resetFilter()">Alles zeigen</button>
           }
         </div>
-      }
+      </div>
 
       @if (error()) {
         <app-state-block kind="error" [title]="error()" (action)="load()" />
-      } @else if (!data()) {
+      } @else if (!data() && view() !== 'monat') {
         <app-state-block kind="loading" shape="list" title="Dein Plan wird geladen" />
       } @else {
         @if (failed()) {
           <p class="notice" role="status">Gerade nicht erreichbar: {{ failed() }}. <button type="button" class="quiet" (click)="load()">Erneut versuchen</button></p>
         }
-        @if (view() === 'woche') {
-          <div class="columns" [class.columns--one]="!late().length && !data()!.trips.length">
-            @if (late().length || data()!.trips.length) {
-              <div class="side">
-                @if (data()!.trips.length) {
-                  <section aria-labelledby="plan-trips">
-                    <h3 id="plan-trips">Reisen</h3>
+        @switch (view()) {
+          @case ('aufgaben') {
+            @if (groups().length) {
+              <div class="days">
+                @for (group of groups(); track group.key) {
+                  <section class="day" [attr.aria-labelledby]="'group-' + group.key">
+                    <h2 [id]="'group-' + group.key" [class.is-late]="group.key === 'late'">{{ group.label }}</h2>
                     <ul class="card">
-                      @for (trip of data()!.trips; track trip.id) {
-                        <li class="row" data-area="travel">
-                          <span class="lead"><app-icon name="travel" aria-hidden="true" /></span>
-                          <a class="link" [routerLink]="base + '/reisen'" [queryParams]="{ trip: trip.id }"><strong>{{ trip.title }}</strong><small>{{ tripRange(trip) }}</small></a>
-                        </li>
-                      }
+                      @for (row of group.rows; track row.key) { <ng-container *ngTemplateOutlet="line; context: { $implicit: row }" /> }
                     </ul>
                   </section>
                 }
-                @if (late().length) {
-                  <section aria-labelledby="plan-late">
-                    <h3 id="plan-late" class="is-late">Überfällig</h3>
-                    <ul class="card">
-                      @for (row of late(); track row.key) { <ng-container *ngTemplateOutlet="line; context: { $implicit: row }" /> }
-                    </ul>
-                  </section>
+                @if (data()!.truncated && status() !== 'erledigt') {
+                  <p class="hint">Das sind sehr viele Aufgaben. Hier stehen die mit dem nächsten Datum, alle weiteren findest du im jeweiligen Bereich.</p>
+                }
+              </div>
+            } @else if (filtered()) {
+              <app-state-block kind="empty" [title]="nothing()" text="Mit diesem Filter ist nichts dabei." actionLabel="Alles zeigen" (action)="resetFilter()" />
+            } @else {
+              <app-state-block kind="empty" [title]="nothing()" text="Aufgaben aus Organisation, Haushalt und Reisen erscheinen hier von selbst." actionLabel="Aufgabe hinzufügen" (action)="quickAdd.start('task')" />
+            }
+          }
+          @case ('monat') {
+            <div class="columns" [attr.aria-busy]="!data()">
+              <app-plan-month class="main" [days]="allDays()" [weekdays]="weekdays()" [selected]="day()" (pick)="pick($event)" />
+              <div class="side">
+                @if (data()) {
+                  <ng-container *ngTemplateOutlet="dayCard; context: { $implicit: chosen() }" />
+                } @else {
+                  <app-state-block kind="loading" shape="list" title="Dein Plan wird geladen" />
+                }
+              </div>
+            </div>
+          }
+          @default {
+            @if (view() === 'tag') {
+              <div class="strip" role="group" aria-label="Tage der Woche">
+                @for (item of allDays(); track item.date; let i = $index) {
+                  <button type="button" [attr.aria-pressed]="item.date === day()" [attr.aria-current]="item.isToday ? 'date' : null" (click)="pick(item.date)">
+                    <small aria-hidden="true">{{ weekdays()[i] }}</small><b aria-hidden="true">{{ +item.date.slice(8) }}</b><span class="sr-only">{{ stripName(item) }}</span>
+                    <span class="dots" aria-hidden="true">@for (tone of tones(item); track tone) {<i [attr.data-area]="tone"></i>}</span>
+                  </button>
                 }
               </div>
             }
-            <div class="days">
-              @for (day of days(); track day.date) {
-                <section class="day" [class.is-today]="day.isToday" [class.is-empty]="!day.rows.length" [attr.aria-labelledby]="'day-' + day.date">
-                  <h3 [id]="'day-' + day.date">
-                    {{ day.label }}
-                    @for (trip of day.trips; track trip.id) { <span class="trip"><app-icon name="travel" aria-hidden="true" />{{ trip.title }}</span> }
-                  </h3>
-                  @if (day.rows.length) {
-                    <ul class="card">
-                      @for (row of day.rows; track row.key) { <ng-container *ngTemplateOutlet="line; context: { $implicit: row }" /> }
-                    </ul>
-                  } @else if (!day.trips.length) {
-                    <p>Nichts geplant</p>
+            <div class="columns" [class.columns--one]="!late().length && !trips().length">
+              @if (late().length || trips().length) {
+                <div class="side">
+                  @if (trips().length) {
+                    <section aria-labelledby="plan-trips">
+                      <h3 id="plan-trips">Reisen</h3>
+                      <ul class="card">
+                        @for (trip of trips(); track trip.id) {
+                          <li class="row" data-area="travel">
+                            <span class="lead"><app-icon name="travel" aria-hidden="true" /></span>
+                            <a class="link" [routerLink]="base + '/reisen'" [queryParams]="{ trip: trip.id }"><strong>{{ trip.title }}</strong><small><span class="meta">{{ tripRange(trip) }}</span>
+                              @if (trip.shared) { <ng-container *ngTemplateOutlet="with; context: { $implicit: trip.shared_label }" /> }</small></a>
+                          </li>
+                        }
+                      </ul>
+                    </section>
                   }
-                </section>
+                  @if (late().length) {
+                    <section aria-labelledby="plan-late">
+                      <h3 id="plan-late" class="is-late">Überfällig</h3>
+                      <ul class="card">
+                        @for (row of late(); track row.key) { <ng-container *ngTemplateOutlet="line; context: { $implicit: row }" /> }
+                      </ul>
+                    </section>
+                  }
+                </div>
               }
+              <div class="days main">
+                @if (view() === 'tag') {
+                  <ng-container *ngTemplateOutlet="dayCard; context: { $implicit: chosen() }" />
+                } @else {
+                  @for (item of days(); track item.date) { <ng-container *ngTemplateOutlet="dayCard; context: { $implicit: item }" /> }
+                }
+              </div>
             </div>
-          </div>
-        } @else if (groups().length) {
-          <div class="days">
-            @for (group of groups(); track group.key) {
-              <section class="day" [attr.aria-labelledby]="'group-' + group.key">
-                <h2 [id]="'group-' + group.key" [class.is-late]="group.key === 'late'">{{ group.label }}</h2>
-                <ul class="card">
-                  @for (row of group.rows; track row.key) { <ng-container *ngTemplateOutlet="line; context: { $implicit: row }" /> }
-                </ul>
-              </section>
-            }
-            @if (data()!.truncated) {
-              <p class="hint">Das sind sehr viele Aufgaben. Hier stehen die mit dem nächsten Datum, alle weiteren findest du im jeweiligen Bereich.</p>
-            }
-          </div>
-        } @else {
-          <app-state-block kind="empty" title="Keine offenen Aufgaben" text="Aufgaben aus Organisation, Haushalt und Reisen erscheinen hier von selbst." actionLabel="Hinzufügen" (action)="quickAdd.open.set(true)" />
+          }
         }
       }
     </div>
   </main>
 </app-shell>
+
+<ng-template #dayCard let-day>
+  <section class="day" [class.is-today]="day.isToday" [class.is-empty]="!day.rows.length" [attr.aria-labelledby]="'day-' + day.date">
+    <h3 [id]="'day-' + day.date">
+      {{ day.label }}
+      @for (trip of day.trips; track trip.id) { <span class="trip"><app-icon name="travel" aria-hidden="true" />{{ trip.title }}</span> }
+    </h3>
+    @if (day.rows.length) {
+      <ul class="card">
+        @for (row of day.rows; track row.key) { <ng-container *ngTemplateOutlet="line; context: { $implicit: row }" /> }
+      </ul>
+    } @else if (!day.trips.length) {
+      <p>{{ filtered() ? 'Nichts mit diesem Filter' : 'Nichts geplant' }}</p>
+    }
+  </section>
+</ng-template>
+
+<!-- Geteilt: Symbol und Name des Kalenders, Haushalts oder „Mitreisende“; ohne Zeile ist der Eintrag persönlich -->
+<ng-template #with let-label>
+  <span class="with"><app-icon name="people" aria-hidden="true" /><span class="sr-only">Geteilt: </span>{{ label }}</span>
+</ng-template>
 
 <ng-template #line let-row>
   <li class="row" [class.is-done]="row.done" [attr.data-area]="row.tone">
@@ -103,7 +158,8 @@
         <app-icon [name]="row.icon" aria-hidden="true" />
       }
     </span>
-    <a class="link" [routerLink]="row.path" [queryParams]="row.query"><strong>{{ row.title }}</strong><small>{{ row.meta }}</small></a>
+    <a class="link" [routerLink]="row.path" [queryParams]="row.query"><strong>{{ row.title }}</strong><small><i class="origin" aria-hidden="true"></i><span class="meta">{{ row.meta }}</span>
+      @if (row.shared) { <ng-container *ngTemplateOutlet="with; context: { $implicit: row.shared }" /> }</small></a>
     @if (row.time) { <span class="time">{{ row.time }}</span> }
   </li>
 </ng-template>

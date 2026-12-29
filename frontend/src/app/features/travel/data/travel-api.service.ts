@@ -570,10 +570,10 @@ export class ReisenApi {
       params: new HttpParams().set('trip', tripId),
     });
   }
-  saveTask(data: Partial<Omit<TripTask, 'id'>>, id?: number) {
+  saveTask(data: Partial<Omit<TripTask, 'id'>>, id?: number, idempotencyKey?: string) {
     return id
       ? this.http.patch<TripTask>(`${this.base}/tasks/${id}/`, data)
-      : this.http.post<TripTask>(`${this.base}/tasks/`, data);
+      : this.http.post<TripTask>(`${this.base}/tasks/`, data, once(idempotencyKey));
   }
   removeTask(id: number) {
     return this.http.delete<void>(`${this.base}/tasks/${id}/`);

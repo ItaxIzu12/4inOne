@@ -563,13 +563,13 @@ def today_data(user, tz_name):
     tz = services.zone(tz_name)
     today = timezone.now().astimezone(tz).date()
     # Termine, die heute berühren (auch mehrtägige und wiederkehrende Vorkommen).
-    events = services.events_between(user, today, today, tz)
+    events = services.occurrences_between(user, today, today, tz)
     tasks = PersonalTask.objects.filter(owner=user, due_date__lte=today, status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True)
     items = []
-    for event, occ_start, _occ_end in events:
-        items.append({'kind': 'event', 'id': event.pk, 'title': event.title,
-                      'at': occ_start.isoformat(), 'overdue': False,
-                      'location': event.location, 'all_day': event.all_day})
+    for occ in events:
+        items.append({'kind': 'event', 'id': occ.event.pk, 'title': occ.title,
+                      'at': occ.starts_at.isoformat(), 'overdue': False,
+                      'location': occ.location, 'all_day': occ.event.all_day})
     for task in tasks:
         at = datetime.combine(task.due_date, task.due_time or time.min, tzinfo=tz)
         items.append({'kind': 'task', 'id': task.pk, 'title': task.title,
