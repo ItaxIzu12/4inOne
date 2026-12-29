@@ -144,6 +144,106 @@ test('trip abroad and a subscribed calendar: local time is named, each row opens
   await expect(page).toHaveURL(/organisation\?tab=calendar/);
 });
 
+test('tasks of all three areas can be ticked and undone; read-only stays locked', async ({ page }) => {
+  const orgTask = { kind: 'task', id: 21, title: 'Steuer abgeben', at: '2026-10-14T00:00:00+02:00', overdue: false, all_day: true };
+  const chore = { ...today.haushalt.tasks[0], can_complete: true, recurrence_days: 7, recurrence_months: null };
+  const tripTask = (id: number, title: string, can_complete: boolean) => ({ id, trip_id: 9, trip_title: 'Wien', title, due_date: '2026-10-14', due_time: null, overdue: false, can_complete });
+  let done = new Set<string>();
+  const open = <T extends { title: string }>(rows: T[]) => rows.filter((r) => !done.has(r.title));
+  const answer = () => ({ ...today,
+    organisation: { ...today.organisation, items: open([orgTask, today.organisation.items[0]]) },
+    haushalt: { ...today.haushalt, tasks: open([chore]) },
+    reisen: { current: null, upcoming: null, events: [], tasks: open([tripTask(31, 'Koffer holen', true), tripTask(32, 'Hotel zahlen', false)]) } });
+  await account(page);
+  await page.route('**/api/v1/today/**', (r) => r.fulfill({ json: answer() }));
+  const sent: string[] = [];
+  const mark = (title: string, on: boolean) => { done = new Set([...done].filter((t) => t !== title)); if (on) done.add(title); };
+  await page.route('**/api/v1/haushalt/aufgaben/7/*/', (r) => {
+    const undo = r.request().url().includes('rueckgaengig');
+    sent.push(`haushalt ${undo ? 'zurück' : 'fertig'} ${r.request().postData()}`);
+    mark('Müll rausbringen', !undo);
+    return r.fulfill({ json: { id: 7, title: 'Müll rausbringen', last_entry: { id: 77 } } });
+  });
+  await page.route('**/api/v1/organisation/tasks/bulk/', (r) => {
+    const body = r.request().postDataJSON();
+    sent.push(`organisation ${body.action} ${body.ids}`);
+    mark('Steuer abgeben', body.action === 'complete');
+    return r.fulfill({ json: { updated: 1 } });
+  });
+  await page.route('**/api/v1/reisen/tasks/31/', (r) => {
+    const body = r.request().postDataJSON();
+    sent.push(`reisen ${body.status}`);
+    mark('Koffer holen', body.status === 'DONE');
+    return r.fulfill({ json: { id: 31, status: body.status } });
+  });
+  await page.goto('/');
+  await expect(page.locator('.greeting__day')).toHaveText('4 Punkte heute, 1 überfällig');
+  await expect(page.getByRole('button', { name: 'Hotel zahlen als erledigt markieren' })).toBeDisabled();
+  await expect(page.locator('.task-row', { hasText: 'Hotel zahlen' })).toContainText('Reisen · nur ansehen · Wien');
+  await expect(page.locator('.today-row', { hasText: 'Zahnarzt' }).locator('app-done-toggle')).toHaveCount(0);
+
+  for (const title of ['Müll rausbringen', 'Steuer abgeben', 'Koffer holen']) {
+    await page.getByRole('button', { name: `${title} als erledigt markieren` }).click();
+    // bleibt durchgestrichen stehen, auch wenn der Server sie nicht mehr nennt
+    await expect(page.locator('.task-row.is-done', { hasText: title })).toBeVisible();
+    await expect(page.getByRole('button', { name: `${title} wieder öffnen` })).toBeEnabled();
+  }
+  await expect(page.locator('.greeting__day')).toHaveText('2 Punkte heute');
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.locator('.task-row.is-done')).toHaveCount(2);
+  for (const title of ['Müll rausbringen', 'Steuer abgeben']) await page.getByRole('button', { name: `${title} wieder öffnen` }).click();
+  await expect(page.locator('.task-row.is-done')).toHaveCount(0);
+  await expect(page.locator('.greeting__day')).toHaveText('4 Punkte heute, 1 überfällig');
+  await expect(titles(page, 'today')).toHaveCount(5);
+  expect(sent).toEqual([
+    'haushalt fertig {"due_date":"2026-10-13"}', 'organisation complete 21', 'reisen DONE', 'reisen OPEN',
+    'haushalt zurück {"completion_id":77}', 'organisation uncomplete 21',
+  ]);
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(result.violations).toEqual([]);
+});
+test('ticking the next task: it stays under the finger, a failed tick changes nothing', async ({ page }) => {
+  const task = (id: number, title: string) => ({ kind: 'task', id, title, at: '2026-10-14T00:00:00+02:00', overdue: false, all_day: true });
+  const org = (...items: unknown[]) => ({ ...today, haushalt: null, organisation: { ...today.organisation, items } });
+  let answer = org(task(1, 'Erste'), task(2, 'Zweite'));
+  let ok = false;
+  await account(page);
+  await page.route('**/api/v1/today/**', (r) => r.fulfill({ json: answer }));
+  await page.route('**/api/v1/organisation/tasks/bulk/', (r) => {
+    if (!ok) return r.fulfill({ status: 500, json: {} });
+    answer = org(task(2, 'Zweite'));
+    return r.fulfill({ json: { updated: 1 } });
+  });
+  await page.goto('/');
+  const lead = page.locator('.today-row--lead');
+  await page.getByRole('button', { name: 'Erste als erledigt markieren' }).click();
+  await expect(page.getByText('Das hat nicht geklappt.')).toBeVisible();
+  await expect(page.locator('.task-row.is-done')).toHaveCount(0);
+  ok = true;
+  await page.getByRole('button', { name: 'Erste als erledigt markieren' }).press('Enter');
+  await expect(lead).toContainText('Erste');
+  await expect(lead).toHaveClass(/is-done/);
+  // Tastatur: Der Fokus bleibt am Haken, auch wenn die Zeile danach Platz macht
+  await expect(page.getByRole('button', { name: 'Erste wieder öffnen' })).toBeFocused();
+  await page.getByRole('button', { name: 'Meldung schließen' }).click();
+  await expect(lead).toContainText('Zweite');
+  await expect(page.locator('.task-row.is-done')).toContainText('Erste');
+  // Die Zeile selbst führt weiter zum Eintrag
+  await lead.locator('.task-row__open').click();
+  await expect(page).toHaveURL(/organisation\?kind=task&id=2/);
+});
+test('demo: tick and undo work without an account', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('lumiknot-navigation', 'v3'));
+  await page.goto('/demo');
+  const first = page.locator('section.today app-done-toggle button').first();
+  const name = (await first.getAttribute('aria-label'))!.replace(' als erledigt markieren', '');
+  await first.click();
+  await expect(page.locator('.task-row.is-done')).toContainText(name);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.locator('.task-row.is-done')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `${name} als erledigt markieren` })).toBeVisible();
+});
+
 test('demo has the same three parts', async ({ page }) => {
   await page.clock.setFixedTime(NOW); // vor einem Feiertag stünde er aus dem Beispiel-Abo mit unter „Morgen“
   await page.addInitScript(() => localStorage.setItem('lumiknot-navigation', 'v3'));

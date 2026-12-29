@@ -2721,6 +2721,11 @@ weil das Ende der Zeile am Handy abgeschnitten wird. Abo-Termine nutzen Symbol u
 Fehlt ein Bereich, steht in der leeren Karte „Dein Tag ist gerade nicht vollständig“; „Erneut versuchen“ gibt es nur einmal,
 unten auf der Seite.
 
+**Abhaken (29.12.2026, nur neue Navigation):** Bei Aufgaben steht `app-done-toggle` in Bereichsfarbe an der Stelle des
+Bereichsfelds, 44 px groß, auf der Zeitleiste. Der Rest der Zeile führt zum Eintrag. Erledigt: Titel durchgestrichen und
+gedämpft, Hinweis „Haushalt · erledigt“. Gesperrt: blasser Kreis und „nur ansehen“ direkt nach dem Bereich. Nach dem Antippen
+behält der Haken den Tastaturfokus, auch wenn die Zeile den Platz wechselt.
+
 ## Plan: Woche und Alle Aufgaben (29.12.2026, D42, V3 Stufe 3)
 
 Hinter `environment.navigationV3` (`features/plan`). Keine neuen Farben, Schriften oder Symbole.

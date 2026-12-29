@@ -1,5 +1,6 @@
 import type { PlanItem, PlanOverview, PlanTask } from './plan-api.service';
-import { dayLabel, planDays, taskGroups, taskKey, taskRow, weekStart } from './plan-logic';
+import { dayLabel, planDays, taskGroups, taskRow, weekStart } from './plan-logic';
+import { taskKey } from './task-ticks';
 
 const TODAY = '2026-10-14'; // Mittwoch
 const MONDAY = '2026-10-12';

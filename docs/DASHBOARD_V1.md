@@ -194,6 +194,17 @@ denselben Sichtbarkeitsregeln wie heute. `failed` nennt Bereiche, die der Server
 (Organisation: eine leere Liste), der Rest stimmt, die Seite bietet „Erneut versuchen“ an. Das gilt auch für die bisherige
 Startseite. Ein echtes Konto lädt in V3 weder Haushalt-Übersicht noch Transaktionen noch die Termine einzeln.
 
+### Abhaken (29.12.2026, nur mit `navigationV3`)
+
+Aufgaben aus Organisation, Haushalt und Reisen haben in „Heute“ einen Haken, Termine, Fristen und Erinnerungen nicht. Gespeichert
+wird im Bereich selbst; Heute und Plan teilen sich Auswahl (`connections/open_tasks.py`) und Logik (`features/plan/task-ticks.ts`).
+
+- **Rückgängig** über die Meldung oder den Haken selbst. Erledigtes bleibt durchgestrichen an seinem Platz, bis man die Seite
+  verlässt, zählt nicht mehr mit und belegt keinen der drei bzw. fünf sichtbaren Plätze.
+- **„Als Nächstes“** rückt erst weiter, wenn die Meldung weg ist. Ein zweites Antippen trifft so nie die nächste Aufgabe.
+- **Gesperrt** ist der Haken bei `can_complete: false` (Reise nur ansehen), die Zeile sagt „nur ansehen“.
+- **Routinen:** Mitgeschickt wird der fällige Tag; derselbe Termin zählt nur einmal. Danach ist der nächste Termin eine neue Zeile.
+
 ### Korrekturen vom 29.12.2026 (alte und neue Navigation)
 
 - **Ausfall:** Auch die Organisation ist jetzt abgesichert; vorher scheiterte dann ganz „Heute“ mit 500. Fehlt ein Bereich

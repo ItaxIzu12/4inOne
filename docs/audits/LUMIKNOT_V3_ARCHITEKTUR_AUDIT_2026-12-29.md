@@ -157,7 +157,8 @@ Zurücknehmen des Commits.
 
 **Stand 29.12.2026:** Schritt 1 steht in PR 25. Schritt 2 ist auf dem Branch `navigation/v3-heute-korrekturen` gebaut: R1, D1
 und F2 sind behoben, die Abnahme steht als Test in `connections/tests/test_today.py`. Einzelheiten in `docs/DASHBOARD_V1.md`.
-Die Befunde oben beschreiben den Stand vor der Korrektur.
+Schritt 3 liegt auf demselben Branch: D2 und F1 sind erledigt, Heute hakt mit derselben Logik ab wie Plan (nur mit Schalter).
+Die Befunde oben beschreiben den Stand vor den Schritten.
 
 Schritt 2 und 4 sind voneinander unabhängig. Das neue Aussehen (E4) ist nicht Teil dieses Plans und braucht eine eigene
 Freigabe. Zurückgestellt bleiben D6, D8, F3, F4 und F8.

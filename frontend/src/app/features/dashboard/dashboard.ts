@@ -46,6 +46,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  afterRenderEffect,
   computed,
   effect,
   untracked,
@@ -63,6 +64,10 @@ import { Modal } from '../../shared/ui/modal/modal';
 import { AuthService } from '../../core/auth/auth.service';
 import { TodayApi, TodayOverview, TodaySubscribed } from './today-api.service';
 import { isoDay } from '../../shared/utils/dates/calendar-week';
+import { PlanCompletion, PlanTask } from '../plan/plan-api.service';
+import { TaskTicks, taskKey, tickLabel } from '../plan/task-ticks';
+import { DoneToggle } from '../../shared/ui/done-toggle/done-toggle';
+import { SaveFeedback } from '../../shared/ui/save-feedback/save-feedback';
 import { forkJoin } from 'rxjs';
 import { linkFor } from '../../shared/features/connections/connections-section';
 
@@ -82,6 +87,12 @@ export interface TodayRow {
   at?: string;
   /** Ganztägiges aus einem Abo (Ferien, Feiertag): steht dabei, ist aber nichts, was noch zu tun wäre. */
   background?: boolean;
+  /** Aufgabe zum Abhaken; fehlt bei Terminen, Fristen und Erinnerungen. */
+  task?: PlanTask;
+}
+interface OrderedRow {
+  order: string;
+  row: TodayRow;
 }
 /** „Für dich“: höchstens eine Karte aus echten Daten — sonst nichts. */
 export interface ForYou {
@@ -129,7 +140,13 @@ function todayOrder(item: TodayItem): string {
 }
 /** Fester Schlüssel einer Zeile (Bereich, Uhrzeit, Titel) — zum Wiedererkennen über neu gebaute Listen hinweg. */
 function rowKey(row: TodayRow): string {
-  return `${row.tone}|${row.time}|${row.title}`;
+  return row.task ? taskKey(row.task) : `${row.tone}|${row.time}|${row.title}`;
+}
+/** Aufgabe hinter einer Zeile der Organisation; `at` beginnt mit dem fälligen Tag. */
+function organisationTask(item: TodayItem): PlanTask | undefined {
+  return item.kind === 'task'
+    ? { domain: 'organisation', id: item.id, title: item.title, context: '', due_date: item.at.slice(0, 10), due_time: null, can_complete: true }
+    : undefined;
 }
 /** Zeile aus einem abonnierten Kalender; Ganztägiges steht am Ende der Liste. */
 function subscribedRow(event: TodaySubscribed, base = ''): { order: string; row: TodayRow } {
@@ -166,7 +183,10 @@ function ddmm(isoDate: string): string {
     DashAnswers,
     DashProgress,
     TripPass,
+    DoneToggle,
+    SaveFeedback,
   ],
+  providers: [PlanCompletion, TaskTicks],
   // Alle Zustände sind Signals (auch der Tagesplan, siehe `plan`) — OnPush prüft nur bei echten Änderungen.
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.html',
@@ -177,6 +197,7 @@ export class Dashboard {
   private auth = inject(AuthService);
   private api = inject(OrganisationApi);
   private todayApi = inject(TodayApi);
+  protected readonly ticks = inject(TaskTicks);
   private financeApi = inject(PrivateFinanceApi);
   // Token statt konkreter Klasse: liefert je Routengruppe die Demo- oder die echte Implementierung (siehe
   // app.routes.ts) — dieselbe Instanz, die auch die Haushalt-Seite selbst benutzt, damit die Kachel hier und der
@@ -413,9 +434,9 @@ export class Dashboard {
       });
   }
   /** Für ein echtes Konto nur bevorstehende Reisen (?scope=upcoming) — nicht die ganze Reisehistorie. */
-  loadTrips() {
-    this.tripsError.set(false);
-    this.tripsLoading.set(true);
+  loadTrips(silent = false) {
+    if (!silent) this.tripsError.set(false);
+    this.tripsLoading.set(!silent);
     this.reisenApi
       .trips(this.live() ? 'upcoming' : undefined)
       .pipe(takeUntilDestroyed(this.destroy))
@@ -425,7 +446,7 @@ export class Dashboard {
           this.tripsLoading.set(false);
         },
         error: () => {
-          this.tripsError.set(true);
+          if (!silent) this.tripsError.set(true);
           this.tripsLoading.set(false);
         },
       });
@@ -449,6 +470,7 @@ export class Dashboard {
     });
     // Ohne Anmeldung liefern dieselben Aufrufe die Demo-Daten der Routengruppe (siehe app.routes.ts).
     this.loadFinance();
+    this.ticks.changed = () => this.refreshAfterTick();
     this.loadToday();
     this.loadDemoSubscribed();
     onCaptured(['finance'], () => this.loadFinance());
@@ -523,8 +545,8 @@ export class Dashboard {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({ next: (events) => this.eventsToday.set(events), error: () => this.eventsToday.set([]) });
   }
-  loadToday() {
-    this.todayLoading.set(true);
+  loadToday(silent = false) {
+    this.todayLoading.set(!silent);
     this.todayError.set('');
     if (this.live()) {
       this.todayApi
@@ -534,10 +556,11 @@ export class Dashboard {
           next: (data) => {
             this.overview.set(data);
             this.organisationToday.set(data.organisation);
+            this.forgetReopened();
             this.todayLoading.set(false);
           },
           error: () => {
-            this.todayError.set('Dein Tag konnte nicht geladen werden.');
+            if (!silent) this.todayError.set('Dein Tag konnte nicht geladen werden.');
             this.todayLoading.set(false);
           },
         });
@@ -549,10 +572,11 @@ export class Dashboard {
       .subscribe({
         next: (data) => {
           this.organisationToday.set(data);
+          this.forgetReopened();
           this.todayLoading.set(false);
         },
         error: () => {
-          this.todayError.set('Deine Termine und Aufgaben konnten nicht geladen werden.');
+          if (!silent) this.todayError.set('Deine Termine und Aufgaben konnten nicht geladen werden.');
           this.todayLoading.set(false);
         },
       });
@@ -571,6 +595,7 @@ export class Dashboard {
           tone: 'organisation',
           source: item,
           late: item.overdue,
+          task: organisationTask(item),
         },
       }));
       // Wie beim echten Konto (backend/connections/today.py) gehören die heutigen Haushaltsaufgaben dazu.
@@ -587,12 +612,13 @@ export class Dashboard {
             tone: 'household',
             link: { path: ['/demo/haushalt'], query: { tab: 'aufgaben', task: String(task.id) } },
             late: task.is_overdue,
+            task: { domain: 'haushalt', id: task.id, title: task.title, context: '', due_date: task.due_date, due_time: time, can_complete: true },
           },
         };
       });
       const subscribed = this.demoSubscribed().filter((e) => isoDay(new Date(e.starts_at)) === isoDay(this.now()))
         .map((e) => subscribedRow({ id: e.id, title: e.title, context: e.subscription_name, at: e.starts_at, time: e.all_day ? null : hhmm(e.starts_at) }, '/demo'));
-      return [...org, ...home, ...subscribed].sort((a, b) => a.order.localeCompare(b.order)).map((r) => r.row);
+      return this.arrange([...org, ...home, ...subscribed]);
     }
     if (!this.live()) return this.boardItems;
     return this.liveRows();
@@ -613,6 +639,64 @@ export class Dashboard {
     const at = new Date(this.now());
     return at.setHours(Number(clock.slice(0, 2)), Number(clock.slice(3)), 0, 0);
   }
+  /** Abhaken gibt es nur in der neuen Navigation (V3); die bisherige Startseite bleibt, wie sie ist. */
+  protected canTick(row: TodayRow): boolean {
+    return this.navigationV3() && !!row.task;
+  }
+  isDone(row: TodayRow): boolean {
+    return !!row.task && this.ticks.done().has(taskKey(row.task));
+  }
+  protected readonly rowKey = rowKey;
+  protected readonly tickLabel = tickLabel;
+  /** In dieser Sitzung angefasste Aufgaben: Der Server nennt Erledigtes nicht mehr, die Zeile soll aber stehen bleiben. */
+  private readonly touched = signal<ReadonlyMap<string, { row: TodayRow; before: string[] }>>(new Map());
+  /** Nach dem Antippen: Rückt die Zeile weg oder ist der Haken kurz gesperrt, bekommt er den Fokus zurück. */
+  private focusKey: string | null = null;
+  @HostListener('focusin', ['$event.target'])
+  @HostListener('pointerdown', ['$event.target'])
+  protected leaveTask(target: EventTarget | null): void {
+    if (this.focusKey && (target as HTMLElement | null)?.closest<HTMLElement>('[data-task]')?.dataset['task'] !== this.focusKey) this.focusKey = null;
+  }
+  private readonly keepFocus = afterRenderEffect(() => {
+    this.plan();
+    this.ticks.busy();
+    if (!this.focusKey || document.activeElement !== document.body) return;
+    const row = [...this.host.nativeElement.querySelectorAll<HTMLElement>('[data-task]')].find((el) => el.dataset['task'] === this.focusKey);
+    row?.querySelector<HTMLElement>('app-done-toggle button')?.focus({ preventScroll: true });
+  });
+  protected toggleTask(row: TodayRow): void {
+    const key = rowKey(row);
+    const keys = this.allItems.map(rowKey);
+    // Was darüber steht, das Nächste zuerst: daran findet die Zeile ihren Platz wieder
+    const before = keys.slice(0, keys.indexOf(key)).reverse();
+    this.touched.update((all) => new Map([...all].filter(([k]) => k !== key)).set(key, { row, before }));
+    this.focusKey = key;
+    this.ticks.toggle(row.task!);
+  }
+  /** Zeilen ordnen. Fehlt Angefasstes in der Antwort, bleibt es genau an seinem Platz – sonst rückte die nächste Aufgabe unter den Finger. */
+  private arrange(rows: OrderedRow[]): TodayRow[] {
+    const list = rows.sort((a, b) => a.order.localeCompare(b.order)).map((r) => r.row);
+    const missing = [...this.touched()].filter(([key]) => !list.some((r) => rowKey(r) === key));
+    // Von oben nach unten einsetzen, damit auch mehrere abgehakte Nachbarn ihre Reihenfolge behalten
+    for (const [, { row, before }] of missing.sort((a, b) => a[1].before.length - b[1].before.length)) {
+      const above = before.map((key) => list.findIndex((r) => rowKey(r) === key)).find((at) => at >= 0) ?? -1;
+      list.splice(above + 1, 0, row);
+    }
+    return list;
+  }
+  /** Nach dem Abhaken still nachladen: kein Ladezustand, bei einem Fehler bleibt der gezeigte Stand. */
+  private refreshAfterTick(): void {
+    this.loadToday(true);
+    this.loadTrips(true);
+    if (this.demo) {
+      this.loadHousehold();
+      this.loadDemoTomorrow();
+    }
+  }
+  /** Was wieder offen ist, meldet der Server selbst – die Zeile wird nicht mehr festgehalten. */
+  private forgetReopened(): void {
+    this.touched.update((all) => new Map([...all].filter(([key]) => this.ticks.done().has(key) || this.ticks.busy().has(key))));
+  }
   /** Schon vorbei: eine Uhrzeit von heute, die hinter uns liegt (auf die Minute genau). */
   isPast(row: TodayRow): boolean {
     const at = this.instant(row);
@@ -632,15 +716,20 @@ export class Dashboard {
     const gone = timed.filter((r) => this.isPast(r));
     const untimedAll = all.filter((r) => !r.late && this.clockOf(r) === null);
     const ordered = [...late, ...coming, ...untimedAll, ...gone];
-    const items = this.todayExpanded() ? ordered : ordered.slice(0, this.todayLimit);
+    // Erledigtes belegt keinen der Plätze, sonst verschwände Offenes hinter „Alle anzeigen“
+    let open = 0;
+    const short = ordered.filter((r) => this.isDone(r) || open++ < this.todayLimit);
+    const items = this.todayExpanded() ? ordered : short;
     // Als Nächstes: der nächste Termin, der heute noch kommt; sonst die erste Aufgabe ohne Uhrzeit; sonst nichts.
-    const lead = items.find((r) => this.clockOf(r) !== null && !this.isPast(r)) ?? items.find((r) => !r.late && !r.background && this.clockOf(r) === null) ?? null;
+    // Gerade Abgehaktes bleibt dort, solange „Rückgängig“ angeboten wird: Ein zweites Antippen träfe sonst die nächste Aufgabe.
+    const next = (r: TodayRow) => !this.isDone(r) || rowKey(r) === this.ticks.recent();
+    const lead = items.find((r) => next(r) && this.clockOf(r) !== null && !this.isPast(r)) ?? items.find((r) => next(r) && !r.late && !r.background && this.clockOf(r) === null) ?? null;
     // Verglichen wird über einen festen Schlüssel, nicht über das Objekt: die Zeilen werden je Abruf neu gebaut.
     const key = lead ? rowKey(lead) : null;
     const rest = items.filter((r) => !r.late && rowKey(r) !== key);
     return {
       items,
-      hidden: Math.max(0, all.length - this.todayLimit),
+      hidden: ordered.length - short.length,
       overdue: items.filter((r) => r.late),
       lead,
       rest,
@@ -794,7 +883,7 @@ export class Dashboard {
   readonly todayStats = computed(() => {
     const all = this.allItems;
     this.now();
-    return { open: all.filter((i) => !i.late && !i.background && !this.isPast(i)).length, late: all.filter((i) => i.late).length };
+    return { open: all.filter((i) => !i.late && !i.background && !this.isDone(i) && !this.isPast(i)).length, late: all.filter((i) => i.late && !this.isDone(i)).length };
   });
   /** Welche der beiden „Demnächst“-Kacheln fehlen (Reise / Frist) — dort steht ein ehrlicher Leerzustand mit Weg. */
   readonly soonHas = computed(() => {
@@ -823,8 +912,8 @@ export class Dashboard {
   /** Zeile unter der Begrüßung — ohne Datum (steht schon in der Kopfzeile), nur was heute ansteht. */
   get dayLine(): string {
     if (this.todayLoading() || this.todayError()) return '';
-    const open = this.allItems.filter((i) => !i.late && !i.background && !this.isPast(i)).length;
-    const late = this.allItems.filter((i) => i.late).length;
+    const open = this.allItems.filter((i) => !i.late && !i.background && !this.isDone(i) && !this.isPast(i)).length;
+    const late = this.allItems.filter((i) => i.late && !this.isDone(i)).length;
     if (!open && !late) return this.dayIncomplete() ? '' : 'Heute ist nichts mehr offen';
     const head = open ? `${open} ${open === 1 ? 'Punkt' : 'Punkte'} heute` : 'Heute ist nichts mehr geplant';
     return `${head}${late ? `, ${late} überfällig` : ''}`;
@@ -846,7 +935,9 @@ export class Dashboard {
       .split(' · ')
       .map((part) => part.trim())
       .filter((part) => part && part !== area && !/^überfällig$/i.test(part));
-    return [area, ...rest].join(' · ');
+    // Vorn, weil das Ende der Zeile am Handy abgeschnitten wird
+    const locked = this.canTick(row) && !row.task!.can_complete ? ['nur ansehen'] : [];
+    return [area, ...locked, ...rest].join(' · ');
   }
   /** „in 40 Min.“ / „in 2 Std.“ für eine Uhrzeit von heute, die noch kommt — sonst nichts (nie geraten). */
   until(row: TodayRow): string {
@@ -861,7 +952,7 @@ export class Dashboard {
   /** Alle Bereiche in einer Liste: Überfälliges zuerst, dann nach Uhrzeit, Ganztägiges und Fristen danach. */
   private readonly liveRows = computed<TodayRow[]>(() => {
     const data = this.overview();
-    const rows: { order: string; row: TodayRow }[] = [];
+    const rows: OrderedRow[] = [];
     for (const item of this.organisationToday()?.items ?? []) {
       // Ein mehrtägiger Termin von gestern hat heute keine Uhrzeit mehr
       const timed = !item.overdue && !item.all_day && !(data && isoDay(new Date(item.at)) < data.date);
@@ -880,6 +971,7 @@ export class Dashboard {
           tone: 'organisation',
           source: item,
           late: item.overdue,
+          task: organisationTask(item),
         },
       });
     }
@@ -900,6 +992,7 @@ export class Dashboard {
           tone: 'household',
           link: { path: ['/haushalt'], query: { tab: 'aufgaben', task: task.id } },
           late: task.overdue,
+          task: { ...task, domain: 'haushalt', context: '', can_complete: task.can_complete !== false },
         },
       });
     }
@@ -931,11 +1024,12 @@ export class Dashboard {
           title: task.title,
           mobile: task.title,
           time: task.overdue ? ddmm(task.due_date) : (task.due_time ?? 'Heute'),
-          note: task.overdue ? `${task.trip_title} · überfällig` : `Reise · ${task.trip_title}`,
+          note: task.overdue ? `${task.trip_title} · überfällig` : task.trip_title,
           icon: 'travel',
           tone: 'travel',
           link: { path: ['/reisen'], query: { trip: task.trip_id, tab: 'planung' } },
           late: task.overdue,
+          task: { ...task, domain: 'reisen', context: task.trip_title, can_complete: task.can_complete !== false },
         },
       });
     }
@@ -954,7 +1048,7 @@ export class Dashboard {
         },
       });
     }
-    return rows.sort((a, b) => a.order.localeCompare(b.order)).map((r) => r.row);
+    return this.arrange(rows);
   });
   openItem(item: TodayRow) {
     if (this.live() && item.link)

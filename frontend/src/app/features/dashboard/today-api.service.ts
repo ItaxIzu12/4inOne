@@ -13,6 +13,9 @@ export interface TodayHouseholdTask {
   due_time: string | null;
   overdue: boolean;
   mine: boolean;
+  can_complete?: boolean;
+  recurrence_days?: number | null;
+  recurrence_months?: number | null;
 }
 
 export interface TodayDeadline {
@@ -68,6 +71,8 @@ export interface TodayTripTask {
   due_date: string;
   due_time: string | null;
   overdue: boolean;
+  /** false: Reise nur ansehen erlaubt */
+  can_complete?: boolean;
 }
 
 /** Eine Zeile des morgigen Tages (nur mit `tomorrow=1`), schon nach Uhrzeit sortiert. */

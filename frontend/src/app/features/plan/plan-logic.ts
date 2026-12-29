@@ -4,6 +4,7 @@ import type { IconName } from '../../shared/ui/icons/app-icon';
 import { calendarWeek, isoDay } from '../../shared/utils/dates/calendar-week';
 import { notYetCompletable } from '../household/shared/tasks-logic';
 import type { PlanDomain, PlanItem, PlanOverview, PlanTask, PlanTrip } from './plan-api.service';
+import { taskKey } from './task-ticks';
 
 /** Eine Zeile in „Plan“: Termin oder Aufgabe, fertig zum Anzeigen. */
 export interface PlanRow {
@@ -66,9 +67,6 @@ export function weekStart(param: string | null, today: string): string {
   const valid = !!param && /^(19|20|21)\d\d-\d\d-\d\d$/.test(param) && !Number.isNaN(noon(param).getTime());
   return calendarWeek(valid ? param : today).start;
 }
-
-/** Eindeutig je Fälligkeit: Eine Routine rückt nach dem Abhaken weiter und ist dann eine neue Zeile. */
-export const taskKey = (task: PlanTask): string => `${task.domain}-task-${task.id}-${task.due_date ?? ''}`;
 
 const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
 

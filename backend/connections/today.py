@@ -26,7 +26,7 @@ from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from connections import link_suggestions, suggestions
+from connections import link_suggestions, open_tasks, suggestions
 from connections.models import ObjectType
 from connections.registry import KINDS
 from connections.schedule import on_day, subscribed_events, trip_events
@@ -35,10 +35,8 @@ from finanzen.services import month_bounds
 from haushalt import services as haushalt_services
 from haushalt.models import ShoppingItem, Task as HouseholdTask
 from organisation import services as organisation_services
-from organisation.models import PersonalTask
 from organisation.views import today_data
 from reisen.lifecycle import reminder_trips
-from reisen.models import TripTask
 
 DEADLINE_DAYS = 14
 TRIP_LEAD_DAYS = 14
@@ -48,11 +46,8 @@ SUGGESTION_LIMIT = 3
 logger = logging.getLogger(__name__)
 
 
-def _household_tasks(user, household):
-    """Offene Haushaltsaufgaben für mich oder niemanden (ohne Datumsgrenze)."""
-    return HouseholdTask.objects.filter(household=household, is_done=False, is_paused=False, archived_at__isnull=True).filter(
-        Q(assigned_to=user) | Q(assigned_to__isnull=True)
-    )
+def _with_overdue(rows, today):
+    return [{**row, 'overdue': row['due_date'] < today.isoformat()} for row in rows]
 
 
 def _haushalt(user, today):
@@ -60,23 +55,8 @@ def _haushalt(user, today):
     if membership is None:
         return None
     household = membership.household
-    due = (
-        _household_tasks(user, household)
-        .filter(due_date__lte=today)
-        .select_related('assigned_to')
-        .order_by('due_date', 'due_time', 'id')
-    )
-    tasks = [
-        {
-            'id': task.pk,
-            'title': task.title,
-            'due_date': task.due_date.isoformat(),
-            'due_time': task.due_time.strftime('%H:%M') if task.due_time else None,
-            'overdue': task.due_date < today,
-            'mine': task.assigned_to_id == user.pk,
-        }
-        for task in due[:LIST_LIMIT]
-    ]
+    due = open_tasks.household(user, household).filter(due_date__lte=today).order_by('due_date', 'due_time', 'id')
+    tasks = _with_overdue(open_tasks.household_rows(user, due[:LIST_LIMIT]), today)
     deadlines = []
     if not haushalt_services.is_child_account(membership):
         # Dieselbe Fristenlogik wie „Demnächst“ im Haushalt, nur mit dem
@@ -124,16 +104,7 @@ def _reisen(user, today, tz):
         .order_by('start_date', 'id')
         .first()
     )
-    # Fällige Reiseaufgaben (heute oder überfällig): meine, oder niemandem zugeteilt und ich darf die Reise bearbeiten –
-    # Travel R6: dieselbe Regel wie die Erinnerung „Vorbereitung“ (reisen/due_rules.py)
-    from reisen.due_rules import task_audience_q
-
-    due_tasks = (
-        TripTask.objects.filter(trip__in=trips, status=TripTask.Status.OPEN, due_date__lte=today)
-        .filter(task_audience_q(user))
-        .select_related('trip')
-        .order_by('due_date', 'due_time', 'id')[:LIST_LIMIT]
-    )
+    due_tasks = open_tasks.travel(user, trips).filter(due_date__lte=today).order_by('due_date', 'due_time', 'id')[:LIST_LIMIT]
 
     def trip_info(trip):
         if trip is None:
@@ -158,18 +129,7 @@ def _reisen(user, today, tz):
         'current': trip_info(current),
         'upcoming': trip_info(upcoming),
         'events': [_trip_event(row) for row in _trip_day(user, trips, today, tz)],
-        'tasks': [
-            {
-                'id': task.pk,
-                'trip_id': task.trip_id,
-                'trip_title': task.trip.title,
-                'title': task.title,
-                'due_date': task.due_date.isoformat(),
-                'due_time': task.due_time.strftime('%H:%M') if task.due_time else None,
-                'overdue': task.due_date < today,
-            }
-            for task in due_tasks
-        ],
+        'tasks': [{**row, 'trip_title': row['context']} for row in _with_overdue(open_tasks.travel_rows(user, due_tasks), today)],
     }
 
 
@@ -203,10 +163,9 @@ def _tomorrow_organisation(user, day, tz):
         {'domain': 'organisation', 'kind': 'subscribed', 'id': row['id'], 'title': row['title'], 'context': row['context'], 'time': row['time']}
         for row in _subscribed(user, day, tz)
     ]
-    tasks = PersonalTask.objects.filter(owner=user, due_date=day, status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True)
     return rows + [
-        {'domain': 'organisation', 'kind': 'task', 'id': t.pk, 'title': t.title, 'context': '', 'time': _clock(t.due_time)}
-        for t in tasks.order_by('due_time', 'id')
+        {'domain': 'organisation', 'kind': 'task', 'id': t.pk, 'title': t.title, 'context': '', 'time': open_tasks.clock(t.due_time)}
+        for t in open_tasks.personal(user).filter(due_date=day).order_by('due_time', 'id')
     ]
 
 
@@ -215,8 +174,8 @@ def _tomorrow_haushalt(user, day):
     if membership is None:
         return []
     rows = [
-        {'domain': 'haushalt', 'kind': 'task', 'id': t.pk, 'title': t.title, 'context': '', 'time': _clock(t.due_time)}
-        for t in _household_tasks(user, membership.household).filter(due_date=day).order_by('due_time', 'id')
+        {'domain': 'haushalt', 'kind': 'task', 'id': t.pk, 'title': t.title, 'context': '', 'time': open_tasks.clock(t.due_time)}
+        for t in open_tasks.household(user, membership.household).filter(due_date=day).order_by('due_time', 'id')
     ]
     if not haushalt_services.is_child_account(membership):
         rows += [
@@ -229,23 +188,16 @@ def _tomorrow_haushalt(user, day):
 
 
 def _tomorrow_reisen(user, day, tz):
-    from reisen.due_rules import task_audience_q
-
     trips = reminder_trips(KINDS[ObjectType.TRIP].visible(user), day)
     rows = [
         {'domain': 'reisen', 'kind': 'reminder' if row['kind'] == 'reminder' else 'event', 'id': row['id'], 'trip_id': row['trip_id'],
          'title': row['title'], 'context': row['context'], 'time': row['time'], 'local': row['local']}
         for row in _trip_day(user, trips, day, tz)
     ]
-    tasks = TripTask.objects.filter(trip__in=trips, status=TripTask.Status.OPEN, due_date=day).filter(task_audience_q(user))
     return rows + [
-        {'domain': 'reisen', 'kind': 'task', 'id': t.pk, 'trip_id': t.trip_id, 'title': t.title, 'context': t.trip.title, 'time': _clock(t.due_time)}
-        for t in tasks.select_related('trip').order_by('due_time', 'id')
+        {'domain': 'reisen', 'kind': 'task', 'id': t.pk, 'trip_id': t.trip_id, 'title': t.title, 'context': t.trip.title, 'time': open_tasks.clock(t.due_time)}
+        for t in open_tasks.travel(user, trips).filter(due_date=day).order_by('due_time', 'id')
     ]
-
-
-def _clock(value):
-    return value.strftime('%H:%M') if value else None
 
 
 def section_reader(page: str):

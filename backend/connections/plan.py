@@ -8,8 +8,7 @@ Wie bei „Heute“ (today.py) gilt je Abschnitt die Sichtbarkeitsregel des Bere
   nach derselben Regel wie die Erinnerung (reisen/due_rules.py).
 - Reisen: Zeiträume der sichtbaren, nicht abgesagten Reisen.
 
-Abgehakt wird im Bereich selbst. `can_complete` sagt vorher, ob er das zulässt: Wer eine Reise nur ansehen darf, sieht
-die eigene Aufgabe, kann sie dort aber nicht ändern.
+Abgehakt wird im Bereich selbst; Auswahl und Zeilenform der Aufgaben teilt sich die Seite mit „Heute“ (open_tasks.py).
 """
 
 from datetime import date
@@ -18,18 +17,15 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from connections import auto_links
+from connections import auto_links, open_tasks
 from connections.models import AutoKind, ObjectType
 from connections.registry import KINDS
 from connections.schedule import in_period, span, subscribed_events, trip_events
-from connections.today import _clock, _household_tasks, section_reader
+from connections.today import section_reader
 from haushalt import services as haushalt_services
 from organisation import services as organisation_services
-from organisation.models import PersonalTask
-from reisen.access import trips_editable_by
-from reisen.due_rules import task_audience_q
 from reisen.lifecycle import reminder_trips
-from reisen.models import Trip, TripTask
+from reisen.models import Trip
 
 MAX_DAYS = 62
 # Je Bereich; darüber sagt `truncated`, dass die Liste nicht vollständig ist
@@ -95,37 +91,23 @@ def _trip_events(user, start, end, tz):
     ]
 
 
-def _task(domain, task, **more):
-    return {'domain': domain, 'id': task.pk, 'title': task.title, 'context': '', 'due_date': task.due_date.isoformat() if task.due_date else None,
-            'due_time': _clock(task.due_time), 'can_complete': True, **more}
-
-
 def _due_first(queryset):
     """Mit Datum zuerst: Greift die Obergrenze, fehlen die ohne Termin."""
     return queryset.order_by(F('due_date').asc(nulls_last=True), F('due_time').asc(nulls_last=True), 'id')[:TASK_LIMIT + 1]
 
 
 def _organisation_tasks(user):
-    tasks = PersonalTask.objects.filter(owner=user, status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True).select_related('parent')
-    return [_task('organisation', t, context=t.parent.title if t.parent else t.project) for t in _due_first(tasks)]
+    return open_tasks.personal_rows(_due_first(open_tasks.personal(user)))
 
 
 def _haushalt_tasks(user):
     membership = haushalt_services.membership_for(user)
-    if membership is None:
-        return []
-    return [
-        # Rhythmus für dieselbe Regel wie im Haushalt: Routinen lassen sich nicht vorarbeiten (tasks-logic › notYetCompletable)
-        _task('haushalt', t, recurrence_days=t.recurrence_days, recurrence_months=t.recurrence_months, mine=t.assigned_to_id == user.pk)
-        for t in _due_first(_household_tasks(user, membership.household))
-    ]
+    return open_tasks.household_rows(user, _due_first(open_tasks.household(user, membership.household))) if membership else []
 
 
 def _reisen_tasks(user, today):
     trips = reminder_trips(KINDS[ObjectType.TRIP].visible(user), today)
-    tasks = TripTask.objects.filter(trip__in=trips, status=TripTask.Status.OPEN).filter(task_audience_q(user)).select_related('trip')
-    editable = set(trips_editable_by(user).values_list('pk', flat=True))
-    return [_task('reisen', t, trip_id=t.trip_id, context=t.trip.title, can_complete=t.trip_id in editable) for t in _due_first(tasks)]
+    return open_tasks.travel_rows(user, _due_first(open_tasks.travel(user, trips)))
 
 
 def plan_overview(user, start, end, tz_name: str) -> dict:

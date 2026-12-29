@@ -1,5 +1,5 @@
 <app-shell>
-  <app-save-feedback [message]="noticeText()" [stamp]="noticeStamp()" [actionLabel]="noticeAction()?.actionLabel ?? ''" (action)="runNotice()" (dismissed)="notice.set(null)" />
+  <app-save-feedback [message]="ticks.message()" [stamp]="ticks.stamp()" [actionLabel]="ticks.actionLabel()" (action)="ticks.runAction()" (dismissed)="ticks.dismiss()" />
   <main id="main-content" class="plan" tabindex="-1">
     <header class="plan__top">
       <h1>Plan</h1>
@@ -98,7 +98,7 @@
   <li class="row" [class.is-done]="row.done" [attr.data-area]="row.tone">
     <span class="lead">
       @if (row.task) {
-        <app-done-toggle [done]="row.done" [label]="toggleLabel(row)" [disabled]="busy().has(row.key) || !!row.locked" [hint]="row.locked || null" (toggle)="toggle(row)" />
+        <app-done-toggle [done]="row.done" [label]="toggleLabel(row)" [disabled]="ticks.busy().has(row.key) || !!row.locked" [hint]="row.locked || null" (toggle)="ticks.toggle(row.task)" />
       } @else {
         <app-icon [name]="row.icon" aria-hidden="true" />
       }

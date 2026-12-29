@@ -293,3 +293,37 @@ def test_subscribed_calendars_are_in_today_for_their_owner_only(world):
     assert 'geheim' not in str(data)
     other = _get(ben, tomorrow='1')
     assert other['subscribed'] == [] and other['tomorrow']['items'] == []
+
+
+def test_tasks_say_whether_they_can_be_ticked_and_it_holds(world):
+    """Audit F1/D2: „Heute“ hakt ab wie „Plan“ – die Angabe muss stimmen, sonst scheitert der Haken erst beim Antippen."""
+    anna, clara = world['anna'], world['clara']
+    today = timezone.now().astimezone(BERLIN).date()
+    trip = Trip.objects.create(owner=anna, title='Wandern', start_date=today, end_date=today + timedelta(days=2))
+    TripParticipant.objects.create(trip=trip, user=clara, role=TripParticipant.Role.VIEWER)
+    hers = TripTask.objects.create(trip=trip, title='Clara packt', assignee=clara, due_date=today)
+    TripTask.objects.create(trip=trip, title='Anna bucht', assignee=anna, due_date=today)
+
+    def pick(user):
+        return {t['title']: (t['domain'], t['can_complete'], t['trip_id']) for t in _get(user)['reisen']['tasks']}
+
+    assert pick(clara) == {'Clara packt': ('reisen', False, trip.pk)}
+    assert pick(anna) == {'Anna bucht': ('reisen', True, trip.pk)}
+    client = APIClient()
+    client.force_authenticate(clara)
+    assert client.patch(f'/api/v1/reisen/tasks/{hers.pk}/', {'status': 'DONE'}, format='json').status_code == 403
+
+
+def test_today_and_plan_offer_the_same_tasks_for_ticking(world):
+    anna, today = world['anna'], timezone.now().astimezone(BERLIN).date()
+    trip = Trip.objects.create(owner=anna, title='Wien', start_date=today, end_date=today)
+    TripTask.objects.create(trip=trip, title='Ticket', due_date=today)
+    HouseholdTask.objects.create(household=world['home'], title='Müll', due_date=today, recurrence_days=7)
+
+    client = APIClient()
+    client.force_authenticate(anna)
+    plan = {t['title']: t for t in client.get('/api/v1/plan/', {'start': today, 'end': today, 'timezone': 'Europe/Berlin'}).data['tasks']}
+    data = _get(anna)
+    for task in [*data['haushalt']['tasks'], *data['reisen']['tasks']]:
+        assert {k: task[k] for k in plan[task['title']]} == plan[task['title']]
+    assert set(plan) == {'Müll', 'Ticket'}
