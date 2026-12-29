@@ -2777,7 +2777,7 @@ Links (`withUnsavedGuard` um die Routen, `CONFIRM_DISCARD` in `app.config.ts`). 
 
 | Baustein | Zweck | Erscheint |
 |---|---|---|
-| `app-today-favorites` | Favoriten als Kacheln, Handy vier je Reihe, genau fünf in einer Reihe | mit mindestens einem Favoriten |
+| `app-today-favorites` | Favoriten als Kacheln, Handy vier je Reihe, genau fünf in einer Reihe; Namen bis 359 px in `--fs-caption`, damit sie einzeilig bleiben | mit mindestens einem Favoriten |
 | `.day-main` | „Dein Tag“ und „Morgen“ in einer Karte | immer |
 | `app-today-money` | Rest, verbleibender Anteil, Tagessatz, Auge | mit Budget |
 | `app-trip-pass` | Bordkarte aus Reisen, unverändert | ab 14 Tagen vor der Reise |
