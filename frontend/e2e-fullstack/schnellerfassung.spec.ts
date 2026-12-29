@@ -5,7 +5,7 @@ const PASSWORT = 'Testlauf-2026!';
 const EMAIL = `satz-${Date.now().toString(36)}@example.test`;
 
 async function capture(page: Page, text: string, path: string, status = 201) {
-  await page.getByRole('navigation').getByRole('button', { name: /hinzufügen/i }).click();
+  await page.getByRole('button', { name: 'Neu hinzufügen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Was kommt dazu?' });
   await dialog.getByLabel('In einem Satz').fill(text);
   const create = dialog.getByRole('button', { name: 'Übliche Kategorien anlegen' });
