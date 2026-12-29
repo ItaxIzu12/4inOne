@@ -1,3 +1,4 @@
+import { IDEMPOTENCY_HEADER } from '../../../shared/utils/idempotency';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { API_BASE_URL } from '../../../core/api.config';
@@ -389,6 +390,8 @@ export interface DayRange {
 }
 export const organisationTimezone = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin';
+const once = (key?: string) => (key ? { headers: { [IDEMPOTENCY_HEADER]: key } } : {});
+
 @Injectable({ providedIn: 'root' })
 export class OrganisationApi {
   private http = inject(HttpClient);
@@ -487,15 +490,16 @@ export class OrganisationApi {
       params: { timezone: organisationTimezone() },
     });
   }
-  saveEvent(data: EventInput, id?: number) {
+  /** `idempotencyKey` beim Anlegen: dieselbe Absendung zweimal ergibt nur einen Eintrag (shared/utils/idempotency.ts). */
+  saveEvent(data: EventInput, id?: number, idempotencyKey?: string) {
     return id
       ? this.http.patch<PersonalEvent>(`${this.base}/events/${id}/`, data)
-      : this.http.post<PersonalEvent>(`${this.base}/events/`, data);
+      : this.http.post<PersonalEvent>(`${this.base}/events/`, data, once(idempotencyKey));
   }
-  saveTask(data: TaskInput, id?: number) {
+  saveTask(data: TaskInput, id?: number, idempotencyKey?: string) {
     return id
       ? this.http.patch<PersonalTask>(`${this.base}/tasks/${id}/`, data)
-      : this.http.post<PersonalTask>(`${this.base}/tasks/`, data, { params: { timezone: organisationTimezone() } });
+      : this.http.post<PersonalTask>(`${this.base}/tasks/`, data, { ...once(idempotencyKey), params: { timezone: organisationTimezone() } });
   }
   // ---------- Planner Phase 06: Aufgaben ----------
   /** Archivierte Aufgaben (das normale tasks() liefert nur aktive und erledigte). */
@@ -643,10 +647,10 @@ export class OrganisationApi {
   notes() {
     return this.http.get<PersonalNote[]>(`${this.base}/notes/`);
   }
-  saveNote(data: NoteInput, id?: number) {
+  saveNote(data: NoteInput, id?: number, idempotencyKey?: string) {
     return id
       ? this.http.patch<PersonalNote>(`${this.base}/notes/${id}/`, data)
-      : this.http.post<PersonalNote>(`${this.base}/notes/`, data);
+      : this.http.post<PersonalNote>(`${this.base}/notes/`, data, once(idempotencyKey));
   }
   removeNote(id: number) {
     return this.http.delete<void>(`${this.base}/notes/${id}/`);

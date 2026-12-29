@@ -1,3 +1,5 @@
+import { onCaptured } from '../../../shared/features/navigation/quick-add';
+import { newClientId } from '../../../shared/utils/idempotency';
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
 import { HomeMasterDataStore } from '../data/masterdata.store';
@@ -10,6 +12,7 @@ import { HouseholdPeople } from '../shared/household-people.service';
 import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
 import { ErrorNoticeDirective } from '../../../shared/ui/error-notice/error-notice';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HouseholdInviteModalService } from '../../../core/household/household-invite-modal.service';
@@ -75,10 +78,6 @@ function readMode(): boolean {
 
 function formatEuro(value: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value);
-}
-
-function newClientId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 /** So lange bietet die Meldung nach dem Abhaken im Einkaufsmodus „Rückgängig“ an. */
@@ -354,6 +353,7 @@ export class EinkaufTab {
 
   constructor() {
     this.masterData?.load();
+    onCaptured(['household'], () => this.load());
     this.refreshPending();
     this.load();
     effect(() => {
@@ -375,16 +375,19 @@ export class EinkaufTab {
     const route = inject(ActivatedRoute);
     const router = inject(Router);
     const injector = inject(Injector);
-    if (route.snapshot.queryParamMap.get('neu') === 'artikel') {
-      const focusOnce = effect(() => {
-        if (!this.data()) return;
-        focusOnce.destroy();
-        untracked(() => {
-          void router.navigate([], { relativeTo: route, queryParams: { neu: null }, queryParamsHandling: 'merge', replaceUrl: true });
-          afterNextRender(() => document.getElementById('new-item-name')?.focus(), { injector });
-        });
+    // „+“ steht auf jeder Seite (D42), deshalb auch, während die Liste schon offen ist.
+    const newItem = signal(false);
+    route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => {
+      if (q.get('neu') === 'artikel') newItem.set(true);
+    });
+    effect(() => {
+      if (!newItem() || !this.data()) return;
+      untracked(() => {
+        newItem.set(false);
+        void router.navigate([], { relativeTo: route, queryParams: { neu: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        afterNextRender(() => document.getElementById('new-item-name')?.focus(), { injector });
       });
-    }
+    });
     // Die Listen teilen sich mehrere Personen: kommt man in den Tab zurück
     // (Handy aus der Tasche), zeigt er, was andere inzwischen eingetragen
     // oder abgehakt haben. Echtzeit-Sync folgt später (siehe Konzept).

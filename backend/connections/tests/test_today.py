@@ -1,14 +1,17 @@
 """„Heute“ aus allen Bereichen: jede Person sieht nur, was sie in der
 jeweiligen Domain auch sehen darf (ADR-001)."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from connections import today as today_module
 from core.models import Household, HouseholdMembership
 from finanzen.models import MonthlyBudget, Transaction
 from haushalt.models import FolderEntry, ShoppingItem, ShoppingList, Task as HouseholdTask
@@ -144,3 +147,70 @@ def test_due_trip_tasks_for_me_or_nobody_are_in_today(world):
         ('Reisepass prüfen', True, 'Lissabon'),
         ('Online Check-in', False, 'Lissabon'),
     ]
+
+
+def _titles(data):
+    return [row['title'] for row in data['tomorrow']['items']]
+
+
+def test_tomorrow_only_on_request_timed_first(world):
+    anna, home = world['anna'], world['home']
+    day = timezone.localdate() + timedelta(days=1)
+    PersonalTask.objects.create(owner=anna, title='Ohne Uhrzeit', due_date=day)
+    PersonalTask.objects.create(owner=anna, title='Heute', due_date=day - timedelta(days=1))
+    PersonalTask.objects.create(owner=anna, title='Übermorgen', due_date=day + timedelta(days=1))
+    HouseholdTask.objects.create(household=home, title='Müll', due_date=day, due_time=time(7, 30), assigned_to=anna)
+    trip = Trip.objects.create(owner=anna, title='Rom', start_date=day, end_date=day + timedelta(days=3))
+    TripEvent.objects.create(trip=trip, title='Zug', starts_at=datetime.combine(day, time(6, 15), tzinfo=ZoneInfo('Europe/Berlin')))
+    FolderEntry.objects.create(household=home, kind='geraet', name='Heizung', maintenance_due_date=day)
+
+    assert 'tomorrow' not in _get(anna)
+    data = _get(anna, tomorrow='1')
+
+    assert data['tomorrow']['date'] == day.isoformat()
+    assert [(r['title'], r['time']) for r in data['tomorrow']['items']] == [
+        ('Zug', '06:15'), ('Müll', '07:30'), ('Ohne Uhrzeit', None), ('Wartung: Heizung', None),
+    ]
+    assert data['failed'] == []
+
+
+def test_tomorrow_follows_the_rules_of_each_area(world):
+    """Wie heute: fremde Aufgaben, fremder Haushalt und Fristen (Kind-Konto) bleiben verborgen."""
+    anna, ben, kid, clara, home = (world[k] for k in ('anna', 'ben', 'kid', 'clara', 'home'))
+    day = timezone.localdate() + timedelta(days=1)
+    PersonalTask.objects.create(owner=anna, title='Annas private Aufgabe', due_date=day)
+    HouseholdTask.objects.create(household=home, title='Annas Dienst', due_date=day, assigned_to=anna)
+    HouseholdTask.objects.create(household=home, title='Für alle', due_date=day)
+    FolderEntry.objects.create(household=home, kind='geraet', name='Heizung', maintenance_due_date=day)
+    trip = Trip.objects.create(owner=anna, title='Rom', start_date=day, end_date=day + timedelta(days=3))
+    TripParticipant.objects.create(trip=trip, user=clara, role=TripParticipant.Role.VIEWER)
+    TripTask.objects.create(trip=trip, title='Annas Reiseaufgabe', due_date=day, assignee=anna)
+    TripTask.objects.create(trip=trip, title='Niemandem zugeteilt', due_date=day)
+    TripEvent.objects.create(trip=trip, title='Zug', starts_at=datetime.combine(day, time(9), tzinfo=ZoneInfo('Europe/Berlin')))
+
+    assert _titles(_get(ben, tomorrow='1')) == ['Für alle', 'Wartung: Heizung']
+    assert _titles(_get(kid, tomorrow='1')) == ['Für alle']
+    # Clara liest nur mit: der Programmpunkt ja, Aufgaben der Reise und der fremde Haushalt nein
+    assert _titles(_get(clara, tomorrow='1')) == ['Zug']
+
+
+@pytest.mark.parametrize('area, reader', [('haushalt', '_haushalt'), ('reisen', '_reisen'), ('finanzen', '_finanzen')])
+def test_one_broken_area_leaves_the_rest_usable(world, monkeypatch, area, reader):
+    anna, home = world['anna'], world['home']
+    today = timezone.localdate()
+    PersonalTask.objects.create(owner=anna, title='Arzt anrufen', due_date=today)
+    HouseholdTask.objects.create(household=home, title='Müll', due_date=today)
+
+    def broken(*args):
+        # Ein echter Datenbankfehler: ohne Sicherungspunkt wären danach alle weiteren Abfragen gesperrt
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT gibt_es_nicht')
+
+    monkeypatch.setattr(today_module, reader, broken)
+    data = _get(anna, tomorrow='1')
+
+    assert data['failed'] == [area]
+    assert data[area] is None
+    assert [i['title'] for i in data['organisation']['items']] == ['Arzt anrufen']
+    if area != 'haushalt':
+        assert [t['title'] for t in data['haushalt']['tasks']] == ['Müll']

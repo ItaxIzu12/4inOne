@@ -86,3 +86,10 @@ eine ZIP-Datei `4inone-daten-JJJJ-MM-TT.zip` (`GET /api/v1/auth/export/`, App `b
 - **Neue Datenmodelle:** `datenexport/tests.py › test_every_model_is_exported_or_excluded_on_purpose` wird rot, bis ein
   neues Modell exportiert oder in `EXCLUDED_MODELS` (mit Grund) eingetragen ist.
 - Nicht in der Demo (dort gibt es kein Profil).
+
+## Favoriten der Navigation (28.12.2026, D42)
+
+`UserPreference.favorites` (Migration `core/0033`, nur hinzufügend): Liste von Schlüsseln aus dem Verzeichnis „Alles“ in
+Reihenfolge, höchstens acht. Leer (`null`) = nie geändert, dann gilt der Standard der App; `[]` = bewusst keine. Lesen und
+Schreiben über `/api/v1/auth/me/`, nur für das eigene Konto. Der Server prüft die Form, die App ignoriert unbekannte
+Schlüssel. Im Datenexport enthalten, mit dem Konto gelöscht. In der Demo gelten Änderungen bis zum Neuladen.

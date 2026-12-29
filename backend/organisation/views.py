@@ -14,6 +14,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.exceptions import NotFound, PermissionDenied
 from . import calendars
 from core import files as file_rules
+from core.idempotency import idempotent
 from . import services
 from .throttling import OrganisationImportThrottle, WriteThrottleMixin
 import re
@@ -109,6 +110,11 @@ class EventViewSet(VersionedMixin, OwnedViewSet):
         with transaction.atomic():
             event = serializer.save(owner=self.request.user, calendar=self._target_calendar(serializer))
             self._apply_audience(event, audience)
+
+    # Doppelt gesendet (Retry nach Verbindungsfehler) = ein Termin; ebenso Aufgaben und Notizen (Schnellerfassung, D42)
+    @idempotent('organisation.event.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def perform_update(self, serializer):
         event = serializer.instance
@@ -306,6 +312,7 @@ class TaskViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
             extra['timezone'] = name
         serializer.save(owner=self.request.user, **extra)
 
+    @idempotent('organisation.task.create')
     def create(self, request, *args, **kwargs):
         with transaction.atomic():  # ein Projekt aus dem alten Textfeld entsteht nur, wenn die Aufgabe gespeichert wird
             return super().create(request, *args, **kwargs)
@@ -436,6 +443,10 @@ class NoteViewSet(VersionedMixin, ArchiveMixin, OwnedViewSet):
     filter_backends = SEARCH_FILTERS
     search_fields = ['title', 'body']
     ordering_fields = ['updated_at', 'created_at', 'title']
+
+    @idempotent('organisation.note.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
         queryset = super().get_queryset().prefetch_related('attachments', 'tags')

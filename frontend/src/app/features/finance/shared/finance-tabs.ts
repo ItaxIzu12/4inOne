@@ -1,6 +1,6 @@
 import { amountsHidden } from '../data/amount-privacy';
 import { IconName } from '../../../shared/ui/icons/app-icon';
-import { BudgetCategoryFigures, FinanceCategory, FinanceTransaction, PlannedItem, SavingsContributionDto, SavingsGoal } from '../data/private-finance-api.service';
+import { BudgetCategoryFigures, FinanceCategory, FinanceSummary, FinanceTransaction, PlannedItem, SavingsContributionDto, SavingsGoal } from '../data/private-finance-api.service';
 import { MONTH_ABBR as ABBR } from '../../../shared/ui/form/date-utils';
 
 /**
@@ -251,6 +251,16 @@ export function recurringItems(rows: FinanceTransaction[], type: FinanceTransact
 /** Zuordnung eines wiederkehrenden Postens — identisch mit backend finanzen/private_api.py recurring_key. */
 export function fixedKey(note: string | null | undefined, category: number | string | null | undefined): string {
   return `${(note ?? '').trim().toLocaleLowerCase('de')}|${category ?? ''}`;
+}
+
+/** Um wie viel eine neue Ausgabe das Monatsbudget überschreiten würde, sonst null. Ist sie ein vorgemerkter fester
+ * Posten, ersetzt sie die Vormerkung — der Betrag ist schon abgezogen. */
+export function expenseOverrun(summary: FinanceSummary, amount: number, note: string, category: number | string): { available: string; over: string } | null {
+  const reserved = summary.planned_items?.find((i) => i.kind === 'RECURRING' && i.key === fixedKey(note, category));
+  const effective = amount - (reserved ? Number(reserved.amount) : 0);
+  if (effective <= 0 || summary.available === null) return null;
+  const after = Number(summary.available) - effective;
+  return after < 0 ? { available: summary.available, over: (-after).toFixed(2) } : null;
 }
 
 /** Geplante Ausgaben eines Monats — Spiegel von backend planned_expenses (für die Demo; echte Konten rechnet der

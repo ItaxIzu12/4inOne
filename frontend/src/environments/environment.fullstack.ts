@@ -3,4 +3,6 @@
 export const environment = {
   apiOrigin: 'http://localhost:8010',
   demoOnly: false,
+  /** Neue Navigation Heute · Plan · Alles · + (D42, docs/LUMIKNOT_V3_PLAN.md); aus = bisherige Bereichsnavigation. */
+  navigationV3: false,
 };

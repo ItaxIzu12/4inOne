@@ -1,0 +1,73 @@
+// „Plan“ (D42, V3 Stufe 3) in der bestehenden Gestaltung: je Tag eine ruhige Liste, Farbe nur am Symbol und am Haken.
+.plan { max-width: 1280px; margin-inline: auto; padding: var(--space-6); --area-accent: var(--organization-accent); }
+.plan:focus { outline: none; }
+.plan__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+h1 { margin: 0; font-size: var(--fs-page); }
+ul { margin: 0; padding: 0; list-style: none; }
+
+[data-area='finance'] { --tone: var(--finance-accent); }
+[data-area='household'] { --tone: var(--household-accent); }
+[data-area='organization'] { --tone: var(--organization-accent); }
+[data-area='travel'] { --tone: var(--travel-accent); }
+
+.quiet {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md);
+  background: none; color: var(--text-primary); font: inherit; font-size: var(--fs-button); font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.quiet app-icon { width: 18px; height: 18px; }
+.quiet:hover, .step:hover { background: var(--surface-hover); }
+.quiet:focus-visible, .step:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+.week { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; margin-block: var(--space-4) var(--space-3); }
+.week h2 { margin: 0; font-size: var(--fs-subsection); text-align: center; }
+.week small { margin-inline-start: var(--space-2); color: var(--text-secondary); font-size: var(--fs-secondary); font-weight: 400; }
+.step { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-primary); cursor: pointer; }
+.step app-icon { width: 20px; height: 20px; }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); align-items: start; gap: var(--space-6); }
+.columns .days { grid-row: 1; grid-column: 1; }
+.columns--one { grid-template-columns: minmax(0, 1fr); }
+.side { display: grid; gap: var(--space-5); }
+.days { display: grid; gap: var(--space-5); }
+[role='tabpanel'] > .days { margin-top: var(--space-5); }
+
+h3, .days h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: 24px; margin: 0 0 var(--space-2); font-size: var(--fs-body); font-weight: 600; }
+.is-late { color: var(--error); }
+.trip { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--travel-accent); font-size: var(--fs-secondary); font-weight: 400; }
+.trip app-icon { width: 14px; height: 14px; }
+.is-today > .card { border-color: var(--border-strong); }
+.is-empty { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-4); padding-bottom: var(--space-3); border-bottom: var(--border-width) solid var(--border-subtle); }
+.is-empty h3 { margin: 0; font-weight: 400; color: var(--text-secondary); }
+.is-empty.is-today h3 { font-weight: 600; color: var(--text-primary); }
+.is-empty p, .hint { margin: 0; color: var(--text-secondary); font-size: var(--fs-secondary); }
+
+.card { padding: var(--space-1) var(--space-2); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-card); }
+.row { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; min-height: 56px; --check-color: var(--tone); }
+.row + .row { border-top: var(--border-width) solid var(--border-subtle); }
+.row:hover { background: var(--surface-hover); }
+.lead { display: grid; place-items: center; }
+.lead > app-icon { width: 20px; height: 20px; color: var(--tone); }
+.lead app-done-toggle { position: relative; z-index: 1; }
+.link { display: grid; gap: 2px; padding: var(--space-2); color: var(--text-primary); text-decoration: none; }
+// Die ganze Zeile führt zum Eintrag, der Haken bleibt ein eigenes Ziel
+.link::after { position: absolute; inset: 0; border-radius: inherit; content: ''; }
+.link:focus-visible { outline: none; }
+.link:focus-visible::after { outline: var(--focus-ring); outline-offset: -2px; }
+.link strong { font-size: var(--fs-body); font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.link small { color: var(--text-secondary); font-size: var(--fs-secondary); overflow-wrap: anywhere; }
+.time { padding-inline-end: var(--space-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.is-done strong { color: var(--text-secondary); text-decoration: line-through; }
+.is-done .time { color: var(--text-secondary); }
+
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0; color: var(--text-secondary); }
+
+@media (max-width: 1024px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+  .columns .days { grid-row: auto; }
+}
+@media (max-width: 760px) {
+  .plan { padding: var(--space-4); }
+  .plan__top { margin-bottom: var(--space-1); }
+  .week { flex-wrap: wrap; justify-content: space-between; }
+  .week .quiet { width: 100%; justify-content: center; }
+}

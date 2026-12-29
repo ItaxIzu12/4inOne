@@ -1,84 +1,113 @@
 {
-  "version": 2,
   "skills": {
     "copywriting": {
-      "source": "coreyhaines31/marketingskills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/copywriting/SKILL.md",
-      "computedHash": ""
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
     },
     "cybersecurity-analyst": {
-      "source": "rysweet/amplihack",
-      "sourceType": "github",
+      "computedHash": "7bf8b33e8530e7ee1dba2075b1497ec1092aef5261cd57ac82219a21a6dd43c3",
       "skillPath": "skills/cybersecurity-analyst/SKILL.md",
-      "computedHash": "7bf8b33e8530e7ee1dba2075b1497ec1092aef5261cd57ac82219a21a6dd43c3"
+      "source": "rysweet/amplihack",
+      "sourceType": "github"
     },
     "design-mobile-apps": {
-      "source": "designed-by-ai/skills",
-      "sourceType": "github",
+      "commit": "f47b51b1bccec1eb6394709edd0230db0c32863f",
+      "computedHash": "ef64eb13dcd896f2c264aced259581b42d67b907860f18e714ae0a6fb695aac9",
       "skillPath": "skills/design-mobile-apps/SKILL.md",
-      "computedHash": ""
+      "source": "designed-by-ai/skills",
+      "sourceType": "github"
     },
     "design-taste-frontend": {
-      "source": "leonxlnx/taste-skill",
-      "sourceType": "github",
+      "computedHash": "41d9dafd0f0d9a9469a0d3416332d7eb2252fa13286c490634b24484994eda71",
       "skillPath": "skills/taste-skill/SKILL.md",
-      "computedHash": "41d9dafd0f0d9a9469a0d3416332d7eb2252fa13286c490634b24484994eda71"
+      "source": "leonxlnx/taste-skill",
+      "sourceType": "github"
     },
     "emil-design-eng": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
+      "computedHash": "8c563f971b37710a80a95b88d5f2ea6758b3ec4b66ec15f5bb41850830e8f5ed",
       "skillPath": "skills/emil-design-eng/SKILL.md",
-      "computedHash": "8c563f971b37710a80a95b88d5f2ea6758b3ec4b66ec15f5bb41850830e8f5ed"
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
     },
     "find-skills": {
-      "source": "vercel-labs/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/find-skills/SKILL.md",
-      "computedHash": ""
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
     },
     "frontend-design": {
-      "source": "anthropics/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/frontend-design/SKILL.md",
-      "computedHash": ""
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "grill-me": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grilling": {
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "computedHash": "d5a97de4772ce8bd340be2870235fe94a0c97ec19cfb33f1d9459d59a9dbbd40",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "high-end-visual-design": {
-      "source": "leonxlnx/taste-skill",
-      "sourceType": "github",
+      "computedHash": "d5f1d07d14b1e72454e49c4de69adc65022f4eda0126e1902b84a2e0c3fec47b",
       "skillPath": "skills/soft-skill/SKILL.md",
-      "computedHash": "d5f1d07d14b1e72454e49c4de69adc65022f4eda0126e1902b84a2e0c3fec47b"
+      "source": "leonxlnx/taste-skill",
+      "sourceType": "github"
+    },
+    "humanizer": {
+      "commit": "897c4c2d4ba6af94e842382c0a1df9fea419e121",
+      "computedHash": "9ff4b24ec9cb57bfe76ac7d378a954de88d338a15a6cb6869ed9942f870c52f2",
+      "skillPath": "SKILL.md",
+      "source": "blader/humanizer",
+      "sourceType": "github"
     },
     "landing-page-conversion-audit": {
-      "source": "autonnel/autonnel-skills",
-      "sourceType": "github",
+      "computedHash": "1e046376acd2798b92ae506b243e472c938223047a5d69f2845b29888f26e674",
       "skillPath": "landing-page-conversion-audit/SKILL.md",
-      "computedHash": "1e046376acd2798b92ae506b243e472c938223047a5d69f2845b29888f26e674"
+      "source": "autonnel/autonnel-skills",
+      "sourceType": "github"
     },
     "security-review": {
-      "source": "getsentry/skills",
-      "sourceType": "github",
+      "computedHash": "4af8c6b37142b46cbbca40d5f5e6c505699b8785486a7306faf1b79dcce7ff47",
       "skillPath": "skills/security-review/SKILL.md",
-      "computedHash": "4af8c6b37142b46cbbca40d5f5e6c505699b8785486a7306faf1b79dcce7ff47"
+      "source": "getsentry/skills",
+      "sourceType": "github"
     },
     "stageshow": {
-      "source": "benjitaylor/skills",
       "commit": "299140fafd08df55a9c234e610c3f64af3f45531",
-      "sourceType": "github",
+      "computedHash": "faaf72b41c206b98da5788093eb07fcdceb80dee90b5dc6dd921048196279474",
       "skillPath": "stageshow/SKILL.md",
-      "computedHash": "faaf72b41c206b98da5788093eb07fcdceb80dee90b5dc6dd921048196279474"
+      "source": "benjitaylor/skills",
+      "sourceType": "github"
     },
     "taste-design": {
-      "source": "google-labs-code/stitch-skills",
-      "sourceType": "github",
+      "computedHash": "4ff03a5f77abd909807af1f9921266483caf14eed4f1228bcfc3b4fa93bda4b4",
       "skillPath": "plugins/stitch-utilities/skills/taste-design/SKILL.md",
-      "computedHash": "4ff03a5f77abd909807af1f9921266483caf14eed4f1228bcfc3b4fa93bda4b4"
+      "source": "google-labs-code/stitch-skills",
+      "sourceType": "github"
     },
     "ui-ux-pro-max": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
-      "sourceType": "github",
+      "computedHash": "e460e46f570b5e324d52a58709bdb2a504f53dd675c68c1d0650cdc51f168bb3",
       "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
-      "computedHash": "e460e46f570b5e324d52a58709bdb2a504f53dd675c68c1d0650cdc51f168bb3"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "using-superpowers": {
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "computedHash": "cf497421f1f453fe906ddaf2191ac3bd5c8c9400a8e25c4f82bfabde1127523c",
+      "skillPath": "skills/using-superpowers/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

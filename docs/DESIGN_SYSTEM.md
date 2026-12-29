@@ -2692,3 +2692,53 @@ unter dem Knopf steht mittig in `--error`, dass die Person noch angemeldet ist (
 - **Flugkarte:** Das Schild „Hinflug“/„Rückflug“ entfällt, wenn der Titel schon so heißt.
 - **Ideenkarten:** ab 481 px bleibt die Knopfbeschriftung einzeilig, der Knopf rückt in die nächste Zeile.
 - Keine neuen Farben, Tokens oder Symbole. Absicherung: `e2e/reisen-darstellung.spec.ts`.
+
+## Neue Navigation: Heute · Plan · Alles · + (28.12.2026, D42, V3 Stufe 1)
+
+Hinter `environment.navigationV3` (Standard aus). Farben, Schriften, Radien und Leistenmaße bleiben die bisherigen; das
+Aussehen „Zifferblatt“ ist nicht Teil davon.
+
+- **Leisten** (`layout/app-shell`): drei Ziele als Links, „+“ als Knopf. Handy: vier gleich breite Felder. Rechner: darunter
+  die Zwischenzeile „Favoriten“ (schmale Leiste: Trennlinie) und bis zu acht Links in Bereichsfarbe. Gefüllt ist nur der
+  aktive Punkt; „+“ hat einen Umriss (2 px, `currentColor`), sonst sähe es aktiv aus.
+- **Aktiver Punkt:** genau einer. `aria-current="page"` auf dem Ziel selbst, `"true"` bei „Alles“ auf einer Bereichsseite.
+  In der Seitenleiste hat ein passender Favorit Vorrang. Der Kalender gehört zu „Alles“ (bis Stufe 3 zu Plan).
+- **„Alles“** (`features/directory`): Favoriten als Flächen in `--<bereich>-soft` (4 Spalten, Handy 2), darunter Listen mit
+  48-px-Zeilen, gruppiert nach Tätigkeit. „Favoriten ändern“ macht aus jeder Zeile einen Umschalter (`aria-pressed`, Plus
+  oder Haken), damit nie zwei Ziele nebeneinander liegen.
+- **Hinter „+“** liegt seit Stufe 4 die Schnellerfassung (eigener Abschnitt unten). Der Knopf „Hinzufügen“ auf der Startseite
+  entfällt.
+- Untermenüs der Seitenleiste gibt es hier nicht; die Reiter auf den Seiten bleiben.
+
+## Heute: Tag, Im Blick, Morgen (28.12.2026, D42, V3 Stufe 2)
+
+Hinter `environment.navigationV3`. Eine Zeilen-Form für alles (`.today-row`, 60 px, Bereichsfeld 36 px); „Im Blick“ und
+„Morgen“ nutzen Karte und Zeile des Tagesplans ohne Schiene, Hinweise ohne Zeitspalte (`dashboard-v3.scss`). Rechner: links
+der Tag, rechts die beiden kurzen Karten; bis 1100 px untereinander. Keine neuen Farben, Schriften oder Bewegungen.
+
+## Plan: Woche und Alle Aufgaben (29.12.2026, D42, V3 Stufe 3)
+
+Hinter `environment.navigationV3` (`features/plan`). Keine neuen Farben, Schriften oder Symbole.
+
+- **Kopf:** Titel, „Zum Kalender“, `app-area-tabs` mit zwei Ansichten. Ansicht und Woche stehen in der Adresse.
+- **Zeile** (ab 56 px): links Symbol (Termin) oder `app-done-toggle` (Aufgabe) in Bereichsfarbe, Titel mit Bereich und Herkunft,
+  rechts die Uhrzeit. Die ganze Zeile führt zum Eintrag, der Haken bleibt ein eigenes 44-px-Ziel.
+- **Woche:** je Tag Überschrift und Karte; heute mit kräftigerem Rand. Leere Tage sind eine Zeile ohne Karte, vergangene leere
+  Tage der laufenden Woche entfallen. Reisen stehen als Marke am Tag. Rechner: „Reisen“ und „Überfällig“ rechts (360 px), bis
+  1024 px darüber.
+- **Alle Aufgaben:** Überfällig, Heute, Diese Woche, Später, Ohne Datum; leere Gruppen entfallen.
+- **Abgehakt** bleibt durchgestrichen stehen, bis man die Seite verlässt, dazu „Rückgängig“ in der Rückmeldung. Ein gesperrter
+  Haken nennt den Grund.
+
+## Schnellerfassung hinter „+“ (29.12.2026, D42, V3 Stufe 4)
+
+Hinter `environment.navigationV3` (`features/capture`), auf Basis von `app-modal-form`. Keine neuen Farben, Schriften, Symbole.
+
+- **Leeres Feld:** ein Eingabefeld mit Fokus und Beispielen, darunter „Oder mit allen Angaben“ mit den sechs Formularen in zwei
+  Spalten (56 px). „Eintragen“ erscheint erst mit Text. Escape gibt den Fokus an „+“ zurück und verwirft den Satz.
+- **Vorschau** `.result`: Bereichsfeld 40 px, Art, Titel, eine Zeile mit allem, was sonst gespeichert wird. Mindesthöhe 72 px,
+  damit beim Tippen nichts springt; `role="status"`.
+- **Nachfrage** steht zwischen Vorschau und Arten: Betrag, Tag oder Kategorie als normales `app-field`.
+- **Arten** `.kinds`: sechs 44-px-Umschalter (`aria-pressed`), gewählt mit Bereichstönung und Rand in Bereichsfarbe.
+- **Warnung** (Budget, kein Haushalt): Text und Rand in `--error`, `role="alert"`; der Knopf heißt dann „Trotzdem eintragen“.
+- **Danach** `app-save-feedback` mit „Rückgängig“; schlägt es fehl, bietet dieselbe Meldung „Noch einmal“ an.

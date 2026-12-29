@@ -34,3 +34,8 @@ function hash(text: string): string {
   }
   return (h >>> 0).toString(36);
 }
+
+/** Geräte-ID eines neuen Einkaufsartikels (`client_id`): noch einmal gesendet bleibt es derselbe Eintrag. */
+export function newClientId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}

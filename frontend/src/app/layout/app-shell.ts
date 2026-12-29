@@ -24,6 +24,11 @@ import { IconSettings } from '../shared/ui/icons/icon-settings';
 import { IconTwoFactor } from '../shared/ui/icons/icon-two-factor';
 import { NotificationBell } from './notification-bell/notification-bell';
 import { DEMO_ONLY } from '../core/demo-only';
+import { NavigationV3 } from '../shared/features/navigation/navigation-v3';
+import { FavoritesService } from '../shared/features/navigation/favorites.service';
+import { PrimaryTarget, appPath, entryForUrl, primaryForUrl } from '../shared/features/navigation/directory';
+import { QuickAdd } from '../shared/features/navigation/quick-add';
+import { CaptureDialog } from '../features/capture/capture-dialog';
 
 /** Gemeinsam für alle Shell-Instanzen (siehe AppShell.flyoutDismissed): geschlossen und an welchem Bereich. */
 const FLYOUT_STATE = { dismissed: signal(false), closedAt: null as string | null };
@@ -53,9 +58,9 @@ interface SubpageLink {
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [GlobalSearch, ErrorNoticeDirective, RouterLink, RouterLinkActive, BackToTop, BetaFeedbackDialog, Brand, AppIcon, NotificationBell, IconInfo, IconLegal, IconLogout, IconProfile, IconSettings, IconTwoFactor],
+  imports: [CaptureDialog, GlobalSearch, ErrorNoticeDirective, RouterLink, RouterLinkActive, BackToTop, BetaFeedbackDialog, Brand, AppIcon, NotificationBell, IconInfo, IconLegal, IconLogout, IconProfile, IconSettings, IconTwoFactor],
   templateUrl: './app-shell.html',
-  styleUrls: ['./app-shell.scss', './app-shell-late.scss', './app-shell-nav.scss'],
+  styleUrls: ['./app-shell.scss', './app-shell-late.scss', './app-shell-nav.scss', './app-shell-v3.scss'],
 })
 export class AppShell {
   protected readonly homeLabel = BRAND.a11y.homeLink;
@@ -80,6 +85,8 @@ export class AppShell {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    // Zurück-Taste bei offener Auswahl: die nächste Seite beginnt ohne sie.
+    this.destroyRef.onDestroy(() => this.quickAdd.open.set(false));
     // Die globale Kopfzeile ist je nach Breite und Demo-Hinweis unterschiedlich hoch (Suchfeld in eigener Zeile).
     // Ihre echte Höhe steht in --shell-header-height, damit feststehende Seitenköpfe (domain-layout) direkt
     // darunter andocken statt darunter zu verschwinden.
@@ -134,6 +141,32 @@ export class AppShell {
     const active = travelSectionFor(this.currentUrl()?.urlAfterRedirects ?? this.router.url);
     return TRAVEL_SUBPAGES.map((page) => ({ ...page, path: page.path ? `${base}/${page.path}` : base, active: page.path === active }));
   });
+  /** Neue Navigation Heute · Plan · Alles · + (D42), siehe shared/features/navigation. */
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
+  protected readonly quickAdd = inject(QuickAdd);
+  private readonly favoriteStore = inject(FavoritesService);
+  private readonly url = computed(() => this.currentUrl()?.urlAfterRedirects ?? this.router.url);
+  /** Drei Ziele. `current` ist der Wert für aria-current: „page“ genau dort, „true“ auf einer Seite darunter. */
+  protected readonly primary = computed(() => {
+    const demo = this.isDemoRoute();
+    const here = primaryForUrl(this.url());
+    const link = (target: PrimaryTarget, label: string, icon: IconName, path: string) => ({
+      target, label, icon, path: appPath(path, demo),
+      current: here.target !== target ? null : here.exact ? 'page' : 'true',
+    });
+    return [link('today', 'Heute', 'home', ''), link('plan', 'Plan', 'calendar', 'plan'), link('all', 'Alles', 'grid', 'alles')];
+  });
+  protected readonly favorites = computed(() => {
+    const demo = this.isDemoRoute();
+    const active = primaryForUrl(this.url()).target === 'all' ? entryForUrl(this.url())?.key : undefined;
+    return this.favoriteStore.entries(demo).map((entry) => ({
+      ...entry, path: appPath(entry.path, demo), active: entry.key === active,
+      // Kennung der Bereichsfarben in dieser Hülle: Organisation heißt hier wie ihr Symbol
+      domain: entry.area === 'organization' ? 'calendar' : entry.area,
+    }));
+  });
+  /** Genau ein aktiver Punkt: in der Seitenleiste hat der passende Favorit Vorrang vor „Alles“. */
+  protected readonly favoriteActive = computed(() => this.favorites().some((entry) => entry.active));
   readonly links = computed(() => {
     const live = !this.isDemoRoute();
     const base = live ? '/' : '/demo';

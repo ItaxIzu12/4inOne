@@ -62,7 +62,7 @@ systemd-Timer: Backup (pg_dump + Dateien, age-verschlüsselt) · Aufräumen · (
 | `haushalt` | Aufgaben/Routinen, Einkauf, Zuhause (Verträge, Geräte, Ordner) | 18 | 3 907 | 7 | 11 |
 | `organisation` | Kalender, Aufgaben, Notizen, geteilte Kalender, Abos, Dateien | 24 | 3 316 | 7 | 9 |
 | `reisen` | Reisen, Ablauf, Planung, Packliste, Budget/Aufteilung, Bordkarten | 20 | 3 534 | 8 | 15 |
-| `connections` | Connection Engine: Verbindungen, Vorschläge, abgeleitete Verbindungen (AutoLink), Suche, „Heute“ | 37 | 7 285 | 16 | 6 |
+| `connections` | Connection Engine: Verbindungen, Vorschläge, abgeleitete Verbindungen (AutoLink), Suche, „Heute“, „Plan“ (nur lesend, D42) | 37 | 7 285 | 16 | 6 |
 | `datenexport` | DSGVO-Export aller eigenen Daten | 5 | 491 | 1 | 0 |
 | `monitoring` | Admin-Panel, Anmelde-Ereignisse | 14 | 841 | 1 | 1 |
 | `website` | öffentliche Seitenzählung | 10 | 187 | 1 | 2 |
@@ -219,7 +219,7 @@ Regeln:
 |---|---|---|
 | `core` | Konten, Anmeldung, Haushalt, Kontakte, Benachrichtigungen, Querschnitt | Bereichswissen raus: Onboarding-Status, Einladungs-Ziele, Erinnerungs-Inhalte und Aufräum-Regeln melden sich über `core/registry.py` an; Dateiablage (`private_storage`, Upload-Prüfung) zieht von `organisation` nach `core/files.py` |
 | `finanzen`, `haushalt`, `organisation`, `reisen` | Modelle, Views, Serializer, Services | je ein `public.py`; `haushalt` bucht über `finanzen.public` statt über interne Services |
-| `connections` | Engine, Registry, Vorschläge, „Heute“, Suche | greift nur über `public.py` der Bereiche zu (schrittweise) |
+| `connections` | Engine, Registry, Vorschläge, „Heute“, „Plan“, Suche | greift nur über `public.py` der Bereiche zu (schrittweise) |
 | `integrations` | KI-Client `integrations/ai/` (seit 24.11.2026, abschaltbar) | später ggf. weitere externe Clients (Kalender, Orte) |
 | `datenexport`, `monitoring`, `website` | unverändert | – |
 
@@ -396,7 +396,8 @@ src/app/
 │   │                  form-controls.css und choice-controls.css), Dialog, Symbole, Marke, Abhak-Knopf
 │   │                  (done-toggle), Fehler-/Speicher-Hinweise, Begriffserklärung, Beträge/Währung …
 │   ├── features/      bereichsübergreifende Funktionen mit eigener Logik: Verbindungen, Startleitfaden,
-│   │                  Ausgabenkurve, Import, Anhänge, Einladungen, Beta-Feedback
+│   │                  Ausgabenkurve, Import, Anhänge, Einladungen, Beta-Feedback, Navigation (Verzeichnis,
+│   │                  Favoriten, „+“)
 │   ├── utils/         reine Hilfsfunktionen: Datum/Kalenderwoche, Geräte-Namen, Idempotenz, Link-Token,
 │   │                  Passwort-Richtlinie, „vor x Minuten“, Scroll-Sperre
 │   └── styles/        globale SCSS-Partials (Editorial, Bereichslayout)

@@ -7,7 +7,8 @@ import { HomeLinksApi } from './shared/features/connections/home-links-api.servi
 import { DemoHomeDashboardApi, HomeDashboardApi } from './features/household/data/dashboard-api.service';
 import { PlacesService } from './core/places/places.service';
 import { DemoPlacesService } from './core/places/demo-places.service';
-import { Provider } from '@angular/core';
+import { Provider, inject } from '@angular/core';
+import { NavigationV3 } from './shared/features/navigation/navigation-v3';
 import { Routes } from '@angular/router';
 import { brandTitle } from './core/brand/brand.config';
 import { DEMO_MODE } from './core/demo-context';
@@ -35,6 +36,8 @@ import { DemoOrganisationApi } from './features/organization/data/demo-organizat
 import { OrganisationApi } from './features/organization/data/organization-api.service';
 import { DemoReisenApi } from './features/travel/data/demo-travel-api';
 import { ReisenApi } from './features/travel/data/travel-api.service';
+import { DemoPlanApi } from './features/plan/demo-plan-api';
+import { PlanApi } from './features/plan/plan-api.service';
 import { TripOfflineSync } from './features/travel/shared/trip-offline-sync';
 
 /** Alle Demo-Dienste (nur unter /demo) – auch für Tests, die die Demo als Ganzes prüfen. */
@@ -48,6 +51,7 @@ export const DEMO_PROVIDERS: Provider[] = [
   { provide: PrivateFinanceApi, useClass: DemoPrivateFinanceApi },
   { provide: OrganisationApi, useClass: DemoOrganisationApi },
   { provide: ReisenApi, useClass: DemoReisenApi },
+  { provide: PlanApi, useClass: DemoPlanApi },
   // eigene Instanz unter /demo, damit sie die Demo-API sieht (cachesOffline = false → nichts aufs Gerät)
   TripOfflineSync,
   { provide: FxService, useClass: DemoFxService },
@@ -81,6 +85,22 @@ export const DEMO_ROUTES: Routes = [
         path: '',
         pathMatch: 'full',
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+        data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
+      },
+      {
+        // Woche und alle Aufgaben aus allen Bereichen (D42, Stufe 3); nur mit der neuen Navigation
+        path: 'plan',
+        title: brandTitle('Plan – Demo'),
+        canMatch: [() => inject(NavigationV3).enabled()],
+        loadComponent: () => import('./features/plan/plan-page').then((m) => m.PlanPage),
+        data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
+      },
+      {
+        // Verzeichnis aller Funktionen (D42); ohne die neue Navigation gibt es die Seite nicht
+        path: 'alles',
+        title: brandTitle('Alles – Demo'),
+        canMatch: [() => inject(NavigationV3).enabled()],
+        loadComponent: () => import('./features/directory/directory-page').then((m) => m.DirectoryPage),
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
       },
       {

@@ -1,0 +1,55 @@
+<app-shell>
+  <main id="main-content" class="directory" tabindex="-1">
+    <header>
+      <h1>Alles</h1>
+      <button type="button" class="edit" [attr.aria-pressed]="editing()" (click)="toggleEditing()">
+        <app-icon [name]="editing() ? 'check' : 'star'" aria-hidden="true" />{{ editing() ? 'Fertig' : 'Favoriten ändern' }}
+      </button>
+    </header>
+
+    <section aria-labelledby="favorites-title">
+      <h2 id="favorites-title" class="sr-only">Favoriten</h2>
+      @if (favorites().length) {
+        <ul class="favorites">
+          @for (entry of favorites(); track entry.key) {
+            <li>
+              <a [routerLink]="path(entry)" [queryParams]="entry.query" [attr.data-area]="entry.area">
+                <app-icon [name]="entry.icon" aria-hidden="true" /><span>{{ entry.label }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="hint">Noch keine Favoriten. Wähle „Favoriten ändern“ und tippe an, was du oft brauchst.</p>
+      }
+      @if (editing()) {
+        <p class="hint">Tippe unten an, was oben stehen soll. {{ favorites().length }} von {{ max }} vergeben.</p>
+      }
+      <p class="message" role="status">{{ message() }}</p>
+    </section>
+
+    <div class="groups">
+      @for (group of groups; track group.key) {
+        <section [attr.aria-labelledby]="'group-' + group.key">
+          <h2 [id]="'group-' + group.key">{{ group.label }}</h2>
+          <ul>
+            @for (entry of group.entries; track entry.key) {
+              <li>
+                @if (editing()) {
+                  <button type="button" class="row" [attr.data-area]="entry.area" [attr.aria-pressed]="isFavorite(entry)" (click)="toggle(entry)">
+                    <app-icon [name]="entry.icon" aria-hidden="true" /><span>{{ entry.label }}</span>
+                    <app-icon class="mark" [class.is-on]="isFavorite(entry)" [name]="isFavorite(entry) ? 'check' : 'plus'" aria-hidden="true" />
+                  </button>
+                } @else {
+                  <a class="row" [routerLink]="path(entry)" [queryParams]="entry.query" [attr.data-area]="entry.area">
+                    <app-icon [name]="entry.icon" aria-hidden="true" /><span>{{ entry.label }}</span>
+                  </a>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  </main>
+</app-shell>

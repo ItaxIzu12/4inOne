@@ -12,7 +12,7 @@ import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { SubmissionKey } from '../../../shared/utils/idempotency';
 import { FALLBACK_CATEGORY, FinanceTransaction, GoalPreview, MAX_CATEGORY_NAME, SavingsGoal, budgetOverride, euros, goalCovers, planRange } from '../data/private-finance-api.service';
-import { fixedKey } from '../shared/finance-tabs';
+import { expenseOverrun } from '../shared/finance-tabs';
 import { suggestCategory } from '../shared/category-suggestion';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -404,16 +404,9 @@ export class FinanceEditor {
     summary$.pipe(takeUntilDestroyed(this.ctx.destroy)).subscribe({
       next: (summary) => {
         this.saving.set(false);
-        // Ist die Ausgabe ein vorgemerkter fester Posten, ersetzt sie die Vormerkung — der Betrag ist schon abgezogen.
         const v = this.ctx.form.getRawValue();
-        const reserved = summary.planned_items?.find((i) => i.kind === 'RECURRING' && i.key === fixedKey(v.note, v.category));
-        const effective = extra - (reserved && v.type === 'EXPENSE' ? Number(reserved.amount) : 0);
-        if (effective <= 0) return proceed();
-        const after = summary.available === null ? null : Number(summary.available) - effective;
-        if (summary.available !== null && after !== null && after < 0) {
-          this.ctx.overrun.set({ available: summary.available, over: (-after).toFixed(2) });
-          return;
-        }
+        const over = expenseOverrun(summary, extra, v.note, v.category);
+        if (over) return this.ctx.overrun.set(over);
         proceed();
       },
       // Die Prüfung ist eine Hilfe, keine Bedingung: schlägt sie fehl, wird normal gebucht.

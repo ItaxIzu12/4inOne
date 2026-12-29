@@ -359,6 +359,9 @@ class UserPreference(models.Model):
     external_places = models.BooleanField(null=True, blank=True, default=None)
     # Travel E3 (27.12.2026): Bundesland für gesetzliche Feiertage (core/holidays.py); leer = Feiertage zählen nicht mit.
     federal_state = models.CharField(max_length=2, choices=FEDERAL_STATES, blank=True, default='')
+    # V3 Stufe 1 (28.12.2026, D42): Favoriten der Navigation, Schlüssel aus dem Verzeichnis „Alles“ in Reihenfolge.
+    # None = nie geändert (die App zeigt ihren Standard), [] = bewusst keine.
+    favorites = models.JSONField(null=True, blank=True, default=None)
 
 
 def reminder_email_for(user) -> str:
@@ -380,6 +383,12 @@ def external_places_for(user) -> bool | None:
 def federal_state_for(user) -> str:
     preference = UserPreference.objects.filter(user=user).only('federal_state').first()
     return preference.federal_state if preference else ''
+
+
+def favorites_for(user) -> list[str] | None:
+    """Favoriten der Navigation; None = nie geändert, die App zeigt ihren Standard."""
+    preference = UserPreference.objects.filter(user=user).only('favorites').first()
+    return preference.favorites if preference else None
 
 
 def home_currency_for(user) -> str:

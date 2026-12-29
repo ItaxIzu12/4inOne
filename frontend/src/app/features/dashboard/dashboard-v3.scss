@@ -1,0 +1,44 @@
+// Startseite in der neuen Navigation (D42, Stufe 2): links der Tag, rechts „Im Blick“ und „Morgen“. Zeilen, Karten und
+// Farben sind die des Tagesplans (dashboard.scss) – hier steht nur, was abweicht.
+.board--day {
+  grid-template-areas: 'today side';
+}
+// Kopfzeilen gleich hoch (links steht „Alle anzeigen“ mit 44 px), damit die Karten auf einer Linie beginnen
+.board--day .plan__head {
+  min-height: 44px;
+  align-items: center;
+}
+.day-side {
+  display: grid;
+  grid-area: side;
+  align-content: start;
+  gap: var(--space-6);
+}
+a.today-row {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+.today-row--untimed {
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+}
+.today-list--plain {
+  padding: var(--space-2);
+}
+// Zweite Zeile umbrechen statt abschneiden: „etwa 165 € pro Tag“ muss auch am Handy lesbar sein
+.today-list--plain .item-copy small {
+  white-space: normal;
+}
+// Keine Schiene: Hinweise und Morgen sind keine Zeitleiste
+.today-list--plain:has(> li + li)::before {
+  content: none;
+}
+@media (max-width: 1100px) {
+  .board--day {
+    grid-template-areas: 'today' 'side';
+  }
+}
+@media (max-width: 760px) {
+  .today-row--untimed {
+    grid-template-columns: 36px minmax(0, 1fr) 16px;
+  }
+}

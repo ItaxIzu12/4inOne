@@ -1,3 +1,4 @@
+import { onCaptured } from '../../shared/features/navigation/quick-add';
 import { MASKED_AMOUNT, amountsHidden } from './data/amount-privacy';
 import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
@@ -493,6 +494,7 @@ export class PrivateFinance {
   });
   constructor() {
     if (!this.demoMode) this.guide.load(); // „ausgeblendet“ steht im Konto
+    onCaptured(['finance'], () => this.load());
     // Reiter aus der Adresse (?tab=expenses …), wie in Haushalt, Organisation und Reisen.
     const linkedTab = this.route.snapshot.queryParamMap.get('tab');
     if (FINANCE_TABS.some((t) => t.key === linkedTab) || linkedTab === 'expenses' || linkedTab === 'income')
@@ -503,6 +505,8 @@ export class PrivateFinance {
     this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed(this.destroy)).subscribe((q) => {
       const next = q.get('tab');
       if (next !== this.tab() && FINANCE_TABS.some((t) => t.key === next)) this.selectTab(next as FinanceTab);
+      // „+“ steht auf jeder Seite (D42): ?neu= kommt auch an, während Finanzen offen ist. Beim ersten Laden übernimmt load().
+      if (this.summary() !== null) this.openNewFromQuery();
     });
     this.load();
     // Ändert sich etwas im Dialog, gilt die Warnung nicht mehr.

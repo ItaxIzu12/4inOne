@@ -5,7 +5,7 @@ import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap,
 import { AppIcon, IconName } from '../../ui/icons/app-icon';
 import { GlobalSearchService, SEARCH_MIN_LENGTH, SearchItem, SearchResult } from './global-search.service';
 
-const DOMAIN_ICON: Record<string, IconName> = { finanzen: 'finance', haushalt: 'household', organisation: 'calendar', reisen: 'travel' };
+const DOMAIN_ICON: Record<string, IconName> = { finanzen: 'finance', haushalt: 'household', organisation: 'calendar', reisen: 'travel', personen: 'people' };
 
 /**
  * O4 – Globale Suche in der Kopfzeile: Tippen zeigt Treffer aus allen Bereichen, gruppiert nach Art, mit Bereichs-
