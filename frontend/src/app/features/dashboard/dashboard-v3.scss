@@ -42,3 +42,55 @@ a.today-row {
     grid-template-columns: 36px minmax(0, 1fr) 16px;
   }
 }
+
+// Aufgabe zum Abhaken: 44-px-Haken über dem 36-px-Feld der Zeitleiste; der Rest der Zeile führt zum Eintrag
+.task-row {
+  position: relative;
+  box-sizing: border-box;
+  cursor: default;
+  --check-color: var(--tone);
+}
+.task-row app-done-toggle {
+  position: relative;
+  z-index: 1;
+  margin: -4px;
+  // Deckt die Zeitleiste hinter dem Kreis ab, auch wenn er gesperrt und blasser ist
+  background: radial-gradient(circle, var(--surface-card) 11px, transparent 11px);
+}
+.task-row__open {
+  display: grid;
+  grid-column: 3 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.task-row__open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+}
+.task-row__open:focus-visible {
+  outline: none;
+}
+.task-row__open:focus-visible::after {
+  border-radius: var(--radius-md);
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.task-row.is-done strong {
+  color: var(--text-secondary);
+  font-weight: var(--fw-medium);
+  text-decoration: line-through;
+}
+.task-row.is-done .time {
+  color: var(--text-secondary);
+}

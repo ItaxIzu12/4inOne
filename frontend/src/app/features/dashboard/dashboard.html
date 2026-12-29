@@ -1,4 +1,7 @@
 <app-shell [dashboardHeader]="true" [searchValue]="boardQuery()" (dashboardQuery)="boardQuery.set($event)">
+  @if (navigationV3()) {
+    <app-save-feedback [message]="ticks.message()" [stamp]="ticks.stamp()" [actionLabel]="ticks.actionLabel()" (action)="ticks.runAction()" (dismissed)="ticks.dismiss()" />
+  }
   <!-- Startseite (27.10.2026, Neugestaltung): große Begrüßung, darunter links der Tag als Zeitleiste, rechts
        Finanzen (noch verfügbar, Tagessatz, Ausgabenkurve, letzte Transaktionen), Demnächst (Reise, Haushalt) und Für
        dich. Alle Zahlen echt, jede Karte ein Weg in ihren Bereich. -->
@@ -125,6 +128,11 @@
               <div class="skeleton" role="status" aria-label="Dein Tag wird geladen"><span></span><span></span><span></span></div>
             } @else if (todayError()) {
               <div class="state"><p [appErrorNotice]="todayError()">{{ todayError() }}</p><button class="head-link" (click)="loadToday()">Erneut versuchen</button></div>
+            } @else if (!items.length && dayIncomplete()) {
+              <div class="state">
+                <h3>Dein Tag ist gerade nicht vollständig</h3>
+                <p>Einige Termine oder Aufgaben ließen sich nicht laden.</p>
+              </div>
             } @else if (!items.length) {
               <div class="state">
                 <h3>Heute ist nichts Dringendes offen</h3>
@@ -135,7 +143,7 @@
               @if (overdue.length) {
                 <h3 class="plan__group plan__group--late">Überfällig</h3>
                 <ul class="today-list today-list--late">
-                  @for (item of overdue; track $index) {
+                  @for (item of overdue; track rowKey(item)) {
                     <li><ng-container *ngTemplateOutlet="row; context: { $implicit: item }" /></li>
                   }
                 </ul>
@@ -144,6 +152,9 @@
               @if (lead; as first) {
                 <ul class="today-list">
                   <li>
+                    @if (canTick(first)) {
+                      <ng-container *ngTemplateOutlet="taskLine; context: { $implicit: first, lead: true }" />
+                    } @else {
                     <button [class]="'today-row today-row--lead ' + first.tone" (click)="openItem(first)">
                       <span class="time">{{ first.time === 'Heute' ? '' : first.time }}</span>
                       <span class="row__icon" aria-hidden="true"><app-icon [name]="areaIcon(first.tone)" /></span>
@@ -157,6 +168,7 @@
                         <app-icon class="chevron" name="arrow" aria-hidden="true" />
                       }
                     </button>
+                    }
                   </li>
                 </ul>
               } @else {
@@ -166,7 +178,7 @@
                 @if (later.length) {
                   <h3 class="plan__group">Später</h3>
                   <ul class="today-list">
-                    @for (item of later; track $index) {
+                    @for (item of later; track rowKey(item)) {
                       <li><ng-container *ngTemplateOutlet="row; context: { $implicit: item }" /></li>
                     }
                   </ul>
@@ -174,7 +186,7 @@
                 @if (untimed.length) {
                   <h3 class="plan__group">Ohne Uhrzeit</h3>
                   <ul class="today-list">
-                    @for (item of untimed; track $index) {
+                    @for (item of untimed; track rowKey(item)) {
                       <li><ng-container *ngTemplateOutlet="row; context: { $implicit: item }" /></li>
                     }
                   </ul>
@@ -182,7 +194,7 @@
                 @if (past.length) {
                   <h3 class="plan__group">Vorbei</h3>
                   <ul class="today-list today-list--past">
-                    @for (item of past; track $index) {
+                    @for (item of past; track rowKey(item)) {
                       <li><ng-container *ngTemplateOutlet="row; context: { $implicit: item }" /></li>
                     }
                   </ul>
@@ -192,12 +204,39 @@
           </div>
           <!-- Eine Zeilen-Form für alles: Zeit · Bereichsfeld auf der Zeitleiste · Titel/Hinweis · Pfeil -->
           <ng-template #row let-item>
+            @if (canTick(item)) {
+              <ng-container *ngTemplateOutlet="taskLine; context: { $implicit: item, lead: false }" />
+            } @else {
             <button [class]="'today-row ' + item.tone" [class.is-late]="item.late" [class.is-past]="isPast(item)" (click)="openItem(item)">
               <span class="time">{{ item.time === 'Heute' ? '' : item.time }}</span>
               <span class="row__icon" aria-hidden="true"><app-icon [name]="areaIcon(item.tone)" /></span>
               <span class="item-copy"><strong>{{ item.title }}</strong><small>@if (item.late) {<span class="sr-only">überfällig · </span>}{{ isPast(item) ? 'vorbei · ' : '' }}{{ hintOf(item) }}</small></span>
               <app-icon class="chevron" name="arrow" aria-hidden="true" />
             </button>
+            }
+          </ng-template>
+          <!-- Aufgabe (V3): der Haken steht an der Stelle des Bereichsfelds, der Rest der Zeile führt zum Eintrag -->
+          <ng-template #taskLine let-item let-lead="lead">
+            @for (entry of [item]; track rowKey(entry)) {
+              <div [class]="'today-row task-row ' + entry.tone" [class.today-row--lead]="lead" [class.is-done]="isDone(entry)" [class.is-late]="entry.late && !isDone(entry)" [class.is-past]="isPast(entry)" [attr.data-task]="rowKey(entry)">
+                <span class="time">{{ entry.time === 'Heute' ? '' : entry.time }}</span>
+                <app-done-toggle
+                  [done]="isDone(entry)"
+                  [label]="tickLabel(entry.title, isDone(entry))"
+                  [disabled]="ticks.busy().has(rowKey(entry)) || !entry.task.can_complete"
+                  [hint]="entry.task.can_complete ? null : 'nur ansehen'"
+                  (toggle)="toggleTask(entry)"
+                />
+                <button type="button" class="task-row__open" (click)="openItem(entry)">
+                  <span class="item-copy"><strong>{{ entry.title }}</strong><small>@if (entry.late && !isDone(entry)) {<span class="sr-only">überfällig · </span>}{{ isDone(entry) ? areaOf(entry) + ' · erledigt' : hintOf(entry) }}</small></span>
+                  @if (lead && !isDone(entry) && until(entry)) {
+                    <span class="until">{{ until(entry) }}</span>
+                  } @else {
+                    <app-icon class="chevron" name="arrow" aria-hidden="true" />
+                  }
+                </button>
+              </div>
+            }
           </ng-template>
         </section>
 
@@ -232,7 +271,7 @@
                     }
                   </ul>
                 } @else {
-                  <p class="plan__card plan__done">Morgen steht noch nichts an.</p>
+                  <p class="plan__card plan__done">{{ dayIncomplete() ? 'Morgen ließ sich nicht vollständig laden.' : 'Morgen steht noch nichts an.' }}</p>
                 }
               </section>
             }

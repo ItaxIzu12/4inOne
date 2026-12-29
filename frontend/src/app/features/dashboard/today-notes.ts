@@ -1,7 +1,7 @@
 import { IconName } from '../../shared/ui/icons/app-icon';
 import { isoDay } from '../../shared/utils/dates/calendar-week';
 import { TaskDto } from '../household/data/household-api.service';
-import { PersonalEvent, PersonalTask } from '../organization/data/organization-api.service';
+import { PersonalEvent, PersonalTask, SubscribedEventDto } from '../organization/data/organization-api.service';
 import { TodayDeadline, TomorrowItem } from './today-api.service';
 
 /**
@@ -91,20 +91,21 @@ export function tomorrowLinks(items: TomorrowItem[], base = ''): DayLink[] {
   return items.map((item) => {
     const area = AREA[item.domain];
     let query: Record<string, string | number>;
-    if (item.domain === 'organisation') query = { kind: item.kind, id: item.id };
+    if (item.domain === 'organisation') query = item.kind === 'subscribed' ? { tab: 'calendar' } : { kind: item.kind, id: item.id };
     else if (item.domain === 'haushalt') query = item.kind === 'deadline' ? deadlineQuery(item.art) : { tab: 'aufgaben', task: item.id };
     else query = { trip: item.trip_id!, ...(item.kind === 'event' ? {} : { tab: 'planung' }) };
     return {
       key: `${item.domain}-${item.kind}-${item.id}-${item.time ?? ''}`, tone: area.tone, icon: area.icon, time: item.time ?? '',
-      title: item.title, meta: [area.label, item.context].filter(Boolean).join(' · '), path: `${base}/${item.domain}`, query,
+      title: item.title, meta: [area.label, item.local ? 'Ortszeit' : '', item.context].filter(Boolean).join(' · '), path: `${base}/${item.domain}`, query,
     };
   });
 }
 
 /** Demo ohne Server: dieselbe Auswahl und Reihenfolge wie backend/connections/today.py (Haushalt: meine und nicht zugeteilte). */
-export function demoTomorrow(events: PersonalEvent[], tasks: PersonalTask[], household: TaskDto[], day: string, me: string): TomorrowItem[] {
+export function demoTomorrow(events: PersonalEvent[], tasks: PersonalTask[], household: TaskDto[], day: string, me: string, subscribed: SubscribedEventDto[] = []): TomorrowItem[] {
   const rows: TomorrowItem[] = [
     ...events.map((e) => ({ domain: 'organisation' as const, kind: 'event' as const, id: e.id, title: e.title, context: e.location, time: e.all_day || isoDay(new Date(e.starts_at)) < day ? null : clock(e.starts_at) })),
+    ...subscribed.filter((e) => isoDay(new Date(e.starts_at)) === day).map((e) => ({ domain: 'organisation' as const, kind: 'subscribed' as const, id: e.id, title: e.title, context: e.subscription_name, time: e.all_day ? null : clock(e.starts_at) })),
     ...tasks.filter((t) => t.due_date === day && t.status !== 'DONE' && !t.parent_id).map((t) => ({ domain: 'organisation' as const, kind: 'task' as const, id: t.id, title: t.title, context: '', time: t.due_time?.slice(0, 5) ?? null })),
     ...household.filter((t) => t.due_date === day && (!t.assigned_to || t.assigned_to_name === me)).map((t) => ({ domain: 'haushalt' as const, kind: 'task' as const, id: t.id, title: t.title, context: '', time: t.due_time?.slice(0, 5) ?? null })),
   ];

@@ -1,6 +1,7 @@
 """O1 – Erinnerung per E-Mail: freiwillig, nur bestätigte Adressen, nur eigene/sichtbare Einträge, nie doppelt."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -14,7 +15,7 @@ from core.models import Household, HouseholdMembership, UserPreference
 from connections.reminders import due_today, send_due_reminders
 from haushalt.models import FolderEntry, Task as HouseholdTask
 from organisation.models import PersonalTask
-from reisen.models import Trip, TripTask
+from reisen.models import Trip, TripEvent, TripTask
 
 pytestmark = pytest.mark.django_db
 
@@ -60,6 +61,19 @@ def test_daily_digest_lists_today_tasks_and_near_deadlines_of_the_person_only():
         assert expected in message.body, expected
     for hidden in ('Bens Geheimnis', 'Bens Aufgabe', 'Später'):
         assert hidden not in message.body, hidden
+
+
+def test_digest_names_local_times_and_never_the_placeholder_noon():
+    anna, today, tokyo = _user('anna'), timezone.localdate(), ZoneInfo('Asia/Tokyo')
+    trip = Trip.objects.create(owner=anna, title='Tokio', start_date=today, end_date=today + timedelta(days=2))
+    for title, clock, untimed in (('Tempel', time(20), False), ('Bummeln', time(12), True)):
+        TripEvent.objects.create(trip=trip, title=title, starts_at=datetime.combine(today, clock, tzinfo=tokyo), timezone='Asia/Tokyo', untimed=untimed)
+
+    send_due_reminders(today)
+
+    body = mail.outbox[0].body
+    assert '20:00 Ortszeit  Tempel (Tokio)' in body
+    assert 'heute  Bummeln (Tokio)' in body and '12:00' not in body
 
 
 def test_never_twice_a_day_nothing_without_content_and_only_verified_addresses():

@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { DEMO_MODE } from '../../core/demo-context';
 import { AppShell } from '../../layout/app-shell';
 import { connectionErrorMessage } from '../../shared/features/connections/connections-section';
@@ -11,16 +11,13 @@ import { AreaTab, AreaTabs } from '../../shared/ui/data/area-tabs';
 import { StateBlock } from '../../shared/ui/data/state-block';
 import { DoneToggle } from '../../shared/ui/done-toggle/done-toggle';
 import { AppIcon } from '../../shared/ui/icons/app-icon';
-import { Feedback, SaveFeedback, feedbackAction, feedbackText } from '../../shared/ui/save-feedback/save-feedback';
+import { SaveFeedback } from '../../shared/ui/save-feedback/save-feedback';
 import { calendarWeek, isoDay } from '../../shared/utils/dates/calendar-week';
-import { PlanApi, PlanCompletion, PlanOverview, PlanTask, PlanTrip } from './plan-api.service';
-import { PlanRow, addDays, areaLabel, planDays, rangeLabel, taskGroups, taskKey, taskRow, weekStart } from './plan-logic';
+import { PlanApi, PlanCompletion, PlanOverview, PlanTrip } from './plan-api.service';
+import { PlanRow, addDays, areaLabel, planDays, rangeLabel, taskGroups, taskRow, weekStart } from './plan-logic';
+import { TaskTicks, taskKey, tickLabel } from './task-ticks';
 
 type View = 'woche' | 'aufgaben';
-interface Ticked {
-  task: PlanTask;
-  undo: () => Observable<unknown>;
-}
 
 /**
  * „Plan“ (D42, V3 Stufe 3): die Woche und alle offenen Aufgaben aus Organisation, Haushalt und Reisen. Die Seite liest
@@ -30,14 +27,14 @@ interface Ticked {
 @Component({
   selector: 'app-plan-page',
   imports: [AppIcon, AppShell, AreaTabs, DoneToggle, NgTemplateOutlet, RouterLink, SaveFeedback, StateBlock],
-  providers: [PlanCompletion],
+  providers: [PlanCompletion, TaskTicks],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './plan-page.html',
   styleUrl: './plan-page.scss',
 })
 export class PlanPage {
   private readonly api = inject(PlanApi);
-  private readonly completion = inject(PlanCompletion);
+  protected readonly ticks = inject(TaskTicks);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyed = inject(DestroyRef);
@@ -63,12 +60,9 @@ export class PlanPage {
   protected readonly error = signal('');
   private request?: Subscription;
 
-  /** In dieser Sitzung abgehakt: bleibt durchgestrichen stehen, damit ein Vertipper sichtbar und umkehrbar ist. */
-  private readonly ticked = signal<ReadonlyMap<string, Ticked>>(new Map());
-  protected readonly busy = signal<ReadonlySet<string>>(new Set());
-  private readonly done = computed(() => new Set(this.ticked().keys()));
+  private readonly done = this.ticks.done;
   private readonly tasks = computed(() => {
-    const ticked = this.ticked();
+    const ticked = this.ticks.ticked();
     return [...(this.data()?.tasks ?? []).filter((t) => !ticked.has(taskKey(t))), ...[...ticked.values()].map((t) => t.task)];
   });
 
@@ -88,12 +82,10 @@ export class PlanPage {
   protected readonly groups = computed(() => taskGroups(this.tasks(), this.done(), this.today(), this.base));
   protected readonly failed = computed(() => (this.data()?.failed ?? []).map(areaLabel).join(', '));
 
-  protected readonly notice = signal<Feedback | null>(null);
-  protected readonly noticeStamp = signal(0);
-  protected readonly noticeText = computed(() => feedbackText(this.notice()));
-  protected readonly noticeAction = computed(() => feedbackAction(this.notice()));
-
   constructor() {
+    this.ticks.changed = () => this.load();
+    this.ticks.reopened = (task) =>
+      this.loaded.update((l) => l && { ...l, data: { ...l.data, tasks: [...l.data.tasks.filter((t) => taskKey(t) !== taskKey(task)), task] } });
     effect(() => {
       this.start();
       untracked(() => this.load());
@@ -127,55 +119,8 @@ export class PlanPage {
     this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge' });
   }
 
-  protected toggle(row: PlanRow): void {
-    const task = row.task!;
-    if (this.busy().has(row.key)) return;
-    const ticked = this.ticked().get(row.key);
-    if (ticked) this.reopen(row.key, ticked);
-    else
-      this.run(row.key, this.completion.complete(task), (undo) => {
-        const entry = { task, undo };
-        this.ticked.update((all) => new Map(all).set(row.key, entry));
-        this.say({ message: `„${task.title}“ erledigt.`, actionLabel: 'Rückgängig', action: () => this.reopen(row.key, entry) });
-      });
-  }
-  private reopen(key: string, entry: Ticked): void {
-    if (this.busy().has(key)) return;
-    this.run(key, entry.undo(), () => {
-      this.ticked.update((all) => new Map([...all].filter(([k]) => k !== key)));
-      this.loaded.update((l) => l && { ...l, data: { ...l.data, tasks: [...l.data.tasks.filter((t) => taskKey(t) !== key), entry.task] } });
-      this.say(`„${entry.task.title}“ ist wieder offen.`);
-    });
-  }
-  private run<T>(key: string, request: Observable<T>, then: (result: T) => void): void {
-    this.busy.update((all) => new Set(all).add(key));
-    const free = () => this.busy.update((all) => new Set([...all].filter((k) => k !== key)));
-    // Bewusst nicht an die Seite gebunden: Wer gleich weitergeht, hat trotzdem abgehakt
-    request.subscribe({
-      next: (result) => {
-        free();
-        then(result);
-        this.load(); // Routinen rücken weiter
-      },
-      error: (e) => {
-        free();
-        this.say(`Das hat nicht geklappt. ${connectionErrorMessage(e, 'Bitte versuche es noch einmal.')}`);
-      },
-    });
-  }
-
-  private say(feedback: Feedback): void {
-    this.notice.set(feedback);
-    this.noticeStamp.update((n) => n + 1);
-  }
-  protected runNotice(): void {
-    const action = this.noticeAction()?.action;
-    this.notice.set(null);
-    action?.();
-  }
-
   protected toggleLabel(row: PlanRow): string {
-    return row.done ? `${row.title} wieder öffnen` : `${row.title} als erledigt markieren`;
+    return tickLabel(row.title, row.done);
   }
   protected tripRange(trip: PlanTrip): string {
     return rangeLabel(trip.start_date, trip.end_date);

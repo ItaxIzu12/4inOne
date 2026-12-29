@@ -190,6 +190,30 @@ Vorschlag. Alles davon steht weiter in seinem Bereich, der Verknüpfungs-Vorschl
 Einladungen, E-Mail-Bestätigung und „Dein Start mit Lumiknot“ bleiben.
 
 **Schnittstelle** `GET /api/v1/today/` (`connections/today.py`): `tomorrow=1` ergänzt `tomorrow` (`date`, `items`, `count`) mit
-denselben Sichtbarkeitsregeln wie heute. `failed` nennt Bereiche, die der Server nicht lesen konnte; sie sind dann `null`, der
-Rest stimmt, die Seite bietet „Erneut versuchen“ an. Das gilt auch für die bisherige Startseite. Ein echtes Konto lädt in
-V3 weder Haushalt-Übersicht noch Transaktionen noch die Termine einzeln.
+denselben Sichtbarkeitsregeln wie heute. `failed` nennt Bereiche, die der Server nicht lesen konnte; sie sind dann `null`
+(Organisation: eine leere Liste), der Rest stimmt, die Seite bietet „Erneut versuchen“ an. Das gilt auch für die bisherige
+Startseite. Ein echtes Konto lädt in V3 weder Haushalt-Übersicht noch Transaktionen noch die Termine einzeln.
+
+### Abhaken (29.12.2026, nur mit `navigationV3`)
+
+Aufgaben aus Organisation, Haushalt und Reisen haben in „Heute“ einen Haken, Termine, Fristen und Erinnerungen nicht. Gespeichert
+wird im Bereich selbst; Heute und Plan teilen sich Auswahl (`connections/open_tasks.py`) und Logik (`features/plan/task-ticks.ts`).
+
+- **Rückgängig** über die Meldung oder den Haken selbst. Erledigtes bleibt durchgestrichen an seinem Platz, bis man die Seite
+  verlässt, zählt nicht mehr mit und belegt keinen der drei bzw. fünf sichtbaren Plätze.
+- **„Als Nächstes“** rückt erst weiter, wenn die Meldung weg ist. Ein zweites Antippen trifft so nie die nächste Aufgabe.
+- **Gesperrt** ist der Haken bei `can_complete: false` (Reise nur ansehen), die Zeile sagt „nur ansehen“.
+- **Routinen:** Mitgeschickt wird der fällige Tag; derselbe Termin zählt nur einmal. Danach ist der nächste Termin eine neue Zeile.
+
+### Korrekturen vom 29.12.2026 (alte und neue Navigation)
+
+- **Ausfall:** Auch die Organisation ist jetzt abgesichert; vorher scheiterte dann ganz „Heute“ mit 500. Fehlt ein Bereich
+  mit Terminen oder Aufgaben, behauptet die Seite nicht mehr, der Tag oder der Morgen sei frei.
+- **Reisezeiten:** Heute, Morgen, Plan und die Erinnerungs-E-Mail lesen Reisetermine aus einer Quelle
+  (`connections/schedule.py`). Jeder Termin hat `time` (Uhrzeit am Ort, leer ohne Uhrzeit) und `local` (andere Zeitzone als
+  deine, die Zeile sagt dann „Ortszeit“). `at` bleibt der Zeitpunkt selbst: Danach richten sich Reihenfolge, „vorbei“ und
+  „in 2 Std.“. Deshalb kann 20:00 Ortszeit vor 14:00 stehen.
+- **Neu in der Liste:** Buchungen, die nur einen Tag haben (etwa ein Check-in ohne Uhrzeit), und Termine aus abonnierten
+  Kalendern (`subscribed`, nur eigene Abos). Ein Programmpunkt, der schon als eigener Termin übernommen ist, steht nur einmal da.
+- **Abos ohne Uhrzeit** (Ferien, Feiertage) stehen unter „Ohne Uhrzeit“, zählen aber nicht als offener Punkt und werden nie
+  „Als Nächstes“. In der Erinnerungs-E-Mail fehlen Abos bewusst, sonst käme an jedem Ferientag eine.

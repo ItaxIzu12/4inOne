@@ -165,12 +165,15 @@ test('Übersicht priorisiert Budget, Zahlungen und Buchungen an beiden Bildschir
   await page.setViewportSize({ width: 1440, height: 1000 });
   await setup(page);
   const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
-  const hero = await box('.ov-hero');
-  const upcoming = await box('.ov-upcoming');
-  const tx = await box('.ov-tx');
-  expect(upcoming.x).toBeGreaterThan(hero.x + hero.width - 1);
-  expect(upcoming.y).toBeCloseTo(hero.y);
-  expect(tx.y).toBeLessThan((await box('.ov-figures')).y);
+  // Nacheinander gemessen: solange Inhalte nachladen, verschiebt sich die Aufteilung zwischen zwei Messungen (CI 29.12.2026)
+  await expect(async () => {
+    const hero = await box('.ov-hero');
+    const upcoming = await box('.ov-upcoming');
+    const tx = await box('.ov-tx');
+    expect(upcoming.x).toBeGreaterThan(hero.x + hero.width - 1);
+    expect(upcoming.y).toBeCloseTo(hero.y);
+    expect(tx.y).toBeLessThan((await box('.ov-figures')).y);
+  }).toPass({ timeout: 10_000 });
   await page.setViewportSize({ width: 390, height: 900 });
   const order = await page.evaluate(() => ['.ov-hero', '.ov-upcoming', '.ov-tx', '.ov-figures', '.ov-trend']
     .map((s) => document.querySelector(s)!.getBoundingClientRect().top));

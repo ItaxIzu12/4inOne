@@ -8,28 +8,24 @@ Wie bei „Heute“ (today.py) gilt je Abschnitt die Sichtbarkeitsregel des Bere
   nach derselben Regel wie die Erinnerung (reisen/due_rules.py).
 - Reisen: Zeiträume der sichtbaren, nicht abgesagten Reisen.
 
-Abgehakt wird im Bereich selbst. `can_complete` sagt vorher, ob er das zulässt: Wer eine Reise nur ansehen darf, sieht
-die eigene Aufgabe, kann sie dort aber nicht ändern.
+Abgehakt wird im Bereich selbst; Auswahl und Zeilenform der Aufgaben teilt sich die Seite mit „Heute“ (open_tasks.py).
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import date
 
-from django.db.models import F, Q
+from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from connections import auto_links
+from connections import auto_links, open_tasks
 from connections.models import AutoKind, ObjectType
 from connections.registry import KINDS
-from connections.today import _clock, _household_tasks, section_reader
+from connections.schedule import in_period, span, subscribed_events, trip_events
+from connections.today import section_reader
 from haushalt import services as haushalt_services
-from organisation import services as organisation_services, subscriptions
-from organisation.models import PersonalTask
-from reisen.access import trips_editable_by
-from reisen.booking_moments import moments, visible_bookings
-from reisen.due_rules import own_reminders_between, task_audience_q
+from organisation import services as organisation_services
 from reisen.lifecycle import reminder_trips
-from reisen.models import Trip, TripEvent, TripTask
+from reisen.models import Trip
 
 MAX_DAYS = 62
 # Je Bereich; darüber sagt `truncated`, dass die Liste nicht vollständig ist
@@ -49,34 +45,19 @@ def _period(start, end) -> tuple[date, date]:
     return first, last
 
 
-def _span(starts, ends, all_day, tz) -> dict:
-    """Tag(e) und Uhrzeit in `tz`. Endet etwas um Mitternacht, gehört der neue Tag nicht mehr dazu."""
-    first = starts.astimezone(tz)
-    last = ends.astimezone(tz) if ends else first
-    if not all_day and last > first and last.time() == time.min:
-        last -= timedelta(microseconds=1)
-    return {
-        'date': first.date().isoformat(),
-        'end_date': last.date().isoformat() if last.date() > first.date() else None,
-        'time': None if all_day else first.strftime('%H:%M'),
-    }
-
-
-def _in_period(row, start, end) -> bool:
-    return row['date'] <= end.isoformat() and (row['end_date'] or row['date']) >= start.isoformat()
+def _plan_row(row, *fields) -> dict:
+    return {name: row[name] for name in (*fields, 'date', 'end_date', 'time')}
 
 
 def _organisation_events(user, start, end, tz):
     rows = [
         {'domain': 'organisation', 'kind': 'event', 'id': event.pk, 'title': event.title, 'context': event.location,
-         **_span(starts, ends, event.all_day, tz)}
+         **span(starts, ends, event.all_day, tz)}
         for event, starts, ends in organisation_services.events_between(user, start, end, tz)
     ]
-    # Abos gehören nur der Person selbst; der Name des Abos sagt, woher der Termin kommt
     rows += [
-        {'domain': 'organisation', 'kind': 'subscribed', 'id': event.pk, 'title': event.title, 'context': event.subscription.name,
-         **_span(event.starts_at, event.ends_at, event.all_day, tz)}
-        for event in subscriptions.events_between(user, start, end, tz)
+        {'domain': 'organisation', 'kind': 'subscribed', **_plan_row(row, 'id', 'title', 'context')}
+        for row in subscribed_events(user, start, end, tz)
     ]
     return rows
 
@@ -103,56 +84,11 @@ def _trip_rows(user, start, end):
 
 
 def _trip_events(user, start, end, tz):
-    """Programmpunkte und Buchungen in der Ortszeit (`local`: der Ort hat eine eigene Zone), Erinnerungen in meiner Zeit."""
     # Alle Reisen, nicht nur die der Woche: Erinnerungen und der Check-in-Beginn liegen oft lange vor der Abreise
-    trips = {t.pk: t for t in _trips(user)}
-    if not trips:
-        return []
-    # Ein Tag Rand für Ortszeiten jenseits der Datumsgrenze; `_in_period` schneidet genau zu
-    edge = timedelta(days=1)
-    lower = datetime.combine(start - edge, time.min, tzinfo=tz)
-    upper = datetime.combine(end + 2 * edge, time.min, tzinfo=tz)
-    # Als eigener Termin verknüpfte Programmpunkte stehen schon unter Organisation
-    linked = auto_links._linked_event_keys(user, list(trips))
-
-    def row(kind, pk, trip_id, title, span, local):
-        return {'domain': 'reisen', 'kind': kind, 'id': pk, 'trip_id': trip_id, 'title': title, 'context': trips[trip_id].title,
-                **span, 'local': local}
-
-    def place(name):
-        zone = organisation_services.zone_or_default(name) if name else tz
-        return zone, zone.key != tz.key
-
-    rows = []
-    events = TripEvent.objects.filter(trip_id__in=trips, starts_at__lt=upper).filter(Q(starts_at__gte=lower) | Q(ends_at__gte=lower))
-    for event in events.order_by('starts_at', 'id'):
-        zone, local = place(event.timezone)
-        span = _span(event.starts_at, event.ends_at, False, zone)
-        if event.untimed:  # nur der Tag zählt
-            span['time'], local = None, False
-        if (event.trip_id, event.title.strip().casefold(), timezone.localtime(event.starts_at).date()) not in linked:
-            rows.append(row('event', event.pk, event.trip_id, event.title, span, local))
-    window = Q()
-    for field in ('starts_at', 'ends_at', 'checkin_opens_at'):
-        window |= Q(**{f'{field}__gte': lower, f'{field}__lt': upper})
-    # Lange Aufenthalte und Fahrten beginnen womöglich vorher und enden später
-    window |= Q(starts_at__lt=lower, ends_at__gte=upper)
-    for booking in visible_bookings(user, list(trips)).filter(window):
-        for m in moments(booking):
-            if m.starts_at:
-                zone, local = place(m.timezone)
-                span = _span(m.starts_at, m.ends_at, False, zone)
-            else:
-                span, local = {'date': m.day.isoformat(), 'end_date': None, 'time': None}, False
-            rows.append(row('booking', m.key, booking.trip_id, m.title, span, local))
-    for r in own_reminders_between(user, Trip.objects.filter(pk__in=trips), lower, upper):
-        rows.append(row('reminder', r.pk, r.trip_id, r.title, _span(r.remind_at, None, False, tz), False))
-    return rows
-
-
-def _task(domain, task, **more):
-    return {'domain': domain, 'id': task.pk, 'title': task.title, 'context': '', 'due_date': task.due_date.isoformat() if task.due_date else None,
-            'due_time': _clock(task.due_time), 'can_complete': True, **more}
+    return [
+        {'domain': 'reisen', 'kind': row['kind'], 'id': row['key'], **_plan_row(row, 'trip_id', 'title', 'context'), 'local': row['local']}
+        for row in trip_events(user, _trips(user), start, end, tz)
+    ]
 
 
 def _due_first(queryset):
@@ -161,26 +97,17 @@ def _due_first(queryset):
 
 
 def _organisation_tasks(user):
-    tasks = PersonalTask.objects.filter(owner=user, status__in=PersonalTask.ACTIVE_STATUSES, archived_at__isnull=True).select_related('parent')
-    return [_task('organisation', t, context=t.parent.title if t.parent else t.project) for t in _due_first(tasks)]
+    return open_tasks.personal_rows(_due_first(open_tasks.personal(user)))
 
 
 def _haushalt_tasks(user):
     membership = haushalt_services.membership_for(user)
-    if membership is None:
-        return []
-    return [
-        # Rhythmus für dieselbe Regel wie im Haushalt: Routinen lassen sich nicht vorarbeiten (tasks-logic › notYetCompletable)
-        _task('haushalt', t, recurrence_days=t.recurrence_days, recurrence_months=t.recurrence_months, mine=t.assigned_to_id == user.pk)
-        for t in _due_first(_household_tasks(user, membership.household))
-    ]
+    return open_tasks.household_rows(user, _due_first(open_tasks.household(user, membership.household))) if membership else []
 
 
 def _reisen_tasks(user, today):
     trips = reminder_trips(KINDS[ObjectType.TRIP].visible(user), today)
-    tasks = TripTask.objects.filter(trip__in=trips, status=TripTask.Status.OPEN).filter(task_audience_q(user)).select_related('trip')
-    editable = set(trips_editable_by(user).values_list('pk', flat=True))
-    return [_task('reisen', t, trip_id=t.trip_id, context=t.trip.title, can_complete=t.trip_id in editable) for t in _due_first(tasks)]
+    return open_tasks.travel_rows(user, _due_first(open_tasks.travel(user, trips)))
 
 
 def plan_overview(user, start, end, tz_name: str) -> dict:
@@ -195,7 +122,7 @@ def plan_overview(user, start, end, tz_name: str) -> dict:
         *section('reisen', lambda: _trip_events(user, first, last, tz), []),
         *section('verbindungen', lambda: _derived(user, first, last), []),
     ]
-    items = [row for row in items if _in_period(row, first, last)]
+    items = [row for row in items if in_period(row, first, last)]
     # Ganztägiges vor Uhrzeiten, wie im Kalender
     items.sort(key=lambda r: (r['date'], r['time'] or '', r['title'].casefold()))
 

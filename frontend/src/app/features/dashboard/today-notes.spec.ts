@@ -37,7 +37,8 @@ describe('Heute (V3): Morgen', () => {
       row({ domain: 'haushalt', kind: 'task', id: 7 }),
       row({ domain: 'haushalt', kind: 'deadline', id: 3, art: 'kuendigung' }),
       row({ domain: 'reisen', kind: 'task', id: 4, trip_id: 9 }),
-      row({ domain: 'reisen', kind: 'event', id: 5, trip_id: 9 }),
+      row({ domain: 'reisen', kind: 'event', id: 5, trip_id: 9, context: 'Tokio', local: true }),
+      row({ kind: 'subscribed', id: 6, context: 'Schule' }),
     ], '/demo');
     expect(links.map((l) => [l.path, l.query])).toEqual([
       ['/demo/organisation', { kind: 'event', id: 1 }],
@@ -45,7 +46,9 @@ describe('Heute (V3): Morgen', () => {
       ['/demo/haushalt', { bereich: 'vertraege' }],
       ['/demo/reisen', { trip: 9, tab: 'planung' }],
       ['/demo/reisen', { trip: 9 }],
+      ['/demo/organisation', { tab: 'calendar' }],
     ]);
+    expect(links[4].meta).toBe('Reisen · Ortszeit · Tokio');
     expect(links[0].meta).toBe('Organisation · Café Rosa');
   });
   it('Demo: nur meine und nicht zugeteilte Haushaltsaufgaben, mit Uhrzeit zuerst', () => {
