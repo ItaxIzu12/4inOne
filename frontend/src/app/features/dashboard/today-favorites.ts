@@ -52,6 +52,8 @@ const TILE_LABEL: Readonly<Record<string, string>> = { 'household-einkaufen': 'E
       .mark { width: 48px; height: 48px; border-radius: var(--radius-md); }
       app-icon { width: 22px; height: 22px; }
     }
+    /* Sehr schmal: Luft für etwas breitere Schriftdarstellung (Linux, Android), sonst bräche „Ausgaben“ um */
+    @media (max-width: 359px) { a { font-size: var(--fs-caption); } }
   `,
 })
 export class TodayFavorites {
