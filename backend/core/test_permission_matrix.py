@@ -218,6 +218,16 @@ def dump(response) -> str:
         return raw.decode(errors='ignore')
 
 
+def plan_period() -> dict:
+    """Zeitraum für „Plan“, in dem die datierten Objekte der Welt liegen (Aufgaben heute, Berlin ab Tag 10, Geheimreise ab Tag 40)."""
+    today = timezone.localdate()
+    return {'plan_start': (today - timedelta(days=7)).isoformat(), 'plan_end': (today + timedelta(days=50)).isoformat()}
+
+
+def plan(client):
+    return client.get('/api/v1/plan/?start={plan_start}&end={plan_end}'.format(**plan_period()))
+
+
 def _list_endpoints():
     """Alle GET-fähigen API-Routen ohne Pfad-Parameter — aus dem Router gelesen, damit neue Endpunkte automatisch
     mitgeprüft werden."""
@@ -244,7 +254,8 @@ def _list_endpoints():
 LIST_ENDPOINTS = _list_endpoints()
 EXTRA_QUERIES = ['?month={month}', '?q=GEHEIM', '?q=HAUSHALT', '?q=BERLIN', '?object_type=DEVICE&object_id={device}',
                  '?object_type=TRIP&object_id={trip}', '?object_type=SAVINGS_GOAL&object_id={goal}', '?trip={trip}',
-                 '?trip={secret_trip}', '?start={start}&end={end}']
+                 '?trip={secret_trip}', '?start={start}&end={end}',
+                 '?start={plan_start}&end={plan_end}']  # „Plan“ nimmt höchstens 62 Tage
 
 
 # --------------------------------------------------------------------------- Sweep über alle Listen-Endpunkte
@@ -257,7 +268,7 @@ def test_no_list_endpoint_leaks_markers_of_data_the_person_may_not_see(world, wh
     today = timezone.localdate()
     fill = dict(month=today.strftime('%Y-%m'), device=o['device'].pk, trip=o['trip'].pk, goal=o['goal'].pk,
                 secret_trip=o['secret_trip'].pk, start=(today - timedelta(days=60)).isoformat(),
-                end=(today + timedelta(days=90)).isoformat())
+                end=(today + timedelta(days=90)).isoformat(), **plan_period())
     forbidden = {PRIVATE, HOUSEHOLD, TRIP} - ALLOWED[who]
     checked = 0
     for url in LIST_ENDPOINTS:
@@ -403,6 +414,7 @@ def test_removed_member_and_participant_lose_access_immediately(world):
     assert ben.get(trip_url).status_code == 404
     assert TRIP not in dump(ben.get('/api/v1/reisen/trips/'))
     assert TRIP not in dump(ben.get('/api/v1/today/'))
+    assert TRIP not in dump(plan(ben)) and HOUSEHOLD not in dump(plan(alex))
 
 
 @pytest.mark.parametrize('who', ['sophie', 'alex', 'ben'])
@@ -414,6 +426,16 @@ def test_sweep_control_markers_that_are_allowed_do_show_up(world, who):
         body = dump(client.get(url))
         seen |= {m for m in (PRIVATE, HOUSEHOLD, TRIP) if m in body}
     assert seen == ALLOWED[who]
+
+
+@pytest.mark.parametrize('who', ['sophie', 'alex', 'ben', 'eve'])
+def test_plan_shows_each_person_exactly_what_they_may_see(world, who):
+    """„Plan“ antwortet nur mit Zeitraum: ohne ihn liefe der Sweep dort ins Leere (400)."""
+    assert '/api/v1/plan/' in LIST_ENDPOINTS
+    response = plan(api(world[who]))
+    assert response.status_code == 200, response.data
+    body = dump(response)
+    assert {m for m in (PRIVATE, HOUSEHOLD, TRIP) if m in body} == ALLOWED[who]
 
 
 def test_trip_expenses_never_reveal_another_persons_home_currency(world):

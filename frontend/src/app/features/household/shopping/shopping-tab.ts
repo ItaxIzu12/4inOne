@@ -1,5 +1,5 @@
 import { onCaptured } from '../../../shared/features/navigation/quick-add';
-import { newClientId } from '../../../shared/utils/idempotency';
+import { newClientId, SubmissionKey } from '../../../shared/utils/idempotency';
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
 import { HomeMasterDataStore } from '../data/masterdata.store';
@@ -104,6 +104,8 @@ const UNDO_HINT_MS = 5000;
 })
 export class EinkaufTab {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
   private readonly invite = inject(HouseholdInviteModalService);
   protected readonly people = inject(HouseholdPeople, { optional: true });
   /** In der öffentlichen Demo gibt es niemanden einzuladen. */
@@ -887,9 +889,10 @@ export class EinkaufTab {
     const id = this.listEditingId();
     this.listSaving.set(true);
     this.listError.set(null);
-    const request = id === null ? this.provider.createShoppingList(input) : this.provider.updateShoppingList(id, input);
+    const request = id === null ? this.provider.createShoppingList(input, this.submission.for(input)) : this.provider.updateShoppingList(id, input);
     request.subscribe({
       next: (list) => {
+        this.submission.reset();
         this.listSaving.set(false);
         this.listFormOpen.set(false);
         this.currentId.set(list.id);

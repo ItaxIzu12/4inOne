@@ -11,6 +11,7 @@ import { API_BASE_URL } from '../../../core/api.config';
 export type Id = number | string;
 export type { PurchaseInsightDto } from '../shared/shopping-rules';
 import type { PurchaseInsightDto } from '../shared/shopping-rules';
+import { once } from '../../../shared/utils/idempotency';
 
 export type SectionKey =
   | 'obst_gemuese'
@@ -549,8 +550,8 @@ export class HaushaltApiService {
     return this.http.get<ShoppingListDto[]>(`${this.base}/einkauf/listen/`, { params });
   }
 
-  createShoppingList(input: ShoppingListInput): Observable<ShoppingListDto> {
-    return this.http.post<ShoppingListDto>(`${this.base}/einkauf/listen/`, input);
+  createShoppingList(input: ShoppingListInput, idempotencyKey?: string): Observable<ShoppingListDto> {
+    return this.http.post<ShoppingListDto>(`${this.base}/einkauf/listen/`, input, once(idempotencyKey));
   }
 
   updateShoppingList(id: Id, input: Partial<ShoppingListInput>): Observable<ShoppingListDto> {
@@ -676,8 +677,8 @@ export class HaushaltApiService {
       .pipe(map((response) => response.members ?? []));
   }
 
-  createTask(input: TaskInput): Observable<TaskDto> {
-    return this.http.post<TaskDto>(`${this.base}/aufgaben/`, input);
+  createTask(input: TaskInput, idempotencyKey?: string): Observable<TaskDto> {
+    return this.http.post<TaskDto>(`${this.base}/aufgaben/`, input, once(idempotencyKey));
   }
 
   updateTask(id: Id, input: TaskInput): Observable<TaskDto> {
@@ -727,8 +728,8 @@ export class HaushaltApiService {
     return this.http.patch<FolderEntryDto>(`${this.base}/ordner/${id}/`, { status });
   }
 
-  createFolderEntry(input: FolderEntryInput): Observable<FolderEntryDto> {
-    return this.http.post<FolderEntryDto>(`${this.base}/ordner/`, input);
+  createFolderEntry(input: FolderEntryInput, idempotencyKey?: string): Observable<FolderEntryDto> {
+    return this.http.post<FolderEntryDto>(`${this.base}/ordner/`, input, once(idempotencyKey));
   }
 
   updateFolderEntry(id: Id, input: FolderEntryInput): Observable<FolderEntryDto> {

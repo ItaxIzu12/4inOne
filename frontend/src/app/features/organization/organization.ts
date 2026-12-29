@@ -754,7 +754,15 @@ export class Organisation {
     });
     if (kind === 'task') {
       const task = this.tasks().find((t) => t.id === id);
-      if (task) this.open('task', task);
+      if (task) return this.open('task', task);
+      // Die Suche findet auch archivierte Aufgaben; die Liste kennt sie nicht
+      this.api.archivedTasks().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: (rows) => {
+          const archived = rows.find((t) => t.id === id);
+          if (archived) this.open('task', archived);
+        },
+        error: () => undefined,
+      });
       return;
     }
     this.api.event(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({

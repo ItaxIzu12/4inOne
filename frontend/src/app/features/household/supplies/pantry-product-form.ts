@@ -10,6 +10,7 @@ import { CategorySelect, StorageLocationSelect } from '../shared/masterdata-pick
 import { parseAmount, unitFor } from '../shared/pantry-rules';
 import { ShoppingUnit } from '../shared/shopping-rules';
 import { pantryErrorText } from '../shared/pantry-stock-dialog';
+import { SubmissionKey } from '../../../shared/utils/idempotency';
 
 /**
  * Produkt anlegen oder bearbeiten (Home Phase 06): Stammdaten getrennt vom Bestand. Beim Bearbeiten schickt der Dialog
@@ -62,6 +63,8 @@ import { pantryErrorText } from '../shared/pantry-stock-dialog';
 })
 export class PantryProductForm {
   private readonly api = inject(PantryApi);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
 
   readonly open = input.required<boolean>();
   /** null = neues Produkt */
@@ -132,9 +135,10 @@ export class PantryProductForm {
     };
     const p = this.product();
     this.saving.set(true);
-    const request = p ? this.api.updateProduct(p.id, { ...input, version: p.version }) : this.api.createProduct(input);
+    const request = p ? this.api.updateProduct(p.id, { ...input, version: p.version }) : this.api.createProduct(input, this.submission.for(input));
     request.subscribe({
       next: (saved) => {
+        this.submission.reset();
         this.saving.set(false);
         this.saved.emit(saved);
       },

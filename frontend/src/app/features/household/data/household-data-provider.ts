@@ -38,7 +38,7 @@ export interface HaushaltDataProvider {
   // listId null = Standardliste des Haushalts (Übersicht, Dashboard).
   getShopping(listId?: Id | null): Observable<ShoppingOverviewDto>;
   getShoppingLists(archived?: boolean): Observable<ShoppingListDto[]>;
-  createShoppingList(input: ShoppingListInput): Observable<ShoppingListDto>;
+  createShoppingList(input: ShoppingListInput, idempotencyKey?: string): Observable<ShoppingListDto>;
   updateShoppingList(id: Id, input: Partial<ShoppingListInput>): Observable<ShoppingListDto>;
   deleteShoppingList(id: Id): Observable<void>;
   addItem(name: string, quantity: string, section: SectionKey | null, listId?: Id | null, notes?: string): Observable<ShoppingItemDto>;
@@ -65,7 +65,7 @@ export interface HaushaltDataProvider {
   getTaskWeek(): Observable<TaskWeekStatsDto>;
   getRoutineStats(): Observable<RoutineStatsDto>;
   setTaskPaused(id: Id, paused: boolean): Observable<TaskDto>;
-  createTask(input: TaskInput): Observable<TaskDto>;
+  createTask(input: TaskInput, idempotencyKey?: string): Observable<TaskDto>;
   updateTask(id: Id, input: TaskInput): Observable<TaskDto>;
   deleteTask(id: Id): Observable<void>;
   completeTask(id: Id, dueDate?: string | null): Observable<TaskDto>;
@@ -83,7 +83,7 @@ export interface HaushaltDataProvider {
   getFolder(): Observable<FolderEntryDto[]>;
   getFolderEntry(id: Id): Observable<FolderEntryDto>;
   updateFolderStatus(id: Id, status: FolderEntryDto['status']): Observable<FolderEntryDto>;
-  createFolderEntry(input: FolderEntryInput): Observable<FolderEntryDto>;
+  createFolderEntry(input: FolderEntryInput, idempotencyKey?: string): Observable<FolderEntryDto>;
   updateFolderEntry(id: Id, input: FolderEntryInput): Observable<FolderEntryDto>;
   deleteFolderEntry(id: Id): Observable<void>;
   completeMaintenance(id: Id): Observable<FolderEntryDto>;

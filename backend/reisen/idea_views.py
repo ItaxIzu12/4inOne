@@ -29,6 +29,7 @@ from rest_framework.response import Response
 
 from core import files as file_rules
 from core.households import active_household
+from core.idempotency import idempotent
 from core.invitations import display_name
 from core.models import HouseholdMembership
 
@@ -241,6 +242,10 @@ class TripIdeaViewSet(WriteThrottleMixin, PrivateResponseMixin, viewsets.ModelVi
         if old:  # altes Foto erst nach dem Commit löschen – scheitert das Speichern, bleibt es erhalten
             transaction.on_commit(lambda: storage.delete(old))
         idea.image_type, idea.image_size = content_type, content.size
+
+    @idempotent('reisen.idea.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         if TripIdea.objects.filter(owner=self.request.user).count() >= MAX_IDEAS:

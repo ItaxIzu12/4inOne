@@ -15,6 +15,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.idempotency import idempotent
+
 from . import calendars, services
 from .api_common import SEARCH_FILTERS, ArchiveMixin, OptionalPagination, VersionedMixin
 from .models import DEFAULT_TIMEZONE, DailyFocus, EventException, Milestone, NoteFolder, PersonalNote, PersonalProject, PersonalTask, Reminder, Tag, TaskList, TaskTimeBlock
@@ -99,6 +101,10 @@ class MilestoneViewSet(VersionedMixin, OwnedViewSet):
         if self.action == 'list' and self.request.query_params.get('project'):
             queryset = queryset.filter(project_id=_int(self.request.query_params['project'], 'project'))
         return queryset
+
+    @idempotent('organisation.milestone.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         serializer.save()
@@ -245,6 +251,10 @@ class TaskTimeBlockViewSet(VersionedMixin, OwnedViewSet):
             upper = datetime.combine(end, time.max, tzinfo=tz)
             queryset = queryset.filter(starts_at__lte=upper, ends_at__gt=lower)
         return queryset
+
+    @idempotent('organisation.task_block.create')
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         extra = {}

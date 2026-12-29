@@ -506,7 +506,11 @@ export class PrivateFinance {
       const next = q.get('tab');
       if (next !== this.tab() && FINANCE_TABS.some((t) => t.key === next)) this.selectTab(next as FinanceTab);
       // „+“ steht auf jeder Seite (D42): ?neu= kommt auch an, während Finanzen offen ist. Beim ersten Laden übernimmt load().
-      if (this.summary() !== null) this.openNewFromQuery();
+      // Ebenso ein Suchtreffer (?goal=, ?buchung=)
+      if (this.summary() === null) return;
+      this.openGoalFromQuery();
+      this.openTransactionFromQuery();
+      this.openNewFromQuery();
     });
     this.load();
     // Ändert sich etwas im Dialog, gilt die Warnung nicht mehr.

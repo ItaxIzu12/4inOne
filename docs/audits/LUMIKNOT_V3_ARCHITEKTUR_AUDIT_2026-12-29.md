@@ -158,6 +158,9 @@ Zurücknehmen des Commits.
 **Stand 29.12.2026:** Schritt 1 steht in PR 25. Schritt 2 ist auf dem Branch `navigation/v3-heute-korrekturen` gebaut: R1, D1
 und F2 sind behoben, die Abnahme steht als Test in `connections/tests/test_today.py`. Einzelheiten in `docs/DASHBOARD_V1.md`.
 Schritt 3 liegt auf demselben Branch: D2 und F1 sind erledigt, Heute hakt mit derselben Logik ab wie Plan (nur mit Schalter).
+Schritt 4 ist gebaut: R4, R6, L1 und L2 sind behoben. Die Abnahme steht in `core/test_idempotency.py` (je Endpunkt),
+`core/test_permission_matrix.py`, `connections/tests/test_server_links.py` und `frontend/e2e/server-links.spec.ts`. Dabei
+zusätzlich behoben: Treffer zu archivierten Aufgaben, Treffer bei schon geöffneter Seite, Links auf Haushaltsaufgaben in der Demo.
 Die Befunde oben beschreiben den Stand vor den Schritten.
 
 Schritt 2 und 4 sind voneinander unabhängig. Das neue Aussehen (E4) ist nicht Teil dieses Plans und braucht eine eigene
@@ -188,6 +191,7 @@ anderes Projekt). Beide bestanden danach einzeln dreimal hintereinander:
   Server da schon angenommen (201).
 
 Beide Tests hängen an festen Zeiten und können in der CI wieder ausfallen. Einordnung: Überarbeiten, in Schritt 4.
+Seit Schritt 4 hält der erste die Meldung mit dem Mauszeiger offen, der zweite hat 150 Sekunden Zeit.
 
 **Nicht gelaufen:** WebKit (`mobile-safari`), `build:pages`, `pip-audit`, die Prüfungen in `deploy/` und Tests auf echten Geräten.
 Der letzte CI-Lauf auf `main` (PR 24, 28.12.2026) ist grün, enthält V3 aber nicht.

@@ -20,6 +20,12 @@ export class SubmissionKey {
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
+/** Anfrage-Optionen zum Schlüssel; ohne Schlüssel bleibt die Anfrage, wie sie war. */
+export const once = (key?: string): { headers?: Record<string, string> } => (key ? { headers: { [IDEMPOTENCY_HEADER]: key } } : {});
+
+/** Eine Datei im Schlüssel (`JSON.stringify` macht aus ihr sonst `{}`). */
+export const fileMark = (file: File | null) => (file ? [file.name, file.size, file.lastModified] : null);
+
 function newSession(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;

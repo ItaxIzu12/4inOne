@@ -1,0 +1,20 @@
+[
+  { "from": "Suche: Aufgabe", "url": "/organisation?kind=task&id={id}" },
+  { "from": "Suche: Termin", "url": "/organisation?kind=event&id={id}" },
+  { "from": "Suche: Notiz", "url": "/organisation?kind=note&id={id}" },
+  { "from": "Suche: Haushaltsaufgabe", "url": "/haushalt?tab=aufgaben&task={id}" },
+  { "from": "Suche: Gerät", "url": "/haushalt?tab=inventar&entry={id}" },
+  { "from": "Suche: Vertrag", "url": "/haushalt?bereich=vertraege&entry={id}" },
+  { "from": "Suche: Reise", "url": "/reisen?trip={id}" },
+  { "from": "Suche: Sparziel", "url": "/finanzen?tab=goals&goal={id}" },
+  { "from": "Suche: Buchung", "url": "/finanzen?tab=transactions&buchung={id}" },
+  { "from": "Push: Aufgabe", "url": "/organisation?kind=task&id={id}" },
+  { "from": "Push: Termin", "url": "/organisation?kind=event&id={id}" },
+  { "from": "Push: Haushaltsaufgabe", "url": "/haushalt?tab=aufgaben&aufgabe={id}" },
+  { "from": "Push: Wartung", "url": "/haushalt?tab=inventar&gegenstand={id}" },
+  { "from": "Push: Reisebeginn", "url": "/reisen/meine-reisen?trip={id}" },
+  { "from": "Push und Glocke: Buchungen der Reise", "url": "/reisen/meine-reisen?trip={id}&tab=buchungen" },
+  { "from": "Push und Glocke: Ablauf der Reise", "url": "/reisen/meine-reisen?trip={id}&tab=ablauf" },
+  { "from": "Push und Glocke: Vorbereitung der Reise", "url": "/reisen/meine-reisen?trip={id}&tab=planung" },
+  { "from": "Push und Glocke: Dokumente der Reise", "url": "/reisen/meine-reisen?trip={id}&tab=dokumente" }
+]

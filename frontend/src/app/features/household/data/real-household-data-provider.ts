@@ -41,8 +41,8 @@ export class RealHaushaltDataProvider implements HaushaltDataProvider {
   getShoppingLists(archived = false): Observable<ShoppingListDto[]> {
     return this.api.getShoppingLists(archived);
   }
-  createShoppingList(input: ShoppingListInput): Observable<ShoppingListDto> {
-    return this.api.createShoppingList(input);
+  createShoppingList(input: ShoppingListInput, idempotencyKey?: string): Observable<ShoppingListDto> {
+    return this.api.createShoppingList(input, idempotencyKey);
   }
   updateShoppingList(id: Id, input: Partial<ShoppingListInput>): Observable<ShoppingListDto> {
     return this.api.updateShoppingList(id, input);
@@ -121,8 +121,8 @@ export class RealHaushaltDataProvider implements HaushaltDataProvider {
   setTaskPaused(id: Id, paused: boolean): Observable<TaskDto> {
     return this.api.setTaskPaused(id, paused);
   }
-  createTask(input: TaskInput): Observable<TaskDto> {
-    return this.api.createTask(input);
+  createTask(input: TaskInput, idempotencyKey?: string): Observable<TaskDto> {
+    return this.api.createTask(input, idempotencyKey);
   }
   updateTask(id: Id, input: TaskInput): Observable<TaskDto> {
     return this.api.updateTask(id, input);
@@ -161,8 +161,8 @@ export class RealHaushaltDataProvider implements HaushaltDataProvider {
   updateFolderStatus(id: Id, status: FolderEntryDto['status']): Observable<FolderEntryDto> {
     return this.api.updateFolderStatus(id, status);
   }
-  createFolderEntry(input: FolderEntryInput): Observable<FolderEntryDto> {
-    return this.api.createFolderEntry(input);
+  createFolderEntry(input: FolderEntryInput, idempotencyKey?: string): Observable<FolderEntryDto> {
+    return this.api.createFolderEntry(input, idempotencyKey);
   }
   updateFolderEntry(id: Id, input: FolderEntryInput): Observable<FolderEntryDto> {
     return this.api.updateFolderEntry(id, input);

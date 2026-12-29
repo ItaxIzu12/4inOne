@@ -25,6 +25,8 @@ type HaushaltTab = HaushaltTabKey;
 // Home Phase 03 (docs/home/HOME_NAVIGATION_STRUCTURE.md): genau diese fünf Unterseiten.
 const TABS = HOUSEHOLD_SUBPAGES;
 const TAB_KEYS = TABS.map((tab) => tab.key);
+/** Damit öffnet ein Link aus Suche, Push oder „Verknüpft“ einen Eintrag. */
+const ENTRY_PARAMS = ['task', 'aufgabe', 'entry', 'gegenstand'];
 
 /** Ältere Links landen auf der passenden Unterseite: V1-Reiter (heute, zuhause) und noch ältere Namen. */
 const LEGACY_TABS: Record<string, { tab: HaushaltTab; contracts?: boolean; view?: AufgabenView }> = {
@@ -88,7 +90,13 @@ export class Haushalt {
     // Reiterwechsel über die Adresse, während Haushalt offen ist (Untermenü der Seitenleiste, Zurück-Taste)
     this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed()).subscribe((q) => {
       const next = q.get('tab') as HaushaltTab | null;
-      if (next && next !== this.activeTab() && TAB_KEYS.includes(next)) this.selectTab(next);
+      // Ein Link auf einen Eintrag räumt seine Adresse selbst auf; eine zweite Navigation würde sie ihm überschreiben
+      const opensEntry = ENTRY_PARAMS.some((name) => q.has(name));
+      if (next && next !== this.activeTab() && TAB_KEYS.includes(next)) this.selectTab(next, !opensEntry);
+      if (!next && q.get('bereich') === 'vertraege' && q.has('entry')) {
+        this.selectTab('uebersicht', false);
+        this.contractsOpen.set(true);
+      }
     });
     const params = this.route.snapshot.queryParamMap;
     const raw = params.get('tab');
@@ -118,13 +126,13 @@ export class Haushalt {
     this.newTaskRequest.set(++this.requestSeq);
   }
 
-  protected selectTab(tab: HaushaltTab): void {
+  protected selectTab(tab: HaushaltTab, sync = true): void {
     this.newTaskRequest.set(0);
     this.shopStart.set(null); // „Einkaufsmodus starten“ gilt nur für den einen Weg aus der Übersicht
     if (tab !== 'aufgaben') this.aufgabenRoom.set(''); // Raumfilter gilt nur für den Weg aus der Übersicht
     this.contractsOpen.set(false); // auch erneutes Wählen von „Übersicht“ führt aus den Verträgen zurück
     this.activeTab.set(tab);
-    this.syncUrl(true);
+    if (sync) this.syncUrl(true);
   }
 
   /** Aus der Übersicht: Geräte (Inventar) oder Verträge öffnen. */
@@ -159,7 +167,7 @@ export class Haushalt {
     // Eine Navigation statt syncUrl() + zweiter: zwei gleichzeitige würden sich gegenseitig den Reiter überschreiben
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab: 'inventar', bereich: null, vertrag: null, ansicht: null, gegenstand: entryId },
+      queryParams: { tab: 'inventar', bereich: null, vertrag: null, ansicht: null, entry: null, gegenstand: entryId },
       queryParamsHandling: 'merge',
     });
   }
@@ -211,7 +219,7 @@ export class Haushalt {
         bereich: contracts ? 'vertraege' : null,
         ...(contracts ? {} : { vertrag: null }),
         ansicht: tab === 'aufgaben' && this.aufgabenView() !== DEFAULT_AUFGABEN_VIEW ? this.aufgabenView() : null,
-        ...(leaveItem ? { gegenstand: null } : {}),
+        ...(leaveItem ? { gegenstand: null, entry: null } : {}),
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,

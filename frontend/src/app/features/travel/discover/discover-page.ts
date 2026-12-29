@@ -25,6 +25,7 @@ import { TravelEditorialTheme } from '../shared/travel-editorial-theme';
 import { TravelPageHeader } from '../shared/travel-page-header';
 import { MobileAction } from '../../../shared/ui/mobile-action/mobile-action';
 import { shortRange } from '../shared/travel-logic';
+import { SubmissionKey, fileMark } from '../../../shared/utils/idempotency';
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -42,6 +43,8 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 })
 export class DiscoverPage {
   private readonly api = inject(ReisenApi);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
   private readonly destroy = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -244,8 +247,9 @@ export class DiscoverPage {
     };
     const id = this.editing()?.id;
     this.saving.set(true);
-    this.api.saveIdea(data, this.photoFile(), id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.saveIdea(data, this.photoFile(), id, this.submission.for([data, fileMark(this.photoFile())])).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (saved) => {
+        this.submission.reset();
         this.saving.set(false);
         this.editorOpen.set(false);
         this.ideas.update((list) => (id ? list.map((i) => (i.id === id ? saved : i)) : [saved, ...list]));

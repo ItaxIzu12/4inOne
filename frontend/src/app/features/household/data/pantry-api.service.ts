@@ -15,6 +15,7 @@ import {
   StockResult,
   TakeStockInput,
 } from './pantry.models';
+import { once } from '../../../shared/utils/idempotency';
 
 /**
  * Vorräte — /api/v1/haushalt/vorraete/ (Home Phase 06, docs/home/HOME_PANTRY_MANAGEMENT.md). Unter /demo ersetzt
@@ -31,8 +32,8 @@ export class PantryApi {
   product(id: Id): Observable<PantryProductDto> {
     return this.http.get<PantryProductDto>(`${this.base}/produkte/${id}/`);
   }
-  createProduct(input: ProductInput): Observable<PantryProductDto> {
-    return this.http.post<PantryProductDto>(`${this.base}/produkte/`, input);
+  createProduct(input: ProductInput, idempotencyKey?: string): Observable<PantryProductDto> {
+    return this.http.post<PantryProductDto>(`${this.base}/produkte/`, input, once(idempotencyKey));
   }
   updateProduct(id: Id, input: ProductInput): Observable<PantryProductDto> {
     return this.http.patch<PantryProductDto>(`${this.base}/produkte/${id}/`, input);

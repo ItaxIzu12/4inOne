@@ -15,6 +15,7 @@ import { PRIORITIES } from './tasks-logic';
 import { CategorySelect, RoomSelect } from './masterdata-pickers';
 import { REMINDER_OPTIONS, WEEKDAYS, WeekdayCode, buildWeeklyRule, calendarDates, parseWeeklyRule } from './recurrence-logic';
 import { HomeMasterDataStore } from '../data/masterdata.store';
+import { SubmissionKey } from '../../../shared/utils/idempotency';
 
 /** Wiederholung im Formular (Home Phase 04, docs/home/HOME_RECURRENCE_RULES.md):
  * „Nach Kalender“ – einfache Rhythmen, „alle X Tage/Wochen/Monate“ oder bestimmte Wochentage (Wochenregel);
@@ -57,6 +58,8 @@ export interface TaskFormChange {
 })
 export class TaskForm {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
   /** Wer die Aufgabe sieht — mit Namen (fehlt außerhalb der Haushalt-Seite). */
   protected readonly people = inject(HouseholdPeople, { optional: true });
 
@@ -352,10 +355,11 @@ export class TaskForm {
     const id = this.editingId();
     this.formSaving.set(true);
     this.formError.set(null);
-    const request = id === null ? this.provider.createTask(input) : this.provider.updateTask(id, input);
+    const request = id === null ? this.provider.createTask(input, this.submission.for(input)) : this.provider.updateTask(id, input);
     const routine = this.kind() === 'routine';
     request.subscribe({
       next: () => {
+        this.submission.reset();
         this.formSaving.set(false);
         this.formOpen.set(false);
         this.changed.emit({

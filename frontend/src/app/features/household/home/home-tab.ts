@@ -9,8 +9,8 @@ import { lockScrollWhile } from '../../../shared/utils/scroll-lock/scroll-lock';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, Injector, afterNextRender, computed, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { map, of, skip, switchMap } from 'rxjs';
 import { AttachmentField, AttachmentItem } from '../../../shared/features/attachments/attachment-field';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AppIcon, IconName } from '../../../shared/ui/icons/app-icon';
@@ -60,6 +60,7 @@ import {
   noticeLabel,
   sortContracts,
 } from '../shared/contracts-logic';
+import { SubmissionKey } from '../../../shared/utils/idempotency';
 
 type DetailTab = 'details' | 'notizen';
 const DETAIL_TABS: { key: DetailTab; label: string }[] = [
@@ -118,6 +119,8 @@ const DEVICE_STATUS_FORM: SelectOption[] = [
 })
 export class OrdnerTab {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
+  /** Noch einmal gesendet (etwa nach einem Verbindungsfehler) bleibt es ein Eintrag. */
+  private readonly submission = new SubmissionKey();
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -270,6 +273,10 @@ export class OrdnerTab {
         untracked(() => this.openNew());
       }
     });
+    // Suchtreffer, während die Verträge schon offen sind
+    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed()).subscribe((q) => {
+      if (q.has('entry')) this.load();
+    });
     effect(() => {
       const id = this.linkedContractId();
       if (id === undefined) return;
@@ -315,7 +322,7 @@ export class OrdnerTab {
 
   /** Deep-Link (?entry=<id>) aus „Verknüpft mit“: wählt Gerät bzw. Vertrag aus und zeigt das Detail. */
   private openEntryFromQuery(entries: FolderEntryDto[]): void {
-    const id = Number(this.route.snapshot.queryParamMap.get('entry'));
+    const id = this.route.snapshot.queryParamMap.get('entry');
     if (!id) return;
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -323,7 +330,7 @@ export class OrdnerTab {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-    const found = entries.find((e) => e.id === id);
+    const found = entries.find((e) => String(e.id) === id);
     if (!found) return;
     this.selectSection(found.kind === 'vertrag' ? 'vertraege' : 'geraete');
     this.select(found);
@@ -640,13 +647,14 @@ export class OrdnerTab {
     const id = this.editingId();
     this.formSaving.set(true);
     this.formError.set(null);
-    const request = id === null ? this.provider.createFolderEntry(input) : this.provider.updateFolderEntry(id, input);
+    const request = id === null ? this.provider.createFolderEntry(input, this.submission.for(input)) : this.provider.updateFolderEntry(id, input);
     let saved: FolderEntryDto | null = null;
     request
       .pipe(
         // Dateien erst nach dem Eintrag: ein neues Gerät braucht zuerst seine ID
         switchMap((stored) => {
           saved = stored;
+          this.submission.reset();
           this.editingId.set(stored.id); // erneuter Versuch ändert denselben Eintrag statt einen zweiten anzulegen
           const box = this.attachmentBox();
           const links = this.autoLinkBox();
