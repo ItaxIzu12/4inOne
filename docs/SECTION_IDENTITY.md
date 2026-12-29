@@ -98,3 +98,8 @@ Kontraste und Rollen: `docs/reisen/REISEN_PRODUCT_SPECIFICATION.md` § 11.
 | Barrierefreiheit | Bereich nie nur über Farbe: Name in Navigation und Seitentitel, aktiver Eintrag mit `aria-current` |
 | Reduzierte Bewegung | Bereichswechsel ohne Übergang, Start-Moment ohne Zeichnen |
 | Responsive | Logo ab 24 px Standard, darunter Kleinvariante; geprüft Desktop und 390 px, hell und dunkel |
+
+## Neue Navigation (28.12.2026, D42)
+
+Heute, Plan und Alles sind keine Bereiche und bekommen keine eigene Farbe. Bereichsseiten behalten Farbe und Logo-Kontext.
+Favoriten in der Seitenleiste und Zeilen in Heute und Plan tragen die Farbe des Bereichs, zu dem sie führen.

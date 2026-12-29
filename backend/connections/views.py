@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from connections import link_suggestions, services, suggestions, trip_overview
+from connections.plan import plan_overview
 from connections.today import today_overview
 from connections.search import search as global_search
 from connections.serializers import (
@@ -166,10 +167,20 @@ class SuggestionDismissView(ConnectionsView):
 
 
 class TodayOverviewView(ConnectionsView):
-    """GET /api/v1/today/?timezone=Europe/Berlin — „Heute“ aus allen Bereichen."""
+    """GET /api/v1/today/?timezone=Europe/Berlin — „Heute“ aus allen Bereichen; `tomorrow=1` ergänzt den morgigen Tag."""
 
     def get(self, request):
-        return Response(today_overview(request.user, request.query_params.get('timezone', 'Europe/Berlin')))
+        params = request.query_params
+        return Response(today_overview(request.user, params.get('timezone', 'Europe/Berlin'), tomorrow=params.get('tomorrow') == '1'))
+
+
+class PlanView(ConnectionsView):
+    """GET /api/v1/plan/?start=…&end=…&timezone=… — „Plan“ (D42): Termine und Reisen im Zeitraum, alle offenen Aufgaben.
+    Nur lesend: abgehakt und geändert wird über die Schnittstelle des jeweiligen Bereichs."""
+
+    def get(self, request):
+        params = request.query_params
+        return Response(plan_overview(request.user, params.get('start'), params.get('end'), params.get('timezone', 'Europe/Berlin')))
 
 
 class SearchView(ConnectionsView):

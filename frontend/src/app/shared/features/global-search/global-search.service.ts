@@ -1,7 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { BRAND } from '../../../core/brand/brand.config';
 import { API_BASE_URL } from '../../../core/api.config';
+import { NavigationV3 } from '../navigation/navigation-v3';
+import { findEntries } from '../navigation/directory';
 import { DEMO_MODE } from '../../../core/demo-context';
 import { PrivateFinanceApi } from '../../../features/finance/data/private-finance-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../../../features/household/data/household-data-provider';
@@ -40,6 +43,7 @@ const PER_KIND = 5;
 export class GlobalSearchService {
   private readonly http = inject(HttpClient);
   private readonly demo = inject(DEMO_MODE);
+  private readonly navigationV3 = inject(NavigationV3).enabled;
   private readonly org = inject(OrganisationApi, { optional: true });
   private readonly finance = inject(PrivateFinanceApi, { optional: true });
   private readonly travel = inject(ReisenApi, { optional: true });
@@ -48,8 +52,24 @@ export class GlobalSearchService {
   search(query: string): Observable<SearchResult> {
     const q = query.trim();
     if (q.length < SEARCH_MIN_LENGTH) return of({ query: q, groups: [] });
-    if (!this.demo) return this.http.get<SearchResult>(`${API_BASE_URL}/search/`, { params: { q } });
-    return this.demoSearch(q);
+    const found = this.demo ? this.demoSearch(q) : this.http.get<SearchResult>(`${API_BASE_URL}/search/`, { params: { q } });
+    if (!this.navigationV3()) return found;
+    const pages = this.pages(q);
+    return pages ? found.pipe(map((result) => ({ ...result, groups: [pages, ...result.groups] }))) : found;
+  }
+
+  /** Funktionen aus dem Verzeichnis „Alles“ (D42) – kennt nur die App, nicht der Server. */
+  private pages(q: string): SearchGroup | null {
+    const items = findEntries(q)
+      .slice(0, PER_KIND)
+      .map((entry): SearchItem => {
+        const area = entry.area ? BRAND.areas[entry.area] : null;
+        return {
+          type: 'PAGE', id: entry.key, title: entry.label, subtitle: area && area.label !== entry.label ? area.label : 'Seite öffnen',
+          domain: area?.route ?? 'personen', link: { path: `/${entry.path}`, query: { ...entry.query } },
+        };
+      });
+    return items.length ? { type: 'PAGE', label: 'Seiten', domain: '', items } : null;
   }
 
   private demoSearch(q: string): Observable<SearchResult> {

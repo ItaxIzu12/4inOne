@@ -10,30 +10,32 @@
           <p class="greeting__day">{{ line }}</p>
         }
       </div>
-      <!-- Schnellerfassung: führt zum bestehenden Formular des Bereichs. Liste von Links (kein ARIA-Menü). -->
-      <div class="quick" (keydown.escape)="closeQuick(true)">
-        <button
-          type="button"
-          class="quick__toggle"
-          aria-label="Hinzufügen"
-          aria-controls="quick-add-list"
-          [attr.aria-expanded]="quickOpen()"
-          (click)="toggleQuick($event)"
-        >
-          <app-icon name="plus" aria-hidden="true" /><span>Hinzufügen</span>
-        </button>
-        @if (quickOpen()) {
-          <ul id="quick-add-list" class="quick__list" aria-label="Neu hinzufügen">
-            @for (q of quickAdd(); track q.label) {
-              <li>
-                <a [routerLink]="q.path" [queryParams]="q.query" [class]="q.tone" (click)="quickOpen.set(false)">
-                  <span class="quick__icon" aria-hidden="true"><app-icon [name]="q.icon" /></span>{{ q.label }}
-                </a>
-              </li>
-            }
-          </ul>
-        }
-      </div>
+      @if (!navigationV3()) {
+        <!-- Schnellerfassung: führt zum bestehenden Formular des Bereichs. Liste von Links (kein ARIA-Menü). -->
+        <div class="quick" (keydown.escape)="closeQuick(true)">
+          <button
+            type="button"
+            class="quick__toggle"
+            aria-label="Hinzufügen"
+            aria-controls="quick-add-list"
+            [attr.aria-expanded]="quickOpen()"
+            (click)="toggleQuick($event)"
+          >
+            <app-icon name="plus" aria-hidden="true" /><span>Hinzufügen</span>
+          </button>
+          @if (quickOpen()) {
+            <ul id="quick-add-list" class="quick__list" aria-label="Neu hinzufügen">
+              @for (q of quickAdd(); track q.label) {
+                <li>
+                  <a [routerLink]="q.path" [queryParams]="q.query" [class]="q.tone" (click)="quickOpen.set(false)">
+                    <span class="quick__icon" aria-hidden="true"><app-icon [name]="q.icon" /></span>{{ q.label }}
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
     </header>
     <p class="preview-note sr-only">
       {{ live() ? 'Heute zeigt ausschließlich deine eigenen, privaten Daten.' : 'Vorschau mit Beispieldaten.' }}
@@ -102,13 +104,13 @@
       }
 
       <!-- Vier Antworten (31.10.2026): je Bereich die eine Antwort in seiner Handschrift — Inhalt, keine Navigationskacheln -->
-      @if (!startRows()) {
+      @if (!startRows() && !navigationV3()) {
         <app-dash-answers [answers]="answers()" />
       }
 
       <!-- Raster (27.10.2026, erweitert 31.10.2026): links der Tag als Zeitleiste, rechts Finanzen (die eine Zahl + Kurve),
            darunter Dein Fortschritt und die Idee für heute; unten Demnächst (Bordkarte) und Für dich. -->
-      <div class="board">
+      <div class="board" [class.board--day]="navigationV3()">
         <section class="today plan" aria-labelledby="today-title">
           <header class="plan__head">
             <h2 id="today-title">Heute</h2>
@@ -199,151 +201,199 @@
           </ng-template>
         </section>
 
-        <!-- Finanzen: die eine Zahl, die man täglich wissen will — dazu Tagessatz, Kurve und die letzten Transaktionen.
-             Neues Konto ohne Budget und Ausgaben: „Dein Start mit Lumiknot“ oben führt schon dorthin — keine zweite Aufforderung -->
-        @if (!moneyCoveredByStart()) {
-        <section class="money budget finance" aria-labelledby="budget-title" [attr.aria-busy]="(!money() && !financeError()) || null">
-          <header class="money__head">
-            <span class="row__icon" aria-hidden="true"><app-icon name="finance" /></span>
-            <h2 id="budget-title">Finanzen</h2>
-            <a class="head-link" [routerLink]="domainPath('finanzen')" aria-label="Finanzen öffnen">Öffnen</a>
-          </header>
-          @if (financeError()) {
-            <p class="money__quiet">Gerade nicht verfügbar</p>
-          } @else if (money(); as m) {
-            @if (m.set) {
-              <p class="money__label">{{ m.over ? 'Über dem Budget im ' : 'Noch verfügbar im ' }}{{ m.monthName }} · von {{ m.of }}</p>
-              <p class="money__value" [class.is-over]="m.over">{{ m.over ? '−' : '' }}{{ m.amount }}<span class="sr-only">{{ m.over ? ' über dem Budget' : ' übrig' }}</span></p>
-              <p class="money__pace">
-                @if (m.perDay) {
-                  @if (m.left === 1) {
-                    heute ist der letzte Tag im {{ m.monthName }}
-                  } @else {
-                    etwa <b>{{ m.perDay }} pro Tag</b> für die restlichen {{ m.left }} Tage
+        @if (navigationV3()) {
+          <!-- V3 (D42, Stufe 2): höchstens zwei Hinweise, dann Morgen – jede Zeile führt zum Eintrag in seinem Bereich -->
+          <div class="day-side">
+            @if (hintsLoading()) {
+              <section class="plan" aria-labelledby="hints-title" aria-busy="true">
+                <header class="plan__head"><h2 id="hints-title">Im Blick</h2></header>
+                <div class="plan__card"><div class="skeleton" role="status" aria-label="Wird geladen"><span></span><span></span></div></div>
+              </section>
+            } @else if (hints().length) {
+              <section class="plan hints" aria-labelledby="hints-title">
+                <header class="plan__head"><h2 id="hints-title">Im Blick</h2></header>
+                <ul class="plan__card today-list today-list--plain">
+                  @for (hint of hints(); track hint.key) {
+                    <li><ng-container *ngTemplateOutlet="link; context: { $implicit: hint, timed: false }" /></li>
                   }
-                } @else if (m.over) {
-                  Die Ausgaben liegen über dem Monatsbudget.
-                } @else {
-                  {{ budget()?.of }}
-                }
-              </p>
-            } @else if (m.hasData) {
-              <p class="money__label">Ausgegeben im {{ m.monthName }}</p>
-              <p class="money__value">{{ m.amount }}</p>
-              <p class="money__pace">Mit einem Monatsbudget siehst du hier, was noch übrig ist.</p>
-            } @else {
-              <!-- Neues Konto: statt „0,00 €“ der erste Schritt -->
-              <p class="money__start">Starte mit deinem Monatsbudget</p>
-              <p class="money__pace">Mit einem Monatsbudget siehst du hier jeden Tag, was noch übrig ist.</p>
-              <a class="head-link money__cta" [routerLink]="domainPath('finanzen')" [queryParams]="{ tab: 'budgets' }">Budget festlegen<app-icon name="arrow" aria-hidden="true" /></a>
+                </ul>
+              </section>
             }
-            @if (m.set || m.hasData) {
-              @if (m.curve; as curve) {
-                <app-spend-curve class="money__curve" [curve]="curve" [compact]="true" [label]="m.label" />
-              } @else {
-                <span class="curve-skeleton" aria-hidden="true"></span>
-              }
-            }
-            @if (ledger(); as rows) {
-              <div class="ledger">
-                <h3 id="ledger-title">Letzte Transaktionen</h3>
-                @if (rows.length) {
-                  <ul class="ledger__list" aria-labelledby="ledger-title">
-                    @for (row of rows.slice(0, 3); track row.id) {
-                      <li class="ledger__row">
-                        <span class="item-copy"><strong>{{ row.title }}</strong><small>{{ row.meta }}</small></span>
-                        <span class="ledger__amount" [class.is-income]="row.income">{{ row.amount }}</span>
-                      </li>
+            @if (tomorrow(); as next) {
+              <section class="plan tomorrow" aria-labelledby="tomorrow-title">
+                <header class="plan__head"><h2 id="tomorrow-title">Morgen</h2></header>
+                @if (next.rows.length) {
+                  <ul class="plan__card today-list today-list--plain">
+                    @for (row of next.rows; track row.key) {
+                      <li><ng-container *ngTemplateOutlet="link; context: { $implicit: row, timed: true }" /></li>
+                    }
+                    @if (next.more > 0) {
+                      <li class="plan__done">und {{ next.more }} weitere</li>
                     }
                   </ul>
                 } @else {
-                  <p class="money__quiet">Noch keine Transaktionen in diesem Monat.</p>
+                  <p class="plan__card plan__done">Morgen steht noch nichts an.</p>
                 }
-              </div>
+              </section>
             }
-          } @else {
-            <span class="line-skeleton" aria-hidden="true"></span><span class="sr-only">Wird geladen</span>
-            <span class="curve-skeleton" aria-hidden="true"></span>
-          }
-        </section>
-        }
-
-        <!-- Dein Fortschritt (Ringe aus gezählten Werten) und Idee für heute (freie Zeit + offene Aufgabe) -->
-        <app-dash-progress class="pulse" [rings]="rings()" [idea]="idea()" [organisationPath]="organisationPath()" />
-
-        <!-- Demnächst: die nächste Reise als Bordkarte (wie in Reisen) und der Haushalt (nächste Frist, Einkauf) -->
-        <section class="soon" aria-labelledby="soon-title" [attr.aria-busy]="soonLoading() || null">
-          <h2 id="soon-title">Demnächst</h2>
-          @if (soonLoading()) {
-            <div class="soon__card--skeleton" role="status" aria-label="Wird geladen"><span></span><span></span></div>
-          } @else if (tripCard() || homeCard().deadline || homeCard().shopping) {
-            <div class="soon__grid">
-              @if (nextTrip(); as trip) {
-                <app-trip-pass class="soon__pass" [trip]="trip" (open)="openTrip($event)" />
-              } @else {
-                <a class="soon__tile soon__tile--empty travel" [routerLink]="travelPath()">
-                  <span class="soon__top"><span class="row__icon" aria-hidden="true"><app-icon name="travel" /></span>Reisen</span>
-                  <strong class="soon__title">Keine Reise geplant</strong>
-                  <span class="soon__meta">Plane die nächste Reise</span>
-                </a>
+          </div>
+          <ng-template #link let-entry let-timed="timed">
+            <a [class]="'today-row ' + entry.tone" [class.today-row--untimed]="!timed" [routerLink]="entry.path" [queryParams]="entry.query">
+              @if (timed) {
+                <span class="time">{{ entry.time }}</span>
               }
-              <a class="soon__tile household" [routerLink]="domainPath('haushalt')" [queryParams]="homeCard().deadline?.query ?? {}">
-                <span class="soon__top"><span class="row__icon" aria-hidden="true"><app-icon name="household" /></span>Haushalt
-                  @if (homeCard().deadline; as d) {<span class="soon__when">{{ d.when }}</span>}
-                </span>
-                @if (homeCard().deadline; as d) {
-                  <strong class="soon__title">{{ d.title }}</strong>
-                  <span class="soon__meta">{{ d.meta }}</span>
+              <span class="row__icon" aria-hidden="true"><app-icon [name]="entry.icon" /></span>
+              <span class="item-copy"><strong>{{ entry.title }}</strong><small>{{ entry.meta }}</small></span>
+              <app-icon class="chevron" name="arrow" aria-hidden="true" />
+            </a>
+          </ng-template>
+        } @else {
+          <!-- Finanzen: die eine Zahl, die man täglich wissen will — dazu Tagessatz, Kurve und die letzten Transaktionen.
+               Neues Konto ohne Budget und Ausgaben: „Dein Start mit Lumiknot“ oben führt schon dorthin — keine zweite Aufforderung -->
+          @if (!moneyCoveredByStart()) {
+          <section class="money budget finance" aria-labelledby="budget-title" [attr.aria-busy]="(!money() && !financeError()) || null">
+            <header class="money__head">
+              <span class="row__icon" aria-hidden="true"><app-icon name="finance" /></span>
+              <h2 id="budget-title">Finanzen</h2>
+              <a class="head-link" [routerLink]="domainPath('finanzen')" aria-label="Finanzen öffnen">Öffnen</a>
+            </header>
+            @if (financeError()) {
+              <p class="money__quiet">Gerade nicht verfügbar</p>
+            } @else if (money(); as m) {
+              @if (m.set) {
+                <p class="money__label">{{ m.over ? 'Über dem Budget im ' : 'Noch verfügbar im ' }}{{ m.monthName }} · von {{ m.of }}</p>
+                <p class="money__value" [class.is-over]="m.over">{{ m.over ? '−' : '' }}{{ m.amount }}<span class="sr-only">{{ m.over ? ' über dem Budget' : ' übrig' }}</span></p>
+                <p class="money__pace">
+                  @if (m.perDay) {
+                    @if (m.left === 1) {
+                      heute ist der letzte Tag im {{ m.monthName }}
+                    } @else {
+                      etwa <b>{{ m.perDay }} pro Tag</b> für die restlichen {{ m.left }} Tage
+                    }
+                  } @else if (m.over) {
+                    Die Ausgaben liegen über dem Monatsbudget.
+                  } @else {
+                    {{ budget()?.of }}
+                  }
+                </p>
+              } @else if (m.hasData) {
+                <p class="money__label">Ausgegeben im {{ m.monthName }}</p>
+                <p class="money__value">{{ m.amount }}</p>
+                <p class="money__pace">Mit einem Monatsbudget siehst du hier, was noch übrig ist.</p>
+              } @else {
+                <!-- Neues Konto: statt „0,00 €“ der erste Schritt -->
+                <p class="money__start">Starte mit deinem Monatsbudget</p>
+                <p class="money__pace">Mit einem Monatsbudget siehst du hier jeden Tag, was noch übrig ist.</p>
+                <a class="head-link money__cta" [routerLink]="domainPath('finanzen')" [queryParams]="{ tab: 'budgets' }">Budget festlegen<app-icon name="arrow" aria-hidden="true" /></a>
+              }
+              @if (m.set || m.hasData) {
+                @if (m.curve; as curve) {
+                  <app-spend-curve class="money__curve" [curve]="curve" [compact]="true" [label]="m.label" />
                 } @else {
-                  <strong class="soon__title">Keine Frist</strong>
-                  <span class="soon__meta">in den nächsten Wochen</span>
+                  <span class="curve-skeleton" aria-hidden="true"></span>
                 }
-                @if (homeCard().shopping) {
-                  <span class="soon__shop"><app-icon name="basket" aria-hidden="true" />{{ homeCard().shopping }} Artikel auf der Einkaufsliste</span>
-                }
-              </a>
-            </div>
-          } @else {
-            <p class="soon__empty">In den nächsten Wochen steht keine Reise und keine Frist an.</p>
-          }
-        </section>
-
-        @if (!forYou() && forYouLoading()) {
-          <section class="for-you" aria-labelledby="for-you-title" aria-busy="true">
-            <h2 id="for-you-title">Vorschlag</h2>
-            <div class="side__card for-you__card for-you__card--skeleton" role="status" aria-label="Wird geladen"><span></span><span></span></div>
-          </section>
-        }
-        @if (forYou(); as f) {
-          <section class="for-you" aria-labelledby="for-you-title">
-            <h2 id="for-you-title">Vorschlag</h2>
-            @if (demo && demoPair() && !demoPairDismissed()) {
-              @let pair = demoPair()!;
-              <div class="side__card connection-preview">
-                <p class="connection-preview__lead">{{ demoPairLinked() ? 'Diese zwei Einträge sind verknüpft. Mit einem Tipp kommst du vom einen zum anderen.' : 'Diese zwei Einträge gehören wohl zusammen. Verknüpft kommst du mit einem Tipp vom einen zum anderen.' }}</p>
-                <div class="connection-pair" #pairStage>
-                <a class="connection-object finance" routerLink="/demo/finanzen" [queryParams]="{tab:'goals'}">
-                  <span class="row__icon" #pairA aria-hidden="true"><app-icon name="finance" /></span><span><small>Finanzen · Sparziel</small><strong>{{ pair.goal.title }}</strong></span><app-icon class="chevron" name="arrow" aria-hidden="true" />
-                </a>
-                <a class="connection-object organisation" routerLink="/demo/organisation" [queryParams]="{kind:'task',id:pair.task.id}">
-                  <span class="row__icon" #pairB aria-hidden="true"><app-icon name="calendar" /></span><span><small>Organisation · Aufgabe</small><strong>{{ pair.task.title }}</strong></span><app-icon class="chevron" name="arrow" aria-hidden="true" />
-                </a>
-                <!-- Die eine Bewegung der Seite: dieselbe Lichtlinie wie auf der Startseite, drei Impulse, dann Ruhe (bei reduzierter Bewegung gar keine) -->
-                <app-animated-beam [container]="pairStage" [from]="pairA" [to]="pairB" color="#0e7957" [duration]="2.4" [iterations]="3" />
+              }
+              @if (ledger(); as rows) {
+                <div class="ledger">
+                  <h3 id="ledger-title">Letzte Transaktionen</h3>
+                  @if (rows.length) {
+                    <ul class="ledger__list" aria-labelledby="ledger-title">
+                      @for (row of rows.slice(0, 3); track row.id) {
+                        <li class="ledger__row">
+                          <span class="item-copy"><strong>{{ row.title }}</strong><small>{{ row.meta }}</small></span>
+                          <span class="ledger__amount" [class.is-income]="row.income">{{ row.amount }}</span>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="money__quiet">Noch keine Transaktionen in diesem Monat.</p>
+                  }
                 </div>
-                <button class="head-link connection-preview__action" (click)="openForYou($event)">{{ demoPairLinked() ? 'Verbindung ansehen' : 'Zusammenhang ansehen' }}<app-icon name="arrow" aria-hidden="true" /></button>
+              }
+            } @else {
+              <span class="line-skeleton" aria-hidden="true"></span><span class="sr-only">Wird geladen</span>
+              <span class="curve-skeleton" aria-hidden="true"></span>
+            }
+          </section>
+          }
+
+          <!-- Dein Fortschritt (Ringe aus gezählten Werten) und Idee für heute (freie Zeit + offene Aufgabe) -->
+          <app-dash-progress class="pulse" [rings]="rings()" [idea]="idea()" [organisationPath]="organisationPath()" />
+
+          <!-- Demnächst: die nächste Reise als Bordkarte (wie in Reisen) und der Haushalt (nächste Frist, Einkauf) -->
+          <section class="soon" aria-labelledby="soon-title" [attr.aria-busy]="soonLoading() || null">
+            <h2 id="soon-title">Demnächst</h2>
+            @if (soonLoading()) {
+              <div class="soon__card--skeleton" role="status" aria-label="Wird geladen"><span></span><span></span></div>
+            } @else if (tripCard() || homeCard().deadline || homeCard().shopping) {
+              <div class="soon__grid">
+                @if (nextTrip(); as trip) {
+                  <app-trip-pass class="soon__pass" [trip]="trip" (open)="openTrip($event)" />
+                } @else {
+                  <a class="soon__tile soon__tile--empty travel" [routerLink]="travelPath()">
+                    <span class="soon__top"><span class="row__icon" aria-hidden="true"><app-icon name="travel" /></span>Reisen</span>
+                    <strong class="soon__title">Keine Reise geplant</strong>
+                    <span class="soon__meta">Plane die nächste Reise</span>
+                  </a>
+                }
+                <a class="soon__tile household" [routerLink]="domainPath('haushalt')" [queryParams]="homeCard().deadline?.query ?? {}">
+                  <span class="soon__top"><span class="row__icon" aria-hidden="true"><app-icon name="household" /></span>Haushalt
+                    @if (homeCard().deadline; as d) {<span class="soon__when">{{ d.when }}</span>}
+                  </span>
+                  @if (homeCard().deadline; as d) {
+                    <strong class="soon__title">{{ d.title }}</strong>
+                    <span class="soon__meta">{{ d.meta }}</span>
+                  } @else {
+                    <strong class="soon__title">Keine Frist</strong>
+                    <span class="soon__meta">in den nächsten Wochen</span>
+                  }
+                  @if (homeCard().shopping) {
+                    <span class="soon__shop"><app-icon name="basket" aria-hidden="true" />{{ homeCard().shopping }} Artikel auf der Einkaufsliste</span>
+                  }
+                </a>
               </div>
             } @else {
-              <a class="side__card for-you__card" [class]="'side__card for-you__card ' + f.tone" [routerLink]="f.path" [queryParams]="f.query">
-                <span class="for-you__copy">
-                  <small>{{ f.area }}</small>
-                  <strong>{{ f.title }}</strong>
-                  <span>{{ f.facts.join(' · ') }}</span>
-                </span>
-                <span class="for-you__action">{{ f.action }} <app-icon name="arrow" aria-hidden="true" /></span>
-              </a>
+              <p class="soon__empty">In den nächsten Wochen steht keine Reise und keine Frist an.</p>
             }
           </section>
+
+          @if (!forYou() && forYouLoading()) {
+            <section class="for-you" aria-labelledby="for-you-title" aria-busy="true">
+              <h2 id="for-you-title">Vorschlag</h2>
+              <div class="side__card for-you__card for-you__card--skeleton" role="status" aria-label="Wird geladen"><span></span><span></span></div>
+            </section>
+          }
+          @if (forYou(); as f) {
+            <section class="for-you" aria-labelledby="for-you-title">
+              <h2 id="for-you-title">Vorschlag</h2>
+              @if (demo && demoPair() && !demoPairDismissed()) {
+                @let pair = demoPair()!;
+                <div class="side__card connection-preview">
+                  <p class="connection-preview__lead">{{ demoPairLinked() ? 'Diese zwei Einträge sind verknüpft. Mit einem Tipp kommst du vom einen zum anderen.' : 'Diese zwei Einträge gehören wohl zusammen. Verknüpft kommst du mit einem Tipp vom einen zum anderen.' }}</p>
+                  <div class="connection-pair" #pairStage>
+                  <a class="connection-object finance" routerLink="/demo/finanzen" [queryParams]="{tab:'goals'}">
+                    <span class="row__icon" #pairA aria-hidden="true"><app-icon name="finance" /></span><span><small>Finanzen · Sparziel</small><strong>{{ pair.goal.title }}</strong></span><app-icon class="chevron" name="arrow" aria-hidden="true" />
+                  </a>
+                  <a class="connection-object organisation" routerLink="/demo/organisation" [queryParams]="{kind:'task',id:pair.task.id}">
+                    <span class="row__icon" #pairB aria-hidden="true"><app-icon name="calendar" /></span><span><small>Organisation · Aufgabe</small><strong>{{ pair.task.title }}</strong></span><app-icon class="chevron" name="arrow" aria-hidden="true" />
+                  </a>
+                  <!-- Die eine Bewegung der Seite: dieselbe Lichtlinie wie auf der Startseite, drei Impulse, dann Ruhe (bei reduzierter Bewegung gar keine) -->
+                  <app-animated-beam [container]="pairStage" [from]="pairA" [to]="pairB" color="#0e7957" [duration]="2.4" [iterations]="3" />
+                  </div>
+                  <button class="head-link connection-preview__action" (click)="openForYou($event)">{{ demoPairLinked() ? 'Verbindung ansehen' : 'Zusammenhang ansehen' }}<app-icon name="arrow" aria-hidden="true" /></button>
+                </div>
+              } @else {
+                <a class="side__card for-you__card" [class]="'side__card for-you__card ' + f.tone" [routerLink]="f.path" [queryParams]="f.query">
+                  <span class="for-you__copy">
+                    <small>{{ f.area }}</small>
+                    <strong>{{ f.title }}</strong>
+                    <span>{{ f.facts.join(' · ') }}</span>
+                  </span>
+                  <span class="for-you__action">{{ f.action }} <app-icon name="arrow" aria-hidden="true" /></span>
+                </a>
+              }
+            </section>
+          }
         }
       </div>
 

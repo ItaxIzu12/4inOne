@@ -37,6 +37,7 @@ import { TripPass } from '../travel/shared/trip-pass';
 import { DashAnswers } from './dash-answers';
 import { DashProgress } from './dash-progress';
 import { financeAnswer, householdAnswer, ideaForToday, organisationAnswer, progressRings, spentOn, travelAnswer } from './dashboard-pulse';
+import { demoTomorrow, dayHints, tomorrowLinks, tomorrowOf } from './today-notes';
 import { ReisenApi, Trip } from '../travel/data/travel-api.service';
 import { AnimatedBeam } from '../../shared/ui/animated-beam/animated-beam';
 import {
@@ -54,6 +55,8 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { AppShell } from '../../layout/app-shell';
+import { NavigationV3 } from '../../shared/features/navigation/navigation-v3';
+import { QuickAdd, onCaptured, quickAddItems } from '../../shared/features/navigation/quick-add';
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
 import { Modal } from '../../shared/ui/modal/modal';
 import { AuthService } from '../../core/auth/auth.service';
@@ -73,14 +76,6 @@ export interface TodayRow {
   link?: { path: string[]; query: Record<string, string | number> };
   /** Überfällig — steht immer auch als Text in `note`, die Farbe unterstützt nur. */
   late?: boolean;
-}
-/** Schnellerfassung: führt zum bestehenden Formular des Bereichs (?neu=…), keine eigenen Formulare hier. */
-export interface QuickAddItem {
-  label: string;
-  icon: IconName;
-  tone: string;
-  path: string;
-  query: Record<string, string>;
 }
 /** „Für dich“: höchstens eine Karte aus echten Daten — sonst nichts. */
 export interface ForYou {
@@ -160,7 +155,7 @@ function ddmm(isoDate: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.html',
   // Tagesplan · rechte Spalte (Demnächst, Budget, Für dich, erste Schritte) · übernommene Bausteine (Menü, Hinweise, Suche)
-  styleUrls: ['./dashboard.scss', './dashboard-side.scss', './dashboard-parts.scss'],
+  styleUrls: ['./dashboard.scss', './dashboard-side.scss', './dashboard-parts.scss', './dashboard-v3.scss'],
 })
 export class Dashboard {
   private auth = inject(AuthService);
@@ -294,20 +289,17 @@ export class Dashboard {
     }
   }
   /** Schnellerfassung — nur Formulare, die es in den Bereichen schon gibt. */
-  readonly quickAdd = computed((): QuickAddItem[] => [
-    <QuickAddItem>{ label: 'Transaktion', icon: 'finance', tone: 'finance', path: this.domainPath('finanzen'), query: { tab: 'transactions', neu: 'buchung' } },
-    <QuickAddItem>{ label: 'Aufgabe', icon: 'check-circle', tone: 'organisation', path: this.domainPath('organisation'), query: { tab: 'tasks', neu: 'aufgabe' } },
-    <QuickAddItem>{ label: 'Termin', icon: 'calendar', tone: 'organisation', path: this.domainPath('organisation'), query: { neu: 'termin' } },
-    <QuickAddItem>{ label: 'Notiz', icon: 'file-text', tone: 'organisation', path: this.domainPath('organisation'), query: { tab: 'notes', neu: 'notiz' } },
-    <QuickAddItem>{ label: 'Einkauf', icon: 'basket', tone: 'household', path: this.domainPath('haushalt'), query: { tab: 'einkaufen', neu: 'artikel' } },
-    <QuickAddItem>{ label: 'Reise', icon: 'travel', tone: 'travel', path: this.domainPath('reisen'), query: { neu: 'reise' } },
-  ]);
+  readonly quickAdd = computed(() => quickAddItems(this.demo));
+  /** Neue Navigation (D42): „+“ steht dann in der Leiste, der eigene Knopf entfällt. */
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
+  private readonly quickAddDialog = inject(QuickAdd);
   readonly quickOpen = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   toggleQuick(event?: Event) {
     // Sonst erreicht derselbe Klick den Dokument-Listener unten und schließt die Liste sofort wieder
     // (z. B. vom „Hinzufügen“ im leeren Tag aus, der außerhalb des Kopf-Knopfs liegt).
     event?.stopPropagation();
+    if (this.navigationV3()) return this.quickAddDialog.open.set(true);
     this.quickOpen.update((open) => !open);
     // Beim Öffnen den ersten Eintrag fokussieren (Tastatur), beim Schließen zurück zum Knopf.
     if (this.quickOpen()) setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.quick__list a')?.focus());
@@ -322,8 +314,11 @@ export class Dashboard {
     if (this.quickOpen() && !this.host.nativeElement.querySelector('.quick')?.contains(event.target as Node)) this.quickOpen.set(false);
   }
   /** Ist ein Bereich nicht ladbar, bleibt der Rest sichtbar; hier lässt sich gezielt erneut laden. */
-  readonly someFailed = computed(() => this.financeError() || this.householdError() || this.tripsError());
+  readonly someFailed = computed(() => this.financeError() || this.householdError() || this.tripsError() || this.sectionFailed());
+  /** Teile von „Heute“, die der Server nicht lesen konnte (nur ein fehlender Vorschlag ist keine Meldung wert). */
+  private readonly sectionFailed = computed(() => (this.overview()?.failed ?? []).some((name) => name !== 'vorschlaege'));
   retryFailed() {
+    if (this.sectionFailed()) this.loadToday();
     if (this.financeError()) this.loadFinance();
     if (this.householdError()) this.loadHousehold();
     if (this.tripsError()) this.loadTrips();
@@ -379,6 +374,7 @@ export class Dashboard {
         },
         error: () => this.financeError.set(true),
       });
+    if (this.navigationV3()) return; // „Heute“ zeigt dort nur den Reststand, keine Kurve
     // Nur für die Kurve: fehlt sie, bleibt die Karte mit Zahl und Transaktionen trotzdem vollständig
     this.financeApi
       .transactions()
@@ -434,9 +430,16 @@ export class Dashboard {
     // Ohne Anmeldung liefern dieselben Aufrufe die Demo-Daten der Routengruppe (siehe app.routes.ts).
     this.loadFinance();
     this.loadToday();
-    this.loadHousehold();
+    onCaptured(['finance'], () => this.loadFinance());
+    onCaptured(['organisation'], () => {
+      this.loadToday();
+      this.loadDemoTomorrow();
+    });
+    // V3: beim echten Konto kommt der Haushalt schon mit „Heute“; die Demo braucht ihre Datenquelle weiter
+    if (!this.navigationV3() || !this.live()) this.loadHousehold();
     this.loadTrips();
-    this.loadEventsToday();
+    if (this.navigationV3()) this.loadDemoTomorrow();
+    else this.loadEventsToday();
     if (this.demo) {
       forkJoin({ goals: this.financeApi.goals(financeMonth()), tasks: this.api.tasks() })
         .pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: ({ goals, tasks }) => {
@@ -448,6 +451,37 @@ export class Dashboard {
     // „Als Nächstes“ und „vorbei“ bleiben aktuell, auch wenn die Seite den ganzen Tag offen ist
     const tick = setInterval(() => this.now.set(new Date()), 60_000);
     this.destroy.onDestroy(() => clearInterval(tick));
+  }
+  /** V3 › höchstens zwei Hinweise: Restbudget, Reise in den nächsten 14 Tagen, sonst die nächste Frist. */
+  readonly hints = computed(() => {
+    const trip = this.nextTrip();
+    const deadlines = this.live() ? (this.overview()?.haushalt?.deadlines ?? []) : (this.household()?.deadlines ?? []);
+    return dayHints(
+      this.money(),
+      trip && { id: trip.id, title: place(trip), days: this.daysUntil(trip), when: this.tripDaysUntilLabel(trip), tasks: trip.tasks_open ? `${trip.tasks_open} ${trip.tasks_open === 1 ? 'Aufgabe' : 'Aufgaben'} offen` : '' },
+      deadlines,
+      this.demo ? '/demo' : '',
+    );
+  });
+  /** Erst zeigen, wenn alle Quellen da sind – sonst rutscht ein Hinweis nach. */
+  readonly hintsLoading = computed(() => (this.finance() === null && !this.financeError()) || this.tripsLoading() || this.todayLoading());
+  /** V3 › Morgen (null = lädt noch oder nicht verfügbar). */
+  readonly tomorrow = computed(() => {
+    if (this.live()) {
+      const data = this.overview()?.tomorrow;
+      return data ? { rows: tomorrowLinks(data.items), more: data.count - data.items.length } : null;
+    }
+    const demo = this.demoDay();
+    if (!demo) return null;
+    return { rows: tomorrowLinks(demoTomorrow(demo.events, demo.tasks, this.household()?.upcoming ?? [], demo.day, this.name()), this.demo ? '/demo' : ''), more: 0 };
+  });
+  private readonly demoDay = signal<{ day: string; events: PersonalEvent[]; tasks: PersonalTask[] } | null>(null);
+  private loadDemoTomorrow() {
+    if (!this.demo) return;
+    const day = tomorrowOf(new Date());
+    forkJoin({ events: this.api.events({ start: day, end: day }), tasks: this.api.tasks() })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({ next: ({ events, tasks }) => this.demoDay.set({ day, events, tasks }), error: () => undefined });
   }
   /** Termine von heute (mit Ende) aus der Organisation — Fehler bleiben still, die Karten fallen dann zurück. */
   private loadEventsToday() {
@@ -464,7 +498,7 @@ export class Dashboard {
     this.todayError.set('');
     if (this.live()) {
       this.todayApi
-        .overview()
+        .overview(this.navigationV3())
         .pipe(takeUntilDestroyed(this.destroy))
         .subscribe({
           next: (data) => {

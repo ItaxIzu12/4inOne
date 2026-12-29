@@ -1,0 +1,64 @@
+<app-save-feedback [message]="noticeText()" [stamp]="noticeStamp()" [actionLabel]="noticeAction()?.actionLabel ?? ''" (action)="runNotice()" (dismissed)="notice.set(null)" />
+<app-modal-form
+  title="Was kommt dazu?"
+  [open]="quickAdd.open()"
+  [submitLabel]="text().trim() ? (overrun() ? 'Trotzdem eintragen' : 'Eintragen') : ''"
+  [saving]="saving()"
+  [error]="error()"
+  (submitted)="submit()"
+  (closed)="close()"
+>
+  @if (overrun(); as over) {
+    <p modalWarning class="warning" role="alert">
+      <strong>Damit liegst du {{ euros(over.over) }} über deinem Monatsbudget.</strong> Verfügbar sind {{ euros(over.available) }}.
+    </p>
+  }
+  <app-field label="In einem Satz" hint="Zum Beispiel „Bäcker 4,50“, „Zahnarzt morgen 10 Uhr“ oder „Milch“.">
+    <input data-autofocus name="capture" type="text" maxlength="300" autocomplete="off" enterkeyhint="done" [value]="text()" (input)="type($any($event.target).value)" />
+  </app-field>
+
+  @if (text().trim()) {
+    <div class="result" [class]="choice().tone">
+      <span class="mark" aria-hidden="true"><app-icon [name]="choice().icon" /></span>
+      <p role="status">
+        <span class="kind">{{ choice().label }}</span>
+        <strong>{{ title() || 'Worum geht es?' }}</strong>
+        @if (detail()) { <span class="detail">{{ detail() }}</span> }
+      </p>
+    </div>
+    @if (blocked()) {
+      <p class="warning" role="alert">{{ blocked() }}</p>
+    }
+    @if (needsAmount()) {
+      <app-field label="Betrag in Euro">
+        <input name="amount" type="text" inputmode="decimal" autocomplete="off" [value]="typedAmount()" (input)="typedAmount.set($any($event.target).value)" />
+      </app-field>
+    }
+    @if (needsDate()) {
+      <app-field label="Tag"><app-date-picker mode="date" [value]="dateValue()" (valueChange)="pickDate($event)" /></app-field>
+    }
+    @if (isMoney() && noCategories()) {
+      <p class="hint">Du hast noch keine Kategorien. <button type="button" class="quiet" (click)="setupCategories()">Übliche Kategorien anlegen</button></p>
+    } @else if (isMoney() && categoryOptions().length) {
+      <app-field label="Kategorie"><app-select [options]="categoryOptions()" [value]="category()" (valueChange)="pickCategory($event)" /></app-field>
+    }
+    <div class="kinds" role="group" aria-label="Eintragen als">
+      @for (k of kinds; track k.kind) {
+        <button type="button" [class]="k.tone" [attr.aria-pressed]="k.kind === draft().kind" (click)="choose(k.kind)"><app-icon [name]="k.icon" aria-hidden="true" />{{ k.label }}</button>
+      }
+    </div>
+  } @else {
+    <div class="forms">
+      <h3 id="capture-forms">Oder mit allen Angaben</h3>
+      <ul aria-labelledby="capture-forms">
+        @for (item of forms(); track item.label) {
+          <li>
+            <a [routerLink]="item.path" [queryParams]="item.query" [class]="item.tone" (click)="quickAdd.open.set(false)">
+              <span class="mark" aria-hidden="true"><app-icon [name]="item.icon" /></span>{{ item.label }}
+            </a>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</app-modal-form>

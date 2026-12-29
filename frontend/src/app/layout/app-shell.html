@@ -6,6 +6,25 @@
     /></a>
     <p class="claim">Dein Alltag. Alles verbunden.</p>
     <nav aria-label="Hauptnavigation" (keydown)="onNavKey($event)" [class.flyouts-off]="flyoutDismissed()">
+      @if (navigationV3()) {
+        @for (link of primary(); track link.target) {
+          @let current = favoriteActive() ? null : link.current;
+          <a [routerLink]="link.path" [class.active]="current" [attr.aria-current]="current" [attr.title]="link.label"
+            ><app-icon [name]="link.icon" /><span class="nav-label">{{ link.label }}</span></a
+          >
+        }
+        <button type="button" class="nav-add" title="Hinzufügen" aria-haspopup="dialog" (click)="quickAdd.open.set(true)">
+          <app-icon name="plus" /><span class="nav-label">Hinzufügen</span>
+        </button>
+        @if (favorites().length) {
+          <h2 class="nav-head">Favoriten</h2>
+          @for (entry of favorites(); track entry.key) {
+            <a [routerLink]="entry.path" [queryParams]="entry.query" [attr.data-domain]="entry.domain" [class.active]="entry.active" [attr.aria-current]="entry.active ? 'page' : null" [attr.title]="entry.label"
+              ><app-icon [name]="entry.icon" /><span class="nav-label">{{ entry.label }}</span></a
+            >
+          }
+        }
+      } @else {
       @for (link of links(); track link.label; let first = $first) {
         @let menu = areaMenus()[link.icon];
         <div class="nav-item" [class.has-menu]="!!menu" (pointerenter)="placeFlyout($event)" (focusin)="placeFlyout($event)" (pointerleave)="leaveFlyout($event)" (click)="closeFlyoutAfterClick($event)">
@@ -45,6 +64,7 @@
       <a [routerLink]="isDemoRoute() ? '/demo/familie' : '/familie'" routerLinkActive="active" ariaCurrentWhenActive="page" title="Personen &amp; Gruppen"
         ><app-icon name="people" /><span class="nav-label">Personen &amp; Gruppen</span></a
       >
+      }
     </nav>
     <button type="button" class="rail-toggle" (click)="toggleRail()" [attr.title]="isRail() ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'">
       <app-icon name="chevron-left" aria-hidden="true" /><span class="nav-label">{{ isRail() ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen' }}</span>
@@ -179,6 +199,12 @@
 <!-- Global in der App: die Bereichsköpfe scrollen mit, „Nach oben“ bringt sie zurück. -->
 <app-back-to-top />
 <nav class="mobile-nav" aria-label="Mobile Navigation">
+  @if (navigationV3()) {
+    @for (link of primary(); track link.target) {
+      <a [routerLink]="link.path" [class.active]="link.current" [attr.aria-current]="link.current"><app-icon [name]="link.icon" />{{ link.label }}</a>
+    }
+    <button type="button" class="nav-add" aria-haspopup="dialog" (click)="quickAdd.open.set(true)"><app-icon name="plus" /><span>Neu<span class="sr-only"> hinzufügen</span></span></button>
+  } @else {
   @for (link of links(); track link.label; let first = $first) {
     <a
       [routerLink]="link.path"
@@ -189,4 +215,11 @@
       ><app-icon [name]="link.icon" [class]="link.icon" />{{ first ? 'Start' : link.label }}</a
     >
   }
+  }
 </nav>
+@if (navigationV3()) {
+  <!-- Erst beim ersten „+“ geladen: das Startpaket bleibt klein -->
+  @defer (when quickAdd.open()) {
+    <app-capture-dialog [demo]="isDemoRoute()" />
+  }
+}

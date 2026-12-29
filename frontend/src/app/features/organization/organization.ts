@@ -1,3 +1,4 @@
+import { onCaptured } from '../../shared/features/navigation/quick-add';
 import { OrgHouseholdTasks } from './tasks/org-household-tasks';
 import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { AutoLinksApi, DerivedCalendarItem } from '../../shared/features/connections/auto-links-api.service';
@@ -290,6 +291,10 @@ export class Organisation {
   }
   calendarsChanged() {
     this.loadCalendars();
+    onCaptured(['organisation'], () => {
+      this.load();
+      if (this.tab() === 'today') this.loadToday();
+    });
     if (this.range) this.loadEvents(this.range);
   }
   /** „Samstag, 2. November · 18:30–21:00“ für die Nur-ansehen-Ansicht. */

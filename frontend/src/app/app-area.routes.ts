@@ -1,4 +1,6 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { NavigationV3 } from './shared/features/navigation/navigation-v3';
 import { TRAVEL_ROUTE_OPTIONS } from './features/travel/shared/travel-route-options';
 import { brandTitle } from './core/brand/brand.config';
 import { onboardingGuard } from './core/onboarding/onboarding.guard';
@@ -21,6 +23,22 @@ export const APP_AREA_ROUTES: Routes = [
         pathMatch: 'full',
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
         canActivate: [onboardingGuard],
+        data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
+      },
+      {
+        // Woche und alle Aufgaben aus allen Bereichen (D42, Stufe 3); nur mit der neuen Navigation
+        path: 'plan',
+        title: brandTitle('Plan'),
+        canMatch: [() => inject(NavigationV3).enabled()],
+        loadComponent: () => import('./features/plan/plan-page').then((m) => m.PlanPage),
+        data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
+      },
+      {
+        // Verzeichnis aller Funktionen (D42); ohne die neue Navigation gibt es die Seite nicht
+        path: 'alles',
+        title: brandTitle('Alles'),
+        canMatch: [() => inject(NavigationV3).enabled()],
+        loadComponent: () => import('./features/directory/directory-page').then((m) => m.DirectoryPage),
         data: { shell: 'bare', dashboardNav: true, sidebarNav: true },
       },
       {

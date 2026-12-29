@@ -79,3 +79,9 @@ Do not build a command platform before basic global search is useful and stable.
 - **Tests:** `shared/features/global-search/global-search.spec.ts` (Lupe, Öffnen, ⌘K, Esc, Klick daneben),
   `backend/connections/tests/test_search.py` (Bereiche, Links, Rechte, Kind-Konto, gelöschte Buchungen,
   Anmeldung).
+
+## Funktionen in der Suche (28.12.2026, D42)
+
+Mit der neuen Navigation steht vor den Treffern die Gruppe „Seiten“: Funktionen aus dem Verzeichnis „Alles“, deren Name
+oder ein Wort darin mit der Eingabe beginnt (höchstens fünf). Das entscheidet die App ohne Server; die Schnittstelle
+`/api/v1/search/` ist unverändert.

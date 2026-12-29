@@ -42,7 +42,7 @@ ohne Übersetzung versteht (keine `enum`s).
 | `BrandSectionInfo` | `BrandAreaInfo` mit `id: BrandSection` |
 | `BrandConfig` | die ganze Konfiguration (siehe unten) |
 | `BRAND` | die Werte |
-| `BRAND_SECTIONS` | die vier Fachbereiche in Navigationsreihenfolge |
+| `BRAND_SECTIONS` | die vier Fachbereiche in Navigationsreihenfolge (bisherige Navigation; die neue nutzt `shared/features/navigation/directory.ts`, D42) |
 | `brandAreaForUrl(url)` | Bereich zu einer URL (`/finanzen`, `/demo/reisen?…`), sonst `'global'` |
 | `BRAND_DEFAULT_TITLE`, `brandTitle(seite)` | „Lumiknot — Dein Alltag. Alles verbunden.“, „Seite \| Lumiknot“ |
 
