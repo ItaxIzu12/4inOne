@@ -11,11 +11,12 @@ from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from connections import today as today_module
+from connections import maintenance_planner, today as today_module
 from core.models import Household, HouseholdMembership
 from finanzen.models import MonthlyBudget, Transaction
-from haushalt.models import FolderEntry, ShoppingItem, ShoppingList, Task as HouseholdTask
-from organisation.models import CalendarSubscription, PersonalTask, SubscribedEvent
+from haushalt.models import FolderEntry, MaintenancePlan, ShoppingItem, ShoppingList, Task as HouseholdTask
+from organisation.models import CalendarSubscription, PersonalEvent, PersonalTask, SubscribedEvent
+from organisation.public import move_all_day_event
 from reisen.models import Trip, TripBooking, TripEvent, TripParticipant, TripTask
 
 pytestmark = pytest.mark.django_db
@@ -327,3 +328,42 @@ def test_today_and_plan_offer_the_same_tasks_for_ticking(world):
     for task in [*data['haushalt']['tasks'], *data['reisen']['tasks']]:
         assert {k: task[k] for k in plan[task['title']]} == plan[task['title']]
     assert set(plan) == {'Müll', 'Ticket'}
+
+
+def test_next_household_task_after_tomorrow_follows_the_visibility_rules(world):
+    """„Im Blick“ (V3): die nächste Aufgabe nach morgen, für mich oder niemanden – nie die einer anderen Person."""
+    anna, ben, clara, home = (world[k] for k in ('anna', 'ben', 'clara', 'home'))
+    today = timezone.localdate()
+    for title, days, who in [('Morgen', 1, None), ('Bens Bad', 2, ben), ('Fenster', 3, None), ('Keller', 4, anna)]:
+        HouseholdTask.objects.create(household=home, title=title, due_date=today + timedelta(days=days), assigned_to=who)
+
+    assert 'next_task' not in _get(anna)['haushalt']
+    row = _get(anna, tomorrow='1')['haushalt']['next_task']
+    assert (row['title'], row['due_date'], row['mine']) == ('Fenster', (today + timedelta(days=3)).isoformat(), False)
+    assert _get(ben, tomorrow='1')['haushalt']['next_task']['title'] == 'Bens Bad'
+    assert _get(clara, tomorrow='1')['haushalt'] is None
+
+    HouseholdTask.objects.filter(household=home).update(due_date=today + timedelta(days=15))
+    assert _get(anna, tomorrow='1')['haushalt']['next_task'] is None
+
+
+@pytest.mark.parametrize('days', [0, 1])
+def test_maintenance_in_my_calendar_is_not_listed_twice(world, days):
+    """Als Termin eingetragen steht sie nur als Termin da – für andere und nach dem Verschieben des Termins als Frist."""
+    anna, ben, home = world['anna'], world['ben'], world['home']
+    day = timezone.localdate() + timedelta(days=days)
+    entry = FolderEntry.objects.create(household=home, kind='geraet', name='Heizung')
+    plan = MaintenancePlan.objects.create(entry=entry, title='Filter', mode=MaintenancePlan.Mode.ONCE, next_due=day)
+    MaintenancePlan.objects.create(entry=entry, title='Entlüften', mode=MaintenancePlan.Mode.ONCE, next_due=day)
+    maintenance_planner.create(anna, plan.pk)
+
+    def rows(user):
+        data = _get(user, tomorrow='1')
+        if days:
+            return sorted(_titles(data))
+        return sorted([i['title'] for i in data['organisation']['items']] + [d['title'] for d in data['haushalt']['deadlines']])
+
+    assert rows(anna) == ['Entlüften: Heizung', 'Wartung: Heizung – Filter']
+    assert rows(ben) == ['Entlüften: Heizung', 'Filter: Heizung']
+    move_all_day_event(PersonalEvent.objects.get(owner=anna), day + timedelta(days=5))
+    assert rows(anna) == ['Entlüften: Heizung', 'Filter: Heizung']

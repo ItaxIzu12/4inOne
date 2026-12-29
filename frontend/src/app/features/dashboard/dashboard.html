@@ -259,7 +259,7 @@
                   (toggle)="toggleTask(entry)"
                 />
                 <button type="button" class="task-row__open" (click)="openItem(entry)">
-                  <span class="item-copy"><strong>{{ entry.title }}</strong><small>@if (entry.late && !isDone(entry)) {<span class="sr-only">überfällig · </span>}{{ isDone(entry) ? areaOf(entry) + ' · erledigt' : hintOf(entry) }}</small></span>
+                  <span class="item-copy"><strong>{{ entry.title }}</strong><small>@if (entry.late && !isDone(entry)) {<span [class.sr-only]="!lead">überfällig · </span>}{{ isDone(entry) ? areaOf(entry) + ' · erledigt' : hintOf(entry) }}</small></span>
                   @if (lead && !isDone(entry) && until(entry)) {
                     <span class="until">{{ until(entry) }}</span>
                   } @else {

@@ -44,9 +44,9 @@ describe('FavoritesService', () => {
   });
 
   it('applies changes at once and sends quick clicks one after another, newest last', () => {
-    service.toggle('finance-goals', false);
-    service.toggle('finance-budgets', false);
-    const wanted = [...DEFAULT_FAVORITES.filter((k) => k !== 'finance-budgets'), 'finance-goals'];
+    service.toggle('organization-notes', false);
+    service.toggle('finance-transactions', false);
+    const wanted = [...DEFAULT_FAVORITES.filter((k) => k !== 'finance-transactions'), 'organization-notes'];
     expect(keys()).toEqual(wanted);
     expect(calls.length).toBe(1);
     answer(0);
@@ -59,11 +59,11 @@ describe('FavoritesService', () => {
   });
 
   it('returns to the stored state and says so when saving fails', () => {
-    service.toggle('finance-goals', false);
+    service.toggle('organization-notes', false);
     calls[0].reply.error(new Error('offline'));
     expect(keys()).toEqual(DEFAULT_FAVORITES);
     expect(service.error()).toContain('nicht gespeichert');
-    service.toggle('finance-goals', false);
+    service.toggle('organization-notes', false);
     expect(service.error()).toBe('');
   });
 
@@ -74,8 +74,8 @@ describe('FavoritesService', () => {
   });
 
   it('keeps demo changes in memory and away from the account', () => {
-    service.toggle('finance-goals', true);
-    expect(keys(true)).toContain('finance-goals');
+    service.toggle('organization-notes', true);
+    expect(keys(true)).toContain('organization-notes');
     expect(keys()).toEqual(DEFAULT_FAVORITES);
     expect(calls.length).toBe(0);
   });

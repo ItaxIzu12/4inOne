@@ -2777,11 +2777,12 @@ Links (`withUnsavedGuard` um die Routen, `CONFIRM_DISCARD` in `app.config.ts`). 
 
 | Baustein | Zweck | Erscheint |
 |---|---|---|
-| `app-today-favorites` | Favoriten als Kacheln, Handy vier je Reihe | mit mindestens einem Favoriten |
+| `app-today-favorites` | Favoriten als Kacheln, Handy vier je Reihe, genau fünf in einer Reihe; Namen bis 359 px in `--fs-caption`, damit sie einzeilig bleiben | mit mindestens einem Favoriten |
 | `.day-main` | „Dein Tag“ und „Morgen“ in einer Karte | immer |
 | `app-today-money` | Rest, verbleibender Anteil, Tagessatz, Auge | mit Budget |
 | `app-trip-pass` | Bordkarte aus Reisen, unverändert | ab 14 Tagen vor der Reise |
-| `.hints` | offene Einkäufe, nächste Frist | mit mindestens einem Hinweis |
+| `.hints` | je höchstens eine: Zahlung, Haushaltsaufgabe, Frist, Reisedokument; am Ende offene Einkäufe | mit mindestens einem Hinweis |
 
 Rechner 7 zu 5 Spalten, bis 899 px untereinander. Bereichsfarbe tragen nur Symbolfelder, „Als Nächstes“, der Budgetbalken und
-die Bordkarte. Sind Beträge ausgeblendet, zeigt keine Karte eine Summe, einen Balken oder einen Tagessatz.
+die Bordkarte. Ist nur Überfälliges übrig, steht es als „Als Nächstes“ und nennt „überfällig“ sichtbar in der zweiten Zeile.
+Sind Beträge ausgeblendet, zeigt keine Karte eine Summe, einen Balken oder einen Tagessatz.

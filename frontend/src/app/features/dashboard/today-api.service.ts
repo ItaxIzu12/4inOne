@@ -18,6 +18,14 @@ export interface TodayHouseholdTask {
   recurrence_months?: number | null;
 }
 
+/** Reisedokument, das in den nächsten 30 Tagen abläuft oder seit höchstens 30 Tagen abgelaufen ist (nur eigene). */
+export interface TodayDocument {
+  id: number;
+  title: string;
+  valid_until: string;
+  expired: boolean;
+}
+
 export interface TodayDeadline {
   entry_id: number;
   art: 'kuendigung' | 'garantie' | 'wartung' | 'laufzeit';
@@ -105,8 +113,10 @@ export interface TodayOverview {
     task_count: number;
     deadlines: TodayDeadline[];
     shopping_open: number;
+    /** Nächste Aufgabe nach morgen, in höchstens 14 Tagen, für mich oder niemanden (nur mit `tomorrow=1`). */
+    next_task?: Omit<TodayHouseholdTask, 'overdue'> | null;
   } | null;
-  reisen: { current: TodayTrip | null; upcoming: TodayTrip | null; events: TodayTripEvent[]; tasks?: TodayTripTask[] } | null;
+  reisen: { current: TodayTrip | null; upcoming: TodayTrip | null; events: TodayTripEvent[]; tasks?: TodayTripTask[]; documents?: TodayDocument[] } | null;
   finanzen: { month: string; budget: string | null; expenses: string; available: string | null; spent_today: string } | null;
   suggestions: SuggestionDto[];
   /** Höchstens ein starker Verknüpfungs-Vorschlag — oder null. */

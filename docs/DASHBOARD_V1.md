@@ -182,21 +182,32 @@ Nur mit `environment.navigationV3`; ausgeschaltet bleibt die Startseite oben unv
 Aufbau seit 29.12.2026 (Konzept B, `docs/V3_DESIGN_KONZEPTE.md`):
 
 1. **Kopf**: Gruß mit Vornamen, Datum, „5 Punkte heute, 2 überfällig“, „Favoriten anpassen“ (öffnet die Auswahl in „Alles“).
-2. **Favoriten**: dieselben bis zu acht Ziele wie in „Alles“.
-3. **Dein Tag**: der Tagesplan (Als Nächstes, Überfällig, Heute noch, Ohne Uhrzeit, Vorbei).
+2. **Favoriten**: dieselben bis zu acht Ziele wie in „Alles“. Ohne eigene Auswahl Einkauf, Kalender, Ausgaben, Reisen,
+   Sparziele. „Einkauf“ und „Ausgaben“ sind Kurznamen der Kacheln für Einkaufslisten und Transaktionen.
+3. **Dein Tag**: der Tagesplan (Als Nächstes, Überfällig, Heute noch, Ohne Uhrzeit, Vorbei). „Als Nächstes“ wird aus dem ganzen
+   Tag gewählt: der nächste Termin, sonst die erste Aufgabe ohne Uhrzeit, sonst die älteste überfällige. Eingeklappt folgt
+   eine überfällige Aufgabe, dann die Termine, dann der Rest; so verdrängt Überfälliges nie den Termin von heute.
 4. **Morgen**, in derselben Karte: Termine, Aufgaben und Fristen des nächsten Tages, höchstens acht, mit Uhrzeit zuerst.
 5. **Budget**: Rest, Balken mit dem verbleibenden Anteil, Tagessatz. Das Auge blendet alle Beträge der Seite aus und nutzt
    dieselbe Einstellung wie Finanzen. Ohne Budget keine Karte.
 6. **Nächste Reise**: die Bordkarte aus Reisen, ab 14 Tagen vorher.
-7. **Im Blick**: Zahl der offenen Einkäufe und die nächste Haushaltsfrist ab 14 Tagen vorher. Namen der Artikel fehlen, weil
-   die Schnittstelle nur die Zahl liefert. Fristen von heute und morgen stehen im Tag.
+7. **Im Blick**: aus jeder Quelle höchstens ein Eintrag, das Dringendste zuerst.
+   - nächste Zahlung in 14 Tagen oder überfällig, mit Betrag (verdeckt, wenn das Auge an ist). Quelle ist `overview.upcoming`
+     der Finanz-Zusammenfassung, also Zahlungsregeln, verbundene Verträge, wiederkehrende und vordatierte Ausgaben.
+     Reisebudgets fehlen, weil sie nur geplant sind.
+   - nächste Haushaltsaufgabe nach morgen, für mich oder noch niemanden (`haushalt.next_task`)
+   - nächste Haushaltsfrist; Fristen von heute und morgen stehen im Tag
+   - Reisedokument, das in 30 Tagen abläuft oder gerade abgelaufen ist (`reisen.documents`)
+   - Zahl der offenen Einkäufe, ohne Datum und deshalb am Ende
 
 Entfallen: Vier Antworten, Finanzkurve und letzte Transaktionen, Fortschritt, „Passt in deine freie Zeit“, Demnächst,
 Vorschlag. Alles davon steht weiter in seinem Bereich, der Verknüpfungs-Vorschlag am jeweiligen Eintrag. Hinweise zu
 Einladungen, E-Mail-Bestätigung und „Dein Start mit Lumiknot“ bleiben.
 
-**Schnittstelle** `GET /api/v1/today/` (`connections/today.py`): `tomorrow=1` ergänzt `tomorrow` (`date`, `items`, `count`) mit
-denselben Sichtbarkeitsregeln wie heute. `failed` nennt Bereiche, die der Server nicht lesen konnte; sie sind dann `null`
+**Schnittstelle** `GET /api/v1/today/` (`connections/today.py`): `tomorrow=1` ergänzt `tomorrow` (`date`, `items`, `count`) und
+`haushalt.next_task` mit denselben Sichtbarkeitsregeln wie heute. Eine Wartung, die an ihrem Fälligkeitstag schon als eigener
+Termin im Kalender steht, erscheint damit nur als Termin (`maintenance_planner.planned_on`); für andere im Haushalt bleibt sie
+eine Frist. `failed` nennt Bereiche, die der Server nicht lesen konnte; sie sind dann `null`
 (Organisation: eine leere Liste), der Rest stimmt, die Seite bietet „Erneut versuchen“ an. Das gilt auch für die bisherige
 Startseite. Ein echtes Konto lädt in V3 weder Haushalt-Übersicht noch Transaktionen noch die Termine einzeln.
 

@@ -22,14 +22,14 @@ test('Favoriten bleiben im Konto', async ({ browser }) => {
   await expect(page).not.toHaveURL(/registrieren/, { timeout: 15_000 });
 
   await page.goto('/alles');
-  await expect(favorites(page)).toHaveText(['Budgets', 'Einkaufslisten', 'Aufgaben', 'Meine Reisen']);
+  await expect(favorites(page)).toHaveText(['Einkaufslisten', 'Kalender', 'Transaktionen', 'Reisen', 'Sparziele']);
   await page.getByRole('button', { name: 'Favoriten ändern' }).click();
   // Zwei schnelle Klicks: am Ende muss der letzte Stand gespeichert sein
-  const saved = page.waitForResponse((r) => r.url().endsWith('/auth/me/') && r.request().method() === 'PATCH' && r.request().postData()!.includes('notes') && !r.request().postData()!.includes('budgets'));
-  await page.getByRole('button', { name: 'Budgets', pressed: true }).click();
+  const saved = page.waitForResponse((r) => r.url().endsWith('/auth/me/') && r.request().method() === 'PATCH' && r.request().postData()!.includes('notes') && !r.request().postData()!.includes('transactions'));
+  await page.getByRole('button', { name: 'Transaktionen', pressed: true }).click();
   await page.getByRole('button', { name: 'Notizen', pressed: false }).click();
   expect((await saved).status()).toBe(200);
-  const expected = ['Einkaufslisten', 'Aufgaben', 'Meine Reisen', 'Notizen'];
+  const expected = ['Einkaufslisten', 'Kalender', 'Reisen', 'Sparziele', 'Notizen'];
   await expect(favorites(page)).toHaveText(expected);
   await page.reload();
   await expect(favorites(page)).toHaveText(expected);

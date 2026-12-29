@@ -56,7 +56,8 @@ test('day and tomorrow first, then one card per area that has something to say',
   await expect(money(page)).toContainText(/1\.360,00\s€/);
   await expect(money(page)).toContainText('Noch 18 Tage, etwa 75 € pro Tag');
   await expect(page.locator('app-trip-pass')).toContainText('1 Aufgabe offen');
-  await expect(titles(page, 'hints')).toHaveText(['Einkaufsliste', 'Kündigen bis: Stromvertrag']);
+  // Das Dringendste zuerst, der Einkauf ohne Datum am Ende
+  await expect(titles(page, 'hints')).toHaveText(['Kündigen bis: Stromvertrag', 'Einkaufsliste']);
   await expect(page.locator('section.hints')).toContainText('Haushalt · 4 offen');
   await expect(titles(page, 'tomorrow')).toHaveText(['Teammeeting', 'Blumen gießen']);
   await expect(page.getByText('und 8 weitere')).toBeVisible();
@@ -75,7 +76,7 @@ test('a trip further away has no card', async ({ page }) => {
   await page.goto('/');
   await expect(titles(page, 'hints')).toHaveCount(2);
   await expect(page.locator('app-trip-pass')).toHaveCount(0);
-  await expect(page.locator('section.hints a').last()).toHaveAttribute('href', /bereich=vertraege/);
+  await expect(page.locator('section.hints a').first()).toHaveAttribute('href', /bereich=vertraege/);
 });
 test('the eye hides every amount on the page and stays on after a reload', async ({ page }) => {
   await account(page, { trips: { json: [{ ...trip, budget_amount: '500.00', budget_spent: '100.00' }] } });
@@ -94,8 +95,19 @@ test('favourites lead to their page, „Favoriten anpassen“ opens the selectio
   await account(page);
   await page.goto('/');
   const favourites = page.getByRole('navigation', { name: 'Favoriten' });
-  await expect(favourites.getByRole('link')).toHaveText(['Budgets', 'Einkaufslisten', 'Aufgaben', 'Meine Reisen']);
-  await expect(favourites.getByRole('link', { name: 'Budgets' })).toHaveAttribute('href', '/finanzen?tab=budgets');
+  await expect(favourites.getByRole('link')).toHaveText(['Einkauf', 'Kalender', 'Ausgaben', 'Reisen', 'Sparziele']);
+  await expect(favourites.getByRole('link', { name: 'Ausgaben' })).toHaveAttribute('href', '/finanzen?tab=transactions');
+  // Handy: alle fünf in einer Reihe, jede mindestens 44 px breit, kein Name abgeschnitten oder getrennt
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const tiles = await favourites.getByRole('link').evaluateAll((links) => links.map((a) => ({
+      top: Math.round(a.getBoundingClientRect().top), width: a.getBoundingClientRect().width,
+      lines: Math.round(a.lastElementChild!.getBoundingClientRect().height / parseFloat(getComputedStyle(a).lineHeight)),
+    })));
+    expect(new Set(tiles.map((t) => t.top)).size, `${width}px`).toBe(1);
+    expect(Math.min(...tiles.map((t) => t.width)), `${width}px`).toBeGreaterThanOrEqual(44);
+    expect(tiles.map((t) => t.lines), `${width}px`).toEqual([1, 1, 1, 1, 1]);
+  }
   await page.getByRole('link', { name: 'Favoriten anpassen' }).click();
   await expect(page.getByRole('button', { name: 'Fertig', pressed: true })).toBeVisible();
 });
@@ -111,6 +123,49 @@ test('empty day and tomorrow say so, and there is no empty hint box', async ({ p
   await expect(page.getByRole('heading', { name: 'Im Blick' })).toHaveCount(0);
   await page.locator('.state').getByRole('button', { name: 'Hinzufügen' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('what is coming up: payment, chore and passport, each opens its place; the eye hides the amount', async ({ page }) => {
+  const upcoming = [
+    { kind: 'TRIP', id: null, source_id: 9, title: 'Wien im Herbst', category: null, amount: '900.00', date: '2026-10-15' },
+    { kind: 'RULE', id: null, source_id: 4, title: 'Miete', category: 1, amount: '650.00', date: '2026-10-16' },
+  ];
+  await account(page, {
+    finance: { json: { ...finance, overview: { upcoming, warnings: [], trend: [] } } },
+    today: { json: { ...today,
+      haushalt: { ...today.haushalt, next_task: { id: 12, title: 'Fenster putzen', due_date: '2026-10-17', due_time: null, mine: false } },
+      reisen: { ...today.reisen, documents: [{ id: 3, title: 'Reisepass', valid_until: '2026-10-30', expired: false }] } } },
+  });
+  await page.goto('/');
+  await expect(titles(page, 'hints')).toHaveText(['Miete', 'Fenster putzen', 'Kündigen bis: Stromvertrag', 'Reisepass', 'Einkaufsliste']);
+  const rows = page.locator('section.hints a');
+  await expect(rows.nth(0)).toContainText(/Finanzen · in 2 Tagen · 650,00\s€/);
+  await expect(rows.nth(1)).toContainText('Haushalt · in 3 Tagen · noch niemand zugeteilt');
+  await expect(rows.nth(1)).toHaveAttribute('href', '/haushalt?tab=aufgaben&task=12');
+  await expect(rows.nth(3)).toHaveAttribute('href', '/reisen/dokumente');
+  await page.getByRole('button', { name: 'Beträge ausblenden' }).click();
+  await expect(rows.nth(0)).not.toContainText('650');
+  await rows.nth(0).click();
+  await expect(page).toHaveURL(/finanzen\?tab=overview/);
+});
+test('many overdue tasks never push out the appointment; if only those are left, the oldest comes next', async ({ page }) => {
+  const late = [1, 2, 3, 4, 5, 6].map((id) => ({ kind: 'task', id, title: `Alt ${id}`, at: `2026-10-0${id}T00:00:00+02:00`, overdue: true, all_day: true }));
+  const items = [...late, today.organisation.items[0]];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await account(page, { today: { json: { ...today, haushalt: null, organisation: { ...today.organisation, items } } } });
+  await page.goto('/');
+  await expect(page.locator('.today-row--lead')).toContainText('Zahnarzt');
+  await expect(titles(page, 'today')).toHaveText(['Zahnarzt', 'Alt 1', 'Alt 2']);
+  await page.getByRole('button', { name: 'Alle anzeigen (7)' }).click();
+  await expect(titles(page, 'today')).toHaveCount(7);
+
+  await page.route('**/api/v1/today/**', (r) => r.fulfill({ json: { ...today, haushalt: null, organisation: { ...today.organisation, items: late } } }));
+  await page.reload();
+  const lead = page.locator('.today-row--lead');
+  await expect(lead).toContainText('Alt 1');
+  await expect(lead.getByText('überfällig')).toBeVisible();
+  await expect(page.getByText('Für heute ist nichts mehr geplant.')).toHaveCount(0);
+  await expect(titles(page, 'today')).toHaveText(['Alt 1', 'Alt 2', 'Alt 3']);
 });
 
 const down: Reply = { status: 500, json: {} };

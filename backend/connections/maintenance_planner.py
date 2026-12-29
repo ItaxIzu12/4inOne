@@ -115,6 +115,14 @@ def entry_state(user, entry_id: int) -> dict:
     return {'entry': entry.pk, 'plans': rows}
 
 
+def planned_on(user, day) -> set[str]:
+    """Wartungen, die an diesem Tag schon als eigener Termin im Kalender stehen (`ref` der Frist, haushalt/inventory.py).
+    Gefragt wird der Termin selbst: Wer ihn von Hand verschoben oder gelöscht hat, sieht die Frist weiter."""
+    links = MaintenanceEventLink.objects.filter(owner=user, synced_due=day, event_id__isnull=False)
+    events = {link.plan_id: planner.own_event(user, link.event_id) for link in links}
+    return {f'p{plan_id}' for plan_id, event in events.items() if event is not None and planner.event_day(event) == day}
+
+
 def _connect(user, entry_id: int, event_id: int) -> None:
     services.ensure_automated_connection(user, ObjectType.DEVICE, entry_id, ObjectType.CALENDAR_EVENT, event_id, RelationType.SCHEDULED_AS)
 
