@@ -17,7 +17,7 @@ Ein Abschnitt, den die Person nicht hat (kein Haushalt), ist `null` — das
 Frontend blendet ihn dann aus, statt eine leere Karte zu zeigen.
 
 Fällt ein Bereich aus, bleibt der Rest nutzbar (D42, Stufe 2): sein Name steht in `failed`, der Fehler im Protokoll.
-Mit `tomorrow=1` kommt der morgige Tag dazu – nach denselben Regeln wie heute."""
+Mit `tomorrow=1` kommen der morgige Tag und die nächste Haushaltsaufgabe danach dazu – nach denselben Regeln wie heute."""
 
 import logging
 from datetime import timedelta
@@ -26,7 +26,7 @@ from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from connections import link_suggestions, open_tasks, suggestions
+from connections import link_suggestions, maintenance_planner, open_tasks, suggestions
 from connections.models import ObjectType
 from connections.registry import KINDS
 from connections.schedule import on_day, subscribed_events, trip_events
@@ -40,6 +40,7 @@ from reisen.lifecycle import reminder_trips
 
 DEADLINE_DAYS = 14
 TRIP_LEAD_DAYS = 14
+NEXT_TASK_DAYS = 14
 LIST_LIMIT = 8
 SUGGESTION_LIMIT = 3
 
@@ -50,7 +51,18 @@ def _with_overdue(rows, today):
     return [{**row, 'overdue': row['due_date'] < today.isoformat()} for row in rows]
 
 
-def _haushalt(user, today):
+def _open_deadlines(user, household, today, days, planned_day=None):
+    """Fristen des Haushaltsordners. Eine Wartung, die an `planned_day` schon als eigener Termin im Kalender steht, wäre
+    dort ein zweites Mal dasselbe – sie bleibt nur als Termin."""
+    rows = haushalt_services.upcoming_deadlines(household, today, days)
+    if planned_day and any(row['art'] == 'wartung' and row['date'] == planned_day for row in rows):
+        planned = maintenance_planner.planned_on(user, planned_day)
+        rows = [row for row in rows if not (row['date'] == planned_day and row['ref'] in planned)]
+    return rows
+
+
+def _haushalt(user, today, ahead=False):
+    """`ahead` (neue Navigation, D42): dazu die nächste Aufgabe nach morgen; doppelte Wartungen entfallen."""
     membership = haushalt_services.membership_for(user)
     if membership is None:
         return None
@@ -69,9 +81,16 @@ def _haushalt(user, today):
                 'date': row['date'].isoformat(),
                 'days': row['days'],
             }
-            for row in haushalt_services.upcoming_deadlines(household, today, DEADLINE_DAYS)
+            for row in _open_deadlines(user, household, today, DEADLINE_DAYS, today if ahead else None)
         ]
+    more = {}
+    if ahead:
+        coming = open_tasks.household(user, household).filter(
+            due_date__gt=today + timedelta(days=1), due_date__lte=today + timedelta(days=NEXT_TASK_DAYS)
+        ).order_by('due_date', 'due_time', 'id')[:1]
+        more['next_task'] = next(iter(open_tasks.household_rows(user, coming)), None)
     return {
+        **more,
         'tasks': tasks,
         'task_count': due.count(),
         'deadlines': deadlines[:LIST_LIMIT],
@@ -181,7 +200,7 @@ def _tomorrow_haushalt(user, day):
         rows += [
             {'domain': 'haushalt', 'kind': 'deadline', 'id': d['entry_id'], 'art': d['art'], 'title': d['title'], 'context': '', 'time': None}
             # Von heute aus gerechnet, damit dieselbe Frist hier und unter „Demnächst“ gleich entsteht
-            for d in haushalt_services.upcoming_deadlines(membership.household, day - timedelta(days=1), 1)
+            for d in _open_deadlines(user, membership.household, day - timedelta(days=1), 1, day)
             if d['date'] == day
         ]
     return rows
@@ -234,7 +253,7 @@ def today_overview(user, tz_name: str, tomorrow: bool = False) -> dict:
             {'id': row['id'], 'title': row['title'], 'context': row['context'], 'at': row['at'].isoformat(), 'time': row['time']}
             for row in _subscribed(user, today, tz)
         ][:LIST_LIMIT], []),
-        'haushalt': section('haushalt', lambda: _haushalt(user, today)),
+        'haushalt': section('haushalt', lambda: _haushalt(user, today, ahead=tomorrow)),
         'reisen': section('reisen', lambda: _reisen(user, today, tz)),
         'finanzen': section('finanzen', lambda: _finanzen(user, today)),
         'suggestions': section('vorschlaege', lambda: suggestions.for_user(user, limit=SUGGESTION_LIMIT), []),

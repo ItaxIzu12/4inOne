@@ -41,7 +41,7 @@ import { financeAnswer, householdAnswer, ideaForToday, organisationAnswer, progr
 import { MASKED_AMOUNT, amountsHidden } from '../finance/data/amount-privacy';
 import { TodayFavorites } from './today-favorites';
 import { TodayBudget, TodayMoney } from './today-money';
-import { HINT_DAYS, dayHints, demoTomorrow, tomorrowLinks, tomorrowOf } from './today-notes';
+import { HINT_DAYS, dayHints, demoNextTask, demoTomorrow, tomorrowLinks, tomorrowOf } from './today-notes';
 import { ReisenApi, Trip } from '../travel/data/travel-api.service';
 import { AnimatedBeam } from '../../shared/ui/animated-beam/animated-beam';
 import {
@@ -519,12 +519,24 @@ export class Dashboard {
     return `${hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend'}${first ? `, ${first}` : ''}`;
   });
   protected readonly todayIso = computed(() => isoDay(this.now()));
-  /** V3 › „Im Blick“: offener Einkauf und die nächste Frist. Budget und Reise haben eigene Karten. */
+  /** V3 › „Im Blick“: was bald ansteht und der offene Einkauf. Budget und Reise haben eigene Karten. */
   readonly hints = computed(() => {
     const live = this.live();
-    const deadlines = live ? (this.overview()?.haushalt?.deadlines ?? []) : (this.household()?.deadlines ?? []);
-    const shopping = live ? (this.overview()?.haushalt?.shopping_open ?? 0) : this.homeCard().shopping;
-    return dayHints(shopping, deadlines, this.demo ? '/demo' : '');
+    const home = this.overview()?.haushalt;
+    const next = live ? home?.next_task : demoNextTask(this.household()?.upcoming ?? [], this.now(), this.name());
+    // Eine gerade abgehakte Routine steht noch im Tag; ihr nächstes Mal wäre dieselbe Aufgabe ein zweites Mal
+    const task = next && !this.allItems.some((r) => r.task?.domain === 'haushalt' && r.task.id === next.id) ? next : null;
+    return dayHints(
+      {
+        today: this.todayIso(),
+        shoppingOpen: live ? home?.shopping_open : this.homeCard().shopping,
+        deadlines: live ? home?.deadlines : this.household()?.deadlines,
+        task,
+        payments: this.finance()?.overview?.upcoming,
+        documents: live ? this.overview()?.reisen?.documents : [],
+      },
+      this.demo ? '/demo' : '',
+    );
   });
   /** Erst zeigen, wenn alle Quellen da sind – sonst rutscht ein Hinweis nach. */
   readonly hintsLoading = computed(() => (this.finance() === null && !this.financeError()) || this.tripsLoading() || this.todayLoading());
@@ -735,22 +747,31 @@ export class Dashboard {
     const coming = timed.filter((r) => !this.isPast(r));
     const gone = timed.filter((r) => this.isPast(r));
     const untimedAll = all.filter((r) => !r.late && this.clockOf(r) === null);
-    const ordered = [...late, ...coming, ...untimedAll, ...gone];
+    // Als Nächstes: der nächste Termin, der heute noch kommt; sonst die erste Aufgabe ohne Uhrzeit; sonst nichts.
+    // Gerade Abgehaktes bleibt dort, solange „Rückgängig“ angeboten wird: Ein zweites Antippen träfe sonst die nächste Aufgabe.
+    const next = (r: TodayRow) => !this.isDone(r) || rowKey(r) === this.ticks.recent();
+    const pick = (rows: TodayRow[]) =>
+      rows.find((r) => next(r) && this.clockOf(r) !== null && !this.isPast(r)) ?? rows.find((r) => next(r) && !r.late && !r.background && this.clockOf(r) === null) ?? null;
+    // V3: aus dem ganzen Tag gewählt, sonst verdrängen viele überfällige Aufgaben den Termin von heute. Bleibt nur
+    // Überfälliges, ist das die nächste Handlung.
+    const v3 = this.navigationV3();
+    const first = v3 ? (pick([...coming, ...untimedAll]) ?? late.find(next) ?? null) : null;
+    const others = late.filter((r) => r !== first);
+    const ordered = v3
+      ? [...(first ? [first] : []), ...[...others.slice(0, 1), ...coming, ...others.slice(1), ...untimedAll, ...gone].filter((r) => r !== first)]
+      : [...late, ...coming, ...untimedAll, ...gone];
     // Erledigtes belegt keinen der Plätze, sonst verschwände Offenes hinter „Alle anzeigen“
     let open = 0;
     const short = ordered.filter((r) => this.isDone(r) || open++ < this.todayLimit);
     const items = this.todayExpanded() ? ordered : short;
-    // Als Nächstes: der nächste Termin, der heute noch kommt; sonst die erste Aufgabe ohne Uhrzeit; sonst nichts.
-    // Gerade Abgehaktes bleibt dort, solange „Rückgängig“ angeboten wird: Ein zweites Antippen träfe sonst die nächste Aufgabe.
-    const next = (r: TodayRow) => !this.isDone(r) || rowKey(r) === this.ticks.recent();
-    const lead = items.find((r) => next(r) && this.clockOf(r) !== null && !this.isPast(r)) ?? items.find((r) => next(r) && !r.late && !r.background && this.clockOf(r) === null) ?? null;
+    const lead = v3 ? first : pick(items);
     // Verglichen wird über einen festen Schlüssel, nicht über das Objekt: die Zeilen werden je Abruf neu gebaut.
     const key = lead ? rowKey(lead) : null;
     const rest = items.filter((r) => !r.late && rowKey(r) !== key);
     return {
       items,
       hidden: ordered.length - short.length,
-      overdue: items.filter((r) => r.late),
+      overdue: items.filter((r) => r.late && rowKey(r) !== key),
       lead,
       rest,
       later: rest.filter((r) => this.clockOf(r) !== null && !this.isPast(r)),

@@ -822,6 +822,7 @@ def upcoming_deadlines(household: Household, today: date | None = None, days: in
                         'name': entry.name,
                         'date': deadline['datum'],
                         'days': (deadline['datum'] - today).days,
+                        'ref': deadline.get('ref'),
                     }
                 )
     result.sort(key=lambda d: (d['date'], d['title']))

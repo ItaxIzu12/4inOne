@@ -120,12 +120,12 @@ test('changing favourites in „Alles“ takes effect at once, also on „Heute�
   await page.setViewportSize(LAPTOP);
   await page.goto('/demo/alles');
   await page.getByRole('button', { name: 'Favoriten ändern' }).click();
-  await page.getByRole('button', { name: 'Budgets', pressed: true }).click();
+  await page.getByRole('button', { name: 'Transaktionen', pressed: true }).click();
   await page.getByRole('button', { name: 'Notizen', pressed: false }).click();
   await axe(page);
   await page.getByRole('button', { name: 'Fertig' }).click();
   await main(page).getByRole('link', { name: 'Heute' }).click();
-  await expect(page.getByRole('navigation', { name: 'Favoriten' }).getByRole('link')).toHaveText(['Einkaufslisten', 'Aufgaben', 'Meine Reisen', 'Notizen']);
+  await expect(page.getByRole('navigation', { name: 'Favoriten' }).getByRole('link')).toHaveText(['Einkauf', 'Kalender', 'Reisen', 'Sparziele', 'Notizen']);
 });
 
 test('keyboard: skip link, the three targets, then „Neu“ with focus back where it was', async ({ page }) => {
@@ -158,13 +158,13 @@ for (const viewport of [PHONE, LAPTOP])
   test(`back button and unsaved input at ${viewport.width}px: ask first, keep or discard`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/demo');
-    await page.getByRole('link', { name: 'Budgets' }).click();
-    await expect(page).toHaveURL(/tab=budgets/);
+    await page.getByRole('link', { name: 'Sparziele', exact: true }).click();
+    await expect(page).toHaveURL(/tab=goals/);
     // Ohne Eingaben: Zurück und Vorwärts ohne Rückfrage
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1, name: /^Guten/ })).toBeVisible();
     await page.goForward();
-    await expect(page.getByRole('tab', { name: 'Budgets', selected: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Sparziele', selected: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Neu hinzufügen' }).click();
     const dialog = page.getByRole('dialog');
@@ -172,7 +172,7 @@ for (const viewport of [PHONE, LAPTOP])
     await page.goBack();
     await expect(dialog.getByText('Änderungen verwerfen?')).toBeVisible();
     await dialog.getByRole('button', { name: 'Weiter bearbeiten' }).click();
-    await expect(page).toHaveURL(/tab=budgets/);
+    await expect(page).toHaveURL(/tab=goals/);
     await expect(dialog.getByLabel('In einem Satz')).toHaveValue('Bäcker 4,50');
     await page.goBack();
     await dialog.getByRole('button', { name: 'Verwerfen' }).click();
@@ -230,7 +230,7 @@ test('the ninth favourite is refused with a reason', async ({ page }) => {
   await page.goto('/demo/alles');
   await page.getByRole('button', { name: 'Favoriten ändern' }).click();
   const free = page.locator('.groups button[aria-pressed="false"]');
-  for (let count = 5; count <= 8; count++) {
+  for (let count = 6; count <= 8; count++) {
     await free.first().click();
     await expect(page.locator('.favorites li')).toHaveCount(count);
   }

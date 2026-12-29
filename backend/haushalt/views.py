@@ -622,7 +622,8 @@ class HaushaltOverviewView(APIView):
                 )[: self.LIMIT]
             ]
             deadlines = [
-                {**row, 'date': row['date'].isoformat()} for row in services.upcoming_deadlines(household, today)
+                {**{k: v for k, v in row.items() if k != 'ref'}, 'date': row['date'].isoformat()}
+                for row in services.upcoming_deadlines(household, today)
             ]
 
         week_start, week_end = services.calendar_week(today)

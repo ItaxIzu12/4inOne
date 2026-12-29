@@ -74,8 +74,8 @@ export const DIRECTORY_ENTRIES: readonly DirectoryEntry[] = DIRECTORY.flatMap((g
 const BY_KEY = new Map(DIRECTORY_ENTRIES.map((entry) => [entry.key, entry]));
 export const directoryEntry = (key: string): DirectoryEntry | undefined => BY_KEY.get(key);
 
-/** Solange niemand etwas geändert hat: aus jedem Bereich die Funktion, die man am häufigsten direkt braucht. */
-export const DEFAULT_FAVORITES: readonly string[] = ['finance-budgets', 'household-einkaufen', 'organization-tasks', 'travel-meine-reisen'];
+/** Solange niemand etwas geändert hat: Einkauf, Kalender, Ausgaben, Reisen, Sparziele (Auftrag vom 29.12.2026). */
+export const DEFAULT_FAVORITES: readonly string[] = ['household-einkaufen', 'organization-calendar', 'finance-transactions', 'travel-uebersicht', 'finance-goals'];
 
 /** Adresse in App oder Demo; `''` ist die Startseite. */
 export function appPath(path: string, demo: boolean): string {
