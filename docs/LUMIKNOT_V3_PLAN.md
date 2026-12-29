@@ -99,6 +99,9 @@ Stufe 2 direkt beauftragt; ein Ergebnis des Tests mit fünf Personen (§ 6) lieg
 abgeschlossen: Der Lauf auf `main` ist seit den aufgeteilten Browsertests grün (PR 24, 28.12.2026). Wie es weitergeht, steht in
 `docs/audits/LUMIKNOT_V3_ARCHITEKTUR_AUDIT_2026-12-29.md` § 8.
 
+Nachgebessert am 29.12.2026 (Audit § 8, Schritt 2): Heute und Plan lesen Reise- und Abo-Termine aus `connections/schedule.py`,
+und ein Ausfall der Organisation legt Heute nicht mehr lahm.
+
 Stufe 3: `GET /api/v1/plan/?start&end&timezone` (`backend/connections/plan.py`, höchstens 62 Tage, nur lesend) liefert Termine
 und Reisen im Zeitraum und alle offenen Aufgaben. Die Seite (`frontend/src/app/features/plan`) zeigt Woche und Alle Aufgaben.
 

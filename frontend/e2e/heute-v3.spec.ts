@@ -116,7 +116,36 @@ test('one area missing in the answer: the rest is shown, retry loads again', asy
   await expect.poll(() => calls.filter((c) => c.includes('/today/')).length).toBe(before + 1);
 });
 
+test('organisation missing: the page says so instead of calling the day free', async ({ page }) => {
+  const empty = { ...today.organisation, items: [], event_count: 0 };
+  await account(page, { today: { json: { ...today, organisation: empty, haushalt: null, failed: ['organisation'], tomorrow: { date: '2026-10-15', count: 0, items: [] } } } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('section.today')).toContainText('Dein Tag ist gerade nicht vollständig');
+  await expect(page.locator('section.today')).not.toContainText('nichts Dringendes');
+  await expect(page.locator('section.tomorrow')).toContainText('Morgen ließ sich nicht vollständig laden.');
+  await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(1);
+});
+test('trip abroad and a subscribed calendar: local time is named, each row opens its place', async ({ page }) => {
+  const event = { id: 5, trip_id: 9, trip_title: 'Tokio', title: 'Tempel', at: at(13), time: '20:00', local: true, location: 'Asakusa' };
+  await account(page, { today: { json: { ...today,
+    reisen: { current: null, upcoming: null, events: [event] },
+    subscribed: [{ id: 1, title: 'Herbstferien', context: 'Schule', at: at(0), time: null }],
+    tomorrow: { date: '2026-10-15', count: 1, items: [{ domain: 'organisation', kind: 'subscribed', id: 2, title: 'Elternabend', context: 'Schule', time: '19:30' }] },
+  } } });
+  await page.goto('/');
+  // 20:00 in Tokio liegt vor dem Zahnarzt um 14:00 hier
+  await expect(titles(page, 'today')).toHaveText(['Müll rausbringen', 'Tempel', 'Zahnarzt', 'Herbstferien']);
+  await expect(page.locator('.today-row--lead')).toContainText('20:00');
+  await expect(page.locator('.today-row--lead')).toContainText('Reisen · Ortszeit · Tokio · Asakusa');
+  await expect(page.locator('.today-row--lead')).toContainText('in 5 Std.');
+  await expect(page.locator('section.tomorrow a')).toHaveAttribute('href', /organisation\?tab=calendar/);
+  await page.locator('.today-row', { hasText: 'Herbstferien' }).click();
+  await expect(page).toHaveURL(/organisation\?tab=calendar/);
+});
+
 test('demo has the same three parts', async ({ page }) => {
+  await page.clock.setFixedTime(NOW); // vor einem Feiertag stünde er aus dem Beispiel-Abo mit unter „Morgen“
   await page.addInitScript(() => localStorage.setItem('lumiknot-navigation', 'v3'));
   await page.goto('/demo');
   await expect(page.locator('main h2')).toHaveText(['Heute', 'Im Blick', 'Morgen']);

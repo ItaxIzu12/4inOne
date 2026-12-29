@@ -63,7 +63,7 @@ def build_digest(user, weekly: bool, tz_name: str | None = None) -> tuple[str, s
             note = f'überfällig seit {_de(item["at"])}' if item.get('overdue') else 'heute'
             day_lines.append(f'  Aufgabe  {item["title"]} ({note})')
     for event in travel.get('events', []):
-        when = datetime.fromisoformat(event['at']).astimezone(ZoneInfo(tz_name)).strftime('%H:%M')
+        when = f'{event["time"]}{" Ortszeit" if event["local"] else ""}' if event['time'] else 'heute'
         title = f'Erinnerung: {event["title"]}' if event.get('reminder') else event['title']  # Travel R6
         day_lines.append(f'  {when}  {title} ({event["trip_title"]})')
 

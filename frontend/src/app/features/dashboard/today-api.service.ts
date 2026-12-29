@@ -38,11 +38,24 @@ export interface TodayTripEvent {
   trip_title: string;
   title: string;
   at: string;
+  /** Uhrzeit am Ort der Reise („20:00“); null = nur der Tag zählt. `at` ist der Zeitpunkt selbst. */
+  time?: string | null;
+  /** Die Uhrzeit gilt in einer anderen Zeitzone als deiner. */
+  local?: boolean;
   location: string;
   /** Buchungsmoment (Abflug, Check-in …) statt Programmpunkt */
   booking?: boolean;
   /** Travel R6: eigene Erinnerung (R5) mit Zeitpunkt heute – nur meine, ohne Notiz */
   reminder?: boolean;
+}
+
+/** Termin aus einem abonnierten Kalender (nur eigene Abos); `context` ist der Name des Abos. */
+export interface TodaySubscribed {
+  id: number;
+  title: string;
+  context: string;
+  at: string;
+  time: string | null;
 }
 
 /** Fällige Reiseaufgabe (heute oder überfällig): mir zugeteilt, oder niemandem und ich darf die Reise bearbeiten
@@ -60,7 +73,7 @@ export interface TodayTripTask {
 /** Eine Zeile des morgigen Tages (nur mit `tomorrow=1`), schon nach Uhrzeit sortiert. */
 export interface TomorrowItem {
   domain: 'organisation' | 'haushalt' | 'reisen';
-  kind: 'event' | 'task' | 'deadline' | 'reminder';
+  kind: 'event' | 'subscribed' | 'task' | 'deadline' | 'reminder';
   /** Text nur in der Demo (Haushalt: „demo-task-7“) */
   id: number | string;
   trip_id?: number;
@@ -69,6 +82,7 @@ export interface TomorrowItem {
   /** Ort bzw. Name der Reise */
   context: string;
   time: string | null;
+  local?: boolean;
 }
 
 /**
@@ -80,6 +94,7 @@ export interface TodayOverview {
   date: string;
   timezone: string;
   organisation: TodayData;
+  subscribed?: TodaySubscribed[];
   haushalt: {
     tasks: TodayHouseholdTask[];
     task_count: number;

@@ -125,6 +125,11 @@
               <div class="skeleton" role="status" aria-label="Dein Tag wird geladen"><span></span><span></span><span></span></div>
             } @else if (todayError()) {
               <div class="state"><p [appErrorNotice]="todayError()">{{ todayError() }}</p><button class="head-link" (click)="loadToday()">Erneut versuchen</button></div>
+            } @else if (!items.length && dayIncomplete()) {
+              <div class="state">
+                <h3>Dein Tag ist gerade nicht vollständig</h3>
+                <p>Einige Termine oder Aufgaben ließen sich nicht laden.</p>
+              </div>
             } @else if (!items.length) {
               <div class="state">
                 <h3>Heute ist nichts Dringendes offen</h3>
@@ -232,7 +237,7 @@
                     }
                   </ul>
                 } @else {
-                  <p class="plan__card plan__done">Morgen steht noch nichts an.</p>
+                  <p class="plan__card plan__done">{{ dayIncomplete() ? 'Morgen ließ sich nicht vollständig laden.' : 'Morgen steht noch nichts an.' }}</p>
                 }
               </section>
             }

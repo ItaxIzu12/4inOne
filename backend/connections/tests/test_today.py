@@ -15,8 +15,8 @@ from connections import today as today_module
 from core.models import Household, HouseholdMembership
 from finanzen.models import MonthlyBudget, Transaction
 from haushalt.models import FolderEntry, ShoppingItem, ShoppingList, Task as HouseholdTask
-from organisation.models import PersonalTask
-from reisen.models import Trip, TripEvent, TripParticipant, TripTask
+from organisation.models import CalendarSubscription, PersonalTask, SubscribedEvent
+from reisen.models import Trip, TripBooking, TripEvent, TripParticipant, TripTask
 
 pytestmark = pytest.mark.django_db
 
@@ -194,7 +194,7 @@ def test_tomorrow_follows_the_rules_of_each_area(world):
     assert _titles(_get(clara, tomorrow='1')) == ['Zug']
 
 
-@pytest.mark.parametrize('area, reader', [('haushalt', '_haushalt'), ('reisen', '_reisen'), ('finanzen', '_finanzen')])
+@pytest.mark.parametrize('area, reader', [('organisation', 'today_data'), ('haushalt', '_haushalt'), ('reisen', '_reisen'), ('finanzen', '_finanzen')])
 def test_one_broken_area_leaves_the_rest_usable(world, monkeypatch, area, reader):
     anna, home = world['anna'], world['home']
     today = timezone.localdate()
@@ -210,7 +210,86 @@ def test_one_broken_area_leaves_the_rest_usable(world, monkeypatch, area, reader
     data = _get(anna, tomorrow='1')
 
     assert data['failed'] == [area]
-    assert data[area] is None
-    assert [i['title'] for i in data['organisation']['items']] == ['Arzt anrufen']
+    if area == 'organisation':  # leer statt null: Die App liest `items` immer
+        assert data[area]['items'] == [] and data[area]['date'] == today.isoformat()
+    else:
+        assert data[area] is None
+        assert [i['title'] for i in data['organisation']['items']] == ['Arzt anrufen']
     if area != 'haushalt':
         assert [t['title'] for t in data['haushalt']['tasks']] == ['Müll']
+
+
+BERLIN, TOKYO = ZoneInfo('Europe/Berlin'), ZoneInfo('Asia/Tokyo')
+
+
+def _trip_with_events(owner, day):
+    trip = Trip.objects.create(owner=owner, title='Tokio', start_date=day - timedelta(days=1), end_date=day + timedelta(days=5))
+
+    def event(title, starts, ends=None, **extra):
+        return TripEvent.objects.create(trip=trip, title=title, starts_at=starts, ends_at=ends, **extra)
+
+    event('Bummeln', datetime.combine(day, time(12), tzinfo=TOKYO), timezone='Asia/Tokyo', untimed=True)
+    event('Tempel', datetime.combine(day, time(20), tzinfo=TOKYO), timezone='Asia/Tokyo')
+    # In Berlin noch derselbe Abend, in Tokio schon der nächste Morgen
+    event('Fischmarkt', datetime.combine(day + timedelta(days=1), time(4), tzinfo=TOKYO), timezone='Asia/Tokyo')
+    event('Nachtzug', datetime.combine(day - timedelta(days=1), time(22), tzinfo=BERLIN), datetime.combine(day, time(7), tzinfo=BERLIN))
+    return trip
+
+
+def _plan(user, day):
+    client = APIClient()
+    client.force_authenticate(user)
+    items = client.get('/api/v1/plan/', {'start': day, 'end': day, 'timezone': 'Europe/Berlin'}).data['items']
+    return {(i['title'], i['time'] if i['date'] == day.isoformat() else None) for i in items}
+
+
+def test_trip_times_are_local_and_the_same_as_in_plan(world):
+    anna = world['anna']
+    today = timezone.now().astimezone(BERLIN).date()
+    tomorrow = today + timedelta(days=1)
+    _trip_with_events(anna, today)
+
+    data = _get(anna, tomorrow='1', timezone='Europe/Berlin')
+
+    events = {e['title']: e for e in data['reisen']['events']}
+    assert {title: (e['time'], e['local']) for title, e in events.items()} == {
+        'Tempel': ('20:00', True), 'Bummeln': (None, False), 'Nachtzug': (None, False),
+    }
+    # Der Zeitpunkt selbst bleibt dabei: danach richtet sich „vorbei“
+    assert datetime.fromisoformat(events['Tempel']['at']) == datetime.combine(today, time(20), tzinfo=TOKYO)
+    assert [(r['title'], r['time'], r['local']) for r in data['tomorrow']['items']] == [('Fischmarkt', '04:00', True)]
+    assert {(e['title'], e['time']) for e in events.values()} == _plan(anna, today)
+    assert {('Fischmarkt', '04:00')} == _plan(anna, tomorrow)
+
+
+def test_bookings_without_a_time_show_the_day_only(world):
+    anna = world['anna']
+    today = timezone.now().astimezone(BERLIN).date()
+    trip = Trip.objects.create(owner=anna, title='Rom', start_date=today, end_date=today + timedelta(days=2))
+    TripBooking.objects.create(trip=trip, created_by=anna, kind='STAY', title='Hotel Roma', start_date=today, end_date=today + timedelta(days=2),
+                               starts_at=datetime.combine(today, time(0), tzinfo=BERLIN), start_tz='Europe/Rome')
+
+    events = _get(anna)['reisen']['events']
+
+    assert [(e['title'], e['time'], e['booking']) for e in events] == [('Check-in Hotel Roma', None, True)]
+
+
+def test_subscribed_calendars_are_in_today_for_their_owner_only(world):
+    anna, ben = world['anna'], world['ben']
+    today = timezone.now().astimezone(BERLIN).date()
+    calendar = CalendarSubscription.objects.create(owner=anna, name='Schule', url='https://example.com/geheim.ics')
+
+    def event(title, day, at=time(0), **extra):
+        SubscribedEvent.objects.create(subscription=calendar, title=title, starts_at=datetime.combine(day, at, tzinfo=BERLIN), **extra)
+
+    event('Ferien', today, all_day=True)
+    event('Elternabend', today, time(19, 30))
+    event('Schulfest', today + timedelta(days=1), time(10))
+
+    data = _get(anna, tomorrow='1')
+
+    assert [(e['title'], e['time'], e['context']) for e in data['subscribed']] == [('Elternabend', '19:30', 'Schule'), ('Ferien', None, 'Schule')]
+    assert [(r['title'], r['kind'], r['time']) for r in data['tomorrow']['items']] == [('Schulfest', 'subscribed', '10:00')]
+    assert 'geheim' not in str(data)
+    other = _get(ben, tomorrow='1')
+    assert other['subscribed'] == [] and other['tomorrow']['items'] == []

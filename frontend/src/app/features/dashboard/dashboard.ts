@@ -30,6 +30,7 @@ import {
   OrganisationApi,
   PersonalEvent,
   TodayData,
+  SubscribedEventDto,
   TodayItem,
   PersonalTask,
 } from '../organization/data/organization-api.service';
@@ -60,7 +61,8 @@ import { QuickAdd, onCaptured, quickAddItems } from '../../shared/features/navig
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
 import { Modal } from '../../shared/ui/modal/modal';
 import { AuthService } from '../../core/auth/auth.service';
-import { TodayApi, TodayOverview } from './today-api.service';
+import { TodayApi, TodayOverview, TodaySubscribed } from './today-api.service';
+import { isoDay } from '../../shared/utils/dates/calendar-week';
 import { forkJoin } from 'rxjs';
 import { linkFor } from '../../shared/features/connections/connections-section';
 
@@ -76,6 +78,10 @@ export interface TodayRow {
   link?: { path: string[]; query: Record<string, string | number> };
   /** Überfällig — steht immer auch als Text in `note`, die Farbe unterstützt nur. */
   late?: boolean;
+  /** Zeitpunkt selbst, wenn `time` in einer anderen Zeitzone gilt: danach richten sich Reihenfolge, „vorbei“ und „in 2 Std.“ */
+  at?: string;
+  /** Ganztägiges aus einem Abo (Ferien, Feiertag): steht dabei, ist aber nichts, was noch zu tun wäre. */
+  background?: boolean;
 }
 /** „Für dich“: höchstens eine Karte aus echten Daten — sonst nichts. */
 export interface ForYou {
@@ -124,6 +130,16 @@ function todayOrder(item: TodayItem): string {
 /** Fester Schlüssel einer Zeile (Bereich, Uhrzeit, Titel) — zum Wiedererkennen über neu gebaute Listen hinweg. */
 function rowKey(row: TodayRow): string {
   return `${row.tone}|${row.time}|${row.title}`;
+}
+/** Zeile aus einem abonnierten Kalender; Ganztägiges steht am Ende der Liste. */
+function subscribedRow(event: TodaySubscribed, base = ''): { order: string; row: TodayRow } {
+  return {
+    order: event.time ? `1${event.time}` : '4',
+    row: {
+      title: event.title, mobile: event.title, time: event.time ?? 'Heute', note: event.context, icon: 'calendar', tone: 'organisation',
+      link: { path: [`${base}/organisation`], query: { tab: 'calendar' } }, background: !event.time,
+    },
+  };
 }
 /** „8. Nov.“ — leer bei fehlendem oder kaputtem Datum (sonst wirft Intl „Invalid time value“ und die Seite steht). */
 function shortDay(isoDate: string | null | undefined): string {
@@ -200,7 +216,7 @@ export class Dashboard {
         base,
       ),
       householdAnswer(this.household(), base),
-      organisationAnswer(this.eventsToday(), this.organisationToday()?.items ?? null, now, base),
+      organisationAnswer(this.eventsToday(), this.organisationItems(), now, base),
       this.tripsLoading() ? null : travelAnswer(this.nextTrip(), today, base),
     ];
     // Erst zeigen, wenn alle vier da sind (oder fehlgeschlagen) — kein Springen der Karten beim Laden.
@@ -242,6 +258,8 @@ export class Dashboard {
   readonly boardQuery = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('q') ?? '');
   readonly live = computed(() => this.auth.isAuthenticated() && !this.demo);
   readonly organisationToday = signal<TodayData | null>(null);
+  /** null = unbekannt: Bei einem Ausfall kommt eine leere Liste, daraus darf nicht „Keine Termine“ werden. */
+  private readonly organisationItems = computed(() => (this.overview()?.failed?.includes('organisation') ? null : (this.organisationToday()?.items ?? null)));
   /** Nur bei echtem Konto: „Heute“ aus allen Bereichen (backend/connections/today.py). */
   readonly overview = signal<TodayOverview | null>(null);
   readonly todayLoading = signal(false);
@@ -317,6 +335,8 @@ export class Dashboard {
   readonly someFailed = computed(() => this.financeError() || this.householdError() || this.tripsError() || this.sectionFailed());
   /** Teile von „Heute“, die der Server nicht lesen konnte (nur ein fehlender Vorschlag ist keine Meldung wert). */
   private readonly sectionFailed = computed(() => (this.overview()?.failed ?? []).some((name) => name !== 'vorschlaege'));
+  /** Ein Bereich mit Terminen oder Aufgaben fehlt: dann behauptet die Seite nicht, der Tag sei frei. */
+  readonly dayIncomplete = computed(() => (this.overview()?.failed ?? []).some((name) => ['organisation', 'haushalt', 'reisen'].includes(name)));
   retryFailed() {
     if (this.sectionFailed()) this.loadToday();
     if (this.financeError()) this.loadFinance();
@@ -430,6 +450,7 @@ export class Dashboard {
     // Ohne Anmeldung liefern dieselben Aufrufe die Demo-Daten der Routengruppe (siehe app.routes.ts).
     this.loadFinance();
     this.loadToday();
+    this.loadDemoSubscribed();
     onCaptured(['finance'], () => this.loadFinance());
     onCaptured(['organisation'], () => {
       this.loadToday();
@@ -473,9 +494,18 @@ export class Dashboard {
     }
     const demo = this.demoDay();
     if (!demo) return null;
-    return { rows: tomorrowLinks(demoTomorrow(demo.events, demo.tasks, this.household()?.upcoming ?? [], demo.day, this.name()), this.demo ? '/demo' : ''), more: 0 };
+    return { rows: tomorrowLinks(demoTomorrow(demo.events, demo.tasks, this.household()?.upcoming ?? [], demo.day, this.name(), this.demoSubscribed()), this.demo ? '/demo' : ''), more: 0 };
   });
   private readonly demoDay = signal<{ day: string; events: PersonalEvent[]; tasks: PersonalTask[] } | null>(null);
+  /** Demo: Termine des Beispiel-Abos für heute und morgen. */
+  private readonly demoSubscribed = signal<SubscribedEventDto[]>([]);
+  private loadDemoSubscribed() {
+    if (!this.demo) return;
+    const now = new Date();
+    this.api.subscribedEvents({ start: isoDay(now), end: tomorrowOf(now) })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({ next: (events) => this.demoSubscribed.set(events), error: () => undefined });
+  }
   private loadDemoTomorrow() {
     if (!this.demo) return;
     const day = tomorrowOf(new Date());
@@ -560,7 +590,9 @@ export class Dashboard {
           },
         };
       });
-      return [...org, ...home].sort((a, b) => a.order.localeCompare(b.order)).map((r) => r.row);
+      const subscribed = this.demoSubscribed().filter((e) => isoDay(new Date(e.starts_at)) === isoDay(this.now()))
+        .map((e) => subscribedRow({ id: e.id, title: e.title, context: e.subscription_name, at: e.starts_at, time: e.all_day ? null : hhmm(e.starts_at) }, '/demo'));
+      return [...org, ...home, ...subscribed].sort((a, b) => a.order.localeCompare(b.order)).map((r) => r.row);
     }
     if (!this.live()) return this.boardItems;
     return this.liveRows();
@@ -573,14 +605,18 @@ export class Dashboard {
   private clockOf(row: TodayRow): string | null {
     return !row.late && /^\d{2}:\d{2}$/.test(row.time) ? row.time : null;
   }
-  private get clockNow(): string {
-    const now = this.now();
-    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  }
-  /** Schon vorbei: eine Uhrzeit von heute, die hinter uns liegt. */
-  isPast(row: TodayRow): boolean {
+  /** Zeitpunkt einer Zeile mit Uhrzeit; ohne Uhrzeit null. */
+  private instant(row: TodayRow): number | null {
     const clock = this.clockOf(row);
-    return clock !== null && clock < this.clockNow;
+    if (clock === null) return null;
+    if (row.at) return Date.parse(row.at);
+    const at = new Date(this.now());
+    return at.setHours(Number(clock.slice(0, 2)), Number(clock.slice(3)), 0, 0);
+  }
+  /** Schon vorbei: eine Uhrzeit von heute, die hinter uns liegt (auf die Minute genau). */
+  isPast(row: TodayRow): boolean {
+    const at = this.instant(row);
+    return at !== null && at < new Date(this.now()).setSeconds(0, 0);
   }
   /**
    * Der Tagesplan wird EINMAL je Datenänderung berechnet (computed) statt in jedem Getter bei jedem
@@ -591,14 +627,14 @@ export class Dashboard {
     const all = this.allItems;
     this.now(); // „vorbei“ hängt an der Uhrzeit
     const late = all.filter((r) => r.late);
-    const timed = all.filter((r) => this.clockOf(r) !== null).sort((a, b) => a.time.localeCompare(b.time));
+    const timed = all.filter((r) => this.clockOf(r) !== null).sort((a, b) => this.instant(a)! - this.instant(b)!);
     const coming = timed.filter((r) => !this.isPast(r));
     const gone = timed.filter((r) => this.isPast(r));
     const untimedAll = all.filter((r) => !r.late && this.clockOf(r) === null);
     const ordered = [...late, ...coming, ...untimedAll, ...gone];
     const items = this.todayExpanded() ? ordered : ordered.slice(0, this.todayLimit);
     // Als Nächstes: der nächste Termin, der heute noch kommt; sonst die erste Aufgabe ohne Uhrzeit; sonst nichts.
-    const lead = items.find((r) => this.clockOf(r) !== null && !this.isPast(r)) ?? items.find((r) => !r.late && this.clockOf(r) === null) ?? null;
+    const lead = items.find((r) => this.clockOf(r) !== null && !this.isPast(r)) ?? items.find((r) => !r.late && !r.background && this.clockOf(r) === null) ?? null;
     // Verglichen wird über einen festen Schlüssel, nicht über das Objekt: die Zeilen werden je Abruf neu gebaut.
     const key = lead ? rowKey(lead) : null;
     const rest = items.filter((r) => !r.late && rowKey(r) !== key);
@@ -758,7 +794,7 @@ export class Dashboard {
   readonly todayStats = computed(() => {
     const all = this.allItems;
     this.now();
-    return { open: all.filter((i) => !i.late && !this.isPast(i)).length, late: all.filter((i) => i.late).length };
+    return { open: all.filter((i) => !i.late && !i.background && !this.isPast(i)).length, late: all.filter((i) => i.late).length };
   });
   /** Welche der beiden „Demnächst“-Kacheln fehlen (Reise / Frist) — dort steht ein ehrlicher Leerzustand mit Weg. */
   readonly soonHas = computed(() => {
@@ -787,9 +823,9 @@ export class Dashboard {
   /** Zeile unter der Begrüßung — ohne Datum (steht schon in der Kopfzeile), nur was heute ansteht. */
   get dayLine(): string {
     if (this.todayLoading() || this.todayError()) return '';
-    const open = this.allItems.filter((i) => !i.late && !this.isPast(i)).length;
+    const open = this.allItems.filter((i) => !i.late && !i.background && !this.isPast(i)).length;
     const late = this.allItems.filter((i) => i.late).length;
-    if (!open && !late) return 'Heute ist nichts mehr offen';
+    if (!open && !late) return this.dayIncomplete() ? '' : 'Heute ist nichts mehr offen';
     const head = open ? `${open} ${open === 1 ? 'Punkt' : 'Punkte'} heute` : 'Heute ist nichts mehr geplant';
     return `${head}${late ? `, ${late} überfällig` : ''}`;
   }
@@ -814,12 +850,9 @@ export class Dashboard {
   }
   /** „in 40 Min.“ / „in 2 Std.“ für eine Uhrzeit von heute, die noch kommt — sonst nichts (nie geraten). */
   until(row: TodayRow): string {
-    const match = /^(\d{2}):(\d{2})$/.exec(row.time);
-    if (!match || row.late) return '';
-    const now = this.now();
-    const at = new Date(now);
-    at.setHours(Number(match[1]), Number(match[2]), 0, 0);
-    const minutes = Math.round((at.getTime() - now.getTime()) / 60_000);
+    const at = this.instant(row);
+    if (at === null) return '';
+    const minutes = Math.round((at - this.now().getTime()) / 60_000);
     if (minutes <= 0) return '';
     if (minutes < 60) return `in ${minutes} Min.`;
     const hours = Math.round(minutes / 60);
@@ -830,7 +863,8 @@ export class Dashboard {
     const data = this.overview();
     const rows: { order: string; row: TodayRow }[] = [];
     for (const item of this.organisationToday()?.items ?? []) {
-      const timed = !item.overdue && !item.all_day;
+      // Ein mehrtägiger Termin von gestern hat heute keine Uhrzeit mehr
+      const timed = !item.overdue && !item.all_day && !(data && isoDay(new Date(item.at)) < data.date);
       rows.push({
         order: item.overdue ? `0${item.at}` : timed ? `1${hhmm(item.at)}` : '2',
         row: {
@@ -849,6 +883,7 @@ export class Dashboard {
         },
       });
     }
+    rows.push(...(data?.subscribed ?? []).map((event) => subscribedRow(event)));
     for (const task of data?.haushalt?.tasks ?? []) {
       rows.push({
         order: task.overdue ? `0${task.due_date}` : task.due_time ? `1${task.due_time}` : '2',
@@ -869,13 +904,17 @@ export class Dashboard {
       });
     }
     for (const event of data?.reisen?.events ?? []) {
+      const time = event.time === undefined ? hhmm(event.at) : event.time;
+      // „Ortszeit“ vorn: Auf dem Handy wird das Ende der Zeile abgeschnitten
+      const note = [event.local ? 'Ortszeit' : '', event.trip_title, event.location].filter(Boolean).join(' · ');
       rows.push({
-        order: `1${hhmm(event.at)}`,
+        order: time ? `1${time}` : '2',
         row: {
           title: event.title,
           mobile: event.title,
-          time: hhmm(event.at),
-          note: event.reminder ? `Deine Erinnerung · ${event.trip_title}` : event.location ? `${event.trip_title} · ${event.location}` : event.trip_title,
+          time: time ?? 'Heute',
+          at: event.at,
+          note: event.reminder ? `Deine Erinnerung · ${event.trip_title}` : note,
           // Travel R6: eigene Erinnerungen am Hinweis erkennbar (Symbol bleibt das des Bereichs), sie führen in die
           // Vorbereitung, wo sie stehen
           icon: 'travel',

@@ -261,6 +261,53 @@ describe('Dashboard', () => {
       }
     });
 
+    it('trip times are local: order, „vorbei“ and „in 2 Std.“ follow the moment itself; days without a time and holidays stay untimed', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-02T10:00:00Z'));
+      try {
+        const f = TestBed.createComponent(Dashboard);
+        f.detectChanges();
+        const event = (id: number, title: string, at: string, time: string | null, local = false) => ({ id, trip_id: 9, trip_title: 'Tokio', title, at, time, local, location: '' });
+        TestBed.inject(HttpTestingController).expectOne((req) => req.url.endsWith('/api/v1/today/')).flush(
+          overview({
+            subscribed: [{ id: 1, title: 'Ferien', context: 'Schule', at: '2026-10-01T22:00:00Z', time: null }],
+            reisen: {
+              current: null, upcoming: null,
+              events: [
+                event(1, 'Tempel', '2026-10-02T12:00:00Z', '21:00', true),
+                event(2, 'Frühstück', '2026-10-02T09:00:00Z', '18:00', true),
+                event(3, 'Bummeln', '2026-10-02T03:00:00Z', null),
+              ],
+            },
+          }),
+        );
+        f.detectChanges();
+        const c = f.componentInstance;
+        expect(c.lead?.title).toBe('Tempel');
+        expect(c.lead?.time).toBe('21:00');
+        expect(c.until(c.lead!)).toBe('in 2 Std.');
+        expect(f.nativeElement.querySelector('.today-row--lead').textContent).toContain('Reisen · Ortszeit · Tokio');
+        expect(c.past.map((r) => r.title)).toEqual(['Frühstück']);
+        expect(c.untimed.map((r) => r.title)).toEqual(['Bummeln', 'Ferien']);
+        // Ferien sind kein offener Punkt
+        expect(c.dayLine).toBe('2 Punkte heute');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a missing area never claims that the day is free', () => {
+      const f = TestBed.createComponent(Dashboard);
+      f.detectChanges();
+      TestBed.inject(HttpTestingController).expectOne((req) => req.url.endsWith('/api/v1/today/')).flush(overview({ failed: ['organisation'] }));
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('.today').textContent).toContain('Dein Tag ist gerade nicht vollständig');
+      expect(f.nativeElement.querySelector('.today').textContent).not.toContain('nichts Dringendes');
+      expect(f.componentInstance.dayLine).toBe('');
+      expect(f.nativeElement.textContent).not.toContain('Keine Termine');
+      expect(f.nativeElement.querySelector('.partial-error')).toBeTruthy();
+    });
+
     it('highlights the next future appointment ahead of overdue tasks, without duplicating or hiding them', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(2026, 9, 2, 10, 0));

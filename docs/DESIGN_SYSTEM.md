@@ -2716,6 +2716,11 @@ Hinter `environment.navigationV3`. Eine Zeilen-Form für alles (`.today-row`, 60
 „Morgen“ nutzen Karte und Zeile des Tagesplans ohne Schiene, Hinweise ohne Zeitspalte (`dashboard-v3.scss`). Rechner: links
 der Tag, rechts die beiden kurzen Karten; bis 1100 px untereinander. Keine neuen Farben, Schriften oder Bewegungen.
 
+**Ergänzt 29.12.2026 (alte und neue Navigation):** Zeiten in einer anderen Zeitzone tragen „Ortszeit“ direkt nach dem Bereich,
+weil das Ende der Zeile am Handy abgeschnitten wird. Abo-Termine nutzen Symbol und Farbe der Organisation und nennen das Abo.
+Fehlt ein Bereich, steht in der leeren Karte „Dein Tag ist gerade nicht vollständig“; „Erneut versuchen“ gibt es nur einmal,
+unten auf der Seite.
+
 ## Plan: Woche und Alle Aufgaben (29.12.2026, D42, V3 Stufe 3)
 
 Hinter `environment.navigationV3` (`features/plan`). Keine neuen Farben, Schriften oder Symbole.

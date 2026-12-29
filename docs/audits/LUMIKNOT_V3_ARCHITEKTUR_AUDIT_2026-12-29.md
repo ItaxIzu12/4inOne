@@ -155,6 +155,10 @@ Zurücknehmen des Commits.
 | **8 Lücken schließen** | Suche (F6), Glocke (F7), Versionsprüfung (R5) | 6 | Migrationen für R5; mehr Treffer bedeuten mehr Rechtefälle | Je neue Art ein Rechtetest mit fremdem Haushalt, Mitreisenden und Kind-Konto |
 | **9 Gestaltung vereinheitlichen** | Umbruchbreiten, Farben, Knöpfe (N5, N6), Datumshelfer (D3, D4), ein Bereich je Schritt | 7 | Kleine sichtbare Verschiebungen | Bildvergleich hell und dunkel, 390 px und Rechner |
 
+**Stand 29.12.2026:** Schritt 1 steht in PR 25. Schritt 2 ist auf dem Branch `navigation/v3-heute-korrekturen` gebaut: R1, D1
+und F2 sind behoben, die Abnahme steht als Test in `connections/tests/test_today.py`. Einzelheiten in `docs/DASHBOARD_V1.md`.
+Die Befunde oben beschreiben den Stand vor der Korrektur.
+
 Schritt 2 und 4 sind voneinander unabhängig. Das neue Aussehen (E4) ist nicht Teil dieses Plans und braucht eine eigene
 Freigabe. Zurückgestellt bleiben D6, D8, F3, F4 und F8.
 
