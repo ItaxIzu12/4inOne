@@ -114,6 +114,8 @@
     </app-settings-layout>
   </main>
 </app-shell>
+<app-confirm-dialog [open]="!!leaving()" title="Änderungen verwerfen?" text="Du hast dein Profil geändert, aber noch nicht gespeichert."
+  confirmLabel="Verwerfen" cancelLabel="Weiter bearbeiten" (confirmed)="answerLeave(true)" (closed)="answerLeave(false)" />
 
 <app-modal [open]="deleteModalOpen()" labelledBy="delete-account-heading" closeLabel="Dialog schließen" [dismissOnBackdrop]="!deleting()" (closed)="closeDeleteModal()">
   <div class="delete-account">

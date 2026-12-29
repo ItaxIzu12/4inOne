@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('http://localhost:8000/api/**', (route) => route.abort());
 });
 const mobile = (page: Page) => page.getByRole('navigation', { name: 'Mobile Navigation' });
-const side = (page: Page) => page.getByRole('navigation', { name: 'Hauptnavigation' });
+const main = (page: Page) => page.getByRole('navigation', { name: 'Hauptnavigation' });
 const axe = async (page: Page) =>
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
 
@@ -21,7 +21,9 @@ test('phone: three targets and +, exactly one is current', async ({ page }) => {
   await expect(mobile(page).getByRole('link')).toHaveText(['Heute', 'Plan', 'Alles']);
   await expect(mobile(page).getByRole('button', { name: 'Neu hinzufügen' })).toBeVisible();
   await expect(mobile(page).locator('[aria-current]')).toHaveText(['Heute']);
-  await expect(page.locator('.quick')).toHaveCount(0); // kein zweites „+“ im Kopf
+  // „+“ steht zwischen Plan und Alles, auch im Lesefluss
+  expect(await mobile(page).locator('a, button').allInnerTexts().then((all) => all.map((t) => t.trim()))).toEqual(['Heute', 'Plan', 'Neu hinzufügen', 'Alles']);
+  await expect(page.getByRole('button', { name: 'Neu hinzufügen' })).toHaveCount(1); // kein zweites „+“ im Kopf
 
   await mobile(page).getByRole('link', { name: 'Plan' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
@@ -90,21 +92,137 @@ for (const [label, target] of FORMS) {
   });
 }
 
-test('laptop: sidebar with favourites; changing them in „Alles“ takes effect at once', async ({ page }) => {
-  await page.setViewportSize({ width: 1680, height: 900 });
+test('laptop and tablet: horizontal navigation in the brief’s order, no sidebar', async ({ page }) => {
+  for (const width of [820, 1280, 1680]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/demo/alles');
+    await expect(main(page).getByRole('link')).toHaveText(['Heute', 'Plan', 'Alles']);
+    await expect(page.locator('.sidebar')).toHaveCount(0);
+    await expect(mobile(page)).toBeHidden();
+    await expect(main(page).locator('[aria-current="page"]')).toHaveText(['Alles']);
+    // Marke · Ziele · Suche · Glocke · Profil · Neu: eine Zeile, nichts überlappt
+    const boxes = await Promise.all(['.mobile-brand', '.demo-badge', '.main-nav', '.gs-trigger', 'app-notification-bell', '.profile-button', '.new-button'].map((s) => page.locator(`.topbar ${s}`).first().boundingBox()));
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.x, `${width}px, ${i}`).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width);
+    await page.getByRole('button', { name: 'Demo durchsuchen' }).click();
+    await expect(page.getByRole('combobox')).toBeFocused();
+    await expect(main(page)).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+  }
+  // Globale und fachliche Navigation getrennt: im Bereich bleibt „Alles“ aktiv, die Reiter stehen auf der Seite
+  await page.goto('/demo/finanzen?tab=goals');
+  await expect(main(page).locator('[aria-current="true"]')).toHaveText(['Alles']);
+  await expect(page.getByRole('tab', { name: 'Sparziele', selected: true })).toBeVisible();
+  await page.goto('/demo/reisen');
+  await expect(page.getByRole('navigation', { name: 'Reisen' }).getByRole('link')).toHaveCount(5);
+});
+
+test('changing favourites in „Alles“ takes effect at once, also on „Heute“', async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
   await page.goto('/demo/alles');
-  await expect(side(page).getByRole('link')).toHaveText(['Heute', 'Plan', 'Alles', 'Budgets', 'Einkaufslisten', 'Aufgaben', 'Meine Reisen']);
   await page.getByRole('button', { name: 'Favoriten ändern' }).click();
   await page.getByRole('button', { name: 'Budgets', pressed: true }).click();
   await page.getByRole('button', { name: 'Notizen', pressed: false }).click();
   await axe(page);
   await page.getByRole('button', { name: 'Fertig' }).click();
-  await expect(side(page).getByRole('link')).toHaveText(['Heute', 'Plan', 'Alles', 'Einkaufslisten', 'Aufgaben', 'Meine Reisen', 'Notizen']);
+  await main(page).getByRole('link', { name: 'Heute' }).click();
+  await expect(page.getByRole('navigation', { name: 'Favoriten' }).getByRole('link')).toHaveText(['Einkaufslisten', 'Aufgaben', 'Meine Reisen', 'Notizen']);
+});
 
-  // Auf einer Favoriten-Seite ist der Favorit aktiv, nicht zusätzlich „Alles“
-  await side(page).getByRole('link', { name: 'Notizen' }).click();
-  await expect(page.getByRole('tab', { name: 'Notizen', selected: true })).toBeVisible();
-  await expect(side(page).locator('[aria-current]')).toHaveText(['Notizen']);
+test('keyboard: skip link, the three targets, then „Neu“ with focus back where it was', async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await page.goto('/demo');
+  await expect(main(page)).toBeVisible();
+  const names: string[] = [];
+  for (let i = 0; i < 9; i++) {
+    await page.keyboard.press('Tab');
+    names.push(await page.evaluate(() => (document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent!).replace(/\s+/g, ' ').trim()));
+  }
+  expect(names[0]).toBe('Zum Hauptinhalt springen');
+  expect(names.slice(2, 5)).toEqual(['Heute', 'Plan', 'Alles']);
+  expect(names[8]).toBe('Neu hinzufügen');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('In einem Satz')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Neu hinzufügen' })).toBeFocused();
+});
+
+test('Personen & Gruppen stays in the account menu', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/demo');
+  await page.locator('.profile-button').click();
+  await page.getByRole('menuitem', { name: 'Personen & Gruppen' }).click();
+  await expect(page).toHaveURL(/\/demo\/familie/);
+});
+
+for (const viewport of [PHONE, LAPTOP])
+  test(`back button and unsaved input at ${viewport.width}px: ask first, keep or discard`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/demo');
+    await page.getByRole('link', { name: 'Budgets' }).click();
+    await expect(page).toHaveURL(/tab=budgets/);
+    // Ohne Eingaben: Zurück und Vorwärts ohne Rückfrage
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: /^Guten/ })).toBeVisible();
+    await page.goForward();
+    await expect(page.getByRole('tab', { name: 'Budgets', selected: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Neu hinzufügen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('In einem Satz').fill('Bäcker 4,50');
+    await page.goBack();
+    await expect(dialog.getByText('Änderungen verwerfen?')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+    await expect(page).toHaveURL(/tab=budgets/);
+    await expect(dialog.getByLabel('In einem Satz')).toHaveValue('Bäcker 4,50');
+    await page.goBack();
+    await dialog.getByRole('button', { name: 'Verwerfen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: /^Guten/ })).toBeVisible();
+  });
+
+test('phone: the floating bar covers neither the end of a page nor a form', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize(PHONE);
+  for (const path of ['', '/plan', '/alles', '/finanzen', '/finanzen?tab=transactions', '/haushalt?tab=einkaufen', '/haushalt?tab=aufgaben', '/organisation?tab=notes', '/reisen', '/familie']) {
+    await page.goto(`/demo${path}`);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await expect(mobile(page)).toBeVisible();
+    // Am Seitenende liegt das letzte Bedienbare über der Leiste
+    const gap = await page.evaluate(async () => {
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      await new Promise((done) => setTimeout(done, 300));
+      const bar = document.querySelector('.mobile-nav')!.getBoundingClientRect().top;
+      const fixed = (el: Element | null): boolean => !!el && (['fixed', 'sticky'].includes(getComputedStyle(el).position) || fixed(el.parentElement));
+      const ends = [...document.querySelectorAll('main :is(a, button, input, p, li)')].filter((el) => el.checkVisibility() && !fixed(el)).map((el) => el.getBoundingClientRect().bottom);
+      const action = [...document.querySelectorAll('.mobile-action, .back-to-top.visible')].map((el) => el.getBoundingClientRect()).filter((r) => r.height).map((r) => r.bottom);
+      return bar - Math.max(...ends, ...action);
+    });
+    expect(gap, path || 'heute').toBeGreaterThanOrEqual(0);
+  }
+  // Ein Formular liegt über der Leiste: Der Speichern-Knopf ist wirklich zu treffen
+  await page.goto('/demo/finanzen');
+  await page.getByRole('button', { name: 'Transaktion erfassen' }).first().click();
+  const save = page.getByRole('dialog').locator('button[type=submit]');
+  await expect(save).toBeVisible();
+  expect(await save.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+});
+
+test('glass only on the floating bar, solid when less transparency is wanted; targets are at least 44 px', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'CDP');
+  await page.setViewportSize(PHONE);
+  await page.goto('/demo');
+  await expect(mobile(page)).toBeVisible();
+  const look = () => mobile(page).evaluate((el) => ({ blur: getComputedStyle(el).backdropFilter, background: getComputedStyle(el).backgroundColor }));
+  expect((await look()).blur).toContain('blur');
+  expect(await page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).backdropFilter !== 'none').map((el) => el.className))).toHaveLength(1);
+  for (const box of await mobile(page).locator('a, button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()))) {
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
+  const solid = await look();
+  expect(solid.blur).toBe('none');
+  expect(solid.background).toMatch(/^rgb\(/); // ohne Alpha
 });
 
 test('the ninth favourite is refused with a reason', async ({ page }) => {

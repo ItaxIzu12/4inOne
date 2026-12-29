@@ -1,13 +1,15 @@
 import { AppIcon } from '../../shared/ui/icons/app-icon';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService, AuthUser, ProfileChanges } from '../../core/auth/auth.service';
 import { AppShell } from '../../layout/app-shell';
 import { SettingsLayout } from '../settings/settings-layout';
 import { Modal } from '../../shared/ui/modal/modal';
+import { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
+import { CONFIRM_DISCARD, DiscardPrompt, UnsavedChanges } from '../../shared/ui/form/unsaved-changes';
 import { AppSelect, SelectOption } from '../../shared/ui/form/select';
 import { CURRENCY_OPTIONS } from '../../shared/ui/currency/currencies';
 import { ACCOUNT_DEFAULT_HOME_CURRENCY } from '../../core/fx/home-currency';
@@ -20,11 +22,11 @@ import { TravelReminderSettings } from './travel-reminder-settings';
 @Component({
   selector: 'app-profil',
   standalone: true,
-  imports: [ErrorNoticeDirective, AppShell, SettingsLayout, FormsModule, Modal, AppSelect, AppIcon, PushSettings, TravelReminderSettings],
+  imports: [ErrorNoticeDirective, AppShell, SettingsLayout, FormsModule, Modal, AppSelect, AppIcon, ConfirmDialog, PushSettings, TravelReminderSettings],
   templateUrl: './profile.html',
   styleUrls: ['../settings/settings.css', './profile.css'],
 })
-export class Profil {
+export class Profil implements DiscardPrompt {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -62,6 +64,25 @@ export class Profil {
   private readonly nameChanged = computed(() => this.name().trim() !== (this.auth.currentUser()?.name ?? ''));
   private readonly currencyChanged = computed(() => this.homeCurrency() !== (this.auth.currentUser()?.home_currency ?? ACCOUNT_DEFAULT_HOME_CURRENCY));
   protected readonly changed = computed(() => this.nameChanged() || this.currencyChanged() || this.reminderChanged() || this.externalPlacesChanged() || this.weekStartChanged() || this.federalStateChanged());
+
+  /** Seitenwechsel oder Zurück mit geänderten, nicht gespeicherten Angaben (V3): erst nachfragen. */
+  protected readonly leaving = signal<((leave: boolean) => void) | null>(null);
+  private readonly unsaved = inject(UnsavedChanges);
+  constructor() {
+    const guard = inject(CONFIRM_DISCARD);
+    // Ohne Konto (abgemeldet, gelöscht, Sitzung abgelaufen) gibt es nichts mehr zu speichern
+    effect(() => (guard && this.auth.currentUser() && this.changed() && !this.deleting() ? this.unsaved.register(this) : this.unsaved.unregister(this)));
+    inject(DestroyRef).onDestroy(() => this.unsaved.unregister(this));
+  }
+  askDiscard(): Promise<boolean> {
+    if (!this.auth.currentUser()) return Promise.resolve(true);
+    this.answerLeave(false);
+    return new Promise((resolve) => this.leaving.set(resolve));
+  }
+  protected answerLeave(leave: boolean): void {
+    this.leaving()?.(leave);
+    this.leaving.set(null);
+  }
 
   protected save(): void {
     if (this.saving()) return;

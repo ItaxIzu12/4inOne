@@ -1,31 +1,19 @@
 import { TaskDto } from '../household/data/household-api.service';
 import { TomorrowItem } from './today-api.service';
-import { HintBudget, HintTrip, dayHints, demoTomorrow, tomorrowLinks, tomorrowOf } from './today-notes';
+import { dayHints, demoTomorrow, tomorrowLinks, tomorrowOf } from './today-notes';
 
-const budget: HintBudget = { set: true, hasData: true, over: false, amount: '248,00 €', monthName: 'Dezember', left: 4, perDay: '62 €' };
-const trip: HintTrip = { id: 9, title: 'Rom', days: 3, when: 'in 3 Tagen', tasks: '1 Aufgabe offen' };
 const deadline = { art: 'wartung' as const, title: 'Wartung: Heizung', days: 5 };
 
-describe('Heute (V3): Hinweise', () => {
-  it('höchstens zwei, Budget vor Reise vor Frist', () => {
-    expect(dayHints(budget, trip, [deadline]).map((h) => h.key)).toEqual(['budget', 'trip']);
-    expect(dayHints(null, trip, [deadline]).map((h) => h.key)).toEqual(['trip', 'deadline']);
-    expect(dayHints(null, null, [])).toEqual([]);
+describe('Heute (V3): Im Blick', () => {
+  it('offener Einkauf vor der nächsten Frist; ohne beides nichts', () => {
+    expect(dayHints(4, [deadline], '/demo').map((h) => [h.key, h.path, h.meta])).toEqual([
+      ['shopping', '/demo/haushalt', 'Haushalt · 4 offen'], ['deadline', '/demo/haushalt', 'Haushalt · in 5 Tagen'],
+    ]);
+    expect(dayHints(0, [])).toEqual([]);
   });
-  it('nennt Restbudget und Tagessatz, am letzten Tag ohne Tagessatz', () => {
-    expect(dayHints(budget, null, [])[0]).toMatchObject({ title: '248,00 € übrig', meta: 'Budget im Dezember · etwa 62 € pro Tag' });
-    expect(dayHints({ ...budget, left: 1 }, null, [])[0].meta).toBe('Budget im Dezember');
-    expect(dayHints({ ...budget, over: true, perDay: null }, null, [])[0].title).toBe('248,00 € über dem Budget');
-  });
-  it('ohne Budget: Ausgaben; ohne Daten gar nichts', () => {
-    expect(dayHints({ ...budget, set: false }, null, [])[0].title).toBe('248,00 € ausgegeben');
-    expect(dayHints({ ...budget, set: false, hasData: false }, null, [])).toEqual([]);
-  });
-  it('Reise erst ab 14 Tagen vorher, laufende immer; Fristen von heute und morgen stehen woanders', () => {
-    expect(dayHints(null, { ...trip, days: 15 }, [])).toEqual([]);
-    expect(dayHints(null, { ...trip, days: 14 }, [])).toHaveLength(1);
-    expect(dayHints(null, { ...trip, days: -1 }, [])).toHaveLength(1);
-    expect(dayHints(null, null, [{ ...deadline, days: 0 }, { ...deadline, days: 1 }, { ...deadline, days: 15 }])).toEqual([]);
+  it('nur die nächste Frist in 14 Tagen; heute und morgen stehen woanders', () => {
+    expect(dayHints(0, [{ ...deadline, days: 0 }, { ...deadline, days: 1 }, { ...deadline, days: 15 }])).toEqual([]);
+    expect(dayHints(0, [{ ...deadline, days: 9 }, { ...deadline, title: 'Früher', days: 2 }]).map((h) => h.title)).toEqual(['Früher']);
   });
 });
 

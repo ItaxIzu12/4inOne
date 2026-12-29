@@ -179,11 +179,17 @@ Screenreader), erklärender Satz bei „Für dich“ und bei „Dein Start mit L
 
 Nur mit `environment.navigationV3`; ausgeschaltet bleibt die Startseite oben unverändert.
 
-1. **Heute**: der Tagesplan wie bisher (Überfällig, Als Nächstes, Später, Ohne Uhrzeit, Vorbei).
-2. **Im Blick**: höchstens zwei Hinweise in fester Reihenfolge: Restbudget mit Tagessatz, die nächste Reise ab 14 Tagen vorher,
-   die nächste Haushaltsfrist ab 14 Tagen vorher. Fehlt etwas, rückt das Nächste nach. Ohne Hinweis entfällt der Abschnitt.
-   Fristen von heute stehen im Tagesplan, Fristen von morgen unter „Morgen“; sie hängen also nicht an den zwei Plätzen.
-3. **Morgen**: Termine, Aufgaben und Fristen des nächsten Tages, höchstens acht, mit Uhrzeit zuerst.
+Aufbau seit 29.12.2026 (Konzept B, `docs/V3_DESIGN_KONZEPTE.md`):
+
+1. **Kopf**: Gruß mit Vornamen, Datum, „5 Punkte heute, 2 überfällig“, „Favoriten anpassen“ (öffnet die Auswahl in „Alles“).
+2. **Favoriten**: dieselben bis zu acht Ziele wie in „Alles“.
+3. **Dein Tag**: der Tagesplan (Als Nächstes, Überfällig, Heute noch, Ohne Uhrzeit, Vorbei).
+4. **Morgen**, in derselben Karte: Termine, Aufgaben und Fristen des nächsten Tages, höchstens acht, mit Uhrzeit zuerst.
+5. **Budget**: Rest, Balken mit dem verbleibenden Anteil, Tagessatz. Das Auge blendet alle Beträge der Seite aus und nutzt
+   dieselbe Einstellung wie Finanzen. Ohne Budget keine Karte.
+6. **Nächste Reise**: die Bordkarte aus Reisen, ab 14 Tagen vorher.
+7. **Im Blick**: Zahl der offenen Einkäufe und die nächste Haushaltsfrist ab 14 Tagen vorher. Namen der Artikel fehlen, weil
+   die Schnittstelle nur die Zahl liefert. Fristen von heute und morgen stehen im Tag.
 
 Entfallen: Vier Antworten, Finanzkurve und letzte Transaktionen, Fortschritt, „Passt in deine freie Zeit“, Demnächst,
 Vorschlag. Alles davon steht weiter in seinem Bereich, der Verknüpfungs-Vorschlag am jeweiligen Eintrag. Hinweise zu

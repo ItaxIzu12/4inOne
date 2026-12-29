@@ -8,12 +8,19 @@
   <main id="main-content" class="dashboard" tabindex="-1">
     <header class="greeting">
       <div class="greeting__copy">
+        @if (navigationV3()) {
+          <h1>{{ greeting() }}</h1>
+          <p class="greeting__line"><time [attr.datetime]="todayIso()">{{ title }}</time>@if (dayLine; as line) { <span class="greeting__day">{{ line }}</span>}</p>
+        } @else {
         <h1>{{ title }}</h1>
         @if (dayLine; as line) {
           <p class="greeting__day">{{ line }}</p>
         }
+        }
       </div>
-      @if (!navigationV3()) {
+      @if (navigationV3()) {
+        <a class="customize" [routerLink]="domainPath('alles')" [queryParams]="{ favoriten: 1 }"><app-icon name="edit" aria-hidden="true" /><span>Favoriten anpassen</span></a>
+      } @else {
         <!-- Schnellerfassung: führt zum bestehenden Formular des Bereichs. Liste von Links (kein ARIA-Menü). -->
         <div class="quick" (keydown.escape)="closeQuick(true)">
           <button
@@ -93,6 +100,10 @@
       <app-start-overview [rows]="rows" (hide)="guide.hide('start')" />
     }
 
+    @if (navigationV3()) {
+      <app-today-favorites />
+    }
+
     <div class="board-overview">
       @if (boardQuery().trim()) {
         <section class="search-results" aria-labelledby="demo-results-title">
@@ -114,13 +125,28 @@
       <!-- Raster (27.10.2026, erweitert 31.10.2026): links der Tag als Zeitleiste, rechts Finanzen (die eine Zahl + Kurve),
            darunter Dein Fortschritt und die Idee für heute; unten Demnächst (Bordkarte) und Für dich. -->
       <div class="board" [class.board--day]="navigationV3()">
+        <ng-template #link let-entry let-timed="timed">
+          <a [class]="'today-row ' + entry.tone" [class.today-row--untimed]="!timed" [routerLink]="entry.path" [queryParams]="entry.query">
+            @if (timed) {
+              <span class="time">{{ entry.time }}</span>
+            }
+            <span class="row__icon" aria-hidden="true"><app-icon [name]="entry.icon" /></span>
+            <span class="item-copy"><strong>{{ entry.title }}</strong><small>{{ entry.meta }}</small></span>
+            <app-icon class="chevron" name="arrow" aria-hidden="true" />
+          </a>
+        </ng-template>
+        <!-- „Dein Tag“ steht in V3 mit „Morgen“ in einer Karte, sonst allein im Raster -->
+        <ng-template #day>
         <section class="today plan" aria-labelledby="today-title">
           <header class="plan__head">
-            <h2 id="today-title">Heute</h2>
+            <h2 id="today-title">{{ navigationV3() ? 'Dein Tag' : 'Heute' }}</h2>
             @if (hiddenToday > 0 || todayExpanded()) {
               <button type="button" class="head-link" aria-controls="today-list" [attr.aria-expanded]="todayExpanded()" (click)="todayExpanded.set(!todayExpanded())">
                 {{ todayExpanded() ? 'Weniger anzeigen' : 'Alle anzeigen (' + allItems.length + ')' }}
               </button>
+            }
+            @if (navigationV3()) {
+              <a class="head-link" [routerLink]="domainPath('plan')">Zum Plan</a>
             }
           </header>
           <div class="plan__card">
@@ -140,14 +166,7 @@
                 <button type="button" class="head-link" (click)="toggleQuick($event)"><app-icon name="plus" />Hinzufügen</button>
               </div>
             } @else {
-              @if (overdue.length) {
-                <h3 class="plan__group plan__group--late">Überfällig</h3>
-                <ul class="today-list today-list--late">
-                  @for (item of overdue; track rowKey(item)) {
-                    <li><ng-container *ngTemplateOutlet="row; context: { $implicit: item }" /></li>
-                  }
-                </ul>
-              }
+              @if (!navigationV3()) { <ng-container *ngTemplateOutlet="lateRows" /> }
               <h3 class="plan__group">Als Nächstes</h3>
               @if (lead; as first) {
                 <ul class="today-list">
@@ -174,9 +193,11 @@
               } @else {
                 <p class="plan__done">Für heute ist nichts mehr geplant.</p>
               }
+              <!-- V3: erst das Nächste, dann Überfälliges -->
+              @if (navigationV3()) { <ng-container *ngTemplateOutlet="lateRows" /> }
               <div id="today-list">
                 @if (later.length) {
-                  <h3 class="plan__group">Später</h3>
+                  <h3 class="plan__group">{{ navigationV3() ? 'Heute noch' : 'Später' }}</h3>
                   <ul class="today-list">
                     @for (item of later; track rowKey(item)) {
                       <li><ng-container *ngTemplateOutlet="row; context: { $implicit: item }" /></li>
@@ -202,6 +223,16 @@
               </div>
             }
           </div>
+          <ng-template #lateRows>
+              @if (overdue.length) {
+                <h3 class="plan__group plan__group--late">Überfällig</h3>
+                <ul class="today-list today-list--late">
+                  @for (item of overdue; track rowKey(item)) {
+                    <li><ng-container *ngTemplateOutlet="row; context: { $implicit: item }" /></li>
+                  }
+                </ul>
+              }
+          </ng-template>
           <!-- Eine Zeilen-Form für alles: Zeit · Bereichsfeld auf der Zeitleiste · Titel/Hinweis · Pfeil -->
           <ng-template #row let-item>
             @if (canTick(item)) {
@@ -239,25 +270,11 @@
             }
           </ng-template>
         </section>
+        </ng-template>
 
         @if (navigationV3()) {
-          <!-- V3 (D42, Stufe 2): höchstens zwei Hinweise, dann Morgen – jede Zeile führt zum Eintrag in seinem Bereich -->
-          <div class="day-side">
-            @if (hintsLoading()) {
-              <section class="plan" aria-labelledby="hints-title" aria-busy="true">
-                <header class="plan__head"><h2 id="hints-title">Im Blick</h2></header>
-                <div class="plan__card"><div class="skeleton" role="status" aria-label="Wird geladen"><span></span><span></span></div></div>
-              </section>
-            } @else if (hints().length) {
-              <section class="plan hints" aria-labelledby="hints-title">
-                <header class="plan__head"><h2 id="hints-title">Im Blick</h2></header>
-                <ul class="plan__card today-list today-list--plain">
-                  @for (hint of hints(); track hint.key) {
-                    <li><ng-container *ngTemplateOutlet="link; context: { $implicit: hint, timed: false }" /></li>
-                  }
-                </ul>
-              </section>
-            }
+          <div class="day-main">
+            <ng-container *ngTemplateOutlet="day" />
             @if (tomorrow(); as next) {
               <section class="plan tomorrow" aria-labelledby="tomorrow-title">
                 <header class="plan__head"><h2 id="tomorrow-title">Morgen</h2></header>
@@ -276,17 +293,34 @@
               </section>
             }
           </div>
-          <ng-template #link let-entry let-timed="timed">
-            <a [class]="'today-row ' + entry.tone" [class.today-row--untimed]="!timed" [routerLink]="entry.path" [queryParams]="entry.query">
-              @if (timed) {
-                <span class="time">{{ entry.time }}</span>
+          <!-- V3 (Konzept B): was die Bereiche gerade beitragen. Eine Karte gibt es nur, wenn sie etwas zu sagen hat. -->
+          <div class="day-side">
+            @if (hintsLoading()) {
+              <div class="plan__card skeleton" role="status" aria-label="Wird geladen"><span></span><span></span></div>
+            } @else {
+              @if (todayBudget(); as m) {
+                <app-today-money [budget]="m" [path]="domainPath('finanzen')" />
               }
-              <span class="row__icon" aria-hidden="true"><app-icon [name]="entry.icon" /></span>
-              <span class="item-copy"><strong>{{ entry.title }}</strong><small>{{ entry.meta }}</small></span>
-              <app-icon class="chevron" name="arrow" aria-hidden="true" />
-            </a>
-          </ng-template>
+              @if (nearTrip(); as trip) {
+                <section class="trip" aria-labelledby="trip-title">
+                  <h2 id="trip-title" class="sr-only">Nächste Reise</h2>
+                  <app-trip-pass [trip]="trip" label="Nächste Reise" [budgetTotal]="amountsHidden() ? 0 : null" (open)="openTrip($event)" />
+                </section>
+              }
+              @if (hints().length) {
+                <section class="plan hints" aria-labelledby="hints-title">
+                  <header class="plan__head"><h2 id="hints-title">Im Blick</h2></header>
+                  <ul class="today-list today-list--plain">
+                    @for (hint of hints(); track hint.key) {
+                      <li><ng-container *ngTemplateOutlet="link; context: { $implicit: hint, timed: false }" /></li>
+                    }
+                  </ul>
+                </section>
+              }
+            }
+          </div>
         } @else {
+          <ng-container *ngTemplateOutlet="day" />
           <!-- Finanzen: die eine Zahl, die man täglich wissen will — dazu Tagessatz, Kurve und die letzten Transaktionen.
                Neues Konto ohne Budget und Ausgaben: „Dein Start mit Lumiknot“ oben führt schon dorthin — keine zweite Aufforderung -->
           @if (!moneyCoveredByStart()) {

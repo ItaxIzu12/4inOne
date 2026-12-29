@@ -5,6 +5,7 @@ import { BRAND, BRAND_DEFAULT_TITLE, brandTitle } from './core/brand/brand.confi
 import { adminGuard } from './features/admin/admin.guard';
 import { authGuard } from './core/auth/auth.guard';
 import { DEMO_ONLY } from './core/demo-only';
+import { unsavedChangesGuard } from './shared/ui/form/unsaved-changes';
 // Public landing and authenticated dashboard share /; session initialization runs before matching.
 // Demo (demo.routes.ts) und angemeldete App (app-area.routes.ts) werden erst beim Öffnen geladen — nicht im
 // Startpaket. Demo-Provider gelten nur unter /demo, unabhängig von der Anmeldung.
@@ -132,6 +133,7 @@ const ALL_ROUTES: Routes = [
     title: brandTitle('Profil bearbeiten'),
     loadComponent: () => import('./features/profile/profile').then((m) => m.Profil),
     canActivate: [authGuard],
+    canDeactivate: [unsavedChangesGuard],
     data: { shell: 'bare', hideHeader: true },
   },
   {

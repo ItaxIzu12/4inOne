@@ -38,7 +38,10 @@ import { TripPass } from '../travel/shared/trip-pass';
 import { DashAnswers } from './dash-answers';
 import { DashProgress } from './dash-progress';
 import { financeAnswer, householdAnswer, ideaForToday, organisationAnswer, progressRings, spentOn, travelAnswer } from './dashboard-pulse';
-import { demoTomorrow, dayHints, tomorrowLinks, tomorrowOf } from './today-notes';
+import { MASKED_AMOUNT, amountsHidden } from '../finance/data/amount-privacy';
+import { TodayFavorites } from './today-favorites';
+import { TodayBudget, TodayMoney } from './today-money';
+import { HINT_DAYS, dayHints, demoTomorrow, tomorrowLinks, tomorrowOf } from './today-notes';
 import { ReisenApi, Trip } from '../travel/data/travel-api.service';
 import { AnimatedBeam } from '../../shared/ui/animated-beam/animated-beam';
 import {
@@ -185,6 +188,8 @@ function ddmm(isoDate: string): string {
     TripPass,
     DoneToggle,
     SaveFeedback,
+    TodayFavorites,
+    TodayMoney,
   ],
   providers: [PlanCompletion, TaskTicks],
   // Alle Zustände sind Signals (auch der Tagesplan, siehe `plan`) — OnPush prüft nur bei echten Änderungen.
@@ -495,16 +500,31 @@ export class Dashboard {
     const tick = setInterval(() => this.now.set(new Date()), 60_000);
     this.destroy.onDestroy(() => clearInterval(tick));
   }
-  /** V3 › höchstens zwei Hinweise: Restbudget, Reise in den nächsten 14 Tagen, sonst die nächste Frist. */
-  readonly hints = computed(() => {
+  protected readonly amountsHidden = amountsHidden;
+  /** V3 › Budgetkarte; ohne Budget und ohne Ausgaben gibt es keine. */
+  protected readonly todayBudget = computed<TodayBudget | null>(() => {
+    const money = this.money();
+    const budget = this.budget();
+    return money && (money.set || money.hasData) ? { ...money, spent: budget?.set ? budget.share : 0 } : null;
+  });
+  /** V3 › Bordkarte: laufende Reisen und solche, die in den nächsten 14 Tagen beginnen. */
+  protected readonly nearTrip = computed(() => {
     const trip = this.nextTrip();
-    const deadlines = this.live() ? (this.overview()?.haushalt?.deadlines ?? []) : (this.household()?.deadlines ?? []);
-    return dayHints(
-      this.money(),
-      trip && { id: trip.id, title: place(trip), days: this.daysUntil(trip), when: this.tripDaysUntilLabel(trip), tasks: trip.tasks_open ? `${trip.tasks_open} ${trip.tasks_open === 1 ? 'Aufgabe' : 'Aufgaben'} offen` : '' },
-      deadlines,
-      this.demo ? '/demo' : '',
-    );
+    return trip && this.daysUntil(trip) <= HINT_DAYS ? trip : null;
+  });
+  /** V3 › Gruß mit Vornamen; ohne Namen nur der Gruß. */
+  protected readonly greeting = computed(() => {
+    const hour = this.now().getHours();
+    const first = (this.demo ? 'Sophie' : (this.auth.currentUser()?.name ?? '')).trim().split(/\s+/)[0];
+    return `${hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend'}${first ? `, ${first}` : ''}`;
+  });
+  protected readonly todayIso = computed(() => isoDay(this.now()));
+  /** V3 › „Im Blick“: offener Einkauf und die nächste Frist. Budget und Reise haben eigene Karten. */
+  readonly hints = computed(() => {
+    const live = this.live();
+    const deadlines = live ? (this.overview()?.haushalt?.deadlines ?? []) : (this.household()?.deadlines ?? []);
+    const shopping = live ? (this.overview()?.haushalt?.shopping_open ?? 0) : this.homeCard().shopping;
+    return dayHints(shopping, deadlines, this.demo ? '/demo' : '');
   });
   /** Erst zeigen, wenn alle Quellen da sind – sonst rutscht ein Hinweis nach. */
   readonly hintsLoading = computed(() => (this.finance() === null && !this.financeError()) || this.tripsLoading() || this.todayLoading());
@@ -827,7 +847,7 @@ export class Dashboard {
     const monthName = new Intl.DateTimeFormat('de-DE', { month: 'long' }).format(Number.isNaN(monthDate.getTime()) ? this.now() : monthDate);
     const left = daysLeft(curve, this.now());
     const available = f.available === null ? null : Number(f.available);
-    const perDay = available !== null && available > 0 && left > 0 ? eurRound(Math.floor(available / left)) /* abgerundet wie im Finanzen-Tab: nie mehr versprechen, als da ist */ : null;
+    const perDay = available !== null && available > 0 && left > 0 ? amountsHidden() ? MASKED_AMOUNT : eurRound(Math.floor(available / left)) /* abgerundet wie im Finanzen-Tab: nie mehr versprechen, als da ist */ : null;
     return {
       set: f.available !== null && f.total !== null,
       hasData: f.has_data,

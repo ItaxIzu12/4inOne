@@ -7,6 +7,8 @@ import { provideRouter, TitleStrategy, withInMemoryScrolling, withNavigationErro
 import { catchError, firstValueFrom, of } from 'rxjs';
 
 import { routes } from './app.routes';
+import { CONFIRM_DISCARD } from './shared/ui/form/unsaved-changes';
+import { NavigationV3 } from './shared/features/navigation/navigation-v3';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { accessLostInterceptor } from './core/access/access-lost.interceptor';
 import { AuthService } from './core/auth/auth.service';
@@ -21,6 +23,8 @@ import { ThemeService } from './core/theme/theme.service';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // Ungespeicherte Eingaben schützen: mit der neuen Navigation überall, sonst nur in Reisen (Route)
+    { provide: CONFIRM_DISCARD, useFactory: () => inject(NavigationV3).enabled() },
     // Fehlerberichte an GlitchTip (core/monitoring/, docs/MONITORING.md): startet erst beim ersten Fehler — ohne Fehler
     // keine zusätzliche Anfrage, öffentliche Seiten laden weiterhin nichts. In der Demo nie.
     { provide: ErrorHandler, useClass: DEMO_ONLY ? ErrorHandler : MonitoringErrorHandler },

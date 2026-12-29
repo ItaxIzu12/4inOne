@@ -1,65 +1,217 @@
-// Neue Navigation Heute · Plan · Alles · + (D42, V3 Stufe 1). Links erben die Stile der bisherigen Leisten; hier steht nur,
-// was es dort nicht gibt: der Knopf „+“ und die Zwischenzeile „Favoriten“. Letzte Datei in app-shell.ts.
-.nav-add {
-  border: 0;
-  background: none;
-  color: var(--text-primary);
-  font: inherit;
-  cursor: pointer;
+// Neue Navigation Heute · Plan · + · Alles (D42; Konzept B, freigegeben 29.12.2026). Rechner und Tablet: waagerecht in
+// der Kopfzeile, keine Seitenleiste. Handy: schwebende Leiste – die einzige Stelle mit Glas (docs/BRAND_IDENTITY.md § 12).
+// Letzte Datei in app-shell.ts; gilt nur unter .is-v3 bzw. .mobile-nav--float.
+.shell.is-v3 {
+  display: block;
+  padding: 0;
 }
-.nav-add app-icon {
-  box-sizing: content-box;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  // Umriss statt Fläche: gefüllt ist in den Leisten nur der aktive Punkt
-  box-shadow: inset 0 0 0 var(--border-width-strong) currentColor;
+.is-v3 .topbar {
+  --edge: max(var(--content-padding-x), calc((100% - var(--content-max-width)) / 2 + var(--content-padding-x)));
+  gap: var(--space-2);
+  min-height: 64px;
+  padding: var(--space-2) var(--edge);
+  background: var(--surface-app);
+  box-shadow: inset 0 -1px var(--border-subtle);
 }
-.sidebar .nav-add {
+.is-v3 .topbar .brand-group {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 56px;
-  padding: 8px var(--space-4);
-  border-radius: var(--radius-md);
-  font-size: 15px;
-  text-align: start;
 }
-.sidebar nav .nav-add app-icon { width: 20px; height: 20px; }
-.sidebar .nav-add:hover { background: var(--surface-sunken); }
-.nav-head {
-  margin: var(--space-4) 0 0;
-  padding-inline: var(--space-4);
+.is-v3 .mobile-brand {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-primary);
+  font-size: 22px;
+}
+.is-v3 .demo-badge__long { display: none; }
+.is-v3 .demo-badge__short { display: inline; }
+.is-v3 .profile {
+  gap: var(--space-2);
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+// Name und Pfeil stehen im Menü; hier genügt das Zeichen – der Name bleibt für Screenreader
+.is-v3 .profile-button {
+  min-height: 44px;
+  padding: 3px;
+}
+.is-v3 .profile-button .chevron { display: none; }
+.is-v3 .profile-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.is-v3 .avatar:not(.avatar--large) {
+  flex-basis: 36px;
+  width: 36px;
+  height: 36px;
+}
+
+// ---------- Rechner und Tablet ----------
+.main-nav {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--surface-pressed);
+}
+.main-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
   color: var(--text-secondary);
-  font-size: var(--fs-meta);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+.main-nav app-icon { width: 18px; height: 18px; }
+.main-nav a:hover { color: var(--text-primary); }
+.main-nav a.active {
+  background: var(--surface-elevated);
+  box-shadow: var(--elevation-1);
+  color: var(--text-primary);
+}
+.main-nav a:focus-visible,
+.new-button:focus-visible,
+.mobile-nav--float :is(a, button):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.new-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+  font-size: var(--fs-button);
   font-weight: 600;
 }
+.new-button:hover { background: var(--button-primary-bg-hover); }
+.new-button app-icon { width: 18px; height: 18px; }
 
-// Schmale Leiste: nur Symbole; statt der Überschrift trennt eine Linie, der Text bleibt für Screenreader.
-@mixin rail {
-  .sidebar .nav-add { justify-content: center; width: 52px; min-height: 52px; padding: 0; }
-  .sidebar .nav-add .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .nav-head { width: 32px; height: 1px; margin: var(--space-2) 0; padding: 0; overflow: hidden; background: var(--border-default); color: transparent; }
+// Offene Suche: eigene Zeile, damit Navigation und Knöpfe stehen bleiben
+.is-v3 app-global-search.is-open {
+  flex: 1 0 100%;
+  order: 1;
+  --search-width: 100%;
 }
-@media (min-width: 1101px) {
-  .shell.is-rail { @include rail; }
+@media (min-width: 761px) {
+  .is-v3 .topbar { flex-wrap: wrap; }
+  .is-v3 .topbar .brand-group { flex: 1 1 0; }
 }
-@media (min-width: 761px) and (max-width: 1100px) {
-  @include rail;
+// Tablet: Wörter genügen, sonst fehlt der Platz für Marke und Demo-Hinweis
+@media (max-width: 1023px) {
+  .main-nav app-icon { display: none; }
+}
+@media (min-width: 1200px) {
+  // Die drei Ziele stehen genau in der Mitte, gleich wie viel rechts steht
+  .main-nav {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
 }
 
-.mobile-nav .nav-add {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-  min-height: 52px;
-  padding: 0;
-  font-size: 12px;
+// ---------- Handy ----------
+@media (max-width: 760px) {
+  .is-v3 .topbar {
+    min-height: 60px;
+    padding: calc(env(safe-area-inset-top, 0px) + var(--space-2)) var(--content-padding-x) var(--space-2);
+  }
+  .main-nav,
+  .new-button { display: none; }
+  .shell.is-v3 { padding-bottom: calc(var(--bottom-nav-clearance) + var(--space-4)); }
+
+  .mobile-nav--float {
+    right: max(var(--space-4), env(safe-area-inset-right, 0px));
+    bottom: var(--bottom-nav-gap);
+    left: max(var(--space-4), env(safe-area-inset-left, 0px));
+    gap: var(--space-1);
+    max-width: 440px;
+    height: var(--bottom-nav-height);
+    box-sizing: border-box;
+    margin-inline: auto;
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-lg);
+    // Grundfall ohne Glas: deckend. Durchscheinend nur, wenn der Browser es kann und niemand weniger Transparenz will.
+    background: var(--glass-fallback);
+    box-shadow: var(--elevation-2);
+  }
+  .mobile-nav--float a,
+  .mobile-nav--float .nav-add {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    height: 100%;
+    min-height: 44px;
+    border-radius: var(--radius-md);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    transition: background-color var(--motion-fast) var(--ease-standard);
+  }
+  .mobile-nav--float a { color: var(--text-secondary); }
+  .mobile-nav--float a app-icon {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    color: inherit;
+  }
+  .mobile-nav--float a.active {
+    background: var(--glass-active);
+    color: var(--text-primary);
+  }
+  .mobile-nav--float a.active app-icon { background: none; color: inherit; }
+  .mobile-nav--float .nav-add {
+    padding: 0;
+    border: 0;
+    // Tinte auf hell, hell auf Nacht: in beiden Darstellungen klar vom aktiven Punkt zu unterscheiden
+    background: var(--text-primary);
+    color: var(--surface-app);
+  }
+  .mobile-nav--float .nav-add app-icon { width: 24px; height: 24px; }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+      .mobile-nav--float {
+        background: var(--glass-surface);
+        -webkit-backdrop-filter: var(--glass-filter);
+        backdrop-filter: var(--glass-filter);
+      }
+    }
+  }
 }
-.mobile-nav .nav-add app-icon { width: 22px; height: 22px; border-radius: var(--radius-md); }
+@media (prefers-reduced-motion: reduce) {
+  .main-nav a,
+  .mobile-nav--float :is(a, .nav-add) { transition: none; }
+}
+@media (forced-colors: active) {
+  .main-nav a.active,
+  .mobile-nav--float a.active { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

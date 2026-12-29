@@ -7,7 +7,7 @@ Layout), Kurzfassung `DESIGN.md`; Marke: `docs/BRAND_GUIDELINES.md`, `docs/BRAND
 
 **Designhaltung – Quiet Luxury:** warmes Papier (Ivory), tiefe Tinte (Midnight), wenig Farbe, klare Typografie,
 präzise Abstände. Qualität zeigt sich in Ruhe und Sorgfalt, nicht in Effekten: keine Verläufe, kein Glas, kein Glow,
-Schatten nur für echte Ebenen.
+Schatten nur für echte Ebenen. Einzige Ausnahme ist die untere Handyleiste der neuen Navigation (§ 9).
 
 ## 1. Ebenen
 
@@ -254,6 +254,9 @@ Bewegung erklärt Zustandswechsel, sie schmückt nicht. Keine Dauerbewegung. Bei
 | Chip | `--chip-radius/-bg/-fg` |
 | Dialog | `--dialog-bg/-radius/-shadow` |
 | Navigation | `--nav-item-fg/-fg-active/-bg-active` |
+| Handyleiste, nur `navigationV3` (29.12.2026) | `--bottom-nav-height` (60 px), `--bottom-nav-gap` (12 px oder sicherer Bereich), `--bottom-nav-clearance` (Oberkante samt Luft, für alles, was unten fest steht), `--glass-surface` (86 % `--surface-elevated`), `--glass-filter`, `--glass-active`, `--glass-fallback` (deckend). `--glass-*` nur für diese Leiste |
+| Suche | `--search-width` (Breite des offenen Felds, setzt nur die Hülle) |
+| Bordkarte außerhalb von Reisen | `--travel-surface-inverse` (jetzt auch global, für „Heute“) |
 | Gefahr-Knopf | `--button-danger-bg/-bg-hover/-fg` (Rot 700 in beiden Modi, Weiß 6,54:1; 09.12.2026) |
 | Planner | `--planner-row-*`, `--planner-title-size/-meta-size`, `--planner-priority-high/-medium/-low`, `--planner-event-radius/-tint`, `--planner-today-*`, `--planner-selected-*`, `--planner-progress-track/-fill`, `--planner-deep-*`, `--planner-card-padding` (09.12.2026, alle auf Semantik; Liste in `docs/planner/03-design-system.md` § 2.1) |
 

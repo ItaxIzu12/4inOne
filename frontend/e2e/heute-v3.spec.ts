@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { Page, expect, test } from '@playwright/test';
 
-// „Heute“ in der neuen Navigation (D42, docs/LUMIKNOT_V3_PLAN.md Stufe 2): der Tag, höchstens zwei Hinweise, Morgen.
+// „Heute“ in der neuen Navigation (D42, docs/LUMIKNOT_V3_PLAN.md Konzept B): Gruß, Favoriten, der Tag mit Morgen, Karten der Bereiche.
 // Wer was sehen darf, prüft das Backend (backend/connections/tests/test_today.py).
 const NOW = new Date(2026, 9, 14, 8, 0);
 const at = (h: number) => new Date(2026, 9, 14, h).toISOString();
@@ -42,17 +42,22 @@ async function account(page: Page, over: { today?: Reply; finance?: Reply; trips
   await reply('**/api/v1/reisen/trips/**', () => over.trips ?? { json: [trip] });
   return calls;
 }
+const money = (page: Page) => page.locator('app-today-money');
 const titles = (page: Page, section: string) => page.locator(`section.${section} .item-copy strong`);
 
-test('day first, then at most two hints, then tomorrow – nothing else', async ({ page }) => {
+test('day and tomorrow first, then one card per area that has something to say', async ({ page }) => {
   const calls = await account(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.locator('main h2')).toHaveText(['Heute', 'Im Blick', 'Morgen']);
-  await expect(titles(page, 'today')).toHaveText(['Müll rausbringen', 'Zahnarzt']);
-  // Budget und Reise belegen beide Plätze, die Frist in fünf Tagen wartet
-  await expect(titles(page, 'hints')).toHaveText([/1\.360,00\s€ übrig/, 'Wien']);
-  await expect(page.locator('section.hints')).toContainText('in 6 Tagen · 1 Aufgabe offen');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Guten Morgen, Mira');
+  await expect(page.locator('main h2')).toHaveText(['Dein Tag', 'Morgen', 'Budget im Oktober', 'Nächste Reise', 'Im Blick']);
+  // Erst das Nächste, dann Überfälliges
+  await expect(titles(page, 'today')).toHaveText(['Zahnarzt', 'Müll rausbringen']);
+  await expect(money(page)).toContainText(/1\.360,00\s€/);
+  await expect(money(page)).toContainText('Noch 18 Tage, etwa 75 € pro Tag');
+  await expect(page.locator('app-trip-pass')).toContainText('1 Aufgabe offen');
+  await expect(titles(page, 'hints')).toHaveText(['Einkaufsliste', 'Kündigen bis: Stromvertrag']);
+  await expect(page.locator('section.hints')).toContainText('Haushalt · 4 offen');
   await expect(titles(page, 'tomorrow')).toHaveText(['Teammeeting', 'Blumen gießen']);
   await expect(page.getByText('und 8 weitere')).toBeVisible();
   // Weniger Abrufe: weder Haushalt-Übersicht noch Transaktionen noch Termine einzeln
@@ -65,11 +70,34 @@ test('day first, then at most two hints, then tomorrow – nothing else', async 
   await expect(page).toHaveURL(/\/haushalt\?tab=aufgaben/); // die Seite räumt task= nach dem Öffnen auf
 });
 
-test('without a near trip the next deadline moves up', async ({ page }) => {
+test('a trip further away has no card', async ({ page }) => {
   await account(page, { trips: { json: [{ ...trip, start_date: '2026-12-01', end_date: '2026-12-04' }] } });
   await page.goto('/');
-  await expect(titles(page, 'hints')).toHaveText([/übrig/, 'Kündigen bis: Stromvertrag']);
+  await expect(titles(page, 'hints')).toHaveCount(2);
+  await expect(page.locator('app-trip-pass')).toHaveCount(0);
   await expect(page.locator('section.hints a').last()).toHaveAttribute('href', /bereich=vertraege/);
+});
+test('the eye hides every amount on the page and stays on after a reload', async ({ page }) => {
+  await account(page, { trips: { json: [{ ...trip, budget_amount: '500.00', budget_spent: '100.00' }] } });
+  await page.goto('/');
+  await expect(page.locator('app-trip-pass')).toContainText('übrig');
+  await page.getByRole('button', { name: 'Beträge ausblenden' }).click();
+  for (const round of ['clicked', 'reloaded']) {
+    await expect(page.getByRole('button', { name: 'Beträge ausblenden', pressed: true }), round).toBeVisible();
+    await expect(money(page), round).toContainText('••• €');
+    expect(await page.locator('main').innerText(), round).not.toMatch(/\d\s?€/);
+    await expect(money(page).locator('.bar'), round).toHaveCount(0);
+    await page.reload();
+  }
+});
+test('favourites lead to their page, „Favoriten anpassen“ opens the selection', async ({ page }) => {
+  await account(page);
+  await page.goto('/');
+  const favourites = page.getByRole('navigation', { name: 'Favoriten' });
+  await expect(favourites.getByRole('link')).toHaveText(['Budgets', 'Einkaufslisten', 'Aufgaben', 'Meine Reisen']);
+  await expect(favourites.getByRole('link', { name: 'Budgets' })).toHaveAttribute('href', '/finanzen?tab=budgets');
+  await page.getByRole('link', { name: 'Favoriten anpassen' }).click();
+  await expect(page.getByRole('button', { name: 'Fertig', pressed: true })).toBeVisible();
 });
 
 test('empty day and tomorrow say so, and there is no empty hint box', async ({ page }) => {
@@ -90,22 +118,26 @@ test('finance down: the day, the trip and tomorrow stay', async ({ page }) => {
   await account(page, { finance: down });
   await page.goto('/');
   await expect(titles(page, 'today')).toHaveCount(2);
-  await expect(titles(page, 'hints')).toHaveText(['Wien', 'Kündigen bis: Stromvertrag']);
+  await expect(money(page)).toHaveCount(0);
+  await expect(page.locator('app-trip-pass')).toContainText('Wien');
+  await expect(titles(page, 'hints')).toHaveCount(2);
   await expect(titles(page, 'tomorrow')).toHaveCount(2);
   await expect(page.locator('.partial-error')).toBeVisible();
 });
 test('trips down: budget and deadline stay', async ({ page }) => {
   await account(page, { trips: down });
   await page.goto('/');
-  await expect(titles(page, 'hints')).toHaveText([/übrig/, 'Kündigen bis: Stromvertrag']);
+  await expect(money(page)).toContainText('übrig');
+  await expect(titles(page, 'hints')).toHaveCount(2);
   await expect(page.locator('.partial-error')).toBeVisible();
 });
 test('today down: hints stay, the day offers a retry', async ({ page }) => {
   await account(page, { today: down });
   await page.goto('/');
-  await expect(titles(page, 'hints')).toHaveText([/übrig/, 'Wien']);
+  await expect(money(page)).toContainText('übrig');
+  await expect(page.locator('app-trip-pass')).toContainText('Wien');
   await expect(page.locator('section.today').getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Morgen' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Morgen' })).toHaveCount(0);
 });
 test('one area missing in the answer: the rest is shown, retry loads again', async ({ page }) => {
   const calls = await account(page, { today: { json: { ...today, haushalt: null, reisen: null, failed: ['haushalt', 'reisen'] } } });
@@ -135,7 +167,7 @@ test('trip abroad and a subscribed calendar: local time is named, each row opens
   } } });
   await page.goto('/');
   // 20:00 in Tokio liegt vor dem Zahnarzt um 14:00 hier
-  await expect(titles(page, 'today')).toHaveText(['Müll rausbringen', 'Tempel', 'Zahnarzt', 'Herbstferien']);
+  await expect(titles(page, 'today')).toHaveText(['Tempel', 'Müll rausbringen', 'Zahnarzt', 'Herbstferien']);
   await expect(page.locator('.today-row--lead')).toContainText('20:00');
   await expect(page.locator('.today-row--lead')).toContainText('Reisen · Ortszeit · Tokio · Asakusa');
   await expect(page.locator('.today-row--lead')).toContainText('in 5 Std.');
@@ -244,12 +276,12 @@ test('demo: tick and undo work without an account', async ({ page }) => {
   await expect(page.getByRole('button', { name: `${name} als erledigt markieren` })).toBeVisible();
 });
 
-test('demo has the same three parts', async ({ page }) => {
+test('demo has the same parts', async ({ page }) => {
   await page.clock.setFixedTime(NOW); // vor einem Feiertag stünde er aus dem Beispiel-Abo mit unter „Morgen“
   await page.addInitScript(() => localStorage.setItem('lumiknot-navigation', 'v3'));
   await page.goto('/demo');
-  await expect(page.locator('main h2')).toHaveText(['Heute', 'Im Blick', 'Morgen']);
-  await expect(titles(page, 'hints')).toHaveText([/übrig/, 'Berlin']);
+  await expect(page.locator('main h2')).toHaveText(['Dein Tag', 'Morgen', 'Budget im Oktober', 'Nächste Reise', 'Im Blick']);
+  await expect(page.locator('app-trip-pass')).toContainText('Berlin');
   // „Wäsche waschen“ ist Max zugeteilt und erscheint deshalb nicht
   await expect(titles(page, 'tomorrow')).toHaveText(['Mittagessen mit Lena', 'Küche sauber halten', 'Müll rausbringen']);
   const bin = page.getByRole('link', { name: /Müll rausbringen/ });
@@ -267,7 +299,7 @@ for (const theme of ['light', 'dark'])
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0);
       // Restbudget und Tagessatz sind nie abgeschnitten
-      expect(await page.locator('section.hints small').first().evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+      expect(await money(page).locator('.pace').evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
       const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
       expect(result.violations, `${width}px`).toEqual([]);
     }

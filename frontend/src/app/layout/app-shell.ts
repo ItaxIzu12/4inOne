@@ -25,8 +25,7 @@ import { IconTwoFactor } from '../shared/ui/icons/icon-two-factor';
 import { NotificationBell } from './notification-bell/notification-bell';
 import { DEMO_ONLY } from '../core/demo-only';
 import { NavigationV3 } from '../shared/features/navigation/navigation-v3';
-import { FavoritesService } from '../shared/features/navigation/favorites.service';
-import { PrimaryTarget, appPath, entryForUrl, primaryForUrl } from '../shared/features/navigation/directory';
+import { PrimaryTarget, appPath, primaryForUrl } from '../shared/features/navigation/directory';
 import { QuickAdd } from '../shared/features/navigation/quick-add';
 import { CaptureDialog } from '../features/capture/capture-dialog';
 
@@ -144,7 +143,6 @@ export class AppShell {
   /** Neue Navigation Heute · Plan · Alles · + (D42), siehe shared/features/navigation. */
   protected readonly navigationV3 = inject(NavigationV3).enabled;
   protected readonly quickAdd = inject(QuickAdd);
-  private readonly favoriteStore = inject(FavoritesService);
   private readonly url = computed(() => this.currentUrl()?.urlAfterRedirects ?? this.router.url);
   /** Drei Ziele. `current` ist der Wert für aria-current: „page“ genau dort, „true“ auf einer Seite darunter. */
   protected readonly primary = computed(() => {
@@ -156,17 +154,6 @@ export class AppShell {
     });
     return [link('today', 'Heute', 'home', ''), link('plan', 'Plan', 'calendar', 'plan'), link('all', 'Alles', 'grid', 'alles')];
   });
-  protected readonly favorites = computed(() => {
-    const demo = this.isDemoRoute();
-    const active = primaryForUrl(this.url()).target === 'all' ? entryForUrl(this.url())?.key : undefined;
-    return this.favoriteStore.entries(demo).map((entry) => ({
-      ...entry, path: appPath(entry.path, demo), active: entry.key === active,
-      // Kennung der Bereichsfarben in dieser Hülle: Organisation heißt hier wie ihr Symbol
-      domain: entry.area === 'organization' ? 'calendar' : entry.area,
-    }));
-  });
-  /** Genau ein aktiver Punkt: in der Seitenleiste hat der passende Favorit Vorrang vor „Alles“. */
-  protected readonly favoriteActive = computed(() => this.favorites().some((entry) => entry.active));
   readonly links = computed(() => {
     const live = !this.isDemoRoute();
     const base = live ? '/' : '/demo';

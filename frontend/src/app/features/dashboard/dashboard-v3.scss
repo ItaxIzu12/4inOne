@@ -1,28 +1,87 @@
-// Startseite in der neuen Navigation (D42, Stufe 2): links der Tag, rechts „Im Blick“ und „Morgen“. Zeilen, Karten und
-// Farben sind die des Tagesplans (dashboard.scss) – hier steht nur, was abweicht.
-.board--day {
-  grid-template-areas: 'today side';
+// Startseite in der neuen Navigation (D42; Konzept B „Karten“, freigegeben 29.12.2026): Gruß, Favoriten, links die Karte
+// „Dein Tag“ mit „Morgen“, rechts Budget, Bordkarte und „Im Blick“. Zeilen und Farben sind die des Tagesplans
+// (dashboard.scss) – hier steht nur, was abweicht.
+.dashboard:has(.board--day) {
+  padding-top: var(--space-6);
+  h1 {
+    font-size: var(--fs-page);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .greeting { align-items: center; margin-bottom: var(--space-5); }
 }
-// Kopfzeilen gleich hoch (links steht „Alle anzeigen“ mit 44 px), damit die Karten auf einer Linie beginnen
-.board--day .plan__head {
-  min-height: 44px;
+.greeting__line {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+  .greeting__day { display: inline-block; margin: 0; font-size: inherit; }
+  .greeting__day::before { margin-inline: 0.35em; content: '·'; }
+}
+.customize {
+  display: inline-flex;
+  flex: none;
   align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-decoration: none;
+  &:hover { background: var(--surface-hover); color: var(--text-primary); }
+  &:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
+  app-icon { width: 18px; height: 18px; }
+}
+.board--day {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-areas: 'today side';
+  gap: var(--space-5);
+
+  .day-main {
+    grid-area: today;
+    min-width: 0;
+  }
+  .day-main,
+  .hints {
+    padding: var(--space-3) var(--space-3) var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--surface-card);
+  }
+  .day-main .plan__card { padding: 0; border: 0; border-radius: 0; background: none; }
+  .plan { gap: var(--space-1); }
+  .plan__head { min-height: 44px; align-items: center; padding-left: var(--space-3); }
+  .plan__head .head-link + .head-link { margin-left: 0; }
+  .plan h2 { font-size: var(--fs-subsection); font-weight: 600; }
+  .today-list--plain { padding: 0; }
+  // „Morgen“ gehört zur selben Karte, eine Linie trennt die Tage
+  .tomorrow {
+    margin-top: var(--space-3);
+    padding-top: var(--space-2);
+    border-top: var(--border-width) solid var(--border-subtle);
+  }
+  .today-row--lead { min-height: 84px; }
+  .today-row--lead .time { font-size: var(--fs-section); }
+  .today-row--lead strong { font-size: var(--fs-subsection); }
+  // Uhrzeit des Nächsten ist größer als in den Zeilen darunter und braucht ihre eigene Spalte
+  .today-row--lead { grid-template-columns: 60px 36px minmax(0, 1fr) auto; }
 }
 .day-side {
   display: grid;
   grid-area: side;
   align-content: start;
-  gap: var(--space-6);
+  gap: var(--space-5);
+  min-width: 0;
 }
+.trip { --travel-hero-bg: var(--travel-surface-inverse); }
 a.today-row {
   box-sizing: border-box;
   text-decoration: none;
 }
 .today-row--untimed {
   grid-template-columns: 36px minmax(0, 1fr) 16px;
-}
-.today-list--plain {
-  padding: var(--space-2);
 }
 // Zweite Zeile umbrechen statt abschneiden: „etwa 165 € pro Tag“ muss auch am Handy lesbar sein
 .today-list--plain .item-copy small {
@@ -32,12 +91,28 @@ a.today-row {
 .today-list--plain:has(> li + li)::before {
   content: none;
 }
-@media (max-width: 1100px) {
+@media (max-width: 899px) {
   .board--day {
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'today' 'side';
   }
 }
 @media (max-width: 760px) {
+  .dashboard:has(.board--day) {
+    padding-block: var(--space-4);
+    .greeting { align-items: flex-start; margin-bottom: var(--space-3); }
+  }
+  .greeting__line { font-size: var(--fs-secondary); }
+  .greeting__line :is(time, .greeting__day) { display: block; }
+  .greeting__line .greeting__day::before { content: none; }
+  .customize { justify-content: center; width: 44px; margin: -4px -10px 0 0; padding: 0; }
+  .customize span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .board--day { gap: var(--space-4); }
+  .board--day .day-main, .board--day .hints { padding: var(--space-2); }
+  .board--day .plan__head { padding-left: var(--space-2); }
+  .board--day .plan__group { padding-inline: var(--space-2); }
+  .board--day .today-row--lead { grid-template-columns: 54px 36px minmax(0, 1fr) auto; }
+  .day-side { gap: var(--space-4); }
   .today-row--untimed {
     grid-template-columns: 36px minmax(0, 1fr) 16px;
   }

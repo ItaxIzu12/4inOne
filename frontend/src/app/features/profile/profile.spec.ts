@@ -3,6 +3,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { provideRouter, Router } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth/auth.service';
+import { CONFIRM_DISCARD, UnsavedChanges } from '../../shared/ui/form/unsaved-changes';
 import { Profil } from './profile';
 
 describe('Profil', () => {
@@ -46,6 +47,32 @@ describe('Profil', () => {
       .flush(new Blob(['']), { status: 429, statusText: 'Too Many Requests' });
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('warte eine Minute');
+  });
+
+  it('fragt vor dem Verlassen nur bei ungespeicherten Angaben, nie nach dem Abmelden', async () => {
+    TestBed.overrideProvider(CONFIRM_DISCARD, { useValue: true });
+    const auth = TestBed.inject(AuthService) as unknown as { _currentUser: { set(user: unknown): void } };
+    auth._currentUser.set({ name: 'Mira', email: 'mira@example.test' });
+    const fixture = render();
+    const unsaved = TestBed.inject(UnsavedChanges);
+    const name = (fixture.componentInstance as unknown as { name: { set(value: string): void } }).name;
+    expect(unsaved.confirmLeave()).toBe(true);
+
+    name.set('Mira B.');
+    fixture.detectChanges();
+    const button = (label: string) => [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!;
+    const stay = unsaved.confirmLeave() as Promise<boolean>;
+    fixture.detectChanges();
+    button('Weiter bearbeiten').click();
+    await expect(stay).resolves.toBe(false);
+    const leave = unsaved.confirmLeave() as Promise<boolean>;
+    fixture.detectChanges();
+    button('Verwerfen').click();
+    await expect(leave).resolves.toBe(true);
+
+    auth._currentUser.set(null);
+    fixture.detectChanges();
+    expect(unsaved.confirmLeave()).toBe(true);
   });
 
   it('Travel E3: das Bundesland ist freiwillig und wird allein gespeichert', () => {

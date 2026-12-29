@@ -1,4 +1,5 @@
 import { inject } from '@angular/core';
+import { withUnsavedGuard } from './shared/ui/form/unsaved-changes';
 import { Routes } from '@angular/router';
 import { NavigationV3 } from './shared/features/navigation/navigation-v3';
 import { TRAVEL_ROUTE_OPTIONS } from './features/travel/shared/travel-route-options';
@@ -11,7 +12,7 @@ import { RealHaushaltDataProvider } from './features/household/data/real-househo
  * Die angemeldete App (Startseite, Finanzen, Haushalt, Organisation, Reisen, Familie, Onboarding) — eigene Datei, damit
  * die Bereichs-Dienste erst nach der Anmeldung geladen werden. Anmeldung prüft app.routes.ts (authGuard).
  */
-export const APP_AREA_ROUTES: Routes = [
+export const APP_AREA_ROUTES: Routes = withUnsavedGuard([
   {
     path: '',
     providers: [
@@ -128,4 +129,4 @@ export const APP_AREA_ROUTES: Routes = [
       },
     ],
   },
-];
+]);

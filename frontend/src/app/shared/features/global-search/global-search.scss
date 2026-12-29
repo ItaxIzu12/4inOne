@@ -30,7 +30,7 @@
 }
 .gs {
   position: relative;
-  width: min(420px, 40vw);
+  width: var(--search-width, min(420px, 40vw));
   display: flex;
   align-items: center;
   gap: var(--space-1);
