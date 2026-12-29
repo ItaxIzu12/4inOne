@@ -25,10 +25,12 @@ export interface AuthUser {
   week_start?: 1 | 6 | 7;
   /** Travel E3: Bundesland für gesetzliche Feiertage; '' = nicht angegeben. */
   federal_state?: FederalState | '';
+  /** D42: Favoriten der Navigation (Schlüssel aus dem Verzeichnis „Alles“); null = nie geändert. */
+  favorites?: string[] | null;
 }
 
 /** Änderbare Profilangaben (PATCH /auth/me/). */
-export type ProfileChanges = Partial<Pick<AuthUser, 'name' | 'home_currency' | 'reminder_email' | 'week_start' | 'federal_state'>> & { external_places?: boolean };
+export type ProfileChanges = Partial<Pick<AuthUser, 'name' | 'home_currency' | 'reminder_email' | 'week_start' | 'federal_state' | 'favorites'>> & { external_places?: boolean };
 
 export type SocialProvider = 'google' | 'apple';
 export type SocialProviders = Record<SocialProvider, boolean>;

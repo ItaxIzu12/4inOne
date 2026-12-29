@@ -1,0 +1,61 @@
+// „Alles“ (D42, V3 Stufe 1): Verzeichnis in der bestehenden Gestaltung. Nur die Favoriten sind Flächen, der Rest ist Liste.
+.directory {
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: var(--space-6);
+}
+.directory:focus { outline: none; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
+h1 { margin: 0; font-size: var(--fs-page); }
+h2 { margin: 0 0 var(--space-2); font-size: var(--fs-subsection); }
+ul { margin: 0; padding: 0; list-style: none; }
+a, button { color: var(--text-primary); font: inherit; text-decoration: none; }
+a:focus-visible, button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+[data-area='finance'] { --tone: var(--finance-accent); --tone-soft: var(--finance-soft); }
+[data-area='household'] { --tone: var(--household-accent); --tone-soft: var(--household-soft); }
+[data-area='organization'] { --tone: var(--organization-accent); --tone-soft: var(--organization-soft); }
+[data-area='travel'] { --tone: var(--travel-accent); --tone-soft: var(--travel-soft); }
+
+.edit {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--border-default); border-radius: var(--radius-md); background: var(--surface-card);
+  font-size: var(--fs-button); font-weight: 600; cursor: pointer;
+}
+.edit:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.edit[aria-pressed='true'] { border-color: var(--brand-primary); }
+.edit app-icon { width: 18px; height: 18px; }
+
+.favorites { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.favorites a {
+  display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-5); height: 100%; min-height: 112px;
+  padding: var(--space-4); border-radius: var(--radius-lg); background: var(--tone-soft, var(--surface-sunken));
+  font-size: var(--fs-subsection); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto;
+}
+.favorites a:hover { box-shadow: inset 0 0 0 2px var(--tone, var(--border-strong)); }
+.favorites app-icon { width: 24px; height: 24px; color: var(--tone, var(--text-secondary)); }
+
+.hint, .message { margin: var(--space-3) 0 0; color: var(--text-secondary); font-size: var(--fs-secondary); }
+.message { color: var(--text-primary); font-weight: 600; }
+.message:empty { margin: 0; }
+
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-6); margin-top: var(--space-6); }
+.row {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 48px; padding: var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: none; font-size: var(--fs-body); text-align: start; cursor: pointer;
+}
+.row:hover { background: var(--surface-hover); }
+.row app-icon { flex: none; width: 20px; height: 20px; color: var(--tone, var(--text-secondary)); }
+.row span { flex: 1; }
+.row .mark { color: var(--text-secondary); }
+.row .mark.is-on { color: var(--tone, var(--text-primary)); }
+.row[aria-pressed='true'] { font-weight: 600; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .directory { padding: var(--space-4); }
+  .favorites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .favorites a { min-height: 96px; }
+  .groups { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin-top: var(--space-5); }
+}

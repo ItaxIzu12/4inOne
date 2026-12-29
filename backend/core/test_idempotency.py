@@ -110,3 +110,23 @@ def test_import_with_the_same_key_imports_once(anna):
     second = client.post(URL + 'import/', {'rows': rows, 'dry_run': False}, format='json')
     assert first.data['created'] == 1 and second.data == first.data
     assert Transaction.objects.filter(owner=anna).count() == 1
+
+
+@pytest.mark.parametrize('path, body', [
+    ('events', {'title': 'Zahnarzt', 'starts_at': '2026-10-15T08:00:00Z'}),
+    ('tasks', {'title': 'Steuer'}),
+    ('notes', {'title': 'WLAN'}),
+])
+def test_captured_events_tasks_and_notes_are_saved_once_and_only_for_their_owner(anna, path, body):
+    """Schnellerfassung (D42): Antwort verloren, noch einmal gesendet."""
+    url = f'/api/v1/organisation/{path}/'
+    first = api(anna, 'capture-1234').post(url, body, format='json')
+    again = api(anna, 'capture-1234').post(url, body, format='json')
+    assert first.status_code == again.status_code == 201, first.data
+    assert first.data['id'] == again.data['id'] and again['Idempotent-Replay'] == 'true'
+    # Der Schlüssel gilt je Person: Ben bekommt einen eigenen Eintrag, nie den von Anna
+    other = api(person('ben'), 'capture-1234').post(url, body, format='json')
+    assert other.status_code == 201 and other.data['id'] != first.data['id']
+    # Zurückgenommen bleibt zurückgenommen
+    assert api(anna).delete(f"{url}{first.data['id']}/").status_code == 204
+    assert api(anna, 'capture-1234').post(url, body, format='json').status_code == 404

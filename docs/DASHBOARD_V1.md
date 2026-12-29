@@ -1,5 +1,7 @@
 # Dashboard V1 — Stand (eingefroren)
 
+> Freeze für Stufe 2 von `docs/LUMIKNOT_V3_PLAN.md` aufgehoben (D42, 28.12.2026). Bis dahin gilt dieser Stand.
+
 Stand: 10.10.2026. Grundlage: „4inOne – DASHBOARD V1 – FINAL UX REFINEMENT PROMPT“.
 Das Dashboard beantwortet genau eine Frage: **Was ist heute für mich wichtig?**
 
@@ -37,6 +39,8 @@ frühere gewinnt, bei Gleichstand die Frist (sie steht sonst nirgends auf der Se
 Keine Connection-Vorschläge, keine KI — die bisherigen Reise-Vorschläge erscheinen nicht mehr auf der Startseite.
 
 ## Hinzufügen (Schnellerfassung)
+
+In der neuen Navigation (D42) öffnet „+“ stattdessen ein Feld mit fester Erkennung (`docs/LUMIKNOT_V3_PLAN.md` § 5, Stufe 4).
 
 Liste aus Links (Disclosure, kein ARIA-Menü): **Buchung, Aufgabe, Termin, Notiz, Einkauf, Reise**. Jeder Eintrag
 öffnet das **bestehende** Formular über `?neu=`:
@@ -170,3 +174,22 @@ Bühne, Tagessatz und Zeitleiste sind entfernt.
 Erkennbarkeit (17.10.2026): Bereichs-Symbole wie in der Navigation statt Farbpunkten, Bereich als Wort im Hinweis
 (auch am Handy), keine Doppelungen (Zeitspalte bei „Ohne Uhrzeit“ leer, „überfällig“ nur in der Gruppe und für
 Screenreader), erklärender Satz bei „Für dich“ und bei „Dein Start mit Lumiknot“, kein Logo-Zeichen und keine Tagesbewegung.
+
+## Heute in der neuen Navigation (28.12.2026, D42, V3 Stufe 2)
+
+Nur mit `environment.navigationV3`; ausgeschaltet bleibt die Startseite oben unverändert.
+
+1. **Heute**: der Tagesplan wie bisher (Überfällig, Als Nächstes, Später, Ohne Uhrzeit, Vorbei).
+2. **Im Blick**: höchstens zwei Hinweise in fester Reihenfolge: Restbudget mit Tagessatz, die nächste Reise ab 14 Tagen vorher,
+   die nächste Haushaltsfrist ab 14 Tagen vorher. Fehlt etwas, rückt das Nächste nach. Ohne Hinweis entfällt der Abschnitt.
+   Fristen von heute stehen im Tagesplan, Fristen von morgen unter „Morgen“; sie hängen also nicht an den zwei Plätzen.
+3. **Morgen**: Termine, Aufgaben und Fristen des nächsten Tages, höchstens acht, mit Uhrzeit zuerst.
+
+Entfallen: Vier Antworten, Finanzkurve und letzte Transaktionen, Fortschritt, „Passt in deine freie Zeit“, Demnächst,
+Vorschlag. Alles davon steht weiter in seinem Bereich, der Verknüpfungs-Vorschlag am jeweiligen Eintrag. Hinweise zu
+Einladungen, E-Mail-Bestätigung und „Dein Start mit Lumiknot“ bleiben.
+
+**Schnittstelle** `GET /api/v1/today/` (`connections/today.py`): `tomorrow=1` ergänzt `tomorrow` (`date`, `items`, `count`) mit
+denselben Sichtbarkeitsregeln wie heute. `failed` nennt Bereiche, die der Server nicht lesen konnte; sie sind dann `null`, der
+Rest stimmt, die Seite bietet „Erneut versuchen“ an. Das gilt auch für die bisherige Startseite. Ein echtes Konto lädt in
+V3 weder Haushalt-Übersicht noch Transaktionen noch die Termine einzeln.

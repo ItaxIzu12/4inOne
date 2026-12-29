@@ -316,3 +316,18 @@ unter Einstellungen › Profil. Begründung: Für Reiseziele und Unterkünfte is
 Orte“ hätte neue Ziele nie gefunden. Ein Zustimmungsdialog vorab oder ein Banner hätte ohne Anlass gefragt. Bestehende
 Konten verlieren die weltweite Suche, bis sie zustimmen. Die Demo fragt nicht (sendet ohnehin nichts). Migration
 `core/0025` (nur hinzufügend).
+
+## D42 — Einstieg nach Tätigkeit statt nach Bereich (freigegeben 28.12.2026)
+
+Die Hauptnavigation besteht aus **Heute**, **Plan**, **Alles** und **+**. Finanzen, Haushalt, Organisation und Reisen
+bleiben die fachlichen Bereiche mit eigenen Daten, Rechten und Adressen (D1 gilt fachlich weiter), sind aber keine
+Navigationspunkte mehr. Eine Information wird einmal erfasst und dort gezeigt, wo sie gebraucht wird und freigegeben ist.
+Heute und Plan speichern nichts Eigenes.
+
+- Umsetzung in Stufen (`docs/LUMIKNOT_V3_PLAN.md`), jede einzeln freizugeben. Bis zum Ende von Stufe 4 liegt die neue
+  Navigation hinter dem Schalter `environment.navigationV3` (Standard aus).
+- Favoriten ersetzen den Plan wählbarer Bereiche (`docs/BEREICHE_WAEHLBAR_PLAN.md`, zurückgestellt).
+- Haushaltsaufgaben erscheinen in Plan immer, aber nur eigene und nicht zugeteilte (Stufe 3).
+- Die Schnelleingabe (Stufe 4) nutzt feste Regeln, keine KI (D20).
+- Der Freeze von `docs/DASHBOARD_V1.md` ist für Stufe 2 aufgehoben.
+- **Nicht** entschieden: das Aussehen „Zifferblatt“ (Stufe 5, eigene Markenfreigabe). Farben und Schriften bleiben.

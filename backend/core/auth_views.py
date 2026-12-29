@@ -31,7 +31,7 @@ from core.models import Household, HouseholdMembership, PasswordResetToken, User
 from core.throttling import LocalCacheThrottle
 from .currencies import CURRENCY_CHOICES
 from .holidays import FEDERAL_STATES
-from .models import UserPreference, external_places_for, federal_state_for, home_currency_for, reminder_email_for, week_start_for
+from .models import UserPreference, external_places_for, favorites_for, federal_state_for, home_currency_for, reminder_email_for, week_start_for
 
 REFRESH_COOKIE_NAME = 'refresh_token'
 PASSWORD_RESET_TOKEN_LIFETIME = timezone.timedelta(minutes=30)
@@ -107,6 +107,8 @@ def _user_payload(user) -> dict:
         'week_start': week_start_for(user),
         # Travel E3: Bundesland für Feiertage ('' = nicht angegeben).
         'federal_state': federal_state_for(user),
+        # D42: Favoriten der Navigation (None = Standard der App).
+        'favorites': favorites_for(user),
         # Ob Kontakt-Einladungen schon in der App erscheinen dürfen (core/email_verification.py).
         'email_verified': is_verified(user),
         # Admin-Panel (monitoring/): nur der Schalter fürs Menü — die Rechte prüft jeder Admin-Endpunkt selbst.
@@ -668,6 +670,10 @@ class SessionDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+# Mehr passt nicht übersichtlich in die Seitenleiste (Frontend: shared/features/navigation/favorites.service.ts).
+FAVORITES_MAX = 8
+
+
 class ProfileSerializer(serializers.Serializer):
     name = serializers.CharField(min_length=2, max_length=150, required=False)
     home_currency = serializers.ChoiceField(choices=CURRENCY_CHOICES, required=False)
@@ -675,6 +681,13 @@ class ProfileSerializer(serializers.Serializer):
     external_places = serializers.BooleanField(required=False)
     week_start = serializers.ChoiceField(choices=UserPreference.WeekStart.choices, required=False)
     federal_state = serializers.ChoiceField(choices=FEDERAL_STATES, required=False, allow_blank=True)
+    # Nur die Form wird geprüft: welche Funktionen es gibt, weiß die App; unbekannte Schlüssel zeigt sie nicht an.
+    favorites = serializers.ListField(
+        child=serializers.RegexField(r'^[a-z0-9-]{1,40}\Z', trim_whitespace=False), required=False, allow_null=True, max_length=FAVORITES_MAX
+    )
+
+    def validate_favorites(self, value):
+        return list(dict.fromkeys(value)) if value is not None else None
 
     def validate(self, attrs):
         if not attrs:
@@ -708,6 +721,8 @@ class ProfileView(APIView):
             UserPreference.objects.update_or_create(user=request.user, defaults={'week_start': data['week_start']})
         if 'federal_state' in data:
             UserPreference.objects.update_or_create(user=request.user, defaults={'federal_state': data['federal_state']})
+        if 'favorites' in data:
+            UserPreference.objects.update_or_create(user=request.user, defaults={'favorites': data['favorites']})
         return Response(_user_payload(request.user))
 
     def get_throttles(self):

@@ -57,6 +57,20 @@ export interface TodayTripTask {
   overdue: boolean;
 }
 
+/** Eine Zeile des morgigen Tages (nur mit `tomorrow=1`), schon nach Uhrzeit sortiert. */
+export interface TomorrowItem {
+  domain: 'organisation' | 'haushalt' | 'reisen';
+  kind: 'event' | 'task' | 'deadline' | 'reminder';
+  /** Text nur in der Demo (Haushalt: „demo-task-7“) */
+  id: number | string;
+  trip_id?: number;
+  art?: TodayDeadline['art'];
+  title: string;
+  /** Ort bzw. Name der Reise */
+  context: string;
+  time: string | null;
+}
+
 /**
  * „Heute“ aus allen Bereichen — backend/connections/today.py. Jeder Abschnitt
  * enthält nur, was die Person in der jeweiligen Domain sehen darf; `haushalt`
@@ -72,18 +86,22 @@ export interface TodayOverview {
     deadlines: TodayDeadline[];
     shopping_open: number;
   } | null;
-  reisen: { current: TodayTrip | null; upcoming: TodayTrip | null; events: TodayTripEvent[]; tasks?: TodayTripTask[] };
-  finanzen: { month: string; budget: string | null; expenses: string; available: string | null; spent_today: string };
+  reisen: { current: TodayTrip | null; upcoming: TodayTrip | null; events: TodayTripEvent[]; tasks?: TodayTripTask[] } | null;
+  finanzen: { month: string; budget: string | null; expenses: string; available: string | null; spent_today: string } | null;
   suggestions: SuggestionDto[];
   /** Höchstens ein starker Verknüpfungs-Vorschlag — oder null. */
   link_suggestion?: LinkSuggestionDto | null;
+  tomorrow?: { date: string; items: TomorrowItem[]; count: number };
+  /** Bereiche, die der Server gerade nicht lesen konnte – der Rest der Antwort stimmt. */
+  failed?: string[];
 }
 
 @Injectable({ providedIn: 'root' })
 export class TodayApi {
   private readonly http = inject(HttpClient);
 
-  overview(): Observable<TodayOverview> {
-    return this.http.get<TodayOverview>(`${API_BASE_URL}/today/`, { params: { timezone: organisationTimezone() } });
+  overview(tomorrow = false): Observable<TodayOverview> {
+    const params = { timezone: organisationTimezone(), ...(tomorrow ? { tomorrow: '1' } : {}) };
+    return this.http.get<TodayOverview>(`${API_BASE_URL}/today/`, { params });
   }
 }

@@ -1,0 +1,36 @@
+// Schnellerfassung (D42, V3 Stufe 4) in der bestehenden Gestaltung: Farbe nur am Symbol und an der gewählten Art.
+:host { --fill: var(--organization-soft); --on: var(--organization-accent); }
+.organisation { --fill: var(--organization-soft); --on: var(--organization-accent); }
+.finance { --fill: var(--finance-soft); --on: var(--finance-accent); }
+.household { --fill: var(--household-soft); --on: var(--household-accent); }
+.travel { --fill: var(--travel-soft); --on: var(--travel-accent); }
+
+.mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--fill); color: var(--on); }
+.mark app-icon { width: 20px; height: 20px; }
+
+.result { display: flex; align-items: center; gap: var(--space-3); min-height: 72px; padding: var(--space-3); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-lg); }
+.result p { display: grid; min-width: 0; margin: 0; }
+.result strong { overflow-wrap: anywhere; font-size: var(--fs-subsection); font-weight: 600; }
+.kind, .detail, .hint { color: var(--text-secondary); font-size: var(--fs-secondary); }
+.hint { margin: 0; }
+
+.kinds { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.kinds button {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; font-size: var(--fs-secondary); font-weight: 600; cursor: pointer;
+}
+.kinds app-icon { width: 18px; height: 18px; color: var(--on); }
+.kinds button:hover { background: var(--surface-hover); }
+.kinds button[aria-pressed='true'] { border-color: var(--on); background: var(--fill); }
+
+.quiet { min-height: 44px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.warning { margin: 0; padding: var(--space-2) var(--space-3); border: var(--border-width) solid currentColor; border-radius: var(--radius-md); color: var(--error); font-size: var(--fs-secondary); }
+
+h3 { margin: 0; font-size: var(--fs-secondary); font-weight: 600; color: var(--text-secondary); }
+ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+a {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2); border-radius: var(--radius-md);
+  color: var(--text-primary); font-size: var(--fs-body); font-weight: 600; text-decoration: none;
+}
+a:hover { background: var(--surface-hover); }
+a:focus-visible, .kinds button:focus-visible, .quiet:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }

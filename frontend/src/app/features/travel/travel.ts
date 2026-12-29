@@ -274,6 +274,8 @@ export class Reisen {
       const tab = (LEGACY_TABS[raw] ?? raw) as TripTab;
       this.tab.set(VIEWS.includes(tab) ? tab : 'uebersicht');
       this.actionError.set('');
+      // „+“ steht auf jeder Seite (D42): ?neu= kommt auch an, während Reisen offen ist. Beim ersten Laden übernimmt load().
+      if (this.tripsReady) untracked(() => this.openNewFromQuery());
       // Sechs Reiter: app-area-tabs hält den aktiven Reiter in der wischbaren Leiste sichtbar
     });
     this.load();
@@ -289,12 +291,16 @@ export class Reisen {
 
   load(): void {
     this.store.load(() => {
-      // Schnellerfassung von der Startseite (?neu=reise): das bestehende Formular öffnen, Adresse aufräumen.
-      if (this.route.snapshot.queryParamMap.get('neu') === 'reise') {
-        void this.router.navigate([], { relativeTo: this.route, queryParams: { neu: null }, queryParamsHandling: 'merge', replaceUrl: true });
-        this.openTripEditor();
-      }
+      this.tripsReady = true;
+      this.openNewFromQuery();
     });
+  }
+  private tripsReady = false;
+  /** Schnellerfassung (?neu=reise): das bestehende Formular öffnen, Adresse aufräumen. */
+  private openNewFromQuery(): void {
+    if (this.route.snapshot.queryParamMap.get('neu') !== 'reise') return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { neu: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.openTripEditor();
   }
   /** Zähler auf den Karten leise aktualisieren — ohne Ladezustand, damit nichts springt. */
   refreshTrips(): void {
