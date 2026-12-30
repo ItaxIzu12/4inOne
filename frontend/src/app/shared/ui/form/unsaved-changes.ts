@@ -28,6 +28,16 @@ export class UnsavedChanges {
     event.returnValue = '';
   };
   private listening = false;
+  /** Der nächste Dialog öffnet schon mit Eingaben (Schnellerfassung › „Alle Angaben“) und gilt sofort als geändert. */
+  private carried = false;
+  carry(): void {
+    this.carried = true;
+  }
+  takeCarried(): boolean {
+    const carried = this.carried;
+    this.carried = false;
+    return carried;
+  }
 
   register(prompt: DiscardPrompt): void {
     if (this.prompts.includes(prompt)) return;

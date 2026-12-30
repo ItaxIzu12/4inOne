@@ -2753,18 +2753,38 @@ Hinter `environment.navigationV3` (`features/plan`). Keine neuen Farben, Schrift
 - **Abgehakt** bleibt durchgestrichen stehen, bis man die Seite verlässt, dazu „Rückgängig“ in der Rückmeldung. Ein gesperrter
   Haken nennt den Grund.
 
-## Schnellerfassung hinter „+“ (29.12.2026, D42, V3 Stufe 4)
+## Schnellerfassung hinter „+“ (29.12.2026, D42, V3 Stufe 4; Handlung zuerst 30.12.2026)
 
-Hinter `environment.navigationV3` (`features/capture`), auf Basis von `app-modal-form`. Keine neuen Farben, Schriften, Symbole.
+Hinter `environment.navigationV3` (`features/capture`), auf Basis von `app-modal-form`: ab 641 px kompakter Dialog, darunter
+Bottom Sheet. Keine neuen Farben, Schriften, Symbole.
 
-- **Leeres Feld:** ein Eingabefeld mit Fokus und Beispielen, darunter „Oder mit allen Angaben“ mit den sechs Formularen in zwei
-  Spalten (56 px). „Eintragen“ erscheint erst mit Text. Escape gibt den Fokus an „+“ zurück und verwirft den Satz.
-- **Vorschau** `.result`: Bereichsfeld 40 px, Art, Titel, eine Zeile mit allem, was sonst gespeichert wird. Mindesthöhe 72 px,
-  damit beim Tippen nichts springt; `role="status"`.
-- **Nachfrage** steht zwischen Vorschau und Arten: Betrag, Tag oder Kategorie als normales `app-field`.
-- **Arten** `.kinds`: sechs 44-px-Umschalter (`aria-pressed`), gewählt mit Bereichstönung und Rand in Bereichsfarbe.
+- **Auswahl** `.actions`: sechs Handlungen mit Verb (Aufgabe erstellen · Termin erstellen · Ausgabe erfassen · Einkaufsartikel
+  hinzufügen · Notiz erstellen · Reise anlegen), Bereichsfarbe nur im Symbolfeld, zwei Spalten, bis 480 px eine. Fokus auf der
+  ersten. Darunter gerahmt „In einem Satz“. Kein „Eintragen“, solange nichts gewählt ist.
+- **Kurzes Formular:** gleicher Dialog, Titel = Handlung, oben „Etwas anderes“ (zurück zur Auswahl, Eingaben bleiben), erstes
+  Feld mit Fokus, unten „Alle Angaben“.
+
+  | Handlung | nötig | optional oder vorbelegt |
+  |---|---|---|
+  | Aufgabe | Was ist zu tun? | Fällig am, Wohin gehört sie? (nur für mich) |
+  | Termin | Titel, Datum | Beginn, Ende; ohne Beginn ganztägig |
+  | Ausgabe | Betrag | Wofür?, Kategorie (Vorschlag), Datum (heute) |
+  | Einkaufsartikel | Artikel | Menge, Einkaufsliste (ab zwei Listen) |
+  | Notiz | Notiz | Titel |
+  | Reise | – | öffnet gleich das Formular in Reisen |
+
+- **Alle Angaben** öffnet das Formular des Bereichs (`?neu=…`) und nimmt die Eingaben mit (`QuickAdd.handOver`/`takeDraft`, nur
+  im Speicher, nie in der Adresse). Bei Aufgaben für Haushalt oder Reise fehlt der Weg: Das Formular in Organisation ist privat.
+- **Fehler** stehen nach dem ersten Absenden am Feld (`app-field [error]`) und verschwinden beim Korrigieren.
+- **Verwerfen:** `app-modal-form [changed]` meldet auch Auswahl ohne Tippen (Datum, Umschalter). Übernommene Eingaben schützt der
+  nächste Dialog sofort (`UnsavedChanges.carry`).
+- **In einem Satz:** ein Eingabefeld mit Beispielen; „Eintragen“ erscheint erst mit Text.
+  - Vorschau `.result`: Bereichsfeld 40 px, Art, Titel, eine Zeile mit allem, was sonst gespeichert wird. Mindesthöhe 72 px,
+    damit beim Tippen nichts springt; `role="status"`.
+  - Nachfrage zwischen Vorschau und Arten: Betrag, Tag oder Kategorie als normales `app-field`.
+  - Arten `.kinds`: sechs 44-px-Umschalter (`aria-pressed`), gewählt mit Bereichstönung und Rand in Bereichsfarbe.
 - **Wohin gehört sie?** (nur Aufgabe): `app-segmented` Nur für mich, Haushalt, Reise. Vorgabe ist immer „Nur für mich“; darunter
-  steht, wer die Aufgabe sehen wird. Bei mehreren Reisen fragt der Dialog, welche. „Aufgabe“ in Plan öffnet ihn schon mit dieser Art.
+  steht, wer die Aufgabe sehen wird. Bei mehreren Reisen fragt der Dialog, welche. „Aufgabe“ in Plan öffnet gleich dieses Formular.
 - **Warnung** (Budget, kein Haushalt, keine Reise): Text und Rand in `--error`, `role="alert"`; der Knopf heißt dann „Trotzdem eintragen“.
 - **Danach** `app-save-feedback` mit „Rückgängig“; schlägt es fehl, bietet dieselbe Meldung „Noch einmal“ an.
 

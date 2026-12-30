@@ -1,21 +1,23 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { connectionErrorMessage } from '../../shared/features/connections/connections-section';
-import { QuickAdd, QuickAddItem, quickAddItems } from '../../shared/features/navigation/quick-add';
+import { QuickAdd, QuickAddDraft, QuickAddItem, quickAddItems } from '../../shared/features/navigation/quick-add';
 import { SegmentOption, Segmented } from '../../shared/ui/data/segmented';
 import { AppDatePicker } from '../../shared/ui/form/date-picker';
 import { Field } from '../../shared/ui/form/field';
 import { ModalForm } from '../../shared/ui/form/modal-form';
 import { AppSelect } from '../../shared/ui/form/select';
+import { AppTimePicker } from '../../shared/ui/form/time-picker';
 import { AppIcon, IconName } from '../../shared/ui/icons/app-icon';
 import { Feedback, SaveFeedback, feedbackAction, feedbackText } from '../../shared/ui/save-feedback/save-feedback';
 import { isoDay } from '../../shared/utils/dates/calendar-week';
 import { FALLBACK_CATEGORY, FinanceCategory, FinanceTransaction, PrivateFinanceApi, euros } from '../finance/data/private-finance-api.service';
 import { suggestCategory } from '../finance/shared/category-suggestion';
 import { expenseOverrun } from '../finance/shared/finance-tabs';
-import { ShoppingOverviewDto } from '../household/data/household-api.service';
+import { ShoppingListDto, ShoppingOverviewDto } from '../household/data/household-api.service';
+import { NOTE_MAX_LENGTH } from '../organization/shared/note-format';
 import { dayWord } from '../organization/shared/organization-logic';
 import type { Trip } from '../travel/data/travel-api.service';
 import { CaptureDraft, CaptureKind, interpret } from './capture-logic';
@@ -40,17 +42,31 @@ const KINDS: readonly KindChoice[] = [
   { kind: 'shopping', label: 'Einkauf', icon: 'basket', tone: 'household' },
   { kind: 'note', label: 'Notiz', icon: 'file-text', tone: 'organisation' },
 ];
+/** Erst die Handlung, dann das kurze Formular dazu. Eine Reise braucht mehr Angaben und beginnt gleich in Reisen. */
+type ActionKind = Exclude<CaptureKind, 'income'>;
+const ACTIONS: Record<QuickAddItem['kind'], string> = {
+  task: 'Aufgabe erstellen',
+  event: 'Termin erstellen',
+  expense: 'Ausgabe erfassen',
+  shopping: 'Einkaufsartikel hinzufügen',
+  note: 'Notiz erstellen',
+  trip: 'Reise anlegen',
+};
+const ACTION_ORDER = Object.keys(ACTIONS) as QuickAddItem['kind'][];
+type Step = 'choose' | 'sentence' | ActionKind;
+type FieldName = 'title' | 'amount' | 'body' | 'date' | 'end' | 'trip';
 const PLACES: readonly SegmentOption<TaskPlace['kind']>[] = [{ value: 'me', label: 'Nur für mich' }, { value: 'household', label: 'Haushalt' }, { value: 'trip', label: 'Reise' }];
 /** Titel in Organisation (backend organisation/models.py) */
 const MAX_TITLE = 120;
 
 /**
- * Hinter „+“ (D42, V3 Stufe 4): ein Feld. Was daraus wird, steht vor dem Speichern da und lässt sich mit einem Tipp
- * ändern; fehlt etwas, fragt der Dialog danach. Bei leerem Feld führen dieselben Wege wie bisher in die Formulare.
+ * Hinter „+“ (D42): zuerst die Handlung, dann ein kurzes Formular mit dem Nötigsten. „Alle Angaben“ führt mit den
+ * Eingaben in das Formular des Bereichs. Daneben bleibt der eine Satz: Was daraus wird, steht vor dem Speichern da und
+ * lässt sich mit einem Tipp ändern; fehlt etwas, fragt der Dialog danach.
  */
 @Component({
   selector: 'app-capture-dialog',
-  imports: [AppDatePicker, AppIcon, AppSelect, Field, ModalForm, RouterLink, SaveFeedback, Segmented],
+  imports: [AppDatePicker, AppIcon, AppSelect, AppTimePicker, Field, ModalForm, RouterLink, SaveFeedback, Segmented],
   providers: [CaptureSave],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './capture-dialog.html',
@@ -65,20 +81,60 @@ export class CaptureDialog {
 
   protected readonly kinds = KINDS;
   protected readonly maxTitle = MAX_TITLE;
-  protected readonly forms = computed(() => quickAddItems(this.demo()));
+  protected readonly maxNote = NOTE_MAX_LENGTH;
+  private readonly changes = inject(ChangeDetectorRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly items = computed(() => quickAddItems(this.demo()));
+  protected readonly actions = computed(() => ACTION_ORDER.map((kind) => ({ ...this.items().find((i) => i.kind === kind)!, label: ACTIONS[kind] })));
+
+  protected readonly step = signal<Step>('choose');
+  /** Art des kurzen Formulars; null bei Auswahl und Satz */
+  protected readonly form = computed(() => {
+    const step = this.step();
+    return step === 'choose' || step === 'sentence' ? null : step;
+  });
+  protected readonly dialogTitle = computed(() => (this.form() ? ACTIONS[this.form()!] : this.step() === 'sentence' ? 'In einem Satz' : 'Was kommt dazu?'));
 
   protected readonly text = signal('');
   private readonly now = signal(clock());
   private readonly chosen = signal<CaptureKind | undefined>(undefined);
   private readonly pickedDate = signal('');
   protected readonly typedAmount = signal('');
-  private readonly read = computed(() => interpret(this.text(), this.now(), this.chosen() ?? this.quickAdd.preset() ?? undefined));
-  /** Es gibt etwas zu zeigen: ein Satz, oder die Art steht schon fest („Aufgabe hinzufügen“) */
-  protected readonly active = computed(() => !!this.text().trim() || !!this.quickAdd.preset());
+  private readonly read = computed(() => interpret(this.text(), this.now(), this.chosen()));
+  // Felder der kurzen Formulare. Beim Wechsel der Handlung bleiben sie stehen.
+  protected readonly name = signal('');
+  protected readonly body = signal('');
+  protected readonly quantity = signal('');
+  protected readonly time = signal('');
+  protected readonly endTime = signal('');
+  /** Ausgabe: heute, bis jemand etwas anderes wählt */
+  protected readonly date = computed(() => this.pickedDate() || (this.form() === 'expense' ? this.now().day : ''));
+  /** Es gibt etwas zu zeigen: ein kurzes Formular oder ein Satz */
+  protected readonly active = computed(() => !!this.form() || (this.step() === 'sentence' && !!this.text().trim()));
+  /** Ungespeichertes, auch wenn es ohne Tippen entstand (Datum, Auswahl, Umschalter) */
+  protected readonly changed = computed(
+    () =>
+      this.placeKind() !== 'me' ||
+      [this.text(), this.name(), this.body(), this.quantity(), this.time(), this.endTime(), this.typedAmount(), this.pickedDate(), this.pickedCategory(), this.pickedList()].some((v) => !!v.trim()),
+  );
   /** Der Satz fragt nur nach, was darin fehlt. */
-  protected readonly needsAmount = computed(() => this.isMoney() && !this.read().amount);
-  protected readonly needsDate = computed(() => this.read().kind === 'event' && !this.read().date);
+  protected readonly needsAmount = computed(() => !this.form() && this.isMoney() && !this.read().amount);
+  protected readonly needsDate = computed(() => !this.form() && this.read().kind === 'event' && !this.read().date);
   protected readonly draft = computed<CaptureDraft>(() => {
+    const kind = this.form();
+    if (kind) {
+      const title = this.name().trim();
+      return {
+        kind,
+        title,
+        body: this.body().trim(),
+        date: this.date() || null,
+        time: kind === 'event' ? this.time() || null : null,
+        endTime: kind === 'event' ? this.endTime() || null : null,
+        amount: parseEuro(this.typedAmount()),
+        items: title ? [{ name: title, quantity: this.quantity().trim() }] : [],
+      };
+    }
     const read = this.read();
     return { ...read, amount: read.amount ?? parseEuro(this.typedAmount()), date: read.date ?? (this.needsDate() ? this.pickedDate() || null : null) };
   });
@@ -107,7 +163,7 @@ export class CaptureDialog {
     if (this.placeKind() === 'household') return 'Alle in deinem Haushalt sehen sie. Zuständig ist zuerst niemand.';
     return this.trip() && this.trip()!.participants.length > 1 ? 'Alle Mitreisenden sehen sie. Zuständig ist zuerst niemand.' : '';
   });
-  protected readonly isMoney = computed(() => this.read().kind === 'expense' || this.read().kind === 'income');
+  protected readonly isMoney = computed(() => this.draft().kind === 'expense' || this.draft().kind === 'income');
 
   // Kategorie: aus früheren Buchungen mit demselben Text, sonst „Sonstiges“; immer sichtbar und änderbar
   private readonly money = signal<{ categories: FinanceCategory[]; history: FinanceTransaction[] } | null>(null);
@@ -123,6 +179,41 @@ export class CaptureDialog {
   protected readonly noCategories = computed(() => this.money()?.categories.length === 0);
 
   protected readonly shopping = signal<ShoppingOverviewDto | null>(null);
+  private readonly lists = signal<ShoppingListDto[]>([]);
+  protected readonly listOptions = computed(() => this.lists().map((l) => ({ value: String(l.id), label: l.name })));
+  private readonly pickedList = signal('');
+  protected readonly listValue = computed(() => this.pickedList() || String(this.shopping()?.list.id ?? ''));
+
+  /** Was im kurzen Formular noch fehlt; steht nach dem ersten Absenden am Feld. */
+  private readonly missing = computed<Partial<Record<FieldName, string>>>(() => {
+    const kind = this.form();
+    const draft = this.draft();
+    const found: Partial<Record<FieldName, string>> = {};
+    if (!kind) return found;
+    if (kind === 'expense' && !draft.amount) found.amount = this.typedAmount().trim() ? 'Bitte gib den Betrag als Zahl an, zum Beispiel 4,50.' : 'Welcher Betrag? Zum Beispiel 4,50.';
+    if (kind === 'task' && !draft.title) found.title = 'Was ist zu tun?';
+    if (kind === 'event' && !draft.title) found.title = 'Wie heißt der Termin?';
+    if (kind === 'shopping' && !draft.title) found.title = 'Was soll auf die Liste?';
+    if (kind === 'note' && !draft.body && !draft.title) found.body = 'Schreib etwas in die Notiz.';
+    if (kind === 'event') {
+      if (!draft.date) found.date = 'An welchem Tag?';
+      if (draft.endTime && !draft.time) found.end = 'Wann beginnt der Termin?';
+      else if (draft.endTime && draft.endTime === draft.time) found.end = 'Beginn und Ende sind gleich.';
+    }
+    if (kind === 'task' && this.placeKind() === 'trip' && this.trips()?.length && !this.trip()) found.trip = 'Für welche Reise?';
+    return found;
+  });
+  private readonly tried = signal(false);
+  protected readonly errors = computed(() => (this.tried() ? this.missing() : {}));
+  /** „22 bis 1 Uhr“ endet am nächsten Tag – das soll niemand erraten müssen. */
+  protected readonly overnight = computed(() => !!this.time() && !!this.endTime() && this.endTime() < this.time());
+  protected readonly future = computed(() => this.form() === 'expense' && this.date() > this.now().day);
+  /** Formular des Bereichs mit allen Feldern. Haushalt und Reise führen ihre Aufgaben selbst: Dort entstünde sie sonst unbemerkt privat. */
+  protected readonly fullForm = computed(() => {
+    const kind = this.form();
+    return kind && !(kind === 'task' && this.placeKind() !== 'me') ? this.items().find((i) => i.kind === kind)! : null;
+  });
+
   /** Warum die gewählte Art gerade nicht geht (kein Haushalt, keine Verbindung) */
   protected readonly blocked = signal('');
   private loading: 'finance' | 'household' | 'travel' | null = null;
@@ -172,7 +263,9 @@ export class CaptureDialog {
         this.money.set(null);
         this.shopping.set(null);
         this.trips.set(null);
+        this.lists.set([]);
         this.loading = null;
+        this.step.set(this.quickAdd.preset() ?? 'choose');
         this.loadFor(this.active() ? this.choice().tone : null);
       });
     });
@@ -191,6 +284,60 @@ export class CaptureDialog {
         this.error.set('');
         this.overrun.set(null);
       });
+    });
+  }
+
+  /** Handlung oder Satz gewählt: Das erste Feld bekommt den Fokus noch im selben Tipp, sonst öffnet iOS keine Tastatur. */
+  protected go(kind: QuickAddItem['kind'] | 'sentence'): void {
+    if (kind === 'trip') return;
+    this.step.set(kind);
+    this.changes.detectChanges();
+    this.focus('[data-first]');
+  }
+  /** Zurück zur Auswahl; was schon eingegeben ist, bleibt für die nächste Handlung stehen. */
+  protected back(): void {
+    const from = this.step();
+    this.step.set('choose');
+    this.tried.set(false);
+    this.error.set('');
+    this.overrun.set(null);
+    this.changes.detectChanges();
+    this.focus(`[data-action="${from}"]`);
+  }
+  private focus(selector: string): void {
+    this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+  }
+  /** Weiter im Formular des Bereichs, mit dem, was schon dasteht. Es steht nie in der Adresse. */
+  protected handOver(kind: QuickAddItem['kind']): void {
+    const draft: QuickAddDraft = {
+      title: this.name().trim() || undefined,
+      body: this.body().trim() || undefined,
+      amount: this.typedAmount().trim() || undefined,
+      category: this.pickedCategory() || undefined,
+      date: this.pickedDate() || undefined,
+      time: this.time() || undefined,
+      endTime: this.endTime() || undefined,
+      quantity: this.quantity().trim() || undefined,
+      list: this.pickedList() || undefined,
+    };
+    const relevant: Record<QuickAddItem['kind'], (keyof QuickAddDraft)[]> = {
+      task: ['title', 'date'],
+      event: ['title', 'date', 'time', 'endTime'],
+      expense: ['title', 'amount', 'category', 'date'],
+      shopping: ['title', 'quantity', 'list'],
+      note: ['title', 'body'],
+      trip: ['title'],
+    };
+    this.quickAdd.handOver(relevant[kind].some((key) => draft[key]) ? Object.fromEntries(relevant[kind].map((key) => [key, draft[key]])) : null);
+    this.leave();
+  }
+  protected pickList(id: string): void {
+    if (id === this.listValue()) return;
+    this.pickedList.set(id);
+    this.shopping.set(null);
+    this.saver.shopping(id).pipe(takeUntilDestroyed(this.destroyed)).subscribe({
+      next: (overview) => this.pickedList() === id && this.shopping.set(overview),
+      error: (e) => this.pickedList() === id && this.error.set(connectionErrorMessage(e, 'Die Einkaufsliste konnte nicht geladen werden.')),
     });
   }
 
@@ -222,6 +369,13 @@ export class CaptureDialog {
   }
   private reset(): void {
     this.text.set('');
+    this.name.set('');
+    this.body.set('');
+    this.quantity.set('');
+    this.time.set('');
+    this.endTime.set('');
+    this.pickedList.set('');
+    this.tried.set(false);
     this.chosen.set(undefined);
     this.pickedDate.set('');
     this.typedAmount.set('');
@@ -252,7 +406,12 @@ export class CaptureDialog {
               if (!trips.length) this.blocked.set('Du hast gerade keine anstehende Reise, in der du etwas eintragen kannst.');
             }))
         // Ohne Haushalt antwortet auch die Einkaufsliste mit 400: So steht es da, bevor jemand speichert
-        : this.saver.shopping().pipe(map((overview) => () => this.shopping.set(overview)));
+        : forkJoin([this.saver.shopping(this.pickedList() || null), this.saver.lists().pipe(catchError(() => of([] as ShoppingListDto[])))]).pipe(
+            map(([overview, lists]) => () => {
+              this.lists.set(lists);
+              if (!this.pickedList() || String(overview.list.id) === this.pickedList()) this.shopping.set(overview);
+            }),
+          );
     request.pipe(takeUntilDestroyed(this.destroyed)).subscribe({
       next: (apply) => this.loading === area && apply(),
       error: (e) => {
@@ -277,6 +436,7 @@ export class CaptureDialog {
   protected submit(): void {
     if (this.saving() || !this.active()) return;
     const draft = this.draft();
+    this.tried.set(true);
     const problem = this.problem(draft);
     this.error.set(problem);
     if (problem) return;
@@ -306,13 +466,15 @@ export class CaptureDialog {
   }
   private problem(draft: CaptureDraft): string {
     if (this.blocked()) return this.blocked();
+    const first = Object.values(this.missing())[0];
+    if (first) return first;
     if (this.isMoney()) {
       if (!draft.amount) return 'Welcher Betrag? Zum Beispiel 4,50.';
       if (!this.money()) return 'Einen Moment, deine Kategorien laden noch.';
       return this.category() ? '' : 'Bitte wähle eine Kategorie.';
     }
     if (draft.kind === 'shopping') return !this.shopping() ? 'Einen Moment, deine Einkaufsliste lädt noch.' : draft.items.length ? '' : 'Was soll auf die Liste?';
-    if (!draft.title) return 'Schreib noch dazu, worum es geht.';
+    if (!draft.title && !draft.body) return 'Schreib noch dazu, worum es geht.';
     if (draft.title.length > MAX_TITLE) return `Bitte kürze den Text auf ${MAX_TITLE} Zeichen.`;
     // Haushalt: nicht aufs Laden warten. Ohne Haushalt lehnt der Server ab und sagt es
     if (draft.kind === 'task' && this.placeKind() === 'trip' && !this.trip()) return this.trips() ? 'Für welche Reise?' : 'Einen Moment, deine Reisen laden noch.';

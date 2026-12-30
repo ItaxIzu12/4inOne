@@ -1,4 +1,4 @@
-import { onCaptured } from '../../shared/features/navigation/quick-add';
+import { QuickAdd, onCaptured } from '../../shared/features/navigation/quick-add';
 import { MASKED_AMOUNT, amountsHidden } from './data/amount-privacy';
 import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
@@ -16,6 +16,7 @@ import { budgetBand, categoryVisual, daysLeftInMonth, splitAmount } from './shar
 import { axis, budgetsFromSummary, categoryIcon, dayLabel, compareDay, deltaEuro, deltaLabel, goalIcon, goalPercent, incomeSources, insights, monthName, monthReview, monthTotal, monthTotalUntil, recurringItems, savedInMonth, savedUntil, shiftYm, sourceIcon, weeklyBars } from './shared/finance-tabs';
 import { defaultDateInMonth, display } from '../../shared/ui/form/date-utils';
 import { SelectOption } from '../../shared/ui/form/select';
+import { UnsavedChanges } from '../../shared/ui/form/unsaved-changes';
 import { FeedbackAction, SaveFeedback } from '../../shared/ui/save-feedback/save-feedback';
 import { FinanceImportDialog } from './transactions/finance-import-dialog';
 import { PrivateFinanceApi, FinanceCategory, FinanceTransaction, PlannedItem, FinanceBudget, SavingsGoal, FinanceSummary, FinanceYearSummary, SavingsContributionDto, financeMonth, budgetCovers, budgetRange, budgetSpan, planRange, euros, UNCATEGORISED_COLOR } from './data/private-finance-api.service';
@@ -65,6 +66,8 @@ export class PrivateFinance {
   private fb = inject(FormBuilder);
   destroy = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+  private readonly quickAdd = inject(QuickAdd);
+  private readonly unsaved = inject(UnsavedChanges);
   private router = inject(Router);
   /** Reiter: Übersicht, Ausgaben, Einnahmen, Budgets, Sparziele. */
   readonly tab = signal<FinanceTab>('overview');
@@ -613,6 +616,11 @@ export class PrivateFinance {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { neu: null }, queryParamsHandling: 'merge', replaceUrl: true });
     this.selectTab('transactions');
     this.open('transactions');
+    const given = this.quickAdd.takeDraft();
+    if (!given) return;
+    const { amount, category, date, title } = given;
+    this.form.patchValue({ amount: amount ?? '', note: title ?? '', ...(category ? { category } : {}), ...(date ? { date } : {}) });
+    this.unsaved.carry();
   }
   /** O4: Treffer der Suche (?buchung=<id>) öffnet die Buchung im Dialog; die Adresse wird aufgeräumt. */
   private openTransactionFromQuery() {

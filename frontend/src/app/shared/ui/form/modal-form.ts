@@ -73,7 +73,10 @@ export class ModalForm implements DiscardPrompt {
   /** Rückfrage „Änderungen verwerfen?“ statt der Fußknöpfe */
   protected readonly confirmingDiscard = signal(false);
   /** Seit dem Öffnen etwas eingegeben (input/change im Formular) */
-  private readonly dirty = signal(false);
+  private readonly typed = signal(false);
+  /** Zusätzlich geändert, ohne input/change im Formular (Datum, Auswahl, Umschalter) */
+  readonly changed = input(false);
+  private readonly dirty = computed(() => this.typed() || this.changed());
   private readonly guardDiscard = inject(CONFIRM_DISCARD);
   private readonly unsaved = inject(UnsavedChanges);
   private discardAnswer: ((discard: boolean) => void) | null = null;
@@ -106,7 +109,7 @@ export class ModalForm implements DiscardPrompt {
     effect(() => {
       const open = this.open();
       untracked(() => {
-        this.dirty.set(false);
+        this.typed.set(open && this.unsaved.takeCarried());
         this.confirmingDiscard.set(false);
         this.answerDiscard(!open);
       });
@@ -138,7 +141,7 @@ export class ModalForm implements DiscardPrompt {
 
   /** Eingabe im Formular: ab jetzt fragt Schließen nach (nur mit CONFIRM_DISCARD). */
   protected markDirty(): void {
-    if (this.open() && !this.saving()) this.dirty.set(true);
+    if (this.open() && !this.saving()) this.typed.set(true);
   }
 
   /** Abbrechen, Schließen-Kreuz, Escape: mit Eingaben erst nachfragen. Escape während der Rückfrage = weiter bearbeiten. */
@@ -160,7 +163,7 @@ export class ModalForm implements DiscardPrompt {
 
   protected discard(): void {
     this.confirmingDiscard.set(false);
-    this.dirty.set(false);
+    this.typed.set(false);
     const fromNavigation = this.discardAnswer !== null;
     this.answerDiscard(true);
     // Bei der Zurück-Taste schließt der Seitenwechsel den Dialog; sonst schließt ihn das Verwerfen selbst.

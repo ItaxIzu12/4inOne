@@ -8,7 +8,7 @@ import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
 import { NoteFolder, OrganisationApi, PersonalNote, PlannerTag } from '../data/organization-api.service';
-import { NOTE_MAX_LENGTH, noteMarkdown, noteText } from '../shared/note-format';
+import { NOTE_MAX_LENGTH, escapeMarkdown, noteMarkdown, noteText } from '../shared/note-format';
 import { noteEdited, noteLines, noteTitle } from '../shared/organization-logic';
 import { NoteAutosave, SaveState } from './note-autosave';
 import { NoteEditor, NoteEditorContent } from './note-editor';
@@ -21,6 +21,8 @@ export interface NoteRequest {
   kind: 'open' | 'new';
   id?: number;
   title?: string;
+  /** Reiner Text aus der Schnellerfassung */
+  body?: string;
   /** Planner Phase 08: neue Notiz gehört gleich zu diesem Projekt/Ziel („Notiz zum Projekt“). */
   project_id?: number;
   stamp: number;
@@ -216,7 +218,7 @@ export class OrgNotes {
       const r = this.request();
       if (!r) return;
       untracked(() => {
-        if (r.kind === 'new') this.startNew(r.title ?? '', r.project_id ?? null);
+        if (r.kind === 'new') this.startNew(r.title ?? '', r.project_id ?? null, escapeMarkdown(r.body ?? ''));
         else if (r.id) {
           const note = this.notes().find((n) => n.id === r.id);
           if (note) this.open(note);
@@ -377,7 +379,7 @@ export class OrgNotes {
   protected newNote(): void {
     this.leave(() => this.startNew(''));
   }
-  private startNew(title: string, projectId: number | null = null): void {
+  private startNew(title: string, projectId: number | null = null, body = ''): void {
     this.prune();
     const saver = this.makeSaver();
     saver.reset(null, { title: '', body: '' });
@@ -389,14 +391,14 @@ export class OrgNotes {
     const tag = this.tagFilter();
     this.current.set(null);
     this.draftTitle.set(title);
-    this.draftBody.set('');
-    this.editorContent.set({ key: `new-${++this.revision}`, revision: this.revision, body: '', format: 'markdown' });
+    this.draftBody.set(body);
+    this.editorContent.set({ key: `new-${++this.revision}`, revision: this.revision, body, format: 'markdown' });
     if (v === 'archive') this.setView('all');
     // neue Notiz übernimmt Ordner und Schlagwort der aktuellen Ansicht
     if (folder || tag || v === 'favorites') saver.setMeta({ ...(folder ? { folder_id: folder } : {}), ...(tag ? { tag_ids: [tag] } : {}), ...(v === 'favorites' ? { pinned: true } : {}) });
     if (projectId) saver.setMeta({ project_id: projectId });
-    if (title) saver.edit({ title, body: '' });
-    setTimeout(() => (title ? this.editorRef()?.focus() : document.getElementById('note-title-input')?.focus()));
+    if (title || body) saver.edit({ title, body });
+    setTimeout(() => (title || body ? this.editorRef()?.focus() : document.getElementById('note-title-input')?.focus()));
   }
   protected close(): void {
     this.leave(() => {

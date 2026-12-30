@@ -3,11 +3,12 @@ import { Observable, catchError, concatMap, from, last, map, of, throwError, toA
 import { newClientId, SubmissionKey } from '../../shared/utils/idempotency';
 import type { QuickAddItem } from '../../shared/features/navigation/quick-add';
 import { FinanceTransaction, PrivateFinanceApi, euros } from '../finance/data/private-finance-api.service';
-import { HaushaltApiService, ShoppingItemDto, ShoppingOverviewDto, TaskInput } from '../household/data/household-api.service';
+import { HaushaltApiService, Id, ShoppingItemDto, ShoppingListDto, ShoppingOverviewDto, TaskInput } from '../household/data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../household/data/household-data-provider';
 import { OrganisationApi } from '../organization/data/organization-api.service';
 import { browserTimezone } from '../organization/shared/calendar-logic';
 import { eventTimes, isTimesError } from '../organization/shared/event-form-logic';
+import { escapeMarkdown } from '../organization/shared/note-format';
 import { addDays } from '../organization/shared/org-overview-logic';
 import { ReisenApi, Trip } from '../travel/data/travel-api.service';
 import { CaptureDraft } from './capture-logic';
@@ -27,6 +28,11 @@ export interface Saved {
   undo: () => Observable<unknown>;
 }
 
+/** Anfang des Textes für die Meldung, wenn die Notiz keinen Titel hat */
+const excerpt = (text: string): string => {
+  const line = text.trim().split('\n')[0].trim();
+  return line.length > 40 ? `${line.slice(0, 40).trimEnd()} …` : line;
+};
 /** Schon weg (woanders gelöscht) zählt als zurückgenommen. */
 const gone = (request: Observable<unknown>): Observable<unknown> =>
   request.pipe(catchError((e) => ((e as { status?: number } | null)?.status === 404 ? of(null) : throwError(() => e))));
@@ -46,8 +52,12 @@ export class CaptureSave {
   private readonly submission = new SubmissionKey();
   private clientIds = new Map<string, string>();
 
-  shopping(): Observable<ShoppingOverviewDto> {
-    return this.household.getShopping(null);
+  /** Ohne Angabe die Standardliste */
+  shopping(list: Id | null = null): Observable<ShoppingOverviewDto> {
+    return this.household.getShopping(list);
+  }
+  lists(): Observable<ShoppingListDto[]> {
+    return this.household.getShoppingLists();
   }
 
   /** Laufende und kommende Reisen, deren Inhalt ich ändern darf (wie reisen/access.py). */
@@ -100,9 +110,9 @@ export class CaptureSave {
         );
       }
       case 'note': {
-        const payload = { title, body: '' };
+        const payload = { title, body: escapeMarkdown(draft.body ?? '') };
         return this.organisation.saveNote(payload, undefined, this.submission.for(payload)).pipe(
-          map(({ id }) => ({ area: 'organisation' as const, message: `Notiz eingetragen: ${title}.`, undo: () => gone(this.organisation.removeNote(id)) })),
+          map(({ id }) => ({ area: 'organisation' as const, message: `Notiz eingetragen: ${title || excerpt(draft.body ?? '')}.`, undo: () => gone(this.organisation.removeNote(id)) })),
         );
       }
       case 'shopping':
@@ -130,7 +140,7 @@ export class CaptureSave {
     const before = new Map(overview.items.map((item) => [item.id, item]));
     return from(draft.items).pipe(
       concatMap((item, index) => {
-        const key = `${index}|${item.name}|${item.quantity}`;
+        const key = `${overview.list.id}|${index}|${item.name}|${item.quantity}`;
         const clientId = this.clientIds.get(key) ?? newClientId();
         this.clientIds.set(key, clientId);
         return this.household

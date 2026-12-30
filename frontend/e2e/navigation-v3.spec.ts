@@ -61,18 +61,23 @@ test('every function in the directory opens its page', async ({ page }) => {
 
 // Notiz und Einkauf öffnen keinen Dialog, sondern setzen den Fokus ins Feld auf der Seite
 const FORMS: [string, RegExp | string][] = [
-  ['Transaktion', /finanzen/], ['Aufgabe', /organisation/], ['Termin', /organisation/], ['Notiz', '#note-title-input'], ['Einkauf', '#new-item-name'], ['Reise', /reisen/],
+  ['Ausgabe erfassen', /finanzen/], ['Aufgabe erstellen', /organisation/], ['Termin erstellen', /organisation/], ['Notiz erstellen', '#note-title-input'],
+  ['Einkaufsartikel hinzufügen', '#new-item-name'], ['Reise anlegen', /reisen/],
 ];
 for (const [label, target] of FORMS) {
-  test(`+ › ${label} opens the form, also when its page is already open`, async ({ page }) => {
+  test(`+ › ${label} leads to the full form, also when its page is already open`, async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto('/demo/alles');
     for (const round of ['from another page', 'on the same page']) {
       await mobile(page).getByRole('button', { name: 'Neu hinzufügen' }).click();
       const choice = page.getByRole('dialog', { name: 'Was kommt dazu?' });
-      await expect(choice.getByLabel('In einem Satz')).toBeFocused();
-      await choice.getByRole('link', { name: label, exact: true }).click();
-      await expect(choice).toHaveCount(0);
+      await expect(choice.getByRole('button', { name: 'Aufgabe erstellen' })).toBeFocused();
+      if (label === 'Reise anlegen') await choice.getByRole('link', { name: label }).click();
+      else {
+        await choice.getByRole('button', { name: label }).click();
+        await page.getByRole('dialog', { name: label }).getByRole('link', { name: /^(Alle Angaben|Zur Einkaufsliste)$/ }).click();
+      }
+      await expect(page.getByRole('dialog', { name: label })).toHaveCount(0);
       if (target instanceof RegExp) {
         const form = page.getByRole('dialog');
         await expect(form, round).toBeVisible();
@@ -86,7 +91,7 @@ for (const [label, target] of FORMS) {
         await expect(page).not.toHaveURL(/neu=/);
         await field.blur();
         // Der Notiz-Editor füllt am Handy den ganzen Bildschirm; zur Leiste geht es über „Notizen“ zurück
-        if (label === 'Notiz') await page.getByRole('button', { name: 'Notizen', exact: true }).click();
+        if (label === 'Notiz erstellen') await page.getByRole('button', { name: 'Notizen', exact: true }).click();
       }
     }
   });
@@ -142,7 +147,7 @@ test('keyboard: skip link, the three targets, then „Neu“ with focus back whe
   expect(names.slice(2, 5)).toEqual(['Heute', 'Plan', 'Alles']);
   expect(names[8]).toBe('Neu hinzufügen');
   await page.keyboard.press('Enter');
-  await expect(page.getByLabel('In einem Satz')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Aufgabe erstellen' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Neu hinzufügen' })).toBeFocused();
 });
@@ -169,6 +174,7 @@ for (const viewport of [PHONE, LAPTOP])
 
     await page.getByRole('button', { name: 'Neu hinzufügen' }).click();
     const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'In einem Satz' }).click();
     await dialog.getByLabel('In einem Satz').fill('Bäcker 4,50');
     await page.goBack();
     await expect(dialog.getByText('Änderungen verwerfen?')).toBeVisible();
