@@ -1,6 +1,6 @@
 import { Field } from './field';
 import { ErrorNoticeService } from '../error-notice/error-notice';
-import { afterNextRender, Injector, Component, DestroyRef, ElementRef, computed, contentChildren, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, ApplicationRef, Injector, Component, DestroyRef, ElementRef, computed, contentChildren, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { AppIcon, IconName } from '../icons/app-icon';
 import { Modal } from '../modal/modal';
 import { CONFIRM_DISCARD, DiscardPrompt, UnsavedChanges } from './unsaved-changes';
@@ -84,6 +84,7 @@ export class ModalForm implements DiscardPrompt {
   private readonly fields = contentChildren(Field, { descendants: true });
   private readonly notices = inject(ErrorNoticeService);
   private readonly injector = inject(Injector);
+  private readonly app = inject(ApplicationRef);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
 
 
@@ -147,6 +148,8 @@ export class ModalForm implements DiscardPrompt {
   /** Abbrechen, Schließen-Kreuz, Escape: mit Eingaben erst nachfragen. Escape während der Rückfrage = weiter bearbeiten. */
   protected requestClose(): void {
     if (this.confirmingDiscard()) return this.keepEditing();
+    // `changed` kommt erst mit dem nächsten Zeichnen an: Escape direkt nach einer Auswahl verwarf sie sonst ohne Rückfrage.
+    if (this.guardDiscard && !this.dirty()) this.app.tick();
     if (this.guardDiscard && this.discardGuard() && this.dirty() && !this.saving()) {
       this.showDiscardPrompt();
       return;
