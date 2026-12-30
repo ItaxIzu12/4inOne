@@ -3,13 +3,22 @@ import { Observable, catchError, concatMap, from, last, map, of, throwError, toA
 import { newClientId, SubmissionKey } from '../../shared/utils/idempotency';
 import type { QuickAddItem } from '../../shared/features/navigation/quick-add';
 import { FinanceTransaction, PrivateFinanceApi, euros } from '../finance/data/private-finance-api.service';
-import { HaushaltApiService, ShoppingItemDto, ShoppingOverviewDto } from '../household/data/household-api.service';
+import { HaushaltApiService, ShoppingItemDto, ShoppingOverviewDto, TaskInput } from '../household/data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../household/data/household-data-provider';
 import { OrganisationApi } from '../organization/data/organization-api.service';
 import { browserTimezone } from '../organization/shared/calendar-logic';
 import { eventTimes, isTimesError } from '../organization/shared/event-form-logic';
 import { addDays } from '../organization/shared/org-overview-logic';
+import { ReisenApi, Trip } from '../travel/data/travel-api.service';
 import { CaptureDraft } from './capture-logic';
+
+/** Wohin eine Aufgabe gehört. Ohne Auswahl bleibt sie persönlich – geteilt wird nur ausdrücklich. */
+export type TaskPlace = { kind: 'me' } | { kind: 'household' } | { kind: 'trip'; trip: Pick<Trip, 'id' | 'title'> | null };
+interface SaveContext {
+  category: number;
+  shopping: ShoppingOverviewDto | null;
+  place: TaskPlace;
+}
 
 export interface Saved {
   area: QuickAddItem['tone'];
@@ -33,6 +42,7 @@ export class CaptureSave {
   private readonly organisation = inject(OrganisationApi);
   // Einstellungen und Profil liegen außerhalb der Bereichs-Routen und haben nur die echte Schnittstelle
   private readonly household = inject(HAUSHALT_DATA_PROVIDER, { optional: true }) ?? inject(HaushaltApiService);
+  private readonly travel = inject(ReisenApi);
   private readonly submission = new SubmissionKey();
   private clientIds = new Map<string, string>();
 
@@ -40,7 +50,12 @@ export class CaptureSave {
     return this.household.getShopping(null);
   }
 
-  save(draft: CaptureDraft, context: { category: number; shopping: ShoppingOverviewDto | null }): Observable<Saved> {
+  /** Laufende und kommende Reisen, deren Inhalt ich ändern darf (wie reisen/access.py). */
+  trips(): Observable<Trip[]> {
+    return this.travel.trips('upcoming').pipe(map((trips) => trips.filter((t) => t.my_role === 'OWNER' || t.my_role === 'EDITOR')));
+  }
+
+  save(draft: CaptureDraft, context: SaveContext): Observable<Saved> {
     return this.request(draft, context).pipe(
       map((saved) => {
         this.submission.reset();
@@ -50,7 +65,7 @@ export class CaptureSave {
     );
   }
 
-  private request(draft: CaptureDraft, context: { category: number; shopping: ShoppingOverviewDto | null }): Observable<Saved> {
+  private request(draft: CaptureDraft, context: SaveContext): Observable<Saved> {
     const title = draft.title;
     switch (draft.kind) {
       case 'expense':
@@ -78,6 +93,7 @@ export class CaptureSave {
         );
       }
       case 'task': {
+        if (context.place.kind !== 'me') return this.sharedTask(draft, context.place);
         const payload = { title, due_date: draft.date, due_time: draft.time };
         return this.organisation.saveTask(payload, undefined, this.submission.for(payload)).pipe(
           map(({ id }) => ({ area: 'organisation' as const, message: `Aufgabe eingetragen: ${title}.`, undo: () => gone(this.organisation.remove('task', id)) })),
@@ -92,6 +108,21 @@ export class CaptureSave {
       case 'shopping':
         return this.addToList(draft, context.shopping!);
     }
+  }
+
+  /** Haushalt und Reise legen ihre Aufgaben selbst an, mit ihren Rechten; zuständig ist zuerst niemand. */
+  private sharedTask(draft: CaptureDraft, place: Exclude<TaskPlace, { kind: 'me' }>): Observable<Saved> {
+    const base = { title: draft.title, due_date: draft.date, due_time: draft.time };
+    if (place.kind === 'trip') {
+      const payload = { ...base, trip: place.trip!.id };
+      return this.travel.saveTask(payload, undefined, this.submission.for(payload)).pipe(
+        map(({ id }) => ({ area: 'travel' as const, message: `Aufgabe für „${place.trip!.title}“ eingetragen: ${draft.title}.`, undo: () => gone(this.travel.removeTask(id)) })),
+      );
+    }
+    const payload: TaskInput = { ...base, description: '', assigned_to: null, effort: 1, room: '', duration_minutes: null, priority: 'mittel', rotate: false, rotation_member_ids: [] };
+    return this.household.createTask(payload, this.submission.for(payload)).pipe(
+      map(({ id }) => ({ area: 'household' as const, message: `Aufgabe im Haushalt eingetragen: ${draft.title}.`, undo: () => gone(this.household.deleteTask(id)) })),
+    );
   }
 
   /** Steht ein Artikel schon offen auf der Liste, übernimmt der Haushalt nur die Menge. Rückgängig darf ihn dann nicht löschen. */

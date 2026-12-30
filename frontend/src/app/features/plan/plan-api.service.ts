@@ -8,8 +8,14 @@ import { ReisenApi } from '../travel/data/travel-api.service';
 
 export type PlanDomain = 'organisation' | 'haushalt' | 'reisen' | 'finanzen';
 
-/** Ein Eintrag der Woche. `date`/`time` stehen in meiner Zeit, bei `local` in der des Ortes. */
-export interface PlanItem {
+/** Sieht den Eintrag außer mir noch jemand? `shared_label` sagt mit wem: Kalender, Haushalt, „Mitreisende“, „Von Max“. */
+export interface PlanSharing {
+  shared?: boolean;
+  shared_label?: string;
+}
+
+/** Ein Eintrag im Zeitraum. `date`/`time` stehen in meiner Zeit, bei `local` in der des Ortes. */
+export interface PlanItem extends PlanSharing {
   domain: PlanDomain;
   kind: 'event' | 'subscribed' | 'booking' | 'reminder' | 'deadline';
   id: number | string;
@@ -26,7 +32,7 @@ export interface PlanItem {
   source_id?: number;
 }
 
-export interface PlanTask {
+export interface PlanTask extends PlanSharing {
   domain: 'organisation' | 'haushalt' | 'reisen';
   /** Text nur in der Demo (Haushalt: „demo-task-7“) */
   id: number | string;
@@ -41,7 +47,12 @@ export interface PlanTask {
   recurrence_months?: number | null;
 }
 
-export interface PlanTrip {
+/** Zuletzt von mir erledigt. Reiseaufgaben merken sich den Tag nicht. */
+export interface PlanDone extends PlanTask {
+  done_on: string | null;
+}
+
+export interface PlanTrip extends PlanSharing {
   id: number;
   title: string;
   destination: string;
@@ -54,6 +65,8 @@ export interface PlanOverview {
   items: PlanItem[];
   tasks: PlanTask[];
   trips: PlanTrip[];
+  /** Nur auf Wunsch: in den letzten 30 Tagen erledigt */
+  done?: PlanDone[];
   /** Sehr viele Aufgaben: die Liste ist gekürzt */
   truncated: boolean;
   /** Bereiche, die der Server gerade nicht lesen konnte */
@@ -64,8 +77,8 @@ export interface PlanOverview {
 export class PlanApi {
   private readonly http = inject(HttpClient);
 
-  overview(start: string, end: string): Observable<PlanOverview> {
-    return this.http.get<PlanOverview>(`${API_BASE_URL}/plan/`, { params: { start, end, timezone: organisationTimezone() } });
+  overview(start: string, end: string, done = false): Observable<PlanOverview> {
+    return this.http.get<PlanOverview>(`${API_BASE_URL}/plan/`, { params: { start, end, timezone: organisationTimezone(), ...(done ? { done: 1 } : {}) } });
   }
 }
 

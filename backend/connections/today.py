@@ -173,10 +173,10 @@ def _subscribed(user, day, tz):
 
 def _tomorrow_organisation(user, day, tz):
     rows = [
-        {'domain': 'organisation', 'kind': 'event', 'id': event.pk, 'title': event.title, 'context': event.location,
+        {'domain': 'organisation', 'kind': 'event', 'id': occ.event.pk, 'title': occ.title, 'context': occ.location,
          # Schon vorher begonnen (mehrtägig): keine Uhrzeit, sie gälte für einen anderen Tag
-         'time': None if event.all_day or starts.astimezone(tz).date() < day else starts.astimezone(tz).strftime('%H:%M')}
-        for event, starts, _ends in organisation_services.events_between(user, day, day, tz)
+         'time': None if occ.event.all_day or occ.starts_at.astimezone(tz).date() < day else occ.starts_at.astimezone(tz).strftime('%H:%M')}
+        for occ in organisation_services.occurrences_between(user, day, day, tz)
     ]
     rows += [
         {'domain': 'organisation', 'kind': 'subscribed', 'id': row['id'], 'title': row['title'], 'context': row['context'], 'time': row['time']}

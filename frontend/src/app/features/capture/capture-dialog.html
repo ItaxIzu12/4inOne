@@ -2,7 +2,7 @@
 <app-modal-form
   title="Was kommt dazu?"
   [open]="quickAdd.open()"
-  [submitLabel]="text().trim() ? (overrun() ? 'Trotzdem eintragen' : 'Eintragen') : ''"
+  [submitLabel]="active() ? (overrun() ? 'Trotzdem eintragen' : 'Eintragen') : ''"
   [saving]="saving()"
   [error]="error()"
   (submitted)="submit()"
@@ -17,7 +17,7 @@
     <input data-autofocus name="capture" type="text" maxlength="300" autocomplete="off" enterkeyhint="done" [value]="text()" (input)="type($any($event.target).value)" />
   </app-field>
 
-  @if (text().trim()) {
+  @if (active()) {
     <div class="result" [class]="choice().tone">
       <span class="mark" aria-hidden="true"><app-icon [name]="choice().icon" /></span>
       <p role="status">
@@ -26,6 +26,16 @@
         @if (detail()) { <span class="detail">{{ detail() }}</span> }
       </p>
     </div>
+    @if (draft().kind === 'task') {
+      <div class="place">
+        <h3 id="capture-place">Wohin gehört sie?</h3>
+        <app-segmented label="Wohin gehört die Aufgabe?" [options]="places" [value]="placeKind()" [fullWidth]="true" (valueChange)="placeKind.set($event)" />
+        @if (placeKind() === 'trip' && tripOptions().length) {
+          <app-field label="Reise"><app-select placeholder="Reise auswählen" [options]="tripOptions()" [value]="tripValue()" (valueChange)="pickTrip($event)" /></app-field>
+        }
+        @if (audience() && !blocked()) { <p class="hint" role="status">{{ audience() }}</p> }
+      </div>
+    }
     @if (blocked()) {
       <p class="warning" role="alert">{{ blocked() }}</p>
     }

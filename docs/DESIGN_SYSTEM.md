@@ -2730,17 +2730,26 @@ Bereichsfelds, 44 px groß, auf der Zeitleiste. Der Rest der Zeile führt zum Ei
 gedämpft, Hinweis „Haushalt · erledigt“. Gesperrt: blasser Kreis und „nur ansehen“ direkt nach dem Bereich. Nach dem Antippen
 behält der Haken den Tastaturfokus, auch wenn die Zeile den Platz wechselt.
 
-## Plan: Woche und Alle Aufgaben (29.12.2026, D42, V3 Stufe 3)
+## Plan: Tag, Woche, Monat, Alle Aufgaben (29.12.2026, D42)
 
 Hinter `environment.navigationV3` (`features/plan`). Keine neuen Farben, Schriften oder Symbole.
 
-- **Kopf:** Titel, „Zum Kalender“, `app-area-tabs` mit zwei Ansichten. Ansicht und Woche stehen in der Adresse.
-- **Zeile** (ab 56 px): links Symbol (Termin) oder `app-done-toggle` (Aufgabe) in Bereichsfarbe, Titel mit Bereich und Herkunft,
-  rechts die Uhrzeit. Die ganze Zeile führt zum Eintrag, der Haken bleibt ein eigenes 44-px-Ziel.
+- **Kopf:** Titel, „Aufgabe“, „Zum Kalender“, `app-area-tabs` mit vier Ansichten. Ansicht, Zeitraum und Filter stehen in der
+  Adresse (`ansicht`, `tag`, `woche`, `bereich`, `teilen`, `status`). Beim Wechseln bleibt man am selben Tag.
+- **Leiste darunter:** links Zeitraum mit Pfeilen oder der Status (`app-segmented`: Offen, Überfällig, Erledigt), rechts zwei
+  `app-select`: Bereich mit Farbpunkt, Persönlich oder geteilt. Bei aktivem Filter „Alles zeigen“. Handy: Auswahlen nebeneinander.
+- **Zeile** (ab 56 px): links Symbol (Termin) oder `app-done-toggle` (Aufgabe) in Bereichsfarbe, Titel, darunter Farbpunkt mit
+  Bereich und Herkunft, rechts die Uhrzeit. Geteiltes trägt das Personen-Symbol und den Namen des Kalenders oder Haushalts,
+  „Von dir geteilt“ oder „Mitreisende“; ohne Marke ist der Eintrag persönlich. Farbe steht nie allein, der Bereich ist genannt.
+- **Tag:** Leiste mit sieben Tagen und Punkten je Bereich (68 px hoch, `aria-pressed`), darunter die Karte des Tages.
 - **Woche:** je Tag Überschrift und Karte; heute mit kräftigerem Rand. Leere Tage sind eine Zeile ohne Karte, vergangene leere
   Tage der laufenden Woche entfallen. Reisen stehen als Marke am Tag. Rechner: „Reisen“ und „Überfällig“ rechts (360 px), bis
   1024 px darüber.
-- **Alle Aufgaben:** Überfällig, Heute, Diese Woche, Später, Ohne Datum; leere Gruppen entfallen.
+- **Monat** (`app-plan-month`): 42 Tage mit bis zu drei Einträgen und „+3“, Reisen als Balken, Name am ersten Tag und am
+  Zeilenanfang. Handy bis 760 px: Punkte und Linie statt Text. Der gewählte Tag steht daneben, am Handy darunter. Eine
+  Tabulatorstelle: Pfeiltasten, Pos1 und Ende wandern, Eingabe wählt. Das Raster bleibt beim Laden stehen.
+- **Alle Aufgaben:** Überfällig, Heute, Diese Woche, Später, Ohne Datum; leere Gruppen entfallen. „Erledigt“ zeigt die letzten
+  30 Tage ohne Haken.
 - **Abgehakt** bleibt durchgestrichen stehen, bis man die Seite verlässt, dazu „Rückgängig“ in der Rückmeldung. Ein gesperrter
   Haken nennt den Grund.
 
@@ -2754,7 +2763,9 @@ Hinter `environment.navigationV3` (`features/capture`), auf Basis von `app-modal
   damit beim Tippen nichts springt; `role="status"`.
 - **Nachfrage** steht zwischen Vorschau und Arten: Betrag, Tag oder Kategorie als normales `app-field`.
 - **Arten** `.kinds`: sechs 44-px-Umschalter (`aria-pressed`), gewählt mit Bereichstönung und Rand in Bereichsfarbe.
-- **Warnung** (Budget, kein Haushalt): Text und Rand in `--error`, `role="alert"`; der Knopf heißt dann „Trotzdem eintragen“.
+- **Wohin gehört sie?** (nur Aufgabe): `app-segmented` Nur für mich, Haushalt, Reise. Vorgabe ist immer „Nur für mich“; darunter
+  steht, wer die Aufgabe sehen wird. Bei mehreren Reisen fragt der Dialog, welche. „Aufgabe“ in Plan öffnet ihn schon mit dieser Art.
+- **Warnung** (Budget, kein Haushalt, keine Reise): Text und Rand in `--error`, `role="alert"`; der Knopf heißt dann „Trotzdem eintragen“.
 - **Danach** `app-save-feedback` mit „Rückgängig“; schlägt es fehl, bietet dieselbe Meldung „Noch einmal“ an.
 
 ## Hülle und Heute, Konzept B (29.12.2026, D42, V3 Stufe 5)

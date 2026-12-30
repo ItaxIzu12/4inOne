@@ -479,7 +479,8 @@ export class Dashboard {
     this.loadToday();
     this.loadDemoSubscribed();
     onCaptured(['finance'], () => this.loadFinance());
-    onCaptured(['organisation'], () => {
+    // Aufgaben aus „+“ können auch im Haushalt oder bei einer Reise landen
+    onCaptured(['organisation', 'household', 'travel'], () => {
       this.loadToday();
       this.loadDemoTomorrow();
     });
