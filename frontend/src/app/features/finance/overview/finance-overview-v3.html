@@ -73,16 +73,22 @@
     </ul>
   </section>
 
-  <section class="card goal-card" [class.has-goal]="!!goal()" aria-labelledby="goal-h">
+  <section class="card goals" aria-labelledby="goal-h">
     <div class="card-head">
-      <h2 id="goal-h">{{ goal()?.title ?? 'Sparziele' }}</h2>
+      <h2 id="goal-h">Sparziele</h2>
       <button type="button" class="link" (click)="ctx.selectTab('goals')">Alle Sparziele <app-icon name="arrow" aria-hidden="true" /></button>
     </div>
-    @if (goal(); as g) {
-      <app-goal-ridge data-finance-chart [seed]="g.id" [percent]="ctx.goalPercent(g)" />
-      <p class="goal-card__value"><b>{{ ctx.eur(g.current_amount) }}</b> von {{ ctx.eur(g.target_amount) }}</p>
-      <app-progress-meter data-finance-chart [value]="Number(g.current_amount)" [max]="Number(g.target_amount)" [showPercent]="false" [label]="g.title" />
-      <p class="goal-card__note">{{ goalNote() }}</p>
+    @if (goals().length) {
+      <ul class="lines">
+        @for (g of goals(); track g.id) {
+          <li class="line">
+            <b>{{ g.title }}</b>
+            <b class="line__left">{{ ctx.goalPercent(g) }} %</b>
+            <app-progress-meter data-finance-chart class="line__bar" [value]="Number(g.current_amount)" [max]="Number(g.target_amount)" [showPercent]="false" [label]="g.title" />
+            <small class="line__parts">{{ ctx.eur(g.current_amount) }} von {{ ctx.eur(g.target_amount) }} · {{ goalNote(g) }}</small>
+          </li>
+        }
+      </ul>
     } @else {
       <p class="muted">Noch kein Sparziel für diesen Monat.</p>
       <button type="button" class="secondary" (click)="ctx.open('goals')">Sparziel anlegen</button>

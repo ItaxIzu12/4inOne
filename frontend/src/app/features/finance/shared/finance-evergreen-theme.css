@@ -151,7 +151,6 @@
 .finance-v3 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
   --meter-height: 12px;
   --fin-panel-bg: var(--surface-card);
-  --fin-goal-bg: var(--finance-soft);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -170,7 +169,6 @@
     --success: var(--lk-mint-400);
     --fin-panel-bg: var(--surface-card);
     --fin-stat-bg: transparent;
-    --fin-goal-bg: color-mix(in srgb, var(--lk-finance-fill-dark) 42%, var(--lk-evergreen-950));
   }
 }
 
@@ -189,7 +187,6 @@
   --success: var(--lk-mint-400);
   --fin-panel-bg: var(--surface-card);
   --fin-stat-bg: transparent;
-  --fin-goal-bg: color-mix(in srgb, var(--lk-finance-fill-dark) 42%, var(--lk-evergreen-950));
 }
 
 /* Der Grund reicht bis an den Fensterrand statt nur bis zur Inhaltsbreite */
@@ -219,11 +216,4 @@
 
 .finance-v3 .finance-page .all-rows + .fin-hero {
   margin-block-start: var(--space-5);
-}
-
-.finance-v3 .finance-page .goal-cards app-goal-ridge {
-  --ridge-bg: var(--fin-goal-bg);
-  height: 88px;
-  background: var(--fin-goal-bg);
-  border-radius: calc(var(--card-radius) - 1px) calc(var(--card-radius) - 1px) 0 0;
 }

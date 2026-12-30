@@ -2797,7 +2797,7 @@ keine neuen Farben, Schriften, Symbole. Gerechnet wird weiter nur auf dem Server
 - **Farben** (`shared/finance-evergreen-theme.css`): dunkel Karten `--lk-evergreen-950` auf Waldgrün `-900`, Akzent und Füllung
   `--lk-mint-400`; hell unverändert Papier, Weiß, Finanzgrün. Der Grund reicht bis an den Fensterrand.
 - **Übersicht** (`overview/finance-overview-v3`): Kopfkarte (zwei Spalten breit), Kommt noch, Budgets, Letzte Transaktionen,
-  Sparziel. Ab 1100 px drei Spalten, ab 760 px zwei, darunter eine in derselben Reihenfolge. Budget, Ausgegeben, Geplant und
+  Sparziele. Ab 1100 px drei Spalten, ab 760 px zwei, darunter eine in derselben Reihenfolge. Budget, Ausgegeben, Geplant und
   Sparziele ergeben zusammen die große Zahl. Ohne Budget: Ausgaben mit der bisherigen Kurve. Der übrige Inhalt der
   bisherigen Übersicht steht unter „Mehr zu diesem Monat“ (`details`).
 - **Tagesdiagramm** `app-finance-remaining`: drei Striche je Tag, voll „Noch übrig“, gestrichelt „Voraussichtlich übrig“, heute in
@@ -2806,9 +2806,9 @@ keine neuen Farben, Schriften, Symbole. Gerechnet wird weiter nur auf dem Server
 - **Budgetbalken** `app-progress-meter`, `--meter-height: 12px`: kräftig ausgegeben, heller geplant, leer frei. Darunter stehen
   die Beträge auch am Handy. Knappste zuerst. Ab 80 % `tone="warning"` mit Wort („Bald erreicht“, „Fast ausgeschöpft“),
   Rot erst über dem Limit.
-- **Höhenlinien** `app-goal-ridge`: Linien leuchten von unten bis zum erreichten Anteil. Derselbe Wert steht daneben als Betrag
-  und Balken, deshalb `aria-hidden`; bei ausgeblendeten Beträgen fehlen sie.
-- **Übrige Reiter:** Budgets knappste zuerst; Sparziele mit Höhenlinien; Verträge beginnen mit der Summe; Transaktionen zeigen
+- **Sparziele:** bis zu drei aktive Ziele als Zeilen wie die Budgets (Name, Prozent, Balken, Betrag, Monat am Ziel). Bewusst keine
+  Zierzeichnung: Die Höhenlinien vom 30.12.2026 sind entfernt, weil sie wie ein Kursverlauf wirkten und nichts Neues sagten.
+- **Übrige Reiter:** Budgets knappste zuerst; Verträge beginnen mit der Summe; Transaktionen zeigen
   die Tagessumme nur bei mehreren Einträgen.
 - **„Dein Jahr“** (auch ohne neue Navigation): bis 340 px reichen die Säulen an den Kartenrand, damit jede 24 px breit ist.
 

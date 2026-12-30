@@ -24,7 +24,7 @@ const left = async (page: Page) => cents(await page.locator('.hero__value').text
 
 test('the overview answers four questions and its breakdown adds up', async ({ page }) => {
   await open(page);
-  await expect(board(page).locator('h2')).toHaveText(['Im Budget übrig', 'Kommt noch', 'Budgets', 'Letzte Transaktionen', /.+/]);
+  await expect(board(page).locator('h2')).toHaveText(['Im Budget übrig', 'Kommt noch', 'Budgets', 'Letzte Transaktionen', 'Sparziele']);
   const facts = await page.locator('.facts dd').allTextContents();
   expect(facts).toHaveLength(4);
   const [budget, spent, planned, saved] = facts.map(cents);
@@ -63,7 +63,7 @@ test('a new expense lowers the amount, the chart and appears in the list', async
 
 test('budgets: tightest first, warned in words, paid and planned written out', async ({ page }) => {
   await open(page);
-  const rows = board(page).locator('.line');
+  const rows = board(page).locator('section', { has: page.locator('#budget-status-h') }).locator('.line');
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('Fast ausgeschöpft');
   await expect(rows.first().locator('.line__parts')).toContainText('ausgegeben');

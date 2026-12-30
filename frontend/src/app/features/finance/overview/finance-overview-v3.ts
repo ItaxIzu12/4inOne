@@ -6,23 +6,23 @@ import { ProgressMeter } from '../../../shared/ui/data/progress-meter';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { TermHint } from '../../../shared/ui/term-hint/term-hint';
 import { amountsHidden } from '../data/amount-privacy';
+import { SavingsGoal } from '../data/private-finance-api.service';
 import { FINANCE_CONTEXT } from '../finance-context';
 import { splitAmount } from '../shared/finance-overview';
 import { categoryBudgetStatus, goalReachMonth, tightestFirst } from '../shared/finance-tabs';
-import { GoalRidge } from '../shared/ui/goal-ridge';
 import { FinanceBudgetWarnings, FinanceUpcoming } from './finance-overview-cards';
 import { FinanceRemainingChart } from './remaining-chart';
 import { remainingDays } from './remaining-days';
 
 /**
  * Finanzen › Übersicht in der neuen Navigation (D42, freigegeben 30.12.2026): fünf Karten, je eine Frage – Was ist übrig?
- * Was kommt noch? Welches Budget wird knapp? Was war zuletzt? Wie weit ist mein Sparziel? Alle Beträge kommen vom Server
+ * Was kommt noch? Welches Budget wird knapp? Was war zuletzt? Wie weit sind meine Sparziele? Alle Beträge kommen vom Server
  * (FCS § 6), hier wird nur angeordnet. Alles Weitere zum Monat zeigt die Übersicht darunter (finance-overview-tab).
  */
 @Component({
   selector: 'app-finance-overview-v3',
   standalone: true,
-  imports: [AppIcon, LinkHints, SpendCurveChart, ProgressMeter, TermHint, GoalRidge, FinanceBudgetWarnings, FinanceUpcoming, FinanceRemainingChart],
+  imports: [AppIcon, LinkHints, SpendCurveChart, ProgressMeter, TermHint, FinanceBudgetWarnings, FinanceUpcoming, FinanceRemainingChart],
   templateUrl: './finance-overview-v3.html',
   styleUrls: ['../shared/finance-blocks.scss', './finance-overview-v3.scss'],
 })
@@ -57,16 +57,14 @@ export class FinanceOverviewV3 {
   protected readonly periodWarnings = computed(() => (this.ctx.summary()?.overview?.warnings ?? []).filter((w) => w.kind === 'PERIOD'));
   protected readonly recent = computed(() => (this.ctx.summary()?.recent ?? []).filter((t) => t.date <= this.ctx.todayDay).slice(0, 5));
   protected readonly links = connectionHints('TRANSACTION', () => this.recent().map((t) => t.id));
-  /** Das aktive Ziel, das am weitesten ist. */
-  protected readonly goal = computed(() =>
-    this.ctx.goals().filter((g) => g.status === 'ACTIVE').sort((a, b) => this.ctx.goalPercent(b) - this.ctx.goalPercent(a) || a.id - b.id)[0] ?? null,
+  /** Die drei aktiven Ziele, die am weitesten sind. */
+  protected readonly goals = computed(() =>
+    this.ctx.goals().filter((g) => g.status === 'ACTIVE').sort((a, b) => this.ctx.goalPercent(b) - this.ctx.goalPercent(a) || a.id - b.id).slice(0, 3),
   );
-  protected readonly goalNote = computed(() => {
-    const g = this.goal();
-    if (!g) return '';
+
+  protected goalNote(g: SavingsGoal): string {
     if (Number(g.current_amount) >= Number(g.target_amount)) return 'Betrag erreicht';
     const reach = goalReachMonth(g, this.ctx.month());
-    if (!reach) return 'Ohne Sparrate';
-    return `Mit ${this.ctx.eur(g.monthly_amount)} im Monat bist du im ${this.ctx.monthName(reach)} ${reach.slice(0, 4)} am Ziel`;
-  });
+    return reach ? `am Ziel im ${this.ctx.monthName(reach)} ${reach.slice(0, 4)}` : 'Ohne Sparrate';
+  }
 }
