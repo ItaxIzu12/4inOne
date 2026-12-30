@@ -314,7 +314,7 @@ export class CaptureDialog {
     if (draft.kind === 'shopping') return !this.shopping() ? 'Einen Moment, deine Einkaufsliste lädt noch.' : draft.items.length ? '' : 'Was soll auf die Liste?';
     if (!draft.title) return 'Schreib noch dazu, worum es geht.';
     if (draft.title.length > MAX_TITLE) return `Bitte kürze den Text auf ${MAX_TITLE} Zeichen.`;
-    if (draft.kind === 'task' && this.placeKind() === 'household' && !this.shopping()) return 'Einen Moment, dein Haushalt lädt noch.';
+    // Haushalt: nicht aufs Laden warten. Ohne Haushalt lehnt der Server ab und sagt es
     if (draft.kind === 'task' && this.placeKind() === 'trip' && !this.trip()) return this.trips() ? 'Für welche Reise?' : 'Einen Moment, deine Reisen laden noch.';
     return this.needsDate() && !draft.date ? 'An welchem Tag?' : '';
   }

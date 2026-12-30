@@ -90,7 +90,9 @@ h3, .days h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s
 }
 @media (max-width: 760px) {
   .plan { padding: var(--space-4); }
-  .plan__top { margin-bottom: var(--space-1); }
+  // Bei 320 px oder großer Schrift rutschen die Knöpfe unter den Titel statt über den Rand
+  .plan__top { flex-wrap: wrap; margin-bottom: var(--space-1); }
+  .plan__top .quiet { padding-inline: var(--space-2); }
   .bar { align-items: stretch; flex-direction: column; margin-block: var(--space-3); }
   .period { flex-wrap: wrap; justify-content: space-between; }
   .period h2 { flex: 1; min-width: 0; }

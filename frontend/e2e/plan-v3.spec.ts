@@ -230,6 +230,30 @@ test('a new task goes where I say: only me, the household, or a trip I may edit'
   ]);
 });
 
+test('household: adding right away works while the household still loads', async ({ page }) => {
+  const calls = await account(page);
+  let release = () => {};
+  const loading = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/v1/haushalt/einkauf/', async (r) => { await loading; await r.fulfill({ json: { list: { id: 4, name: 'Liste' }, lists: [], items: [], done_items: [], counts: {} } }).catch(() => {}); });
+  await page.route('**/api/v1/haushalt/aufgaben/', (r) => { calls.push('POST haushalt'); return r.fulfill({ status: 201, json: { id: 70 } }); });
+  await page.goto('/plan');
+  const dialog = await openTask(page, 'Bad morgen');
+  await dialog.getByRole('radio', { name: 'Haushalt' }).click();
+  await dialog.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await expect(page.getByText('Aufgabe im Haushalt eingetragen: Bad.')).toBeVisible();
+  release();
+  expect(calls.filter((c) => c === 'POST haushalt')).toHaveLength(1);
+});
+
+test('narrow phone with wider letters: the header wraps instead of overflowing', async ({ page }) => {
+  await account(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/plan');
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+  await page.addStyleTag({ content: '.plan__top { letter-spacing: 1px; }' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test('without a household or a trip the dialog says so and keeps the sentence', async ({ page }) => {
   await account(page);
   await page.route('**/api/v1/haushalt/einkauf/', (r) => r.fulfill({ status: 400, json: ['Kein Haushalt'] }));
