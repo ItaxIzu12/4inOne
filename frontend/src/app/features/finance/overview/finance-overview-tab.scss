@@ -310,3 +310,43 @@ app-finance-period {
 .statement .row-btn.transaction:hover {
   background: var(--surface-hover);
 }
+
+// Neue Navigation (V3): die fünf Karten stehen in finance-overview-v3, der Rest des Monats aufklappbar darunter
+.ov-more {
+  margin-top: var(--space-5);
+}
+.ov-more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  color: var(--text-link);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.ov-more > summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.ov-more__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  margin-top: var(--space-3);
+}
+.ov-more__grid > * {
+  grid-area: auto;
+  min-width: 0;
+  margin: 0;
+}
+.ov-more .hero-stats {
+  gap: var(--space-3) var(--space-6);
+  margin-top: var(--space-3);
+}
+@media (min-width: 900px) {
+  .ov-more__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ov-more__grid > :is(.ov-more__wide, .ov-trend, .ov-hints) {
+    grid-column: 1 / -1;
+  }
+}

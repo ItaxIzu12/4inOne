@@ -145,3 +145,85 @@
   min-block-size: var(--control-height);
   align-items: center;
 }
+
+/* Neue Navigation (D42, Entwurf freigegeben 30.12.2026): dunkel fast schwarze Karten auf Waldgrün und Mint als Akzent –
+   beides vorhandene Evergreen-Werte (tokens.css). Hell bleibt Papier, weiße Karten und Finanzgrün. */
+.finance-v3 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
+  --meter-height: 12px;
+  --fin-panel-bg: var(--surface-card);
+  --fin-goal-bg: var(--finance-soft);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .finance-v3 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
+    --surface-card: var(--lk-evergreen-950);
+    --surface-elevated: var(--lk-evergreen-850);
+    --surface-hover: var(--lk-evergreen-850);
+    --surface-pressed: var(--lk-evergreen-800);
+    --text-secondary: color-mix(in srgb, var(--lk-evergreen-muted) 60%, var(--lk-evergreen-text-2));
+    --finance-accent: var(--lk-mint-400);
+    --finance-fill: var(--lk-mint-400);
+    --area-accent: var(--lk-mint-400);
+    --area-fill: var(--lk-mint-400);
+    --accent: var(--lk-mint-400);
+    --accent-hover: color-mix(in srgb, var(--lk-mint-400) 82%, var(--text-primary));
+    --success: var(--lk-mint-400);
+    --fin-panel-bg: var(--surface-card);
+    --fin-stat-bg: transparent;
+    --fin-goal-bg: color-mix(in srgb, var(--lk-finance-fill-dark) 42%, var(--lk-evergreen-950));
+  }
+}
+
+:root[data-theme='dark'] .finance-v3 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
+  --surface-card: var(--lk-evergreen-950);
+  --surface-elevated: var(--lk-evergreen-850);
+  --surface-hover: var(--lk-evergreen-850);
+  --surface-pressed: var(--lk-evergreen-800);
+  --text-secondary: color-mix(in srgb, var(--lk-evergreen-muted) 60%, var(--lk-evergreen-text-2));
+  --finance-accent: var(--lk-mint-400);
+  --finance-fill: var(--lk-mint-400);
+  --area-accent: var(--lk-mint-400);
+  --area-fill: var(--lk-mint-400);
+  --accent: var(--lk-mint-400);
+  --accent-hover: color-mix(in srgb, var(--lk-mint-400) 82%, var(--text-primary));
+  --success: var(--lk-mint-400);
+  --fin-panel-bg: var(--surface-card);
+  --fin-stat-bg: transparent;
+  --fin-goal-bg: color-mix(in srgb, var(--lk-finance-fill-dark) 42%, var(--lk-evergreen-950));
+}
+
+/* Der Grund reicht bis an den Fensterrand statt nur bis zur Inhaltsbreite */
+.finance-v3 .finance-page {
+  min-height: calc(100dvh - var(--shell-header-height, 72px));
+  box-sizing: border-box;
+  box-shadow: 0 0 0 100vmax var(--surface-app);
+  clip-path: inset(0 -100vmax -100vmax);
+}
+
+.finance-v3 .finance-page .track:not([class*='track--']) > span {
+  background: var(--area-fill);
+}
+
+.finance-v3 .finance-page .ct-head__grid {
+  align-items: start;
+}
+
+.finance-v3 .finance-page .goal-cards .goal__date {
+  flex-basis: auto;
+  white-space: nowrap;
+}
+
+.finance-v3 .finance-page .fin-hero {
+  margin-block-end: var(--space-5);
+}
+
+.finance-v3 .finance-page .all-rows + .fin-hero {
+  margin-block-start: var(--space-5);
+}
+
+.finance-v3 .finance-page .goal-cards app-goal-ridge {
+  --ridge-bg: var(--fin-goal-bg);
+  height: 88px;
+  background: var(--fin-goal-bg);
+  border-radius: calc(var(--card-radius) - 1px) calc(var(--card-radius) - 1px) 0 0;
+}

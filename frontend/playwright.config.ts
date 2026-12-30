@@ -41,6 +41,7 @@ export default defineConfig({
         'heute-v3.spec.ts',
         'plan-v3.spec.ts',
         'schnellerfassung-v3.spec.ts',
+        'finanzen-v3.spec.ts',
       ],
     },
   ],

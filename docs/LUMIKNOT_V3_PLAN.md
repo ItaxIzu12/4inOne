@@ -136,6 +136,10 @@ Schnellerfassung, Handlung zuerst (30.12.2026, Auftrag „Global Quick Capture�
 ein kurzes Formular; „Alle Angaben“ führt mit den Eingaben ins Formular des Bereichs. Der eine Satz aus Stufe 4 bleibt, einen
 Tipp weiter. Gespeichert wird über die vorhandenen Schnittstellen, ohne Migration. Einnahmen gehen über den Satz oder „Alle Angaben“.
 
+Finanzen (30.12.2026, Auftrag „Finance Experience“, Entwurf vom Nutzer freigegeben, Reiter oben): Die Übersicht beantwortet vier
+Fragen (Was habe ich ausgegeben? Welches Budget ist noch frei? Was kommt noch? Wie weit ist mein Sparziel?). Berechnung,
+Schnittstellen und Rechte sind unverändert, keine Migration. Ohne den Schalter bleibt die bisherige Übersicht.
+
 - **Persönlich oder geteilt:** Jeder Eintrag trägt `shared` und `shared_label`. Eine Haushaltsaufgabe gilt als geteilt, sobald der
   Haushalt mehr als ein Mitglied hat, eine Reise mit Mitreisenden ebenso. Fristen aus Finanzen und private Buchungen sind
   immer persönlich; Beträge liefert Plan nie.

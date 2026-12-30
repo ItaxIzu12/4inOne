@@ -1,6 +1,8 @@
 import { FinanceGoalLedger } from './finance-goal-ledger';
 import { Component, computed, inject } from '@angular/core';
 import { LinkHints, connectionHints } from '../../../shared/features/connections/link-hints';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
+import { GoalRidge } from '../shared/ui/goal-ridge';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { SavingsGoal } from '../data/private-finance-api.service';
 import { FinanceDateNav } from '../shared/finance-date-nav';
@@ -12,13 +14,14 @@ import { FINANCE_CONTEXT } from '../finance-context';
 @Component({
   selector: 'app-finance-goals-tab',
   standalone: true,
-  imports: [AppIcon, FinanceDateNav, LinkHints, FinanceGoalLedger],
+  imports: [GoalRidge, AppIcon, FinanceDateNav, LinkHints, FinanceGoalLedger],
   templateUrl: './finance-goals-tab.html',
   // Reihenfolge wie vor der Aufteilung: Diagramme, Bausteine, Finanz-Look, späte Bausteine, eigene Regeln
   styleUrls: ['../shared/finance-charts.scss', '../shared/finance-blocks.scss', '../shared/_fin-look.scss', '../shared/finance-blocks-late.scss', './finance-goals-tab.scss'],
 })
 export class FinanceGoalsTab {
   protected readonly ctx = inject(FINANCE_CONTEXT);
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
   // Gemeinsame Werte und Aktionen unter ihrem gewohnten Namen (Template unverändert)
   protected readonly section = this.ctx.section;
   protected readonly goals = this.ctx.goals;

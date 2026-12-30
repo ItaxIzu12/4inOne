@@ -26,6 +26,7 @@
   <ul class="goal-cards">
     @for (goal of goals(); track goal.id) {
       <li>
+        @if (navigationV3() && goal.status === 'ACTIVE') { <app-goal-ridge data-finance-chart [seed]="goal.id" [percent]="goalPercent(goal)" /> }
         <button type="button" class="row-btn goal" (click)="open('goals', goal)">
           <span class="tile tile--goal" aria-hidden="true"><app-icon [name]="goalIcon(goal.title)" /></span>
           <span class="goal__name"><b>{{ goal.title }}</b><small>{{ goalStatus[goal.status] }}{{ goal.status === 'ACTIVE' && goalOnTrack(goal) ? ' · im Plan' : '' }}</small><app-link-hints [items]="goalLinks()[goal.id]" /></span>

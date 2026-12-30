@@ -18,7 +18,7 @@ export function floorPercent(value: number, max: number): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="meter__track" role="progressbar" [attr.aria-label]="label()" aria-valuemin="0" [attr.aria-valuemax]="100"
-      [attr.aria-valuenow]="clampedPercent()" [attr.aria-valuetext]="valueText() || percent() + ' %'" [class.is-over]="over()">
+      [attr.aria-valuenow]="clampedPercent()" [attr.aria-valuetext]="valueText() || percent() + ' %'" [class.is-over]="over()" [class.is-warning]="tone() === 'warning'">
       <span class="meter__used" [style.width.%]="usedWidth()"></span>
       @if (plannedWidth() > 0) {
         <span class="meter__planned" [style.width.%]="plannedWidth()"></span>
@@ -31,7 +31,7 @@ export function floorPercent(value: number, max: number): number {
   styles: `
     :host { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
     .meter__track {
-      position: relative; flex: 1; display: flex; height: 8px; overflow: hidden;
+      position: relative; flex: 1; display: flex; height: var(--meter-height, 8px); overflow: hidden;
       border-radius: var(--radius-pill); background: var(--surface-pressed);
     }
     .meter__used { background: var(--area-fill, var(--brand-primary)); border-radius: inherit; transition: width var(--motion-base) var(--ease-standard); }
@@ -39,6 +39,7 @@ export function floorPercent(value: number, max: number): number {
       background: color-mix(in srgb, var(--area-fill, var(--brand-primary)) 38%, var(--surface-card));
       transition: width var(--motion-base) var(--ease-standard);
     }
+    .is-warning { --area-fill: var(--warning); }
     .is-over .meter__used { background: var(--error); }
     .meter__percent { min-width: 3.5ch; text-align: right; font-size: var(--fs-secondary); font-weight: var(--fw-semibold); color: var(--text-secondary); }
   `,
@@ -51,6 +52,8 @@ export class ProgressMeter {
   readonly label = input.required<string>();
   readonly valueText = input('');
   readonly showPercent = input(true);
+  /** `warning`: fast ausgeschöpft. Farbe allein genügt nicht – das Wort dazu steht beim Aufrufer. */
+  readonly tone = input<'area' | 'warning'>('area');
 
   readonly percent = computed(() => floorPercent(this.value() + this.planned(), this.max()));
   readonly clampedPercent = computed(() => Math.min(100, this.percent()));

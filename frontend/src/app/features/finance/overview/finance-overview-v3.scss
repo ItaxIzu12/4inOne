@@ -1,0 +1,65 @@
+// Finanzen › Übersicht in der neuen Navigation (V3, freigegeben 30.12.2026). Karten, Listen und Knöpfe kommen aus
+// shared/finance-blocks; hier stehen Raster, Kopfkarte, Budgetzeilen und Sparzielkarte.
+:host { display: block; margin-top: var(--space-4); }
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  > * { min-width: 0; margin: 0; }
+}
+@media (min-width: 760px) {
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero, .next, .goal-card { grid-column: 1 / -1; }
+}
+@media (min-width: 1100px) {
+  .board { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+  .hero { grid-column: span 2; }
+  .next, .goal-card { grid-column: auto; }
+}
+.card { box-shadow: none; }
+.hero__top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4) var(--space-6); margin-bottom: var(--space-5); }
+.hero h2 { margin: 0; color: var(--text-secondary); font-family: var(--font-body); font-size: var(--fs-body); font-weight: var(--fw-regular); }
+.hero__value {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 2rem + 3.4vw, 4.75rem);
+  font-weight: var(--fw-medium);
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+  small { color: var(--text-secondary); font-size: 0.5em; font-weight: inherit; letter-spacing: -0.02em; }
+}
+.hero__main.is-over .hero__value { color: var(--error); small { color: inherit; } }
+.hero__sub { margin: var(--space-3) 0 0; color: var(--text-secondary); font-size: var(--fs-secondary); }
+.facts { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); margin: 0; }
+.facts dt { display: flex; align-items: center; min-height: 24px; color: var(--text-secondary); font-size: var(--fs-secondary); }
+.facts dd { margin: 0; font-size: var(--fs-subsection); white-space: nowrap; }
+.hero__chart { --curve-height: 220px; }
+
+.lines { display: grid; margin: 0; padding: 0; list-style: none; }
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-4) 0;
+  & + & { border-top: var(--border-width) solid var(--border-subtle); }
+  &:first-child { padding-top: 0; }
+  &:last-child { padding-bottom: 0; }
+  b { display: block; font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+  small { color: var(--text-secondary); font-size: var(--fs-meta); }
+  .is-tight { color: var(--warning); }
+  .is-over { color: var(--error); }
+}
+.line__left { text-align: right; white-space: nowrap; }
+.line__bar, .line__parts { grid-column: 1 / -1; }
+
+.goal-card { display: flex; flex-direction: column; }
+.goal-card.has-goal { --card-bg: var(--fin-goal-bg); --ridge-bg: var(--fin-goal-bg); background: var(--fin-goal-bg); }
+.goal-card app-goal-ridge { flex: 1 0 128px; margin: 0 calc(-1 * var(--space-5)); }
+.goal-card__value { margin: var(--space-4) 0 var(--space-3); color: var(--text-secondary); b { color: var(--text-primary); font-family: var(--font-display); font-size: var(--fs-page); font-weight: var(--fw-medium); letter-spacing: -0.03em; } }
+.goal-card__note { margin: var(--space-3) 0 0; color: var(--text-secondary); font-size: var(--fs-secondary); }
+.private-note { margin: var(--space-4) 0 0; color: var(--text-secondary); font-size: var(--fs-secondary); }
+@media (max-width: 760px) {
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .goal-card app-goal-ridge { margin-inline: calc(-1 * var(--space-4)); }
+}

@@ -92,7 +92,7 @@
     }
     @if (catBudgets().length) {
                     <ul class="rows">
-        @for (b of catBudgets(); track b.category.id) {
+        @for (b of budgetRows(); track b.category.id) {
           <li>
             <button
               type="button"
@@ -105,14 +105,18 @@
                   <b>{{ b.category.name }}</b>
                   <span class="budget-row__left" [class.is-bad]="b.left < 0">{{ b.left >= 0 ? eur(b.left) + ' verfügbar' : eur(-b.left) + ' über dem Budget' }}</span>
                 </span>
+                @if (navigationV3()) {
+                <app-progress-meter data-finance-chart aria-hidden="true" [value]="b.spent" [planned]="b.planned ?? 0" [max]="b.limit" [tone]="b.tone === 'ok' ? 'area' : 'warning'" [showPercent]="false" [label]="b.category.name" />
+                } @else {
                 <span data-finance-chart class="track" [class]="'track track--' + b.tone" aria-hidden="true"
                   ><span [style.width.%]="Math.min(100, share(b.spent, b.limit))"></span
                   >@if (b.planned) {<span class="track__planned" [style.width.%]="Math.max(0, Math.min(100 - share(b.spent, b.limit), share(b.planned, b.limit)))"></span>}</span
                 >
+                }
                 <span class="budget-row__meta">
                   <span class="budget-row__nums"><span>{{ eur(b.spent) }} ausgegeben</span>@if (b.planned) { · <span>{{ eur(b.planned) }} geplant</span>} · <span>von {{ eur(b.limit) }}</span></span>
                   <!-- Statuswort nur, wenn es etwas zu sagen gibt; im Normalfall genügt die Prozentzahl (Label nennt den Status immer). -->
-                  <small class="budget-row__status" [class]="'budget-row__status tone--' + b.tone">@if (b.tone !== 'ok') { {{ budgetStatus(b) }} · }{{ b.pct }} %</small>
+                  <small class="budget-row__status" [class]="'budget-row__status tone--' + (navigationV3() && b.tone === 'over' && b.left >= 0 ? 'warn' : b.tone)">@if (b.tone !== 'ok') { {{ budgetStatus(b) }} · }{{ b.pct }} %</small>
                 </span>
               </span>
               <!-- WCAG 2.5.3: vorgelesen wird der sichtbare Text, der Status und das Ziel folgen unsichtbar -->

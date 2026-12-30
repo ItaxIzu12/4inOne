@@ -1,12 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { FinancePeriodBudgets } from './finance-period-budgets';
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
+import { ProgressMeter } from '../../../shared/ui/data/progress-meter';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { TermHint } from '../../../shared/ui/term-hint/term-hint';
 import { winningBudget } from '../data/private-finance-api.service';
 import { FinanceDateNav } from '../shared/finance-date-nav';
-import { categoryBudgetStatus } from '../shared/finance-tabs';
+import { categoryBudgetStatus, tightestFirst } from '../shared/finance-tabs';
 import { BudgetYearOverview } from './budget-timeline';
 import { BudgetYearCard } from './budget-year-card';
 import { FINANCE_CONTEXT, TransactionKind } from '../finance-context';
@@ -16,13 +18,14 @@ import { FINANCE_CONTEXT, TransactionKind } from '../finance-context';
 @Component({
   selector: 'app-finance-budgets-tab',
   standalone: true,
-  imports: [NgTemplateOutlet, AppIcon, BudgetYearCard, BudgetYearOverview, FinanceDateNav, Modal, TermHint, FinancePeriodBudgets],
+  imports: [NgTemplateOutlet, ProgressMeter, AppIcon, BudgetYearCard, BudgetYearOverview, FinanceDateNav, Modal, TermHint, FinancePeriodBudgets],
   templateUrl: './finance-budgets-tab.html',
   // Reihenfolge wie vor der Aufteilung: Diagramme, Bausteine, Finanz-Look, späte Bausteine, eigene Regeln
   styleUrls: ['../shared/finance-charts.scss', '../shared/finance-blocks.scss', '../shared/_fin-look.scss', '../shared/finance-blocks-late.scss', './finance-budgets-tab.scss'],
 })
 export class FinanceBudgetsTab {
   protected readonly ctx = inject(FINANCE_CONTEXT);
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
   // Gemeinsame Werte und Aktionen unter ihrem gewohnten Namen (Template unverändert)
   protected readonly section = this.ctx.section;
   protected readonly month = this.ctx.month;
@@ -47,6 +50,8 @@ export class FinanceBudgetsTab {
   protected readonly monthShort = this.ctx.monthShort;
   protected readonly savedNow = this.ctx.savedNow;
   protected readonly catBudgets = this.ctx.catBudgets;
+  /** Neue Navigation: knappste zuerst; sonst wie vom Server sortiert. */
+  protected readonly budgetRows = computed(() => (this.navigationV3() ? tightestFirst(this.ctx.catBudgets()) : this.ctx.catBudgets()));
   protected readonly categoryIcon = this.ctx.categoryIcon;
   protected readonly eur = this.ctx.eur.bind(this.ctx);
   protected readonly share = this.ctx.share.bind(this.ctx);
