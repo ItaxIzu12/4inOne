@@ -64,8 +64,9 @@ export class FinanceOverviewV3 {
   protected readonly goalNote = computed(() => {
     const g = this.goal();
     if (!g) return '';
-    const reach = Number(g.current_amount) < Number(g.target_amount) ? goalReachMonth(g, this.ctx.month()) : null;
-    if (!reach) return g.monthly_amount ? 'Betrag erreicht' : 'Ohne Sparrate';
+    if (Number(g.current_amount) >= Number(g.target_amount)) return 'Betrag erreicht';
+    const reach = goalReachMonth(g, this.ctx.month());
+    if (!reach) return 'Ohne Sparrate';
     return `Mit ${this.ctx.eur(g.monthly_amount)} im Monat bist du im ${this.ctx.monthName(reach)} ${reach.slice(0, 4)} am Ziel`;
   });
 }
