@@ -159,6 +159,8 @@ for (const [label, width, height] of [['Handy', 390, 844], ['Rechner', 1440, 900
       const { errors } = await visitor(page);
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // Auch die Startseite erst fertig laden lassen (vorgerendert steht die Überschrift schon vor den Skripten da)
+      await page.waitForLoadState('networkidle');
       const hrefs = await page.locator('a[href]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')!))]);
       for (const href of hrefs.filter((h) => h.startsWith('#'))) expect(await page.locator(href).count(), href).toBe(1);
       const pages = hrefs.filter((h) => h.startsWith('/'));
