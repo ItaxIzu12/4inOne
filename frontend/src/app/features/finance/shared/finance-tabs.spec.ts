@@ -16,6 +16,7 @@ import {
   sameDayIn,
   goalNearlyDone,
   goalOnTrack,
+  goalReachMonth,
   incomeSources,
   insights,
   monthlyBars,
@@ -25,6 +26,7 @@ import {
   savedInMonth,
   savedUntil,
   sourceIcon,
+  tightestFirst,
   weeklyBars,
 } from './finance-tabs';
 
@@ -243,5 +245,20 @@ describe('monthReview', () => {
     expect(r.hasData).toBe(false);
     expect(r.top).toEqual([]);
     expect(r.delta).toBeNull();
+  });
+});
+
+describe('tightestFirst', () => {
+  it('sorts by the free share of the limit, exceeded first, and leaves the input alone', () => {
+    const row = (name: string, limit: number, left: number) => ({ category: { name }, limit, left }) as unknown as Parameters<typeof tightestFirst>[0][number];
+    const rows = [row('halb frei', 100, 50), row('drüber', 100, -5), row('knapp', 1000, 100)];
+    expect(tightestFirst(rows).map((b) => b.category.name)).toEqual(['drüber', 'knapp', 'halb frei']);
+    expect(rows[0].category.name).toBe('halb frei');
+  });
+});
+
+describe('goalReachMonth', () => {
+  it('has no month without a savings rate', () => {
+    expect(goalReachMonth(goal({ target_amount: '1000.00', current_amount: '100.00', monthly_amount: null }), '2026-10')).toBeNull();
   });
 });

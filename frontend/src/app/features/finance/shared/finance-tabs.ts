@@ -311,6 +311,12 @@ export function budgetsFromSummary(items: BudgetCategoryFigures[] | undefined, c
   });
 }
 
+/** Knappste zuerst (kleinster freier Anteil am Limit) – für die Ansichten der neuen Navigation. */
+export function tightestFirst(budgets: readonly CategoryBudget[]): CategoryBudget[] {
+  const free = (b: CategoryBudget) => (b.limit > 0 ? b.left / b.limit : 1);
+  return [...budgets].sort((a, b) => free(a) - free(b));
+}
+
 export interface ExpenseSplit {
   fixed: number;
   variable: number;
@@ -374,7 +380,7 @@ export function goalPercent(goal: SavingsGoal): number {
 }
 
 /** Monat (Zahl seit Jahr 0), in dem das Ziel mit der Sparrate erreicht wäre — null ohne Sparrate. */
-function reachMonth(goal: SavingsGoal, month: string): string | null {
+export function goalReachMonth(goal: SavingsGoal, month: string): string | null {
   const rate = num(goal.monthly_amount);
   const missing = num(goal.target_amount) - num(goal.current_amount);
   if (missing <= 0) return month;
@@ -385,7 +391,7 @@ function reachMonth(goal: SavingsGoal, month: string): string | null {
 /** Liegt das Ziel im Plan? Die Sparrate muss es erreichen — vor dem Zieltermin und, wenn der Sparzeitraum endet,
  * bis zu dessen letztem Monat (danach wird nichts mehr zurückgelegt). Ohne Termin genügt eine Sparrate. */
 export function goalOnTrack(goal: SavingsGoal, month: string): boolean {
-  const reach = reachMonth(goal, month);
+  const reach = goalReachMonth(goal, month);
   if (!reach) return false;
   if (goal.plan_month && !goal.plan_open_ended) {
     const last = (goal.plan_end_month ?? goal.plan_month).slice(0, 7);
@@ -494,7 +500,7 @@ export function insights(input: {
   if (near) list.push({ key: `near-${near.id}`, icon: 'bulb', tone: 'info', title: `Nur noch ${euro(num(near.target_amount) - num(near.current_amount))} bis zum Ziel`, text: `Dein Sparziel ${near.title} ist fast erreicht.` });
   const long = active.filter((g) => num(g.target_amount) - num(g.current_amount) > 10_000)[0];
   if (long) {
-    const reach = reachMonth(long, input.month);
+    const reach = goalReachMonth(long, input.month);
     list.push({
       key: `long-${long.id}`,
       icon: 'household',

@@ -5,6 +5,8 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { DEMO_MODE } from '../../../core/demo-context';
 import { AutoLinksApi } from '../../../shared/features/connections/auto-links-api.service';
+import { NgTemplateOutlet } from '@angular/common';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
 import { Card } from '../../../shared/ui/data/card';
 import { Metric } from '../../../shared/ui/data/metric';
 import { SearchField } from '../../../shared/ui/data/search-field';
@@ -58,12 +60,13 @@ interface Draft {
 @Component({
   selector: 'app-finance-contracts-tab',
   standalone: true,
-  imports: [Card, Metric, SearchField, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, RouterLink, AppIcon, ScopeNote],
+  imports: [NgTemplateOutlet, Card, Metric, SearchField, Segmented, StateBlock, StatusLabel, Field, AppSelect, AppDatePicker, Modal, RouterLink, AppIcon, ScopeNote],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './finance-contracts-tab.html',
   styleUrl: './finance-contracts-tab.scss',
 })
 export class FinanceContractsTab {
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
   private readonly finance = inject(PrivateFinanceApi);
   /** Echt: Haushalts-API · Demo: Demo-Haushalt (dieselbe Quelle wie Haushalt › Zuhause). */
   private readonly household = inject(HAUSHALT_DATA_PROVIDER);

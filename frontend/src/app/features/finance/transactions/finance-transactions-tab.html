@@ -46,7 +46,7 @@
   @for (g of rowGroups(); track g.date) {
     <h3 class="day-head">
       <span>{{ g.label }}</span>
-      <span class="day-head__sum">@if (g.booked) {{{ g.total < 0 ? '−' : '+' }}{{ money((g.total < 0 ? -g.total : g.total).toFixed(2)) }}} @else {geplant}</span>
+      <span class="day-head__sum">@if (g.booked) {@if (!navigationV3() || g.rows.length > 1) {{{ g.total < 0 ? '−' : '+' }}{{ money((g.total < 0 ? -g.total : g.total).toFixed(2)) }}}} @else {geplant}</span>
     </h3>
     <ul class="rows">
       @for (row of g.rows; track row.id) {

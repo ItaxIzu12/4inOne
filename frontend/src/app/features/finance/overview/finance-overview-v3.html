@@ -1,0 +1,117 @@
+@let s = ctx.summary();
+<div class="board">
+  <section class="card hero" aria-labelledby="hero-money-h">
+    <div class="hero__main" [class.is-over]="!!ctx.overBudget()">
+      <h2 id="hero-money-h">{{ !hasBudget() ? 'Ausgegeben im ' + ctx.monthLabel() : ctx.overBudget() ? 'Über dem Monatsbudget' : 'Im Budget übrig' }}</h2>
+      <p class="hero__value">{{ amount().whole }}<small>{{ amount().rest }}</small></p>
+      @if (hasBudget() && !ctx.overBudget() && ctx.perDay()) {
+        <p class="hero__sub">@if (ctx.daysLeft() === 1) {Heute ist der letzte Tag des Monats} @else {Etwa {{ ctx.eur(ctx.perDay()) }} pro Tag für {{ ctx.daysLeft() }} Tage}</p>
+      }
+    </div>
+    @if (amountsHidden()) {
+      <p class="muted">Beträge und Diagramme sind ausgeblendet.</p>
+    } @else if (hasBudget()) {
+      <app-finance-remaining class="hero__chart" [days]="days()" [month]="ctx.month()" [label]="'Im Budget übrig je Tag im ' + ctx.monthLabel()" />
+    } @else {
+      <app-spend-curve class="hero__chart" [curve]="curve()" [label]="'Ausgaben im ' + ctx.monthLabel()" />
+    }
+    <!-- Zugleich die Rechnung: Budget − ausgegeben − geplant − Sparziele = übrig -->
+    <dl class="facts">
+      @if (hasBudget()) { <div><dt>Budget</dt><dd>{{ ctx.eur(s!.total) }}</dd></div> }
+      @if (hasBudget()) { <div><dt>Ausgegeben</dt><dd>{{ ctx.eur(ctx.spentNow()) }}</dd></div> }
+      <div><dt>Geplant<app-term-hint term="Geplant" [text]="ctx.plannedHint" /></dt><dd>{{ ctx.eur(ctx.plannedTotal()) }}</dd></div>
+      <div><dt>Sparziele<app-term-hint term="Sparziele" [text]="ctx.savingsHint" /></dt><dd>{{ ctx.eur(ctx.bookedSaved() + ctx.plannedSaved()) }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card next" aria-labelledby="next-h">
+    <div class="card-head">
+      <h2 id="next-h">Kommt noch</h2>
+      <button type="button" class="link" (click)="showRows.emit({ kind: 'planned', date: upcoming()[0]?.item?.date })">Alle<span class="sr-only"> geplanten</span> <app-icon name="arrow" aria-hidden="true" /></button>
+    </div>
+    @if (upcoming().length) {
+      <ul class="lines next__list">
+        @for (u of upcoming(); track u.item.key + u.item.date) {
+          <li class="line line--short">
+            <span class="date"><b>{{ u.day }}</b> {{ u.month }}</span>
+            <b class="line__name">{{ u.item.title || 'Ausgabe' }}</b>
+            <span class="line__left">−{{ ctx.money(u.item.amount) }}</span>
+            <small class="line__parts">@if (u.due) {<span class="is-tight">Fällig</span> · }{{ u.from }}</small>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">In den nächsten 30 Tagen ist nichts geplant.</p>
+    }
+    @if (plannedFooter(); as f) { <p class="next__sum"><span>{{ f.label }}</span><b>{{ f.value }}</b></p> }
+  </section>
+
+  <section class="card" aria-labelledby="budget-status-h">
+    <div class="card-head">
+      <h2 id="budget-status-h">Budgets</h2>
+      <button type="button" class="link" (click)="ctx.selectTab('budgets')">Alle<span class="sr-only"> Budgets</span> <app-icon name="arrow" aria-hidden="true" /></button>
+    </div>
+    @if (periodWarnings().length) { <app-finance-budget-warnings [warnings]="periodWarnings()" /> }
+    @if (budgets().length) {
+      <ul class="lines">
+        @for (b of budgets(); track b.category.id) {
+          <li class="line">
+            <span class="tile" aria-hidden="true" [style.--cat]="b.category.color"><app-icon [name]="ctx.categoryIcon(b.category.name)" /></span>
+            <b class="line__name">{{ b.category.name }}</b>
+            <span class="line__left">{{ ctx.eur(Math.abs(b.left)) }} {{ b.left < 0 ? 'drüber' : 'frei' }}</span>
+            <app-progress-meter data-finance-chart class="line__bar" [value]="b.spent" [planned]="b.planned ?? 0" [max]="b.limit" [tone]="b.tone === 'ok' ? 'area' : 'warning'"
+              [showPercent]="false" [label]="b.category.name" [valueText]="ctx.eur(b.spent) + ' ausgegeben, ' + ctx.eur(b.planned ?? 0) + ' geplant, von ' + ctx.eur(b.limit)" />
+            <small class="line__parts">@if (b.tone !== 'ok') {<span [class]="b.left < 0 ? 'is-over' : 'is-tight'">{{ status(b) }}</span> · }{{ ctx.eur(b.spent) }} von {{ ctx.eur(b.limit) }}@if (b.tone === 'ok') { ausgegeben}@if (b.planned) { · {{ ctx.eur(b.planned) }} geplant}</small>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">Lege für Kategorien ein Monatslimit fest, dann siehst du hier, wie viel noch übrig ist.</p>
+      <button type="button" class="secondary" (click)="ctx.openCategories()">Limits festlegen</button>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="tx-h">
+    <div class="card-head">
+      <h2 id="tx-h">Letzte Transaktionen</h2>
+      <button type="button" class="link" (click)="showRows.emit({ kind: 'all' })">Alle<span class="sr-only"> anzeigen</span> <app-icon name="arrow" aria-hidden="true" /></button>
+    </div>
+    <ul class="rows">
+      @for (row of recent(); track row.id) {
+        <li>
+          <button type="button" class="row-btn transaction" (click)="ctx.open('transactions', row)">
+            <span class="tile" aria-hidden="true" [style.--cat]="ctx.categoryColor(row.category)"><app-icon [name]="ctx.categoryIcon(ctx.categoryName(row.category))" /></span>
+            <span class="row-text"><b>{{ ctx.rowTitle(row) }}</b><small>{{ ctx.dayLabel(row.date) }} · {{ ctx.categoryName(row.category) }}</small><app-link-hints [items]="links()[row.id]" /></span>
+            <strong [class.positive]="row.type !== 'EXPENSE'">{{ row.type === 'EXPENSE' ? '−' : '+' }}{{ ctx.money(row.amount) }}</strong>
+          </button>
+        </li>
+      } @empty {
+        <li class="muted">In diesem Monat gibt es noch keine Transaktionen.</li>
+      }
+    </ul>
+  </section>
+
+  <section class="card goals" aria-labelledby="goal-h">
+    <div class="card-head">
+      <h2 id="goal-h">Sparziele</h2>
+      <button type="button" class="link" (click)="ctx.selectTab('goals')">Alle<span class="sr-only"> Sparziele</span> <app-icon name="arrow" aria-hidden="true" /></button>
+    </div>
+    @if (goals().length) {
+      <ul class="lines">
+        @for (g of goals(); track g.id) {
+          <li class="line">
+            <span class="tile" aria-hidden="true"><app-icon [name]="ctx.goalIcon(g.title)" /></span>
+            <b class="line__name">{{ g.title }}</b>
+            <span class="line__left">{{ ctx.goalPercent(g) }} %</span>
+            <app-progress-meter data-finance-chart class="line__bar" [value]="Number(g.current_amount)" [max]="Number(g.target_amount)" [showPercent]="false" [label]="g.title" />
+            <small class="line__parts">{{ ctx.eur(g.current_amount) }} von {{ ctx.eur(g.target_amount) }} · {{ goalNote(g) }}</small>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">Noch kein Sparziel für diesen Monat.</p>
+      <button type="button" class="secondary" (click)="ctx.open('goals')">Sparziel anlegen</button>
+    }
+  </section>
+</div>
+<p class="private-note">Budgets, Transaktionen und Sparziele siehst nur du, auch wenn du Haushalt oder Reisen teilst.</p>

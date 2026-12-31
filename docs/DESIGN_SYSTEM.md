@@ -189,7 +189,7 @@ im Produktions-Build), Prüfung `e2e/design-catalog.spec.ts` (axe hell/dunkel, 3
 |---|---|---|
 | `app-metric` | `shared/ui/data/metric.ts` | Kennzahl: Beschriftung, Zahl (Manrope 700, tabellarisch), ruhige Zeile. `size` `hero` (eine je Ansicht, 36–44 px) · `default` (24 px) · `compact` (18 px); `tone` `area`/`negative` färbt nur die Zahl, Bedeutung steht im Text. |
 | `app-card` | `shared/ui/data/card.ts` | Karte nach DESIGN.md (Radius 16, Rand, kein Schatten, 22/20 px, Handy 16); Kopf h2 18 px oder h3 16 px, Unterzeile, Aktion über `[cardAction]`; mit Überschrift `role="region"` + `aria-labelledby`. Keine Karten in Karten. |
-| `app-progress-meter` | `shared/ui/data/progress-meter.ts` | Fortschritt gegen ein Limit: Bereichsfarbe, `planned` als hellerer Abschnitt (`color-mix` der Bereichsfüllung, 38 %), über dem Limit Fehlerfarbe; `role="progressbar"` mit `aria-valuetext`. Prozent **abgerundet** (`floorPercent`, FCS § 6.3), über 100 % angezeigt. |
+| `app-progress-meter` | `shared/ui/data/progress-meter.ts` | Fortschritt gegen ein Limit: Bereichsfarbe, `planned` als hellerer Abschnitt (`color-mix` der Bereichsfüllung, 38 %), über dem Limit Fehlerfarbe, `tone="warning"` in Ocker (Wort dazu beim Aufrufer), Höhe `--meter-height` (Standard 8 px); `role="progressbar"` mit `aria-valuetext`. Prozent **abgerundet** (`floorPercent`, FCS § 6.3), über 100 % angezeigt. |
 | `app-status-label` | `shared/ui/data/status-label.ts` | Status in Worten + Symbol auf Statustönung (`success` · `warning` · `error` · `info` · `neutral` · `area`), 24 px, 13 px/600. Nur für echten Zustand. Farben je Ton über die Hooks `--status-<ton>-fg/-bg` überschreibbar (04.12.2026, nur Reisen nutzt sie). |
 | `app-share-bar` | `shared/ui/data/share-bar.ts` | Anteile eines Ganzen („Wofür geht dein Geld?“): gestapelter 100-%-Balken (`aria-hidden`) + Legende als Liste mit Name, Betrag, Prozent; ab `maxSegments` (Standard 6) „Weitere“. Bewusst kein Donut (über fünf Kategorien ungenau, Farbe allein). Farben = Daten- bzw. Kategoriefarben. |
 | `app-segmented` | `shared/ui/data/segmented.ts` | Segment-Umschalter (Sage-Spur `--surface-pressed`, gewählt `--state-selected-bg` + `--elevation-1` + 600): Filter, Zeitraum, Art einer Transaktion. `radiogroup`, Pfeile/Pos1/Ende, `fullWidth`; wischbar, wenn zu schmal. |
@@ -2787,6 +2787,40 @@ Bottom Sheet. Keine neuen Farben, Schriften, Symbole.
   steht, wer die Aufgabe sehen wird. Bei mehreren Reisen fragt der Dialog, welche. „Aufgabe“ in Plan öffnet gleich dieses Formular.
 - **Warnung** (Budget, kein Haushalt, keine Reise): Text und Rand in `--error`, `role="alert"`; der Knopf heißt dann „Trotzdem eintragen“.
 - **Danach** `app-save-feedback` mit „Rückgängig“; schlägt es fehl, bietet dieselbe Meldung „Noch einmal“ an.
+
+
+## Finanzen in der neuen Navigation (30.12.2026, D42, V3)
+
+Hinter `environment.navigationV3`; `app-private-finance` trägt dann `.finance-v3`. Die fünf Reiter und alle Funktionen bleiben,
+keine neuen Farben, Schriften, Symbole. Gerechnet wird weiter nur auf dem Server (`docs/FINANZEN_V1.md` § 6).
+
+- **Farben** (`shared/finance-evergreen-theme.css`): dunkel Karten `--lk-evergreen-950` auf Waldgrün `-900`, Akzent und Füllung
+  `--lk-mint-400`; hell unverändert Papier, Weiß, Finanzgrün. Der Grund reicht bis an den Fensterrand.
+- **Übersicht** (`overview/finance-overview-v3`): Kopfkarte (zwei Spalten breit), Kommt noch, Budgets, Letzte Transaktionen,
+  Sparziele. Ab 1100 px drei Spalten, ab 760 px zwei, darunter eine in derselben Reihenfolge. Budget, Ausgegeben, Geplant und
+  Sparziele ergeben zusammen die große Zahl. Ohne Budget: Ausgaben mit der bisherigen Kurve. Der übrige Inhalt der
+  bisherigen Übersicht steht unter „Mehr zu diesem Monat“ (`details`).
+- **Verfeinerung (31.12.2026, freigegeben):** Kopfkarte von oben nach unten: große Zahl, Diagramm, die vier Beträge in einer Reihe.
+  Karten 16 px Radius, `--shadow-subtle` (dunkel fast unsichtbar). „Alle“ in den Kartenköpfen ist Sekundärtext, das Ziel nennt der
+  Name für Screenreader („Alle Budgets“).
+- **Eine Listenzeile für alles** (`.line`): Feld 40 px (Symbol auf getönter Fläche oder Tag und Monat), Name 500, Betrag rechts, darunter
+  die Einzelheit in 14 px. Keine Trennlinien. Budgets und Sparziele zeigen bis zu vier, Transaktionen und „Kommt noch“ bis zu fünf Zeilen,
+  damit die unteren Karten auf einer Höhe enden.
+- **Monat neben den Reitern** (ab 1360 px, `finance-evergreen-theme.css`): Monat, „Beträge ausblenden“ und „Anderer Zeitraum“ stehen
+  rechts in der Reiterzeile, die beiden letzten als Symbol mit `title`. Steht ein Hinweis über der Übersicht, ist der
+  Zeitraum-Umschalter offen oder das Fenster schmaler, bleibt es bei der eigenen Zeile.
+- **Tagesdiagramm** `app-finance-remaining`: eine Säule je Tag, gefüllt „Bisher übrig“, hell mit Rand „Voraussichtlich“, heute in Tinte.
+  Beim Antippen, Zeigen oder mit ← → Pos1 Ende (`role="slider"`) ersetzt der Wert des Tages die Legende; nichts springt oder
+  verdeckt Säulen. In Ruhe steht der heutige Betrag nur als große Zahl. Der letzte Tag ist immer der Betrag des Servers
+  (`remaining-days.ts`).
+- **Budgetbalken** `app-progress-meter`, in der Übersicht 6 px, in den Reitern `--meter-height: 12px`: kräftig ausgegeben, heller
+  geplant, leer frei. Darunter stehen die Beträge auch am Handy. Knappste zuerst. Ab 80 % `tone="warning"` mit Wort
+  („Bald erreicht“, „Fast ausgeschöpft“), Rot erst über dem Limit.
+- **Sparziele:** aktive Ziele als Zeilen wie die Budgets (Prozent, Balken, Betrag, „bis Apr. 2027“ = voraussichtlich am Ziel). Bewusst
+  keine Zierzeichnung: Die Höhenlinien vom 30.12.2026 sind entfernt, weil sie wie ein Kursverlauf wirkten und nichts Neues sagten.
+- **Übrige Reiter:** Budgets knappste zuerst; Verträge beginnen mit der Summe; Transaktionen zeigen
+  die Tagessumme nur bei mehreren Einträgen.
+- **„Dein Jahr“** (auch ohne neue Navigation): bis 340 px reichen die Säulen an den Kartenrand, damit jede 24 px breit ist.
 
 ## Hülle und Heute, Konzept B (29.12.2026, D42, V3 Stufe 5)
 

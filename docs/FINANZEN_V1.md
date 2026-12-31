@@ -475,6 +475,13 @@ die vollständigen Listen. Bei Verträgen stammt „Nächste Zahlung“ aus dem 
 zugehörigen Zahlungsregel. Bei Kategorie-Budgets und Budgets mit eigenem Zeitraum bleiben Sprünge im aktuellen Monat
 und Reiter. „Sparbuch öffnen“ wählt das Ziel vor, ohne eine Buchung auszulösen.
 
+### Tagesverlauf in der neuen Navigation (30.12.2026)
+
+`overview/remaining-days.ts` verteilt die Monatszahlen des Servers auf Tage, es entsteht keine zweite Berechnung von „verfügbar“:
+Budget − `saved` − max(0, Ausgaben − Erstattungen bis zum Tag) − `planned_items` bis zum Tag. Künftig datierte Transaktionen zählen
+nur über `planned_items`, Fälliges ohne Bestätigung zählt ab heute. Der letzte Tag entspricht `available`
+(`remaining-days.spec.ts`, `e2e/finanzen-v3.spec.ts`).
+
 ## Frontend-Abgleich 15.12.2026
 
 Die aktuelle Darstellung und der Umsetzungsstand sind in `docs/FRONTEND_CURRENT_STATE.md` und

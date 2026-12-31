@@ -1,3 +1,4 @@
+import { NavigationV3 } from '../../shared/features/navigation/navigation-v3';
 import { QuickAdd, onCaptured } from '../../shared/features/navigation/quick-add';
 import { MASKED_AMOUNT, amountsHidden } from './data/amount-privacy';
 import { AreaTabs } from '../../shared/ui/data/area-tabs';
@@ -56,6 +57,8 @@ function planAlertMessage(summary: FinanceSummary | null, shownMonth: string): s
   standalone: true,
   imports: [AreaTabs, FinanceEvergreenTheme, MobileAction, ErrorNoticeDirective, AppShell, AppIcon, SaveFeedback, CategoryManager, FinanceImportDialog, FinanceOverviewTab, FinanceTransactionsTab, FinanceBudgetsTab, FinanceGoalsTab, FinanceContractsTab, FinanceEditor],
   templateUrl: './private-finance.html',
+  // Farben und Flächen der neuen Navigation (D42): shared/finance-evergreen-theme.css › .finance-v3
+  host: { '[class.finance-v3]': 'navigationV3()' },
   // Die Reiter lesen Zustand und Aktionen über FINANCE_CONTEXT (finance-context.ts)
   providers: [{ provide: FINANCE_CONTEXT, useExisting: forwardRef(() => PrivateFinance) }],
   // Reihenfolge wie vor der Aufteilung: Diagramme, Bausteine, Finanz-Look, späte Bausteine, eigene Regeln
@@ -69,6 +72,7 @@ export class PrivateFinance {
   private readonly quickAdd = inject(QuickAdd);
   private readonly unsaved = inject(UnsavedChanges);
   private router = inject(Router);
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
   /** Reiter: Übersicht, Ausgaben, Einnahmen, Budgets, Sparziele. */
   readonly tab = signal<FinanceTab>('overview');
   readonly txKind = signal<TransactionKind>('all');

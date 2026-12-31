@@ -1,4 +1,7 @@
 import { Component, afterNextRender, computed, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
+import { FinanceOverviewV3 } from './finance-overview-v3';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { SpendCurveChart } from '../../../shared/features/spend-curve/spend-curve';
 import { spendCurve, spendingBudget } from '../../../shared/features/spend-curve/spend-curve-data';
@@ -16,13 +19,14 @@ import { FINANCE_CONTEXT, REVIEW_KEY, TransactionKind } from '../finance-context
 @Component({
   selector: 'app-finance-overview-tab',
   standalone: true,
-  imports: [AppIcon, FinanceDateNav, FinancePeriodView, SpendCurveChart, StartGuide, TermHint, FinanceMonthFigures, FinanceTrend, FinanceUpcoming, FinanceBudgetWarnings],
+  imports: [NgTemplateOutlet, FinanceOverviewV3, AppIcon, FinanceDateNav, FinancePeriodView, SpendCurveChart, StartGuide, TermHint, FinanceMonthFigures, FinanceTrend, FinanceUpcoming, FinanceBudgetWarnings],
   templateUrl: './finance-overview-tab.html',
   // Reihenfolge wie vor der Aufteilung: Diagramme, Bausteine, Finanz-Look, späte Bausteine, eigene Regeln
   styleUrls: ['../shared/finance-charts.scss', '../shared/finance-blocks.scss', '../shared/_fin-look.scss', '../shared/finance-blocks-late.scss', './finance-overview-tab.scss'],
 })
 export class FinanceOverviewTab {
   protected readonly ctx = inject(FINANCE_CONTEXT);
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
   // Gemeinsame Werte und Aktionen unter ihrem gewohnten Namen (Template unverändert)
   protected readonly importOpen = this.ctx.importOpen;
   protected readonly section = this.ctx.section;

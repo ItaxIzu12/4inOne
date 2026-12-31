@@ -14,7 +14,7 @@
   @if (!(startGuide() && emptyMonth())) {
     <!-- Stufe 1.1 (29.11.2026): „Beträge ausblenden“ in derselben Zeile wie Monat und „Anderer Zeitraum“; am Handy
          nur Symbol (Name bleibt für Screenreader, Zustand in aria-pressed) -->
-    <button type="button" class="ov-privacy" [attr.aria-pressed]="amountsHidden()" (click)="toggleAmounts()">
+    <button type="button" class="ov-privacy" [attr.title]="navigationV3() ? 'Beträge ausblenden' : null" [attr.aria-pressed]="amountsHidden()" (click)="toggleAmounts()">
       <app-icon [name]="amountsHidden() ? 'eye' : 'eye-off'" aria-hidden="true" /><span class="ctl-label">Beträge ausblenden</span>
     </button>
   }
@@ -84,6 +84,20 @@
 }
 <!-- Leerer Monat eines neuen Kontos: die Schritte oben genügen — keine Kopfkarte aus Nullen, keine leeren Karten -->
 @if (!(startGuide() && emptyMonth())) {
+@if (navigationV3()) {
+<app-finance-overview-v3 (showRows)="showTransactions($event.kind, $event.date)" />
+<!-- Alles Weitere bleibt da, steht aber erst auf Wunsch im Blick -->
+<details class="ov-more">
+  <summary>Mehr zu diesem Monat</summary>
+  <div class="ov-more__grid">
+    <section class="card ov-more__wide" aria-labelledby="compare-h">
+      <h2 id="compare-h">Vergleich mit dem Vormonat</h2>
+      <ng-container [ngTemplateOutlet]="stats" />
+    </section>
+    <ng-container [ngTemplateOutlet]="more" />
+  </div>
+</details>
+} @else {
 <div class="ov-grid">
   <section class="kpis fin-hero ov-hero" aria-labelledby="hero-money-h">
     <div class="fin-hero__top">
@@ -121,20 +135,7 @@
           <p class="kpi__hint fin-hero__sub">Monatsbudget noch nicht festgelegt</p>
         }
       </div>
-      <dl class="hero-stats">
-        <div class="hero-stat kpi">
-          <dt class="kpi__label"><span class="hero-stat__dot hero-stat__dot--income" aria-hidden="true"></span>Einnahmen</dt>
-          <dd><b class="kpi__value">{{ eur(incomeNow()) }}</b><small class="kpi__hint" [class.is-good]="incomeDelta()?.up">{{ incomeDelta()?.text ?? 'im ' + monthShort() }}</small></dd>
-        </div>
-        <div class="hero-stat kpi">
-          <dt class="kpi__label"><span class="hero-stat__dot hero-stat__dot--expense" aria-hidden="true"></span>Ausgaben</dt>
-          <dd><b class="kpi__value">{{ eur(spentNow()) }}</b><small class="kpi__hint" [class.is-good]="expenseDelta() && !expenseDelta()!.up" [class.is-bad]="expenseDelta()?.up">{{ expenseDelta()?.text ?? 'im ' + monthShort() }}</small></dd>
-        </div>
-        <div class="hero-stat kpi">
-          <dt class="kpi__label"><span class="hero-stat__dot hero-stat__dot--saved" aria-hidden="true"></span>Gespart</dt>
-          <dd><b class="kpi__value">{{ eur(savedNow()) }}</b><small class="kpi__hint" [class.is-good]="savedDelta()?.up">{{ savedDelta()?.text ?? 'für deine Sparziele' }}</small></dd>
-        </div>
-      </dl>
+      <ng-container [ngTemplateOutlet]="stats" />
     </div>
   </section>
 
@@ -167,18 +168,7 @@
     }
   </section>
 
-  @if (overview(); as o) {
-    <app-finance-month-figures class="ov-figures" [o]="o" [monthLabel]="monthLabel()" />
-    @if (!amountsHidden()) {
-      <section class="card ov-curve" aria-labelledby="spending-curve-heading">
-        <h2 id="spending-curve-heading">Ausgaben im {{ monthLabel() }}</h2>
-        <app-spend-curve class="fin-hero__curve" [curve]="curve()" [label]="'Ausgaben im ' + monthLabel()" />
-      </section>
-      <app-finance-trend class="ov-trend" [trend]="o.trend" />
-    } @else {
-      <p class="muted ov-curve">Beträge und Diagramme sind ausgeblendet.</p>
-    }
-  }
+  <ng-container [ngTemplateOutlet]="figures" />
 
   <section class="card ov-budgets" aria-labelledby="budget-status-h">
     <div class="card-head">
@@ -229,6 +219,44 @@
     </ul>
   </section>
 
+  <ng-container [ngTemplateOutlet]="hintCard" />
+</div>
+}
+}
+}
+
+<!-- Bausteine, die beide Fassungen der Übersicht zeigen -->
+<ng-template #stats>
+      <dl class="hero-stats">
+        <div class="hero-stat kpi">
+          <dt class="kpi__label"><span class="hero-stat__dot hero-stat__dot--income" aria-hidden="true"></span>Einnahmen</dt>
+          <dd><b class="kpi__value">{{ eur(incomeNow()) }}</b><small class="kpi__hint" [class.is-good]="incomeDelta()?.up">{{ incomeDelta()?.text ?? 'im ' + monthShort() }}</small></dd>
+        </div>
+        <div class="hero-stat kpi">
+          <dt class="kpi__label"><span class="hero-stat__dot hero-stat__dot--expense" aria-hidden="true"></span>Ausgaben</dt>
+          <dd><b class="kpi__value">{{ eur(spentNow()) }}</b><small class="kpi__hint" [class.is-good]="expenseDelta() && !expenseDelta()!.up" [class.is-bad]="expenseDelta()?.up">{{ expenseDelta()?.text ?? 'im ' + monthShort() }}</small></dd>
+        </div>
+        <div class="hero-stat kpi">
+          <dt class="kpi__label"><span class="hero-stat__dot hero-stat__dot--saved" aria-hidden="true"></span>Gespart</dt>
+          <dd><b class="kpi__value">{{ eur(savedNow()) }}</b><small class="kpi__hint" [class.is-good]="savedDelta()?.up">{{ savedDelta()?.text ?? 'für deine Sparziele' }}</small></dd>
+        </div>
+      </dl>
+</ng-template>
+<ng-template #figures>
+  @if (overview(); as o) {
+    <app-finance-month-figures class="ov-figures" [o]="o" [monthLabel]="monthLabel()" />
+    @if (!amountsHidden()) {
+      <section class="card ov-curve" aria-labelledby="spending-curve-heading">
+        <h2 id="spending-curve-heading">Ausgaben im {{ monthLabel() }}</h2>
+        <app-spend-curve class="fin-hero__curve" [curve]="curve()" [label]="'Ausgaben im ' + monthLabel()" />
+      </section>
+      <app-finance-trend class="ov-trend" [trend]="o.trend" />
+    } @else {
+      <p class="muted ov-curve">Beträge und Diagramme sind ausgeblendet.</p>
+    }
+  }
+</ng-template>
+<ng-template #hintCard>
   @if (overviewHints().length) {
     <section class="card hints ov-hints" aria-labelledby="hint-h">
       <h2 id="hint-h">Gut zu wissen</h2>
@@ -242,6 +270,8 @@
       </ul>
     </section>
   }
-</div>
-}
-}
+</ng-template>
+<ng-template #more>
+  <ng-container [ngTemplateOutlet]="figures" />
+  <ng-container [ngTemplateOutlet]="hintCard" />
+</ng-template>

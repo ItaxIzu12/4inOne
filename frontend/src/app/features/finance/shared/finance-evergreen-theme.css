@@ -145,3 +145,120 @@
   min-block-size: var(--control-height);
   align-items: center;
 }
+
+/* Neue Navigation (D42, Entwurf freigegeben 30.12.2026): dunkel fast schwarze Karten auf Waldgrün und Mint als Akzent –
+   beides vorhandene Evergreen-Werte (tokens.css). Hell bleibt Papier, weiße Karten und Finanzgrün. */
+.finance-v3 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
+  --meter-height: 12px;
+  --fin-panel-bg: var(--surface-card);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .finance-v3 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
+    --surface-card: var(--lk-evergreen-950);
+    --surface-elevated: var(--lk-evergreen-850);
+    --surface-hover: var(--lk-evergreen-850);
+    --surface-pressed: var(--lk-evergreen-800);
+    --text-secondary: color-mix(in srgb, var(--lk-evergreen-muted) 60%, var(--lk-evergreen-text-2));
+    --finance-accent: var(--lk-mint-400);
+    --finance-fill: var(--lk-mint-400);
+    --area-accent: var(--lk-mint-400);
+    --area-fill: var(--lk-mint-400);
+    --accent: var(--lk-mint-400);
+    --accent-hover: color-mix(in srgb, var(--lk-mint-400) 82%, var(--text-primary));
+    --success: var(--lk-mint-400);
+    --fin-panel-bg: var(--surface-card);
+    --fin-stat-bg: transparent;
+  }
+}
+
+:root[data-theme='dark'] .finance-v3 :is(.finance-page, app-finance-editor, app-finance-import-dialog, app-category-manager) {
+  --surface-card: var(--lk-evergreen-950);
+  --surface-elevated: var(--lk-evergreen-850);
+  --surface-hover: var(--lk-evergreen-850);
+  --surface-pressed: var(--lk-evergreen-800);
+  --text-secondary: color-mix(in srgb, var(--lk-evergreen-muted) 60%, var(--lk-evergreen-text-2));
+  --finance-accent: var(--lk-mint-400);
+  --finance-fill: var(--lk-mint-400);
+  --area-accent: var(--lk-mint-400);
+  --area-fill: var(--lk-mint-400);
+  --accent: var(--lk-mint-400);
+  --accent-hover: color-mix(in srgb, var(--lk-mint-400) 82%, var(--text-primary));
+  --success: var(--lk-mint-400);
+  --fin-panel-bg: var(--surface-card);
+  --fin-stat-bg: transparent;
+}
+
+/* Der Grund reicht bis an den Fensterrand statt nur bis zur Inhaltsbreite */
+.finance-v3 .finance-page {
+  min-height: calc(100dvh - var(--shell-header-height, 72px));
+  box-sizing: border-box;
+  box-shadow: 0 0 0 100vmax var(--surface-app);
+  clip-path: inset(0 -100vmax -100vmax);
+}
+
+/* Übersicht am breiten Rechner: Monat, „Beträge ausblenden“ und „Anderer Zeitraum“ rechts in der Reiterzeile (31.12.2026).
+   Nur wenn nichts dazwischen steht (Hinweise über der Übersicht) und der Zeitraum-Umschalter zu ist; sonst eigene Zeile. */
+@media (min-width: 1360px) {
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) {
+    position: relative;
+    z-index: 1;
+    width: max-content;
+    margin: calc(-1 * (var(--space-4) + 46px + 10px)) 0 var(--space-5) auto;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) :is(.ov-privacy, .period-more) {
+    flex: 0 0 var(--control-height);
+    justify-content: center;
+    width: var(--control-height);
+    padding: 0;
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    color: var(--text-primary);
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .ov-privacy[aria-pressed='true'] {
+    border-color: var(--text-primary);
+    background: var(--surface-pressed);
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .ctl-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .date-row {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .month-pick {
+    min-width: 164px;
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .to-today app-icon {
+    display: none;
+  }
+}
+
+.finance-v3 .finance-page .track:not([class*='track--']) > span {
+  background: var(--area-fill);
+}
+
+.finance-v3 .finance-page .ct-head__grid {
+  align-items: start;
+}
+
+.finance-v3 .finance-page .goal-cards .goal__date {
+  flex-basis: auto;
+  white-space: nowrap;
+}
+
+.finance-v3 .finance-page .fin-hero {
+  margin-block-end: var(--space-5);
+}
+
+.finance-v3 .finance-page .all-rows + .fin-hero {
+  margin-block-start: var(--space-5);
+}

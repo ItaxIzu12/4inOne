@@ -4,6 +4,7 @@ import { PlannedItem, PrivateFinanceApi } from '../data/private-finance-api.serv
 import { saveBlob } from '../shared/finance-csv';
 import { formatMoneyInput } from '../../../shared/ui/currency/money-input';
 import { AppSelect, SelectOption } from '../../../shared/ui/form/select';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { TermHint } from '../../../shared/ui/term-hint/term-hint';
 import { FinanceTransaction } from '../data/private-finance-api.service';
@@ -25,6 +26,7 @@ import { FINANCE_CONTEXT, ListRow, TRANSACTION_KINDS } from '../finance-context'
 })
 export class FinanceTransactionsTab {
   protected readonly ctx = inject(FINANCE_CONTEXT);
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
   // Gemeinsame Werte und Aktionen unter ihrem gewohnten Namen (Template unverändert)
   protected readonly txKind = this.ctx.txKind;
   protected readonly importOpen = this.ctx.importOpen;
