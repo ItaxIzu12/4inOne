@@ -43,8 +43,8 @@ test('Haushaltsaufgabe in Plan abhaken und zurücknehmen', async ({ page }) => {
 
   // Neue Aufgabe direkt in Plan, Ziel Haushalt: Sie entsteht dort und nur einmal
   await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).click();
-  const capture = page.getByRole('dialog', { name: 'Was kommt dazu?' });
-  await capture.getByLabel('In einem Satz').fill('Fenster putzen morgen');
+  const capture = page.getByRole('dialog', { name: 'Aufgabe erstellen' });
+  await capture.getByLabel('Was ist zu tun?').fill('Fenster putzen');
   await capture.getByRole('radio', { name: 'Haushalt' }).click();
   await expect(capture.getByText('Alle in deinem Haushalt sehen sie.')).toBeVisible();
   const shared = page.waitForResponse((r) => r.url().endsWith('/api/v1/haushalt/aufgaben/') && r.request().method() === 'POST');

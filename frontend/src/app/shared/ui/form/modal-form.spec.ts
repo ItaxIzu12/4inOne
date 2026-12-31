@@ -17,6 +17,7 @@ import { ModalForm } from './modal-form';
       [saving]="saving()"
       [error]="error()"
       [deleteLabel]="canDelete() ? 'Eintrag löschen' : ''"
+      [changed]="changed()"
       (submitted)="submit()"
       (closed)="closes = closes + 1"
       (deleted)="deletes = deletes + 1"
@@ -32,6 +33,7 @@ class Host {
   saving = signal(false);
   error = signal('');
   canDelete = signal(false);
+  changed = signal(false);
   optional = signal(false);
   nextError: string | null = null;
   submit() {
@@ -318,6 +320,30 @@ describe('ModalForm – Verwerfen nur mit CONFIRM_DISCARD (Reisen)', () => {
     expect(unsaved.pending).toBe(false);
     click('Abbrechen');
     expect(host.closes).toBe(1);
+  });
+
+  it('asks when something was chosen without typing', () => {
+    const { fixture, host, click, text } = setup(true);
+    host.changed.set(true);
+    fixture.detectChanges();
+    click('Abbrechen');
+    expect(text()).toContain('Änderungen verwerfen?');
+    expect(host.closes).toBe(0);
+  });
+
+  it('a dialog that opens with carried-over input is protected at once, the next one is not', () => {
+    const { fixture, host, unsaved } = setup(true);
+    const reopen = () => {
+      host.open.set(false);
+      fixture.detectChanges();
+      host.open.set(true);
+      fixture.detectChanges();
+    };
+    unsaved.carry();
+    reopen();
+    expect(unsaved.pending).toBe(true);
+    reopen();
+    expect(unsaved.pending).toBe(false);
   });
 
   it('closes without asking while nothing was typed', () => {

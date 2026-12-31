@@ -1,10 +1,11 @@
 <app-save-feedback [message]="noticeText()" [stamp]="noticeStamp()" [actionLabel]="noticeAction()?.actionLabel ?? ''" (action)="runNotice()" (dismissed)="notice.set(null)" />
 <app-modal-form
-  title="Was kommt dazu?"
+  [title]="dialogTitle()"
   [open]="quickAdd.open()"
   [submitLabel]="active() ? (overrun() ? 'Trotzdem eintragen' : 'Eintragen') : ''"
   [saving]="saving()"
   [error]="error()"
+  [changed]="changed()"
   (submitted)="submit()"
   (closed)="close()"
 >
@@ -13,25 +14,104 @@
       <strong>Damit liegst du {{ euros(over.over) }} über deinem Monatsbudget.</strong> Verfügbar sind {{ euros(over.available) }}.
     </p>
   }
-  <app-field label="In einem Satz" hint="Zum Beispiel „Bäcker 4,50“, „Zahnarzt morgen 10 Uhr“ oder „Milch“.">
-    <input data-autofocus name="capture" type="text" maxlength="300" autocomplete="off" enterkeyhint="done" [value]="text()" (input)="type($any($event.target).value)" />
-  </app-field>
+
+  @if (step() === 'choose') {
+    <ul class="actions" aria-label="Was möchtest du tun?">
+      @for (item of actions(); track item.kind; let first = $first) {
+        <li>
+          @if (item.kind === 'trip') {
+            <a class="action travel" [routerLink]="item.path" [queryParams]="item.query" (click)="handOver('trip')">
+              <span class="mark" aria-hidden="true"><app-icon [name]="item.icon" /></span>{{ item.label }}
+            </a>
+          } @else {
+            <button type="button" class="action" [class]="item.tone" [attr.data-action]="item.kind" [attr.data-autofocus]="first ? '' : null" (click)="go(item.kind)">
+              <span class="mark" aria-hidden="true"><app-icon [name]="item.icon" /></span>{{ item.label }}
+            </button>
+          }
+        </li>
+      }
+    </ul>
+    <button type="button" class="action sentence" data-action="sentence" (click)="go('sentence')">
+      <span class="mark" aria-hidden="true"><app-icon name="edit" /></span>
+      <span>In einem Satz<small>Zum Beispiel „Zahnarzt morgen 10 Uhr“</small></span>
+    </button>
+  } @else {
+    <button type="button" class="quiet back" (click)="back()"><app-icon name="arrow-left" aria-hidden="true" />Etwas anderes</button>
+  }
+
+  @if (step() === 'sentence') {
+    <app-field label="In einem Satz" hint="Zum Beispiel „Bäcker 4,50“, „Zahnarzt morgen 10 Uhr“ oder „Milch“.">
+      <input data-first name="capture" type="text" maxlength="300" autocomplete="off" enterkeyhint="done" [value]="text()" (input)="type($any($event.target).value)" />
+    </app-field>
+    @if (active()) {
+      <div class="result" [class]="choice().tone">
+        <span class="mark" aria-hidden="true"><app-icon [name]="choice().icon" /></span>
+        <p role="status">
+          <span class="kind">{{ choice().label }}</span>
+          <strong>{{ title() || 'Worum geht es?' }}</strong>
+          @if (detail()) { <span class="detail">{{ detail() }}</span> }
+        </p>
+      </div>
+    }
+  }
+
+  @switch (form()) {
+    @case ('expense') {
+      <app-field label="Betrag in Euro" [error]="errors().amount ?? ''">
+        <input data-first data-autofocus name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-required="true" [value]="typedAmount()" (input)="typedAmount.set($any($event.target).value)" />
+      </app-field>
+      <app-field label="Wofür?" [optional]="true">
+        <input name="title" type="text" autocomplete="off" [attr.maxlength]="maxTitle" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </app-field>
+    }
+    @case ('task') {
+      <app-field label="Was ist zu tun?" [error]="errors().title ?? ''">
+        <input data-first data-autofocus name="title" type="text" autocomplete="off" aria-required="true" [attr.maxlength]="maxTitle" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </app-field>
+      <app-field label="Fällig am" [optional]="true"><app-date-picker mode="date" [clearable]="true" [value]="date()" (valueChange)="pickDate($event)" /></app-field>
+    }
+    @case ('event') {
+      <app-field label="Titel" [error]="errors().title ?? ''">
+        <input data-first data-autofocus name="title" type="text" autocomplete="off" aria-required="true" [attr.maxlength]="maxTitle" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </app-field>
+      <app-field label="Datum" [error]="errors().date ?? ''"><app-date-picker mode="date" [invalid]="!!errors().date" [value]="date()" (valueChange)="pickDate($event)" /></app-field>
+      <div class="pair">
+        <app-field label="Beginn" [optional]="true"><app-time-picker [clearable]="true" [value]="time()" (valueChange)="time.set($event)" /></app-field>
+        <app-field label="Ende" [optional]="true" [error]="errors().end ?? ''"><app-time-picker [clearable]="true" [value]="endTime()" (valueChange)="endTime.set($event)" /></app-field>
+      </div>
+      <p class="hint" role="status">{{ overnight() ? 'Endet am nächsten Tag.' : time() ? '' : 'Ohne Beginn gilt er ganztägig.' }} Nur du siehst ihn.</p>
+    }
+    @case ('shopping') {
+      <app-field label="Artikel" [error]="errors().title ?? ''">
+        <input data-first data-autofocus name="title" type="text" autocomplete="off" aria-required="true" [attr.maxlength]="maxTitle" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </app-field>
+      <app-field label="Menge" [optional]="true">
+        <input name="quantity" type="text" autocomplete="off" maxlength="40" placeholder="z. B. 2 l" [value]="quantity()" (input)="quantity.set($any($event.target).value)" />
+      </app-field>
+      @if (listOptions().length > 1) {
+        <app-field label="Einkaufsliste"><app-select [options]="listOptions()" [value]="listValue()" (valueChange)="pickList($event)" /></app-field>
+      } @else if (shopping(); as overview) {
+        <p class="hint">Kommt auf „{{ overview.list.name }}“.</p>
+      }
+    }
+    @case ('note') {
+      <app-field label="Notiz" [error]="errors().body ?? ''">
+        <textarea data-first data-autofocus name="body" rows="4" aria-required="true" [attr.maxlength]="maxNote" [value]="body()" (input)="body.set($any($event.target).value)"></textarea>
+      </app-field>
+      <app-field label="Titel" [optional]="true">
+        <input name="title" type="text" autocomplete="off" [attr.maxlength]="maxTitle" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </app-field>
+      <p class="hint">Nur du siehst sie.</p>
+    }
+  }
 
   @if (active()) {
-    <div class="result" [class]="choice().tone">
-      <span class="mark" aria-hidden="true"><app-icon [name]="choice().icon" /></span>
-      <p role="status">
-        <span class="kind">{{ choice().label }}</span>
-        <strong>{{ title() || 'Worum geht es?' }}</strong>
-        @if (detail()) { <span class="detail">{{ detail() }}</span> }
-      </p>
-    </div>
     @if (draft().kind === 'task') {
       <div class="place">
         <h3 id="capture-place">Wohin gehört sie?</h3>
         <app-segmented label="Wohin gehört die Aufgabe?" [options]="places" [value]="placeKind()" [fullWidth]="true" (valueChange)="placeKind.set($event)" />
         @if (placeKind() === 'trip' && tripOptions().length) {
-          <app-field label="Reise"><app-select placeholder="Reise auswählen" [options]="tripOptions()" [value]="tripValue()" (valueChange)="pickTrip($event)" /></app-field>
+          <app-field label="Reise" [error]="errors().trip ?? ''"><app-select placeholder="Reise auswählen" [options]="tripOptions()" [value]="tripValue()" (valueChange)="pickTrip($event)" /></app-field>
         }
         @if (audience() && !blocked()) { <p class="hint" role="status">{{ audience() }}</p> }
       </div>
@@ -52,23 +132,20 @@
     } @else if (isMoney() && categoryOptions().length) {
       <app-field label="Kategorie"><app-select [options]="categoryOptions()" [value]="category()" (valueChange)="pickCategory($event)" /></app-field>
     }
-    <div class="kinds" role="group" aria-label="Eintragen als">
-      @for (k of kinds; track k.kind) {
-        <button type="button" [class]="k.tone" [attr.aria-pressed]="k.kind === draft().kind" (click)="choose(k.kind)"><app-icon [name]="k.icon" aria-hidden="true" />{{ k.label }}</button>
-      }
-    </div>
-  } @else {
-    <div class="forms">
-      <h3 id="capture-forms">Oder mit allen Angaben</h3>
-      <ul aria-labelledby="capture-forms">
-        @for (item of forms(); track item.label) {
-          <li>
-            <a [routerLink]="item.path" [queryParams]="item.query" [class]="item.tone" (click)="quickAdd.open.set(false)">
-              <span class="mark" aria-hidden="true"><app-icon [name]="item.icon" /></span>{{ item.label }}
-            </a>
-          </li>
+    @if (form() === 'expense') {
+      <app-field label="Datum" [hint]="future() ? 'Diese Ausgabe gilt bis zu ihrem Datum als geplant und zählt dann als ausgegeben.' : ''">
+        <app-date-picker mode="date" [value]="date()" (valueChange)="pickDate($event)" />
+      </app-field>
+    }
+    @if (step() === 'sentence') {
+      <div class="kinds" role="group" aria-label="Eintragen als">
+        @for (k of kinds; track k.kind) {
+          <button type="button" [class]="k.tone" [attr.aria-pressed]="k.kind === draft().kind" (click)="choose(k.kind)"><app-icon [name]="k.icon" aria-hidden="true" />{{ k.label }}</button>
         }
-      </ul>
-    </div>
+      </div>
+    }
+  }
+  @if (fullForm(); as full) {
+    <a class="quiet more" [routerLink]="full.path" [queryParams]="full.query" (click)="handOver(full.kind)">{{ full.kind === 'shopping' ? 'Zur Einkaufsliste' : 'Alle Angaben' }}<app-icon name="arrow" aria-hidden="true" /></a>
   }
 </app-modal-form>

@@ -22,6 +22,8 @@ export interface CaptureDraft {
   /** „4.50“ wie die Finanz-Schnittstelle */
   amount: string | null;
   items: CaptureItem[];
+  /** Nur Notiz: Text neben dem Titel */
+  body?: string;
 }
 
 const PREFIX: Record<string, CaptureKind> = {

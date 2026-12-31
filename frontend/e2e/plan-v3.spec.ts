@@ -179,10 +179,15 @@ test('status: open, overdue and what I finished', async ({ page }) => {
 });
 
 const trip = (id: number, title: string, my_role: string) => ({ id, title, my_role, participants: [{ id: 1 }, { id: 2 }] });
-const openTask = async (page: Page, text: string) => {
+const openTask = async (page: Page, title: string, due = '') => {
   await page.getByRole('button', { name: 'Aufgabe', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Was kommt dazu?' });
-  await dialog.getByLabel('In einem Satz').fill(text);
+  const dialog = page.getByRole('dialog', { name: 'Aufgabe erstellen' });
+  await expect(dialog.getByLabel('Was ist zu tun?')).toBeFocused();
+  await dialog.getByLabel('Was ist zu tun?').fill(title);
+  if (due) {
+    await dialog.getByRole('button', { name: /^Fällig am/ }).click();
+    await dialog.locator(`[data-iso="${due}"]`).click();
+  }
   return dialog;
 };
 
@@ -197,13 +202,13 @@ test('a new task goes where I say: only me, the household, or a trip I may edit'
   const posts = () => calls.filter((c) => /^POST (haushalt|organisation|reisen) /.test(c));
   const add = (d: ReturnType<Page['getByRole']>) => d.getByRole('button', { name: 'Eintragen', exact: true }).click();
 
-  let dialog = await openTask(page, 'Steuer morgen');
+  let dialog = await openTask(page, 'Steuer', '2026-10-15');
   await expect(dialog.getByRole('radio', { name: 'Nur für mich' })).toBeChecked();
   await expect(dialog.getByText('Nur du siehst sie.')).toBeVisible();
   await add(dialog);
   await expect(page.getByText('Aufgabe eingetragen: Steuer.')).toBeVisible();
 
-  dialog = await openTask(page, 'Bad morgen');
+  dialog = await openTask(page, 'Bad', '2026-10-15');
   await dialog.getByRole('radio', { name: 'Haushalt' }).click();
   await expect(dialog.getByText('Alle in deinem Haushalt sehen sie.')).toBeVisible();
   const before = planCalls(calls);
@@ -211,7 +216,7 @@ test('a new task goes where I say: only me, the household, or a trip I may edit'
   await expect(page.getByText('Aufgabe im Haushalt eingetragen: Bad.')).toBeVisible();
   await expect.poll(() => planCalls(calls)).toBe(before + 1);
 
-  dialog = await openTask(page, 'Koffer morgen');
+  dialog = await openTask(page, 'Koffer', '2026-10-15');
   await dialog.getByRole('radio', { name: 'Reise' }).click();
   await expect(dialog.getByRole('combobox', { name: 'Reise' })).toBeVisible();
   await add(dialog);
@@ -237,7 +242,7 @@ test('household: adding right away works while the household still loads', async
   await page.route('**/api/v1/haushalt/einkauf/', async (r) => { await loading; await r.fulfill({ json: { list: { id: 4, name: 'Liste' }, lists: [], items: [], done_items: [], counts: {} } }).catch(() => {}); });
   await page.route('**/api/v1/haushalt/aufgaben/', (r) => { calls.push('POST haushalt'); return r.fulfill({ status: 201, json: { id: 70 } }); });
   await page.goto('/plan');
-  const dialog = await openTask(page, 'Bad morgen');
+  const dialog = await openTask(page, 'Bad', '2026-10-15');
   await dialog.getByRole('radio', { name: 'Haushalt' }).click();
   await dialog.getByRole('button', { name: 'Eintragen', exact: true }).click();
   await expect(page.getByText('Aufgabe im Haushalt eingetragen: Bad.')).toBeVisible();
@@ -254,7 +259,7 @@ test('narrow phone with wider letters: the header wraps instead of overflowing',
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test('without a household or a trip the dialog says so and keeps the sentence', async ({ page }) => {
+test('without a household or a trip the dialog says so and keeps the title', async ({ page }) => {
   await account(page);
   await page.route('**/api/v1/haushalt/einkauf/', (r) => r.fulfill({ status: 400, json: ['Kein Haushalt'] }));
   await page.goto('/plan');
@@ -267,7 +272,7 @@ test('without a household or a trip the dialog says so and keeps the sentence', 
     await dialog.getByRole('radio', { name: 'Nur für mich' }).click();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
   }
-  await expect(dialog.getByLabel('In einem Satz')).toHaveValue('Bad putzen');
+  await expect(dialog.getByLabel('Was ist zu tun?')).toHaveValue('Bad putzen');
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
 });
 

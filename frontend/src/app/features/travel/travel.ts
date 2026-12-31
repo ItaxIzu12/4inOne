@@ -1,4 +1,4 @@
-import { onCaptured } from '../../shared/features/navigation/quick-add';
+import { QuickAdd, onCaptured } from '../../shared/features/navigation/quick-add';
 import { StatusLabel } from '../../shared/ui/data/status-label';
 import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { ErrorNoticeDirective } from '../../shared/ui/error-notice/error-notice';
@@ -149,6 +149,7 @@ export class Reisen {
   readonly homeCurrency = inject(HomeCurrency).code;
   private destroy = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+  private readonly quickAdd = inject(QuickAdd);
   /** Reisen V2 Stufe 6: /reisen zeigt ohne ?trip= die Übersicht, /reisen/meine-reisen die Liste aller Reisen. */
   protected readonly listView = this.route.snapshot.data['view'] === 'list';
   private router = inject(Router);
@@ -302,7 +303,8 @@ export class Reisen {
   private openNewFromQuery(): void {
     if (this.route.snapshot.queryParamMap.get('neu') !== 'reise') return;
     void this.router.navigate([], { relativeTo: this.route, queryParams: { neu: null }, queryParamsHandling: 'merge', replaceUrl: true });
-    this.openTripEditor();
+    const title = this.quickAdd.takeDraft()?.title;
+    this.tripRequest.set(title ? { prefill: { title, destination: '', notes: '' } } : {});
   }
   /** Zähler auf den Karten leise aktualisieren — ohne Ladezustand, damit nichts springt. */
   refreshTrips(): void {

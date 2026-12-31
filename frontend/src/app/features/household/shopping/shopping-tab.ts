@@ -1,4 +1,4 @@
-import { onCaptured } from '../../../shared/features/navigation/quick-add';
+import { QuickAdd, onCaptured } from '../../../shared/features/navigation/quick-add';
 import { newClientId, SubmissionKey } from '../../../shared/utils/idempotency';
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
@@ -377,10 +377,19 @@ export class EinkaufTab {
     const route = inject(ActivatedRoute);
     const router = inject(Router);
     const injector = inject(Injector);
+    const quickAdd = inject(QuickAdd);
     // „+“ steht auf jeder Seite (D42), deshalb auch, während die Liste schon offen ist.
     const newItem = signal(false);
     route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => {
-      if (q.get('neu') === 'artikel') newItem.set(true);
+      if (q.get('neu') !== 'artikel') return;
+      newItem.set(true);
+      const given = quickAdd.takeDraft();
+      if (!given) return;
+      this.newName.set([given.quantity, given.title].filter(Boolean).join(' '));
+      if (given.list && given.list !== String(this.currentId())) {
+        this.currentId.set(given.list); // vor der ersten Antwort gesetzt, lädt fetch() gleich die richtige Liste
+        if (this.data()) this.loadList(given.list);
+      }
     });
     effect(() => {
       if (!newItem() || !this.data()) return;
@@ -417,7 +426,7 @@ export class EinkaufTab {
     this.provider.getShoppingLists().subscribe({
       next: (lists) => {
         this.lists.set(lists);
-        const current = lists.find((l) => l.id === this.currentId()) ?? lists[0];
+        const current = lists.find((l) => String(l.id) === String(this.currentId())) ?? lists[0];
         this.loadList(current?.id ?? null);
       },
       error: (e: unknown) => {

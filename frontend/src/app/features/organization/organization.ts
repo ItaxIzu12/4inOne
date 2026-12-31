@@ -1,4 +1,4 @@
-import { onCaptured } from '../../shared/features/navigation/quick-add';
+import { QuickAdd, QuickAddDraft, onCaptured } from '../../shared/features/navigation/quick-add';
 import { OrgHouseholdTasks } from './tasks/org-household-tasks';
 import { AreaTabs } from '../../shared/ui/data/area-tabs';
 import { AutoLinksApi, DerivedCalendarItem } from '../../shared/features/connections/auto-links-api.service';
@@ -10,7 +10,7 @@ import { MobileAction } from '../../shared/ui/mobile-action/mobile-action';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Observable, forkJoin, map, of, skip, switchMap } from 'rxjs';
 import { ORGANIZATION_SUBPAGES, type OrgTab } from './shared/organization-subpages';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -44,6 +44,8 @@ import type { NoteRequest, NotesChanged } from './notes/org-notes';
 // Planner Phase 10: der Notizbereich (mit dem TipTap-Editor) lädt erst, wenn der Reiter offen ist (@defer im Template)
 import { OrgNotes } from './notes/org-notes';
 import { escapeMarkdown } from './shared/note-format';
+import { addDays } from './shared/org-overview-logic';
+import { UnsavedChanges } from '../../shared/ui/form/unsaved-changes';
 import { deadlineEvent } from './shared/project-logic';
 import { OrgProjects, ProjectRequest } from './projects/org-projects';
 import { OrgImportDialog } from './calendar/org-import-dialog';
@@ -121,6 +123,8 @@ export class Organisation {
   private destroy = inject(DestroyRef);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
+  private readonly quickAdd = inject(QuickAdd);
+  private readonly unsaved = inject(UnsavedChanges);
   private router = inject(Router);
   private auth = inject(AuthService);
   private loaded = false;
@@ -707,12 +711,27 @@ export class Organisation {
     }
   }
 
+  /** Aus der Schnellerfassung weiter mit allen Angaben: das schon Eingegebene steht im Formular. */
+  private fillFrom({ title = '', date = '', time = '', endTime = '' }: QuickAddDraft, event: boolean) {
+    this.form.patchValue(
+      event
+        ? { title, ...(date ? { date } : {}), all_day: !time, start_time: time, end_time: endTime, end_date: date && endTime && endTime < time ? addDays(date, 1) : '' }
+        : { title, due_date: date, due_time: time },
+    );
+    this.formValue.set(this.form.getRawValue());
+    this.unsaved.carry();
+  }
+
   /** Deep-Link (?kind=task|event&id=…) aus Dashboard und „Verknüpft“: öffnet das Objekt und räumt die Adresse auf. */
+  private freshOpened: ParamMap | null = null;
   private openFromQuery() {
     const q = this.route.snapshot.queryParamMap;
     // Schnellerfassung von der Startseite: nur diese festen Werte, danach Adresse aufräumen.
     const fresh = q.get('neu');
     if (fresh === 'termin' || fresh === 'aufgabe' || fresh === 'notiz') {
+      // Beim Laden kommt derselbe Aufruf zweimal an; das zweite Öffnen würde übernommene Eingaben leeren
+      if (this.freshOpened === q) return;
+      this.freshOpened = q;
       const tab: OrgTab = fresh === 'termin' ? 'calendar' : fresh === 'aufgabe' ? 'tasks' : 'notes';
       this.tab.set(tab);
       void this.router.navigate([], {
@@ -721,8 +740,13 @@ export class Organisation {
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });
-      if (fresh === 'notiz') this.openNote();
-      else this.open(fresh === 'termin' ? 'event' : 'task');
+      const given = this.quickAdd.takeDraft();
+      if (fresh === 'notiz') {
+        this.noteRequest.set({ kind: 'new', title: given?.title, body: given?.body, stamp: this.stamp() });
+        return;
+      }
+      this.open(fresh === 'termin' ? 'event' : 'task');
+      if (given) this.fillFrom(given, fresh === 'termin');
       return;
     }
     const kind = q.get('kind');

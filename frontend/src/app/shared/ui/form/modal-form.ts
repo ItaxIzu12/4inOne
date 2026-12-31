@@ -1,6 +1,6 @@
 import { Field } from './field';
 import { ErrorNoticeService } from '../error-notice/error-notice';
-import { afterNextRender, Injector, Component, DestroyRef, ElementRef, computed, contentChildren, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, ApplicationRef, Injector, Component, DestroyRef, ElementRef, computed, contentChildren, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { AppIcon, IconName } from '../icons/app-icon';
 import { Modal } from '../modal/modal';
 import { CONFIRM_DISCARD, DiscardPrompt, UnsavedChanges } from './unsaved-changes';
@@ -73,7 +73,10 @@ export class ModalForm implements DiscardPrompt {
   /** Rückfrage „Änderungen verwerfen?“ statt der Fußknöpfe */
   protected readonly confirmingDiscard = signal(false);
   /** Seit dem Öffnen etwas eingegeben (input/change im Formular) */
-  private readonly dirty = signal(false);
+  private readonly typed = signal(false);
+  /** Zusätzlich geändert, ohne input/change im Formular (Datum, Auswahl, Umschalter) */
+  readonly changed = input(false);
+  private readonly dirty = computed(() => this.typed() || this.changed());
   private readonly guardDiscard = inject(CONFIRM_DISCARD);
   private readonly unsaved = inject(UnsavedChanges);
   private discardAnswer: ((discard: boolean) => void) | null = null;
@@ -81,6 +84,7 @@ export class ModalForm implements DiscardPrompt {
   private readonly fields = contentChildren(Field, { descendants: true });
   private readonly notices = inject(ErrorNoticeService);
   private readonly injector = inject(Injector);
+  private readonly app = inject(ApplicationRef);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
 
 
@@ -106,7 +110,7 @@ export class ModalForm implements DiscardPrompt {
     effect(() => {
       const open = this.open();
       untracked(() => {
-        this.dirty.set(false);
+        this.typed.set(open && this.unsaved.takeCarried());
         this.confirmingDiscard.set(false);
         this.answerDiscard(!open);
       });
@@ -138,12 +142,14 @@ export class ModalForm implements DiscardPrompt {
 
   /** Eingabe im Formular: ab jetzt fragt Schließen nach (nur mit CONFIRM_DISCARD). */
   protected markDirty(): void {
-    if (this.open() && !this.saving()) this.dirty.set(true);
+    if (this.open() && !this.saving()) this.typed.set(true);
   }
 
   /** Abbrechen, Schließen-Kreuz, Escape: mit Eingaben erst nachfragen. Escape während der Rückfrage = weiter bearbeiten. */
   protected requestClose(): void {
     if (this.confirmingDiscard()) return this.keepEditing();
+    // `changed` kommt erst mit dem nächsten Zeichnen an: Escape direkt nach einer Auswahl verwarf sie sonst ohne Rückfrage.
+    if (this.guardDiscard && !this.dirty()) this.app.tick();
     if (this.guardDiscard && this.discardGuard() && this.dirty() && !this.saving()) {
       this.showDiscardPrompt();
       return;
@@ -160,7 +166,7 @@ export class ModalForm implements DiscardPrompt {
 
   protected discard(): void {
     this.confirmingDiscard.set(false);
-    this.dirty.set(false);
+    this.typed.set(false);
     const fromNavigation = this.discardAnswer !== null;
     this.answerDiscard(true);
     // Bei der Zurück-Taste schließt der Seitenwechsel den Dialog; sonst schließt ihn das Verwerfen selbst.

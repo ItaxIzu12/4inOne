@@ -132,6 +132,10 @@ und Reisen im Zeitraum und alle offenen Aufgaben. Die Seite (`frontend/src/app/f
 Gemeinsame Planung (29.12.2026, Auftrag „Unified Planning Experience“): Plan zeigt zusätzlich Tag und Monat. Plan speichert
 weiterhin nichts selbst, die Bereiche bleiben zuständig.
 
+Schnellerfassung, Handlung zuerst (30.12.2026, Auftrag „Global Quick Capture“): „+“ beginnt mit sechs Handlungen, danach folgt
+ein kurzes Formular; „Alle Angaben“ führt mit den Eingaben ins Formular des Bereichs. Der eine Satz aus Stufe 4 bleibt, einen
+Tipp weiter. Gespeichert wird über die vorhandenen Schnittstellen, ohne Migration. Einnahmen gehen über den Satz oder „Alle Angaben“.
+
 - **Persönlich oder geteilt:** Jeder Eintrag trägt `shared` und `shared_label`. Eine Haushaltsaufgabe gilt als geteilt, sobald der
   Haushalt mehr als ein Mitglied hat, eine Reise mit Mitreisenden ebenso. Fristen aus Finanzen und private Buchungen sind
   immer persönlich; Beträge liefert Plan nie.
