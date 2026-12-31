@@ -1,3 +1,5 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
@@ -35,13 +37,14 @@ function newRequestId(): string {
  */
 @Component({
   selector: 'app-shopping-checkout',
-  imports: [AppIcon, AppDatePicker, DoneToggle, ErrorNoticeDirective, Field, Modal],
+  imports: [NgTemplateOutlet, AppIcon, AppDatePicker, DoneToggle, ErrorNoticeDirective, Field, Modal],
   templateUrl: './shopping-checkout.html',
   styleUrls: ['../shared/household-common.scss', './shopping-checkout.scss'],
 })
 export class ShoppingCheckout {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
 
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
   readonly open = input.required<boolean>();
   readonly listId = input.required<Id | null>();
   /** Die abgehakten Einträge – Ausgangspunkt, alle zunächst „gekauft“. */

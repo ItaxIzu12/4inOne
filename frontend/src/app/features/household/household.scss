@@ -207,6 +207,9 @@
 
 @include domain.layout;
 
+// Einkaufen im Laden (V3): nur die Liste; Titel und Reiter kommen mit „Beenden“ zurück
+.hh-main.is-focused > .domain-sticky { display: none; }
+
 // Kopf wie im Entwurf: keine Karte um Titel und Reiter, die Inhalte beginnen
 // direkt unter der Reiter-Linie. Auf dem Handy bleiben Titel und Reiter exakt
 // an derselben Stelle wie in den anderen Bereichen (e2e mobile-domain-controls)

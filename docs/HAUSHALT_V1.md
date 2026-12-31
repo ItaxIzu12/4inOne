@@ -125,6 +125,13 @@ alte, längst vergangene Kündigungsfrist und tauchte nie wieder unter „Demnä
 - Tests: `test_haushalt_v1.py` (`test_auto_renewed_contract_past_its_end_asks_for_the_new_term`,
   `test_outdated_term_shows_in_upcoming_list_and_detail`), `contracts-logic.spec.ts`.
 
+## Übersicht und Einkauf in der neuen Navigation (31.12.2026)
+
+Mit `navigationV3` zeigt die Übersicht Aufgaben und Einkauf auf einer Karte, der Einkaufsmodus nimmt die ganze Seite ein. Aufbau:
+`docs/DESIGN_SYSTEM.md` „Haushalt in der neuen Navigation“. Daten, Rechte und Endpunkte sind dieselben (`GET haushalt/dashboard/`,
+`einkauf/`), der Offline-Speicher auch (`docs/home/HOME_SHOPPING_OFFLINE_BEHAVIOR.md`). Abhaken bucht nichts; eine Ausgabe entsteht nur
+beim Abschluss und nur in den privaten Finanzen der Person, die ihn bestätigt.
+
 ## Haushalt V2 – Stammdaten (11.12.2026)
 
 V1 bleibt gültig; Haushalt V2 ergänzt Räume, Lagerorte, Kategorien, eigene Einheiten und Einstellungen als

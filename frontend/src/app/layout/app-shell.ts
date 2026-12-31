@@ -142,6 +142,7 @@ export class AppShell {
   });
   /** Neue Navigation Heute · Plan · Alles · + (D42), siehe shared/features/navigation. */
   protected readonly navigationV3 = inject(NavigationV3).enabled;
+  protected readonly focused = inject(NavigationV3).focused;
   protected readonly quickAdd = inject(QuickAdd);
   private readonly url = computed(() => this.currentUrl()?.urlAfterRedirects ?? this.router.url);
   /** Drei Ziele. `current` ist der Wert für aria-current: „page“ genau dort, „true“ auf einer Seite darunter. */

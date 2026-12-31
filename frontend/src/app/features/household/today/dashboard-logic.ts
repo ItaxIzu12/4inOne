@@ -1,4 +1,8 @@
-import { DashboardPantryItem, DashboardRoom } from '../data/dashboard.models';
+import { IconName } from '../../../shared/ui/icons/app-icon';
+import { HomePreparation } from '../../../shared/features/connections/home-links-api.service';
+import { DashboardContracts, DashboardInventory, DashboardPantryItem, DashboardRoom } from '../data/dashboard.models';
+import { Id } from '../data/household-api.service';
+import { fromNow } from '../shared/contracts-logic';
 import { RoomLevel, RoomState } from '../shared/home-logic';
 import { expiryText } from '../shared/pantry-rules';
 import { room } from '../shared/tasks-logic';
@@ -45,4 +49,61 @@ export function pantryLine(item: DashboardPantryItem, today: string): string {
   if (dated) return `${expiryText(expiry.kind, expiry.date, today)}${where}`;
   if (item.states.includes('leer')) return `Aufgebraucht${where}`;
   return `Wenig da – noch ${item.total_text}${where}`;
+}
+
+/** Eine Zeile „Im Blick“ (V3): was demnächst Aufmerksamkeit braucht, mit genau einem Ziel. */
+export type AttentionRow = { key: string; icon: IconName; title: string; text: string; late: boolean } & (
+  | { kind: 'pantry'; item: DashboardPantryItem }
+  | { kind: 'item'; entryId: Id }
+  | { kind: 'contracts' }
+  | { kind: 'trip'; tripId: Id }
+);
+
+/** Kurzform von pantryLine: „Verbrauchsdatum war gestern · Kühlschrank“, „MHD in 2 Tagen · Kühlschrank“. */
+function pantryShort(item: DashboardPantryItem, today: string): string {
+  const expiry = item.next_expiry;
+  const [y, m, d] = today.split('-').map(Number);
+  const where = item.locations.length ? ` · ${item.locations.join(', ')}` : '';
+  if (!expiry || !item.states.some((s) => s === 'verbrauch_ueberschritten' || s === 'mhd_ueberschritten' || s === 'bald')) return pantryLine(item, today);
+  return `${expiry.kind === 'verbrauch' ? 'Verbrauchsdatum' : 'MHD'} ${expiry.date < today ? 'war ' : ''}${fromNow(expiry.date, new Date(y, m - 1, d))}${where}`;
+}
+
+/**
+ * „Im Blick“ (V3): Vorräte, Wartung, Garantien, Kündigungsfristen und Reisevorbereitung in einer Reihenfolge nach
+ * Dringlichkeit. Nur was das Dashboard schon meldet; hier wird nichts nachgerechnet.
+ */
+export function attentionRows(
+  source: { pantry: DashboardPantryItem[]; inventory: DashboardInventory | null; contracts: DashboardContracts | null; trips: readonly HomePreparation[] },
+  today: string,
+): AttentionRow[] {
+  const rows: { rank: number; row: AttentionRow }[] = [];
+  const pantryRank: Record<string, number> = { verbrauch_ueberschritten: 0, mhd_ueberschritten: 2, bald: 3, leer: 6, niedrig: 7 };
+  for (const item of source.pantry) {
+    const rank = Math.min(...item.states.map((s) => pantryRank[s]));
+    if (rank >= 6 && item.on_list) continue; // steht schon auf dem Einkaufszettel
+    rows.push({ rank, row: { key: `v${item.id}`, kind: 'pantry', item, icon: 'fridge', title: item.name, text: pantryShort(item, today), late: rank === 0 } });
+  }
+  for (const m of source.inventory?.maintenance ?? []) {
+    rows.push({ rank: m.days < 0 ? 1 : m.days <= 14 ? 4 : 8, row: { key: `w${m.id}`, kind: 'item', entryId: m.entry_id, icon: 'wrench', title: m.title, text: `${m.entry_name} · ${m.days < 0 ? 'Überfällig' : fromNow(m.next_due)}`, late: m.days < 0 } });
+  }
+  for (const c of source.inventory?.coverages ?? []) {
+    const what = c.kind === 'garantie' ? 'Garantie' : c.kind === 'gewaehrleistung' ? 'Gewährleistung' : c.title || 'Frist';
+    rows.push({ rank: c.days_left <= 14 ? 5 : 9, row: { key: `g${c.id}`, kind: 'item', entryId: c.entry_id, icon: 'package', title: c.entry_name, text: `${what} endet ${fromNow(c.end_date)}`, late: false } });
+  }
+  const expiring = source.contracts?.expiring ?? 0;
+  if (expiring) {
+    rows.push({ rank: 3.5, row: { key: 'vertraege', kind: 'contracts', icon: 'finance', title: expiring === 1 ? '1 Vertrag bald kündbar' : `${expiring} Verträge bald kündbar`, text: 'Frist in den nächsten 30 Tagen', late: false } });
+  }
+  for (const t of source.trips) {
+    if (t.open) rows.push({ rank: 4.5, row: { key: `r${t.trip_id}`, kind: 'trip', tripId: t.trip_id, icon: 'travel', title: t.title, text: `Reisevorbereitung · ${t.open === 1 ? '1 Aufgabe' : `${t.open} Aufgaben`} offen`, late: false } });
+  }
+  rows.sort((a, b) => a.rank - b.rank);
+  // Überfälliges zuerst, danach aus jedem Bereich das Dringendste: fünf Vorräte sollen den Vertrag nicht verdrängen
+  const seen = new Set<string>();
+  const first = rows.filter(({ rank, row }) => {
+    const fresh = !seen.has(row.kind);
+    seen.add(row.kind);
+    return rank <= 1 || fresh;
+  });
+  return [...first, ...rows.filter((r) => !first.includes(r))].map((r) => r.row);
 }

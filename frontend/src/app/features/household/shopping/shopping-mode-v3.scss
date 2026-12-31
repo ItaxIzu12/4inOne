@@ -1,0 +1,85 @@
+// Einkaufsmodus in der neuen Navigation (V3, Entwurf „Im Laden“, freigegeben 31.12.2026): eine Spalte, nur die Liste.
+// Listen, Mitglieder und Randspalte kommen mit „Beenden“ zurück. :host(.focus) setzt shopping-tab.ts.
+:host(.focus) {
+  .lists, .side, .current__head, .current__bar, .people, .mode-hint { display: none; }
+  .shop { display: block; }
+  .current {
+    max-width: 640px;
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .group { margin-top: var(--space-4); padding: 0; border: 0; border-radius: 0; background: none; }
+  .items { padding: 0; }
+  .group__icon, .group__toggle, .group__menu, .group__count { display: none; }
+  .group__head { display: block; min-height: 0; padding: 0 0 var(--space-2); background: none; }
+  .group__head h3 { color: var(--text-secondary); font-family: var(--font-body); font-size: var(--fs-label); font-weight: var(--fw-medium); letter-spacing: 0; }
+  .item.item--big {
+    padding: 0;
+    border-top: var(--border-width) solid var(--border-default);
+    font-size: 18px;
+  }
+  .item--big app-done-toggle { margin-left: -9px; transform: scale(1.2); }
+  .item__amount, .item__unit { color: var(--text-secondary); font-size: var(--fs-body); }
+
+  // Daumenleiste: eine ruhige Fläche statt drei schwebender Kästen
+  .mode-dock {
+    bottom: 0;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--space-3);
+    margin: var(--space-5) calc(-1 * var(--space-4)) 0;
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-top: var(--border-width) solid var(--border-default);
+    background: var(--surface-card);
+  }
+  .mode-undo { order: 1; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; }
+  .mode-add { padding: 0; border: 0; background: none; box-shadow: none; }
+  .mode-add__btn { min-height: 52px; background: var(--household-fill); color: var(--household-on); }
+  .mode-add input { min-height: 52px; border: var(--border-width) solid var(--border-control); background: var(--surface-card); }
+  .checkout-bar { order: -1; padding: 0; background: none; box-shadow: none; color: var(--text-primary); }
+  .ck-long { display: inline; }
+  .ck-short { display: none; }
+  .checkout-bar__hint { color: var(--text-secondary); }
+  .checkout-bar .btn-primary { min-height: 52px; background: var(--household-fill); border-color: var(--household-fill); color: var(--household-on); }
+}
+.store { margin-bottom: var(--space-2); }
+.store__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  margin-left: calc(-1 * var(--space-1));
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  app-icon { width: 20px; height: 20px; }
+}
+.store h1 {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  &:focus { outline: 0; }
+}
+.store__list { margin: var(--space-1) 0 0; color: var(--text-secondary); }
+.store__bar { background: var(--surface-pressed); display: block; height: 6px; margin-top: var(--space-3); }
+.store__offline {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-pressed);
+  font-size: var(--fs-secondary);
+  app-icon { flex: none; width: 20px; height: 20px; }
+}
+#shopping-heading:focus { outline: 0; }

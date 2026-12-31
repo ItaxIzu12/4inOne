@@ -8,6 +8,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { skip } from 'rxjs';
 import { HOUSEHOLD_SUBPAGES } from './shared/household-subpages';
 import { HomeMasterDataStore } from './data/masterdata.store';
+import { NavigationV3 } from '../../shared/features/navigation/navigation-v3';
 import { AppShell } from '../../layout/app-shell';
 import { MembershipChanges } from '../../core/access/membership-changes';
 import { AppIcon } from '../../shared/ui/icons/app-icon';
@@ -57,6 +58,16 @@ export class Haushalt {
   private readonly router = inject(Router);
 
   protected readonly tabs = TABS;
+  private readonly navigation = inject(NavigationV3);
+  protected readonly focused = this.navigation.focused;
+  private readonly people = inject(HouseholdPeople);
+  /** Neue Navigation: wer hier zusammen plant; sonst (oder allein) der bisherige Satz. */
+  protected readonly subtitle = computed(() => {
+    const names = this.people.members().map((m) => m.name);
+    if (!this.navigation.enabled() || names.length < 2) return 'Alles rund um dein Zuhause.';
+    const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} weitere`] : names;
+    return `Einkauf und Aufgaben für ${shown.slice(0, -1).join(', ')} und ${shown.at(-1)}`;
+  });
   protected readonly membershipVersion = inject(MembershipChanges).version;
   protected readonly activeTab = signal<HaushaltTab>('uebersicht');
   /** Übersicht › Verträge (statt eines eigenen Reiters). */

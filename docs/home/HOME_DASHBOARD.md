@@ -10,6 +10,9 @@ verknüpften Datensatz.
 
 ## 1. Aufbau
 
+Mit der neuen Navigation (`navigationV3`, 31.12.2026) sind dieselben Daten anders angeordnet: `docs/DESIGN_SYSTEM.md` „Haushalt in der
+neuen Navigation“. Die Tabelle beschreibt den Stand ohne Schalter.
+
 | Bereich | Inhalt | Handlungen |
 |---|---|---|
 | Kopf „Dein Zuhause heute“ | offene Aufgaben (heute + überfällig) mit geschätzter Dauer, Tagesfortschritt, Hinweis „N überfällig“, Verteilung im Monat | – (die Aufgaben stehen direkt darunter in „Heute“) |

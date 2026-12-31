@@ -1,12 +1,12 @@
 <app-save-feedback [message]="saveMessage()" [stamp]="saveStamp()" [actionLabel]="saveAction()?.actionLabel ?? ''" (action)="runSaveAction()" (dismissed)="dismissSaved()" />
 <app-shell>
-  <main id="main-content" class="hh-main domain-page" tabindex="-1">
+  <main id="main-content" class="hh-main domain-page" [class.is-focused]="focused()" tabindex="-1">
     <div class="domain-sticky">
       <header class="page-head domain-heading">
         <span class="page-head__icon domain-icon" aria-hidden="true"><app-icon name="household" /></span>
         <div class="page-head__text">
           <h1>Haushalt</h1>
-          <p class="page-subtitle">Alles rund um dein Zuhause.</p>
+          <p class="page-subtitle">{{ subtitle() }}</p>
         </div>
         <app-household-people />
         <a class="page-head__settings" routerLink="einrichten" aria-label="Räume und Einstellungen" title="Räume &amp; Einstellungen"><app-icon name="settings" /></a>

@@ -2789,6 +2789,29 @@ Bottom Sheet. Keine neuen Farben, Schriften, Symbole.
 - **Danach** `app-save-feedback` mit „Rückgängig“; schlägt es fehl, bietet dieselbe Meldung „Noch einmal“ an.
 
 
+## Haushalt in der neuen Navigation (31.12.2026, D42, V3)
+
+Version A „Klappkarte“, freigegeben 31.12.2026. Hinter `environment.navigationV3`; ohne Schalter bleibt die Übersicht aus Home
+Phase 09. Keine neuen Farben, Schriften, Symbole, Endpunkte oder Rechte. Reiter und Funktionen bleiben alle.
+
+- **Klappkarte** (`household/today/fold*`): eine Karte, zwei Seiten. Links „Heute zu tun“ auf Weiß, rechts die zuletzt verwendete Liste
+  auf `--household-soft`; diese Seite trägt als einzige Fläche die Bereichsfarbe. Unter 900 px untereinander, der Einkauf zuerst.
+  Seitentitel 32 bis 40 px, Zeilen 60 px (Aufgaben) und 48 px (Artikel) ohne Trennlinien, Kreise auf der Textkante.
+- **Aufgaben:** fällige zuerst, darunter bis zu drei „Nächste Routinen“. Der Kreis rechts nennt die zuständige Person in der Farbe
+  des Seitenkopfs, gestrichelt mit „?“ heißt „noch niemand“. Wer allein wohnt, sieht keine Kreise.
+- **Einkauf:** nur was fehlt, in Ladenreihenfolge, höchstens zehn Zeilen (Handy sechs), dann „und N weitere“. Abhaken mit
+  „Rückgängig“, Hinzufügen im Feld darunter („2 l Milch“). Ohne Netz arbeitet die Karte mit demselben Gerätespeicher wie der
+  Reiter Einkauf; lässt sich die Übersicht gar nicht laden, bleibt die Liste vom Gerät stehen.
+- **„Im Blick“:** höchstens drei Erinnerungen, je eine Haarlinie. Überfälliges zuerst, danach aus jedem Bereich das Dringendste
+  (`attentionRows`). Fehlt ein Teil, steht das dort.
+- **„Mehr aus dem Haushalt“** klappt Räume, Routinen, Vorräte, Inventar, Reisen, Verträge und „Diesen Monat erledigt“ auf. So steht
+  eine Aufgabe zunächst nur einmal auf der Seite.
+- **Im Laden** (`shopping-mode-v3.scss`): Der Einkaufsmodus bekommt die ganze Seite, eine Spalte bis 640 px, „Noch 9 Artikel“ als
+  Titel, Zeilen 56 px. Am Handy weichen Kopfzeile und Leiste (`NavigationV3.focused`), „Beenden“ bringt sie zurück. Unten eine
+  ruhige Fläche mit Feld, Stand und „Einkauf abschließen“.
+- **Abschluss:** erst der Betrag (44 px, als Vorschlag benannt), dann Datum und Geschäft, die Artikel zum Aufklappen. „Ohne Betrag
+  abschließen“ ist ein gleich hoher, umrandeter Knopf. Gebucht wird weiter erst mit dem Knopf, der den Betrag nennt.
+
 ## Finanzen in der neuen Navigation (30.12.2026, D42, V3)
 
 Hinter `environment.navigationV3`; `app-private-finance` trägt dann `.finance-v3`. Die fünf Reiter und alle Funktionen bleiben,

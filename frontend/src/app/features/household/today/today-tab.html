@@ -1,5 +1,9 @@
 @if (loadError()) {
   <app-state-block kind="error" [title]="'Die Übersicht konnte nicht geladen werden.'" (action)="load()" />
+  @if (navigationV3() && !demoMode) {
+    <!-- Ohne Netz: die Einkaufsliste vom Gerät bleibt benutzbar -->
+    <div class="card fold fold--single"><app-fold-shopping [offlineOnly]="true" [units]="units()" (saved)="saved.emit($event)" (openList)="openShopping.emit($event)" (allLists)="openTab.emit('einkaufen')" /></div>
+  }
 } @else if (data(); as d) {
   @if (showGuide()) {
     <app-start-guide area="haushalt" heading="So startest du mit Haushalt"
@@ -36,6 +40,59 @@
     </section>
     }
   } @else {
+    @if (navigationV3()) {
+      <!-- Klappkarte (V3, 31.12.2026): links die Aufgaben, rechts der Einkauf; am Handy der Einkauf zuerst -->
+      <div class="card fold">
+        <app-fold-tasks class="fold__tasks" [tasks]="tasks()" [failed]="failed('tasks')" [upcoming]="routines()?.upcoming ?? []" [links]="links()"
+          [people]="people.members()" [completing]="completing()" [justDone]="justDone()"
+          (complete)="complete($event)" (add)="quick('aufgabe')" (all)="openTab.emit('aufgaben')" (retry)="load()" />
+        <div class="fold__shop">
+          @if (shopping(); as s) {
+            <app-fold-shopping [listId]="s.last_used_id" [listCount]="s.list_count" [units]="units()"
+              (saved)="saved.emit($event)" (openList)="openShopping.emit($event)" (allLists)="openTab.emit('einkaufen')" />
+          } @else {
+            <p class="dash-error">Die Einkaufslisten konnten nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+          }
+        </div>
+      </div>
+
+      @if (attention().length || attentionFailed()) {
+        <section class="eye" aria-labelledby="eye-h">
+          <h2 id="eye-h">Im Blick</h2>
+          <ul>
+            @for (row of attention(); track row.key) {
+              <li class="eye__row">
+                @if (row.kind === 'trip') {
+                  <a class="eye__main" [routerLink]="demoMode ? '/demo/reisen/meine-reisen' : '/reisen/meine-reisen'" [queryParams]="{ trip: row.tripId }">
+                    <app-icon [name]="row.icon" aria-hidden="true" /><span><b>{{ row.title }}</b><small>{{ row.text }}</small></span>
+                  </a>
+                } @else {
+                  <button type="button" class="eye__main" (click)="openAttention(row)">
+                    <app-icon [name]="row.icon" aria-hidden="true" /><span><b>{{ row.title }}</b><small [class.late]="row.late">{{ row.text }}</small></span>
+                  </button>
+                }
+                @if (row.kind === 'pantry') {
+                  @if (canDispose(row.item)) {
+                    <button type="button" class="eye__act" [attr.aria-label]="'Entsorgen: ' + row.title" [disabled]="busyProduct() === row.item.id" (click)="take(row.item, 'entsorgung')">Entsorgen</button>
+                  } @else if (canConsume(row.item)) {
+                    <button type="button" class="eye__act" [attr.aria-label]="'Verbrauchen: ' + row.title" [disabled]="busyProduct() === row.item.id" (click)="take(row.item, 'verbrauch')">Verbrauchen</button>
+                  } @else if (canShop(row.item)) {
+                    <button type="button" class="eye__act" [attr.aria-label]="'Auf die Liste: ' + row.title" [disabled]="busyProduct() === row.item.id" (click)="toList(row.item)">Auf die Liste</button>
+                  }
+                }
+              </li>
+            }
+          </ul>
+          @if (attentionFailed()) {
+            <p class="dash-error">Nicht alle Erinnerungen konnten geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+          }
+        </section>
+      }
+      <button type="button" class="more" [attr.aria-expanded]="moreOpen()" aria-controls="hh-more" (click)="moreOpen.set(!moreOpen())">
+        Mehr aus dem Haushalt@if (attentionRest()) {<small>{{ attentionRest() === 1 ? '1 weitere Erinnerung' : attentionRest() + ' weitere Erinnerungen' }}</small>}
+        <app-icon [name]="moreOpen() ? 'chevron-up' : 'chevron-down'" aria-hidden="true" />
+      </button>
+    } @else {
     <!-- Dein Zuhause heute: was heute ansteht, wie lange es dauert, wie weit der Tag ist -->
     <section class="hero" aria-labelledby="hero-h">
       <p class="hero__date">Dein Zuhause heute</p>
@@ -76,10 +133,16 @@
       }
     </section>
 
+    }
+
+    @if (!navigationV3() || moreOpen()) {
+    <div id="hh-more">
     <!-- Schnellaktionen: öffnen die bestehenden Formulare; danach lädt die Übersicht neu -->
     <nav class="quick" aria-label="Schnellaktionen">
+      @if (!navigationV3()) {
       <button type="button" class="quick__btn" (click)="quick('aufgabe')"><app-icon name="plus" aria-hidden="true" />Aufgabe</button>
       <button type="button" class="quick__btn" (click)="quick('einkauf')"><app-icon name="cart" aria-hidden="true" />Einkaufsartikel</button>
+      }
       <button type="button" class="quick__btn" (click)="quick('vorrat')"><app-icon name="fridge" aria-hidden="true" />Vorrat erfassen</button>
       @if (!isChild()) {
         <button type="button" class="quick__btn" (click)="quick('geraet')"><app-icon name="package" aria-hidden="true" />Gegenstand</button>
@@ -87,6 +150,7 @@
     </nav>
 
     <div class="dash">
+      @if (!navigationV3()) {
       <!-- Heute -->
       <section class="card dash__wide" aria-labelledby="due-heading">
         <div class="card-head">
@@ -136,6 +200,7 @@
           }
         }
       </section>
+      }
 
       <!-- Räume: wo es gerade drängt -->
       @if (rooms().length) {
@@ -186,6 +251,7 @@
         </section>
       }
 
+      @if (!navigationV3()) {
       <!-- Einkaufslisten -->
       <section class="card" aria-labelledby="shop-heading">
         <div class="card-head">
@@ -228,6 +294,7 @@
           <p class="dash-error">Die Einkaufslisten konnten nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
         }
       </section>
+      }
 
       <!-- Vorräte -->
       <section class="card" aria-labelledby="pantry-heading">
@@ -383,7 +450,18 @@
           }
         </section>
       }
+
+      @if (navigationV3() && fair(); as f) {
+        <section class="card" aria-labelledby="share-h">
+          <div class="card-head"><h2 id="share-h"><app-icon name="people" aria-hidden="true" />Diesen Monat erledigt</h2></div>
+          <ul class="share">
+            @for (p of f.parts; track p.name) {<li><span>{{ p.name }}</span><b>{{ p.count }}</b></li>}
+          </ul>
+        </section>
+      }
     </div>
+    </div>
+    }
   }
 } @else {
   <app-state-block kind="loading" shape="cards" [rows]="3" title="Übersicht wird geladen …" />

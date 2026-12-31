@@ -3,10 +3,12 @@
 } @else if (data(); as d) {
   @if (offlineSince(); as since) {
     <!-- Offline: letzter Stand vom Gerät; Abhaken wird gemerkt und beim nächsten Netz übertragen -->
+    @if (!focusView()) {
     <p class="offline-note" role="status">
       <app-icon name="info" aria-hidden="true" />
       <span><b>Du bist offline.</b> Stand von {{ since | date: 'HH:mm' }} Uhr. Hinzufügen, Ändern und Abhaken werden auf diesem Gerät gespeichert und übertragen, sobald du wieder Netz hast@if (pendingCount()) { ({{ pendingCount() === 1 ? '1 Änderung wartet' : pendingCount() + ' Änderungen warten' }})}. Einkauf abschließen geht erst wieder mit Netz.</span>
     </p>
+    }
   }
   <div class="shop">
     <!-- Alle Listen -->
@@ -60,12 +62,27 @@
     </nav>
 
     <!-- Gewählte Liste -->
-    <section class="current card" aria-labelledby="shopping-heading">
+    <section class="current card" [attr.aria-labelledby]="focusView() ? 'mode-heading' : 'shopping-heading'">
+      @if (focusView()) {
+        <!-- Im Laden (V3): Rückweg, was noch fehlt, Fortschritt; sonst nichts -->
+        <header class="store">
+          <button type="button" class="store__back" (click)="toggleMode()"><app-icon name="chevron-left" aria-hidden="true" />Beenden</button>
+          <h1 id="mode-heading" tabindex="-1">
+            @if (openItems().length) {Noch {{ openItems().length }} Artikel} @else if (items().length) {Alles im Wagen} @else {Die Liste ist leer}
+          </h1>
+          <p class="store__list">{{ d.list.name }}</p>
+          <span class="store__bar bar" aria-hidden="true"><span [style.width.%]="progress()"></span></span>
+          @if (offlineSince()) {
+            <p class="store__offline" role="status"><app-icon name="info" aria-hidden="true" /><span><b>Ohne Netz.</b>
+              {{ pendingCount() === 1 ? '1 Änderung ist auf diesem Gerät gespeichert und wird' : pendingCount() ? pendingCount() + ' Änderungen sind auf diesem Gerät gespeichert und werden' : 'Was du änderst, wird auf diesem Gerät gespeichert und' }} später übertragen.</span></p>
+          }
+        </header>
+      }
       <header class="current__head">
         <span class="current__icon" aria-hidden="true"><app-icon [name]="listIcon(d.list.icon)" /></span>
         <div class="current__title">
           <div class="current__name">
-            <h2 id="shopping-heading">{{ d.list.name }}</h2>
+            <h2 id="shopping-heading" tabindex="-1">{{ d.list.name }}</h2>
             <button type="button" class="pen" aria-label="Liste umbenennen" (click)="openEditList()"><app-icon name="edit" /></button>
           </div>
           @if (d.list.description) {
