@@ -78,6 +78,8 @@ for (const [label, target] of FORMS) {
         await page.getByRole('dialog', { name: label }).getByRole('link', { name: /^(Alle Angaben|Zur Einkaufsliste)$/ }).click();
       }
       await expect(page.getByRole('dialog', { name: label })).toHaveCount(0);
+      // Die Auswahl steht noch kurz im Bild, wenn die Adresse schon fertig ist – Escape träfe sonst sie statt des Formulars
+      await expect(choice).toHaveCount(0);
       if (target instanceof RegExp) {
         const form = page.getByRole('dialog');
         await expect(form, round).toBeVisible();

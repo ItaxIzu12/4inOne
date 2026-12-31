@@ -1,5 +1,5 @@
 <a class="skip-link" href="#main-content">Zum Hauptinhalt springen</a>
-<div class="shell" [class.is-v3]="navigationV3()" [class.is-rail]="!navigationV3() && isRail()" [class.is-wide]="!navigationV3() && !isRail()" [attr.data-area]="brandContext()">
+<div class="shell" [class.is-v3]="navigationV3()" [class.is-focused]="focused()" [class.is-rail]="!navigationV3() && isRail()" [class.is-wide]="!navigationV3() && !isRail()" [attr.data-area]="brandContext()">
   @if (!navigationV3()) {
   <aside class="sidebar">
     <a class="sidebar-brand" [routerLink]="links()[0].path" [attr.aria-label]="homeLabel"
@@ -196,7 +196,7 @@
 </div>
 <!-- Global in der App: die Bereichsköpfe scrollen mit, „Nach oben“ bringt sie zurück. -->
 <app-back-to-top />
-<nav class="mobile-nav" [class.mobile-nav--float]="navigationV3()" aria-label="Mobile Navigation">
+<nav class="mobile-nav" [class.mobile-nav--float]="navigationV3()" [class.is-focused]="focused()" aria-label="Mobile Navigation">
   @if (navigationV3()) {
     <!-- Heute · Plan · + · Alles: „+“ steht im Lesefluss dort, wo man es sieht -->
     @for (link of primary(); track link.target) {

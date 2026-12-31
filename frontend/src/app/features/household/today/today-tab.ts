@@ -32,7 +32,11 @@ import { TaskForm, TaskFormChange } from '../shared/task-form';
 import { InventoryItemForm } from '../shared/inventory-item-form';
 import { PantryStockDialog, pantryErrorText } from '../shared/pantry-stock-dialog';
 import { QuickItemSaved, QuickShoppingItem } from './quick-shopping-item';
-import { dashboardRooms, pantryLine, progressPercent } from './dashboard-logic';
+import { AttentionRow, attentionRows, dashboardRooms, pantryLine, progressPercent } from './dashboard-logic';
+import { FoldTasks } from './fold-tasks';
+import { FoldShopping } from './fold-shopping';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
+import { onCaptured } from '../../../shared/features/navigation/quick-add';
 
 /** Die fünf Unterseiten im Haushalt (Home Phase 03, docs/home/HOME_NAVIGATION_STRUCTURE.md). */
 export type HaushaltTabKey = 'uebersicht' | 'aufgaben' | 'einkaufen' | 'vorraete' | 'inventar';
@@ -54,9 +58,9 @@ export type HaushaltCreate = 'aufgabe' | 'einkauf' | 'geraet' | 'vertrag' | 'vor
   selector: 'app-uebersicht-tab',
   standalone: true,
   imports: [StateBlock, DoneToggle, ErrorNoticeDirective, AppIcon, LinkHints, StartGuide, RouterLink, TaskForm, InventoryItemForm,
-    PantryStockDialog, QuickShoppingItem],
+    PantryStockDialog, QuickShoppingItem, FoldTasks, FoldShopping],
   templateUrl: './today-tab.html',
-  styleUrls: ['../shared/household-common.scss', './today-tab.scss', './today-hero.scss', './dashboard.scss'],
+  styleUrls: ['../shared/household-common.scss', './today-tab.scss', './today-hero.scss', './dashboard.scss', './today-v3.scss'],
 })
 export class UebersichtTab {
   private readonly api = inject(HomeDashboardApi);
@@ -154,6 +158,21 @@ export class UebersichtTab {
       && !i?.items && !c?.running && !this.rooms().length;
   });
 
+  // ---------- Neue Navigation (V3): Klappkarte, „Im Blick“, „Mehr aus dem Haushalt“ ----------
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
+  protected readonly moreOpen = signal(false);
+  private readonly allAttention = computed(() =>
+    attentionRows({ pantry: this.pantry()?.items ?? [], inventory: this.inventory(), contracts: this.contracts(), trips: this.preparations() }, this.today()));
+  protected readonly attention = computed(() => this.allAttention().slice(0, 3));
+  protected readonly attentionRest = computed(() => this.allAttention().length - this.attention().length);
+  /** Fehlt ein Teil, sagt „Im Blick“ das, statt Ruhe vorzutäuschen. */
+  protected readonly attentionFailed = computed(() => (['pantry', 'inventory', 'contracts'] as const).some((k) => this.failed(k)));
+  protected openAttention(row: AttentionRow): void {
+    if (row.kind === 'item') this.openItem.emit(row.entryId);
+    else if (row.kind === 'contracts') this.openZuhause.emit('vertraege');
+    else if (row.kind === 'pantry') this.openTab.emit('vorraete');
+  }
+
   // ---------- Schnellaktionen in der Übersicht ----------
   private readonly taskForm = viewChild(TaskForm);
   protected readonly itemFormOpen = signal(false);
@@ -169,6 +188,7 @@ export class UebersichtTab {
 
   constructor() {
     this.masterData?.load();
+    onCaptured(['household'], () => this.load());
     this.load();
   }
 

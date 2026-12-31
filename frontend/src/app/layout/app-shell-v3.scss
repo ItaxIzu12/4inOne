@@ -189,6 +189,11 @@
   }
   .mobile-nav--float .nav-add app-icon { width: 24px; height: 24px; }
 
+  // Einkaufen im Laden: die Liste hat die ganze Höhe, der Rückweg steht auf der Seite
+  .is-v3.is-focused .topbar,
+  .mobile-nav--float.is-focused { display: none; }
+  .shell.is-v3.is-focused { padding-bottom: 0; }
+
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
       .mobile-nav--float {

@@ -1,0 +1,86 @@
+// Haushalt › Übersicht in der neuen Navigation (V3): Klappkarte, „Im Blick“, „Mehr aus dem Haushalt“.
+.fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+  box-shadow: var(--shadow-subtle);
+}
+.fold__tasks { border-top: var(--border-width) solid var(--border-default); }
+.fold__shop { display: grid; min-width: 0; order: -1; background: var(--household-soft); }
+.fold__shop > .dash-error { padding: var(--space-5); }
+.fold--single { margin-top: var(--space-4); }
+@media (min-width: 900px) {
+  .fold:not(.fold--single) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fold__tasks { border-top: 0; border-right: var(--border-width) solid var(--border-default); }
+  .fold__shop { order: 0; }
+}
+.eye { margin-top: var(--space-6); }
+.eye ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 0 var(--space-6);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.eye__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 64px;
+  padding-block: var(--space-2);
+  border-top: var(--border-width) solid var(--border-default);
+}
+.eye__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  app-icon { flex: none; width: 20px; height: 20px; color: var(--household-accent); }
+  span { display: grid; min-width: 0; }
+  b { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+  small { color: var(--text-secondary); font-size: var(--fs-secondary); }
+  small.late { color: var(--error); }
+  &:hover b { text-decoration: underline; text-underline-offset: 3px; }
+}
+.eye__act, .more {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--household-accent);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.more {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin: var(--space-5) 0 var(--space-3);
+  small { color: var(--text-secondary); font-size: var(--fs-secondary); font-weight: var(--fw-regular); }
+  app-icon { width: 16px; height: 16px; }
+}
+.share {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li { display: flex; justify-content: space-between; min-height: 40px; align-items: center; }
+}

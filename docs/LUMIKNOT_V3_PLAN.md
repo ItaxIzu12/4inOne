@@ -140,6 +140,10 @@ Finanzen (30.12.2026, Auftrag „Finance Experience“, Entwurf vom Nutzer freig
 Fragen (Was habe ich ausgegeben? Welches Budget ist noch frei? Was kommt noch? Wie weit ist mein Sparziel?). Berechnung,
 Schnittstellen und Rechte sind unverändert, keine Migration. Ohne den Schalter bleibt die bisherige Übersicht.
 
+Haushalt (31.12.2026, Entwurf Version A „Klappkarte“ vom Nutzer freigegeben): Die Übersicht zeigt Aufgaben und Einkauf auf
+einer Karte, höchstens drei Erinnerungen und den Rest auf Wunsch. Der Einkaufsmodus bekommt die ganze Seite, der Abschluss beginnt
+mit dem Betrag. Keine neuen Endpunkte, Rechte oder Funktionen. Aufbau: `docs/DESIGN_SYSTEM.md` „Haushalt in der neuen Navigation“.
+
 - **Persönlich oder geteilt:** Jeder Eintrag trägt `shared` und `shared_label`. Eine Haushaltsaufgabe gilt als geteilt, sobald der
   Haushalt mehr als ein Mitglied hat, eine Reise mit Mitreisenden ebenso. Fristen aus Finanzen und private Buchungen sind
   immer persönlich; Beträge liefert Plan nie.

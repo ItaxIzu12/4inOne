@@ -1,0 +1,58 @@
+.page--shop { background: var(--household-soft); color: var(--text-primary); }
+// Auf der getönten Seite tragen auch Nebenangaben die kräftige Schriftfarbe (≥ 4,5:1)
+.sub, .row small, .row__qty, .link, .rest { color: var(--household-text); }
+.row { min-height: 48px; }
+.row__qty { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rest { align-self: start; margin-left: 40px; }
+.rest--phone { display: none; }
+.phone { display: none; }
+.new {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 52px;
+  > app-icon { flex: none; width: 24px; height: 24px; color: var(--household-accent); }
+  input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-bottom: var(--border-width) solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 16px; // sonst zoomt iOS beim Antippen
+    &::placeholder { color: var(--household-text); opacity: 1; }
+    &:focus-visible { outline: 0; border-bottom-color: var(--household-accent); box-shadow: 0 1px var(--household-accent); }
+  }
+}
+.new__submit {
+  flex: none;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--household-accent);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.offline {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  font-size: var(--fs-secondary);
+  app-icon { flex: none; width: 20px; height: 20px; }
+}
+@media (max-width: 760px) {
+  .rows li:nth-child(n + 7) { display: none; }
+  .rest--phone { display: inline-flex; }
+  .rest--wide, .wide { display: none; }
+  .phone { display: inline; }
+  .foot .btn-primary { flex: 1; padding-inline: var(--space-3); }
+}

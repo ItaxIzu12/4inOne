@@ -1,0 +1,72 @@
+// Haushalt › Übersicht in der neuen Navigation (V3, Version A „Klappkarte“, freigegeben 31.12.2026): beide Seiten der
+// aufgeschlagenen Karte. Nur vorhandene Tokens; Farbe trägt allein die Einkaufsseite.
+:host { display: grid; min-width: 0; }
+.page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-6) var(--space-6) var(--space-5);
+}
+.page h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.7rem + 1.2vw, 2.5rem);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.sub { margin: var(--space-2) 0 var(--space-4); color: var(--text-secondary); font-size: var(--fs-body); }
+.part { margin: var(--space-4) 0 0; color: var(--text-secondary); font-family: var(--font-body); font-size: var(--fs-label); font-weight: var(--fw-medium); letter-spacing: 0; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 60px;
+  padding-block: var(--space-1);
+  border: 0;
+  // Der Knopf ist 44 px breit, der Kreis 22 px: so steht der Kreis auf der Textkante
+  app-done-toggle { margin-left: -11px; }
+}
+.row__text { display: grid; flex: 1; min-width: 0; }
+.row__name { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.row small { color: var(--text-secondary); font-size: var(--fs-secondary); }
+.row.is-done .row__name { text-decoration: line-through; }
+.late { color: var(--error); font-weight: var(--fw-medium); }
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-5);
+}
+.link, .rest, .plus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  &:hover { color: var(--text-primary); }
+}
+.link app-icon { width: 16px; height: 16px; }
+.plus {
+  gap: 18px;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-regular);
+  app-icon { width: 24px; height: 24px; color: var(--household-accent); }
+}
+@media (max-width: 760px) {
+  .page { padding: var(--space-5) var(--space-4) var(--space-4); }
+}
+@media (max-width: 360px) {
+  .foot { flex-wrap: wrap; .btn-primary { flex-basis: 100%; } }
+}

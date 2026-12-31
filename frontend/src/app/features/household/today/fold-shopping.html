@@ -1,0 +1,60 @@
+<section class="page page--shop" aria-labelledby="fold-shop">
+  @if (data(); as d) {
+    <h2 id="fold-shop">{{ d.list.name }}</h2>
+    <p class="sub" aria-live="polite">{{ summary() }}</p>
+    @if (offlineSince()) {
+      <p class="offline" role="status">
+        <app-icon name="info" aria-hidden="true" />
+        <span><b>Ohne Netz.</b> @if (pending()) {{{ pending() === 1 ? '1 Änderung ist' : pending() + ' Änderungen sind' }} auf diesem Gerät gespeichert und} @else {Was du änderst, wird auf diesem Gerät gespeichert und} später übertragen.</span>
+      </p>
+    }
+    <ul class="rows">
+      @for (item of rows().slice(0, max); track item.id) {
+        <li class="row" [class.is-done]="item.is_checked">
+          <app-done-toggle [done]="item.is_checked" [label]="item.is_checked ? itemLabel(item) + ' zurück auf die Liste' : itemLabel(item) + ' abhaken'" (toggle)="toggle(item)" />
+          <span class="row__text"><span class="row__name">{{ item.name }}</span>@if (item.notes) {<small>{{ item.notes }}</small>}</span>
+          @if (item.quantity) {<span class="row__qty">{{ item.quantity }}</span>}
+        </li>
+      }
+    </ul>
+    @if (rows().length > maxPhone) {
+      <button type="button" class="rest rest--phone" (click)="openList.emit({ listId: d.list.id, shopping: false })">und {{ rows().length - maxPhone }} weitere</button>
+    }
+    @if (rows().length > max) {
+      <button type="button" class="rest rest--wide" (click)="openList.emit({ listId: d.list.id, shopping: false })">und {{ rows().length - max }} weitere</button>
+    }
+  } @else {
+    <h2 id="fold-shop">Einkauf</h2>
+    @if (failed()) {
+      <p class="sub">Die Einkaufsliste konnte nicht geladen werden. <button type="button" class="btn-link" (click)="load()">Erneut versuchen</button></p>
+    } @else if (listId() === null) {
+      <p class="sub">{{ offlineOnly() ? 'Auf diesem Gerät ist noch keine Liste gespeichert.' : 'Noch keine Einkaufsliste. Schreib auf, was fehlt.' }}</p>
+    } @else {
+      <p class="sub" role="status">Wird geladen …</p>
+    }
+  }
+
+  @if (!failed() && (data() || (listId() === null && !offlineOnly()))) {
+    <form class="new" (submit)="add($event)">
+      <app-icon name="plus" aria-hidden="true" />
+      <label class="sr-only" for="fold-item">Artikel hinzufügen</label>
+      <input id="fold-item" type="text" autocomplete="off" maxlength="120" enterkeyhint="done" placeholder="Artikel hinzufügen" [value]="name()" (input)="name.set($any($event.target).value)" />
+      @if (name().trim()) {<button type="submit" class="new__submit" [disabled]="adding()">Hinzufügen</button>}
+    </form>
+  }
+  @if (error()) {<p class="field-error" role="alert">{{ error() }}</p>}
+
+  @if (data(); as d) {
+    <div class="foot">
+      @if (missing()) {
+        <button type="button" class="btn-primary" (click)="openList.emit({ listId: d.list.id, shopping: true })"><app-icon name="cart" aria-hidden="true" />Einkaufsmodus starten</button>
+      } @else if (inCart()) {
+        <button type="button" class="btn-primary" (click)="openList.emit({ listId: d.list.id, shopping: false })">Zum Abschließen</button>
+      } @else {<span></span>}
+      <button type="button" class="link" (click)="allLists.emit()">
+        <span class="wide">{{ listCount() > 2 ? listCount() - 1 + ' weitere Listen' : listCount() === 2 ? '1 weitere Liste' : 'Zur Liste' }}</span><span class="phone">{{ listCount() > 1 ? 'Alle Listen' : 'Zur Liste' }}</span>
+        <app-icon name="arrow" aria-hidden="true" />
+      </button>
+    </div>
+  }
+</section>

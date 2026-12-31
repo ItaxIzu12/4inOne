@@ -1,4 +1,5 @@
 import { QuickAdd, onCaptured } from '../../../shared/features/navigation/quick-add';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
 import { newClientId, SubmissionKey } from '../../../shared/utils/idempotency';
 import { DoneToggle } from '../../../shared/ui/done-toggle/done-toggle';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
@@ -34,7 +35,8 @@ import {
   ShoppingOverviewDto,
 } from '../data/household-api.service';
 import { HAUSHALT_DATA_PROVIDER } from '../data/household-data-provider';
-import { SECTIONS, guessSectionDemo } from '../shared/household-logic';
+import { SECTIONS } from '../shared/household-logic';
+import { offlineDraft } from '../shared/offline-draft';
 import { avatarTone, initials } from '../shared/tasks-logic';
 import {
   LIST_ICONS,
@@ -100,7 +102,8 @@ const UNDO_HINT_MS = 5000;
   standalone: true,
   imports: [StateBlock, DoneToggle, ErrorNoticeDirective, DatePipe, DecimalPipe, NgTemplateOutlet, AppIcon, Field, ModalForm, AppSelect, RowMenu, ScopeNote, ShoppingCheckout, ShoppingHistory, ShoppingTemplates],
   templateUrl: './shopping-tab.html',
-  styleUrls: ['../shared/household-common.scss', './shopping-tab.scss', './shopping-tab-late.scss', './shopping-tiles.scss', './shopping-offline.scss', './shopping-mode.scss'],
+  styleUrls: ['../shared/household-common.scss', './shopping-tab.scss', './shopping-tab-late.scss', './shopping-tiles.scss', './shopping-offline.scss', './shopping-mode.scss', './shopping-mode-v3.scss'],
+  host: { '[class.focus]': 'focusView()' },
 })
 export class EinkaufTab {
   private readonly provider = inject(HAUSHALT_DATA_PROVIDER);
@@ -124,6 +127,7 @@ export class EinkaufTab {
   // ---------- Offline (22.11.2026): letzter Stand auf dem Gerät, Abhaken wird ohne Netz gemerkt ----------
   private readonly offlineStore = inject(OfflineShopping);
   private readonly auth = inject(AuthService);
+  private readonly injector = inject(Injector);
   private readonly demoMode = inject(DEMO_MODE);
   /** Zeitpunkt des gezeigten Offline-Stands (ISO) – null = online, alles aktuell. */
   protected readonly offlineSince = signal<string | null>(null);
@@ -184,6 +188,10 @@ export class EinkaufTab {
   }
   protected readonly actionError = signal<string | null>(null);
   protected readonly shoppingMode = signal(readMode());
+  private readonly navigation = inject(NavigationV3);
+  /** Neue Navigation: der Einkaufsmodus bekommt die ganze Seite (Entwurf „Im Laden“, freigegeben 31.12.2026). */
+  protected readonly focusView = computed(() => this.navigation.enabled() && this.shoppingMode() && !!this.data());
+  private readonly takePage = effect(() => this.navigation.focused.set(this.focusView()));
   /**
    * Kacheln (31.10.2026, Muster wie Bring!): offene Artikel als große Kacheln mit dem Symbol ihres Bereichs —
    * antippen legt in den Wagen; darunter „Im Wagen“ (antippen = zurück) und „Oft gekauft“ als graue Kacheln zum
@@ -376,7 +384,7 @@ export class EinkaufTab {
     // Schnellerfassung von der Startseite (?neu=artikel): Fokus ins Feld „Artikel hinzufügen“, sobald die Liste da ist.
     const route = inject(ActivatedRoute);
     const router = inject(Router);
-    const injector = inject(Injector);
+    const injector = this.injector;
     const quickAdd = inject(QuickAdd);
     // „+“ steht auf jeder Seite (D42), deshalb auch, während die Liste schon offen ist.
     const newItem = signal(false);
@@ -410,6 +418,7 @@ export class EinkaufTab {
     const onOnline = () => this.load();
     window.addEventListener('online', onOnline);
     inject(DestroyRef).onDestroy(() => {
+      this.navigation.focused.set(false);
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
       this.settleTimers.forEach((timer) => clearTimeout(timer));
@@ -469,6 +478,10 @@ export class EinkaufTab {
   protected toggleMode(): void {
     const next = !this.shoppingMode();
     this.shoppingMode.set(next);
+    // Der angetippte Knopf verschwindet mit der alten Ansicht: Fokus auf die neue Überschrift
+    if (this.navigation.enabled()) {
+      afterNextRender(() => document.getElementById(next ? 'mode-heading' : 'shopping-heading')?.focus(), { injector: this.injector });
+    }
     try {
       localStorage.setItem(MODE_STORAGE_KEY, next ? '1' : '0');
     } catch {
@@ -663,16 +676,7 @@ export class EinkaufTab {
     const owner = this.owner();
     const data = this.data();
     if (!owner || !data) return;
-    const quantity = normalizeQuantity(null, '', request.quantity ?? '', this.units());
-    const q = quantity.ok ? quantity.value : { amount: null, unit: '', text: request.quantity ?? '' };
-    const now = new Date().toISOString();
-    const draft: ShoppingItemDto = {
-      id: '', shopping_list: data.list.id, name: request.name, quantity: q.text, amount: q.amount, unit: q.unit,
-      // Bereich wie online: aus dem Gedächtnis (Vorschläge) oder geraten; das Backend sortiert beim Übertragen endgültig
-      section: request.section ?? data.suggestions.find((m) => m.name.toLowerCase() === request.name.toLowerCase())?.section ?? guessSectionDemo(request.name), notes: '', is_checked: false, checked_at: null, checked_by_name: null,
-      added_by_name: null, created_at: now, updated_at: now, client_id: null,
-    } as ShoppingItemDto;
-    const local = this.offlineStore.queueAdd(owner, data.list.id, request, draft);
+    const local = this.offlineStore.queueAdd(owner, data.list.id, request, offlineDraft(request, data, this.units()));
     this.data.update((d) => (d ? { ...d, items: [...d.items, local] } : d));
     this.refreshPending();
   }

@@ -10,6 +10,8 @@ const KEY = 'lumiknot-navigation';
 @Injectable({ providedIn: 'root' })
 export class NavigationV3 {
   readonly enabled = signal(isDevMode() ? (deviceChoice() ?? environment.navigationV3) : environment.navigationV3);
+  /** Eine Aufgabe hat gerade die ganze Seite (Einkaufen im Laden): Am Handy weichen Kopfzeile und Leiste. */
+  readonly focused = signal(false);
 }
 
 function deviceChoice(): boolean | null {

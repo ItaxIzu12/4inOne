@@ -137,6 +137,8 @@ test('Glocke: dezenter Zähler, Einladung annehmen, gelesen ≠ angenommen, Foku
   // Öffnen markiert als gelesen — die Einladung bleibt offen
   await expect.poll(() => state.calls).toContain('read');
   expect(state.calls.filter((c) => c.startsWith('POST'))).toEqual([]);
+  // Erst nach der Einblendung messen: Halb durchsichtig stimmen die Kontraste noch nicht
+  await panel.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   expect((await new AxeBuilder({ page }).include('.bell-panel').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
 
   await page.keyboard.press('Escape');
