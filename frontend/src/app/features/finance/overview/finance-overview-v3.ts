@@ -4,15 +4,23 @@ import { SpendCurveChart } from '../../../shared/features/spend-curve/spend-curv
 import { spendCurve } from '../../../shared/features/spend-curve/spend-curve-data';
 import { ProgressMeter } from '../../../shared/ui/data/progress-meter';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
+import { MONTH_ABBR } from '../../../shared/ui/form/date-utils';
 import { TermHint } from '../../../shared/ui/term-hint/term-hint';
 import { amountsHidden } from '../data/amount-privacy';
-import { SavingsGoal } from '../data/private-finance-api.service';
+import { PlannedItem, SavingsGoal } from '../data/private-finance-api.service';
 import { FINANCE_CONTEXT } from '../finance-context';
 import { splitAmount } from '../shared/finance-overview';
 import { categoryBudgetStatus, goalReachMonth, tightestFirst } from '../shared/finance-tabs';
-import { FinanceBudgetWarnings, FinanceUpcoming } from './finance-overview-cards';
+import { FinanceBudgetWarnings } from './finance-overview-cards';
 import { FinanceRemainingChart } from './remaining-chart';
 import { remainingDays } from './remaining-days';
+
+/** Woher eine geplante Zahlung kommt; kürzer als in der bisherigen Übersicht, damit jede Zeile zweizeilig bleibt. */
+const PLANNED_FROM: Record<PlannedItem['kind'], string> = {
+  TRANSACTION: 'schon erfasst', RECURRING: 'monatlich', CONTRACT: 'aus Haushalt › Vertrag', TRIP: 'aus Reisen › Budget', RULE: 'wiederkehrend',
+};
+/** Budgets und Sparziele: je vier Zeilen, damit die drei unteren Karten gleich hoch enden. */
+const LINES = 4;
 
 /**
  * Finanzen › Übersicht in der neuen Navigation (D42, freigegeben 30.12.2026): fünf Karten, je eine Frage – Was ist übrig?
@@ -22,7 +30,7 @@ import { remainingDays } from './remaining-days';
 @Component({
   selector: 'app-finance-overview-v3',
   standalone: true,
-  imports: [AppIcon, LinkHints, SpendCurveChart, ProgressMeter, TermHint, FinanceBudgetWarnings, FinanceUpcoming, FinanceRemainingChart],
+  imports: [AppIcon, LinkHints, SpendCurveChart, ProgressMeter, TermHint, FinanceBudgetWarnings, FinanceRemainingChart],
   templateUrl: './finance-overview-v3.html',
   styleUrls: ['../shared/finance-blocks.scss', './finance-overview-v3.scss'],
 })
@@ -48,23 +56,28 @@ export class FinanceOverviewV3 {
     return remainingDays({ month: s.month, total: s.total, saved: s.saved, transactions: this.ctx.transactions(), planned: s.planned_items ?? [], today: this.ctx.todayDay });
   });
   protected readonly curve = computed(() => spendCurve(this.ctx.transactions(), this.ctx.month(), null));
-  protected readonly upcoming = computed(() => this.ctx.summary()?.overview?.upcoming ?? []);
+  protected readonly upcoming = computed(() =>
+    (this.ctx.summary()?.overview?.upcoming ?? []).slice(0, 5).map((item) => {
+      const [, month, day] = item.date.split('-').map(Number);
+      return { item, day, month: MONTH_ABBR[month - 1], from: PLANNED_FROM[item.kind], due: item.date < this.ctx.todayDay };
+    }),
+  );
   protected readonly plannedFooter = computed(() =>
     this.ctx.plannedTotal() > 0 ? { label: `Im ${this.ctx.monthShort()} geplant`, value: this.ctx.eur(this.ctx.plannedTotal()) } : null,
   );
-  protected readonly budgets = computed(() => tightestFirst(this.ctx.catBudgets()).slice(0, 3));
+  protected readonly budgets = computed(() => tightestFirst(this.ctx.catBudgets()).slice(0, LINES));
   /** Kategorien stehen schon als Zeile da; Budgets mit eigenem Zeitraum meldet nur dieser Hinweis. */
   protected readonly periodWarnings = computed(() => (this.ctx.summary()?.overview?.warnings ?? []).filter((w) => w.kind === 'PERIOD'));
   protected readonly recent = computed(() => (this.ctx.summary()?.recent ?? []).filter((t) => t.date <= this.ctx.todayDay).slice(0, 5));
   protected readonly links = connectionHints('TRANSACTION', () => this.recent().map((t) => t.id));
-  /** Die drei aktiven Ziele, die am weitesten sind. */
+  /** Die aktiven Ziele, die am weitesten sind. */
   protected readonly goals = computed(() =>
-    this.ctx.goals().filter((g) => g.status === 'ACTIVE').sort((a, b) => this.ctx.goalPercent(b) - this.ctx.goalPercent(a) || a.id - b.id).slice(0, 3),
+    this.ctx.goals().filter((g) => g.status === 'ACTIVE').sort((a, b) => this.ctx.goalPercent(b) - this.ctx.goalPercent(a) || a.id - b.id).slice(0, LINES),
   );
 
   protected goalNote(g: SavingsGoal): string {
     if (Number(g.current_amount) >= Number(g.target_amount)) return 'Betrag erreicht';
     const reach = goalReachMonth(g, this.ctx.month());
-    return reach ? `am Ziel im ${this.ctx.monthName(reach)} ${reach.slice(0, 4)}` : 'Ohne Sparrate';
+    return reach ? `bis ${MONTH_ABBR[Number(reach.slice(5, 7)) - 1]} ${reach.slice(0, 4)}` : 'Ohne Sparrate';
   }
 }

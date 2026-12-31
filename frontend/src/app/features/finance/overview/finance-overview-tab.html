@@ -14,7 +14,7 @@
   @if (!(startGuide() && emptyMonth())) {
     <!-- Stufe 1.1 (29.11.2026): „Beträge ausblenden“ in derselben Zeile wie Monat und „Anderer Zeitraum“; am Handy
          nur Symbol (Name bleibt für Screenreader, Zustand in aria-pressed) -->
-    <button type="button" class="ov-privacy" [attr.aria-pressed]="amountsHidden()" (click)="toggleAmounts()">
+    <button type="button" class="ov-privacy" [attr.title]="navigationV3() ? 'Beträge ausblenden' : null" [attr.aria-pressed]="amountsHidden()" (click)="toggleAmounts()">
       <app-icon [name]="amountsHidden() ? 'eye' : 'eye-off'" aria-hidden="true" /><span class="ctl-label">Beträge ausblenden</span>
     </button>
   }

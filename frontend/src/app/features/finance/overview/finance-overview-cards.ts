@@ -142,7 +142,7 @@ const KIND_LABEL: Record<PlannedItem['kind'], string> = {
   imports: [Card, StatusLabel, AppIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-card [heading]="heading()" subtitle="Nächste 30 Tage">
+    <app-card heading="Anstehende Zahlungen" subtitle="Nächste 30 Tage">
       <button cardAction type="button" class="up__link" (click)="showAll.emit()">Alle geplanten <app-icon name="arrow" aria-hidden="true" /></button>
       @if (items().length) {
         <ul class="up__list">
@@ -158,7 +158,6 @@ const KIND_LABEL: Record<PlannedItem['kind'], string> = {
       } @else {
         <p class="up__empty">In den nächsten 30 Tagen ist nichts geplant.</p>
       }
-      @if (footer(); as f) { <p class="up__foot"><span>{{ f.label }}</span><b class="num">{{ f.value }}</b></p> }
     </app-card>
   `,
   styles: `
@@ -172,9 +171,6 @@ const KIND_LABEL: Record<PlannedItem['kind'], string> = {
     .up__meta { font-size: var(--fs-meta); color: var(--text-secondary); }
     .up__amount { color: var(--text-secondary); font-weight: var(--fw-medium); white-space: nowrap; }
     .up__empty { margin: 0; font-size: var(--fs-secondary); color: var(--text-secondary); }
-    app-card { box-sizing: border-box; height: 100%; }
-    .up__foot { display: flex; justify-content: space-between; gap: var(--space-3); margin: var(--space-2) 0 0; padding-top: var(--space-3); border-top: var(--border-width) solid var(--border-strong); }
-    .up__foot b { font-weight: var(--fw-semibold); }
     .up__link { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; min-height: var(--control-height); border: 0; background: none;
       color: var(--text-link); font: inherit; font-size: var(--fs-secondary); font-weight: var(--fw-semibold); cursor: pointer; }
     .up__link app-icon { width: 16px; height: 16px; }
@@ -189,9 +185,6 @@ const KIND_LABEL: Record<PlannedItem['kind'], string> = {
 })
 export class FinanceUpcoming {
   readonly items = input.required<PlannedItem[]>();
-  readonly heading = input('Anstehende Zahlungen');
-  /** Summenzeile, z. B. was im gezeigten Monat geplant ist. */
-  readonly footer = input<{ label: string; value: string } | null>(null);
   readonly showAll = output<void>();
   readonly today = new Date().toLocaleDateString('sv-SE');
   money(value: string) {

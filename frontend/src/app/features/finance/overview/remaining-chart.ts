@@ -5,19 +5,23 @@ import { MONTH_ABBR } from '../../../shared/ui/form/date-utils';
 import { RemainingDay } from './remaining-days';
 
 /**
- * „Im Budget übrig“ Tag für Tag (V3-Übersicht): je Tag drei Striche, voll = noch übrig, gestrichelt = voraussichtlich übrig
- * (Geplantes schon abgezogen), heute in Tinte. Abfahrbar wie die Ausgabenkurve: Maus, Finger, ← → Pos1 Ende
- * (role="slider"). Die Anzeige steht in einer eigenen Zeile über den Säulen und verdeckt deshalb nie eine.
+ * „Im Budget übrig“ Tag für Tag (V3-Übersicht): je Tag eine Säule, gefüllt = bisher übrig, hell mit Rand = voraussichtlich
+ * übrig (Geplantes schon abgezogen), heute in Tinte. Abfahrbar wie die Ausgabenkurve: Maus, Finger, ← → Pos1 Ende
+ * (role="slider"). Der Wert eines gewählten Tages steht an der Stelle der Legende: Er verdeckt keine Säule, nichts springt,
+ * und in Ruhe steht der heutige Betrag nur einmal in der Karte (große Zahl).
  */
 @Component({
   selector: 'app-finance-remaining',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ul class="key">
-      @if (hasPast()) { <li><svg viewBox="0 0 14 12" aria-hidden="true"><path class="bar" d="M2 0V12M7 0V12M12 0V12" /></svg>Noch übrig</li> }
-      @if (hasExpected()) { <li><svg viewBox="0 0 14 12" aria-hidden="true"><path class="bar bar--expected" d="M2 12V0M7 12V0M12 12V0" /></svg>Voraussichtlich übrig</li> }
-    </ul>
+    <div class="head">
+      <ul class="key" [class.is-away]="picked() !== null">
+        @if (hasPast()) { <li><i class="bar"></i>Bisher übrig</li> }
+        @if (hasExpected()) { <li><i class="bar bar--expected"></i>Voraussichtlich</li> }
+      </ul>
+      @if (picked() !== null) { <p class="tip" aria-hidden="true"><b>{{ amount() }}</b><span>{{ when() }}</span></p> }
+    </div>
     <div class="chart">
       <div class="axis" aria-hidden="true">
         @for (t of scale().ticks; track t) { <span [style.bottom.%]="(t / scale().top) * 100">{{ t.toLocaleString('de-DE') }}</span> }
@@ -25,15 +29,11 @@ import { RemainingDay } from './remaining-days';
       <div class="plot" role="slider" tabindex="0" [attr.aria-label]="label()" aria-valuemin="1" [attr.aria-valuemax]="days().length"
         [attr.aria-valuenow]="active().day" [attr.aria-valuetext]="spoken()"
         (pointermove)="point($event)" (pointerdown)="point($event)" (pointerleave)="picked.set(null)" (blur)="picked.set(null)" (keydown)="key($event)">
-        <p class="tip" aria-hidden="true" [style.--x]="center() + '%'"><b>{{ amount() }}</b><span>{{ when() }}</span></p>
         <div class="bars">
           @for (t of scale().ticks; track t) { <span class="grid" [style.bottom.%]="(t / scale().top) * 100"></span> }
-          <svg [attr.viewBox]="'0 0 ' + days().length * 4 + ' 100'" preserveAspectRatio="none" aria-hidden="true">
-            <path class="bar" [attr.d]="paths().left" />
-            <path class="bar bar--expected" [attr.d]="paths().expected" />
-            <path class="bar bar--active" [class.bar--expected]="active().expected" [attr.d]="paths().active" />
-          </svg>
-          <span class="guide" [style.left.%]="center()" [style.bottom.%]="height(active())"></span>
+          @for (d of days(); track d.day) {
+            <span class="day"><i class="bar" [class.bar--expected]="d.expected" [class.bar--active]="d === active()" [style.height.%]="height(d)"></i></span>
+          }
         </div>
       </div>
       <p class="days" aria-hidden="true">
@@ -45,28 +45,27 @@ import { RemainingDay } from './remaining-days';
   `,
   styles: `
     :host { display: block; min-width: 0; }
-    .key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: 0 0 var(--space-3); padding: 0; list-style: none; color: var(--text-secondary); font-size: var(--fs-secondary); }
+    .head { display: grid; align-items: center; min-height: 44px; margin-bottom: var(--space-3); color: var(--text-secondary); font-size: var(--fs-secondary); }
+    .head > * { grid-area: 1 / 1; margin: 0; }
+    .key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); padding: 0; list-style: none; }
+    .key.is-away { visibility: hidden; }
     .key li { display: inline-flex; align-items: center; gap: var(--space-2); }
-    .key svg { width: 14px; height: 12px; }
+    .key .bar { width: 10px; height: 10px; border-radius: 3px; }
+    .tip { display: grid; min-width: 0; color: var(--text-secondary); line-height: 1.4; }
+    .tip > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tip b { color: var(--text-primary); font-weight: var(--fw-semibold); }
     .chart { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); }
     .plot { cursor: crosshair; touch-action: pan-y; border-radius: var(--radius-xs); }
     .plot:focus-visible { outline: var(--focus-ring); outline-offset: var(--space-1); }
-    .tip {
-      --half: 104px;
-      position: relative; left: clamp(var(--half), var(--x), 100% - var(--half)); display: grid; width: max-content; max-width: calc(2 * var(--half));
-      height: 56px; box-sizing: border-box; align-content: center; margin: 0; padding: 0 var(--space-3); transform: translateX(-50%);
-      border-radius: var(--radius-md); background: var(--surface-pressed); font-size: var(--fs-meta); color: var(--text-secondary);
-    }
-    .tip > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tip b { color: var(--text-primary); font-size: var(--fs-secondary); font-weight: var(--fw-semibold); }
-    .bars { position: relative; height: 220px; }
-    .bars svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .bar { fill: none; stroke: var(--area-fill); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
-    .bar--expected { stroke-dasharray: 3 2; }
-    .bar--active { stroke: var(--text-primary); }
+    .bars { position: relative; display: flex; height: 220px; }
+    .day { position: relative; display: flex; flex: 1; align-items: flex-end; justify-content: center; min-width: 0; }
+    .bar { display: block; box-sizing: border-box; width: 52%; border-radius: var(--radius-sm) var(--radius-sm) 2px 2px; background: var(--area-fill); }
+    .bar--expected { border: 1px solid var(--area-fill); background: color-mix(in srgb, var(--area-fill) 12%, var(--surface-card)); }
+    .day .bar--expected { border-bottom: 0; }
+    .bar--active { border-color: var(--text-primary); background: var(--text-primary); }
+    .bar--active.bar--expected { background: color-mix(in srgb, var(--text-primary) 20%, var(--surface-card)); }
     .grid { position: absolute; inset-inline: 0; height: var(--border-width); background: var(--border-subtle); }
-    .guide { position: absolute; top: 0; width: var(--border-width); background: var(--border-strong); }
-    .axis { position: relative; min-width: 5ch; height: 220px; margin-top: 56px; color: var(--text-secondary); font-size: var(--fs-meta); }
+    .axis { position: relative; min-width: 5ch; height: 220px; color: var(--text-secondary); font-size: var(--fs-meta); }
     .axis span { position: absolute; left: 0; transform: translateY(50%); }
     .days { position: relative; grid-column: 2; height: 20px; margin: var(--space-2) 0 0; color: var(--text-secondary); font-size: var(--fs-meta); }
     .days span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
@@ -78,7 +77,11 @@ import { RemainingDay } from './remaining-days';
       .axis { display: none; }
       .days { grid-column: 1; }
       .bars { height: 150px; }
-      .plot .bar { stroke-width: 1.5px; }
+    }
+    @media (min-width: 761px) {
+      .head { margin-bottom: var(--space-5); }
+      .key { justify-content: flex-end; }
+      .tip { justify-items: end; }
     }
   `,
 })
@@ -97,13 +100,6 @@ export class FinanceRemainingChart {
   protected readonly scale = computed(() => {
     const { top, ticks } = axis(Math.max(0, ...this.days().map((d) => d.left)));
     return { top, ticks: ticks.filter((t) => t > 0) };
-  });
-  protected readonly center = computed(() => ((this.active().day - 0.5) / this.days().length) * 100);
-  protected readonly paths = computed(() => {
-    const draw = (rows: RemainingDay[]) =>
-      rows.filter((d) => d.left > 0).map((d) => [0.8, 2, 3.2].map((x) => `M${(d.day - 1) * 4 + x} 100V${(100 - this.height(d)).toFixed(2)}`).join('')).join('');
-    const rest = this.days().filter((d) => d !== this.active());
-    return { left: draw(rest.filter((d) => !d.expected)), expected: draw(rest.filter((d) => d.expected)), active: draw([this.active()]) };
   });
   protected readonly amount = computed(() => {
     const { left, expected } = this.active();

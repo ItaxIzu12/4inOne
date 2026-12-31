@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-// Finanzen in der neuen Navigation (D42, docs/LUMIKNOT_V3_PLAN.md): Übersicht mit fünf Karten, Tagesdiagramm, Budgetbalken.
+// Finanzen in der neuen Navigation (D42, docs/LUMIKNOT_V3_PLAN.md): Übersicht mit fünf Karten, einer Säule je Tag, Budgetbalken.
 // Die Verteilung auf Tage rechnet remaining-days.spec.ts nach, die Monatszahlen prüft das Backend (FCS § 6).
 async function open(page: Page, tab = 'overview', mode: 'light' | 'dark' = 'dark') {
   await page.addInitScript((m) => {
@@ -46,6 +46,42 @@ test('the day chart ends at the server figure and works with the keyboard', asyn
   await expect(chart(page)).toHaveAttribute('aria-valuenow', '2');
 });
 
+test('today is written once; a picked day replaces the key without moving the chart', async ({ page }) => {
+  await open(page);
+  const hero = page.locator('.hero');
+  await expect(hero.getByText('Bisher übrig')).toBeVisible();
+  await expect(hero.locator('.tip')).toHaveCount(0);
+  await expect(hero.locator('.day')).toHaveCount(31);
+  // Abstand zur Karte, denn beim Fokussieren darf die Seite scrollen
+  const place = () => chart(page).evaluate((c) => c.getBoundingClientRect().top - c.closest('.hero')!.getBoundingClientRect().top);
+  const before = await place();
+  await chart(page).focus();
+  await page.keyboard.press('Home');
+  await expect(hero.locator('.tip')).toContainText('1. Dez.');
+  await expect(hero.getByText('Bisher übrig')).toBeHidden();
+  expect(await place()).toBeCloseTo(before, 0);
+});
+
+test('wide screens: the month sits beside the tabs and covers neither them nor a warning', async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await open(page);
+  await page.getByRole('button', { name: 'Vorheriger Monat' }).click(); // breitester Fall: mit „Aktueller Monat“
+  const box = async (s: string) => (await page.locator(s).boundingBox())!;
+  const tab = await box('#fin-tab-goals');
+  const jump = await box('.to-today');
+  expect(jump.y).toBeLessThan(tab.y + tab.height);
+  expect(jump.x).toBeGreaterThanOrEqual(tab.x + tab.width);
+  for (const name of ['Beträge ausblenden', 'Anderer Zeitraum']) await expect(page.getByRole('button', { name })).toHaveAttribute('title', name);
+  // Steht ein Hinweis über der Übersicht, bekommt die Zeile wieder ihren eigenen Platz
+  await page.locator('#fin-panel').evaluate((p) => p.insertAdjacentHTML('afterbegin', '<p class="alert-note">Hinweis</p>'));
+  const note = await box('.alert-note');
+  await expect.poll(async () => (await box('app-finance-period')).y).toBeGreaterThanOrEqual(note.y + note.height);
+  await page.locator('.alert-note').evaluate((n) => n.remove());
+  await page.getByRole('button', { name: 'Anderer Zeitraum' }).click();
+  await expect(page.getByRole('group', { name: 'Zeitraum der Übersicht' })).toBeVisible();
+  await expect.poll(async () => (await box('app-finance-period')).y).toBeGreaterThanOrEqual(tab.y + tab.height);
+});
+
 test('a new expense lowers the amount, the chart and appears in the list', async ({ page }) => {
   await open(page);
   const before = await left(page);
@@ -64,9 +100,10 @@ test('a new expense lowers the amount, the chart and appears in the list', async
 test('budgets: tightest first, warned in words, paid and planned written out', async ({ page }) => {
   await open(page);
   const rows = board(page).locator('section', { has: page.locator('#budget-status-h') }).locator('.line');
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
   await expect(rows.first()).toContainText('Fast ausgeschöpft');
-  await expect(rows.first().locator('.line__parts')).toContainText('ausgegeben');
+  await expect(rows.first().locator('.line__parts')).toHaveText(/von \d+\s€/);
+  await expect(rows.nth(1).locator('.line__parts')).toHaveText(/€ von .*€ ausgegeben/);
   await expect(rows.first().getByRole('progressbar')).toHaveAttribute('aria-valuetext', /ausgegeben.*geplant.*von/);
 });
 

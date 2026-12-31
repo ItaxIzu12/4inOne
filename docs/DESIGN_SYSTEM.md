@@ -2800,14 +2800,24 @@ keine neuen Farben, Schriften, Symbole. Gerechnet wird weiter nur auf dem Server
   Sparziele. Ab 1100 px drei Spalten, ab 760 px zwei, darunter eine in derselben Reihenfolge. Budget, Ausgegeben, Geplant und
   Sparziele ergeben zusammen die große Zahl. Ohne Budget: Ausgaben mit der bisherigen Kurve. Der übrige Inhalt der
   bisherigen Übersicht steht unter „Mehr zu diesem Monat“ (`details`).
-- **Tagesdiagramm** `app-finance-remaining`: drei Striche je Tag, voll „Noch übrig“, gestrichelt „Voraussichtlich übrig“, heute in
-  Tinte. Die Anzeige hat eine eigene Zeile über den Säulen. `role="slider"`: ← → Pos1 Ende. Der letzte Tag ist immer
-  der Betrag des Servers (`remaining-days.ts`).
-- **Budgetbalken** `app-progress-meter`, `--meter-height: 12px`: kräftig ausgegeben, heller geplant, leer frei. Darunter stehen
-  die Beträge auch am Handy. Knappste zuerst. Ab 80 % `tone="warning"` mit Wort („Bald erreicht“, „Fast ausgeschöpft“),
-  Rot erst über dem Limit.
-- **Sparziele:** bis zu drei aktive Ziele als Zeilen wie die Budgets (Name, Prozent, Balken, Betrag, Monat am Ziel). Bewusst keine
-  Zierzeichnung: Die Höhenlinien vom 30.12.2026 sind entfernt, weil sie wie ein Kursverlauf wirkten und nichts Neues sagten.
+- **Verfeinerung (31.12.2026, freigegeben):** Kopfkarte von oben nach unten: große Zahl, Diagramm, die vier Beträge in einer Reihe.
+  Karten 16 px Radius, `--shadow-subtle` (dunkel fast unsichtbar). „Alle“ in den Kartenköpfen ist Sekundärtext, das Ziel nennt der
+  Name für Screenreader („Alle Budgets“).
+- **Eine Listenzeile für alles** (`.line`): Feld 40 px (Symbol auf getönter Fläche oder Tag und Monat), Name 500, Betrag rechts, darunter
+  die Einzelheit in 14 px. Keine Trennlinien. Budgets und Sparziele zeigen bis zu vier, Transaktionen und „Kommt noch“ bis zu fünf Zeilen,
+  damit die unteren Karten auf einer Höhe enden.
+- **Monat neben den Reitern** (ab 1360 px, `finance-evergreen-theme.css`): Monat, „Beträge ausblenden“ und „Anderer Zeitraum“ stehen
+  rechts in der Reiterzeile, die beiden letzten als Symbol mit `title`. Steht ein Hinweis über der Übersicht, ist der
+  Zeitraum-Umschalter offen oder das Fenster schmaler, bleibt es bei der eigenen Zeile.
+- **Tagesdiagramm** `app-finance-remaining`: eine Säule je Tag, gefüllt „Bisher übrig“, hell mit Rand „Voraussichtlich“, heute in Tinte.
+  Beim Antippen, Zeigen oder mit ← → Pos1 Ende (`role="slider"`) ersetzt der Wert des Tages die Legende; nichts springt oder
+  verdeckt Säulen. In Ruhe steht der heutige Betrag nur als große Zahl. Der letzte Tag ist immer der Betrag des Servers
+  (`remaining-days.ts`).
+- **Budgetbalken** `app-progress-meter`, in der Übersicht 6 px, in den Reitern `--meter-height: 12px`: kräftig ausgegeben, heller
+  geplant, leer frei. Darunter stehen die Beträge auch am Handy. Knappste zuerst. Ab 80 % `tone="warning"` mit Wort
+  („Bald erreicht“, „Fast ausgeschöpft“), Rot erst über dem Limit.
+- **Sparziele:** aktive Ziele als Zeilen wie die Budgets (Prozent, Balken, Betrag, „bis Apr. 2027“ = voraussichtlich am Ziel). Bewusst
+  keine Zierzeichnung: Die Höhenlinien vom 30.12.2026 sind entfernt, weil sie wie ein Kursverlauf wirkten und nichts Neues sagten.
 - **Übrige Reiter:** Budgets knappste zuerst; Verträge beginnen mit der Summe; Transaktionen zeigen
   die Tagessumme nur bei mehreren Einträgen.
 - **„Dein Jahr“** (auch ohne neue Navigation): bis 340 px reichen die Säulen an den Kartenrand, damit jede 24 px breit ist.

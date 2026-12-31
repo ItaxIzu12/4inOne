@@ -197,6 +197,51 @@
   clip-path: inset(0 -100vmax -100vmax);
 }
 
+/* Übersicht am breiten Rechner: Monat, „Beträge ausblenden“ und „Anderer Zeitraum“ rechts in der Reiterzeile (31.12.2026).
+   Nur wenn nichts dazwischen steht (Hinweise über der Übersicht) und der Zeitraum-Umschalter zu ist; sonst eigene Zeile. */
+@media (min-width: 1360px) {
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) {
+    position: relative;
+    z-index: 1;
+    width: max-content;
+    margin: calc(-1 * (var(--space-4) + 46px + 10px)) 0 var(--space-5) auto;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) :is(.ov-privacy, .period-more) {
+    flex: 0 0 var(--control-height);
+    justify-content: center;
+    width: var(--control-height);
+    padding: 0;
+    border: var(--border-width) solid var(--border-default);
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    color: var(--text-primary);
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .ov-privacy[aria-pressed='true'] {
+    border-color: var(--text-primary);
+    background: var(--surface-pressed);
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .ctl-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .date-row {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .month-pick {
+    min-width: 164px;
+  }
+  .finance-v3 #fin-panel > app-finance-overview-tab:first-child app-finance-period.ov-period--month:not(:has(.bar)) .to-today app-icon {
+    display: none;
+  }
+}
+
 .finance-v3 .finance-page .track:not([class*='track--']) > span {
   background: var(--area-fill);
 }
