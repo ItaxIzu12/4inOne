@@ -1,4 +1,4 @@
-import { EventReminder, PersonalEvent } from '../data/organization-api.service';
+import { EventReminder, PersonalEvent, SeriesScope } from '../data/organization-api.service';
 import { isoToZoned, zonedToIso } from './calendar-logic';
 
 /**
@@ -98,5 +98,17 @@ export function reminderDiff(current: readonly EventReminder[], wanted: readonly
   return {
     add: wanted.filter((m) => !have.has(m)),
     remove: current.filter((r) => !wanted.includes(r.minutes_before)).map((r) => r.id),
+  };
+}
+
+/** „Nur Montag, 21. Dezember“ · „Ab dem 21. Dezember“ · „Alle Termine der Serie“ – mit dem, was jeweils gleich bleibt. */
+export function seriesScopeTexts(e: Pick<PersonalEvent, 'starts_at' | 'original_start'> | null): Record<SeriesScope, { label: string; note: string }> {
+  const at = e ? new Date(e.original_start ?? e.starts_at) : null;
+  const day = at?.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+  const weekday = at?.toLocaleDateString('de-DE', { weekday: 'long' });
+  return {
+    one: { label: day ? `Nur ${weekday}, ${day}` : 'Nur dieser Termin', note: 'Alle anderen bleiben, wie sie sind' },
+    following: { label: day ? `Ab dem ${day}` : 'Dieser und alle folgenden', note: 'Frühere bleiben, wie sie waren' },
+    all: { label: 'Alle Termine der Serie', note: 'Auch die vergangenen' },
   };
 }

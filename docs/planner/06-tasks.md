@@ -36,6 +36,9 @@ Ansicht und Sortierung merkt sich das Gerät (`localStorage`: `4io-org-aufgaben-
 Der Server kennt dieselben Ansichten als `tasks/?view=inbox|today|upcoming|overdue|all|done|archive&timezone=…`
 (`services.filter_task_view`); die Seite filtert im Browser, weil sie alle Aufgaben ohnehin für Zähler und Übersicht lädt.
 
+Mit `navigationV3` (01.01.2027) stehen Heute, Demnächst (Anstehend) und Alle vorn, die übrigen am Handy hinter „Mehr“. „Alle“ ist in
+Überfällig, Heute, Demnächst und Ohne Datum gruppiert.
+
 **Eigene Listen:** „Neue Liste“ legt eine Liste an (`task-lists/`); Menü je Liste: Umbenennen (in der Zeile), Liste
 löschen (Rückfrage). Gelöschte Listen lassen ihre Aufgaben stehen – sie landen in der Inbox.
 

@@ -8,6 +8,10 @@ werden? Was ist besonders wichtig? Welche Fristen kommen?
 Code: `frontend/src/app/features/organization/today/org-today.*` (Komponente, Selektor unverändert `app-org-today`),
 Auswahl-Regeln in `shared/org-overview-logic.ts`, Backend `organisation.DailyFocus` + `DailyFocusViewSet`.
 
+Mit der neuen Navigation (`navigationV3`, 01.01.2027) zeigt `today/org-leaf.*` dieselben Daten als Kalenderblatt:
+`docs/DESIGN_SYSTEM.md` „Organisation in der neuen Navigation“. Termine lädt die Seite dann für 7 Tage zurück und 14 voraus und
+holt beim Blättern nach, was fehlt. Der Rest dieses Dokuments beschreibt den Stand ohne Schalter.
+
 ## 1. Funktionen
 
 | Bereich | Was | Datenquelle |

@@ -1,5 +1,5 @@
 import type { DerivedCalendarItem } from '../../../shared/features/connections/auto-links-api.service';
-import type { DailyFocusEntry, PersonalNote, PersonalTask, PlannerDeadline, PlannerProject } from '../data/organization-api.service';
+import type { DailyFocusEntry, PersonalEvent, PersonalNote, PersonalTask, PlannerDeadline, PlannerProject } from '../data/organization-api.service';
 import { localDay } from './organization-logic';
 
 /**
@@ -71,7 +71,7 @@ export function focusProgress(rows: readonly FocusRow[]): { done: number; total:
   return { done: rows.filter((r) => r.task.status === 'DONE').length, total: rows.length };
 }
 
-export type UpcomingKind = 'task' | 'project' | 'derived';
+export type UpcomingKind = 'task' | 'project' | 'derived' | 'event';
 
 export interface UpcomingItem {
   key: string;
@@ -84,6 +84,8 @@ export interface UpcomingItem {
   /** Planner Phase 09: Zieldatum oder Meilenstein eines laufenden Projekts (GET deadlines/). */
   deadline?: PlannerDeadline;
   derived?: DerivedCalendarItem;
+  /** Nur „Nächste Tage“ (neue Navigation): eigener oder gemeinsamer Termin. */
+  event?: PersonalEvent;
 }
 
 const DERIVED_LABEL: Partial<Record<DerivedCalendarItem['kind'], string>> = {
@@ -143,4 +145,28 @@ export function activeProjects(projects: readonly PlannerProject[], max = 3): Pl
     .filter((p) => p.status === 'ACTIVE' && !p.archived_at)
     .sort((a, b) => (a.target_date ?? '9999').localeCompare(b.target_date ?? '9999') || a.position - b.position || a.id - b.id)
     .slice(0, max);
+}
+
+/**
+ * „Nächste Tage“ (neue Navigation): Termine der nächsten 7 Tage zusammen mit allem aus „Demnächst“, nach Tag und
+ * Uhrzeit. Eine Serie steht nur mit ihrem nächsten Vorkommen da. Zeitblöcke, Fristen und Einträge aus anderen Bereichen
+ * kommen schon über `soon` und zählen hier nicht noch einmal.
+ */
+export function nextDays(events: readonly PersonalEvent[], soon: readonly UpcomingItem[], today: string, max = 5): UpcomingItem[] {
+  const seen = new Set<number>();
+  const own = events
+    .filter((e) => !e.derived && !e.deadline && !e.block)
+    .map((event) => ({ event, date: localDay(new Date(event.starts_at)) }))
+    .filter(({ date }) => date > today && date <= addDays(today, 7))
+    .sort((a, b) => a.event.starts_at.localeCompare(b.event.starts_at))
+    .filter(({ event }) => !seen.has(event.id) && !!seen.add(event.id))
+    .map(({ event, date }): UpcomingItem => ({ key: `e${event.id}`, kind: 'event', date, title: event.title, origin: 'Termin', event }));
+  const time = (i: UpcomingItem) => (i.event && !i.event.all_day ? new Date(i.event.starts_at).getTime() : 0);
+  return [...own, ...soon].sort((a, b) => a.date.localeCompare(b.date) || time(a) - time(b) || a.key.localeCompare(b.key)).slice(0, max);
+}
+
+/** „Seit gestern überfällig“ · „Seit 3 Tagen überfällig“. */
+export function lateSince(due: string, today: string): string {
+  const days = Math.round((Date.parse(`${today}T12:00Z`) - Date.parse(`${due}T12:00Z`)) / 86_400_000);
+  return days <= 1 ? 'Seit gestern überfällig' : `Seit ${days} Tagen überfällig`;
 }

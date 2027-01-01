@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Observable, forkJoin, of, switchMap } from 'rxjs';
 import { connectionHints } from '../../../shared/features/connections/link-hints';
 import { Feedback } from '../../../shared/ui/save-feedback/save-feedback';
+import { NgTemplateOutlet } from '@angular/common';
 import { AppIcon } from '../../../shared/ui/icons/app-icon';
 import { RowMenu, RowMenuItem } from '../../../shared/ui/data/row-menu';
 import { ScopeNote } from '../../../shared/ui/scope-note/scope-note';
@@ -30,6 +31,7 @@ import {
   applyTaskFilter,
   canMove,
   captureDefaults,
+  groupByUrgency,
   groupForScope,
   isActive,
   parseCapture,
@@ -40,11 +42,19 @@ import {
   timeHint,
   undoItems,
 } from '../shared/task-logic';
+import { NavigationV3 } from '../../../shared/features/navigation/navigation-v3';
+import { lateSince } from '../shared/org-overview-logic';
 import { PlannerFilterBar, PlannerFilterChip } from '../shared/ui/planner-filter-bar';
 import { PlannerTaskRow } from '../shared/ui/planner-task-row';
 
 const SORT_KEY = '4io-org-aufgaben-sortierung';
 const SCOPE_KEY = '4io-org-aufgaben-ansicht';
+
+const MAIN_VIEWS: readonly TaskViewKey[] = ['today', 'upcoming', 'all'];
+const VIEWS_V3 = [...MAIN_VIEWS, ...TASK_VIEW_OPTIONS.map((v) => v.key).filter((k) => !MAIN_VIEWS.includes(k))].map((key) => ({
+  ...TASK_VIEW_OPTIONS.find((v) => v.key === key)!,
+  ...(key === 'upcoming' ? { label: 'Demnächst' } : key === 'all' ? { label: 'Alle' } : {}),
+}));
 
 import type { TasksChanged } from '../shared/task-logic';
 export type { TasksChanged };
@@ -59,7 +69,7 @@ export type { TasksChanged };
 @Component({
   selector: 'app-org-tasks',
   standalone: true,
-  imports: [AppIcon, RouterLink, ScopeNote, RowMenu, ConfirmDialog, PlannerFilterBar, PlannerTaskRow],
+  imports: [AppIcon, NgTemplateOutlet, RouterLink, ScopeNote, RowMenu, ConfirmDialog, PlannerFilterBar, PlannerTaskRow],
   templateUrl: './org-tasks.html',
   styleUrls: ['../shared/org-common.scss', '../shared/planner-nav.scss', './org-tasks.scss'],
 })
@@ -75,7 +85,26 @@ export class OrgTasks {
   readonly changed = output<TasksChanged>();
   readonly feedback = output<Feedback>();
 
-  protected readonly views = TASK_VIEW_OPTIONS;
+  /** Neue Navigation (D42): Heute · Demnächst · Alle zuerst, alles Weitere hinter „Mehr“; Suche und Sortierung auf Wunsch. */
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
+  protected readonly navOpen = signal(false);
+  protected readonly toolsOpen = signal(false);
+  protected readonly toolsShown = computed(() => !this.navigationV3() || this.toolsOpen() || !!this.query() || !!this.active().length);
+  protected readonly views = this.navigationV3() ? VIEWS_V3 : TASK_VIEW_OPTIONS;
+  protected toggleTools(): void {
+    const open = this.toolsShown();
+    this.toolsOpen.set(!open);
+    if (!open) return;
+    this.query.set('');
+    this.active.set([]);
+    this.clearSelection();
+  }
+  protected isExtra(key: TaskViewKey): boolean {
+    return this.navigationV3() && !MAIN_VIEWS.includes(key);
+  }
+  protected lateText(t: PersonalTask): string {
+    return this.navigationV3() && t.due_date ? lateSince(t.due_date, this.today()) : 'Überfällig';
+  }
   protected readonly sortOptions = SORT_OPTIONS;
   protected readonly statusLabel = STATUS_LABEL;
   protected readonly today = signal(localDay(new Date()));
@@ -91,7 +120,10 @@ export class OrgTasks {
   protected readonly query = signal('');
   protected readonly active = signal<readonly string[]>([]);
   protected readonly sort = signal<TaskSort>(readSort());
-  protected readonly title = computed(() => scopeTitle(this.scope(), this.lists()));
+  protected readonly title = computed(() => {
+    const s = this.scope();
+    return s.kind === 'view' ? this.views.find((v) => v.key === s.key)!.label : scopeTitle(s, this.lists());
+  });
   protected readonly isArchive = computed(() => this.scope().kind === 'view' && (this.scope() as { key: TaskViewKey }).key === 'archive');
 
   private readonly source = computed(() => (this.isArchive() ? (this.archived() ?? []) : this.tasks()));
@@ -99,7 +131,13 @@ export class OrgTasks {
     const inScope = tasksInScope(this.source(), this.scope(), this.today());
     return sortTasks(applyTaskFilter(inScope, { query: this.query(), active: this.active() }, this.tags()), this.sort());
   });
-  protected readonly groups = computed(() => groupForScope(this.visible(), this.scope(), this.today()));
+  protected readonly groups = computed(() => {
+    const s = this.scope();
+    // „Eigene Reihenfolge“ braucht eine durchgehende Liste
+    return this.navigationV3() && s.kind === 'view' && s.key === 'all' && this.sort() !== 'manual'
+      ? groupByUrgency(this.visible(), this.today())
+      : groupForScope(this.visible(), s, this.today());
+  });
   protected readonly counts = computed(() => {
     const result = {} as Record<TaskViewKey, number>;
     for (const v of TASK_VIEW_OPTIONS) result[v.key] = tasksInScope(this.tasks(), { kind: 'view', key: v.key }, this.today()).length;
@@ -188,6 +226,7 @@ export class OrgTasks {
     if (group === 'today' || (this.scope().kind === 'view' && (this.scope() as { key: string }).key === 'upcoming')) {
       return { text: t.due_time ? `${t.due_time.slice(0, 5)} Uhr` : '', late: false };
     }
+    if (this.navigationV3() && d.late) return { text: '', late: true };
     if (group === 'late') return { text: d.text, late: false };
     return d;
   }

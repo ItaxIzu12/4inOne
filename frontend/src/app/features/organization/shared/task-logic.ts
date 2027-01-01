@@ -161,6 +161,17 @@ const WEEKDAY = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeri
 const dayLabel = (day: string, today: string) =>
   day === addDays(today, 1) ? 'Morgen' : WEEKDAY.format(new Date(`${day}T12:00:00`));
 
+/** Neue Navigation: „Alle“ ist nach Dringlichkeit gegliedert statt eine lange Liste. */
+export function groupByUrgency(tasks: readonly PersonalTask[], today: string): TaskGroup[] {
+  const pick = (key: string, label: string, test: (t: PersonalTask) => boolean, late = false): TaskGroup => ({ key, label, late, tasks: tasks.filter(test) });
+  return [
+    pick('late', 'Überfällig', (t) => !!t.due_date && t.due_date < today, true),
+    pick('today', 'Heute', (t) => t.due_date === today),
+    pick('soon', 'Demnächst', (t) => !!t.due_date && t.due_date > today),
+    pick('none', 'Ohne Datum', (t) => !t.due_date),
+  ].filter((g) => g.tasks.length);
+}
+
 /** Heute: „Überfällig“ und „Heute“; Anstehend: je Tag; Erledigt: nach Erledigungstag; sonst eine Gruppe. */
 export function groupForScope(tasks: readonly PersonalTask[], scope: TaskScope, today: string): TaskGroup[] {
   const groups = new Map<string, TaskGroup>();

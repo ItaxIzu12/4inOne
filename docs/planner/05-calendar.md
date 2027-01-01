@@ -96,6 +96,9 @@ Ist das Vorkommen das erste der Serie, wirkt „dieser und folgende“ wie „al
 ist „nur dieser Termin“ vorgewählt. Bei „nur dieser Termin“ sind Wiederholung und Kategorie ausgeblendet (sie gelten
 für die Serie).
 
+Mit `navigationV3` (01.01.2027) ist immer „nur dieser Termin“ vorgewählt, damit eine kleine Änderung nicht die ganze Serie trifft.
+Die Auswahl nennt den Tag („Nur Montag, 21. Dezember“); Speichern und Löschen wirken wie in der Tabelle.
+
 ## 4. Zeitzonen und Kalenderlogik
 
 - **Speichern**: zeitgebundene Termine als UTC (`starts_at`, `ends_at`) plus IANA-Zone (`timezone`). Serien werden in

@@ -144,6 +144,11 @@ Haushalt (31.12.2026, Entwurf Version A „Klappkarte“ vom Nutzer freigegeben)
 einer Karte, höchstens drei Erinnerungen und den Rest auf Wunsch. Der Einkaufsmodus bekommt die ganze Seite, der Abschluss beginnt
 mit dem Betrag. Keine neuen Endpunkte, Rechte oder Funktionen. Aufbau: `docs/DESIGN_SYSTEM.md` „Haushalt in der neuen Navigation“.
 
+Organisation (01.01.2027, Entwurf Version A „Kalenderblatt“ vom Nutzer freigegeben, samt Wegfall der Leiste „Schnell anlegen“ in
+dieser Übersicht): Tag und Aufgaben auf einer Karte, ein kurzes Formular für Termin und Aufgabe, Serien in ganzen Worten. Plan bleibt
+die Sicht über alle Bereiche und führt keine eigenen Termine. Keine neuen Endpunkte oder Rechte, keine Migration. Aufbau:
+`docs/DESIGN_SYSTEM.md` „Organisation in der neuen Navigation“.
+
 - **Persönlich oder geteilt:** Jeder Eintrag trägt `shared` und `shared_label`. Eine Haushaltsaufgabe gilt als geteilt, sobald der
   Haushalt mehr als ein Mitglied hat, eine Reise mit Mitreisenden ebenso. Fristen aus Finanzen und private Buchungen sind
   immer persönlich; Beträge liefert Plan nie.
