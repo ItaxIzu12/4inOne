@@ -1,4 +1,4 @@
-import { eventTimes, formTimes, isTimesError, reminderDiff, seriesTimes } from './event-form-logic';
+import { eventTimes, formTimes, isTimesError, reminderDiff, seriesScopeTexts, seriesTimes } from './event-form-logic';
 
 const base = { date: '2026-12-09', all_day: false, start_time: '10:00', end_date: '', end_time: '11:00', timezone: 'Europe/Berlin' };
 
@@ -46,5 +46,15 @@ describe('Planner Phase 05: Termin-Formular', () => {
     const current = [{ id: 1, event_id: 5, minutes_before: 10, due_at: null }, { id: 2, event_id: 5, minutes_before: 60, due_at: null }];
     expect(reminderDiff(current, [60, 1440])).toEqual({ add: [1440], remove: [1] });
     expect(reminderDiff([], [])).toEqual({ add: [], remove: [] });
+  });
+});
+
+describe('Serie ändern in ganzen Worten (V3)', () => {
+  it('nennt den Tag des Vorkommens, auch wenn es schon verschoben wurde', () => {
+    const t = seriesScopeTexts({ starts_at: '2026-12-23T09:00:00Z', original_start: '2026-12-21T09:00:00Z' });
+    expect(t.one.label).toBe('Nur Montag, 21. Dezember');
+    expect(t.following.label).toBe('Ab dem 21. Dezember');
+    expect(t.all.label).toBe('Alle Termine der Serie');
+    expect(seriesScopeTexts(null).one.label).toBe('Nur dieser Termin');
   });
 });

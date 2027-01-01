@@ -13,9 +13,9 @@
             <p class="subtitle">Termine, Aufgaben und Notizen, privat für dich</p>
           </div>
         </div>
-        @if (headAction()) {
-          <button class="primary" [attr.aria-label]="headAction()" (click)="headActionClick()">
-            <app-icon name="plus" /><span>{{ headAction() }}</span>
+        @if (headButton()) {
+          <button class="primary" [attr.aria-label]="headButton()" (click)="headActionClick()">
+            <app-icon name="plus" /><span>{{ headButton() }}</span>
           </button>
         }
       </header>
@@ -40,6 +40,29 @@
             intro="Termine, Aufgaben und Notizen an einem Ort – für dich allein oder mit deiner Familie."
             demoPath="/demo/organisation" [steps]="guideSteps()" (pick)="guidePick($event)" (hide)="guide.hide('organisation')" />
         }
+        @if (navigationV3()) {
+        <app-org-leaf
+          [events]="overviewEvents()"
+          [tasks]="tasks()"
+          [notes]="notes()"
+          [loaded]="eventsError() ? null : eventsRange()"
+          [loading]="eventsLoading()"
+          [listsLoading]="loading()"
+          [busy]="saving()"
+          (openEvent)="open('event', $event)"
+          (openDerived)="openDerived($event)"
+          (addEvent)="open('event', undefined, $event)"
+          (openTask)="open('task', $event)"
+          (toggleTask)="toggle($event)"
+          (openNote)="openNote($event)"
+          (openProject)="openProject($event)"
+          (showAll)="overviewShow($event)"
+          (compose)="overviewCompose($event)"
+          (changed)="overviewChanged($event)"
+          (dayChanged)="loadToday()"
+          (dayShown)="leafDay($event)"
+        />
+        } @else {
         <app-org-today
           [intro]="showGuide()"
           [events]="overviewEvents()"
@@ -60,6 +83,7 @@
           (changed)="overviewChanged($event)"
           (dayChanged)="loadToday()"
         />
+        }
       }
       @case ('calendar') {
         @if (eventsError()) {
@@ -96,7 +120,7 @@
           <p class="state" role="status">Aufgaben werden geladen …</p>
         } @else {
           <!-- Connection Engine V2 (CON-03): Haushaltsaufgaben — derselbe Datensatz, Abhaken gilt auch im Haushalt -->
-          <app-org-household-tasks />
+          @if (!navigationV3()) {<app-org-household-tasks />}
           <app-org-tasks
             [tasks]="tasks()"
             [busy]="saving()"
@@ -105,6 +129,7 @@
             (changed)="tasksChanged($event)"
             (feedback)="showFeedback($event)"
           />
+          @if (navigationV3()) {<app-org-household-tasks />}
         }
       }
       @case ('notes') {
@@ -128,8 +153,8 @@
     }
     </div>
     <!-- Solange der Startleitfaden sichtbar ist, trägt er den Hauptschritt — kein zweiter schwebender Knopf darüber -->
-    @if (headAction() && !(tab() === 'today' && showGuide())) {
-      <app-mobile-action [label]="headAction()" icon="plus" (pressed)="headActionClick()" />
+    @if (floatButton() && !(tab() === 'today' && showGuide())) {
+      <app-mobile-action [label]="floatButton()" icon="plus" (pressed)="headActionClick()" />
     }
   </main></app-shell
 >
@@ -142,7 +167,7 @@
   [saving]="saving()"
   [error]="formError()"
   [deleteLabel]="editId() && !eventReadOnly() ? (editor() === 'event' ? 'Termin' : 'Aufgabe') + ' löschen' : ''"
-  [submitLabel]="eventReadOnly() ? '' : 'Speichern'"
+  [submitLabel]="eventReadOnly() ? '' : !navigationV3() || editId() ? 'Speichern' : editor() === 'event' ? 'Termin speichern' : 'Aufgabe speichern'"
   [cancelLabel]="eventReadOnly() ? 'Schließen' : 'Abbrechen'"
   (submitted)="save()"
   (closed)="close()"
@@ -159,10 +184,8 @@
       <p class="ro-event__note"><app-icon name="lock" aria-hidden="true" />{{ ro.subscription ? 'Abonnierter Kalender – ändern kannst du den Termin nur dort, wo der Kalender herkommt (z. B. Google Kalender).' : ro.calendar_name ? 'In diesem Kalender kannst du Termine nur ansehen.' : ro.created_by + ' hat diesen Termin mit dir geteilt – du kannst ihn ansehen.' }}</p>
     </div>
   } @else {
-  <app-field label="Titel" [error]="titleError()">
-    <input id="entry-title" formControlName="title" maxlength="120" required [placeholder]="editor() === 'event' ? 'z. B. Teammeeting' : 'z. B. Präsentation vorbereiten'" />
-  </app-field>
-  @if (editor() === 'event') {
+  <!-- Bausteine, die beide Formulare benutzen (bisherige und neue Navigation) -->
+  <ng-template #who>
     <!-- Wer sieht den Termin? Neu ist er privat; teilen mit einem gemeinsamen Kalender und/oder mit Personen,
          für die mein Kalender freigegeben ist (31.10.2026, wie Outlook) -->
     <div class="cal-choice">
@@ -192,6 +215,191 @@
         <p class="cal-choice__hint">Mit „Kalender teilen“ über dem Kalender gibst du ihn für Personen aus deinem Kreis frei – dann kannst du einzelne Termine mit ihnen teilen.</p>
       }
     </div>
+  </ng-template>
+  <ng-template #clash>
+    @if (overlaps().length) {
+      <p class="overlap-note" role="note">
+        <app-icon name="info" aria-hidden="true" />Überschneidet sich mit
+        @for (o of overlaps(); track o.id + o.starts_at; let last = $last) {<b>{{ o.title }}</b> ({{ readOnlyWhen(o).split(' · ')[1] }}){{ last ? '' : ', ' }}}
+      </p>
+    }
+  </ng-template>
+  <ng-template #rule>
+      @if (form.controls.recurrence.value === 'custom') {
+        <app-org-recurrence-editor [(draft)]="draft" [startDay]="form.controls.date.value" />
+        @if (draftProblem()) {
+          <p class="field-error" role="alert">{{ draftProblem() }}</p>
+        }
+      }
+  </ng-template>
+  <ng-template #tags>
+    <fieldset class="tag-field">
+      <legend>Schlagwörter <span class="muted">(optional)</span></legend>
+      <div class="tag-field__chips">
+        @for (t of plannerTags(); track t.id) {
+          <button type="button" class="tag-chip" [attr.aria-pressed]="taskTagIds().includes(t.id)" (click)="toggleTaskTag(t.id)">#{{ t.name }}</button>
+        }
+        <span class="tag-field__new">
+          <label class="sr-only" for="task-new-tag">Neues Schlagwort</label>
+          <input
+            id="task-new-tag"
+            maxlength="40"
+            placeholder="+ Schlagwort"
+            [value]="newTagName()"
+            (input)="newTagName.set($any($event.target).value)"
+            (keydown.enter)="addTaskTag($event)"
+          />
+        </span>
+      </div>
+    </fieldset>
+  </ng-template>
+  <ng-template #taskExtras>
+    @if (editingTask(); as task) {
+      @if (!task.parent_id) {
+        <app-org-task-details [task]="task" [tasks]="tasks()" (changed)="reloadTasksPublic()" (feedback)="showFeedback($event)" />
+      }
+      <button type="button" class="link-btn task-archive" [disabled]="saving()" (click)="archiveEditing()">
+        <app-icon name="archive" aria-hidden="true" />Archivieren
+      </button>
+    }
+  </ng-template>
+  <ng-template #oldProject>
+    @if (form.controls.project.value) {
+      <app-field label="Projekt (Freitext, alt)" [optional]="true" hint="Früheres Freitext-Projekt – besser oben ein Projekt wählen.">
+        <input id="task-project" formControlName="project" maxlength="60" />
+      </app-field>
+    }
+  </ng-template>
+  <ng-template #text>
+  <app-field label="Beschreibung" [optional]="true">
+    <textarea id="entry-description" formControlName="description" rows="3" maxlength="5000"></textarea>
+  </app-field>
+  </ng-template>
+  <ng-template #linked>
+  @if (editId() && !foreignEvent()) {
+    <app-connections [objectType]="editor() === 'event' ? 'CALENDAR_EVENT' : 'TASK'" [objectId]="editId()!" />
+  }
+  </ng-template>
+  @if (navigationV3()) {
+  <div class="form-quiet">
+    <app-field class="form-quiet__title" label="Titel" [error]="titleError()">
+      <input id="entry-title" formControlName="title" maxlength="120" required [placeholder]="editor() === 'event' ? 'z. B. Elternabend' : 'z. B. Rezept abholen'" />
+    </app-field>
+    @if (editor() === 'event') {
+      @if (editingSeries()) {
+        <fieldset class="scope-cards">
+          <legend>Der Termin wiederholt sich. Was soll sich ändern?</legend>
+          @for (o of scopeOptions; track o.value) {
+            @let t = scopeTexts()[o.value];
+            <label class="scope-cards__opt" [class.is-on]="scope() === o.value">
+              <input type="radio" name="series-scope" [value]="o.value" [checked]="scope() === o.value" (change)="scope.set(o.value)" />
+              <span><b>{{ t.label }}</b><small>{{ t.note }}</small></span>
+            </label>
+          }
+        </fieldset>
+      }
+      <app-field label="Tag" [error]="dateError()">
+        <app-date-picker mode="date" formControlName="date" [disabled]="dateLocked()" />
+      </app-field>
+      <label class="form-quiet__check"><span>Ganztägig</span><input type="checkbox" formControlName="all_day" /></label>
+      @if (!form.controls.all_day.value) {
+        <app-field label="Beginn">
+          <app-time-picker formControlName="start_time" [clearable]="true" placeholder="Offen" />
+        </app-field>
+        <app-field label="Ende" [error]="endError()">
+          <app-time-picker formControlName="end_time" [clearable]="true" placeholder="Offen" />
+        </app-field>
+      }
+      <ng-container [ngTemplateOutlet]="clash" />
+      @if (scope() !== 'one' || !editingSeries()) {
+        <app-field label="Wiederholen">
+          <app-select formControlName="recurrence" [options]="eventRepeatOptions" />
+        </app-field>
+        <ng-container [ngTemplateOutlet]="rule" />
+        @if (reminderChannel(); as channel) {
+          <app-org-reminder-picker [quiet]="true" [(selected)]="reminderMinutes" [allDay]="form.controls.all_day.value || !form.controls.start_time.value" [channel]="channel" />
+        }
+        <div class="form-quiet__block"><ng-container [ngTemplateOutlet]="who" /></div>
+      } @else {
+        <p class="form-quiet__note">Wiederholung, Erinnerung und Kalender gelten für die ganze Serie. Wähle dafür „{{ scopeTexts().all.label }}“.</p>
+      }
+    } @else {
+      <app-field label="Fällig am" [error]="dueError()">
+        <app-date-picker mode="date" formControlName="due_date" [clearable]="true" placeholder="Ohne Datum" />
+      </app-field>
+      <app-field label="Uhrzeit" [error]="timeError()">
+        <app-time-picker formControlName="due_time" [clearable]="true" placeholder="Offen" />
+      </app-field>
+      <app-field label="Wiederholen">
+        <app-select formControlName="recurrence" [options]="repeatOptions" />
+      </app-field>
+      @if (reminderChannel(); as channel) {
+        @if (form.controls.due_date.value) {
+          <app-org-reminder-picker [quiet]="true" [(selected)]="reminderMinutes" [allDay]="!form.controls.due_time.value" [channel]="channel" />
+        }
+      }
+      <app-field label="Priorität">
+        <app-select formControlName="priority" [options]="priorityOptions" />
+      </app-field>
+      @if (editId()) {
+        <app-field label="Status">
+          <app-select formControlName="status" [options]="statusOptions()" />
+        </app-field>
+      }
+    }
+
+    <!-- Seltene Angaben: erst auf Wunsch, beim Bearbeiten offen, sobald etwas darin steht -->
+    @if (!moreShown()) {
+      <button type="button" class="form-quiet__more" (click)="showMore()">
+        <app-icon name="plus" aria-hidden="true" />{{ editor() === 'event' ? 'Ort, Kategorie, Zeitzone, Beschreibung' : 'Projekt, Liste, Dauer, Beschreibung' }}
+      </button>
+    } @else {
+      @if (editor() === 'event') {
+        <app-field label="Ort" class="form-quiet__first">
+          <app-place-input inputId="event-location" formControlName="location" [maxLength]="240" placeholder="z. B. Praxis Dr. Weber" />
+        </app-field>
+        <app-field label="Endet am" [error]="endDateError()">
+          <app-date-picker mode="date" formControlName="end_date" [clearable]="true" placeholder="Am selben Tag" />
+        </app-field>
+        @if (scope() !== 'one' || !editingSeries()) {
+          <app-field label="Kategorie">
+            <app-select formControlName="category" [options]="categoryOptions" />
+          </app-field>
+        }
+        @if (!form.controls.all_day.value) {
+          <app-field label="Zeitzone">
+            <app-select formControlName="timezone" [options]="timezoneChoices()" inputId="event-timezone" />
+          </app-field>
+        }
+      } @else {
+        <app-field label="Projekt oder Ziel" class="form-quiet__first">
+          <app-select formControlName="project_id" [options]="projectOptions()" />
+        </app-field>
+        <app-field label="Liste">
+          <app-select formControlName="list_id" [options]="listOptions()" />
+        </app-field>
+        <app-field label="Dauer">
+          <app-select formControlName="estimated" [options]="estimateOptions" />
+        </app-field>
+        <app-field label="Kategorie">
+          <app-select formControlName="task_category" [options]="taskCategoryOptions" />
+        </app-field>
+        <ng-container [ngTemplateOutlet]="oldProject" />
+        <div class="form-quiet__block"><ng-container [ngTemplateOutlet]="tags" /></div>
+      }
+      <div class="form-quiet__block"><ng-container [ngTemplateOutlet]="text" /></div>
+    }
+    @if (editor() === 'task' && editingTask()) {
+      <div class="form-quiet__block"><ng-container [ngTemplateOutlet]="taskExtras" /></div>
+    }
+    <ng-container [ngTemplateOutlet]="linked" />
+  </div>
+  } @else {
+  <app-field label="Titel" [error]="titleError()">
+    <input id="entry-title" formControlName="title" maxlength="120" required [placeholder]="editor() === 'event' ? 'z. B. Teammeeting' : 'z. B. Präsentation vorbereiten'" />
+  </app-field>
+  @if (editor() === 'event') {
+    <ng-container [ngTemplateOutlet]="who" />
     @if (editingSeries()) {
       <!-- Planner Phase 05: Serie – für welche Vorkommen gilt die Änderung (und das Löschen)? -->
       <fieldset class="series-scope">
@@ -235,12 +443,7 @@
         <button type="button" class="link-btn tz-toggle" (click)="timezoneOpen.set(true)"><app-icon name="clock" aria-hidden="true" />Zeitzone: {{ form.controls.timezone.value.replace('_', ' ') }} – ändern</button>
       }
     }
-    @if (overlaps().length) {
-      <p class="overlap-note" role="note">
-        <app-icon name="info" aria-hidden="true" />Überschneidet sich mit
-        @for (o of overlaps(); track o.id + o.starts_at; let last = $last) {<b>{{ o.title }}</b> ({{ readOnlyWhen(o).split(' · ')[1] }}){{ last ? '' : ', ' }}}
-      </p>
-    }
+    <ng-container [ngTemplateOutlet]="clash" />
     @if (scope() !== 'one' || !editingSeries()) {
       <div class="field-row">
         <app-field label="Wiederholung">
@@ -250,12 +453,7 @@
           <app-select formControlName="category" [options]="categoryOptions" />
         </app-field>
       </div>
-      @if (form.controls.recurrence.value === 'custom') {
-        <app-org-recurrence-editor [(draft)]="draft" [startDay]="form.controls.date.value" />
-        @if (draftProblem()) {
-          <p class="field-error" role="alert">{{ draftProblem() }}</p>
-        }
-      }
+    <ng-container [ngTemplateOutlet]="rule" />
       @if (reminderChannel(); as channel) {
         <app-org-reminder-picker [(selected)]="reminderMinutes" [allDay]="form.controls.all_day.value || !form.controls.start_time.value" [channel]="channel" />
       }
@@ -302,50 +500,18 @@
         <app-select formControlName="status" [options]="statusOptions()" />
       </app-field>
     }
-    <fieldset class="tag-field">
-      <legend>Schlagwörter <span class="muted">(optional)</span></legend>
-      <div class="tag-field__chips">
-        @for (t of plannerTags(); track t.id) {
-          <button type="button" class="tag-chip" [attr.aria-pressed]="taskTagIds().includes(t.id)" (click)="toggleTaskTag(t.id)">#{{ t.name }}</button>
-        }
-        <span class="tag-field__new">
-          <label class="sr-only" for="task-new-tag">Neues Schlagwort</label>
-          <input
-            id="task-new-tag"
-            maxlength="40"
-            placeholder="+ Schlagwort"
-            [value]="newTagName()"
-            (input)="newTagName.set($any($event.target).value)"
-            (keydown.enter)="addTaskTag($event)"
-          />
-        </span>
-      </div>
-    </fieldset>
+    <ng-container [ngTemplateOutlet]="tags" />
     @if (reminderChannel(); as channel) {
       <app-org-reminder-picker [(selected)]="reminderMinutes" [allDay]="!form.controls.due_time.value" [channel]="channel" [disabled]="!form.controls.due_date.value" />
       @if (!form.controls.due_date.value) {
         <p class="muted field-note">Erinnerungen brauchen ein Fälligkeitsdatum.</p>
       }
     }
-    @if (editingTask(); as task) {
-      @if (!task.parent_id) {
-        <app-org-task-details [task]="task" [tasks]="tasks()" (changed)="reloadTasksPublic()" (feedback)="showFeedback($event)" />
-      }
-      <button type="button" class="link-btn task-archive" [disabled]="saving()" (click)="archiveEditing()">
-        <app-icon name="archive" aria-hidden="true" />Archivieren
-      </button>
-    }
-    @if (form.controls.project.value) {
-      <app-field label="Projekt (Freitext, alt)" [optional]="true" hint="Früheres Freitext-Projekt – besser oben ein Projekt wählen.">
-        <input id="task-project" formControlName="project" maxlength="60" />
-      </app-field>
-    }
+    <ng-container [ngTemplateOutlet]="taskExtras" />
+    <ng-container [ngTemplateOutlet]="oldProject" />
   }
-  <app-field label="Beschreibung" [optional]="true">
-    <textarea id="entry-description" formControlName="description" rows="3" maxlength="5000"></textarea>
-  </app-field>
-  @if (editId() && !foreignEvent()) {
-    <app-connections [objectType]="editor() === 'event' ? 'CALENDAR_EVENT' : 'TASK'" [objectId]="editId()!" />
+    <ng-container [ngTemplateOutlet]="text" />
+    <ng-container [ngTemplateOutlet]="linked" />
   }
   }
 </app-modal-form>

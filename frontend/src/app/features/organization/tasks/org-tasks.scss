@@ -307,3 +307,64 @@
     opacity: 0.6;
   }
 }
+
+// ---- Neue Navigation (V3): drei Ansichten zuerst, Werkzeuge auf Wunsch, Eingabe unten ----
+.is-v3 {
+  .tmain { padding: var(--space-5) var(--space-4) var(--space-4); }
+  .tmain__head h2 { font-family: var(--font-display); font-size: clamp(1.75rem, 1.5rem + 1vw, 2rem); font-weight: var(--fw-semibold); letter-spacing: -0.02em; line-height: 1.1; }
+  .tnav__more { display: none; }
+  .group-h { margin-top: var(--space-5); font-size: var(--fs-label); font-weight: var(--fw-medium); }
+  .row { border-radius: 0; }
+  .rows > .row + .row { border-top: var(--border-width) solid var(--border-subtle); }
+  .rows { gap: 0; }
+}
+.tmain__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-secondary);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  app-icon { width: 18px; height: 18px; }
+  &:hover { color: var(--text-primary); }
+  &:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+}
+.tmain__tools--row { display: flex; justify-content: space-between; margin: var(--space-3) 0 var(--space-2); }
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: var(--space-4) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-width) solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--surface-card);
+  &:empty { display: none; }
+  .capture { margin: 0; border-color: var(--border-control); }
+  // Der Tipp erscheint, sobald man schreibt – vorher ist nur das Feld da
+  .capture__hint { display: none; margin-bottom: 0; }
+  .capture:focus-within + .capture__hint { display: flex; }
+}
+@media (max-width: 900px) {
+  .is-v3 {
+    .tnav { flex-wrap: wrap; overflow: visible; }
+    .tnav__views, .tnav__lists { flex-wrap: wrap; }
+    .tnav__more { display: inline-flex; padding: 0 var(--space-1); border-color: transparent; background: none; }
+    .tnav, .tnav ul { gap: var(--space-1); }
+    .tnav__item { padding: 0 var(--space-3); }
+    .tnav__item app-icon { display: none; }
+    .tnav__more app-icon { display: block; width: 16px; height: 16px; }
+    &:not(.is-open) { .is-extra, .tnav__lists { display: none; } }
+  }
+}
+@media (max-width: 760px) {
+  // über der Leiste am unteren Rand (wie app-mobile-action)
+  .dock { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+}
+.is-v3 + app-scope-note { display: block; margin-top: var(--space-4); }

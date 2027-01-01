@@ -73,3 +73,37 @@ app-field [aria-invalid='true'] {
   color: var(--text);
 }
 .form-section__hint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+
+/* Ruhiges Formular (neue Navigation, zuerst Organisation): jede Angabe ist eine Zeile – links der Name, rechts der Wert,
+   dazwischen eine Haarlinie statt eines Kastens. Dieselben Felder, nur anders gesetzt. */
+.form-quiet { display: grid; grid-template-columns: minmax(0, 1fr); }
+.form-quiet > *:not(:first-child) { border-top: var(--border-width) solid var(--border-subtle); }
+.form-quiet > app-field .field__control { flex-direction: row; align-items: center; gap: var(--space-3); min-height: 56px; }
+.form-quiet > app-field .field__label { flex: 0 0 auto; max-width: 45%; color: var(--text-secondary); font-size: var(--fs-body); font-weight: var(--fw-regular); }
+.form-quiet > app-field .field__control > :not(.field__label) { flex: 1; min-width: 0; }
+.form-quiet > app-field .field__hint, .form-quiet > app-field .field__error { margin: 0 0 var(--space-3); }
+.form-quiet > app-field .dp__trigger, .form-quiet > app-field .tp__trigger, .form-quiet > app-field .select__trigger,
+.form-quiet > app-field input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+  padding-inline: 0; border-color: transparent; background: transparent; font-size: var(--fs-body); font-weight: var(--fw-medium); text-align: right;
+}
+.form-quiet > app-field .dp__icon, .form-quiet > app-field .tp__icon, .form-quiet > app-field .select__chevron { width: 18px; height: 18px; color: var(--text-secondary); stroke: var(--text-secondary); }
+.form-quiet > app-field .place__icon { display: none; }
+.form-quiet > app-field.form-quiet__title .field__control { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: var(--space-3); }
+.form-quiet > app-field.form-quiet__title .field__label { max-width: none; font-size: var(--fs-secondary); }
+.form-quiet > app-field.form-quiet__title input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+  min-height: 52px; border-width: 0 0 2px; border-bottom-color: var(--accent); border-radius: 0; font-size: 24px; font-weight: var(--fw-semibold); letter-spacing: -0.01em; text-align: left;
+}
+/* Fokus im Titel: die Linie wird kräftig statt eines Kastens um die große Schrift */
+.form-quiet > app-field.form-quiet__title input:focus-visible { outline-color: transparent; box-shadow: 0 2px 0 var(--accent); }
+.form-quiet > app-field.form-quiet__title input::placeholder { color: var(--text-muted); font-weight: var(--fw-regular); }
+.form-quiet > .form-quiet__title + * { border-top: 0; }
+.form-quiet__check { display: flex; align-items: center; justify-content: space-between; min-height: 56px; color: var(--text-secondary); cursor: pointer; }
+.form-quiet__block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding-block: var(--space-4); }
+.form-quiet__note { margin: 0; padding-block: var(--space-3); color: var(--text-secondary); font-size: var(--fs-secondary); }
+.form-quiet__more {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 0; border: 0; background: none; color: var(--text-secondary);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.form-quiet__more app-icon { flex: none; width: 24px; height: 24px; color: var(--text-link); }
+.form-quiet__more:hover { color: var(--text-primary); }
+.form-quiet__more:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }

@@ -26,7 +26,7 @@ import { ScopeNote } from '../../shared/ui/scope-note/scope-note';
 import { CalendarShares, DayRange, EventInput, EventReminder, OrganisationApi, PersonalEvent, PersonalNote, PersonalTask, PlannerProject, PlannerTag, Repeat, SeriesScope, SharedCalendar, TaskInput, TaskList, TaskTimeBlock } from './data/organization-api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { CalendarFilters, NO_FILTERS, RecurrenceDraft, WeekStart, browserTimezone, defaultDraft, describeRule, draftError, draftToRule, overlapping, ruleToDraft, timezoneOptions } from './shared/calendar-logic';
-import { EventTimes, eventTimes, formTimes, isTimesError, reminderDiff, seriesTimes } from './shared/event-form-logic';
+import { seriesScopeTexts, EventTimes, eventTimes, formTimes, isTimesError, reminderDiff, seriesTimes } from './shared/event-form-logic';
 import { isoToZoned } from './shared/calendar-logic';
 import { OrgRecurrenceEditor } from './calendar/org-recurrence-editor';
 import { OrgReminderPicker, ReminderChannel } from './calendar/org-reminder-picker';
@@ -50,6 +50,9 @@ import { deadlineEvent } from './shared/project-logic';
 import { OrgProjects, ProjectRequest } from './projects/org-projects';
 import { OrgImportDialog } from './calendar/org-import-dialog';
 import { OrgSubscriptions } from './calendar/org-subscriptions';
+import { NgTemplateOutlet } from '@angular/common';
+import { NavigationV3 } from '../../shared/features/navigation/navigation-v3';
+import { OrgLeaf } from './today/org-leaf';
 import { OrgToday, OverviewTarget } from './today/org-today';
 import type { QuickCreateSubmit } from './shared/ui/planner-quick-create';
 import { GuideService } from '../../core/onboarding/guide.service';
@@ -113,7 +116,7 @@ function apiFieldError(error: unknown, field: string): string {
   standalone: true,
   imports: [AreaTabs, 
     MobileAction, ErrorNoticeDirective, AppShell, AppIcon, ConnectionsSection, Field, ModalForm, ReactiveFormsModule,
-    AppSelect, AppDatePicker, AppTimePicker, OrgCalendar, OrgRecurrenceEditor, OrgReminderPicker, OrgCalendars, OrgDaySheet, OrgSourceSheet, PlaceInput, OrgHouseholdTasks, OrgTasks, OrgTaskDetails, OrgNotes, OrgProjects, OrgToday, ScopeNote, OrgImportDialog, OrgSubscriptions, SaveFeedback, StartGuide,
+    AppSelect, AppDatePicker, AppTimePicker, OrgCalendar, OrgRecurrenceEditor, OrgReminderPicker, OrgCalendars, OrgDaySheet, OrgSourceSheet, PlaceInput, OrgHouseholdTasks, OrgTasks, OrgTaskDetails, OrgNotes, OrgProjects, OrgToday, OrgLeaf, NgTemplateOutlet, ScopeNote, OrgImportDialog, OrgSubscriptions, SaveFeedback, StartGuide,
   ],
   templateUrl: './organization.html',
   styleUrl: './organization.scss',
@@ -133,6 +136,13 @@ export class Organisation {
   /** Planner Phase 08: im geöffneten Projekt kein „Projekt anlegen“ – dort zählen Zurück und Abschließen. */
   readonly projectDetailOpen = signal(false);
   readonly headAction = computed(() => (this.tab() === 'projects' && this.projectDetailOpen() ? '' : HEAD_ACTIONS[this.tab()]));
+
+  /** Neue Navigation (D42): Kalenderblatt, ruhige Formulare und Aufgabenliste. Aus = alles wie bisher. */
+  protected readonly navigationV3 = inject(NavigationV3).enabled;
+  /** Kopfknopf: auf dem Kalenderblatt steht „Termin hinzufügen“ schon in der Karte. */
+  protected readonly headButton = computed(() => (this.navigationV3() && this.tab() === 'today' ? '' : this.headAction()));
+  /** Schwebender Knopf am Handy: in der neuen Aufgabenliste steht an derselben Stelle das Eingabefeld. */
+  protected readonly floatButton = computed(() => (this.navigationV3() && this.tab() === 'tasks' ? '' : this.headButton()));
 
   // ---------- Daten ----------
   readonly events = signal<PersonalEvent[]>([]);
@@ -174,6 +184,8 @@ export class Organisation {
   readonly error = signal('');
   readonly eventsError = signal('');
   private range: DayRange | null = null;
+  /** Zeitraum, dessen Termine schon da sind (Kalenderblatt: Blättern ohne „keine Termine“ während des Ladens). */
+  protected readonly eventsRange = signal<DayRange | null>(null);
 
   // ---------- Kalender ----------
   readonly selectedDay = signal(localDay(new Date()));
@@ -448,6 +460,16 @@ export class Organisation {
   /** null = kein funktionierender Kanal (Push auf dem Server nicht eingerichtet) → keine Erinnerungen im Formular. */
   readonly reminderChannel = signal<ReminderChannel | null>(null);
   readonly timezoneOpen = signal(false);
+  /** Neue Navigation: seltene Angaben („Ort, Kategorie, Zeitzone …“) aufgeklappt. */
+  protected readonly moreOpen = signal(false);
+  protected readonly moreShown = computed(() => this.moreOpen() || !!this.endDateError());
+  /** Aufklappen und gleich ins erste neue Feld – der Knopf selbst verschwindet. */
+  protected showMore() {
+    this.moreOpen.set(true);
+    setTimeout(() => document.querySelector<HTMLElement>('.form-quiet__first :is(input, button)')?.focus());
+  }
+  /** Serie ändern in ganzen Worten: „Nur Montag, 21. Dezember“. */
+  protected readonly scopeTexts = computed(() => seriesScopeTexts(this.editingEvent()));
   readonly timezoneChoices = computed(() => timezoneOptions(browserTimezone(), this.form.controls.timezone.value));
   readonly foreignZone = computed(() => this.formValue().timezone !== browserTimezone());
   /** Formularwerte als Signal (für Hinweise wie Überschneidungen). */
@@ -577,6 +599,7 @@ export class Organisation {
           // Nur übernehmen, wenn noch derselbe Zeitraum gilt (schnelles Blättern).
           if (this.range === range) {
             this.events.set(events);
+            this.eventsRange.set(range);
             this.eventsLoading.set(false);
           }
         },
@@ -680,7 +703,15 @@ export class Organisation {
   /** „Heute“ braucht nur die Termine dieses Tages (der Kalender lädt seinen Zeitraum selbst, sobald er erscheint). */
   loadToday() {
     const day = localDay(new Date());
-    this.loadEvents({ start: day, end: day });
+    // Das Kalenderblatt zeigt auch die nächsten Tage und blättert ohne Warten
+    this.loadEvents(this.navigationV3() ? { start: addDays(day, -7), end: addDays(day, 14) } : { start: day, end: day });
+  }
+  /** Kalenderblatt: auf einen Tag geblättert – nur nachladen, was der geladene Zeitraum nicht enthält. */
+  protected leafDay(day: string) {
+    const r = this.range;
+    if (r && !this.eventsError() && day >= r.start && day <= r.end) return;
+    const today = localDay(new Date());
+    this.loadEvents({ start: [addDays(day, -14), today].sort()[0], end: [addDays(day, 14), addDays(today, 14)].sort()[1] });
   }
 
   selectTab(tab: OrgTab) {
@@ -718,6 +749,7 @@ export class Organisation {
         ? { title, ...(date ? { date } : {}), all_day: !time, start_time: time, end_time: endTime, end_date: date && endTime && endTime < time ? addDays(date, 1) : '' }
         : { title, due_date: date, due_time: time },
     );
+    if (this.form.controls.end_date.value) this.moreOpen.set(true);
     this.formValue.set(this.form.getRawValue());
     this.unsaved.carry();
   }
@@ -925,6 +957,7 @@ export class Organisation {
     this.editingSeries.set(false);
     this.scope.set('all');
     this.timezoneOpen.set(false);
+    this.moreOpen.set(!!item && this.hasMore(item));
     this.draft.set(defaultDraft(day ?? localDay(new Date())));
     this.reminderMinutes.set([]);
     this.reminderRows = [];
@@ -942,7 +975,7 @@ export class Organisation {
       // man, ob die Änderung nur für dieses, für dieses und alle folgenden oder für alle Vorkommen gilt.
       const zone = item.timezone || browserTimezone();
       this.editingSeries.set(!!item.recurrence);
-      this.scope.set(item.recurrence && item.exception_id ? 'one' : 'all');
+      this.scope.set(item.recurrence && (item.exception_id || this.navigationV3()) ? 'one' : 'all');
       if (item.recurrence === 'custom') this.draft.set(ruleToDraft(item.rrule ?? '', item.start_date ?? localDay(new Date(item.starts_at))) ?? defaultDraft(localDay(new Date(item.starts_at))));
       this.form.patchValue({
         ...formTimes(item, zone),
@@ -987,6 +1020,13 @@ export class Organisation {
         error: () => undefined,
       });
     }
+  }
+
+  /** Steht in den seltenen Angaben schon etwas, sind sie beim Öffnen sichtbar. */
+  private hasMore(item: PersonalEvent | PersonalTask): boolean {
+    if (item.description) return true;
+    if (!('starts_at' in item)) return !!(item.list_id || item.project_id || item.project || item.category || item.estimated_minutes || item.tag_ids?.length);
+    return !!item.location || (item.category ?? 'sonstiges') !== 'sonstiges' || (!!item.timezone && item.timezone !== browserTimezone()) || !!formTimes(item, item.timezone || browserTimezone()).end_date;
   }
 
   close() {

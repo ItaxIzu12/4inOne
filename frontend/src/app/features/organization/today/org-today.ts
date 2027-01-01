@@ -79,6 +79,9 @@ export class OrgToday implements OnInit {
   // ---------- Zeit ----------
   protected readonly now = signal(new Date());
   protected readonly today = computed(() => localDay(this.now()));
+  /** Neue Navigation (org-leaf.ts): im Kalenderblatt gewählter Tag; null = heute. In der bisherigen Ansicht immer heute. */
+  protected readonly picked = signal<string | null>(null);
+  protected readonly shown = computed(() => this.picked() ?? this.today());
   protected readonly todayLong = computed(() => longDay(this.today()).replace(/ \d{4}$/, ''));
 
   constructor() {
@@ -117,12 +120,12 @@ export class OrgToday implements OnInit {
 
   // ---------- Tagesagenda ----------
   /** Nur die Termine dieses Tages – beim Wechsel aus dem Kalender liegen kurz noch die des ganzen Monats vor. */
-  private readonly todayEvents = computed(() => eventsOn(this.events(), this.today()));
-  protected readonly line = computed(() => dayLine(this.todayEvents(), this.today(), this.now()));
-  protected readonly next = computed(() => nextUp(this.todayEvents(), this.now()));
+  protected readonly dayEvents = computed(() => eventsOn(this.events(), this.shown()));
+  protected readonly line = computed(() => dayLine(this.dayEvents(), this.shown(), this.now()));
+  protected readonly next = computed(() => nextUp(this.dayEvents(), this.now()));
   /** Wohin Termine und Aufgaben gehören („✈ Berlin Wochenende“) – ein Abruf je Art, nur für echte (eigene) Einträge. */
-  protected readonly eventLinks = connectionHints('CALENDAR_EVENT', () => this.todayEvents().filter((e) => e.id > 0).map((e) => e.id));
-  protected readonly eventCount = computed(() => this.todayEvents().length);
+  protected readonly eventLinks = connectionHints('CALENDAR_EVENT', () => this.dayEvents().filter((e) => e.id > 0).map((e) => e.id));
+  protected readonly eventCount = computed(() => this.dayEvents().length);
   /** Der Tag ist (für freie Zeit) vorbei: nach 22:00. */
   protected readonly dayOver = computed(() => this.now().getHours() * 60 + this.now().getMinutes() >= DAY_END_MIN);
 
@@ -134,7 +137,11 @@ export class OrgToday implements OnInit {
   protected readonly picking = signal(false);
   protected readonly focusMax = FOCUS_MAX;
   protected readonly focusList = computed(() => focusRows(this.focus(), this.tasks()));
-  private readonly focusIds = computed(() => new Set(this.focus().map((f) => f.task.id)));
+  protected readonly focusIds = computed(() => new Set(this.focus().map((f) => f.task.id)));
+  /** Aufgaben, die schon an anderer Stelle der Übersicht stehen und in der Liste nicht noch einmal erscheinen. */
+  protected placedIds(): ReadonlySet<number> {
+    return this.focusIds();
+  }
   protected readonly progress = computed(() => focusProgress(this.focusList()));
   protected readonly candidates = computed(() => focusCandidates(this.tasks(), this.focusIds(), this.today()));
   protected readonly canAddFocus = computed(() => this.focus().length < FOCUS_MAX);
@@ -191,7 +198,7 @@ export class OrgToday implements OnInit {
   }
 
   // ---------- Aufgaben ----------
-  protected readonly taskGroups = computed(() => overviewTasks(this.tasks(), this.today(), this.focusIds()));
+  protected readonly taskGroups = computed(() => overviewTasks(this.tasks(), this.today(), this.placedIds()));
   /** Höchstens TASKS_SHOWN Zeilen über alle Gruppen, Überfälliges zuerst. */
   protected readonly shownTasks = computed(() => {
     const g = this.taskGroups();

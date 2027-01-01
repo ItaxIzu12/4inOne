@@ -2812,6 +2812,27 @@ Phase 09. Keine neuen Farben, Schriften, Symbole, Endpunkte oder Rechte. Reiter 
 - **Abschluss:** erst der Betrag (44 px, als Vorschlag benannt), dann Datum und Geschäft, die Artikel zum Aufklappen. „Ohne Betrag
   abschließen“ ist ein gleich hoher, umrandeter Knopf. Gebucht wird weiter erst mit dem Knopf, der den Betrag nennt.
 
+## Organisation in der neuen Navigation (01.01.2027, D42, V3)
+
+Version A „Kalenderblatt“, freigegeben 01.01.2027. Hinter `environment.navigationV3`; ohne Schalter bleiben Übersicht, Formulare
+und Aufgabenliste aus Planner Phase 04 bis 06. Keine neuen Farben, Schriften, Symbole, Endpunkte oder Rechte. Alle fünf Reiter bleiben.
+
+- **Kalenderblatt** (`organization/today/org-leaf*`, erbt Daten und Tagesfokus von `OrgToday`): eine Karte, zwei Seiten. Links der Tag
+  auf `--organization-soft` mit großer Zahl in `--organization-accent`, darunter die Termine; die einzige Fläche in Bereichsfarbe.
+  Pfeile blättern tageweise, „Zurück zu heute“ erscheint nur auf anderen Tagen. Unter 900 px untereinander, der Tag zuerst.
+- **„Zu tun“** rechts auf Weiß, immer für heute: „Zuerst“ (Tagesfokus, höchstens drei, hinter „Ändern“ wählbar), „Heute“ und
+  Wichtiges „Ohne Datum“. Jede Aufgabe steht einmal: Heute Eingeplantes steht links und lässt sich dort abhaken. Überfälliges
+  nennt die Dauer („Seit 2 Tagen überfällig“). „Aufgabe hinzufügen“ öffnet ein Feld an Ort und Stelle.
+- **Darunter** drei Spalten ohne Karten, Haarlinien: „Nächste Tage“ (fünf Einträge), „Notizen“, „Projekte und Ziele“. Die Leiste
+  „Schnell anlegen“, „Als Nächstes“ und die freie Zeit zwischen Terminen entfallen hier.
+- **Ruhiges Formular** (`.form-quiet` in `form-controls.css`): Titel groß mit Linie, danach Zeilen mit Name links und Wert rechts,
+  mindestens 56 px. Seltene Angaben liegen hinter einer Zeile („Ort, Kategorie, Zeitzone, Beschreibung“), der Fokus springt ins erste
+  neue Feld. Erinnerungen sind eine Zeile mit Auswahl als Text (`app-org-reminder-picker [quiet]`).
+- **Serien** (`.scope-cards`): drei Karten in ganzen Worten, „Nur Montag, 21. Dezember“ vorgewählt, „Ab dem 21. Dezember“, „Alle
+  Termine der Serie“. Löschen richtet sich nach derselben Auswahl.
+- **Aufgabenliste:** Heute, Demnächst, Alle zuerst; die übrigen Ansichten und Listen am Handy hinter „Mehr“. „Alle“ ist nach
+  Dringlichkeit gruppiert. Sortieren, Suchen und Filter hinter „Suchen und ordnen“. Das Feld „Aufgabe hinzufügen“ bleibt unten stehen.
+
 ## Finanzen in der neuen Navigation (30.12.2026, D42, V3)
 
 Hinter `environment.navigationV3`; `app-private-finance` trägt dann `.finance-v3`. Die fünf Reiter und alle Funktionen bleiben,

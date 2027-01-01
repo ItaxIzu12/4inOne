@@ -44,7 +44,7 @@ import { PlannerPriority, PlannerPriorityLevel } from './planner-priority';
             <span class="ptr__status">{{ status() }}</span>
           }
           @if (late() && !done()) {
-            <span class="ptr__late"><app-icon name="clock" aria-hidden="true" />Überfällig</span>
+            <span class="ptr__late"><app-icon name="clock" aria-hidden="true" />{{ lateText() }}</span>
           }
           @if (due()) {
             <span class="num">{{ due() }}</span>
@@ -123,6 +123,8 @@ export class PlannerTaskRow {
   /** Fälligkeit als fertiger Text („Heute, 14:00“, „Fr., 12. Dez.“) – die Seite formatiert. */
   readonly due = input('');
   readonly late = input(false);
+  /** Wortlaut bei `late` („Seit 2 Tagen überfällig“). */
+  readonly lateText = input('Überfällig');
   readonly priority = input<PlannerPriorityLevel | null>(null);
   readonly project = input('');
   readonly subtasks = input<{ total: number; done: number } | null>(null);

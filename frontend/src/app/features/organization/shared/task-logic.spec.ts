@@ -1,6 +1,6 @@
 import { PersonalTask } from '../data/organization-api.service';
 import {
-  applyTaskFilter, canMove, captureDefaults, groupForScope, isActive, parseCapture, quickDue, sortTasks, statusChoices, tasksInScope, timeHint,
+  applyTaskFilter, canMove, captureDefaults, groupByUrgency, groupForScope, isActive, parseCapture, quickDue, sortTasks, statusChoices, tasksInScope, timeHint,
   toggledStatus, undoItems,
 } from './task-logic';
 
@@ -106,5 +106,12 @@ describe('task-logic: Schnellerfassung, Zeit und Rückgängig', () => {
     expect(quickDue('tomorrow', now)).toBe('2026-12-11');
     expect(quickDue('next-week', now)).toBe('2026-12-14');
     expect(quickDue('none', now)).toBeNull();
+  });
+});
+
+describe('task-logic: „Alle“ nach Dringlichkeit (V3)', () => {
+  it('ordnet jede Aufgabe genau einer Gruppe zu und lässt leere weg', () => {
+    const groups = groupByUrgency([task(1, { due_date: '2026-12-09' }), task(2, { due_date: TODAY }), task(3), task(4)], TODAY);
+    expect(groups.map((g) => [g.label, g.late, g.tasks.map((t) => t.id)])).toEqual([['Überfällig', true, [1]], ['Heute', false, [2]], ['Ohne Datum', false, [3, 4]]]);
   });
 });

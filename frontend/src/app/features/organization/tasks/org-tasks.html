@@ -1,15 +1,18 @@
+<ng-template #note>
 <app-scope-note scope="private"
   >Deine persönlichen Aufgaben – nur für dich sichtbar. Gemeinsames für den Haushalt:
   <a routerLink="../haushalt" [queryParams]="{ tab: 'aufgaben' }">Haushalt → Aufgaben</a></app-scope-note
 >
+</ng-template>
+@if (!navigationV3()) {<ng-container [ngTemplateOutlet]="note" />}
 
-<div class="tasks-layout">
+<div class="tasks-layout" [class.is-v3]="navigationV3()" [class.is-open]="navOpen()">
   <!-- Ansichten und Listen: am Rechner links, am Handy als wischbare Zeile -->
   <nav class="tnav" aria-label="Aufgaben-Ansichten">
     <ul class="tnav__views">
       @for (v of views; track v.key) {
         @let target = v.key;
-        <li>
+        <li [class.is-extra]="isExtra(v.key) && !isScope({ kind: 'view', key: v.key })">
           <button
             type="button"
             class="tnav__item"
@@ -29,8 +32,11 @@
         </li>
       }
     </ul>
+    @if (navigationV3()) {
+      <button type="button" class="tnav__item tnav__more" aria-controls="tnav-more" [attr.aria-expanded]="navOpen()" (click)="navOpen.set(!navOpen())">{{ navOpen() ? 'Weniger' : 'Mehr' }}<app-icon [name]="navOpen() ? 'chevron-up' : 'chevron-down'" aria-hidden="true" /></button>
+    }
     <h3 class="tnav__h" id="tnav-lists">Listen</h3>
-    <ul class="tnav__lists" aria-labelledby="tnav-lists">
+    <ul class="tnav__lists" id="tnav-more" aria-labelledby="tnav-lists">
       @for (l of lists(); track l.id) {
         <li class="tnav__list">
           @if (renamingList() === l.id) {
@@ -96,6 +102,12 @@
       <h2 id="tasks-h">{{ title() }}</h2>
       <span class="tmain__count num">{{ visible().length }}</span>
       <span class="tmain__tools">
+        @if (navigationV3()) {
+          <button type="button" class="tmain__toggle" aria-controls="task-tools" [attr.aria-expanded]="toolsShown()" (click)="toggleTools()"><app-icon name="search" aria-hidden="true" />{{ toolsShown() ? 'Fertig' : 'Suchen und ordnen' }}</button>
+        } @else {<ng-container [ngTemplateOutlet]="tools" />}
+      </span>
+    </header>
+    <ng-template #tools>
         <label class="tmain__sort">
           <app-icon name="sort" aria-hidden="true" />
           <span class="sr-only">Sortieren nach</span>
@@ -110,9 +122,9 @@
             <app-icon name="check" aria-hidden="true" />{{ selecting() ? 'Fertig' : 'Auswählen' }}
           </button>
         }
-      </span>
-    </header>
+    </ng-template>
 
+    <ng-template #entry>
     @if (canCapture()) {
       <form class="capture" (submit)="submitCapture($event)">
         <app-icon name="plus" aria-hidden="true" />
@@ -144,7 +156,12 @@
         }
       </p>
     }
+    </ng-template>
+    @if (!navigationV3()) {<ng-container [ngTemplateOutlet]="entry" />}
 
+    <div id="task-tools">
+    @if (toolsShown()) {
+    @if (navigationV3()) {<div class="tmain__tools tmain__tools--row"><ng-container [ngTemplateOutlet]="tools" /></div>}
     <app-planner-filter-bar
       label="Aufgaben filtern"
       searchLabel="Aufgaben durchsuchen"
@@ -154,6 +171,8 @@
       [(query)]="query"
       [(active)]="active"
     />
+    }
+    </div>
 
     @if (selecting()) {
       <div class="bulk" role="toolbar" aria-label="Aktionen für die Auswahl">
@@ -219,6 +238,7 @@
                   [done]="t.status === 'DONE' || ticking"
                   [due]="d.text"
                   [late]="d.late"
+                  [lateText]="lateText(t)"
                   [priority]="t.priority"
                   [project]="projectName(t)"
                   [subtasks]="t.subtasks ?? null"
@@ -291,8 +311,10 @@
         </div>
       }
     }
+    @if (navigationV3()) {<div class="dock"><ng-container [ngTemplateOutlet]="entry" /></div>}
   </section>
 </div>
+@if (navigationV3()) {<ng-container [ngTemplateOutlet]="note" />}
 
 <app-confirm-dialog
   [open]="deleting() !== null"

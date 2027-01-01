@@ -137,6 +137,8 @@ Tage öffnen direkt „Termin hinzufügen“. In der Woche legt die freie Fläch
   einen Termin an), daneben die Aufgaben für heute und die angeheftete Notiz. Design: `docs/DESIGN_SYSTEM.md` › Heute.
   Seit 09.12.2026 (Planner Phase 04) „Übersicht“ mit Tagesfokus (`organisation.DailyFocus`, `focus/`, Migration
   `0013_daily_focus`, höchstens drei Aufgaben je Tag); die angeheftete Notiz ist in „Zuletzt bearbeitet“ aufgegangen.
+- **Neue Navigation** (`navigationV3`, 01.01.2027): Übersicht als Kalenderblatt (`today/org-leaf.*`), kurzes Formular, Aufgabenliste nach
+  Dringlichkeit. Daten, Rechte und Endpunkte unverändert; `docs/DESIGN_SYSTEM.md` „Organisation in der neuen Navigation“.
 - **ICS-Import** (`calendar/org-import*.ts`): Die Datei wird im Browser gelesen; der Server prüft jede Zeile mit
   demselben Serializer wie einen Termin von Hand, zeigt erst eine Vorschau (neu · schon vorhanden · fehlerhaft) und
   legt dann alles Gültige in einem Schritt an. Importierte Termine sind privat.

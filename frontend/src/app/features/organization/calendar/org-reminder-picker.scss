@@ -47,3 +47,42 @@
   height: 16px;
   margin-top: 2px;
 }
+
+// Neue Navigation: Zeile wie die übrigen Angaben (form-controls.css › .form-quiet)
+.rem__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rem__row span {
+  color: var(--text-secondary);
+}
+.rem__row b {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--fw-medium);
+  text-align: right;
+}
+.rem__row app-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-secondary);
+}
+.rem__row:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.rem__row ~ .rem__chips,
+.rem__row ~ .rem__hint {
+  margin-bottom: var(--space-3);
+}
